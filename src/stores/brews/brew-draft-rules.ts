@@ -1,6 +1,6 @@
 import { isEqual, omit, pick } from 'lodash';
 
-import { storedFields } from '../../classes/storedFields';
+import { storedFields, storedNumber } from '../../classes/storedFields';
 import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
@@ -166,6 +166,7 @@ export function filledFields(
 }
 
 const ALL_KEYS = Object.values(DRAFT_KEYS).flat();
+const NUMBERS = ALL_KEYS.filter((key) => typeof EMPTY_VALUES[key] === 'number');
 
 /** Units: without an amount they are no value of their own. */
 const UNITS: ReadonlySet<keyof DraftValues> = new Set([
@@ -201,10 +202,18 @@ export function originOf(
   return origins[field] ?? { kind: 'initial' };
 }
 
-/** What a stored brew has in the fields of a form; what it lacks is empty. */
+/**
+ * What a stored brew has in the fields of a form; what it lacks is empty. A number is one,
+ * also where an older version has stored it as a text.
+ */
 export function valuesOfBrew(brew: object): DraftValues {
   const stored = pick(storedFields(EMPTY_VALUES, brew), ALL_KEYS);
-  return { ...EMPTY_VALUES, ...(stored as Partial<DraftValues>) };
+  const values: DraftValues = {
+    ...EMPTY_VALUES,
+    ...(stored as Partial<DraftValues>),
+  };
+  const numbers = NUMBERS.map((key) => [key, storedNumber(values[key])]);
+  return Object.assign(values, Object.fromEntries(numbers)) as DraftValues;
 }
 
 /**
@@ -304,17 +313,26 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
 }
 
 /**
- * The preparation of the earlier brew, when it comes along. It is looked at
- * first, because its own list may decide about the other fields; so whether it
- * comes along is up to the settings.
+ * Whether the preparation of the earlier brew comes along, unless it is
+ * archived. It is looked at first, because its own list may decide about the
+ * other fields; so this is up to the settings.
  */
+export function takesPreparation(
+  entry: 'new' | 'repeat',
+  settings: PrefillSwitches,
+): boolean {
+  return (
+    entry === 'repeat' ||
+    settings.default_last_coffee_parameters.method_of_preparation
+  );
+}
+
 function broughtPreparation(
   earlier: DraftValues,
-  start: DraftStart,
+  { entry, settings, openPreparation }: DraftStart,
 ): DraftPreparation | undefined {
-  return start.entry === 'repeat' ||
-    start.settings.default_last_coffee_parameters.method_of_preparation
-    ? start.openPreparation(earlier.method_of_preparation)
+  return takesPreparation(entry, settings)
+    ? openPreparation(earlier.method_of_preparation)
     : undefined;
 }
 
@@ -442,7 +460,7 @@ export function sourceOf(brew: object, rule: BrewSource['rule']): BrewSource {
 }
 
 /** What every brew has, whatever its form shows. */
-const ALWAYS_KEPT: ReadonlySet<DraftField> = new Set([
+export const ALWAYS_KEPT: ReadonlySet<DraftField> = new Set([
   'bean_type',
   'method_of_preparation',
   'mill',

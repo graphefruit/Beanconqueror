@@ -245,8 +245,9 @@ The form of a brew, its live view and the page of the barista mode are being bui
 of today, in `src/app/brew/brew-form/` and the folders that `BREW_PARTS` in `eslint.config.mjs`
 names. An app holds one of the two forms and never both, and its build decides which: only
 `src/app/brew/brew-screens.ts` says which screens the app opens, and the configurations `new-brew`
-of `angular.json` take `brew-screens.new.ts` in its place. The app has no switch, and nothing of the
-swap is left once the form of today goes (R6).
+of `angular.json` take `brew-screens.new.ts` in its place. In the same way
+`src/components/parameter/form-preview.ts` says which form the page of the fields previews. The app
+has no switch, and nothing of the swap is left once the form of today goes (R6).
 
 | To                                                      | Command                                                         |
 | ------------------------------------------------------- | --------------------------------------------------------------- |
@@ -1204,6 +1205,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The current time for ages and "today" (ticks, resumes, new day)         | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | Average and highest flow of a stored brew, average of its scale alone   | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
 | Record a brew: its graph as it is stored and drawn, average flow        | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
+| What becomes of a reading of an open brew; what is measured of it now   | `ReadingPath`: `recordScale()`, `frame()` …, `latest()`, `changes$`    | `src/brew-session/reading-path.ts`                            |
+| What devices have measured of an open brew so far, once a second        | `MeasuredValues`: `measured`, `weighed()`, `tared()`, `take()` …       | `src/brew-session/measured-values.ts`                         |
 | What a reading of the scale means: weight, flow, amount, stop, drip     | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Read the scale of a brew, tare it, run its timer, wait for a weight     | `ScaleLink`: `read()`, `weighs()`, `tare()`, `setBack()` …             | `src/brew-session/scale-link.ts`                              |
 | Read the pressure sensor and the thermometer of a brew; zero, on, off   | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |
@@ -1220,7 +1223,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, made by `machineFor()` for the one that is connected    | `src/brew-session/machines/`                                  |
 | What a machine is told for a cause that starts or stops a brew          | `startTriggers()`, `isTap()`, `startAtMachine()`, `machineStopFor()`   | `src/brew-session/rules/`                                     |
 | What has ended a brew; whether its machine is done and it only drips    | `BrewEnd`: `stoppedBy`, `machineIsDone`                                | `src/brew-session/brew-end.ts`                                |
-| Whether a brew is over: by weight, by pressure or with its machine      | `hasShotEndedByWeight()`, `isOverWithMachine()` …                      | `src/stores/brews/shot-end-rules.ts`                          |
+| Whether a brew is over: by weight, by pressure or with its machine      | `MeasuredEnd`, by `hasShotEndedByWeight()`, `isOverWithMachine()` …    | `src/brew-session/`, `src/stores/brews/shot-end-rules.ts`     |
 | What runs for a brew that listens to a machine, and ends with it        | `MachineListening`: `current`, `follow()`, `untilEnd()`, `onEnd()` …   | `src/brew-session/machines/machine-listening.ts`              |
 | A stop that goes out once, and again only if the machine may brew on    | `ShotStop`: `ask()`, `insist()`, `next()` …; `mayBrewOn()`             | `src/brew-session/machines/shot-stop.ts`                      |
 | Rating, heart (a toggle), snowflake and flame in the head of a card     | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
@@ -1264,11 +1267,20 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What follows another bean, method or grinder of a brew, and its undo    | `changeBean()`, `changePreparation()`, `changeMill()`, `undoChange()`  | `src/stores/brews/brew-draft-change-rules.ts`                 |
 | What the new brew form holds: typed, measured and corrected, each apart | `BrewEntry`, `enter()`, `shownValues()`, `storedLayers()`              | `src/stores/brews/brew-entry-rules.ts`                        |
 | The undo of any action in the new brew form; what came since stays      | `undone()`, `withChoice()`, `undoneChange()`, `thrownAway()`           | `src/stores/brews/brew-entry-undo-rules.ts`                   |
+| What a brew begins with, by the way that has led to it                  | `openEntry()`, `BrewWay`, `KeptEntry`                                  | `src/stores/brews/brew-entry-open-rules.ts`                   |
+| Choose another bean, grinder, method or source with all that follows    | `chooseBean()`, `chooseMill()`, `choosePreparation()` …                | `src/stores/brews/brew-choice-rules.ts`                       |
+| The first bean, method and grinder; what stands in for one that is gone | `firstChoice()`, `withOpenChoice()`                                    | `src/stores/brews/brew-choice-rules.ts`                       |
+| Which earlier brew a new one is filled in like; empty it of that        | `sourceLine()`, `filledFrom()`, `withoutPrefilled()`                   | `src/stores/brews/brew-entry-source-rules.ts`                 |
+| Say what a new brew still needs, and open the form of it                | `BrewSetup`: `ask()`, `add()`; `missingSetup()`                        | `src/services/brew-setup.service.ts`                          |
 | What a brew has chosen at its machine, and the weight it is stopped at  | `machineChoice()`, `withMachine()`, `withStop()`, `withStartStop()`    | `src/stores/brews/machine-choice-rules.ts`                    |
 | What is special to a machine in the new brew form                       | `MACHINE_FACES`                                                        | `src/app/brew/machines/`                                      |
 | A shot that a brew takes over from its machine, with its undo           | `withImport()`                                                         | `src/stores/brews/brew-entry-import-rules.ts`                 |
+| What the session is asked for, and what a brew of the new form stores   | `planOf()`, `brewOf()`, `besideBrew()`, `savedTime()`                  | `src/stores/brews/brew-entry-save-rules.ts`                   |
+| Extraction yield and grams per litre of a brew, unrounded               | `extractionYield()`, `gramsPerLiter()`                                 | `src/stores/brews/brew-extraction-rules.ts`                   |
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
+| The heading of a card of the brew form: its text and its sign           | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
+| A value that is worked out of a brew, as its form writes it             | `computedText()`                                                       | `src/stores/brews/field-view-rules.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text  | `readField()`, `fieldText()`, `typedTime()`                            | `src/stores/brews/field-text-rules.ts`                        |
 | Equipment list page (grinders, water, vessels)                          | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                     | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
@@ -1308,6 +1320,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A key that steps a value and goes on while it is held down              | `(appHoldRepeat)`                                                      | `src/components/ui/hold-repeat/`                              |
 | The digits a step has changed roll to their place                       | `app-digit-roll`: `step` with `from`, `to`, `by`                       | `src/components/ui/digit-roll/`                               |
 | A field as wide as the number typed in it, in every web view            | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)        | `src/theme/_field-box.scss`                                   |
+| A card of the redesigned brew: what it lies on, and its heading         | mixins `surface`, `heading`                                            | `src/theme/_paper-card.scss`                                  |
 | A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
@@ -1328,6 +1341,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
 | Whether a brew is recorded right now, in whichever form                 | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
+| The graph of a brew from before its start until after its end           | `app-live-chart` with `liveMarks()`, `liveViewport()`                  | `src/components/brews/live/live-chart/`                       |
+| A graph with its labels around it or lines open where a device was away | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                       | `src/components/brews/graph/`                                 |
+| A reference curve in the colours of the lines that it belongs to        | `matchedToLines()`                                                     | `src/components/brews/graph/reference-look.ts`                |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

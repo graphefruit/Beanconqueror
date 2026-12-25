@@ -30,6 +30,7 @@ import {
   ShotImport,
 } from '../shot-import-rules';
 import {
+  correctedTo,
   draftWith,
   entryWith,
   MEASURED,
@@ -626,7 +627,7 @@ describe('"Undo" of a shot that was taken over', () => {
   it('does so where nothing lay in the brew session before, either', () => {
     const { step } = withImport(before(), SHOT, SOURCES);
     const corrected = {
-      brew_beverage_quantity: { brew_beverage_quantity: 35 },
+      brew_beverage_quantity: correctedTo({ brew_beverage_quantity: 35 }),
     };
 
     expect(undone({ ...step.after, corrected }, step)).toEqual(before());

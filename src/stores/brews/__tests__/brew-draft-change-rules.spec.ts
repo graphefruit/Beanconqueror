@@ -1072,6 +1072,19 @@ describe('another earlier brew to fill from', () => {
       }
     });
 
+    it('takes away what its grinder does not have, whoever has entered it', () => {
+      const withoutSpeed = from({ shows: (field) => field !== 'mill_speed' });
+
+      for (const origin of [TAKEN, OWN]) {
+        const draft = espresso(origin, { mill_speed: 700 });
+        const next = changeSource(draft, ON_DF64, withoutSpeed);
+
+        expect(next.values.mill_speed).toBe(0);
+        expect(next.origins.mill_speed).toBeUndefined();
+        expect(changeOf(next, 'mill_speed')?.became).toBe('dropped');
+      }
+    });
+
     it('brings its grinder to a brew that has none', () => {
       const { values } = changeSource(
         espresso(TAKEN, { mill: '', grind_size: '' }),
@@ -1273,6 +1286,34 @@ describe('enterValue', () => {
     expect(typed.origins.grind_weight).toEqual(OWN);
   });
 
+  it('takes the place of all that stood there: a second bean, burrs, milliseconds', () => {
+    const draft = espresso(TAKEN, {
+      bean: 'brazil',
+      bean_parts: [
+        { bean: 'brazil', grind_weight: 9 },
+        { bean: 'kenya', grind_weight: 9 },
+      ],
+      mill: 'df64',
+      mill_burr: 'ssp',
+      brew_time: 28,
+      brew_time_milliseconds: 500,
+    });
+    const entered = (
+      field: DraftField,
+      content: Partial<DraftValues>,
+    ): Partial<DraftValues> => {
+      const { values } = enterValue(draft, field, content, 'own');
+      return pick(values, DRAFT_KEYS[field]);
+    };
+
+    expect(entered('bean_type', { bean: 'kenya' })).toEqual({ bean: 'kenya' });
+    expect(entered('mill', { mill: 'niche' })).toEqual({ mill: 'niche' });
+    expect(entered('brew_time', { brew_time: 30 })).toEqual({
+      brew_time: 30,
+      brew_time_milliseconds: 0,
+    });
+  });
+
   it('leaves the unit of an amount that was cleared', () => {
     const ml = 'ML' as DraftValues['brew_quantity_type'];
     const draft = espresso(TAKEN, { brew_quantity_type: ml });
@@ -1282,7 +1323,7 @@ describe('enterValue', () => {
     expect([values.brew_quantity, values.brew_quantity_type]).toEqual([0, ml]);
   });
 
-  it('chooses a unit without making a value of an empty field', () => {
+  it('chooses a unit without making a value of an empty field, or a typed one of a weighed', () => {
     const ml = {
       brew_quantity_type: 'ML' as DraftValues['brew_quantity_type'],
     };
@@ -1299,6 +1340,7 @@ describe('enterValue', () => {
 
     expect(amount(0, undefined)).toEqual([0, undefined]);
     expect(amount(250, TAKEN)).toEqual([250, OWN]);
+    expect(amount(221, MEASURED)).toEqual([221, MEASURED]);
     const cleared: Origin = { kind: 'own', emptied: true };
     expect(amount(0, cleared)).toEqual([0, cleared]);
   });

@@ -198,6 +198,20 @@ describe('The connection of a scale', () => {
       expect([weights().length, weights().at(-1)]).toEqual([70, 34.5]);
     });
 
+    it('adds nothing to a brew that was stopped by the time it is back', async () => {
+      await start();
+      await driver.play(STEADY_POUR, { to: 5000 });
+      scale.switchOff();
+      await driver.wait(1000);
+      await driver.press('finish');
+      scale.switchOn();
+      await driver.play(STEADY_POUR, { from: 6000, to: 15_000 });
+
+      expect(driver.reading().onScale).withContext('it is back').toBe(74.5);
+      expect([weights().length, weights().at(-1)]).toEqual([50, 24.5]);
+      expect(driver.result().brew.brew_quantity).toBe(24.5);
+    });
+
     it('leaves nothing behind when the brew is left while the app looks for it', async () => {
       await start();
       await driver.play(STEADY_POUR, { to: 3000 });

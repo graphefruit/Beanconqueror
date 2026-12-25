@@ -223,6 +223,13 @@ export function repeatWhen(
 /** What a new brew still needs, in the order the app sets it up. */
 export type SetupStep = 'bean' | 'preparation' | 'mill';
 
+/** What each of them adds, by the key of its text. */
+export const SETUP_NAMES: Readonly<Record<SetupStep, string>> = {
+  bean: 'HOME_STEP_BEAN',
+  preparation: 'HOME_STEP_PREPARATION',
+  mill: 'HOME_STEP_MILL',
+};
+
 /** The steps without an entry that is not archived, in their order. */
 export function missingSetup(has: Readonly<Record<SetupStep, boolean>>) {
   return (['bean', 'preparation', 'mill'] as const).filter(

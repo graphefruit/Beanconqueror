@@ -75,6 +75,8 @@ export class MachineForm {
   public isGone = false;
   private told: MachineTold = { connected: undefined };
   private from: object | undefined;
+  /** From the end of the shot until it is thrown away or goes on. */
+  private isOver = false;
   /** What "Undo" takes back after "Record anew". */
   private reset: UndoStep | undefined;
 
@@ -173,6 +175,24 @@ export class MachineForm {
     return this.takes({ ...this.entry, draft: { ...draft, brewed: true } });
   }
 
+  /** The shot is over, whoever has ended it. */
+  public stops(): this {
+    this.isOver = true;
+    return this;
+  }
+
+  public resumes(): this {
+    this.isOver = false;
+    return this;
+  }
+
+  /** "Reset" of the shot of a new brew. */
+  public throwsAway(): this {
+    this.isOver = false;
+    const { after } = thrownAway(this.entry, shotWith({}));
+    return this.takes(withMachine(after, this.sources()));
+  }
+
   public undoes(): this {
     return this.takes(undoneChange(this.entry, () => true));
   }
@@ -206,6 +226,7 @@ export class MachineForm {
       },
       faces: MACHINE_FACES,
       told: this.told,
+      isOver: this.isOver,
       ...(this.from && { from: this.from }),
       index: () => prefillIndex(brews),
       brewsOf: (preparation) =>

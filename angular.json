@@ -90,6 +90,10 @@
                   "with": "src/app/brew/brew-screens.new.ts"
                 },
                 {
+                  "replace": "src/components/parameter/form-preview.ts",
+                  "with": "src/components/parameter/form-preview.new.ts"
+                },
+                {
                   "replace": "src/brew-session/brew-sessions.service.ts",
                   "with": "src/test-utils/played-brew/brew-sessions.service.ts"
                 }
@@ -104,6 +108,10 @@
                 {
                   "replace": "src/app/brew/brew-screens.ts",
                   "with": "src/app/brew/brew-screens.new.ts"
+                },
+                {
+                  "replace": "src/components/parameter/form-preview.ts",
+                  "with": "src/components/parameter/form-preview.new.ts"
                 },
                 {
                   "replace": "src/brew-session/brew-sessions.service.ts",
@@ -177,6 +185,10 @@
                 {
                   "replace": "src/app/brew/brew-screens.ts",
                   "with": "src/app/brew/brew-screens.new.ts"
+                },
+                {
+                  "replace": "src/components/parameter/form-preview.ts",
+                  "with": "src/components/parameter/form-preview.new.ts"
                 },
                 {
                   "replace": "src/test-utils/brew-screen-drivers.ts",

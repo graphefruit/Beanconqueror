@@ -18,7 +18,7 @@ import {
   newBrewStop,
   StartStop,
 } from '../preparations/stop-weight-rules';
-import type { BrewDraft } from './brew-draft';
+import type { BrewDraft, DraftValues } from './brew-draft';
 import { takenMachine, valuesOfBrew } from './brew-draft-rules';
 import type { BrewEntry, UndoStep } from './brew-entry';
 import { hasStoredShot } from './brew-entry-rules';
@@ -30,8 +30,8 @@ import type { PrefillIndex } from './brew-prefill-index';
  * machine that its method has: a brew takes them over from the one that it starts from, else
  * from the last one there, and sets them aside for a method with another. The weight that the
  * app stops the machine at goes with bean, method and program, as it is set on the page of the
- * machine, until somebody types one. A stored brew has what it was made with, until it is
- * recorded anew. What is special to a machine comes in with its face.
+ * machine, until somebody types one. A brew whose shot is over has what it was made with, until
+ * it is recorded anew. What is special to a machine comes in with its face.
  */
 
 /** Where the choice at the machine is looked up. */
@@ -46,6 +46,11 @@ export interface MachineSources {
   readonly faces: MachineFaces;
   /** What that machine has told: nothing yet in the turn in which its method is chosen. */
   readonly told: MachineTold;
+  /**
+   * The shot is over: what the brew has at its machine is what it was made with, as in a stored
+   * brew, until the shot is thrown away or goes on.
+   */
+  readonly isOver?: boolean;
   /** The brew that this one was opened with, as long as no other method was chosen. */
   readonly from?: object;
   readonly index: () => PrefillIndex;
@@ -84,8 +89,8 @@ function isChosen(machine: IPreparationDeviceBrew | null | undefined): boolean {
  * An entry with what it has at its machine: to be asked as it is opened, and again once the
  * machine has answered. Then the settings of a Xenia come in, whose scripts nobody knows
  * before, and what the machine does not have any more goes. Nobody has entered that, so the
- * entry as it was opened takes it as well. An entry with another method stays as it is, and
- * a stored brew has what it was made with until it is recorded anew.
+ * entry as it was opened takes it as well. An entry with another method stays as it is, and a
+ * brew whose shot is over has what it was made with until it is recorded anew.
  */
 export function withMachine(
   entry: BrewEntry,
@@ -102,14 +107,18 @@ export function withMachine(
   });
 }
 
-/** The same for what an undo goes by, or it would take the answer for something entered since. */
+/**
+ * The same for what an undo goes by, or it would take the answer for something entered since.
+ * A shot that comes back with it was made with what stands there.
+ */
 export function stepWithMachine(
   step: UndoStep,
   sources: MachineSources,
 ): UndoStep {
+  const isOver = sources.isOver || step.shot !== undefined;
   return {
     ...step,
-    before: withMachine(step.before, sources),
+    before: withMachine(step.before, { ...sources, isOver }),
     after: withMachine(step.after, sources),
   };
 }
@@ -137,8 +146,8 @@ export function machineChoice(
 }
 
 /**
- * As long as a stored brew has its shot, nothing follows a choice that is put right, nothing
- * is taken out, and nobody makes up settings for a machine that it was not made at.
+ * As long as a brew has its shot, nothing follows a choice that is put right, nothing is taken
+ * out, and nobody makes up settings for a machine that it was not made at.
  */
 function settingsNow(
   own: Held | undefined,
@@ -146,7 +155,7 @@ function settingsNow(
   draft: BrewDraft,
   sources: MachineSources,
 ): Held | undefined {
-  if (hasStoredShot(entry)) {
+  if (hasShot(entry, sources)) {
     return own;
   }
   return own
@@ -154,17 +163,42 @@ function settingsNow(
     : begun(draft, sources);
 }
 
+/** Whether what the brew has at its machine is what the shot was made with that it has. */
+function hasShot(entry: BrewEntry, { isOver }: MachineSources): boolean {
+  return isOver === true || hasStoredShot(entry);
+}
+
 /** A stored brew belongs to its method with the machine of then, not with that of today. */
 function kindMadeAt(
   entry: BrewEntry,
   { values }: BrewDraft,
 ): PreparationDeviceType | undefined {
+  return isAsMade(entry, values) ? machineOf(entry.stored)?.type : undefined;
+}
+
+/** Whether a stored brew still has its shot, and the method that it was made with. */
+function isAsMade(
+  entry: BrewEntry,
+  { method_of_preparation }: Readonly<DraftValues>,
+): boolean {
   const { stored } = entry;
-  const isItsOwn =
-    stored &&
+  return (
+    !!stored &&
     hasStoredShot(entry) &&
-    valuesOfBrew(stored).method_of_preparation === values.method_of_preparation;
-  return isItsOwn ? machineOf(stored)?.type : undefined;
+    valuesOfBrew(stored).method_of_preparation === method_of_preparation
+  );
+}
+
+/**
+ * What is stored with a brew of its machine. What nobody can read there of a stored one stays
+ * as it is, as long as that is the brew which was made.
+ */
+export function machineToStore(
+  entry: BrewEntry,
+): IPreparationDeviceBrew | undefined {
+  const { machine, stored, draft } = entry;
+  const isUnread = isAsMade(entry, draft.values) && !machineOf(stored);
+  return machine ?? (isUnread ? stored.preparationDeviceBrew : undefined);
 }
 
 /** Undefined for a method without a machine. That of a later version has no face. */
@@ -339,7 +373,7 @@ export function isChoiceGone(
   const { draft } = entry;
   const type = kindOf(sources);
   const face = faces[type];
-  if (!face || !told.connected || hasStoredShot(entry)) {
+  if (!face || !told.connected || hasShot(entry, sources)) {
     return false;
   }
   const own = heldBy(entry).find(({ machine }) => machine.type === type);

@@ -179,6 +179,32 @@ describe('describeMarks', () => {
     );
   });
 
+  it('says the time that stands with the name in the picture', () => {
+    expect(
+      describeMarks(
+        [
+          {
+            id: 'bloom',
+            kind: 'range',
+            t: 0,
+            t2: 4.9,
+            label: 'Pre-infusion',
+            figure: '0:04',
+          },
+          {
+            id: 'firstDrip',
+            kind: 'vline',
+            t: 6.9,
+            label: 'First drip',
+            figure: '0:06',
+          },
+        ],
+        'en',
+        t,
+      ),
+    ).toBe('Marked: Pre-infusion from 0:00 to 0:04, First drip at 0:06.');
+  });
+
   it('says nothing without marks', () => {
     expect(describeMarks([], 'en', t)).toBe('');
   });

@@ -1,0 +1,184 @@
+import { isEqual } from 'lodash';
+
+import {
+  inMilliseconds,
+  type ClockTime,
+} from '../../brew-session/rules/timer-status';
+import {
+  chooseBean,
+  chooseMill,
+  choosePreparation,
+  chooseSource,
+  fieldsWith,
+} from './brew-choice-rules';
+import {
+  BrewDraft,
+  DRAFT_FIELDS,
+  DraftValues,
+  FieldChange,
+} from './brew-draft';
+import {
+  ChooseFirst,
+  withAnotherBean,
+  withBeanAt,
+  withoutBean,
+} from './brew-entry-beans-rules';
+import type { HeldEntry, HeldSources, NextHeld } from './brew-entry-held';
+import { askedFor, clockAfter, isTimeDropped } from './brew-entry-held-rules';
+import { withoutChange } from './brew-entry-rules';
+import { undoneChange, withChoice } from './brew-entry-undo-rules';
+import { machineChoice } from './machine-choice-rules';
+
+/**
+ * Another bean, method, grinder or source for a brew in its form, as pure functions: what
+ * follows in the draft (`brew-choice-rules.ts`), at the machine and in the clock, and the undo
+ * of the last one.
+ */
+
+/** The bean in a place of the brew, the first one unless there are several. */
+export function chosenBean(
+  held: HeldEntry,
+  bean: string,
+  at: number,
+  sources: HeldSources,
+): NextHeld {
+  const { draft } = held.entry;
+  const chooseFirst = firstBeanOf(draft, sources);
+  return withOther(held, withBeanAt(draft, at, bean, chooseFirst), sources);
+}
+
+/** One more, which has no dose yet. */
+export function addedBean(
+  held: HeldEntry,
+  bean: string,
+  sources: HeldSources,
+): NextHeld {
+  const { draft } = held.entry;
+  const shown = fieldsWith(draft.values, sources.choice);
+  const next = withAnotherBean(draft, bean, shown.includes('bean_weight_in'));
+  return withOther(held, next, sources);
+}
+
+export function removedBean(
+  held: HeldEntry,
+  at: number,
+  sources: HeldSources,
+): NextHeld {
+  const { draft } = held.entry;
+  const chooseFirst = firstBeanOf(draft, sources);
+  return withOther(held, withoutBean(draft, at, chooseFirst), sources);
+}
+
+function firstBeanOf(draft: BrewDraft, { choice }: HeldSources): ChooseFirst {
+  return (beans) => chooseBean(draft, beans, choice);
+}
+
+export function chosenMethod(
+  held: HeldEntry,
+  uuid: string,
+  sources: HeldSources,
+): NextHeld {
+  const draft = choosePreparation(held.entry.draft, uuid, sources.choice);
+  // Of its machine nobody has heard yet.
+  const unheard = { ...sources, told: { connected: undefined } };
+  const isOther = uuid !== held.entry.draft.values.method_of_preparation;
+  return withOther(held, draft, isOther ? unheard : sources);
+}
+
+export function chosenMill(
+  held: HeldEntry,
+  mill: Pick<DraftValues, 'mill' | 'mill_burr'>,
+  sources: HeldSources,
+): NextHeld {
+  const draft = chooseMill(held.entry.draft, mill, sources.choice);
+  return withOther(held, draft, sources);
+}
+
+/** Another earlier brew that the values come from. */
+export function chosenSource(
+  held: HeldEntry,
+  brew: object,
+  sources: HeldSources,
+): NextHeld {
+  const draft = chooseSource(held.entry.draft, brew, sources.choice);
+  return withOther(held, draft, sources);
+}
+
+/**
+ * What is chosen again as it was is no choice. Nothing follows a bean behind the first one, so
+ * there is nothing to take back, and the choice before it is not the last one any more.
+ */
+function withOther(
+  held: HeldEntry,
+  draft: BrewDraft,
+  sources: HeldSources,
+): NextHeld {
+  const { entry } = held;
+  if (isEqual(draft.values, entry.draft.values)) {
+    return { held };
+  }
+  if (draft.change?.before === entry.draft.change?.before) {
+    return { held: { ...held, entry: withoutChange({ ...entry, draft }) } };
+  }
+  const { time } = sources.now.measured;
+  const dropsTime = isTimeDropped(entry.draft, draft);
+  const next = dropsTime ? withTimeNamed(draft, time) : draft;
+  const asked = askedFor(held, next, sources);
+  const after = withChoice(entry, next, machineChoice(entry, next, asked));
+  const { changed } = after;
+  const isOtherMethod =
+    draft.values.method_of_preparation !==
+    entry.draft.values.method_of_preparation;
+  return {
+    held: {
+      ...held,
+      entry:
+        changed && dropsTime
+          ? { ...after, changed: { ...changed, time } }
+          : after,
+      ...(isOtherMethod && { isChoiceGone: false }),
+    },
+    ...clockAfter(entry, after, undefined),
+  };
+}
+
+/** The rule for the change does not see the time go, as it lies in the clock. */
+function withTimeNamed(draft: BrewDraft, time: ClockTime): BrewDraft {
+  const { change } = draft;
+  if (!change || inMilliseconds(time) === 0) {
+    return draft;
+  }
+  const dropped: FieldChange = {
+    field: 'brew_time',
+    became: 'dropped',
+    before: {
+      brew_time: time.seconds,
+      brew_time_milliseconds: time.milliseconds,
+    },
+    after: { brew_time: 0, brew_time_milliseconds: 0 },
+  };
+  const fields = DRAFT_FIELDS.flatMap((field) =>
+    field === dropped.field
+      ? [dropped]
+      : change.fields.filter((other) => other.field === field),
+  );
+  return { ...draft, change: { ...change, fields } };
+}
+
+/** The undo of the last choice; what the form does not show then goes with it. */
+export function withoutChoice(
+  held: HeldEntry,
+  { choice }: HeldSources,
+): NextHeld {
+  const { entry } = held;
+  const { change } = entry.draft;
+  if (!change) {
+    return { held };
+  }
+  const shown = fieldsWith(change.before.values, choice);
+  const after = undoneChange(entry, (field) => shown.includes(field));
+  return {
+    held: { ...held, entry: after },
+    ...clockAfter(entry, after, entry.changed?.time),
+  };
+}

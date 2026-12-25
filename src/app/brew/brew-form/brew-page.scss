@@ -1,0 +1,6 @@
+/* Three rows: the title, the paper that scrolls below it, and the bar. The live view lies over
+   the first two. */
+:host {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}

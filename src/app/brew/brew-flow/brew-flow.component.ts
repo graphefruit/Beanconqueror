@@ -382,13 +382,13 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     void editor.change({ maximize_hide_value_cards_on_maximize_screen: on });
   }
 
-  /** Writes a reading into its place in the measure row. */
-  private write(_value: LiveValue, _text: string | number): void {
+  /** Writes a reading into its place in the measure row; the same text is not painted again. */
+  private write(_value: LiveValue, _text: string): void {
     const element = this.informationContainer?.nativeElement.querySelector(
       `[data-value="${_value}"]`,
     );
-    if (element) {
-      element.textContent = String(_text);
+    if (element && element.textContent !== _text) {
+      element.textContent = _text;
     }
   }
 

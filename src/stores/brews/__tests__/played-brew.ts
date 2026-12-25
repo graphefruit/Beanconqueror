@@ -1,7 +1,11 @@
 import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
 import type { Measured, Shot } from '../../../brew-session/brew-session';
-import type { ClockTime } from '../../../brew-session/rules/timer-status';
+import {
+  inMilliseconds,
+  type ClockTime,
+} from '../../../brew-session/rules/timer-status';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
+import type { IBrew } from '../../../interfaces/brew/iBrew';
 import {
   BrewDraft,
   DRAFT_KEYS,
@@ -12,7 +16,7 @@ import {
   Origin,
   Origins,
 } from '../brew-draft';
-import { BrewEntry, UndoStep } from '../brew-entry';
+import { BrewEntry, Correction, UndoStep } from '../brew-entry';
 import { ImportSources, withImport } from '../brew-entry-import-rules';
 import {
   enter,
@@ -25,6 +29,7 @@ import {
 } from '../brew-entry-rules';
 import { thrownAway, undone } from '../brew-entry-undo-rules';
 import type { ShotImport } from '../shot-import-rules';
+import { open } from './kitchen-to-brew-in';
 
 /** Taken over from an earlier brew. */
 export const TAKEN: Origin = {
@@ -61,6 +66,11 @@ export function entryWith(fields: Partial<BrewEntry> = {}): BrewEntry {
   };
 }
 
+/** A result of a shot that somebody has typed over. */
+export function correctedTo(content: FieldContent): Correction {
+  return { content, by: 'own' };
+}
+
 /** A shot that has measured this; its curve plays no part here. */
 export function shotWith(measured: Measured): Shot {
   return {
@@ -93,6 +103,15 @@ export class PlayedBrew {
     brew.measured = { time: CLOCK_AT_0, ...measured };
     brew.phase = 'done';
     return brew;
+  }
+
+  /** The same with the entry that its form makes of it; `fields` are what a case says besides. */
+  public static again(
+    stored: IBrew,
+    fields: Partial<BrewEntry> = {},
+  ): PlayedBrew {
+    const { entry, measured } = open({ by: 'edit', brew: stored });
+    return PlayedBrew.of({ ...entry, ...fields }, measured);
   }
 
   public types(field: DraftField, content: FieldContent): this {
@@ -205,6 +224,14 @@ export class PlayedBrew {
   public shows(field: DraftField): [unknown, ShownFrom] {
     const { values, from } = shownValues(this.entry, this.measured);
     return [values[DRAFT_KEYS[field][0]], from[field]];
+  }
+
+  /** As the session gives it for "Save": none where nothing was measured and no time typed. */
+  public get shot(): Shot | undefined {
+    const { phase, measured } = this;
+    return phase === 'before' && inMilliseconds(measured.time) === 0
+      ? undefined
+      : shotWith(measured);
   }
 
   /** What would be saved now. */

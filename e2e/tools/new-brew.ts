@@ -29,6 +29,7 @@ export const PARTS = {
     'components/brews/brew-scale-row/',
     'components/brews/brew-unused-devices/',
     'components/brews/graph/graph-mark-button/',
+    'components/parameter/brew-field-preview/',
     'components/suggestion-list/',
     'components/timer/',
     'popover/datetime-popover/',
@@ -41,6 +42,7 @@ export const PARTS = {
     'app/brew/sheets/',
     'components/brews/devices-sheet/',
     'components/brews/live/',
+    'components/parameter/brew-form-preview/',
     'test-utils/',
   ],
 } as const;
@@ -114,7 +116,10 @@ export const WAITING_SPECS: readonly string[] = [
   'src/brew-session/__tests__/brew-end-reason.spec.ts',
   'src/brew-session/__tests__/brew-end.spec.ts',
   'src/brew-session/__tests__/brew-feedback.characterization.spec.ts',
+  'src/brew-session/__tests__/brew-in-browser.characterization.spec.ts',
   'src/brew-session/__tests__/brew-leaving.characterization.spec.ts',
+  'src/brew-session/__tests__/brew-measured.characterization.spec.ts',
+  'src/brew-session/__tests__/brew-readings.characterization.spec.ts',
   'src/brew-session/__tests__/brew-reset.characterization.spec.ts',
   'src/brew-session/__tests__/brew-resume.characterization.spec.ts',
   'src/brew-session/__tests__/brew-screen-reader.characterization.spec.ts',
@@ -153,13 +158,17 @@ export const WAITING_SPECS: readonly string[] = [
   'src/stores/baristamode/__tests__/barista-shot-kept.characterization.spec.ts',
   'src/test-utils/__tests__/brew-form-harness.spec.ts',
 
-  // These read the views of today by their markup and go with them.
+  // These read the views of today by their markup, or compare with them, and go with them.
   'src/brew-session/__tests__/rendered-brew-driver.spec.ts',
+  'src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-live-tiles.spec.ts',
+  'src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-reads-the-brew.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-live-view.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-shown-devices.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-value-sources.spec.ts',
   'src/components/brews/live/live-chart/__tests__/live-chart-same-picture.spec.ts',
   'src/stores/baristamode/__tests__/barista-shot-recorder-as-page.spec.ts',
+  'src/stores/brews/__tests__/brew-entry-open-as-today.spec.ts',
+  'src/stores/brews/__tests__/brew-entry-save-as-today.spec.ts',
 ];
 
 /** The same for the browser tests, by file: one test in it that needs the form is enough. */

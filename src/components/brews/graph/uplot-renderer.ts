@@ -6,7 +6,8 @@
  * its own times. uPlot's mode 2 gives every series its own x: the data are
  * zero-copy Float64Array subarrays of the FlowSeriesBuffer, cut per frame to
  * the visible window by binary search. Appending costs the buffer's O(1);
- * a frame costs the visible samples. A gap (NaN) is bridged, not broken.
+ * a frame costs the visible samples. A gap in the samples is bridged; only with
+ * showsGaps the line is left open where a device was away.
  *
  * Pixel ratio: uPlot reads devicePixelRatio once into a module-level value.
  * loadUplot() caps it at 2 while the module evaluates, which bounds the
@@ -20,6 +21,7 @@ import {
   measureTextScale,
 } from '../../../classes/angular/text-scale';
 import { readableLine } from '../../../services/graphHelper/line-contrast';
+import { numberText } from '../../../stores/core/number-text';
 import {
   extentOf,
   fittedRange,
@@ -27,6 +29,7 @@ import {
   growthRule,
   initialLiveRange,
   mergeExtents,
+  rangeHolding,
   type Extent,
   type Range,
 } from './axis-scale';
@@ -39,18 +42,20 @@ import type {
   MountOptions,
   Viewport,
 } from './brew-chart-port';
-import { markExtent, marksOnAxis } from './brew-marks';
+import { markExtent, marksOnAxis, stopMarkOf } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
+import { inParts } from './line-parts';
 import {
   LIVE_COLOURS,
   liveAxesPlugin,
-  liveHeaderHeight,
   liveMargin,
-  liveSidePadding,
   liveTimeHeight,
+  type LiveAxes,
+  type LiveAxesSpec,
 } from './live-axes';
+import { OutsideLabels } from './outside-labels';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
   UplotOverlayPlugin,
@@ -77,7 +82,27 @@ export interface UplotRendererOptions {
    * By default every line does, hidden or not.
    */
   growsWithShown?: boolean;
+  /**
+   * Leaves a line open where its device was away, see FlowSeriesBuffer.gap().
+   * By default it goes on across the gap.
+   */
+  showsGaps?: boolean;
+  /**
+   * The axes of a live graph begin so long that a reference which is shown lies on them in
+   * whole. By default a higher one is cut off above.
+   */
+  holdsReference?: boolean;
+  /**
+   * The labels of a live graph stand around its plot, see OutsideLabels. By default the
+   * names of the marks lie in it, on the lines where it is full.
+   */
+  labelsOutside?: boolean;
+  /** The language of the numbers at the axes; by default that of the browser. */
+  language?: () => string;
 }
+
+/** Those that go by the settings alone at first; initialLiveRange() fits the others to a reference. */
+const AXES_OF_SETTINGS: readonly AxisId[] = ['weight', 'flow', 'pressure'];
 
 export const MAX_PIXEL_RATIO = 2;
 const FONT = '-apple-system, Roboto, sans-serif';
@@ -149,6 +174,23 @@ function injectCss(): void {
   style.id = CSS_ID;
   style.textContent = UPLOT_CSS;
   document.head.appendChild(style);
+}
+
+/** The picture on `canvas` as a PNG data URL, on `ground` where it is to have one. */
+function pngOf(canvas: HTMLCanvasElement, ground: string | null): string {
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext('2d');
+  if (!ctx) {
+    throw new Error('UplotRenderer: no 2d context');
+  }
+  if (ground) {
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, out.width, out.height);
+  }
+  ctx.drawImage(canvas, 0, 0);
+  return out.toDataURL('image/png');
 }
 
 /** m:ss as the brew graph labels its time axis. */
@@ -244,7 +286,6 @@ interface Look {
 export class UplotRenderer implements BrewChartPort {
   private readonly requestFrame: (callback: FrameRequestCallback) => number;
   private readonly cancelFrame: (handle: number) => void;
-  private readonly growsWithShown: boolean;
 
   private lib: UPlotCtor | null = null;
   private el: HTMLElement | null = null;
@@ -268,6 +309,8 @@ export class UplotRenderer implements BrewChartPort {
   private cursor: number | null = null;
   private cut: readonly [number, number] | null = null;
   private annotations: readonly ChartAnnotation[] = [];
+  /** What stands at the stop weight, as the room beside the plot was taken for it. */
+  private roomedStop: string | undefined;
   private size: { width: number; height: number } = { width: 0, height: 0 };
   private sizeDirty = false;
 
@@ -279,6 +322,8 @@ export class UplotRenderer implements BrewChartPort {
   private liveGeneration = -1;
   private readonly consumed = new Map<SeriesId, number>();
   private readonly liveRanges = new Map<AxisId, Range>();
+  /** The lines of the reference that the live ranges hold by now. */
+  private readonly heldReferences = new Set<SeriesId>();
   private xRange: Range = [0, 1];
   private yRanges = new Map<AxisId, Range>();
 
@@ -288,14 +333,13 @@ export class UplotRenderer implements BrewChartPort {
 
   constructor(
     plugins: readonly UplotOverlayPlugin[] = [],
-    options: UplotRendererOptions = {},
+    private readonly options: Readonly<UplotRendererOptions> = {},
   ) {
     this.plugins = [this.marks, ...plugins];
     this.requestFrame =
       options.requestFrame ?? ((cb) => window.requestAnimationFrame(cb));
     this.cancelFrame =
       options.cancelFrame ?? ((h) => window.cancelAnimationFrame(h));
-    this.growsWithShown = options.growsWithShown ?? false;
   }
 
   public async mount(el: HTMLElement, opts: MountOptions): Promise<void> {
@@ -324,7 +368,7 @@ export class UplotRenderer implements BrewChartPort {
     const signature = defs
       .map(
         (d) =>
-          `${d.kind}|${d.id}|${d.axisId}|${d.colour.light}|${d.colour.dark}|${d.label}`,
+          `${d.kind}|${d.id}|${d.axisId}|${d.colour.light}|${d.colour.dark}|${d.dash?.join(' ') ?? ''}|${d.label}`,
       )
       .join(';');
     if (signature !== this.signature) {
@@ -460,11 +504,15 @@ export class UplotRenderer implements BrewChartPort {
       throw new Error('UplotRenderer: nothing to export');
     }
     this.prepare();
+    const ground = options.transparent
+      ? null
+      : CHART_PALETTE[options.theme].background;
     // The overlays are drawn in the picture's theme, the app's graph stays in its own.
     const k = options.scale / (lib.pxRatio || window.devicePixelRatio || 1);
     this.applyOverlays({
       ...this.overlayState(),
       dark: options.theme === 'dark',
+      labelsOutside: false,
       k,
       textScale: 1,
     });
@@ -480,9 +528,7 @@ export class UplotRenderer implements BrewChartPort {
             dark: options.theme === 'dark',
             ink: options.ink,
             k,
-            ground: options.transparent
-              ? null
-              : CHART_PALETTE[options.theme].background,
+            ground,
           },
           Math.round(options.width * k),
           Math.round(options.height * k),
@@ -496,20 +542,7 @@ export class UplotRenderer implements BrewChartPort {
         this.applyVisibility(chart, options.ink !== undefined);
       });
       await drawn;
-      const source = chart.ctx.canvas;
-      const out = document.createElement('canvas');
-      out.width = source.width;
-      out.height = source.height;
-      const ctx = out.getContext('2d');
-      if (!ctx) {
-        throw new Error('UplotRenderer: no 2d context');
-      }
-      if (!options.transparent) {
-        ctx.fillStyle = CHART_PALETTE[options.theme].background;
-        ctx.fillRect(0, 0, out.width, out.height);
-      }
-      ctx.drawImage(source, 0, 0);
-      return out.toDataURL('image/png');
+      return pngOf(chart.ctx.canvas, ground);
     } finally {
       chart?.destroy();
       host.remove();
@@ -652,9 +685,14 @@ export class UplotRenderer implements BrewChartPort {
 
   private resetData(): void {
     this.consumed.clear();
-    this.liveRanges.clear();
+    this.resetLiveRanges();
     this.lastLiveVersion = -1;
     this.lastRefVersion = -1;
+  }
+
+  private resetLiveRanges(): void {
+    this.liveRanges.clear();
+    this.heldReferences.clear();
   }
 
   private bufferOf(kind: SeriesKind): FlowSeriesBuffer | null {
@@ -663,7 +701,9 @@ export class UplotRenderer implements BrewChartPort {
 
   /** Whether what comes for a series makes its live axis longer now. */
   private stretchesAxis({ kind, id }: SeriesDef): boolean {
-    return kind === 'live' && !(this.growsWithShown && this.hidden.has(id));
+    return (
+      kind === 'live' && !(this.options.growsWithShown && this.hidden.has(id))
+    );
   }
 
   /**
@@ -693,6 +733,23 @@ export class UplotRenderer implements BrewChartPort {
     return mergeExtents(extent, markExtent(this.annotations, axisId));
   }
 
+  /** Extent of the lines of the reference that a live axis does not hold yet, but should. */
+  private newReferenceOn(axisId: AxisId): Extent | null {
+    if (!this.options.holdsReference || !AXES_OF_SETTINGS.includes(axisId)) {
+      return null;
+    }
+    return this.layout.drawn
+      .filter(
+        (def) =>
+          def.kind === 'reference' &&
+          def.axisId === axisId &&
+          !this.hidden.has(def.id) &&
+          !this.heldReferences.has(def.id),
+      )
+      .map(({ id }) => extentOf(this.ref?.view(id).y ?? []))
+      .reduce(mergeExtents, null);
+  }
+
   /** Computes x and y ranges; a live axis grows with the new live samples only. */
   private prepare(): void {
     const opts = this.opts;
@@ -707,30 +764,7 @@ export class UplotRenderer implements BrewChartPort {
       this.liveGeneration = generation;
     }
     if (live) {
-      for (const axisId of this.layout.axes) {
-        const def = this.layout.drawn.find((d) => d.axisId === axisId);
-        let range =
-          this.liveRanges.get(axisId) ??
-          initialLiveRange(
-            axisId,
-            opts.axisSettings,
-            opts.style,
-            this.extentOn(axisId, true),
-            def,
-          );
-        const fresh = this.extentOn(axisId, true, (d) =>
-          this.stretchesAxis(d)
-            ? (this.consumed.get(d.id) ?? 0)
-            : Number.MAX_SAFE_INTEGER,
-        );
-        range = growScale(range, fresh, growthRule(axisId, opts.style));
-        this.liveRanges.set(axisId, range);
-      }
-      for (const def of this.layout.drawn) {
-        if (this.stretchesAxis(def)) {
-          this.consumed.set(def.id, this.live?.length(def.id) ?? 0);
-        }
-      }
+      this.growLiveRanges(opts);
     }
     this.yRanges = new Map(
       this.layout.axes.map((axisId) => {
@@ -747,6 +781,40 @@ export class UplotRenderer implements BrewChartPort {
       }),
     );
     this.xRange = viewportRange(this.viewport, this.viewEnd());
+  }
+
+  /** A live axis goes on from where it was, and grows with what has come or was shown since. */
+  private growLiveRanges({ axisSettings, style }: MountOptions): void {
+    if (this.options.holdsReference && !this.live?.seriesIds().length) {
+      // Before the start the axes go by what is shown now, so the start itself moves none.
+      this.resetLiveRanges();
+    }
+    for (const axisId of this.layout.axes) {
+      const before =
+        this.liveRanges.get(axisId) ??
+        initialLiveRange(
+          axisId,
+          axisSettings,
+          style,
+          this.extentOn(axisId, true),
+          this.layout.drawn.find((d) => d.axisId === axisId),
+        );
+      const fresh = this.extentOn(axisId, true, (d) =>
+        this.stretchesAxis(d)
+          ? (this.consumed.get(d.id) ?? 0)
+          : Number.MAX_SAFE_INTEGER,
+      );
+      const rule = growthRule(axisId, style);
+      const held = rangeHolding(before, this.newReferenceOn(axisId), rule);
+      this.liveRanges.set(axisId, growScale(held, fresh, rule));
+    }
+    for (const def of this.layout.drawn) {
+      if (this.stretchesAxis(def)) {
+        this.consumed.set(def.id, this.live?.length(def.id) ?? 0);
+      } else if (def.kind === 'reference' && !this.hidden.has(def.id)) {
+        this.heldReferences.add(def.id);
+      }
+    }
   }
 
   private viewEnd(): number {
@@ -835,25 +903,10 @@ export class UplotRenderer implements BrewChartPort {
         ? readableLine(colour, look.ground, VALUE_CONTRAST)
         : colour;
     };
-    const margin = look.liveAxes;
     const live =
-      margin !== undefined
-        ? liveAxesPlugin({
-            axes: this.layout.axes.map((axisId, i) => ({
-              index: i + 1,
-              axisId,
-              unit: () => ownerOf(axisId)?.unit ?? '',
-            })),
-            ...LIVE_COLOURS[look.dark ? 'dark' : 'light'],
-            font: FONT,
-            fontPx,
-            margin,
-            format: (value) => lib.fmtNum(value),
-            formatTime: formatSeconds,
-            short: outside,
-            target: () => this.annotations.some((a) => a.id === 'target'),
-          })
-        : null;
+      look.liveAxes === undefined
+        ? null
+        : this.liveAxes(lib, look, (axisId) => ownerOf(axisId)?.unit ?? '');
     const axisPlugin =
       live ??
       insetAxesPlugin({
@@ -866,7 +919,7 @@ export class UplotRenderer implements BrewChartPort {
         baseline: look.ink ?? palette.axis,
         font: FONT,
         fontPx,
-        format: (value) => lib.fmtNum(value),
+        format: (value) => this.axisText(lib, value),
         k,
         outside,
         live: this.opts?.mode === 'live',
@@ -878,9 +931,16 @@ export class UplotRenderer implements BrewChartPort {
         label: def.label,
         stroke: seriesColour(def, look.dark),
         width: (def.kind === 'reference' ? 1.5 : 2) * k,
-        dash: def.kind === 'reference' ? [6 * k, 4 * k] : undefined,
+        dash:
+          def.dash?.map((length) => length * lib.pxRatio * k) ??
+          (def.kind === 'reference' ? [6 * k, 4 * k] : undefined),
         points: { show: false },
-        paths: linear,
+        paths: this.options.showsGaps
+          ? inParts(
+              linear,
+              () => this.bufferOf(def.kind)?.resumedAt(def.id) ?? [],
+            )
+          : linear,
         facets: [
           { scale: 'x', auto: false, sorted: 1 },
           { scale: def.axisId, auto: false },
@@ -928,14 +988,7 @@ export class UplotRenderer implements BrewChartPort {
       height,
       // Room for the half time label at either end and the top value; values
       // beside the plot give that room already.
-      padding: live
-        ? [
-            liveHeaderHeight(fontPx),
-            liveSidePadding('right', outside, margin),
-            0,
-            liveSidePadding('left', outside, margin),
-          ]
-        : [8 * k, timeRoom, 0, timeRoom],
+      padding: live?.padding ?? [8 * k, timeRoom, 0, timeRoom],
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       scales,
@@ -944,6 +997,58 @@ export class UplotRenderer implements BrewChartPort {
       // Overlays draw last, so the cursor labels lie above the axis values.
       plugins: [axisPlugin.plugin, ...this.plugins.map((p) => p.hooks())],
     };
+  }
+
+  /** The axes of the running brew on screen, with the labels that it is to have. */
+  private liveAxes(
+    lib: UPlotCtor,
+    { dark, textScale, liveAxes: margin }: Look,
+    unitOf: (axisId: AxisId) => string,
+  ): LiveAxes {
+    const spec: LiveAxesSpec = {
+      axes: this.layout.axes.map((axisId, i) => ({
+        index: i + 1,
+        axisId,
+        unit: () => unitOf(axisId),
+      })),
+      ...LIVE_COLOURS[dark ? 'dark' : 'light'],
+      font: FONT,
+      fontPx: graphFontPx(textScale),
+      margin,
+      format: (value) => this.axisText(lib, value),
+      formatTime: formatSeconds,
+      short: graphShortLabels(textScale),
+      target: () => stopMarkOf(this.annotations) !== undefined,
+    };
+    const { pxRatio: ratio } = lib;
+    return liveAxesPlugin(
+      spec,
+      this.options.labelsOutside
+        ? new OutsideLabels({ ...spec, ratio, marks: () => this.axisMarks() })
+        : undefined,
+    );
+  }
+
+  private axisText(lib: UPlotCtor, value: number): string {
+    return this.options.language
+      ? numberText(value, this.options.language(), { max: 3 })
+      : lib.fmtNum(value);
+  }
+
+  private axisMarks(): readonly ChartAnnotation[] {
+    return marksOnAxis(this.annotations, this.live?.pauses ?? []);
+  }
+
+  /** Notes what the room beside the plot is for; true if that is another than in the frame before. */
+  private updateRoom(): boolean {
+    if (!this.options.labelsOutside) {
+      return false;
+    }
+    const { figure, label } = stopMarkOf(this.annotations) ?? {};
+    const stop = [figure, label].join();
+    const isOther = stop !== this.roomedStop;
+    this.roomedStop = stop;
+    return isOther;
   }
 
   /**
@@ -1010,7 +1115,8 @@ export class UplotRenderer implements BrewChartPort {
         this.sizeDirty = false;
       }
       u.setData(data, false);
-      if (this.applyVisibility(u)) {
+      const hasOtherAxes = this.applyVisibility(u);
+      if (this.updateRoom() || hasOtherAxes) {
         u.redraw(false, true);
       }
     });
@@ -1028,7 +1134,8 @@ export class UplotRenderer implements BrewChartPort {
     return {
       cursor: this.cursor,
       cut: this.cut,
-      annotations: marksOnAxis(this.annotations, this.live?.pauses ?? []),
+      annotations: this.axisMarks(),
+      labelsOutside: this.options.labelsOutside && this.opts?.mode === 'live',
       dark: this.dark,
       mode: this.opts?.mode ?? 'static',
       textScale: this.textScale,

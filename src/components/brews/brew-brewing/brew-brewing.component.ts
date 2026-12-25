@@ -85,6 +85,7 @@ import type {
   ChosenAtMachine,
   MachineAtHand,
   MachineMoment,
+  Measured,
 } from '../../../brew-session/brew-session';
 import {
   aroundBlockGroups,
@@ -225,6 +226,7 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
   dripTimerShown,
+  firstDripDetected,
   hasActivePreparationTools,
   hasChoosableWater,
   managedBrewParameters,
@@ -312,6 +314,12 @@ const START_LOCKED: Partial<Record<TimeAtStart, string>> = {
   lockedByMachine:
     'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
 };
+
+/** The field of a brew that each amount from a scale goes into. */
+const FIELD_OF_AMOUNT = {
+  water: 'brew_quantity',
+  beverage: 'brew_beverage_quantity',
+} as const satisfies Record<WeighedAmount, MeasuredBrewField>;
 
 /** Fields built per frame when the form opens, see buildNextFields. */
 const FIELDS_PER_FRAME = 2;
@@ -1600,17 +1608,111 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** Takes over what a device weighed; a reset gives back what stood there before. */
   public takeWeighed(amount: WeighedAmount, grams: number): void {
-    this.noteMeasured(amount);
-    this.data[amount] = grams;
+    const field = FIELD_OF_AMOUNT[amount];
+    this.noteMeasured(field);
+    this.data[field] = grams;
+  }
+
+  /** What devices have measured goes into the brew. Nobody but the form writes there. */
+  public takeMeasured(values: Measured): void {
+    for (const amount of WEIGHED_AMOUNTS) {
+      const grams = values[amount];
+      if (grams !== undefined) {
+        this.takeWeighed(amount, grams);
+      }
+    }
+    if (values.temperature !== undefined) {
+      this.data.brew_temperature = values.temperature;
+    }
+    if (values.profile !== undefined) {
+      this.data.pressure_profile = values.profile;
+    }
+  }
+
+  protected scaleTared(amount: WeighedAmount): void {
+    this.data[FIELD_OF_AMOUNT[amount]] = 0;
+  }
+
+  /**
+   * An empty weight of a new brew shows the default target weight of the
+   * webhook before the start; a weight it already has (typed, repeated,
+   * last parameters) wins, whichever loads first, and an edited brew keeps
+   * its measured one. The webhook stops at the weight held at the start.
+   */
+  protected prefillWebhookTarget(grams: number): void {
+    if (!this.isEdit) {
+      this.data.brew_beverage_quantity = grams;
+    }
+  }
+
+  /**
+   * It is recorded anew. The file stays until the brew is saved, so that
+   * leaving the form without saving keeps the graph.
+   */
+  public dropStoredGraph(): void {
+    this.data.flow_profile = '';
   }
 
   /** What was weighed so far was none of the brew: what stood there before comes back. */
   public forgetWeighed(): void {
-    for (const amount of WEIGHED_AMOUNTS) {
-      if (this.measured.has(amount)) {
-        this.data[amount] = this.measured.get(amount);
+    for (const field of Object.values(FIELD_OF_AMOUNT)) {
+      if (this.measured.has(field)) {
+        this.data[field] = this.measured.get(field);
       }
     }
+  }
+
+  /**
+   * The brew counts from 0 again. What was measured before is no time of this
+   * shot. A time taken over from the last brew stays until this one takes its own.
+   */
+  public countAnew(): void {
+    if (this.measured.has('coffee_blooming_time')) {
+      this.clearBloomingTime();
+    }
+    if (this.measured.has('coffee_first_drip_time')) {
+      this.clearFirstDrip();
+    }
+    this.rearmFirstDrip();
+    this.data.brew_time = 0;
+    this.data.brew_time_milliseconds = 0;
+  }
+
+  /**
+   * A new timer run lets the scale find the first drip again: a time taken
+   * over from a repeated or the last brew belongs to another shot, and the
+   * timer offers no button for it.
+   */
+  public rearmFirstDrip(): void {
+    if (
+      !this.baristamode &&
+      this.brewFirstDripTime &&
+      firstDripDetected(
+        this.data.getPreparation()?.style_type,
+        this.brewBrewingGraphEl.weightDelivered(),
+      )
+    ) {
+      this.clearFirstDrip();
+    }
+  }
+
+  /** Bloom time and first drip belong to the run that is thrown away, also when typed in. */
+  public clearTakenTimes(): void {
+    this.clearBloomingTime();
+    this.clearFirstDrip();
+  }
+
+  // The field is set back, too: with setTime(0, 0) it would keep its milliseconds.
+  private clearFirstDrip(): void {
+    this.data.coffee_first_drip_time = 0;
+    this.data.coffee_first_drip_time_milliseconds = 0;
+    this.brewFirstDripTime?.initTimer();
+  }
+
+  private clearBloomingTime(): void {
+    this.data.coffee_blooming_time = 0;
+    this.data.coffee_blooming_time_milliseconds = 0;
+    this.brewCoffeeBloomingTime?.initTimer();
   }
 
   /** The brew is thrown away, and with it all that was measured of it. */
@@ -1623,7 +1725,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public bluetoothScaleSetBrewQuantityWeight() {
-    this.takeWeighed('brew_quantity', this.getActualBluetoothWeight());
+    this.takeWeighed('water', this.getActualBluetoothWeight());
     this.speakCurrentScaleWeight(this.data.brew_quantity);
     this.checkChanges();
   }
@@ -1645,7 +1747,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.graph()?.scaleTaredWithLoad === true,
     );
     this.takeWeighed(
-      'brew_beverage_quantity',
+      'beverage',
       this.uiHelper.toFixedIfNecessary(taken.quantity, 2),
     );
     this.showBeverageNote(taken.note, vesselWeight);
@@ -2253,10 +2355,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async timerReset(_event) {
     this.endAutomaticSave();
     if (this.brewBrewingGraphEl.awaitsShot()) {
-      // The timer ran, but no brew.
+      // The timer ran, but no brew: the times stay.
       this.measured.delete('brew_time');
+    } else {
+      this.clearTakenTimes();
     }
-    const reset = this.brewBrewingGraphEl.timerReset(_event);
+    const reset = this.brewBrewingGraphEl.timerReset();
     // Not after it: the next brew can begin while the devices are still set back.
     if (this.measured.has('brew_time')) {
       this.forgetMeasured();

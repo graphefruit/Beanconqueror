@@ -324,7 +324,8 @@ export class UIAlert {
 
   /**
    * Shows a modal confirmation dialog with a message and 'Yes' and 'No'
-   * buttons. The button text can be customized using the arguments.
+   * buttons. The button text can be customized using the arguments; the
+   * parameters are for the message and the title.
    *
    * Resolves when the modal has been dismissed and returns the choice.
    */
@@ -342,7 +343,7 @@ export class UIAlert {
       _message = this.translate.instant(_message, _translateParams);
 
       if (_title) {
-        _title = this.translate.instant(_title);
+        _title = this.translate.instant(_title, _translateParams);
       }
       if (_yesText) {
         yesText = this.translate.instant(_yesText);

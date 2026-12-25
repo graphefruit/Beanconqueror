@@ -57,7 +57,7 @@
     @if(unusedDevices(); as sources) {
       <brew-unused-devices [sources]="sources" [machine]="chosenMachine()?.type" />
     }
-    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [machine]="machine" [chosenAtMachine]="chosenAtMachine" (shotBegan)="feelStart()" />
+    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [machine]="machine" [chosenAtMachine]="chosenAtMachine" (shotBegan)="feelStart()" (webhookTarget)="prefillWebhookTarget($event)" (taredAtScale)="scaleTared($event)" />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {
       <ng-container [ngTemplateOutlet]="brewTimer" />
@@ -75,7 +75,7 @@
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />
   }
-  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [machine]="machine" [chosenAtMachine]="chosenAtMachine" (baristaGraphShown)="baristaGraphShown.emit()" />
+  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [machine]="machine" [chosenAtMachine]="chosenAtMachine" (baristaGraphShown)="baristaGraphShown.emit()" (taredAtScale)="scaleTared($event)" />
 
   <ion-item style="display:none"  lines="inset">
     <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'

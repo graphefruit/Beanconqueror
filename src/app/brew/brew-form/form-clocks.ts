@@ -1,0 +1,55 @@
+import { computed, type Signal } from '@angular/core';
+
+import type { ClockTime } from '../../../brew-session/rules/timer-status';
+import {
+  SessionClock,
+  type ClockPace,
+} from '../../../brew-session/session-clock';
+import type { FormClocks as TimesOfClocks } from '../../../stores/brews/brew-entry-save-rules';
+import type { ClockField, ClockPress } from './told';
+
+/** The clocks that take the time of the grinder and of the water while a brew is prepared. */
+export class FormClocks {
+  private readonly clocks: Readonly<Record<ClockField, SessionClock>>;
+
+  constructor(pace: Signal<ClockPace>) {
+    this.clocks = {
+      mill_timer: new SessionClock(pace),
+      brew_temperature_time: new SessionClock(pace),
+    };
+  }
+
+  /** The times of those that run now: a brew has them only once they stand. */
+  public readonly running = computed<TimesOfClocks>(() =>
+    Object.fromEntries(
+      this.entries()
+        .filter(([, clock]) => clock.status().running)
+        .map(([field, clock]) => [field, clock.now()]),
+    ),
+  );
+
+  public now(field: ClockField): ClockTime {
+    return this.clocks[field].now();
+  }
+
+  /** `from` is the time in its field, which can have been typed; it counts on from there. */
+  public press(field: ClockField, press: ClockPress, from: ClockTime): void {
+    const clock = this.clocks[field];
+    switch (press) {
+      case 'start':
+        return clock.start(from);
+      case 'pause':
+        return clock.pause();
+      case 'reset':
+        return clock.reset();
+    }
+  }
+
+  public dispose(): void {
+    this.entries().forEach(([, clock]) => clock.dispose());
+  }
+
+  private entries(): [ClockField, SessionClock][] {
+    return Object.entries(this.clocks) as [ClockField, SessionClock][];
+  }
+}

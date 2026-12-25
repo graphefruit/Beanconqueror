@@ -48,6 +48,7 @@
         "src/components/brews/graph/line-chips/**/*.scss",
         "src/components/brews/live/**/*.scss",
         "src/components/brews/note-line/**/*.scss",
+        "src/components/parameter/brew-form-preview/**/*.scss",
         "src/components/ui/**/*.scss",
         "src/theme/_bq-blocks.scss"
       ],

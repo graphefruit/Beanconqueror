@@ -10,12 +10,14 @@ import type { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparati
 import { freezeInDev } from '../../core/read-only';
 import { storedBrew } from '../../preparations/__tests__/preparation-fixtures';
 import { asOpened, isBegun } from '../brew-entry-rules';
+import { thrownAway } from '../brew-entry-undo-rules';
 import {
   machineChoice,
   machineOf,
   stepWithMachine,
 } from '../machine-choice-rules';
 import { Kitchen, MachineForm } from './machine-form';
+import { shotWith } from './played-brew';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE, NONE } =
   PreparationDeviceType;
@@ -614,6 +616,103 @@ describe('a stored brew', () => {
       back.hasItsShotBack().undoes();
       expect(back.entry).toEqual(opens(AT_P1, SANREMO_YOU).entry);
     });
+  });
+});
+
+describe('once the shot of a new brew is over', () => {
+  const METHODS = {
+    lever: { type: SANREMO_YOU },
+    other: { type: SANREMO_YOU },
+    move2: { type: MOVE2 },
+    xenia: { type: XENIA },
+    v60: undefined,
+  };
+  const BREWS = [
+    brewAt(SANREMO_YOU, CHOSEN[SANREMO_YOU](36), { method: 'lever' }),
+    brewAt(MOVE2, CHOSEN[MOVE2](5, 33), { method: 'move2', at: 20 }),
+    brewAt(XENIA, CHOSEN[XENIA](36, 30), { method: 'xenia', at: 30 }),
+  ];
+  const brewedWith = (method: string) =>
+    new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens(method)
+      .answers(EVERYTHING)
+      .starts()
+      .stops();
+
+  it('what it was made with is laid aside with another method, and is back with its own', () => {
+    for (const method of ['v60', 'move2', 'xenia']) {
+      const form = brewedWith('lever');
+      const { machine, stopFrom } = form.entry;
+
+      form.choosesMethod(method).answers(EVERYTHING);
+
+      expect(form.entry.machine).withContext(method).toBeUndefined();
+      expect(form.entry.aside).withContext(method).toEqual(machine);
+      expect(form.isGone).withContext(method).toBeFalse();
+
+      form.choosesMethod('lever').answers(EVERYTHING);
+
+      expect(form.entry.machine).withContext(method).toEqual(machine);
+      expect(form.entry.stopFrom).withContext(method).toBe(stopFrom);
+    }
+  });
+
+  it('it stays with a method that has the same kind of machine', () => {
+    const form = brewedWith('lever');
+    const { machine } = form.entry;
+
+    expect(form.choosesMethod('other').answers().entry.machine).toEqual(
+      machine,
+    );
+  });
+
+  it('a machine that answers only then brings nothing, nor takes anything out', () => {
+    const late = new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens('xenia')
+      .starts()
+      .stops();
+    expect(late.answers(EVERYTHING).entry.machine).toBeUndefined();
+
+    const form = brewedWith('xenia');
+    const { machine } = form.entry;
+
+    form.answers(new Map());
+
+    expect(form.entry.machine).toEqual(machine);
+    expect(form.isGone).toBeFalse();
+  });
+
+  it('a machine that answers after a reset leaves the shot alone that can be had back', () => {
+    const late = new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens('xenia')
+      .starts()
+      .stops();
+    const step = thrownAway(late.entry, shotWith({}));
+
+    const { before, after } = stepWithMachine(
+      step,
+      late.resumes().answers(EVERYTHING).sources(),
+    );
+
+    expect(before.machine).toBeUndefined();
+    expect(after.machine.params).toEqual(CHOSEN[XENIA](36, 30));
+  });
+
+  it('the choice is made anew for the next shot, with "Reset" and with "Resume"', () => {
+    const form = brewedWith('lever').choosesMethod('move2').answers();
+
+    expect(form.throwsAway().params).toEqual(CHOSEN[MOVE2](5, 33));
+    // Whatever was set there meanwhile lies with the other method.
+    expect(form.entry.aside.type).toBe(SANREMO_YOU);
+
+    const late = new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens('xenia')
+      .starts()
+      .stops();
+
+    expect(late.resumes().answers(EVERYTHING).params).toEqual(
+      CHOSEN[XENIA](36, 30),
+    );
   });
 });
 

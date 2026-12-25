@@ -151,7 +151,7 @@ export class BrewActionRunner {
       );
       return;
     }
-    const repeatBrew = this.uiBrewHelper.copyBrewToRepeat(brew);
+    const repeatBrew = await this.uiBrewHelper.copyBrewToRepeat(brew);
     if (!repeatBrew) {
       await this.uiAlert.showMessage(
         'BREW_REPEAT_MISSING_DATA',

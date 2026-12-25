@@ -1,13 +1,17 @@
 import { IGrindScale } from '../../../interfaces/mill/iMill';
 import { grindScaleOf, TEXT_SCALE } from '../../mills/grind-scale';
+import { changeMill, enterValue } from '../brew-draft-change-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import {
+  CountedGrind,
   grindHistory,
   isGrindInWords,
   lastGrinds,
   steppedGrind,
+  steppedInBrew,
 } from '../grind-step-rules';
 import { GrindChoice } from '../prefill-rules';
+import { draftWith } from './played-brew';
 
 const NICHE: IGrindScale = { kind: 'number', step: 0.5, min: 0, max: 50 };
 const COMANDANTE: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -416,5 +420,90 @@ describe('the five kinds of grind size', () => {
       [false, '630', '650'],
       [true, undefined, undefined],
     ]);
+  });
+});
+
+describe('a step of the grind size of a brew', () => {
+  const MILLS = {
+    index: () =>
+      prefillIndex([
+        {
+          bean: 'kenya',
+          method_of_preparation: 'v60',
+          mill: 'comandante',
+          grind_size: '26',
+          config: { uuid: 'a', unix_timestamp: 1 },
+        },
+      ]),
+    openMill: (uuid: string) => ({
+      config: { uuid, unix_timestamp: 1 },
+      burrs: [],
+    }),
+  };
+  const brew = (grind_size: string) =>
+    draftWith({
+      bean: 'kenya',
+      method_of_preparation: 'v60',
+      mill: 'niche',
+      grind_size,
+    });
+
+  it('goes on in the steps it began with, until another value stands there', () => {
+    const sources = { ...MILLS, scale: TEXT_SCALE };
+    const steps: CountedGrind[] = [];
+    let draft = brew('14,5');
+    for (const by of [COARSER, COARSER, FINER, FINER] as const) {
+      steps.push(steppedInBrew(draft, by, sources, steps.at(-1)));
+      draft = brew(steps.at(-1).grind);
+    }
+
+    expect(steps.map(({ grind }) => grind)).toEqual([
+      '15',
+      '15,5',
+      '15',
+      '14,5',
+    ]);
+    // Of a typed 15 nobody knows a half.
+    const before = { grind: '15,5', since: '14,5' };
+    expect(steppedInBrew(brew('15'), COARSER, sources, before)).toEqual({
+      grind: '16',
+      since: '15',
+    });
+  });
+
+  it('is none at the end of the scale and for a sentence', () => {
+    const sources = { ...MILLS, scale: COMANDANTE };
+
+    expect(steppedInBrew(brew('0'), FINER, sources)).toBeUndefined();
+    expect(steppedInBrew(brew('unter 4'), FINER, sources)).toBeUndefined();
+  });
+
+  it('leads to the last one of the grinder where that of another still stands there', () => {
+    const typed = enterValue(
+      brew(''),
+      'grind_size',
+      { grind_size: '14.5' },
+      'own',
+    );
+    const draft = changeMill(
+      typed,
+      { mill: 'comandante' },
+      { ...MILLS, shows: () => true, fills: () => true },
+    );
+    expect(draft.values.grind_size).toBe('14.5');
+
+    for (const by of [FINER, COARSER] as const) {
+      expect(
+        steppedInBrew(draft, by, { ...MILLS, scale: COMANDANTE })?.grind,
+      ).toBe('26');
+    }
+    // Nothing was ever ground there with this bean and method.
+    expect(
+      steppedInBrew(draft, FINER, {
+        ...MILLS,
+        index: () => prefillIndex([]),
+        scale: COMANDANTE,
+      }),
+    ).toBeUndefined();
   });
 });

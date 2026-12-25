@@ -30,6 +30,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BeanModalSelectComponent } from '../../../app/beans/bean-modal-select/bean-modal-select.component';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
+import { leaveField } from '../../../services/a11y/leave-field';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import {
@@ -105,6 +106,7 @@ export class BrewBeanPartsComponent {
   private readonly beanNames = inject(BrewBeanNames);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public readonly parts = input.required<readonly IBrewBeanPart[]>();
   /** The weight of the beans is a shown parameter: its total is shown. */
@@ -246,7 +248,8 @@ export class BrewBeanPartsComponent {
   }
 
   protected select(index: number) {
-    this.leaveField();
+    // The panel of the next tab would drop what is still typed in this one.
+    leaveField(this.host.nativeElement);
     this.selected.set(index);
   }
 
@@ -312,7 +315,7 @@ export class BrewBeanPartsComponent {
   }
 
   protected async addBean() {
-    this.leaveField();
+    leaveField(this.host.nativeElement);
     const bean = await BeanModalSelectComponent.chooseOne(
       this.modalController,
       [],
@@ -348,16 +351,5 @@ export class BrewBeanPartsComponent {
       list.scrollLeft = end - list.clientWidth;
     }
     this.scrolled();
-  }
-
-  /**
-   * A field gives its value only once left. WebKit keeps the focus in it when
-   * a tab is tapped, and the panel of the next tab would drop it unsaved.
-   */
-  private leaveField() {
-    const field = document.activeElement;
-    if (field instanceof HTMLElement && field.closest('.bean-part-panel')) {
-      field.blur();
-    }
   }
 }
