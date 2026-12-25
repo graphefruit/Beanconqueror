@@ -2260,12 +2260,14 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - What devices have measured of the whole brew is a `Measured`: the amounts of water
   and beverage, the temperature that the machine is set to and the name of its
   profile. `MeasuredValues` (`src/brew-session/measured-values.ts`) is the only place
-  that writes it, and it is empty after a reset. For a view it is the signal
-  `measured`, which changes once a second at most while the clock runs and is whole
-  once the brew has stopped. Whoever owns the brew is told each value at once
-  (`taken()`) and lays it over what somebody has typed. An amount counts from 0 g
-  again once the scale is tared with its own button (`tared()`). The times of a brew
-  are measured by its clock, and the form still takes them itself.
+  that writes it. It goes with the recording: it is empty after a reset, once a stored
+  or an imported shot takes its place, and where a machine that was away at the start
+  measures the brew after all. For a view it is the signal `measured`, which changes
+  once a second at most while the clock runs and is whole once the brew has stopped.
+  Whoever owns the brew is told each value at once (`taken()`) and lays it over what
+  somebody has typed. An amount counts from 0 g again once the scale is tared with its
+  own button (`tared()`). The times of a brew are measured by its clock, and the form
+  still takes them itself.
 - The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
   began to run last. A tick that comes late, as in the background, moves none of
   those after it. When the clock stops it shows its true time, and tells it with a

@@ -8,15 +8,15 @@ import {
   STOP_P1,
 } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
+import { importedMachineStub, importShot } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import { XeniaStub } from './xenia-stub';
 
 /** What a brew hands out of the values that devices have measured; what the form makes of it, is in its brew. */
 describe('What devices have measured of a brew', () => {
   let driver: BrewSessionDriver;
-  const { startEspresso, openPourOver, phase, commands } = useBrewSession(
-    (own) => (driver = own),
-  );
+  const { openEspresso, startEspresso, openPourOver, phase, commands } =
+    useBrewSession((own) => (driver = own));
 
   const aMeticulous = () =>
     new MeticulousStub({
@@ -141,6 +141,37 @@ describe('What devices have measured of a brew', () => {
 
     await driver.wait(3500);
     expect(commands()).toEqual([START_P1, STOP_P1, STOP_P1, START_P1]);
+    expect(driver.measured()).toEqual({});
+  });
+
+  it('is nothing of what the scale has weighed in place of a machine that answers after all', async () => {
+    const machine = aMeticulous();
+    const scale = new RecordedScale();
+    await openEspresso({ machine, scale });
+    // It takes the start all the same, but nobody hears its reports for a while.
+    machine.loseConnection();
+    machine.stayAway();
+    machine.connectsAfter = 6000;
+    await driver.press('start');
+    scale.put({ vessel: 2 });
+    await driver.wait(3000);
+    expect(driver.measured()).toEqual({ beverage: 2 });
+
+    await driver.wait(4000);
+    expect(driver.measured()).toEqual({ profile: 'Morning' });
+    await driver.wait(30_000);
+    expect(driver.measured()).toEqual({ beverage: 36, profile: 'Morning' });
+  });
+
+  it('is nothing of a brew that an imported shot takes the place of', async () => {
+    await openEspresso({ machine: importedMachineStub('GAGGIMATE') });
+    await driver.press('timer');
+    await driver.play(weighed(8, (second) => 2 * second));
+    await driver.press('finish');
+    expect(driver.measured()).toEqual({ beverage: 15.8 });
+
+    await importShot(driver, { ms: 31_000, beverageQuantity: 36.2 });
+    expect(driver.result().brew.brew_beverage_quantity).toBe(36.2);
     expect(driver.measured()).toEqual({});
   });
 

@@ -945,21 +945,26 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private clearRecording(): void {
     this.recorder.clear();
-    this.readingPath.forget();
+    this.forgetRecorded();
     this.importedSeries.set([]);
-    this.pressureCourse = 'toRise';
   }
 
   /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
   private loadGraph(flow: BrewFlow): void {
     this.recorder.load(flow);
-    this.readingPath.forget();
+    this.forgetRecorded();
     this.machineLink.forgetNotes();
     this.brewEnd.forget();
-    this.pressureCourse = 'toRise';
     this.recordedPressures.forEach(({ actual_pressure }) =>
       this.notePressure(actual_pressure),
     );
+  }
+
+  /** What devices have told so far goes with the recording that it was told in. */
+  private forgetRecorded(): void {
+    this.readingPath.forget();
+    this.measuredValues.clear();
+    this.pressureCourse = 'toRise';
   }
 
   /**
@@ -1473,7 +1478,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // At once: the next brew can begin while the devices are still set back.
     const hadData = this.recorder.hasData();
     this.clearRecording();
-    this.measuredValues.clear();
     this.brewEnd.forget();
     this.machineLink.reset();
 
@@ -1878,7 +1882,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     await this.timerStartPressed('button');
     if (this.machineLink.listening === listening) {
       this.clearRecording();
-      this.measuredValues.clear();
       this.brewComponent.forgetWeighed();
       this.beginShot();
     }

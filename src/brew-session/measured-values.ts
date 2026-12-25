@@ -90,7 +90,7 @@ export class MeasuredValues {
     }
   }
 
-  /** The recording is thrown away, or the brew counts anew from here on. */
+  /** The recording is thrown away, or another one takes its place. */
   public clear(): void {
     this.values = NOTHING;
     this.hasNews = false;
