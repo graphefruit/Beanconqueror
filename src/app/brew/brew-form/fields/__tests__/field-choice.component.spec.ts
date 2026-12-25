@@ -162,6 +162,28 @@ describe('FieldChoiceComponent', () => {
     );
   });
 
+  it('begins each line of a broken word at the same edge, from right to left as well', async () => {
+    await show({ ...VESSEL, text: 'Espressotasse rot' });
+    await page.resize(110);
+
+    for (const dir of ['ltr', 'rtl'] as const) {
+      page.host.dir.set(dir);
+      await page.drawn();
+      const [word] = page.all('.bq-word');
+      const letters = document.createRange();
+      letters.selectNodeContents(word);
+      const edge = ({ left, right }: DOMRect) =>
+        Math.round(dir === 'rtl' ? right : left);
+
+      const lines = [...letters.getClientRects()].map(edge);
+
+      expect(lines.length).toBeGreaterThan(1);
+      expect(new Set(lines))
+        .withContext(dir)
+        .toEqual(new Set([edge(word.getBoundingClientRect())]));
+    }
+  });
+
   it('takes a row of its own where it has more to say', async () => {
     const basis = () => getComputedStyle(key()).flexBasis;
     expect(basis()).not.toBe('100%');

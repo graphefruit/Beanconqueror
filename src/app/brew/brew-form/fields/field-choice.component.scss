@@ -13,6 +13,12 @@
   }
 }
 
+// A word that breaks begins its lines where the page does, also where it is read the other way.
+.bq-pick-value:dir(rtl) .chosen:dir(ltr),
+.bq-pick-value:dir(ltr) .chosen:dir(rtl) {
+  text-align: end;
+}
+
 // New since another choice: a line under each line of its text, which moves nothing.
 .fresh .chosen {
   padding-block-end: calc(var(--bq-space-1) / 4);
