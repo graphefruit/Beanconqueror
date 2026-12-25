@@ -18,7 +18,7 @@ import { StepButtonsComponent } from './step-buttons.component';
   imports: [StepButtonsComponent, TranslatePipe],
   template: `
     {{ grind().size.label | translate }}: {{ grind().size.text || '–' }}
-    {{ grind().grinder }}
+    {{ grind().mill?.name }}
     <app-step-buttons
       [finer]="grind().finer"
       [coarser]="grind().coarser"
