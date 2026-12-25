@@ -110,7 +110,7 @@ function isCorrection(
 }
 
 /** What the brew session has measured for a field. */
-function measuredFor(
+export function measuredFor(
   field: DraftField,
   measured: Measured,
 ): Measured[keyof Measured] | undefined {
@@ -313,7 +313,7 @@ export function started(entry: BrewEntry): BrewEntry {
 }
 
 /** The last choice stays made: nothing tells of it any more, and nothing takes it back. */
-function withoutChange(entry: BrewEntry): BrewEntry {
+export function withoutChange(entry: BrewEntry): BrewEntry {
   return { ...omit(entry, 'changed'), draft: omit(entry.draft, 'change') };
 }
 
@@ -362,7 +362,7 @@ function draftForNext(draft: BrewDraft): BrewDraft {
   };
 }
 
-function withoutCurve(stored: IBrew): IBrew {
+export function withoutCurve(stored: IBrew): IBrew {
   return Object.assign(clone(stored), { flow_profile: '' });
 }
 
