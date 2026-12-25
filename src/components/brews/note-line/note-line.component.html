@@ -9,16 +9,10 @@
       aria-haspopup="dialog"
       (click)="opened.emit()"
     >
-      <app-sentence class="text" [text]="text()" />
-      <ng-container [ngTemplateOutlet]="arrow" />
+      <ng-container [ngTemplateOutlet]="words" />
     </button>
   } @else {
-    <p class="words">
-      <app-sentence class="text" [text]="text()" />
-      @if (more()) {
-        <app-sentence class="more" [text]="more()" />
-      }
-    </p>
+    <p class="words"><ng-container [ngTemplateOutlet]="words" /></p>
   }
 }
 @if (keys().length > 0) {
@@ -44,6 +38,16 @@
     }
   </span>
 }
+
+<ng-template #words>
+  <app-sentence class="text" [text]="text()" />
+  @if (opens()) {
+    <ng-container [ngTemplateOutlet]="arrow" />
+  }
+  @if (more()) {
+    <app-sentence class="more" [text]="more()" />
+  }
+</ng-template>
 
 <!-- Joined to the word before it. -->
 <ng-template #arrow

@@ -217,6 +217,18 @@ describe('NoteLineComponent', () => {
     expect([host.opened, host.pressed]).toEqual([1, []]);
   });
 
+  it('says what it means also where its words are a key', async () => {
+    host.text.set('Method → V60: 3 values new');
+    host.more.set('Grind size, dose and water');
+    host.opens.set(true);
+    await render();
+
+    const words = find('button.words');
+    expect(words.textContent).toContain('Grind size, dose and water');
+    expect(box('.more').top).toBeGreaterThanOrEqual(box('.leads').bottom - 1);
+    expect(box('.more').left).toBe(box('.text').left);
+  });
+
   it('keeps a key beside the words while both have room, else below at the end', async () => {
     host.warn.set(true);
     host.actions.set([AGAIN]);
