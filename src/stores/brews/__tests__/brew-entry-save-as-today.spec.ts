@@ -316,6 +316,32 @@ describe('a brew that is saved by the form of today and by the new rules', () =>
     });
   }
 
+  for (const [name, amount, hides] of [
+    [
+      'another method does not have it then',
+      'brew_quantity',
+      () => both.chooses('method_of_preparation', 'Lever'),
+    ],
+    [
+      'its field is switched off then',
+      'brew_beverage_quantity',
+      () => both.switchesOff('brew_beverage_quantity'),
+    ],
+  ] as const) {
+    it(`has an amount that was taken from the scale after the shot, although ${name}`, async () => {
+      await both.stores(stored);
+      await both.opens({ preparation: 'V60' }, true);
+      await both.runs(9000, 0);
+      await both.weighs(amount, 221.5);
+      await hides();
+
+      const saved = await both.saves();
+
+      expectSame(saved);
+      expect(saved.now[amount]).toBe(221.5);
+    });
+  }
+
   it('has the time that somebody has set, a new one as well as a stored one', async () => {
     const at = new Date(2025, 11, 24, 7, 30, 15);
     await opensStored({ ...FULL, method_of_preparation: 'V60' });
@@ -478,6 +504,19 @@ describe('a brew that is saved by the form of today and by the new rules', () =>
 
       expect(today.coffee_first_drip_time).toBe(0);
       expect(now.coffee_first_drip_time).toBe(FULL.coffee_first_drip_time);
+    });
+
+    it('in an amount that somebody has typed over one from the scale: it goes with its field', async () => {
+      await both.stores(stored);
+      await both.opens({ preparation: 'V60' }, true);
+      await both.weighs('brew_quantity', 221.5);
+      await both.types('brew_quantity', '230');
+      await both.switchesOff('brew_quantity');
+
+      const { today, now } = await both.saves();
+
+      expect(today.brew_quantity).toBe(230);
+      expect(now.brew_quantity).toBe(0);
     });
 
     it('in the machine of a stored brew, which is back with its method', async () => {

@@ -406,16 +406,32 @@ describe('a new brew, by what nobody could see of it', () => {
     });
   }
 
-  it('stores an amount that a tap has weighed all the same, until somebody types another', () => {
-    for (const field of ['brew_quantity', 'brew_beverage_quantity'] as const) {
-      const weighed = full().takes(field, { [field]: 221 });
-      const typed = full()
-        .takes(field, { [field]: 221 })
-        .types(field, { [field]: 230 });
+  for (const [when, brew] of [
+    ['before the shot', () => full()],
+    ['after it', () => full().starts().stops()],
+  ] as const) {
+    it(`stores an amount that a tap has weighed ${when} all the same, until somebody types another`, () => {
+      for (const field of [
+        'brew_quantity',
+        'brew_beverage_quantity',
+      ] as const) {
+        const weighed = () => brew().takes(field, { [field]: 221 });
+        const typed = weighed().types(field, { [field]: 230 });
 
-      expect(storedOf(weighed, without(field))[field]).toBe(221);
-      expect(storedOf(typed, without(field))[field]).toBe(0);
-    }
+        expect(storedOf(weighed(), without(field))[field]).toBe(221);
+        expect(storedOf(typed, without(field))[field]).toBe(0);
+      }
+    });
+  }
+
+  it('stores what somebody has corrected after the shot in an amount weighed before it', () => {
+    const brew = full()
+      .takes('brew_quantity', { brew_quantity: 221 })
+      .starts()
+      .stops()
+      .types('brew_quantity', { brew_quantity: 230 });
+
+    expect(storedOf(brew, without('brew_quantity')).brew_quantity).toBe(230);
   });
 
   it('does not store what the machine was set to: that goes with its field', () => {

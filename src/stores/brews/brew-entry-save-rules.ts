@@ -152,15 +152,18 @@ function unseenIn(
 
 /**
  * Whether clock or scale have measured a time or an amount, corrected or not. The clock also
- * has a time that was typed for a brew which never ran, but that is not measured.
+ * has a time that was typed for a brew which never ran, but that is not measured. What a tap
+ * has taken from the scale is gone once somebody types another amount in its place.
  */
 function wasMeasured(
   field: DraftField,
-  { draft }: BrewEntry,
+  { draft, corrected }: BrewEntry,
   measured: Measured,
 ): boolean {
   const isOfShot = draft.brewed && measuredFor(field, measured) !== undefined;
-  const isTaken = originOf(draft, field).kind === 'measured';
+  const isTaken =
+    originOf(draft, field).kind === 'measured' ||
+    corrected[field]?.by === 'measured';
   return (
     (MEASURED_BREW_FIELDS as readonly DraftField[]).includes(field) &&
     (isOfShot || isTaken)
