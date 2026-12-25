@@ -298,6 +298,29 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(hand.run.state()).toEqual({ phase: 'before' });
   });
 
+  describe('while a start gets ready, whose place no shot can take', () => {
+    it('leaves the form as it is', async () => {
+      hand.run.progress.starts();
+      await component.importShot();
+
+      expect(formBrew.note).toBe('Old');
+      expect(brewTime()).toEqual([0, 0]);
+      expect(form.shotImport()).toBeUndefined();
+    });
+
+    it('takes nothing back, but does once that is over', async () => {
+      await component.importShot();
+      hand.run.progress.starts();
+      expect(component.undoShotImport()).toBeFalse();
+      expect(formBrew.note).toBe('Sour');
+      expect(form.shotImport()).toBeDefined();
+
+      hand.run.progress.resets();
+      expect(component.undoShotImport()).toBeTrue();
+      expect(formBrew.note).toBe('Old');
+    });
+  });
+
   it('keeps nothing of the first shot that the second does not give', async () => {
     await component.importShot();
     choice = {

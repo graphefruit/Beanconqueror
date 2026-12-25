@@ -1664,7 +1664,9 @@ export class BrewBrewingPreparationDeviceComponent
     _machine: string,
   ): void {
     const form = this.brewComponent;
-    form.makeRoomForShot();
+    if (!form.makeRoomForShot()) {
+      return;
+    }
     const data = form.data;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     if (this.beforeImport) {
@@ -1787,16 +1789,15 @@ export class BrewBrewingPreparationDeviceComponent
     };
   }
 
-  /** "Undo" of the origin line: the form as before the first import. */
-  public undoShotImport(): void {
+  /** "Undo" of the origin line: the form as before the first import. Returns whether it is. */
+  public undoShotImport(): boolean {
     const before = this.beforeImport;
     const form = this.brewComponent;
-    if (!before) {
-      return;
+    // Another brew can have begun since, or be about to.
+    if (!before || !form.makeRoomForShot()) {
+      return false;
     }
     this.beforeImport = undefined;
-    // Another brew can have begun since.
-    form.makeRoomForShot();
     if (before.shot) {
       form.showShot(before.shot);
     } else {
@@ -1809,6 +1810,7 @@ export class BrewBrewingPreparationDeviceComponent
     this.restoreBeforeImport(before);
     form.shotImport.set(undefined);
     form.checkChanges();
+    return true;
   }
 
   /** Puts the values of the form back as they were before the first import. */

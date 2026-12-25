@@ -139,6 +139,7 @@ describe('A shot that is imported', () => {
       await driver.wait(3000);
       await undo();
 
+      expect(driver.result().said).toContain('SHOT_IMPORT.UNDONE');
       expect(brewed()).toEqual(amounts);
       expect(driver.measured()).toEqual(measured);
       expect(driver.result().flow).toEqual(before.flow);
@@ -285,6 +286,27 @@ describe('A shot that is imported', () => {
       await driver.wait(300);
       expect(driver.reading().onScale).toBe(12);
     });
+  });
+
+  it('is none while a start gets ready, whose brew then counts from 0 as ever', async () => {
+    await openEspresso({
+      machine: importedMachineStub('GAGGIMATE'),
+      settings: {
+        brew_timer_start_delay_active: true,
+        brew_timer_start_delay_time: 5,
+      },
+    });
+    await driver.tap('timer');
+    await driver.wait(1000);
+    expect(driver.state().phase).toBe('starting');
+
+    await importShot(driver, SHOT);
+    expect(driver.shows('SHOT_IMPORT.ORIGIN')).toBeFalse();
+    expect(brewed()).toEqual([0, 0]);
+
+    await driver.wait(5000);
+    expect(phase()).toBe('running');
+    expect(brewed()).toEqual([1, 0]);
   });
 
   describe('ends what is still under way', () => {

@@ -949,10 +949,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** "Undo" of the origin line: the form as before the import. */
   protected undoShotImport(): void {
-    this.brewBrewingPreparationDeviceEl?.undoShotImport();
-    this.announcer.announce(
-      this.translate.instant('SHOT_IMPORT.UNDONE') as string,
-    );
+    if (this.brewBrewingPreparationDeviceEl?.undoShotImport()) {
+      this.announcer.announce(
+        this.translate.instant('SHOT_IMPORT.UNDONE') as string,
+      );
+    }
   }
 
   /** "Bloom time, 0:40": the value went into its field, the button is gone. */
@@ -1747,16 +1748,21 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * To call before an imported shot takes the place of what is here, or makes room again for what
-   * was before it: a brew that still runs is over then, and nobody waits for one any more.
+   * was before it: a brew that still runs is over then, and nobody waits for one any more. False,
+   * and nothing changes, while a start gets ready: that goes on, and no shot can take its place.
    */
-  public makeRoomForShot(): void {
+  public makeRoomForShot(): boolean {
     const session = this.session();
+    if (session.progress.phase() === 'starting') {
+      return false;
+    }
     if (session.progress.awaitsShot()) {
       void session.reset();
-      return;
+    } else {
+      this.endWaitForScale();
+      this.endForSaving();
     }
-    this.endWaitForScale();
-    this.endForSaving();
+    return true;
   }
 
   /** What is here of a brew. Undefined where nothing was brewed or stored. */
