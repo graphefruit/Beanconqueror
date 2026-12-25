@@ -188,7 +188,7 @@ describe('a brew that was put aside', () => {
 
       const { entry } = takeUp(onRed, withBurrs(['red']));
       expect(entry.draft.values.mill).toBe('comandante');
-      expect(entry.draft.values.mill_burr).toBeUndefined();
+      expect(entry.draft.values.mill_burr).toBe('comandante');
       expect(entry.leftOut).toEqual([
         { of: 'mill', name: 'red burrs', gone: 'archived' },
       ]);
@@ -205,11 +205,11 @@ describe('a brew that was put aside', () => {
       ]);
     });
 
-    it('goes on with those in the grinder where it has named none', () => {
+    it('goes on with those that were in the grinder where nobody has chosen any', () => {
       const off = { settings: settings(false) };
       const mills = [mill('comandante', { burrs: burrs('comandante') })];
       const kept = putAside(withBurrs([], { ...off, mills }));
-      expect(kept.entry.draft.values.mill_burr).toBeUndefined();
+      expect(kept.entry.draft.values.mill_burr).toBe('red');
 
       const { entry } = takeUp(kept, withBurrs([], { ...off, mills }));
       expect(entry).toEqual(kept.entry);

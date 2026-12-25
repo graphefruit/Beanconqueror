@@ -4,7 +4,7 @@
 // A number, its unit and its name, one below the other. A row of the plate lays its values out
 // in one grid: with `display: contents` each part takes the place there that the row gives it
 // (`--number-at`, `--name-at`; `--side` for the end of the line, `--name-line` for a name beside
-// its number), as a name can be wider than its number.
+// its number, `--name-shown` for one that has to give way), as a name can be wider than its number.
 :host {
   display: grid;
   justify-items: start;
@@ -134,7 +134,7 @@ app-digit-roll.rolling + input {
   grid-area: var(--name-at, auto);
   align-self: var(--name-line, start);
   justify-self: var(--side, start);
-  display: inline-flex;
+  display: var(--name-shown, inline-flex);
   align-items: end;
   gap: calc(var(--bq-space-1) * 1.25);
   min-width: 0;

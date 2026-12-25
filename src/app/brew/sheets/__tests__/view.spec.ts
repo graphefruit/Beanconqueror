@@ -42,13 +42,8 @@ describe('the sheet "View" of a brew', () => {
   };
   const open = async (): Promise<LiveViewControls> => {
     void form.get(BrewFormSheets).open('view');
-    for (let i = 0; i < 40 && !form.questions.options; i++) {
-      await new Promise((resolve) => setTimeout(resolve));
-    }
-    const { controls } = form.questions.options.componentProps as {
-      controls: LiveViewControls;
-    };
-    return controls;
+    const { componentProps } = await form.questions.nextSheet();
+    return (componentProps as { controls: LiveViewControls }).controls;
   };
   const chart = () => form.find('app-live-chart');
   const isLarge = () => form.all('.panel app-live-plate').length === 1;
@@ -118,7 +113,6 @@ describe('the sheet "View" of a brew', () => {
 
   it('offers a camera on an iPhone alone, which stops as the live view closes', async () => {
     expect((await open()).camera).toBeUndefined();
-    await form.questions.close();
 
     spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
     const { camera } = await open();

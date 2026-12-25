@@ -11,6 +11,7 @@ import {
 import { shotWith } from '../../../../stores/brews/__tests__/played-brew';
 import type { DraftField } from '../../../../stores/brews/brew-draft';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
+import { brewRef } from '../../../../stores/brews/brew-prefill-index';
 import {
   fieldText,
   type TypedField,
@@ -36,6 +37,7 @@ export function formSources(
     curveOf,
     brewsOf: (method) =>
       stored.brews.filter((brew) => brew.method_of_preparation === method),
+    brewOf: (uuid) => stored.brews.find((brew) => brewRef(brew).brew === uuid),
     equipment: signal({ waters: [], vessels: [] }),
     beanUsageOf: () => undefined,
     writing: signal({ language: 'de', msDigits: 1, grindAsNumber: false }),

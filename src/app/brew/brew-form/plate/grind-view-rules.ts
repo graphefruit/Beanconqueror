@@ -1,4 +1,3 @@
-import type { Origin } from '../../../../stores/brews/brew-draft';
 import type {
   FieldView,
   FieldWords,
@@ -12,8 +11,8 @@ import type { EarlierGrind, EarlierGrinds, GrindView } from './grind-view';
 /** What the grind size of a brew is compared with follows from. */
 export interface EarlierGrindFacts {
   readonly size: FieldView;
-  /** Where that comes from. */
-  readonly origin?: Origin;
+  /** It was filled in from a brew with another bean, see beanOfGrind(). */
+  readonly isOfOtherBean: boolean;
   /** Those of the last brews with this bean, as they are stored, see lastGrinds(). */
   readonly last: readonly string[];
   readonly words: FieldWords;
@@ -47,18 +46,17 @@ function earlierGrind(stored: string, words: FieldWords): EarlierGrind {
 /** What stands beside the grind size, or below one in words. */
 export function earlierGrinds({
   size,
-  origin,
+  isOfOtherBean,
   last,
   words,
 }: EarlierGrindFacts): EarlierGrinds {
   // One that was set for another grinder says so in their place.
   const isOffered = size.tools.includes('lastGrinds') && !size.hint;
+  const own = isOffered ? last : [];
   return {
-    last: isOffered ? last.map((stored) => earlierGrind(stored, words)) : [],
-    isOfOtherBean:
-      size.text !== '' &&
-      origin?.kind === 'prefilled' &&
-      origin.rule === 'mill-preparation',
+    last: own.map((stored) => earlierGrind(stored, words)),
+    // Those of this bean can be taken, and their sheet says where the one that is set comes from.
+    isOfOtherBean: isOfOtherBean && own.length === 0,
   };
 }
 
@@ -74,8 +72,10 @@ function numberOf({
 }: EarlierGrindFacts): Pick<GrindView, 'size' | 'ownUnit'> {
   const { label, text, state, fresh, hint } = size;
   const written = size.unit ? undefined : writtenGrind(text);
-  const ownUnit = written?.unit;
-  const unit = size.unit ?? ownUnit?.trim();
+  const unit = size.unit ?? written?.unit.trim();
+  // One of another grinder, or from before this one got its scale, means nothing here.
+  const goesAlong = words.grindScale.kind === 'text' && !hint;
+  const ownUnit = goesAlong ? written?.unit : '';
   // That of another grinder does not count in the scale of this one.
   const number = hint ? NaN : numberIn(text, words.grindScale);
   return {
@@ -94,12 +94,33 @@ function numberOf({
   };
 }
 
+/** The longest of a number and of those that a step leads to: 14 takes as much room as 14.5. */
+function widestOf(
+  { size }: Pick<GrindView, 'size'>,
+  { steps: { finer, coarser }, words }: GrindFacts,
+): string | undefined {
+  // A unit stands right behind its number, so nothing is kept free there.
+  if (size.text === '' || size.isNamedByUnit) {
+    return undefined;
+  }
+  return [finer, coarser]
+    .filter((step) => step !== undefined)
+    .map((step) => earlierGrind(step, words).text)
+    .reduce(
+      (widest, text) => (text.length > widest.length ? text : widest),
+      size.text,
+    );
+}
+
 export function grindView(facts: GrindFacts): GrindView {
   const { mill, steps, words } = facts;
   const { hint } = facts.size;
+  const number = numberOf(facts);
+  const widest = widestOf(number, facts);
   return {
     ...earlierGrinds(facts),
-    ...numberOf(facts),
+    ...number,
+    ...(widest && { widest }),
     ...(mill && { mill }),
     ...(hint && { hint }),
     ...(steps.finer && { finer: saidGrind(steps.finer, words) }),

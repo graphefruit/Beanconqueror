@@ -160,7 +160,7 @@ export class BrewFormView {
     return (
       size && {
         size,
-        origin: this.brew.entry().draft.origins.grind_size,
+        isOfOtherBean: this.facts.beanOfGrind() !== undefined,
         last: this.facts.lastGrinds(),
         words: this.facts.words(),
       }

@@ -45,12 +45,8 @@ describe('the sheet of a mark', () => {
     field: 'coffee_first_drip_time' | 'coffee_blooming_time',
   ): Promise<void> => {
     void form.get(BrewFormSheets).open('mark', { field });
-    for (let i = 0; i < 40 && !form.questions.options; i++) {
-      await new Promise((resolve) => setTimeout(resolve));
-    }
-    const { controls } = form.questions.options.componentProps as {
-      controls: MarkControls;
-    };
+    const { componentProps } = await form.questions.nextSheet();
+    const { controls } = componentProps as { controls: MarkControls };
     sheet = TestBed.createComponent(MarkSheetComponent);
     sheet.componentRef.setInput('controls', controls);
     document.body.append(element());
@@ -73,7 +69,7 @@ describe('the sheet of a mark', () => {
   it('is named as the mark is in the bar and in the chart', async () => {
     await open('coffee_first_drip_time');
     expect(element().querySelector('h1').textContent).toBe('First drip');
-    expect(form.questions.options.htmlAttributes['aria-label']).toBe(
+    expect(form.questions.sheets[0].htmlAttributes['aria-label']).toBe(
       'First drip',
     );
     expect(field().value).toBe('0:06,0');

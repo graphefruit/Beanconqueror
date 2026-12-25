@@ -1,11 +1,18 @@
 import moment from 'moment';
 
-import { EMPTY_VALUES, type DraftValues } from '../brew-draft';
+import {
+  EMPTY_VALUES,
+  type BrewDraft,
+  type DraftValues,
+  type GrindGround,
+} from '../brew-draft';
 import {
   equipmentNames,
   fieldsWithoutChoice,
+  grinderOfGrind,
   type EquipmentSources,
 } from '../brew-equipment-rules';
+import { prefillIndex } from '../brew-prefill-index';
 import { kitchen, mill, v60 } from './kitchen-to-brew-in';
 
 const TEXTS: Readonly<Record<string, string>> = {
@@ -130,6 +137,61 @@ describe('what a brew is made with, by its names', () => {
         },
       }).set_custom_brew_time,
     ).toBe('today, 07:42');
+  });
+});
+
+describe('the grinder that a grind size was set for', () => {
+  const CLICKS = { kind: 'clicks', step: 1, min: 0, max: 40 } as const;
+  const COMANDANTE = mill('comandante', {
+    name: 'Comandante',
+    grind_scale: CLICKS,
+  });
+  const [NICHE] = sources().mills;
+  const of = (uuid: string, mill_burr?: string): GrindGround => ({
+    mill: uuid,
+    mill_burr,
+    method_of_preparation: 'v60',
+  });
+
+  /** In a brew on this grinder, with what somebody has typed there for that one. */
+  function seenOn(
+    now: GrindGround,
+    grindOf: GrindGround,
+    mills: readonly (typeof NICHE)[] = [NICHE, COMANDANTE],
+  ) {
+    const draft: BrewDraft = {
+      entry: 'new',
+      values: values({ ...now, grind_size: '14' }),
+      origins: { grind_size: { kind: 'own', grindOf } },
+    };
+    return grinderOfGrind(draft, { mills, index: () => prefillIndex([]) });
+  }
+
+  it('is none as long as the brew has that one', () => {
+    expect(seenOn(of('niche', 'mizen'), of('niche', 'mizen'))).toBeUndefined();
+    expect(seenOn(of('comandante'), of('comandante'))).toBeUndefined();
+  });
+
+  it('has its scale along, and its burrs in its name where it has a choice of them', () => {
+    expect(seenOn(of('niche', 'mizen'), of('comandante'))).toEqual({
+      name: 'Comandante',
+      scale: jasmine.objectContaining({ kind: 'clicks' }) as never,
+    });
+    expect(seenOn(of('comandante'), of('niche', 'mizen'))?.name).toBe(
+      'Niche Zero – Mizen',
+    );
+  });
+
+  it('is told by its burrs where only these are others', () => {
+    expect(seenOn(of('niche', 'mizen'), of('niche', 'stock'))?.name).toBe(
+      'Niche Zero – Stock',
+    );
+  });
+
+  it('has no name any more once it was deleted, and its text is read as it stands there', () => {
+    expect(seenOn(of('niche', 'mizen'), of('comandante'), [NICHE])).toEqual({
+      scale: { kind: 'text' },
+    });
   });
 });
 

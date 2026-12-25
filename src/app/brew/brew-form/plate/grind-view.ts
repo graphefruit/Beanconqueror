@@ -17,12 +17,14 @@ export interface EarlierGrind {
 export interface EarlierGrinds {
   /** Those of the last brews with this bean, the newest first, without the one that is set. */
   readonly last: readonly EarlierGrind[];
-  /** The one that is set comes from another bean, as nobody has ground this one yet. */
+  /** The one that is set comes from another bean, and there is none of this one to take. */
   readonly isOfOtherBean: boolean;
 }
 
 export interface GrindView extends EarlierGrinds {
   readonly size: PlateNumber;
+  /** The longest that a step from here makes of it, for which its place is wide enough at any time. */
+  readonly widest?: string;
   /**
    * What the text has behind its number, " clicks", where no scale of the grinder says that: it
    * goes along with what is typed there.

@@ -1,4 +1,5 @@
 @use '../../../theme/paper-card';
+@use '../../../theme/row-key';
 
 :host {
   display: block;
@@ -58,22 +59,8 @@ button {
   margin: 0;
   padding: calc(var(--bq-space-1) * 2.5) var(--bq-space-2);
   padding-inline-start: calc(var(--bq-space-1) * 2.5);
-  border: 0;
   border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-
-  &:active {
-    background: var(--bq-surface-fill);
-  }
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: calc(-1 * var(--bq-focus-ring-width));
-  }
+  @include row-key.look;
 }
 
 ion-icon {

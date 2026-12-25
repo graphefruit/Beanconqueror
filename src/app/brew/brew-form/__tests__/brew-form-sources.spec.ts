@@ -14,7 +14,10 @@ import {
   settings,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { firstChoice } from '../../../../stores/brews/brew-choice-rules';
-import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import {
+  brewRef,
+  prefillIndex,
+} from '../../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
@@ -81,6 +84,8 @@ describe('what the rules of a brew ask in its form', () => {
             byPreparation: () => new Map(),
             storedBrewsOf: (key: string, uuid: string) =>
               WITH_JUG.filter((brew) => brew[key] === uuid),
+            storedBrew: (uuid: string) =>
+              WITH_JUG.find((brew) => brewRef(brew).brew === uuid),
           },
         },
         {
@@ -116,6 +121,7 @@ describe('what the rules of a brew ask in its form', () => {
       vessels: [JUG],
     } as never);
     expect(sources.brewsOf('v60')).toEqual(WITH_JUG);
+    expect(sources.brewOf(brewRef(WITH_JUG[0]).brew)).toBe(WITH_JUG[0]);
     expect(sources.beanUsageOf('kenya')?.grams).toBe(180);
   });
 
