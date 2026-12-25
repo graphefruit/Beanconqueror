@@ -42,7 +42,7 @@ import type {
   MountOptions,
   Viewport,
 } from './brew-chart-port';
-import { markExtent, marksOnAxis } from './brew-marks';
+import { markExtent, marksOnAxis, stopMarkOf } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
@@ -1018,7 +1018,7 @@ export class UplotRenderer implements BrewChartPort {
       format: (value) => this.axisText(lib, value),
       formatTime: formatSeconds,
       short: graphShortLabels(textScale),
-      target: () => this.stopMark() !== undefined,
+      target: () => stopMarkOf(this.annotations) !== undefined,
     };
     const { pxRatio: ratio } = lib;
     return liveAxesPlugin(
@@ -1035,10 +1035,6 @@ export class UplotRenderer implements BrewChartPort {
       : lib.fmtNum(value);
   }
 
-  private stopMark(): ChartAnnotation | undefined {
-    return this.annotations.find(({ id }) => id === 'target');
-  }
-
   private axisMarks(): readonly ChartAnnotation[] {
     return marksOnAxis(this.annotations, this.live?.pauses ?? []);
   }
@@ -1048,7 +1044,7 @@ export class UplotRenderer implements BrewChartPort {
     if (!this.options.labelsOutside) {
       return false;
     }
-    const { figure, label } = this.stopMark() ?? {};
+    const { figure, label } = stopMarkOf(this.annotations) ?? {};
     const stop = [figure, label].join();
     const isOther = stop !== this.roomedStop;
     this.roomedStop = stop;

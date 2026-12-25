@@ -1,6 +1,7 @@
 import type uPlot from 'uplot';
 
 import type { ChartAnnotation } from './brew-chart-port';
+import { stopMarkOf } from './brew-marks';
 import { TextWidths } from './graph-text';
 import {
   EDGE_PX,
@@ -78,7 +79,7 @@ export class OutsideLabels implements LiveLabels {
 
   public padding(u: uPlot, side: LiveSide): number {
     const { axes, fontPx, format, margin, short } = this.spec;
-    const stop = side === 'left' ? this.stopMark() : undefined;
+    const stop = side === 'left' ? stopMarkOf(this.spec.marks()) : undefined;
     const isWeighed = axes.some(
       ({ axisId, index }) => axisId === 'weight' && u.axes[index]?.show,
     );
@@ -135,10 +136,6 @@ export class OutsideLabels implements LiveLabels {
     return width / ratio;
   }
 
-  private stopMark(): ChartAnnotation | undefined {
-    return this.spec.marks().find(({ kind }) => kind === 'hline');
-  }
-
   private numberOf({ figure, y }: ChartAnnotation): string {
     return figure ?? this.spec.format(y);
   }
@@ -161,7 +158,7 @@ export class OutsideLabels implements LiveLabels {
 
   /** The stop weight at its line; without an axis beside it the number has its unit with it. */
   private drawStop(frame: Frame, withUnit: boolean): StopLabel | undefined {
-    const mark = this.stopMark();
+    const mark = stopMarkOf(this.spec.marks());
     const { u, ctx, r, size } = frame;
     const axisId = mark?.axisId ?? 'weight';
     if (!mark || !Number.isFinite(u.scales[axisId]?.min)) {

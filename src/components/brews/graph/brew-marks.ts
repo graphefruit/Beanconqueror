@@ -211,6 +211,13 @@ export function marksOnAxis(
   );
 }
 
+/** The mark of the weight at which the brew is stopped, if it has one. */
+export function stopMarkOf(
+  marks: readonly ChartAnnotation[],
+): ChartAnnotation | undefined {
+  return marks.find(({ id }) => id === 'target');
+}
+
 /** The values of the lines on an axis, which the axis has to reach. */
 export function markExtent(
   marks: readonly ChartAnnotation[],
