@@ -185,9 +185,11 @@ export class BrewFormView {
   public readonly warnings = this.shown(() =>
     deviceWarnings(this.devices.facts(), this.devices.words()),
   );
-  public readonly machine = this.shown(() =>
+  /** Also while the live view lies over the form: its title and "Start" have the program. */
+  public readonly machineNow = keptView(() =>
     machineView(this.brew.entry(), this.machineFacts(), this.devices.words()),
   );
+  public readonly machine = this.shown(() => this.machineNow());
   public readonly webhook = this.shown(webhookLine);
   public readonly changed = this.shown(() =>
     this.phase() === 'before'

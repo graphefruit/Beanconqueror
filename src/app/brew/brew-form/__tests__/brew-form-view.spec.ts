@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 
 import { BluetoothTypes, ScaleType } from '../../../../classes/devices/types';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import {
+  espresso,
   kitchen,
   settings,
   type Kitchen,
@@ -15,6 +17,8 @@ import { DeviceState } from '../../../../stores/devices/device-state';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
+import { MACHINE_FACES } from '../../machines/machine-faces';
+import { newParams } from '../../machines/new-params';
 import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormBar } from '../brew-form-bar';
 import { BrewFormChart } from '../brew-form-chart';
@@ -22,6 +26,7 @@ import { BrewFormDevices } from '../brew-form-devices';
 import { BrewFormView } from '../brew-form-view';
 import { BrewNewPage } from '../brew-new.page';
 import { MACHINE_OF_BREW } from '../form-machine';
+import { LiveLayer } from '../live-layer';
 import { OpenedForm } from './opened-form';
 
 const SCALE = {
@@ -300,5 +305,36 @@ describe('the machine of a brew in its form', () => {
       connected: true,
     });
     expect(form.get(BrewFormBar).buttons().main).toBe('import');
+  });
+
+  it('has its program in the title of the live view, also one that is chosen while that is open', async () => {
+    const { SANREMO_YOU } = PreparationDeviceType;
+    const machine = new StandInMachine();
+    machine.answers(SANREMO_YOU);
+    TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
+    const { title } = MACHINE_FACES[SANREMO_YOU];
+    const name = (shown: typeof title) =>
+      Object.assign(MACHINE_FACES[SANREMO_YOU], { title: shown });
+    name(({ selectedMode }) => selectedMode);
+    const method = { connectedPreparationDevice: { type: SANREMO_YOU } };
+    form = new OpenedForm(
+      BrewNewPage,
+      {},
+      kitchen({ methods: [espresso(method as object)], brews: [] }),
+    );
+    await form.filled();
+    form.get(LiveLayer).open();
+    await form.drawn();
+
+    form.get(BrewEntryEditor).setParams({
+      ...newParams(SANREMO_YOU),
+      selectedMode: SanremoYOUMode.PROFILE_P2_CONTROLLING,
+    });
+    await form.drawn();
+
+    expect(form.find('app-live-view h1').textContent).toBe(
+      SanremoYOUMode.PROFILE_P2_CONTROLLING,
+    );
+    name(title);
   });
 });

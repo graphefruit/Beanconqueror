@@ -25,7 +25,7 @@ export class BrewFormBar {
 
   public readonly buttons = keptView(() => {
     const { machine } = this.devices.facts();
-    const { startLabel } = this.view.machine();
+    const { startLabel } = this.view.machineNow();
     const { bloom, firstDrip } = this.brew.moments();
     return barOf(this.session.state(), this.session.offers(), {
       sources: this.session.sources(),

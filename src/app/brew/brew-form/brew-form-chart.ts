@@ -59,6 +59,6 @@ export class BrewFormChart {
 
   /** What stands over the live view: the program of the machine, else the method. */
   public readonly title = computed(
-    () => this.view.machine().title ?? this.facts.method()?.name ?? '',
+    () => this.view.machineNow().title ?? this.facts.method()?.name ?? '',
   );
 }
