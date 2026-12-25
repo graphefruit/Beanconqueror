@@ -193,6 +193,15 @@ describe('ShotsTodayComponent', () => {
     }
   });
 
+  it('stands on a tablet below the four programs of the head', async () => {
+    await page.resize(976);
+    const starts = ['.time', '.program', '.grams', '.miss', '.duration'].map(
+      (selector) => page.place(page.find(selector)).from,
+    );
+    // There a program begins 20 behind the line before it.
+    expect(starts).toEqual([12, 74, 265, 509, 753]);
+  });
+
   it('stands from right to left as from left to right, mirrored', async () => {
     const places = () =>
       ['.time', '.program', '.grams', '.miss', '.duration', 'ion-icon'].map(
