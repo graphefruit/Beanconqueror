@@ -31,6 +31,10 @@ ion-content {
   background: var(--bq-surface-page);
 }
 
+.below-title {
+  container-type: inline-size;
+}
+
 .cards {
   display: flex;
   flex-direction: column;

@@ -8,6 +8,9 @@
 </ion-header>
 <ion-content [inert]="live.covers()" [attr.aria-busy]="isFilled() ? null : 'true'">
   <div class="paper">
+    <div class="below-title bq-on-head">
+      <app-form-line below [line]="view.line()" (told)="run($event)" />
+    </div>
     @if (view.isOver()) {
       <app-result-plate
         [beans]="view.beans()"

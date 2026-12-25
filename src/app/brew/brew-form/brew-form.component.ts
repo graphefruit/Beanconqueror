@@ -44,6 +44,7 @@ import {
 } from './cards/rating-card.component';
 import { FormFootComponent } from './form-foot.component';
 import { FormHeadComponent } from './form-head.component';
+import { FormLineComponent } from './form-line.component';
 import { LiveLayer } from './live-layer';
 import { BrewPlateComponent } from './plate/brew-plate.component';
 import { ResultPlateComponent } from './plate/result-plate.component';
@@ -64,6 +65,7 @@ import type { Told } from './told';
     FieldsCardComponent,
     FormFootComponent,
     FormHeadComponent,
+    FormLineComponent,
     GraphCardComponent,
     IonContent,
     IonHeader,

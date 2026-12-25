@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   input,
   output,
 } from '@angular/core';
@@ -12,9 +11,9 @@ import { closeOutline, ellipsisHorizontal } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { HeadLineComponent } from '../../../components/header/head-line.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { FormLineComponent } from './form-line.component';
 import type { HeadLine } from './head-line';
 import type { Told } from './told';
 
@@ -23,9 +22,9 @@ import type { Told } from './told';
   selector: 'app-form-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FormLineComponent,
     HeaderButtonComponent,
     HeaderComponent,
-    HeadLineComponent,
     IonButton,
     TranslatePipe,
   ],
@@ -35,7 +34,6 @@ import type { Told } from './told';
       start
       titleId="brew-form-title"
       [title]="title()"
-      [subtitle]="line().leadsTo ? '' : words()"
       [rolled]="rolled()"
     >
       <app-header-button
@@ -45,16 +43,7 @@ import type { Told } from './told';
         [ariaLabel]="'CLOSE' | translate"
         (clicked)="told.emit({ do: 'close' })"
       />
-      @if (line().leadsTo; as leadsTo) {
-        <app-head-line
-          header-line
-          [opens]="leadsTo.do === 'open'"
-          (pressed)="told.emit(leadsTo)"
-          ><span [class.recording]="line().isRecording">{{
-            words()
-          }}</span></app-head-line
-        >
-      }
+      <app-form-line header-line [line]="line()" (told)="told.emit($event)" />
       @if (saves()) {
         <ion-button
           header-slot="end"
@@ -74,22 +63,6 @@ import type { Told } from './told';
       />
     </app-header>
   `,
-  styles: `
-    .recording {
-      font-weight: 600;
-      color: var(--bq-text-primary);
-    }
-
-    .recording::before {
-      content: '';
-      display: inline-block;
-      width: var(--bq-space-2);
-      height: var(--bq-space-2);
-      margin-inline-end: calc(var(--bq-space-1) * 1.75);
-      border-radius: 50%;
-      background: var(--bq-text-accent);
-    }
-  `,
 })
 export class FormHeadComponent {
   public readonly title = input.required<string>();
@@ -99,11 +72,6 @@ export class FormHeadComponent {
   /** "Save" stands here until the brew begins; then the bar has it. */
   public readonly saves = input(false);
   public readonly told = output<Told>();
-
-  protected readonly words = computed(() => {
-    const { text, without } = this.line();
-    return [text, without].filter((part) => !!part).join(', ');
-  });
 
   public constructor() {
     addIcons({ closeOutline, ellipsisHorizontal });
