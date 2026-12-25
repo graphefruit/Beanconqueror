@@ -1,0 +1,56 @@
+import { NEW_BREW } from '../tools/new-brew';
+
+/**
+ * What the form of a brew that is built anew calls or marks up in another way than that of today.
+ * Only here do the browser tests know which of the two they have before them.
+ */
+interface BrewFormNames {
+  /** The form by its markup, for specs that look for it in the page on every frame. */
+  readonly markup: {
+    readonly whole: string;
+    /** Leaves the form, there before the fields. */
+    readonly back: string;
+    /** Its fields, which show once the form is built. */
+    readonly fields: string;
+    /** "Save" in its bar. */
+    readonly save: string;
+  };
+  /** The button that leaves it, in its head. */
+  readonly leave: string;
+  /** Opens the live view. */
+  readonly live: string;
+  /** Fields whose name in the form of today has the unit in it. */
+  readonly fields: Readonly<Record<string, string>>;
+}
+
+const TODAY: BrewFormNames = {
+  markup: {
+    whole: 'brew-add',
+    back: 'brew-add app-header-dismiss-button ion-button',
+    fields: 'brew-add brew-brewing ion-input',
+    save: 'brew-add app-brew-bar [data-action="save"]',
+  },
+  leave: 'Back',
+  live: 'Maximize flow graph',
+  fields: {},
+};
+
+const ANEW: BrewFormNames = {
+  markup: {
+    whole: 'app-brew-new',
+    back: 'app-brew-new app-form-head app-header-button ion-button',
+    fields: 'app-brew-new ion-content input',
+    save: 'app-brew-new app-brew-bar [data-action="save"]',
+  },
+  leave: 'Close',
+  live: 'Live view',
+  fields: {
+    'Dose (g)': 'Dose',
+    'Bean weight (g)': 'Bean weight',
+    'Grind Speed (rpm)': 'Grind speed',
+    'Total dissolved solids %': 'Total dissolved solids (TDS)',
+    'Extraction Yield %': 'Extraction yield',
+  },
+};
+
+export const FORM_NAMES: BrewFormNames = NEW_BREW ? ANEW : TODAY;
