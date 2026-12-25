@@ -229,6 +229,8 @@ export interface LivePlateFacts {
   readonly dose: number | undefined;
   /** Seconds into the brew. */
   readonly firstDrip: number | undefined;
+  /** Grams of the shot once it is over, undefined for one that nobody has weighed. */
+  readonly result?: number;
   /** How many of the smaller values find room, four where nobody says so. */
   readonly room?: number;
 }
@@ -293,15 +295,17 @@ export function liveSuppliers(
 /**
  * The weight leads, and without one the time with the pressure beside it. Each value
  * that somebody delivers has its place, also while it is a dash, so nothing moves in the
- * shot.
+ * shot. Once that is over its weight is what has come of it, and stays also where the scale
+ * switches itself off.
  */
 export function livePlate(
   sources: MeasureSources,
   facts: LivePlateFacts,
 ): LivePlate {
-  const { phase, dose, room = USUAL_ROOM } = facts;
+  const { phase, dose, result, room = USUAL_ROOM } = facts;
   const from = liveSuppliers(phase, sources);
-  const isWeighed = from.weight !== null;
+  const isWeighed =
+    phase === 'done' ? result !== undefined : from.weight !== null;
   const has: Readonly<Record<Cell, boolean>> = {
     flow: isWeighed,
     pressure: isWeighed && from.pressure !== null,
@@ -322,7 +326,7 @@ export function livePlate(
     : { main: 'time', beside: from.pressure === null ? null : 'pressure' };
   return {
     ...large,
-    bar: barOf(from.weight, sources.away, facts),
+    bar: isWeighed ? barOf(sources.away.includes(from.weight), facts) : 'none',
     cells: cells.filter((cell) => kept.includes(cell)),
     more: [
       ...cells.filter((cell) => !kept.includes(cell)),
@@ -331,15 +335,8 @@ export function livePlate(
   };
 }
 
-function barOf(
-  weight: Suppliers['weight'],
-  away: readonly SourceDevice[],
-  { phase, target }: LivePlateFacts,
-): LiveBar {
-  if (weight === null) {
-    return 'none';
-  }
-  if (away.includes(weight)) {
+function barOf(isAway: boolean, { phase, target }: LivePlateFacts): LiveBar {
+  if (isAway) {
     return 'lost';
   }
   if (phase === 'waiting') {

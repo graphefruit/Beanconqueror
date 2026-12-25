@@ -148,6 +148,7 @@ class HostComponent {
       target: this.target(),
       dose: 18,
       firstDrip: undefined,
+      result: this.result(),
     }),
   );
 }
@@ -370,6 +371,16 @@ describe('LivePlateComponent', () => {
       measure(weighing(0));
       expect(text('.weight .digits')).toBe('36,4');
       expect(text('li.ratio .digits')).toBe('1 : 2,0');
+      expect(share()).toBe('1.000');
+    });
+
+    it('keeps it also as its scale switches itself off', async () => {
+      host.later.set({ scale: false });
+      await settle();
+      measure({ seconds: 28, pressure: 0.3, temperature: 92.8 });
+      expect(text('.weight .digits')).toBe('36,4');
+      expect(text('li.ratio .digits')).toBe('1 : 2,0');
+      expect(text('li.flow .digits')).withContext('nobody sends it').toBe('–');
       expect(share()).toBe('1.000');
     });
 

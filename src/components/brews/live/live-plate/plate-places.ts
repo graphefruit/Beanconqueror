@@ -134,7 +134,7 @@ function placeOf(
   const measured = MEASURED[value];
   const { label, unit, unitSaid } = liveValueName(value, sources);
   const source = value === 'ratio' ? undefined : names[measured];
-  const isAway = sources.away.includes(sources[measured]);
+  const isAway = isMissed(value, facts);
   const isWeighed = measured === 'weight' || measured === 'secondWeight';
   // Before the start the pressure is a key that sets its sensor to zero.
   const isKey =
@@ -157,6 +157,16 @@ function placeOf(
     isQuiet: isWeighed && (isAway || isWeightIgnored(state)),
     ...(isKey && { tap: 'zeroPressure' }),
   };
+}
+
+/** Nobody sends it now. What has come of a shot that is over stays all the same. */
+function isMissed(
+  value: LivePlateValue,
+  { sources, state }: PlateFacts,
+): boolean {
+  const isResult =
+    state.phase === 'done' && (value === 'weight' || value === 'ratio');
+  return !isResult && sources.away.includes(sources[MEASURED[value]]);
 }
 
 function timePlace({ state }: PlateFacts, { t }: PlateWords): ReadingPlace {

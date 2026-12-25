@@ -83,8 +83,8 @@ export class LivePlateComponent {
   /** Grams, 0 as long as nobody has entered one; undefined for a brew without a dose. */
   public readonly dose = input<number>();
   /**
-   * Grams of the shot once it is over, as measured or as corrected since. Number, bar and
-   * ratio go by it then, and not by what lies on the scale.
+   * Grams of the shot once it is over, as measured or as corrected since; livePlate() is given
+   * them as well. Number, bar and ratio go by them then, and not by what lies on the scale.
    */
   public readonly result = input<number>();
   /** Who sends the values, see sourceNames(). */

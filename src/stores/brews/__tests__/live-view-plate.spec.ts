@@ -58,6 +58,8 @@ interface ShownBrew {
   readonly dose?: number;
   readonly stop?: WeightStop;
   readonly water?: number;
+  /** Grams of the shot once it is over. */
+  readonly result?: number;
 }
 
 const WITHOUT_A_SHARE = { runs: 'wartet', lost: 'fehlt', none: '' } as const;
@@ -67,7 +69,9 @@ const WITHOUT_A_SHARE = { runs: 'wartet', lost: 'fehlt', none: '' } as const;
  * of the smaller values.
  */
 function plateInWords(brew: ShownBrew): string[] {
-  const { reading, dose, weightIgnored, phase = 'running' } = brew;
+  const { dose, weightIgnored, result, phase = 'running' } = brew;
+  const reading =
+    phase === 'done' ? readingOfShot(brew.reading, result) : brew.reading;
   const sources = sourcesWith(brew.devices, brew.later);
   const target = brewTarget(sources, {
     stopsAt: brew.stop ?? null,
@@ -78,6 +82,7 @@ function plateInWords(brew: ShownBrew): string[] {
     target,
     dose,
     firstDrip: undefined,
+    result,
   });
   const facts: LiveValueFacts = { language: 'de', dose, weightIgnored };
   const written = (value: LivePlateValue) =>
@@ -402,6 +407,34 @@ describe('the number plate of a brew', () => {
         ]);
     });
 
+    it('keeps what has come of the shot, whatever becomes of its scale', () => {
+      const over = {
+        phase: 'done',
+        devices: { ...SANREMO, ...SCALE },
+        reading: { seconds: 28, pressure: 0.3, temperature: 92.8 },
+        result: 36.4,
+        dose: 18,
+        stop: STOP_AT_36,
+      } as const;
+      const result = [
+        '36,4 g | 0:28',
+        'Gewicht: 100 % von 36 g',
+        'Fluss 0,0 g/s',
+        'Druck 0,3 bar',
+        'Temperatur 92,8 °C',
+        'Verhältnis 1 : 2,0 von 1 : 2',
+      ];
+      expect(plateInWords(over)).toEqual(result);
+      expect(plateInWords({ ...over, later: { scale: false } }))
+        .withContext('it has switched itself off')
+        .toEqual(result);
+      expect(
+        plateInWords({ ...over, result: undefined, later: { scale: false } }),
+      )
+        .withContext('nobody has weighed it')
+        .toEqual(['0:28 | 0,3 bar', 'Temperatur 92,8 °C']);
+    });
+
     it('leads with the time where nothing weighs, and has no target there', () => {
       expect(
         plateInWords({
@@ -627,6 +660,15 @@ describe('the number plate of a brew', () => {
           more: [],
         });
       }
+      expect(plateWith(gone, { phase: 'done', result: 36.4 }))
+        .withContext('but for what has come of the shot')
+        .toEqual(
+          jasmine.objectContaining({
+            main: 'weight',
+            bar: 'fills',
+            cells: ['flow', 'ratio'],
+          }),
+        );
     });
 
     describe('with a machine that has been out of reach since before the brew', () => {

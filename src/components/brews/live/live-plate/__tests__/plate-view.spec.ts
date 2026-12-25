@@ -52,13 +52,16 @@ const line = (
 interface Brew extends Partial<Omit<PlateFacts, 'offers' | 'target'>> {
   readonly devices: Partial<ConnectedForBrew>;
   readonly later?: Partial<BrewDevices>;
+  /** Grams of the shot once it is over. */
+  readonly result?: number;
   readonly target?: Parameters<typeof brewTarget>[1];
   readonly offers?: readonly BrewAction[];
 }
 
 /** The plate of an espresso with 18 g in the dose, unless it says something else. */
 function plateOf(brew: Brew, texts: object = de): PlateView {
-  const { devices, later, target: leadsTo, offers = [], ...facts } = brew;
+  const { devices, later, result, offers = [], ...rest } = brew;
+  const { target: leadsTo, ...facts } = rest;
   const sources = sourcesWith(devices, later);
   const state = facts.state ?? RUNNING;
   const target = leadsTo ? brewTarget(sources, leadsTo) : null;
@@ -70,6 +73,7 @@ function plateOf(brew: Brew, texts: object = de): PlateView {
         target,
         dose,
         firstDrip: undefined,
+        result,
       }),
       names: {},
       curves: [],
@@ -246,6 +250,19 @@ describe('plateView', () => {
       expect(placeIn(view, 'weight').isAway).toBeFalse();
     });
 
+    it('stays once the shot is over, if it has come of that and not from the scale', () => {
+      const { large, small } = plateOf({
+        devices: SANREMO,
+        later: { scale: false },
+        state: { phase: 'done', shot: shotOf() },
+        result: 36.4,
+      });
+      const away = [...large.map(({ place }) => place), ...small]
+        .filter(({ isAway }) => isAway)
+        .map(({ value }) => value);
+      expect(away).toEqual(['flow']);
+    });
+
     it('is quiet as long as it says nothing of this moment', () => {
       const quiet = (brew: Partial<Brew>) => {
         const view = plateOf({ devices: SANREMO, ...brew });
@@ -261,7 +278,8 @@ describe('plateView', () => {
       expect(quiet({ state: { phase: 'waiting', for: 'scale' } })).toEqual([
         'time',
       ]);
-      expect(quiet({ state: { phase: 'done', shot: shotOf() } })).toEqual([]);
+      const state: BrewState = { phase: 'done', shot: shotOf() };
+      expect(quiet({ state, result: 36.4 })).toEqual([]);
     });
   });
 
