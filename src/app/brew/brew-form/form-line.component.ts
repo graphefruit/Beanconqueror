@@ -22,15 +22,12 @@ import type { Told } from './told';
 /** What it does without as long as its words do not fit into one line. */
 const STEPS = ['short-words', 'wraps'] as const;
 
-function joined(...parts: readonly (string | undefined)[]): string {
-  return parts.filter((part) => !!part).join(', ');
-}
-
 /**
  * The line below the title of the form: where the values come from, that the brew is recorded, or
- * when it was made. It stands in the title row, and `below` that on the plate where the text is so
- * large that not even its short words have room beside "Save": so the row is as high before the
- * start as after it. The form draws it in both places, and one of them is seen.
+ * when it was made. What the brew begins without has a line of its own below that. It stands in the
+ * title row, and `below` that on the plate where the text is so large that not even its short words
+ * have room beside "Save": so the row is as high before the start as after it. The form draws it in
+ * both places, and one of them is seen.
  */
 @Component({
   selector: 'app-form-line',
@@ -51,9 +48,15 @@ function joined(...parts: readonly (string | undefined)[]): string {
     }
     <ng-template #text>
       <span [class.recording]="line().isRecording">
-        <span [class.long]="!!short()" [textContent]="words()"></span>
+        <span [class.long]="!!short()" [textContent]="line().text"></span>
         @if (short(); as short) {
           <span class="short" [textContent]="short"></span>
+        }
+        @if (line().without; as without) {
+          @if (line().text) {
+            <span class="visually-hidden">, </span><br />
+          }
+          <span class="without" [textContent]="without"></span>
         }
       </span>
     </ng-template>
@@ -104,7 +107,8 @@ function joined(...parts: readonly (string | undefined)[]): string {
       display: inline;
     }
 
-    :host(.wraps) {
+    :host(.wraps),
+    .without {
       white-space: normal;
     }
 
@@ -130,14 +134,10 @@ export class FormLineComponent {
   public readonly below = input(false, { transform: booleanAttribute });
   public readonly told = output<Told>();
 
-  protected readonly words = computed(() => {
-    const { text, without } = this.line();
-    return joined(text, without);
-  });
-  /** The same with less; '' where there is no shorter one. */
+  /** '' where there is no shorter one. */
   protected readonly short = computed(() => {
-    const { text, short, without } = this.line();
-    return !short || short === text ? '' : joined(short, without);
+    const { text, short = '' } = this.line();
+    return short === text ? '' : short;
   });
 
   private readonly room = viewChild.required<ElementRef<HTMLElement>>('room');

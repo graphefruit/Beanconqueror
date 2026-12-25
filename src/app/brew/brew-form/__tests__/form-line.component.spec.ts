@@ -138,6 +138,42 @@ describe('the line below the title of the form', () => {
     expect(key.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
   });
 
+  it('has what the brew begins without on a line of its own, and its arrow behind that', async () => {
+    const without = 'without Kiambu AA (archived)';
+    host.line.set({ ...LONG, without });
+    await resize(1000);
+    const [text, below] = [all('.long')[0], all('.without')[0]].map((part) =>
+      part.getBoundingClientRect(),
+    );
+    expect(below.top).toBeGreaterThanOrEqual(text.bottom - 1);
+    expect(below.left).toBe(text.left);
+    const arrow = all('ion-icon')[0].getBoundingClientRect();
+    expect(arrow.top).toBeGreaterThanOrEqual(text.bottom - 1);
+    expect(arrow.left).toBeGreaterThanOrEqual(below.right - 1);
+    // A screen reader hears a comma in the place of the break.
+    const said = all('button')[0].innerText.replace(/\s+/g, ' ').trim();
+    expect(said).toBe(`${LONG.text}, ${without}`);
+  });
+
+  it('shortens its first line alone, and breaks the other one', async () => {
+    const without =
+      'without Ethiopia Gedeb Village Lot 14 Anaerobic (archived)';
+    const { text, short } = host.line();
+    host.line.set({ text, short, without, leadsTo: SOURCES });
+    await resize(300);
+
+    expect(words()[0]).toBe(text);
+    expect(all('.without')[0].getClientRects().length).toBeGreaterThan(1);
+  });
+
+  it('says what it begins without also where nothing was filled in', async () => {
+    host.line.set({ without: 'without a deleted bean', leadsTo: SOURCES });
+    await drawn();
+
+    expect(all('br, .visually-hidden')).toEqual([]);
+    expect(all('button')[0].textContent.trim()).toBe('without a deleted bean');
+  });
+
   it('is a key where it leads somewhere, and else only a text', async () => {
     const [key] = all('button');
     expect(key.getAttribute('aria-haspopup')).toBe('dialog');
