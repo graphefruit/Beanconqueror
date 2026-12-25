@@ -1055,8 +1055,11 @@ change that rebuilds one of them, in addition to the rules above.
   saving and of the live view build on it, so what a test needs beside a brew is added there.
   A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
   front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
-  is what the machine would get. A new spec there begins with `useBrewSession()`
-  (`use-brew-session.ts`), which hands each test its driver, opens a brew and leaves it at the end.
+  is what the machine would get. All that goes to any of them stands in one order in what `tapWire()`
+  returns (`fake-network.ts`), and what each kind gets to be found and let go in `MACHINE_KINDS`
+  (`machine-kinds.ts`). A new spec there begins with `useBrewSession()` (`use-brew-session.ts`), which
+  hands each test its driver, opens a brew and leaves it at the end. One about the machine alone begins
+  with a `ScreenWithMachine` (`screen-with-machine.ts`), which has nothing else of a brew.
   Scales and sensors come in two kinds there: `recorded-devices.ts` gives readings without a driver,
   for tests about the recording; those in `devices` of the setup are connected by the Bluetooth service
   of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
@@ -1168,6 +1171,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Who delivers each value of a brew as devices come and go; what ends it | `BrewSources`: `hold()` to `release()`, `follow()` with each of them   | `src/brew-session/`, `rules/measure-sources.ts`               |
 | Whether anything measures a brew; who of them is in reach              | `somethingDelivers()`, `suppliersInReach()`                            | `src/brew-session/rules/measure-sources.ts`                   |
 | What is connected for a brew; that a machine is found or goes          | `MachineAtHand`: `connection`, `moments$`                              | `src/brew-session/brew-session.ts`                            |
+| Connect the machine of a method for a screen; what can be chosen there | `MachineConnections.of()`: `names`, `connectAgain()` …                 | `src/brew-session/machine-connections.service.ts`             |
+| How a machine of each kind is found, asked what it has, and let go     | `accessTo()`, used by `MachineConnections` alone                       | `src/brew-session/machines/machine-access.ts`                 |
+| The driver for the machine of a method                                 | `deviceOfMethod()`                                                     | `src/classes/preparationDevice/index.ts`                      |
 | The machine of an open brew: start, reports, stops, lines of the note  | `MachineLink`: `prepareStart()`, `begin()`, `mayStopAt()`, `notes` …   | `src/brew-session/machine-link.ts`                            |
 | The weights at which machine and webhook end the shot of an open brew  | `WeightStops`: `start()`, `follow()`, `program`, `webhookWeight` …     | `src/brew-session/weight-stops.ts`                            |
 | Use a machine in a brew: start, listen, stop, stop at a weight         | `BrewMachine`, made by `machineFor()` for the one that is connected    | `src/brew-session/machines/`                                  |

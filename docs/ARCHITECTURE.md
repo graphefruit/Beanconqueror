@@ -1546,9 +1546,40 @@ the coffee runs on after a stop of each program, for a new brew as it is set and
 barista mode as it was learned. The `moments$` say at once that the first search has found
 the machine, that a series of shots can listen to it, or that it goes, the first and the last
 before the driver changes hands. Whether one is there says only the `connection`: a machine
-that is connected again comes without a moment, and a single brew is not told that its
-machine is ready. A brew that runs already stops when a Xenia is found (`endsRunningBrew` of
-the table).
+that is connected again does not come once more, and the form of today tells no single brew
+that its machine is ready. A brew that runs already stops when a Xenia is found
+(`endsRunningBrew` of the table).
+
+The machine of a method is looked for, held and given back in one place for all of them,
+`MachineConnections` (`src/brew-session/machine-connections.service.ts`). What that means for
+each kind stands in `accessTo()` (`machines/machine-access.ts`): how it is found, what it is
+asked then, as the scripts of a Xenia and the profiles of a Meticulous, how long a search
+takes at most, what ends a driver that goes on trying by itself, and how it is let go. The
+Sanremo YOU comes from `SanremoMachines`, as it accepts one connection and its own screens
+may have that already.
+
+One search, with the machine that it finds, is a `MachineSearch` (`held-machine.ts` beside the
+service). While it goes on another method can be chosen, or the screen left. The machine is
+given back then (`isGivenBack`), and whatever it answers after that is for nobody: no brew
+reads or starts it, and no message about it follows the user. A `HeldMachine` holds one at a
+time.
+
+A screen gets the machine of its method with `of()`, a `MachineOfMethod`. It follows the
+method also while its page is in the background, and says nothing to the user: how the machine
+stands is for the screen to show. In the turn in which a method is chosen its machine counts as
+looked for, so nobody takes what is known of the one before for it. As long as that lasts no
+brew can be started there, so each search ends after a while and the machine counts as out of
+reach: 10 s for one in the network, 40 s for a Move 2, whose driver tries twice. One that
+answers, but does not tell its scripts or profiles within 10 s more, is there without them.
+Their `names`, and those of the places of a Sanremo YOU with YOUmod, are for the screen, by
+what a brew stores of them. "Connect again" (`connectAgain()`) begins a new search, at the
+address that is stored by then. The brew has the driver from that moment on: a start goes to
+the machine and tells when it did not get through. The driver of a Move 2 goes on trying by
+itself after that.
+
+The machine part of the form of today covers the form with a message while it looks for a
+machine, so it takes a `HeldMachine` (`open()`) and goes by each step of the search itself. That
+one has no end but the one of the driver.
 
 `MachineLink` (`src/brew-session/machine-link.ts`) is the one place that uses the machine of
 a brew. It makes the part, anew for each driver, and says what a start of the brew means
@@ -1572,7 +1603,7 @@ in reach. A Xenia answers an error without any value: that is a gap in the graph
 not 0 bar, and four seconds without a value count as a lost connection. A script or
 a stop that it answers with an error has failed like one that does not get through.
 A machine that answers only once another method was chosen or the form was left is
-none of this brew (`isGivenBack()` of the machine part): nothing reads or starts it,
+none of this brew (`isGivenBack` of its search): nothing reads or starts it,
 and no message about it follows the user. A brew of the form that begins without its
 machine, or loses it before the shot shows, runs on from the tap, and the shot that
 shows later begins no time anew; one that waits for the machine begins with its shot
