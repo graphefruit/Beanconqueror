@@ -457,6 +457,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.graph.measured();
   }
 
+  public writtenPastForm(): readonly string[] {
+    const written: string[] = [];
+    // The graph runs the brew. From now on it has one of its own hand, which is the same but for this.
+    this.graph.data = new Proxy(this.graph.data, {
+      set: (brew, field, value) => {
+        written.push(String(field));
+        return Reflect.set(brew, field, value);
+      },
+    });
+    return written;
+  }
+
   public result(): BrewResult {
     const { around, page } = this;
     // A copy: what comes later belongs to the next result.

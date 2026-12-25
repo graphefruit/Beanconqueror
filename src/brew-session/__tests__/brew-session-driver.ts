@@ -248,6 +248,11 @@ export interface BrewSessionDriver {
   readings(): readonly BrewReading[];
   /** What devices have measured of the brew, as a view shows it: the same object while nothing changes. */
   measured(): Measured;
+  /**
+   * The fields of the brew that are written from now on by what runs it, and not by the form,
+   * to which they belong: there have to be none. The list goes on with the brew.
+   */
+  writtenPastForm(): readonly string[];
   /** What has come out up to now. */
   result(): BrewResult;
   /**
