@@ -279,6 +279,9 @@ $bq-on-action-primary: #ffffff;
   // Sheets (action and sort sheets) as a centred panel; Ionic's own tablet
   // dialog width, narrower than the content column behind it.
   --bq-sheet-max-width: 600px;
+  // What a sheet keeps free at its end for the home bar of the phone; none where it
+  // ends above something else (.bq-sheet--above).
+  --bq-sheet-inset: env(safe-area-inset-bottom, 0px);
   // Navigation rail at the start edge, which replaces the tab bar on tablets
   // from a 900px wide viewport (home.page.scss).
   --bq-nav-rail-width: 80px;
@@ -307,6 +310,11 @@ $bq-on-action-primary: #ffffff;
   --bq-overlay-scrim-color: var(--bq-palette-espresso-900);
   --bq-overlay-scrim-opacity: 0.45;
   --bq-overlay-scrim: rgba(33, 25, 20, 0.45);
+  // Scrim behind a sheet that ends above the bar of a brew (.bq-sheet--above):
+  // the brew goes on behind it, so it is the same in both modes and gets no
+  // darker without a blur. The numbers there keep 6.0:1 (dark 6.6:1).
+  --bq-brew-scrim-color: var(--bq-palette-espresso-900);
+  --bq-brew-scrim-opacity: 0.45;
   // Blur behind sheets and dialogs on fast devices (data-overlay-blur below).
   --bq-overlay-blur: 8px;
   // Toast: espresso with white text in light mode (17.7:1), so it stands out
