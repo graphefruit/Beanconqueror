@@ -1,4 +1,9 @@
-import type { DestroyRef } from '@angular/core';
+import {
+  createEnvironmentInjector,
+  DestroyRef,
+  EnvironmentInjector,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import {
   stepFrames,
@@ -8,21 +13,16 @@ import { oncePerFrame, writeText } from '../frame-writer';
 
 describe('oncePerFrame', () => {
   let frames: SteppedFrames;
-  let destroy: () => void;
+  let view: EnvironmentInjector;
   let drawn: number[];
   let newest: number;
   let write: (value: number) => void;
 
   beforeEach(() => {
     frames = stepFrames();
-    const view: Pick<DestroyRef, 'onDestroy'> = {
-      onDestroy: (callback) => {
-        destroy = callback;
-        return () => undefined;
-      },
-    };
+    view = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     drawn = [];
-    const ask = oncePerFrame(() => drawn.push(newest), view as DestroyRef);
+    const ask = oncePerFrame(() => drawn.push(newest), view.get(DestroyRef));
     write = (value) => {
       newest = value;
       ask();
@@ -47,9 +47,17 @@ describe('oncePerFrame', () => {
     expect(drawn).toEqual([1, 2]);
   });
 
-  it('draws nothing once its view is gone', () => {
+  it('draws nothing once its view is gone, whoever still writes', () => {
     write(1);
-    destroy();
+    frames.next();
+    view.destroy();
+    write(2);
+    expect(frames.asked()).toBe(0);
+  });
+
+  it('does not draw either what waited for a frame as its view went', () => {
+    write(1);
+    view.destroy();
     frames.next();
     expect(drawn).toEqual([]);
   });
