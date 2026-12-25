@@ -1,4 +1,11 @@
-import { difference, intersection, isEqual, omit, pick } from 'lodash';
+import {
+  difference,
+  intersection,
+  isEqual,
+  omit,
+  partition,
+  pick,
+} from 'lodash';
 
 import type { BeanPartWeight } from './brew-bean-form-rules';
 import {
@@ -109,11 +116,15 @@ export function changeBean(
     chosen,
     grindFollows ? grindOffers(draft, chosen, ['grind_size'], sources) : [],
   );
-  const weighed = WEIGHTS.filter((field) => field in beans);
+  // Nobody has entered the 0 of a bean that has no weight yet.
+  const [none, weighed] = partition(
+    WEIGHTS.filter((field) => field in beans),
+    (field) => isEmpty(field, next.values),
+  );
   return {
     ...next,
     origins: {
-      ...next.origins,
+      ...omit(next.origins, none),
       ...Object.fromEntries(weighed.map((field) => [field, { kind: 'own' }])),
     },
   };

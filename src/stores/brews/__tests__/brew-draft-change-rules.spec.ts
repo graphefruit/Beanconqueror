@@ -365,6 +365,17 @@ describe('grind size, speed and timer after a choice', () => {
     ]);
   });
 
+  it('leave a dose that nobody has entered for the bean that stays as empty as it was', () => {
+    const next = changeBean(
+      espresso(TAKEN, { grind_weight: 18 }),
+      { bean: 'brazil', grind_weight: 0, bean_weight_in: 18.4 },
+      sources(),
+    );
+
+    expect(next.origins.grind_weight).toBeUndefined();
+    expect(next.origins.bean_weight_in).toEqual({ kind: 'own' });
+  });
+
   it('follow the burrs named, else those in the grinder', () => {
     const named = { mill: 'df64', mill_burr: 'df64' };
 
