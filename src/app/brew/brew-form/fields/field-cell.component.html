@@ -17,6 +17,8 @@
   [fresh]="field.fresh"
   [freshSaid]="'BREW_FIELD.FRESH' | translate"
   [scaleLabel]="fromScale()"
+  [scaleShows]="field.scaleShows ?? ''"
+  [taken]="field.taken"
   [format]="format()"
   (valueChange)="type($event)"
   (left)="leave()"

@@ -161,6 +161,7 @@ export class ValueTakes {
       return;
     }
     this.answers.remark('tds', undefined);
+    this.announcer.announce(this.translated('BREW_AMOUNT.READS_SAID'));
     if (await this.refractometer.ask()) {
       return;
     }

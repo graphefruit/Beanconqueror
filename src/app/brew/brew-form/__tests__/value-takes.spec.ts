@@ -294,6 +294,7 @@ describe('what the refractometer reads', () => {
     );
     expect(tds().isReading).toBeUndefined();
     expect(said.calls.allArgs()).toEqual([
+      ['Refractometer is reading'],
       ['Total dissolved solids (TDS): 1,38 percent'],
     ]);
     // It stands where somebody looks, so no message has to tell of it.
@@ -332,7 +333,10 @@ describe('what the refractometer reads', () => {
 
       expect(tds().isReading).toBeUndefined();
       expect(tds().hint).toBe('Refractometer does not answer');
-      expect(said.calls.allArgs()).toEqual([['Refractometer does not answer']]);
+      expect(said.calls.allArgs()).toEqual([
+        ['Refractometer is reading'],
+        ['Refractometer does not answer'],
+      ]);
 
       form.get(BrewEntryEditor).type('tds', '1,4');
       await advance();
