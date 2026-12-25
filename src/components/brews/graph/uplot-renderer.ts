@@ -49,9 +49,7 @@ import { inParts } from './line-parts';
 import {
   LIVE_COLOURS,
   liveAxesPlugin,
-  liveHeaderHeight,
   liveMargin,
-  liveSidePadding,
   liveTimeHeight,
 } from './live-axes';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
@@ -986,14 +984,7 @@ export class UplotRenderer implements BrewChartPort {
       height,
       // Room for the half time label at either end and the top value; values
       // beside the plot give that room already.
-      padding: live
-        ? [
-            liveHeaderHeight(fontPx),
-            liveSidePadding('right', outside, margin),
-            0,
-            liveSidePadding('left', outside, margin),
-          ]
-        : [8 * k, timeRoom, 0, timeRoom],
+      padding: live?.padding ?? [8 * k, timeRoom, 0, timeRoom],
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       scales,
