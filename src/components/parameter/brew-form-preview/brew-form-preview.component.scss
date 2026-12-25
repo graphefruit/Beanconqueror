@@ -53,6 +53,24 @@ h3 {
   @include paper-card.heading;
 }
 
+// The rating stands in the line of its heading, below it where both have no room.
+.rated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--bq-space-2);
+  padding: calc(var(--bq-space-1) * 1.25) var(--bq-card-pad);
+
+  h3 {
+    padding: calc(var(--bq-space-1) * 1.5) 0;
+  }
+
+  & + .boxes {
+    padding-block-start: 0;
+  }
+}
+
 .boxes {
   display: flex;
   flex-wrap: wrap;

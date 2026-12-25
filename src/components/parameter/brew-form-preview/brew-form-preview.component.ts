@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
 } from '@angular/core';
 
@@ -27,6 +28,9 @@ import {
 import { formPreview } from '../../../stores/brews/brew-form-preview-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { StarRatingComponent } from '../../ui/star-rating/star-rating.component';
 import { exampleSaid, FieldExample, presetText } from '../brew-field-examples';
 import type { CustomParameters } from '../custom-parameter-editor';
 import { formExamples } from './form-examples';
@@ -41,7 +45,6 @@ interface PreviewBox {
   readonly words?: string;
   readonly number?: string;
   readonly unit?: string;
-  readonly isPreset: boolean;
   /** In a row of its own. */
   readonly isWide: boolean;
   /** Worked out, so nobody types it. */
@@ -61,7 +64,6 @@ const IN_WORDS: ReadonlySet<FieldKind> = new Set<FieldKind>([
 /** Kinds that take a row of their own in the form, too. */
 const WIDE: ReadonlySet<FieldKind> = new Set<FieldKind>([
   'clock',
-  'stars',
   'note',
   'photos',
 ]);
@@ -75,11 +77,12 @@ const WIDE: ReadonlySet<FieldKind> = new Set<FieldKind>([
 @Component({
   selector: 'app-brew-field-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, NgTemplateOutlet, TranslatePipe],
+  imports: [IonIcon, NgTemplateOutlet, StarRatingComponent, TranslatePipe],
   templateUrl: './brew-form-preview.component.html',
   styleUrl: './brew-form-preview.component.scss',
 })
 export class BrewFormPreviewComponent {
+  private readonly settings = inject(SettingsStore).settings;
   private readonly language = appLanguage();
   private readonly t = appText();
 
@@ -89,6 +92,10 @@ export class BrewFormPreviewComponent {
   public readonly version = input(0);
 
   protected readonly none = NO_VALUE;
+  protected readonly isInStars = computed(() => {
+    const { brew_rating, brew_rating_steps } = this.settings();
+    return ratingAsStars(brew_rating, brew_rating_steps);
+  });
 
   /** The method, or "Template". */
   protected readonly name = computed(() => {
@@ -121,28 +128,30 @@ export class BrewFormPreviewComponent {
       hasMachine: hasPreparationDevice(machine),
       hasValue: (key) => exampleOf(key).value !== '',
     });
-    const boxes = (keys: readonly BrewFieldKey[]) =>
-      keys.map((key) =>
-        this.box(key, boxLabel(key), exampleOf(key), BREW_FIELDS[key].kind),
-      );
+    const boxOf = (key: BrewFieldKey) =>
+      this.box(key, boxLabel(key), exampleOf(key), BREW_FIELDS[key].kind);
     return {
-      head: head.map(boxes),
+      head: head.map((row) => row.map(boxOf)),
       cards: cards.map(({ card, fields }) => ({
         id: `brew-field-preview-${card}`,
         ...CARD_HEADS[card],
-        boxes: [...this.devicesOf(card, machine), ...boxes(fields)],
+        rating: fields.includes('rating')
+          ? { ...boxOf('rating'), stars: Number(exampleOf('rating').value) }
+          : undefined,
+        boxes: [
+          ...this.devicesOf(card, machine),
+          ...fields.filter((key) => key !== 'rating').map(boxOf),
+        ],
       })),
       inMenu: menu.map((key) => this.t(boxLabel(key))).join(', '),
+      presets: shown.filter((key) => exampleOf(key).isPreset).length,
     };
   });
 
   /** "Preset as in the last brew · 5 fields", or nothing. */
-  protected readonly source = computed(() => {
-    const { head, cards } = this.form();
-    const boxes = [...head.flat(), ...cards.flatMap((card) => card.boxes)];
-    const count = boxes.filter((box) => box.isPreset).length;
-    return presetText(count, this.language(), this.t);
-  });
+  protected readonly source = computed(() =>
+    presetText(this.form().presets, this.language(), this.t),
+  );
 
   public constructor() {
     addIcons({ documentTextOutline });
@@ -186,7 +195,6 @@ export class BrewFormPreviewComponent {
       ...(IN_WORDS.has(kind)
         ? { words: example.value }
         : { number, unit: unit.join(' ') }),
-      isPreset: example.isPreset,
       isWide: WIDE.has(kind),
       isRead: kind === 'computed',
     };

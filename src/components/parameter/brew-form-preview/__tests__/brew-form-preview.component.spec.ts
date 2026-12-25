@@ -1,4 +1,9 @@
-import { Component, signal, ViewEncapsulation } from '@angular/core';
+import {
+  Component,
+  signal,
+  ViewEncapsulation,
+  WritableSignal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -13,6 +18,7 @@ import {
   BREW_ORDER_FIELDS,
   BrewOrderField,
 } from '../../../../stores/brews/brew-field-order-rules';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewFieldPreviewComponent } from '../../brew-field-preview/brew-field-preview.component';
 import { CustomParameters } from '../../custom-parameter-editor';
 import { BrewFormPreviewComponent } from '../brew-form-preview.component';
@@ -75,11 +81,16 @@ function method(
 
 describe('The preview of the form that is built anew', () => {
   let fixture: ComponentFixture<HostComponent>;
+  let settings: WritableSignal<Settings>;
 
   beforeEach(() => {
+    settings = signal(new Settings());
     TestBed.configureTestingModule({
       imports: [HostComponent, BrewFieldPreviewComponent],
-      providers: [provideTranslateService()],
+      providers: [
+        provideTranslateService(),
+        { provide: SettingsStore, useValue: { settings } },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
@@ -154,8 +165,8 @@ describe('The preview of the form that is built anew', () => {
       'Extraktionsausbeute: 20,7 %',
     ]);
     expect(boxesIn(cardOf('Bewertung')).slice(0, 2)).toEqual([
-      'Bewertung: 4',
       'Notizen: Süß, klar',
+      'Kaffeetyp: Filter',
     ]);
   });
 
@@ -243,6 +254,64 @@ describe('The preview of the form that is built anew', () => {
     expect(boxesIn(cardOf('Ergebnis'))).toEqual(['Erster Kaffeetropfen: 0:08']);
   });
 
+  describe('has the rating in the line of its heading', () => {
+    const rating = () => cardOf('Bewertung').querySelector('.rating');
+    const said = () => textOf(rating().querySelector('.visually-hidden'));
+    const filled = () => rating().querySelectorAll('.fill').length;
+    const places = () =>
+      ['h3', 'app-star-rating'].map((part) =>
+        cardOf('Bewertung').querySelector(part).getBoundingClientRect(),
+      );
+
+    it('as five stars that nobody can tap, and in no box of its own', async () => {
+      await show(method(['rating']));
+
+      expect(rating().querySelectorAll('button').length).toBe(5);
+      expect(filled()).toBe(4);
+      expect(rating().querySelector('button').closest('[inert]')).toBeTruthy();
+      expect(said()).toBe('Bewertung: 4, vorbelegt');
+      expect(cardOf('Bewertung').querySelectorAll('.box').length).toBe(0);
+      expect(cardOf('Bewertung').querySelector('[role=list]')).toBeNull();
+    });
+
+    it('as empty ones where nothing is taken over', async () => {
+      const empty = method(['rating']);
+      empty.manage_parameters.set_last_coffee_brew = false;
+      await show(empty);
+
+      expect(filled()).toBe(0);
+      expect(said()).toBe('Bewertung: leer');
+    });
+
+    it('as a number where the scale is another one than five stars', async () => {
+      settings.set(Object.assign(new Settings(), { brew_rating: 10 }));
+      await show(method(['rating']));
+
+      expect(rating().querySelector('app-star-rating')).toBeNull();
+      expect(textOf(rating().querySelector('.value'))).toBe('4');
+      expect(said()).toBe('Bewertung: 4, vorbelegt');
+    });
+
+    it('beside its heading, and below it where both have no room', async () => {
+      await show(method(['rating']));
+      const [heading, stars] = places();
+      expect(stars.top).toBeLessThan(heading.top);
+      expect(stars.left).toBeGreaterThan(heading.right);
+
+      fixture.componentInstance.width.set(320);
+      await fixture.whenStable();
+      const [above, below] = places();
+      expect(below.top).toBeGreaterThanOrEqual(above.bottom);
+    });
+
+    it('not at all without its field', async () => {
+      await show(method(['note']));
+
+      expect(rating()).toBeNull();
+      expect(boxesIn(cardOf('Bewertung'))).toEqual(['Notizen: Süß, klar']);
+    });
+  });
+
   it('has the machine of a method above its brew profile', async () => {
     const espresso = method(['pressure_profile']);
     await show(espresso);
@@ -305,7 +374,7 @@ describe('The preview of the form that is built anew', () => {
       lists.map((list) =>
         textOf(document.getElementById(list.getAttribute('aria-labelledby'))),
       ),
-    ).toEqual(['Vorschau · V60 02', 'Messen', 'Ausrüstung', 'Bewertung']);
+    ).toEqual(['Vorschau · V60 02', 'Messen', 'Ausrüstung']);
     expect(
       all('[role=listitem] .visually-hidden').map((said) => textOf(said)),
     ).toEqual([
@@ -314,7 +383,6 @@ describe('The preview of the form that is built anew', () => {
       'Mühle: Comandante C40, vorbelegt',
       'Geräte: leer',
       'Wasser: Volvic, vorbelegt',
-      'Bewertung: 4, vorbelegt',
     ]);
     for (const part of all('.name, .value, ion-icon')) {
       expect(part.getAttribute('aria-hidden')).toBe('true');

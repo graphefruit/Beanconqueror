@@ -14,12 +14,27 @@
 </div>
 @for (card of form().cards; track card.id) {
   <div class="card">
-    <h3 [id]="card.id"><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h3>
-    <div class="boxes" role="list" [attr.aria-labelledby]="card.id">
-      @for (box of card.boxes; track box.key) {
-        <ng-container *ngTemplateOutlet="boxOf; context: { $implicit: box }" />
+    <div [class.rated]="card.rating">
+      <h3 [id]="card.id"><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h3>
+      @if (card.rating; as rating) {
+        <div class="rating">
+          <span class="visually-hidden">{{ rating.said }}</span>
+          <!-- The stars of the form itself, here only to look at. -->
+          @if (isInStars()) {
+            <app-star-rating inert brass [label]="rating.name" [value]="rating.stars" />
+          } @else {
+            <ng-container *ngTemplateOutlet="valueOf; context: { $implicit: rating }" />
+          }
+        </div>
       }
     </div>
+    @if (card.boxes.length > 0) {
+      <div class="boxes" role="list" [attr.aria-labelledby]="card.id">
+        @for (box of card.boxes; track box.key) {
+          <ng-container *ngTemplateOutlet="boxOf; context: { $implicit: box }" />
+        }
+      </div>
+    }
   </div>
 }
 @if (form().inMenu; as names) {
@@ -31,10 +46,14 @@
   <div class="box" role="listitem" [class.wide]="box.isWide" [class.read]="box.isRead">
     <span class="visually-hidden">{{ box.said }}</span>
     <span class="name" aria-hidden="true" [attr.data-name]="box.name">{{ box.name }}</span>
-    @if (box.number) {
-      <span class="value bq-figure" aria-hidden="true">{{ box.number }}@if (box.unit) {<small> {{ box.unit }}</small>}</span>
-    } @else {
-      <span class="value words" aria-hidden="true" [class.empty]="!box.words">{{ box.words || none }}</span>
-    }
+    <ng-container *ngTemplateOutlet="valueOf; context: { $implicit: box }" />
   </div>
+</ng-template>
+
+<ng-template #valueOf let-box>
+  @if (box.number) {
+    <span class="value bq-figure" aria-hidden="true">{{ box.number }}@if (box.unit) {<small> {{ box.unit }}</small>}</span>
+  } @else {
+    <span class="value words" aria-hidden="true" [class.empty]="!box.words">{{ box.words || none }}</span>
+  }
 </ng-template>
