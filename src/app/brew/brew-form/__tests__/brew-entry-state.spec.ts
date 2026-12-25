@@ -821,6 +821,28 @@ describe('a stored brew', () => {
     expect(brew.state.isBegun()).toBeFalse();
   });
 
+  it('keeps its shot, with a time that was put right, where the method goes that had a field for it', () => {
+    const { manage_parameters } = espresso();
+    const withoutTime = espresso({
+      use_custom_parameters: true,
+      manage_parameters: { ...manage_parameters, brew_time: false },
+    });
+    const brew = new HeldBrew(
+      { by: 'edit', brew: STORED },
+      kitchen({ methods: [withoutTime, v60()], brews: [{ ...STORED }] }),
+    );
+    brew.editor.chooseMethod('v60');
+    brew.editor.type('brew_time', '30');
+
+    brew.editor.undoChoice();
+
+    expect(brew.session.state().phase).toBe('done');
+    expect(brew.texts('brew_time', 'brew_beverage_quantity')).toEqual([
+      '0:30,0',
+      '36,4',
+    ]);
+  });
+
   it('keeps what was corrected since when another choice is taken back', () => {
     const brew = opened();
     brew.editor.chooseBean('brazil');

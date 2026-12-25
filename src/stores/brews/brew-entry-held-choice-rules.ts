@@ -170,7 +170,10 @@ function withTimeNamed(draft: BrewDraft, time: ClockTime): BrewDraft {
   return { ...draft, change: { ...change, fields } };
 }
 
-/** The undo of the last choice; what the form does not show then goes with it. */
+/**
+ * The undo of the last choice; what the form does not show then goes with it. The time that lies
+ * in a stored shot is that of the shot, whatever fields there are.
+ */
 export function withoutChoice(
   held: HeldEntry,
   { choice, now }: HeldSources,
@@ -187,6 +190,7 @@ export function withoutChoice(
   const after = undoneChange(entry, (field) => shown.includes(field));
   return {
     held: { ...held, entry: after },
-    ...clockAfter(entry, after, entry.changed?.time),
+    ...(now.phase === 'before' &&
+      clockAfter(entry, after, entry.changed?.time)),
   };
 }
