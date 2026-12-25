@@ -2,7 +2,7 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { ScaleType } from '../../classes/devices/types';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
-import type { ScaleLink, ScaleListener } from '../scale-link';
+import type { ScaleLink, ScaleListener, SilentScale } from '../scale-link';
 import {
   DELAY,
   linkScale,
@@ -23,10 +23,11 @@ describe('ScaleLink', () => {
   let app: ReturnType<typeof linkScale>['app'];
   let heard: string[];
   let connect: ReturnType<typeof linkScale>['connect'];
+  let goUnnoticed: ReturnType<typeof linkScale>['goUnnoticed'];
   let listen: ReturnType<typeof linkScale>['listen'];
 
   const begin = (first: SayingScale | null) =>
-    ({ link, app, heard, connect, listen } = linkScale(first));
+    ({ link, app, heard, connect, goUnnoticed, listen } = linkScale(first));
 
   beforeEach(() => {
     scale = new SayingScale();
@@ -606,6 +607,17 @@ describe('ScaleLink', () => {
       expect(silences()).toBe(0);
       await advance(1 + 2 * DEVICE_SILENCE_MS);
       expect(silences()).toBe(1);
+    });
+
+    it('by its name and its kind, also when it is gone by then and nobody has told the link', async () => {
+      const told: SilentScale[] = [];
+      link.read({ silent: (silent) => told.push(silent) });
+      goUnnoticed();
+      await advance(DEVICE_SILENCE_MS);
+      expect(told.map(({ device_name }) => device_name)).toEqual([
+        scale.device_name,
+      ]);
+      expect(told[0].getScaleType()).toBe(ScaleType.DECENT);
     });
 
     it('to each listener after its own five seconds, whenever it began', async () => {

@@ -97,7 +97,7 @@ import {
   MAX_RISE_BARISTA,
   scaleHasSettled,
 } from '../../../brew-session/rules/weight-filter';
-import { ScaleLink } from '../../../brew-session/scale-link';
+import { ScaleLink, type SilentScale } from '../../../brew-session/scale-link';
 import { SensorLinks, type Sensor } from '../../../brew-session/sensor-links';
 import { WeightStops } from '../../../brew-session/weight-stops';
 import { Brew } from '../../../classes/brew/brew';
@@ -2139,7 +2139,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.readingPath.take('scale', {
             secondWeight: roundedNumber(actual, 1),
           }),
-        silent: () => this.scaleIsSilent(scale),
+        silent: (silent) => this.scaleIsSilent(silent),
       });
     }
   }
@@ -2152,7 +2152,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /** The first value, a disconnect, a new attach and leaving the page take the hint back. */
-  private scaleIsSilent(scale: BluetoothScale): void {
+  private scaleIsSilent(scale: SilentScale): void {
     // Beside a machine that weighs the brew itself it leaves no gap in it.
     const cameBack =
       this.scaleLink.unheard() && this.sources().weight === 'scale';

@@ -62,6 +62,9 @@ export interface ScaleLinkOptions {
   readonly isSource: () => boolean;
 }
 
+/** What is told of a scale that sends nothing: how it is called, and that some wait for a change. */
+export type SilentScale = Pick<BluetoothScale, 'device_name' | 'getScaleType'>;
+
 /** What someone wants to hear of the scale. */
 export interface ScaleListener {
   readonly weight?: (reading: ScaleReading) => void;
@@ -72,10 +75,11 @@ export interface ScaleListener {
   /** Someone tared it with its own button. */
   readonly tared?: () => void;
   /**
-   * It is there, but has sent no weight within DEVICE_SILENCE_MS since this
-   * listener began or, if that was later, since it connected.
+   * It is there, as far as the link was told, but has sent no weight within
+   * DEVICE_SILENCE_MS since this listener began or, if that was later, since it
+   * connected.
    */
-  readonly silent?: () => void;
+  readonly silent?: (scale: SilentScale) => void;
 }
 
 /** Which of its commands setBack() sends. */
@@ -169,7 +173,12 @@ export class ScaleLink {
   /** Not shared like the others, so that each listener gets its own time. */
   private readonly silent$ = this.source.pipe(
     switchMap((scale) =>
-      scale ? after(DEVICE_SILENCE_MS).pipe(takeUntil(this.weight$)) : EMPTY,
+      scale
+        ? after(DEVICE_SILENCE_MS).pipe(
+            takeUntil(this.weight$),
+            map((): SilentScale => scale),
+          )
+        : EMPTY,
     ),
   );
   /** As in scaleJoinsRecording(): undefined without a recording, null for one without a scale. */
