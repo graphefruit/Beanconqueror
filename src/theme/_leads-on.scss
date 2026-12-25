@@ -1,3 +1,23 @@
+// A key that is nothing but such a text, for the finger as high as any other.
+@mixin key($line-height) {
+  min-height: var(--bq-touch-target);
+  margin: 0;
+  border: 0;
+  border-radius: var(--bq-radius-control);
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  line-height: $line-height;
+  text-align: start;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
 // The arrow behind a text that leads on: its room belongs to the last word, so wherever the
 // text breaks the arrow never stands in a line of its own. A word joiner does not hold it there.
 @mixin text {

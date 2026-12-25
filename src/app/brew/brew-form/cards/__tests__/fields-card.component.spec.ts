@@ -31,6 +31,7 @@ const RESULT = [missing(BEANS_IN), missing(BREW_TIME), RATIO, missing(BLOOM)];
       [title]="title()"
       [icon]="icon"
       [views]="views()"
+      [endsWithUnits]="endsWithUnits()"
       (told)="told.push($event)"
     />
   </div>`,
@@ -41,6 +42,7 @@ class HostComponent {
   public readonly title = signal(CARD_HEADS.result.title);
   public readonly icon = CARD_HEADS.result.icon;
   public readonly views = signal<readonly FieldView[]>(RESULT);
+  public readonly endsWithUnits = signal(false);
   public readonly told: Told[] = [];
 }
 
@@ -148,6 +150,21 @@ describe('FieldsCardComponent', () => {
     expect(page.host.told).toEqual([
       { do: 'enter', field: 'bean_weight_in', text: '18,6' },
     ]);
+  });
+
+  it('ends with the way to the units of its amounts where that is wanted', async () => {
+    expect(page.all('app-units-line')).toEqual([]);
+
+    page.host.endsWithUnits.set(true);
+    await page.drawn();
+
+    const key = page.find('app-units-line button');
+    expect(page.place('app-units-line').top).toBe(boxes()[3].bottom + 8);
+    expect(page.place('app-fields-card').bottom).toBe(
+      page.place(key).bottom + 4,
+    );
+    key.click();
+    expect(page.host.told).toEqual([{ do: 'open', sheet: 'amounts' }]);
   });
 
   it('leaves a field that is typed in where it is as another one comes or goes', async () => {

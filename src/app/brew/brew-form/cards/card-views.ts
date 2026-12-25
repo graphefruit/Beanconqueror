@@ -16,6 +16,15 @@ export interface CardView {
   readonly title: string;
   readonly icon: string;
   readonly views: readonly FieldView[];
+  /** Its last line leads to the units and the calculator of the amounts. */
+  readonly endsWithUnits: boolean;
+}
+
+/** Whether there is a unit to choose for an amount now, or its calculator helps. */
+export function offersUnits(
+  views: ReadonlyMap<BrewFieldKey, FieldView>,
+): boolean {
+  return [...views.values()].some(({ tools }) => tools.includes('amounts'));
 }
 
 /** Those of the values worked out from others that there is something to show of. */
@@ -30,21 +39,29 @@ export function workedOutIn(
 /** What decides where the fields stand; `workedOut` are the values with a box, see `hasValue()`. */
 type PlacingFacts = Omit<CardFacts, 'hasValue'> & {
   readonly workedOut: readonly BrewFieldKey[];
+  /** See `offersUnits()`. */
+  readonly offersUnits: boolean;
 };
+
+/** Where the results stand, the first one that is there. */
+const RESULTS: readonly BrewCard[] = ['graph', 'result'];
 
 /** The cards of the form in their order. `views` are those of all fields that the brew has. */
 export function cardViews(
   views: ReadonlyMap<BrewFieldKey, FieldView>,
-  { workedOut, ...facts }: PlacingFacts,
+  { workedOut, offersUnits, ...facts }: PlacingFacts,
 ): CardView[] {
   const cards = cardsOf([...views.keys()], {
     ...facts,
     hasValue: (key) => workedOut.includes(key),
   });
+  // The amounts can stand on the plate alone, so it goes with the results and not with them.
+  const last = RESULTS.find((one) => cards.some(({ card }) => card === one));
   return cards.map(({ card, fields }) => ({
     card,
     title: CARD_HEADS[card]?.title ?? '',
     icon: CARD_HEADS[card]?.icon ?? '',
     views: fields.map((field) => views.get(field)),
+    endsWithUnits: offersUnits && card === last,
   }));
 }

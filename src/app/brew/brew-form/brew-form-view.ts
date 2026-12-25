@@ -25,7 +25,7 @@ import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSources } from './brew-form-sources';
 import type { BeanOfBlend } from './cards/bean-of-blend';
-import { cardViews, workedOutIn } from './cards/card-views';
+import { cardViews, offersUnits, workedOutIn } from './cards/card-views';
 import { changedView } from './cards/changed-view';
 import { webhookLine } from './cards/webhook-line';
 import { FieldAnswers } from './field-answers';
@@ -82,6 +82,11 @@ export class BrewFormView {
   private readonly workedOut = keptView(
     () => workedOutIn(this.fields()),
     () => this.typing.isTyping() || isUnderWay({ phase: this.placedFor() }),
+  );
+
+  private readonly offersUnits = keptView(
+    () => offersUnits(this.fields()),
+    () => this.typing.isTyping(),
   );
 
   /** The form shows the result. */
@@ -226,6 +231,7 @@ export class BrewFormView {
       leadsToAmount: recipe.target !== undefined,
       timeSet: at !== undefined,
       workedOut: this.workedOut(),
+      offersUnits: this.offersUnits(),
       filled: new Set([
         ...(this.changed() ? (['changed'] as const) : []),
         ...(this.machine().line || this.webhook()

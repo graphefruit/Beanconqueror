@@ -107,6 +107,42 @@ export const VESSEL: FieldView = {
   note: '238\u00a0g abgezogen',
 };
 
+export const BEVERAGE: FieldView = {
+  ...OPEN,
+  key: 'brew_beverage_quantity',
+  label: 'BREW_DATA_BREW_BEVERAGE_QUANTITY',
+  text: '221,5',
+  number: 221.5,
+  unit: 'g',
+  unitSaid: 'Gramm',
+  keyboard: 'decimal',
+  tools: ['scale', 'amounts'],
+};
+
+export const TDS: FieldView = {
+  ...OPEN,
+  key: 'tds',
+  label: 'BREW_CARD_TDS',
+  text: '1,38',
+  number: 1.38,
+  unit: '%',
+  unitSaid: 'Prozent',
+  keyboard: 'decimal',
+  tools: ['refractometer', 'brixCalculator'],
+};
+
+export const YIELD: FieldView = {
+  ...OPEN,
+  key: 'calculated_extraction_yield',
+  label: 'BREW_CARD_EXTRACTION_YIELD',
+  text: '21',
+  unit: '%',
+  unitSaid: 'Prozent',
+  from: 'computed',
+  state: 'readonly',
+  tools: ['extractionChart'],
+};
+
 /** The same field with nothing in it. */
 export function missing(field: FieldView): FieldView {
   return { ...field, text: '', number: undefined, from: 'empty' };

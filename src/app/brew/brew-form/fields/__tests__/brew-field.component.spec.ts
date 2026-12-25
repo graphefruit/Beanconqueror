@@ -29,12 +29,13 @@ describe('BrewFieldComponent', () => {
     const PARTS: Readonly<Record<string, readonly string[]>> = {
       'app-field-choice': ['choice', 'choices', 'moment'],
       'app-field-clock': ['clock'],
-      'app-field-amount': ['amount'],
+      // By their names, what has keys of its own for its number.
+      'app-field-amount': ['amount', 'tds', 'calculated_extraction_yield'],
     };
     for (const key of Object.keys(BREW_FIELDS) as BrewFieldKey[]) {
       const { kind } = BREW_FIELDS[key];
-      const [part] = Object.entries(PARTS).find(([, kinds]) =>
-        kinds.includes(kind),
+      const [part] = Object.entries(PARTS).find(([, of]) =>
+        [kind, key].some((one) => of.includes(one)),
       ) ?? ['app-field-cell'];
 
       const { element } = drawn({ ...SPEED, key });
