@@ -106,6 +106,23 @@ describe('A shot that is imported', () => {
     expect(spoken().at(-1)).toBe('18.3');
   });
 
+  it('is saved with the moment at which the brew began where its machine tells none, also a second one', async () => {
+    await openEspresso({ machine: importedMachineStub('GAGGIMATE') });
+    const began = Math.floor(Date.now() / 1000);
+    await driver.press('timer');
+    await driver.wait(300);
+    await driver.press('finish');
+    for (const shot of [SHOT, { ...SHOT, ms: 28_000 }]) {
+      await driver.wait(20_000);
+      await importShot(driver, shot);
+    }
+    await driver.press('save');
+
+    const [{ brew }] = driver.result().brews;
+    expect(brew.brew_time).toBe(28);
+    expect(brew.config.unix_timestamp - began).toBeLessThan(2);
+  });
+
   it('has the scale read again beside it, and nothing of what the brew before has weighed', async () => {
     const scale = new RecordedScale();
     await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
