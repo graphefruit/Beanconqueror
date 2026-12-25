@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 
+import { Subscription } from 'rxjs';
+
 import type { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import type { FormerForm } from '../../../../brew-session/former-form';
 import type { SeriesId } from '../../graph/series-def';
@@ -26,6 +28,7 @@ export function graphOn(
       settings: hand.settings(),
       importedSeries: signal<readonly SeriesId[]>([]),
       formText: new CoveredText(),
+      hears: new Subscription(),
     },
     differs,
   );

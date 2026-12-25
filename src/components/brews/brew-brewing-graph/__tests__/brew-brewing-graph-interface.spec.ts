@@ -4,18 +4,26 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER } from 'rxjs';
+import { Subject } from 'rxjs';
 
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { MachineListener } from '../../../../brew-session/machines/brew-machine';
+import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import {
+  CoffeeBluetoothDevicesService,
+  CoffeeBluetoothServiceEvent,
+} from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -103,6 +111,8 @@ function legacyMeticulousFlow(): BrewFlow {
 describe('BrewBrewingGraphComponent interface for its hosts', () => {
   let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
+  /** A device has connected or is gone. */
+  let bluetooth$: Subject<CoffeeBluetoothServiceEvent>;
   let settings: Settings;
   let dark: ReturnType<typeof signal<boolean>>;
   let container: HTMLDivElement;
@@ -121,6 +131,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   };
   let readInternalJSONFile: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
+  let hideLoadingSpinner: jasmine.Spy;
   let modalResult: unknown;
   let storedBrews: Record<string, Brew>;
   /** The stored brews of the preparation method of the form. */
@@ -152,10 +163,14 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
   beforeEach(() => {
     hand = new SessionByHand();
+    bluetooth$ = new Subject();
     settings = new Settings();
     dark = signal(false);
     readInternalJSONFile = jasmine.createSpy('readInternalJSONFile');
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    hideLoadingSpinner = jasmine
+      .createSpy('hideLoadingSpinner')
+      .and.resolveTo();
     modalResult = undefined;
     storedBrews = {};
     methodBrews = [];
@@ -177,7 +192,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           provide: UIAlert,
           useValue: {
             showLoadingSpinner: () => Promise.resolve(),
-            hideLoadingSpinner: () => Promise.resolve(),
+            hideLoadingSpinner,
           },
         },
         {
@@ -216,7 +231,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => hand.devices.scale(),
-            attachOnEvent: () => NEVER,
+            attachOnEvent: () => bluetooth$,
           },
         },
       ],
@@ -789,6 +804,69 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     expect(shown).toHaveBeenCalledTimes(1);
     expect(graph.style.display).toBe('none');
+  });
+
+  describe('once it is gone, while its brew goes on', () => {
+    const { SANREMO_YOU, XENIA } = PreparationDeviceType;
+
+    it('hears nothing more of the scale, of readings, of devices and of the parts of the brew', async () => {
+      const [scale, sensor] = [new SayingScale(), new FakePressure()];
+      const tile = document.createElement('span');
+      const reached: string[] = [];
+      hand.connect(scale);
+      hand.devices.setPressureDevice(sensor);
+      Object.assign(internals(), {
+        pressureEl: { nativeElement: tile },
+        changeDetectorRef: { markForCheck: () => undefined },
+        brewComponent: {
+          rearmFirstDrip: () => undefined,
+          checkChanges: () => reached.push('checked'),
+          timer: { pauseTimer: (cause: string) => reached.push(cause) },
+        },
+      });
+      await start();
+      const allHappens = (bar: number) => {
+        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+        sensor.pressureChange.emit({ actual: bar, old: 0, date: new Date() });
+        bluetooth$.next(CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE);
+        hand.moments$.next({ kind: 'comes', type: XENIA });
+      };
+      allHappens(8);
+      expect(reached).toEqual(['scaleButton', 'checked', 'machineCame']);
+      expect(tile.textContent).toBe('8 bar');
+
+      component.ngOnDestroy();
+      reached.length = 0;
+      allHappens(9);
+
+      expect(reached).toEqual([]);
+      expect(tile.textContent).toBe('8 bar');
+      expect(hand.run.readings.latest().pressure).toBe(9);
+      expect(component.flow_profile_raw.pressureFlow.length).toBe(2);
+    });
+
+    it('takes the message away with which it covers the app until the shot shows', async () => {
+      let machine: MachineListener;
+      spyOn(SanremoBrewMachine.prototype, 'start').and.resolveTo();
+      spyOn(SanremoBrewMachine.prototype, 'listen').and.callFake((listener) => {
+        machine = listener;
+        return () => undefined;
+      });
+      hand.connectMachine({
+        type: SANREMO_YOU,
+        connected: true,
+        driver: {},
+        params: { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING },
+      });
+      await start();
+      machine.awaitsShot('soon');
+      expect(hideLoadingSpinner).not.toHaveBeenCalled();
+
+      component.ngOnDestroy();
+      await Promise.resolve();
+
+      expect(hideLoadingSpinner).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('mounts the chart once and lets go of it when destroyed', async () => {

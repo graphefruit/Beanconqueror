@@ -317,7 +317,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
-  private bluetoothSubscription: Subscription | undefined;
+  /** All that it hears of the brew, whose session can outlive it. */
+  private readonly hears = new Subscription();
 
   /** The note gets them with the save; until then the brew stays as it was entered. */
   public get machineNotes(): readonly string[] {
@@ -444,7 +445,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
-    this.session().follow(this.transitions());
+    this.hears.add(this.session().follow(this.transitions()));
 
     const machine = this.data?.getPreparation()?.connectedPreparationDevice;
     // What is chosen at one that the app follows shows only later, see instance().
@@ -474,16 +475,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private listenToDevices(): void {
     const { progress } = this;
     // For good: also of a scale that comes later, or after another one.
-    this.scaleLink.read({
-      button: (command) =>
-        progress.pass(() => this.scaleButtonPressed(command)),
-      tared: () => progress.pass(() => this.scaleTared()),
-    });
-    this.bluetoothSubscription = this.bleManager
-      .attachOnEvent()
-      .subscribe((event) => progress.pass(() => this.deviceCameOrWent(event)));
-    this.session().readings.changes$.subscribe((reading) =>
-      this.showReading(reading),
+    this.hears.add(
+      this.scaleLink.read({
+        button: (command) =>
+          progress.pass(() => this.scaleButtonPressed(command)),
+        tared: () => progress.pass(() => this.scaleTared()),
+      }),
+    );
+    this.hears.add(
+      this.bleManager
+        .attachOnEvent()
+        .subscribe((event) =>
+          progress.pass(() => this.deviceCameOrWent(event)),
+        ),
+    );
+    this.hears.add(
+      this.session().readings.changes$.subscribe((reading) =>
+        this.showReading(reading),
+      ),
     );
   }
 
@@ -1959,7 +1968,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public destroy() {
     this.left = true;
-    this.bluetoothSubscription?.unsubscribe();
+    this.hears.unsubscribe();
+    // Nobody else can take it away from now on.
+    this.coverWith(undefined);
     this.deattachToTextToSpeedChange();
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();

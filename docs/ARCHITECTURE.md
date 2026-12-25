@@ -1992,7 +1992,10 @@ flowchart LR
   serves and what stands in its fields (`planOfForm()`), and gives it to its graph and its
   timer. What a session cannot do yet, the graph component does with the parts of the
   session, and the session tells it when (`FormerForm`,
-  `src/brew-session/former-form.ts`). That file goes with the old form.
+  `src/brew-session/former-form.ts`). That file goes with the old form. The session belongs
+  to the form, so the graph ends all that it hears of it as it goes itself. After that only
+  what the user has to know still comes: a machine can answer late that it has not taken its
+  stop.
 - All of them have the same `Brew`, a plain object: no part is told when another one
   changed it. What devices measure only the form writes into it (`takeMeasured()`), as
   it knows what stood there before and gives that back with a reset. The graph

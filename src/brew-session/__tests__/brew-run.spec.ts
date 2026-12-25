@@ -205,6 +205,43 @@ describe('A brew session', () => {
     expect(ended).toEqual(['machineCame']);
   });
 
+  it('leaves a form alone that is gone, but for what the user has to know of the machine', () => {
+    open({ mode: BARISTA_SERIES });
+    hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });
+    const [first, second]: string[][] = [[], []];
+    const heardBy = (told: string[]) =>
+      followedBy({
+        ends: (cause) => told.push(cause),
+        busy: (key) => told.push(key),
+        notice: (key) => told.push(key),
+      });
+    const happens = () => {
+      hand.moments$.next({ kind: 'comes', type: XENIA });
+      machine.awaitsShot('soon');
+      // As the answer to its stop, which can be late.
+      machine.notice('it brews on');
+    };
+    const letGoOfFirst = heardBy(first);
+    hand.moments$.next({ kind: 'ready' });
+    letGoOfFirst();
+    happens();
+    expect(first).toEqual(['it brews on']);
+
+    const letGoOfSecond = heardBy(second);
+    letGoOfFirst();
+    happens();
+    letGoOfSecond();
+    happens();
+
+    expect(first).toEqual(['it brews on']);
+    expect(second).toEqual([
+      'machineCame',
+      'soon',
+      'it brews on',
+      'it brews on',
+    ]);
+  });
+
   it('listens to the machine of a series between its shots, until that goes', () => {
     open({ mode: BARISTA_SERIES });
     hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });

@@ -37,7 +37,7 @@ export class BrewRun implements FormerFormSession {
   });
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
-  private form: FormerForm | undefined;
+  private form: Partial<FormerForm> = {};
   private readonly moments: Subscription | undefined;
 
   /** The machine of the method was not found yet, so nobody knows what it measures. */
@@ -120,8 +120,14 @@ export class BrewRun implements FormerFormSession {
     return this.parts.scaleLink.taredWithLoad;
   }
 
-  public follow(form: FormerForm): void {
+  public follow(form: FormerForm): () => void {
     this.form = form;
+    return () => {
+      if (this.form === form) {
+        // A machine can say only then that it has not taken its stop, and brews on.
+        this.form = { notice: (key, tone) => form.notice(key, tone) };
+      }
+    };
   }
 
   public ignoreWeight(ignored: boolean): void {
@@ -230,7 +236,7 @@ export class BrewRun implements FormerFormSession {
     switch (moment.kind) {
       case 'comes':
         if (MACHINE_CAPABILITIES[moment.type]?.endsRunningBrew) {
-          this.form?.ends('machineCame');
+          this.form.ends?.('machineCame');
         }
         break;
       case 'ready':
@@ -247,30 +253,30 @@ export class BrewRun implements FormerFormSession {
     return {
       busy: (key) => {
         this.shotSoon.set(key);
-        this.form?.busy(key);
+        this.form.busy?.(key);
       },
-      ends: (cause) => this.form?.ends(cause),
-      firstDrip: () => this.form?.firstDrip(),
+      ends: (cause) => this.form.ends?.(cause),
+      firstDrip: () => this.form.firstDrip?.(),
       named: (program) => {
         this.progress.changes();
-        this.form?.named(program);
+        this.form.named?.(program);
       },
       notice: (key, tone) => {
         this.progress.tell({ kind: 'notice', key, tone });
-        this.form?.notice(key, tone);
+        this.form.notice?.(key, tone);
       },
-      reachable: () => this.form?.reachable(),
-      sensorStarts: (sensor) => this.form?.sensorStarts(sensor),
-      shotBegins: (wasToCome) => this.form?.shotBegins(wasToCome),
-      shotStarted: (isFirst) => this.form?.shotStarted(isFirst),
+      reachable: () => this.form.reachable?.(),
+      sensorStarts: (sensor) => this.form.sensorStarts?.(sensor),
+      shotBegins: (wasToCome) => this.form.shotBegins?.(wasToCome),
+      shotStarted: (isFirst) => this.form.shotStarted?.(isFirst),
       silent: (device, hint, name, cameBack) => {
         this.progress.tell({ kind: 'silent', device, name, hint });
-        this.form?.silent(device, hint, name, cameBack);
+        this.form.silent?.(device, hint, name, cameBack);
       },
-      startsLate: () => this.form?.startsLate() ?? Promise.resolve(),
-      stopIsDue: (grams, weight) => this.form?.stopIsDue(grams, weight),
-      unreachable: (type) => this.form?.unreachable(type),
-      weightMadeUp: (grams) => this.form?.weightMadeUp(grams),
+      startsLate: () => this.form.startsLate?.() ?? Promise.resolve(),
+      stopIsDue: (grams, weight) => this.form.stopIsDue?.(grams, weight),
+      unreachable: (type) => this.form.unreachable?.(type),
+      weightMadeUp: (grams) => this.form.weightMadeUp?.(grams),
     };
   }
 }

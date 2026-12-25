@@ -43,8 +43,11 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
   readonly parts: BrewParts;
   /** The old form says there what happens to the brew, as long as that is done by it. */
   readonly progress: BrewProgress;
-  /** From then on it hears what its brew has to do. */
-  follow(form: FormerForm): void;
+  /**
+   * From then on it hears what its brew has to do, until the returned function is called. What the
+   * user has to know it hears also after that.
+   */
+  follow(form: FormerForm): () => void;
   ignoreWeight(ignored: boolean): void;
   /** Until its first start, wait or reset a stored brew is as it was stored, and no device has a part in it. */
   isAsStored(): boolean;
