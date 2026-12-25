@@ -44,3 +44,61 @@ img {
   height: 100%;
   object-fit: contain;
 }
+
+// In a size of its own or filling its place: the ground of all pictures, drawings of one
+// apparent size, as they were painted, and signs of a steady size.
+:host(.fitted) {
+  @include mode.illustration-painted;
+  --beanconqueror-icon-color: var(--bq-tile-symbol);
+  container-type: size;
+  // No larger than the tile, or a drawing that reaches beyond it would leave its middle.
+  grid-template: 100% / 100%;
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-tile);
+
+  ion-icon,
+  .drawing {
+    grid-area: 1 / 1;
+  }
+
+  ion-icon {
+    width: clamp(28px, 58cqmin, 44px);
+    height: clamp(28px, 58cqmin, 44px);
+    filter: none;
+  }
+
+  // The drawn part takes the most of the width or of the height that it may, and its
+  // middle, not that of its square, lies on the middle of the tile.
+  .drawing {
+    --side: min(var(--most) * 1cqw / var(--wide), 86cqh / var(--high));
+    position: relative;
+    inset: auto;
+    width: var(--side);
+    height: var(--side);
+    max-width: none;
+    translate: calc(var(--aside) * var(--side)) calc(var(--down) * var(--side));
+  }
+}
+
+@each $size, $side in (small: 40px, row: 48px, head: 76px, edge: 84px) {
+  :host([data-size='#{$size}']) {
+    --bq-thumb-size: #{$side};
+  }
+}
+
+:host(.fill) {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+@for $stage from 1 through 5 {
+  :host([data-roast='#{$stage}']) {
+    --beanconqueror-icon-color: var(--bq-on-roast-dark);
+    background: var(--bq-roast-#{$stage});
+  }
+}
+
+:host(:is([data-roast='1'], [data-roast='2'])) {
+  --beanconqueror-icon-color: var(--bq-on-roast-light);
+}
