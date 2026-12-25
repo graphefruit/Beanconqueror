@@ -23,7 +23,7 @@ import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSources } from './brew-form-sources';
 import type { BeanOfBlend } from './cards/bean-of-blend';
-import { cardViews } from './cards/card-views';
+import { cardViews, workedOutIn } from './cards/card-views';
 import { changedView } from './cards/changed-view';
 import { webhookLine } from './cards/webhook-line';
 import { FormTyping } from './form-typing';
@@ -69,6 +69,12 @@ export class BrewFormView {
             fieldView(key, this.facts.now(), this.facts.words()),
           ]),
       ),
+  );
+
+  /** Those of the values worked out that have a box. A brew that is under way changes nothing in it. */
+  private readonly workedOut = keptView(
+    () => workedOutIn(this.fields()),
+    () => isUnderWay({ phase: this.phase() }),
   );
 
   public readonly isOver = computed(() => this.phase() === 'done');
@@ -181,6 +187,7 @@ export class BrewFormView {
       firstRecipe: recipe.grind !== undefined,
       leadsToAmount: recipe.target !== undefined,
       timeSet: at !== undefined,
+      workedOut: this.workedOut(),
       filled: new Set([
         ...(this.changed() ? (['changed'] as const) : []),
         ...(this.machine().line || this.webhook()

@@ -18,14 +18,28 @@ export interface CardView {
   readonly views: readonly FieldView[];
 }
 
+/** Those of the values worked out from others that there is something to show of. */
+export function workedOutIn(
+  views: ReadonlyMap<BrewFieldKey, FieldView>,
+): BrewFieldKey[] {
+  return [...views.values()]
+    .filter(({ from, text }) => from === 'computed' && text !== '')
+    .map(({ key }) => key);
+}
+
+/** What decides where the fields stand; `workedOut` are the values with a box, see `hasValue()`. */
+type PlacingFacts = Omit<CardFacts, 'hasValue'> & {
+  readonly workedOut: readonly BrewFieldKey[];
+};
+
 /** The cards of the form in their order. `views` are those of all fields that the brew has. */
 export function cardViews(
   views: ReadonlyMap<BrewFieldKey, FieldView>,
-  facts: Omit<CardFacts, 'hasValue'>,
+  { workedOut, ...facts }: PlacingFacts,
 ): CardView[] {
   const cards = cardsOf([...views.keys()], {
     ...facts,
-    hasValue: (key) => !!views.get(key)?.text,
+    hasValue: (key) => workedOut.includes(key),
   });
   return cards.map(({ card, fields }) => ({
     card,
