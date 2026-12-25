@@ -71,10 +71,33 @@ describe('what the page of a brew does besides its form', () => {
         expect(holders).toEqual([]);
       });
 
-      it('lets the screen go off where the user has not set that', async () => {
-        await open(page, inputs, { wake_lock: false });
+      describe('and a screen that may go off by the settings', () => {
+        beforeEach(() => open(page, inputs, { wake_lock: false }));
 
-        expect(holders).toEqual([]);
+        it('lets it go off before the brew and after it, and never in it', async () => {
+          expect(holders).withContext('before').toEqual([]);
+
+          form.session.start();
+          await form.drawn();
+          expect(holders.length).withContext('while it runs').toBe(1);
+
+          form.session.stop();
+          await form.drawn();
+          expect(holders).withContext('after').toEqual([]);
+        });
+
+        it('keeps it on from the tap on "Start" on', async () => {
+          const { session } = form;
+          for (const begin of [
+            () => session.wait('scale'),
+            () => session.wait('machine'),
+            () => session.state.set({ phase: 'starting' }),
+          ]) {
+            begin();
+            await form.drawn();
+            expect(holders.length).withContext(session.state().phase).toBe(1);
+          }
+        });
       });
 
       it('stores what the shot has taught of the lag of the webhook', async () => {

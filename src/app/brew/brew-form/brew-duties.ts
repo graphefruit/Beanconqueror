@@ -2,10 +2,12 @@ import { inject, Injectable } from '@angular/core';
 
 import { IonModalToken } from '@ionic/angular';
 
+import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import { injectScreenOn } from '../screen-on';
 import { BrewAnew } from './brew-anew';
 import { BrewEntryState } from './brew-entry-state';
 import { BREW_FORM_MODE } from './brew-form-mode';
+import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
@@ -15,7 +17,8 @@ import { injectWebhookLesson } from './webhook-lesson';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
- * on leaving, the place, the screen that stays on, the double tap and the lesson of the webhook.
+ * on leaving, the place, the screen, which stays on in a brew and by the settings all the time,
+ * the double tap and the lesson of the webhook.
  */
 @Injectable()
 export class BrewDuties {
@@ -30,7 +33,8 @@ export class BrewDuties {
 
   constructor() {
     const { settings } = inject(BrewFormSources);
-    injectScreenOn(() => settings().wake_lock);
+    const { state } = inject(BREW_SESSION);
+    injectScreenOn(() => settings().wake_lock || isUnderWay(state()));
     injectWebhookLesson();
   }
 
