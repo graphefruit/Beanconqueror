@@ -192,6 +192,7 @@ describe('the sheets of the form', () => {
     const closed = async () => {
       closes?.();
       await new Promise((resolve) => setTimeout(resolve));
+      await form.drawn();
       return document.activeElement;
     };
     const key = form.find('app-brew-strip button');
