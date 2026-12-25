@@ -353,6 +353,84 @@ describe('UplotRenderer', () => {
     });
   });
 
+  describe('a reference that is higher than the axes begin', () => {
+    const ends = () =>
+      (['weight', 'flow', 'pressure'] as const).map(
+        (axisId) => plot().scales[axisId].max,
+      );
+    const AT_THE_SETTINGS = [50, 2.5, 9];
+    const HOLDING = [60, 4, 11];
+
+    /** A shot of half a minute, up to 57 g with 3.1 g/s at 9.2 bar. */
+    function shotInto(target: FlowSeriesBuffer): void {
+      for (let second = 0; second <= 30; second++) {
+        target.append('weight', second, 1.9 * second);
+        target.append('flowPerSecond', second, 3.1);
+        target.append('pressure', second, 9.2);
+      }
+    }
+
+    async function compare(options: UplotRendererOptions): Promise<void> {
+      await mount('live', false, options);
+      const lines = ['weight', 'flowPerSecond', 'pressure'] as const;
+      renderer.setSeries([
+        ...defs('live', ...lines),
+        ...defs('reference', ...lines),
+      ]);
+      const reference = new FlowSeriesBuffer();
+      shotInto(reference);
+      renderer.setReferences(reference);
+      await frames.run();
+    }
+
+    it('is cut off above', async () => {
+      await compare({});
+      expect(ends()).toEqual(AT_THE_SETTINGS);
+    });
+
+    it('lies in the first range in whole where the chart holds it, and neither the start nor a brew like it moves an axis', async () => {
+      await compare({ holdsReference: true });
+      expect(ends()).toEqual(HOLDING);
+
+      // A recording begins with an empty buffer.
+      buffer.clear();
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+      shotInto(buffer);
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+    });
+
+    it('counts before the start only as long as it is shown', async () => {
+      await compare({ holdsReference: true });
+      renderer.setVisible('weight', false);
+      await frames.run();
+      expect(ends()).toEqual([50, 4, 11]);
+      renderer.setVisible('weight', true);
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+    });
+
+    it('is not cut off either when it is shown in the middle of the brew', async () => {
+      await compare({ holdsReference: true });
+      renderer.setVisible('weight', false);
+      await frames.run();
+      buffer.append('weight', 1, 1);
+      await frames.run();
+      expect(ends()).toEqual([50, 4, 11]);
+      renderer.setVisible('weight', true);
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+    });
+
+    it('gives the axes back when it is taken away before the start', async () => {
+      await compare({ holdsReference: true });
+      renderer.setReferences(null);
+      await frames.run();
+      expect(ends()).toEqual(AT_THE_SETTINGS);
+    });
+  });
+
   describe('a line whose device was away', () => {
     /** Whether something is painted at half the height of the plot, in its own scale. */
     const isPaintedAt = (seconds: number): boolean => {

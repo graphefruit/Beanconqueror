@@ -28,6 +28,7 @@ import {
   growthRule,
   initialLiveRange,
   mergeExtents,
+  rangeHolding,
   type Extent,
   type Range,
 } from './axis-scale';
@@ -84,7 +85,15 @@ export interface UplotRendererOptions {
    * By default it goes on across the gap.
    */
   showsGaps?: boolean;
+  /**
+   * The axes of a live graph begin so long that a reference which is shown lies on them in
+   * whole. By default a higher one is cut off above.
+   */
+  holdsReference?: boolean;
 }
+
+/** Those that go by the settings alone at first; initialLiveRange() fits the others to a reference. */
+const AXES_OF_SETTINGS: readonly AxisId[] = ['weight', 'flow', 'pressure'];
 
 export const MAX_PIXEL_RATIO = 2;
 const FONT = '-apple-system, Roboto, sans-serif';
@@ -285,6 +294,8 @@ export class UplotRenderer implements BrewChartPort {
   private liveGeneration = -1;
   private readonly consumed = new Map<SeriesId, number>();
   private readonly liveRanges = new Map<AxisId, Range>();
+  /** The lines of the reference that the live ranges hold by now. */
+  private readonly heldReferences = new Set<SeriesId>();
   private xRange: Range = [0, 1];
   private yRanges = new Map<AxisId, Range>();
 
@@ -657,9 +668,14 @@ export class UplotRenderer implements BrewChartPort {
 
   private resetData(): void {
     this.consumed.clear();
-    this.liveRanges.clear();
+    this.resetLiveRanges();
     this.lastLiveVersion = -1;
     this.lastRefVersion = -1;
+  }
+
+  private resetLiveRanges(): void {
+    this.liveRanges.clear();
+    this.heldReferences.clear();
   }
 
   private bufferOf(kind: SeriesKind): FlowSeriesBuffer | null {
@@ -700,6 +716,23 @@ export class UplotRenderer implements BrewChartPort {
     return mergeExtents(extent, markExtent(this.annotations, axisId));
   }
 
+  /** Extent of the lines of the reference that a live axis does not hold yet, but should. */
+  private newReferenceOn(axisId: AxisId): Extent | null {
+    if (!this.options.holdsReference || !AXES_OF_SETTINGS.includes(axisId)) {
+      return null;
+    }
+    return this.layout.drawn
+      .filter(
+        (def) =>
+          def.kind === 'reference' &&
+          def.axisId === axisId &&
+          !this.hidden.has(def.id) &&
+          !this.heldReferences.has(def.id),
+      )
+      .map(({ id }) => extentOf(this.ref?.view(id).y ?? []))
+      .reduce(mergeExtents, null);
+  }
+
   /** Computes x and y ranges; a live axis grows with the new live samples only. */
   private prepare(): void {
     const opts = this.opts;
@@ -714,30 +747,7 @@ export class UplotRenderer implements BrewChartPort {
       this.liveGeneration = generation;
     }
     if (live) {
-      for (const axisId of this.layout.axes) {
-        const def = this.layout.drawn.find((d) => d.axisId === axisId);
-        let range =
-          this.liveRanges.get(axisId) ??
-          initialLiveRange(
-            axisId,
-            opts.axisSettings,
-            opts.style,
-            this.extentOn(axisId, true),
-            def,
-          );
-        const fresh = this.extentOn(axisId, true, (d) =>
-          this.stretchesAxis(d)
-            ? (this.consumed.get(d.id) ?? 0)
-            : Number.MAX_SAFE_INTEGER,
-        );
-        range = growScale(range, fresh, growthRule(axisId, opts.style));
-        this.liveRanges.set(axisId, range);
-      }
-      for (const def of this.layout.drawn) {
-        if (this.stretchesAxis(def)) {
-          this.consumed.set(def.id, this.live?.length(def.id) ?? 0);
-        }
-      }
+      this.growLiveRanges(opts);
     }
     this.yRanges = new Map(
       this.layout.axes.map((axisId) => {
@@ -754,6 +764,40 @@ export class UplotRenderer implements BrewChartPort {
       }),
     );
     this.xRange = viewportRange(this.viewport, this.viewEnd());
+  }
+
+  /** A live axis goes on from where it was, and grows with what has come or was shown since. */
+  private growLiveRanges({ axisSettings, style }: MountOptions): void {
+    if (this.options.holdsReference && !this.live?.seriesIds().length) {
+      // Before the start the axes go by what is shown now, so the start itself moves none.
+      this.resetLiveRanges();
+    }
+    for (const axisId of this.layout.axes) {
+      const before =
+        this.liveRanges.get(axisId) ??
+        initialLiveRange(
+          axisId,
+          axisSettings,
+          style,
+          this.extentOn(axisId, true),
+          this.layout.drawn.find((d) => d.axisId === axisId),
+        );
+      const fresh = this.extentOn(axisId, true, (d) =>
+        this.stretchesAxis(d)
+          ? (this.consumed.get(d.id) ?? 0)
+          : Number.MAX_SAFE_INTEGER,
+      );
+      const rule = growthRule(axisId, style);
+      const held = rangeHolding(before, this.newReferenceOn(axisId), rule);
+      this.liveRanges.set(axisId, growScale(held, fresh, rule));
+    }
+    for (const def of this.layout.drawn) {
+      if (this.stretchesAxis(def)) {
+        this.consumed.set(def.id, this.live?.length(def.id) ?? 0);
+      } else if (def.kind === 'reference' && !this.hidden.has(def.id)) {
+        this.heldReferences.add(def.id);
+      }
+    }
   }
 
   private viewEnd(): number {

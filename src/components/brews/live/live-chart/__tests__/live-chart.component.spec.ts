@@ -662,6 +662,23 @@ describe('LiveChartComponent', () => {
       expect(highest()[0]).toBe('232 g');
     });
 
+    it('begin so long that a higher reference lies on them, and the start does not move them', async () => {
+      const reference = new FlowSeriesBuffer();
+      reference.append('weight', 0, 0);
+      reference.append('weight', 30, 57);
+      await create();
+      expect(highest()).toEqual(['50 g', '2.5 g/s']);
+      await set({ reference });
+      expect(highest()).toEqual(['60 g', '2.5 g/s']);
+
+      host.buffer().clear();
+      await set({ viewport: running(0) });
+      host.buffer().append('weight', 0, 0);
+      host.buffer().append('weight', 30, 57);
+      await settle();
+      expect(highest()).toEqual(['60 g', '2.5 g/s']);
+    });
+
     it('do not grow with a line that is hidden, until it is shown', async () => {
       await create({ method: method(POUR_OVER) });
       host.buffer().append('flowPerSecond', 1, 5);

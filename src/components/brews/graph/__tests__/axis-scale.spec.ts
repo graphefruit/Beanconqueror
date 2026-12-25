@@ -9,6 +9,7 @@ import {
   growthRule,
   initialLiveRange,
   mergeExtents,
+  rangeHolding,
   visibleRange,
   type GrowthRule,
   type Range,
@@ -328,5 +329,62 @@ describe('axis scales', () => {
       expect(growScale([-10, -5], extent(-5.5), rule)).toEqual([-10, -4.125]);
       expect(growScale([-10, -5], extent(-7), rule)).toEqual([-10, -5]);
     });
+  });
+
+  describe('rangeHolding', () => {
+    const espressoWeight = growthRule('weight', ESPRESSO);
+
+    it('leaves a range as it is that the curve has room in', () => {
+      const range = [0, 42] as const;
+      expect(rangeHolding(range, extent(0, 36.4), espressoWeight)).toBe(range);
+      expect(rangeHolding(range, null, espressoWeight)).toBe(range);
+      expect(rangeHolding([0, 100], extent(93), null)).toEqual([0, 100]);
+    });
+
+    it('ends at the first readable number that leaves the curve its room', () => {
+      expect(rangeHolding([0, 42], extent(0, 57), espressoWeight)).toEqual([
+        0, 60,
+      ]);
+      expect(
+        rangeHolding([0, 300], extent(0, 295), growthRule('weight', FILTER)),
+      ).toEqual([0, 350]);
+      expect(
+        rangeHolding([0, 2.5], extent(0, 3.1), growthRule('flow', ESPRESSO)),
+      ).toEqual([0, 4]);
+      expect(rangeHolding([0, 9], extent(0, 9.2), { kind: 'ceil' })).toEqual([
+        0, 11,
+      ]);
+      expect(rangeHolding([10, 42], extent(0, 57), espressoWeight)).toEqual([
+        10, 60,
+      ]);
+    });
+
+    it('leaves no more room than an axis that has grown, where the tolerance is larger than the values', () => {
+      expect(
+        rangeHolding([0, 0.2], extent(0.19), growthRule('flow', ESPRESSO)),
+      ).toEqual([0, 0.25]);
+    });
+
+    for (const [axisId, style, start, end] of [
+      ['weight', ESPRESSO, 42, 120],
+      ['weight', FILTER, 300, 1200],
+      ['flow', ESPRESSO, 2.5, 12],
+      ['flow', FILTER, 20, 60],
+      ['pressure', ESPRESSO, 9, 14],
+    ] as const) {
+      it(`is moved by no brew that goes the way of the curve (${axisId}, style ${style})`, () => {
+        const rule = growthRule(axisId, style);
+        const moved = Array.from({ length: end * 10 }, (_, n) => n / 10).filter(
+          (highest) => {
+            const held = rangeHolding([0, start], extent(0, highest), rule);
+            return (
+              highest > held[1] ||
+              growScale(held, extent(0, highest), rule) !== held
+            );
+          },
+        );
+        expect(moved).toEqual([]);
+      });
+    }
   });
 });
