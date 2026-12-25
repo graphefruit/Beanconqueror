@@ -1648,9 +1648,13 @@
         "LEFT": "noch {{grams}}",
         "ONLY_LEFT": "nur noch {{grams}}",
         "ONLY_LEFT_IN_BAG": "nur noch {{grams}} in der Packung",
-        "BAG_EMPTY": "die Packung ist leer"
+        "BAG_EMPTY": "die Packung ist leer",
+        "ALMOST_EMPTY": "fast leer"
     },
     "BREW_PLATE": {
+        "FRESH": "neu nach dem Wechsel",
+        "NOTHING_TAKEN": "Waage zeigt {{reading}}: nichts übernommen",
+        "NO_WEIGHT": "Waage sendet kein Gewicht: nichts übernommen",
         "STOP": "Stopp",
         "WATER": "Wasser",
         "TEMPERATURE": "Temperatur"

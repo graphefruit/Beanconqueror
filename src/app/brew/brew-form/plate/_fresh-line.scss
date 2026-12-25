@@ -1,0 +1,20 @@
+// New since something else was chosen: a line of brass under it that draws itself from its start.
+@mixin line {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--bq-brass);
+  transform-origin: var(--draws-from, 0) 50%;
+  animation: draws var(--motion-base) var(--motion-ease);
+}
+
+:host(:dir(rtl)) {
+  --draws-from: 100%;
+}
+
+@keyframes draws {
+  from {
+    transform: scaleX(0);
+  }
+}

@@ -130,6 +130,19 @@ export class OpenedForm<P> {
     return [...this.element.querySelectorAll<HTMLElement>(selector)];
   }
 
+  /** The number that is typed under this name, whatever its unit is. */
+  public number(name: string): HTMLInputElement {
+    const fields = [...this.element.querySelectorAll('input')];
+    const found = fields.find(({ ariaLabel }) =>
+      ariaLabel?.startsWith(`${name},`),
+    );
+    if (!found) {
+      const names = fields.map(({ ariaLabel }) => ariaLabel).join('; ');
+      throw new Error(`There is no number "${name}", only ${names}`);
+    }
+    return found;
+  }
+
   /** Runs something of the page's own, such as a class that only it provides. */
   public get<T>(token: Type<T>): T {
     return this.page.debugElement.injector.get(token);

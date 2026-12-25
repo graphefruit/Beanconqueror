@@ -95,6 +95,11 @@ session. The case says where the brew stands, what it offers and what is measure
 is only noted, in `pressed`. `measuredBy()` gives the sources of a brew with some devices, `shotOf()`
 a shot.
 
+A part whose looks follow a rule, such as that nothing is cut with large text, is measured as it is
+drawn. `DrawnPart` (`src/test-utils/drawn-part.ts`) puts it on a page of any width, with the words and
+the fonts of the app, in German or English and in any size of text. The component of the case has
+`drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`.
+
 Whether a rule walks through a long list once is asked with `countedReads()`
 (`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
 way the rule does that.
@@ -1329,6 +1334,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The digits a step has changed roll to their place                       | `app-digit-roll`: `step` with `from`, `to`, `by`                       | `src/components/ui/digit-roll/`                               |
 | A field as wide as the number typed in it, in every web view            | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)        | `src/theme/_field-box.scss`                                   |
 | A card of the redesigned brew: what it lies on, and its heading         | mixins `surface`, `heading`                                            | `src/theme/_paper-card.scss`                                  |
+| An arrow behind a text that leads on, always beside its last word       | mixins `text`, `arrow`                                                 | `src/theme/_leads-on.scss`                                    |
 | A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |

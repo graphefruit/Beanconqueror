@@ -1,0 +1,144 @@
+// Where the row has less room than on a phone of 390. It goes by its own width in the size of its
+// text, so large text is the same to it as a narrow phone.
+
+// Between two signs of the scale the ratio needs its room.
+@container (width < 22.3em) {
+  .recipe {
+    --box-beside: 5.875rem;
+    --way-gap: calc(var(--bq-space-1) * -0.25);
+  }
+
+  .beside {
+    --bq-name-whole: none;
+    --bq-name-short: inline;
+  }
+}
+
+// Phones under 360.
+@container (width < 20.45em) {
+  .recipe {
+    --box-dose: 4.8125rem;
+    --box-beside: 5.6875rem;
+    --figure: 1.625rem;
+    --others: calc(9.4rem + var(--bq-space-1) * 9.25);
+    --bq-plate-box-pad: var(--bq-space-2);
+    --way-gap: 0px;
+    --beside-gap: calc(var(--bq-space-1) * 0.75);
+    --beside-pad: calc(var(--bq-space-1) * 2.5);
+    grid-template-rows: 1fr 1.75rem auto;
+    column-gap: calc(var(--bq-space-1) * 1.75);
+  }
+
+  .recipe:has(> .box) {
+    --beside-gap: calc(var(--bq-space-1) / 4);
+  }
+
+  .first {
+    --bq-plate-box-pad: var(--bq-space-2);
+  }
+}
+
+// Three boxes beside each other would cut their names.
+@container (15.5em <= width < 17.9em) {
+  .recipe:has(> .dose.box ~ .target.box) > .beside.box {
+    grid-area: 4 / 1 / auto / -1;
+    width: auto;
+    margin: var(--bq-space-2) 0 0;
+  }
+}
+
+@container (15.5em <= width < 16.8em) {
+  .recipe {
+    --bq-name-whole: none;
+    --bq-name-short: inline;
+  }
+}
+
+// Large text: dose and target with their names, below them the way over the whole width, then the
+// temperature in a line of its own. A box has a row of its own as well: that of the dose the
+// first, that of the target the one below the way.
+@container (width < 15.5em) {
+  .recipe.recipe {
+    // Only the units stand beside the digits.
+    --others: calc(1.8rem + var(--bq-space-8));
+    grid-template: none / auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: var(--bq-space-4);
+
+    > .dose {
+      --number-at: 2 / 1;
+      --name-at: 3 / 1;
+    }
+
+    > .target {
+      --number-at: 2 / 3;
+      --name-at: 3 / 2 / auto / span 2;
+    }
+
+    > .way {
+      grid-area: 4 / 1 / auto / -1;
+      margin: calc(var(--bq-space-1) * 1.5) 0 0;
+    }
+
+    > .beside {
+      grid-area: 6 / 1 / auto / -1;
+      margin: calc(var(--bq-space-1) * 2.5) 0 0;
+    }
+
+    > .beside:not(.box) {
+      --name-line: baseline;
+      display: flex;
+      align-items: baseline;
+      gap: var(--bq-space-3);
+      padding: 0;
+      border: 0;
+    }
+
+    > .target.box ~ .beside.box {
+      margin-block-start: var(--bq-space-2);
+    }
+
+    > .box {
+      width: auto;
+    }
+
+    > .dose.box {
+      grid-area: 1 / 1 / auto / -1;
+      margin-block-end: var(--bq-space-2);
+    }
+
+    > .target.box {
+      grid-area: 5 / 1 / auto / -1;
+    }
+
+    // Alone below the box of the dose, the target begins the line like everything else.
+    > .dose.box ~ .target {
+      --number-at: 2 / 1 / auto / -1;
+      --name-at: 3 / 1 / auto / -1;
+      --side: start;
+    }
+
+    > .dose.box ~ .way > .ratio {
+      display: none;
+    }
+  }
+
+  .ratio {
+    font-size: var(--bq-type-micro);
+  }
+
+  .first,
+  .first:has(> .target) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :host(.large) {
+    .target.target {
+      --bq-plate-figure: min(2.25rem, 26.1cqi);
+    }
+
+    .beside {
+      --bq-plate-figure: min(var(--bq-type-head-value), 20.7cqi);
+    }
+  }
+}
