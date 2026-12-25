@@ -460,6 +460,9 @@ describe('BrewTimerComponent', () => {
       clock,
       progress: {
         pass: (work: () => void) => {
+          if (depth === 0) {
+            done.push('one pass');
+          }
           depth++;
           work();
           depth--;
@@ -481,9 +484,10 @@ describe('BrewTimerComponent', () => {
     await pick(25);
 
     expect(done).toEqual([
-      ...['it has the time', 'through at 0 s'],
-      ...['the form stops', 'it has the time', 'through at 2 s'],
-      ...['the form resets', 'it has the time', 'through at 0 s'],
+      ...['one pass', 'it has the time', 'through at 0 s'],
+      ...['one pass', 'the form stops', 'it has the time', 'through at 2 s'],
+      ...['one pass', 'the form resets', 'it has the time', 'through at 0 s'],
+      'one pass',
       ...['the form takes the time', 'it has the time', 'through at 25 s'],
     ]);
     await stop();
