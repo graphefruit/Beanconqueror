@@ -1,4 +1,7 @@
+import { computed, signal } from '@angular/core';
+
 import { makePressureDevice, PressureType } from '../../classes/devices';
+import type { PressureDevice } from '../../classes/devices/pressureBluetoothDevice';
 import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { FakeBle } from '../../test-utils/fake-ble';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
@@ -151,6 +154,48 @@ describe('SensorLinks and the sensors', () => {
     brew.commands();
     brew.links.zeroPressure();
     expect(brew.commands()).toEqual(['ZERO']);
+  });
+
+  describe('a pressure sensor that cannot be set to zero', () => {
+    beforeEach(() => {
+      brew.sensor = Object.assign(new RecordedPressure(), {
+        supportsZeroing: false,
+      });
+    });
+
+    it('is not told to be, whatever happens to the brew', async () => {
+      brew.links.open();
+      brew.start();
+      void brew.links.connected('pressure');
+      await advance(SETTLE_MS);
+      brew.pause();
+      brew.reset();
+      brew.links.zeroPressure();
+      expect(brew.commands()).toEqual(['ENABLE', ...RESTARTED]);
+    });
+
+    it('is not said to be one that somebody can set to zero', () => {
+      expect(brew.links.canZeroPressure()).toBeFalse();
+    });
+  });
+
+  it('say that the pressure can be set to zero as long as a sensor measures it that is there', () => {
+    const connected = signal<PressureDevice | null>(null);
+    brew = new BrewWithSensors(connected);
+    const can = computed(() => brew.links.canZeroPressure());
+    expect(can()).toBeFalse();
+    connected.set(new RecordedPressure());
+    expect(can()).toBeTrue();
+
+    brew.machine = true;
+    expect(brew.links.canZeroPressure())
+      .withContext('beside a machine')
+      .toBeFalse();
+    brew.machine = false;
+    brew.espresso = false;
+    expect(brew.links.canZeroPressure())
+      .withContext('in a filter brew')
+      .toBeFalse();
   });
 
   it('does without sensors', async () => {

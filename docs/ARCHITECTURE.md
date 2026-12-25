@@ -1348,6 +1348,10 @@ without a start script can start a brew that does not record it.
 | Bookoo                      | Not possible, and its driver never answers | With a command each                          |
 | CoffeeSensor                | Not possible                               | Not possible, it sends while it is connected |
 
+Whether it can be set to zero the driver says (`supportsZeroing`), and one that cannot is
+not told to. A new screen offers that only for a sensor that measures the brew, is there
+and can (`canZeroPressure()`); the form of today for every one that measures the brew.
+
 - An espresso that opens sets its sensor to zero and has it send. A sensor that
   connects later, or for which an espresso is chosen, is told to stop, 300 ms later
   to send, and is set to zero after a second. So is one that connected less than a

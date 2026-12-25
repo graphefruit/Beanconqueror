@@ -195,6 +195,7 @@ export type BrewAction =
   | 'countWeight'
   | 'bloom'
   | 'firstDrip'
+  /** Only for a sensor that can: a Bookoo and a CoffeeSensor cannot. */
   | 'zeroPressure';
 
 /**

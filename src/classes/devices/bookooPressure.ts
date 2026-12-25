@@ -9,6 +9,7 @@ export class BookooPressure extends PressureDevice {
   public static PRESSURE_CMD_UUID = 'FF01';
   public static PRESSURE_PRESSURE_UUID = 'FF02';
   public static PRESSURE_POWER_UUID = 'FF03';
+  public override readonly supportsZeroing = false;
   private logger: Logger;
   constructor(data: PeripheralData) {
     super(data);

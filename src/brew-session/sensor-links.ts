@@ -34,7 +34,7 @@ const REFUSED = {
 /** What a brew needs of a connected pressure sensor. */
 export type PressureSensor = Pick<
   PressureDevice,
-  keyof typeof REFUSED | 'device_name' | 'pressureChange'
+  keyof typeof REFUSED | 'device_name' | 'pressureChange' | 'supportsZeroing'
 >;
 
 /** What a brew needs of a connected thermometer. */
@@ -184,7 +184,19 @@ export class SensorLinks {
    */
   public zeroPressure(): void {
     this.zeroIsDue = false;
-    void this.tell(this.pressureSensor(), 'updateZero');
+    const sensor = this.pressureSensor();
+    if (sensor?.supportsZeroing) {
+      void this.tell(sensor, 'updateZero');
+    }
+  }
+
+  /**
+   * Whether the brew has its pressure from a sensor that is there and that zeroPressure() sets to
+   * zero. Some cannot, and it does nothing with them. Read from signals.
+   */
+  public canZeroPressure(): boolean {
+    const { isSource, pressureSensor } = this.options;
+    return isSource('pressure') && pressureSensor()?.supportsZeroing === true;
   }
 
   /** The clock is about to start. */
@@ -286,10 +298,7 @@ export class SensorLinks {
     void this.tell(this.options.pressureSensor(), 'disableValueTransmission');
   }
 
-  /**
-   * Nothing once the brew was left. A Bookoo never answers a zero, and a sensor
-   * that is just going away refuses every command.
-   */
+  /** Nothing once the brew was left. A sensor that is just going away refuses every command. */
   private async tell(
     sensor: PressureSensor | null,
     command: keyof typeof REFUSED,
