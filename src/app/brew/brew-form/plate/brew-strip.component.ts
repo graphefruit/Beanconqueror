@@ -67,8 +67,7 @@ export class BrewStripComponent {
   public readonly locked = input(false, { transform: booleanAttribute });
   public readonly told = output<Told>();
 
-  protected readonly lockedId = `brew-strip-${nextId++}-locked`;
-  protected readonly freshId = `${this.lockedId}-fresh`;
+  protected readonly noteId = `brew-strip-${nextId++}-note`;
 
   private readonly beanNames = computed(() =>
     stripBeans(this.beans(), this.text),
@@ -86,6 +85,15 @@ export class BrewStripComponent {
   protected readonly isLong = computed(() =>
     areLong(this.beanNames().names, this.method().name),
   );
+  /** What a screen reader says besides of the names that are locked, or of the new ones. */
+  protected readonly note = computed(() => {
+    const isAnyFresh = this.choices().some(({ isFresh }) => isFresh);
+    return this.locked()
+      ? 'BREW_FIELD.LOCKED'
+      : isAnyFresh
+        ? 'BREW_PLATE.FRESH'
+        : undefined;
+  });
 
   public constructor() {
     addIcons({ chevronForwardOutline, warningOutline });

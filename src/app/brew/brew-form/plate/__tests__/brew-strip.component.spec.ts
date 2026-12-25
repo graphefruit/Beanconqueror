@@ -362,6 +362,25 @@ describe('BrewStripComponent', () => {
     });
   });
 
+  it('leaves its notes to the names that they belong to, and has none where nothing is locked or new', async () => {
+    page.host.namesMill.set(true);
+    for (const [locked, fresh] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ] as const) {
+      page.host.locked.set(locked);
+      page.host.mill.set({ ...COMANDANTE, fresh });
+      await page.drawn();
+      const strip = page.find('.strip');
+      expect(strip.innerText).toContain('Comandante C40');
+      expect(strip.innerText).not.toMatch(/gesperrt|neu nach dem Wechsel/);
+      expect(/gesperrt|neu nach dem Wechsel/.test(strip.textContent)).toBe(
+        locked || fresh,
+      );
+    }
+  });
+
   it('underlines what the last choice has brought along, also in words', async () => {
     page.host.mill.set({ ...COMANDANTE, fresh: true });
     page.host.namesMill.set(true);

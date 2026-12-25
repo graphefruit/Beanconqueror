@@ -38,7 +38,7 @@
       [class]="choice.opens"
       [attr.aria-haspopup]="locked() ? null : 'dialog'"
       [attr.aria-disabled]="locked() || null"
-      [attr.aria-describedby]="locked() ? lockedId : choice.isFresh ? freshId : null"
+      [attr.aria-describedby]="locked() || choice.isFresh ? noteId : null"
       (click)="open(choice.opens)"
     >
       <span class="visually-hidden">{{ choice.kind | translate }}: {{ choice.said }}</span>
@@ -77,6 +77,8 @@
       }
     </button>
   }
-  <span class="visually-hidden" [id]="lockedId">{{ 'BREW_FIELD.LOCKED' | translate }}</span>
-  <span class="visually-hidden" [id]="freshId">{{ 'BREW_PLATE.FRESH' | translate }}</span>
+  @if (note(); as note) {
+    <!-- Read with the names it belongs to, and not once more between them. -->
+    <span hidden [id]="noteId">{{ note | translate }}</span>
+  }
 </div>
