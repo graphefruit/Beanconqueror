@@ -1672,7 +1672,8 @@
         "PROFILE_RUNS": "The profile runs to its end",
         "RUNS": "{{program}} · running",
         "NONE": "none",
-        "NEEDS_SCALE": "no stop without a scale"
+        "NEEDS_SCALE": "no stop without a scale",
+        "STOP_NEEDS_SCALE": "{{stop}} works only with a scale. Without a scale the app does not stop."
     },
     "BREW_PROFILE": {
         "PLACEHOLDER": "Pressure, flow, pour method",

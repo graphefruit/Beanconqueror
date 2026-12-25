@@ -1672,7 +1672,8 @@
         "PROFILE_RUNS": "Das Profil läuft durch",
         "RUNS": "{{program}} · läuft",
         "NONE": "keiner",
-        "NEEDS_SCALE": "ohne Waage kein Stopp"
+        "NEEDS_SCALE": "ohne Waage kein Stopp",
+        "STOP_NEEDS_SCALE": "{{stop}} geht nur mit Waage. Ohne Waage stoppt die App nicht."
     },
     "BREW_PROFILE": {
         "PLACEHOLDER": "Druck, Fluss, Gießmethode",

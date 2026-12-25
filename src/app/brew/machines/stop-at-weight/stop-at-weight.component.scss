@@ -1,0 +1,30 @@
+@use '../../sheets/sheet-parts';
+
+:host {
+  display: block;
+}
+
+// As high as a row to choose from.
+ion-list.bq-rows ion-item {
+  --min-height: 60px;
+
+  @media (max-height: 600px) {
+    --min-height: var(--bq-space-12);
+  }
+}
+
+.weight {
+  padding-inline: var(--bq-gutter);
+}
+
+.off {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-gutter);
+  line-height: var(--bq-leading-caption);
+  hyphens: manual;
+  color: var(--bq-text-secondary);
+}
+
+.note {
+  @include sheet-parts.note;
+}
