@@ -1998,7 +1998,7 @@ The brew form and its parts reference each other directly, up and down the
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2800 lines]
     Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 2800 lines]
-    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
+    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
     Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
@@ -2327,10 +2327,11 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   with the brew, not by the ticks.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
-  packages only `rxjs`, `moment` and the signals of Angular. The service that
-  opens a session for a screen will be the one exception. ESLint checks this
-  (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with the
-  packages and folders of the app.
+  packages only `rxjs`, `moment` and the signals of Angular. The file that holds
+  the machine of a method for a screen (`machine-connections.service.ts`) is one
+  exception, as it injects, and it knows no screen either; the file that opens a
+  session will be the other one. ESLint checks this (`eslint.config.mjs`), and
+  `e2e/layers.check.ts` tries its lists with the packages and folders of the app.
 - A device driver talks to one scale, sensor or machine. The layers above use it,
   a rule only its types and enums. A connection that several parts of the app
   share is held once, and new code takes it from there: the scale and the sensors
