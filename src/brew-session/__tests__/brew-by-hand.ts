@@ -27,6 +27,7 @@ export class BrewByHand implements FormerForm {
 
   // What a view does with it.
   public readonly busy = nothing;
+  public readonly goesOn = nothing;
   public readonly named = nothing;
   public readonly notice = nothing;
   public readonly silent = nothing;
@@ -54,22 +55,6 @@ export class BrewByHand implements FormerForm {
     progress.pass(() => {
       this.begin(by);
       parts.clock.start();
-      this.session.timeChanged();
-    });
-  }
-
-  public resume(by: StartCause): void {
-    const { parts, progress } = this.session;
-    progress.pass(() => {
-      parts.brewEnd.forget();
-      parts.recorder.closePause();
-      parts.readingPath.resumed();
-      progress.goesOn();
-      parts.weightStops.resume();
-      this.listenToScale(by);
-      parts.sensorLinks.resume();
-      parts.machineLink.resume();
-      parts.clock.resume();
       this.session.timeChanged();
     });
   }
@@ -219,7 +204,7 @@ export class BrewByHand implements FormerForm {
       scaleButtonStarts(sources())
     ) {
       if (started) {
-        this.resume('scaleButton');
+        this.session.resume('scaleButton');
       } else {
         void this.start('scaleButton');
       }

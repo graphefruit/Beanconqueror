@@ -113,7 +113,7 @@ class BareBrewDriver implements Bare {
         this.session.stop('button');
         break;
       case 'resume':
-        this.form.resume('button');
+        this.session.resume('button');
         break;
       case 'reset':
         void this.form.reset();

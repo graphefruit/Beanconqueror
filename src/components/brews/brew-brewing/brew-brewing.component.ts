@@ -1703,6 +1703,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.endsForSaving ? 'saving' : event.shot.stoppedBy,
       );
     }
+    if (event.kind === 'resumed') {
+      this.endAutomaticSave();
+      if (this.liveViewReturns) {
+        void this.maximizeFlowGraph();
+      }
+    }
   }
 
   /** To call before it is saved by hand: a brew that runs ends. Returns whether one did. */
@@ -2230,21 +2236,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.data.coffee_first_drip_time = 0;
       this.data.coffee_first_drip_time_milliseconds = 0;
     }
-  }
-
-  public async timerResumedPressed(_cause: StartCause) {
-    this.session().progress.pass(() => {
-      void this.timerResumed(_cause);
-      this.timer.resumeTimer();
-    });
-    if (this.liveViewReturns) {
-      void this.maximizeFlowGraph();
-    }
-  }
-
-  public async timerResumed(_cause: StartCause) {
-    this.endAutomaticSave();
-    await this.brewBrewingGraphEl.timerResumed(_cause);
   }
 
   public ignoreWeightClicked() {

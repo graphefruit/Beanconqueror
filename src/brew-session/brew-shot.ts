@@ -70,6 +70,14 @@ export class BrewShot {
     measuredValues.tell();
   }
 
+  /** It is recorded further, and what ends it next counts. */
+  public goesOn(): void {
+    const { brewEnd, readingPath, recorder } = this.parts;
+    brewEnd.forget();
+    recorder.closePause();
+    readingPath.resumed();
+  }
+
   private pauseStart(): number {
     const { marks, withMilliseconds } = this.options;
     const { seconds, milliseconds } = this.parts.clock.now();

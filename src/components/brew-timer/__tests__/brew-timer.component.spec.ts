@@ -137,7 +137,6 @@ describe('BrewTimerComponent', () => {
     // As the form does once it has told the devices.
     const timer = fixture.componentInstance;
     timer.timerStartPressed.subscribe(() => timer.startTimer());
-    timer.timerResumedPressed.subscribe(() => timer.resumeTimer());
     if (initial) {
       fixture.componentRef.setInput('initialSeconds', initial.seconds);
       fixture.componentRef.setInput(
@@ -456,18 +455,23 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
-  it('tells the form that a tap starts the brew, and lets it go on', async () => {
+  it('tells the form that a tap starts the brew, and lets it stop and go on with one', async () => {
     await open(false);
     const timer = fixture.componentInstance;
     const told: string[] = [];
     timer.timerStartPressed.subscribe((cause) => told.push(`start: ${cause}`));
-    timer.timerResumedPressed.subscribe((cause) => told.push(`on: ${cause}`));
+    const [stops, resumes] = [
+      spyOn(hand.run, 'stop').and.callThrough(),
+      spyOn(hand.run, 'resume').and.callThrough(),
+    ];
 
     press('start');
     await settle(2);
     press('finish');
     press('resume');
-    expect(told).toEqual(['start: button', 'on: button']);
+    expect(told).toEqual(['start: button']);
+    expect(stops).toHaveBeenCalledOnceWith('button');
+    expect(resumes).toHaveBeenCalledOnceWith('button');
     await stop();
   });
 
@@ -538,7 +542,7 @@ describe('BrewTimerComponent', () => {
       timer.setTime(28, 500);
 
       // The bar offers no "Resume" after an import, the button of the scale still resumes.
-      timer.resumeTimer();
+      hand.run.resume('scaleButton');
       await settle(1);
 
       expect(timer.getSeconds()).toBe(29);

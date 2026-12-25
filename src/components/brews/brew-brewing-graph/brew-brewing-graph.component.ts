@@ -1016,12 +1016,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       return;
     }
-    const start = timer.timer.hasStarted
-      ? this.brewComponent.timerResumedPressed('scaleButton')
-      : this.brewComponent.timerStartPressed('scaleButton');
-    start.catch((error) =>
-      this.uiLog.error('Brew - Start from the scale failed', error),
-    );
+    if (timer.timer.hasStarted) {
+      this.session().resume('scaleButton');
+      return;
+    }
+    this.brewComponent
+      .timerStartPressed('scaleButton')
+      .catch((error) =>
+        this.uiLog.error('Brew - Start from the scale failed', error),
+      );
   }
 
   private brewRuns(): boolean {
@@ -1321,30 +1324,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.redrawGraph();
   }
 
-  public async timerResumed(cause: StartCause) {
-    this.progress.pass(() => this.resumeBrew(cause));
-  }
-
-  private resumeBrew(cause: StartCause): void {
-    this.parts.brewEnd.forget();
-    this.parts.recorder.closePause();
-    this.parts.readingPath.resumed();
-    this.progress.goesOn();
-    this.parts.weightStops.resume();
-    // The scale of the recording stays, also when it dropped during the pause.
-    this.holdScale();
-    if (this.scaleLink.readsConnected()) {
-      if (cause !== 'scaleButton') {
-        void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
-      }
-      this.parts.readingPath.recordScale();
-      this.attachToTextToSpeechChange();
-    }
-    this.parts.sensorLinks.resume();
-    this.parts.machineLink.resume();
-    this.updateChart();
-  }
-
   /** What the session leaves to the form of what its parts tell. */
   private transitions(): FormerForm {
     return {
@@ -1373,6 +1352,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       },
       startsLate: () => this.beginLate(),
       stops: () => this.brewStops(),
+      goesOn: () => {
+        if (this.scaleLink.readsConnected()) {
+          this.attachToTextToSpeechChange();
+        }
+        this.updateChart();
+      },
       unreachable: (type) => this.goOnWithoutMachine(type),
       weightMadeUp: (grams) => {
         if (spokenBrewValues(this.settings).weight) {
@@ -1587,7 +1572,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.parts.weightStops.start();
     this.scaleLink.releaseRecording();
-    this.holdScale();
+    this.parts.holdScale();
     this.holdSources();
     this.progress.tellNow();
     if (this.awaitsShot()) {
@@ -1701,20 +1686,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The page begins to close. */
   public stopScaleTimer(): void {
     this.session().leave();
-  }
-
-  /**
-   * The brew keeps the scale it has now. Where one of the two cups of an espresso
-   * stands on it, that counts twice until the brew stops, also once the scale has
-   * come back.
-   */
-  private holdScale(): void {
-    this.scaleLink.holdForRecording();
-    this.scaleLink.doubleWeight(
-      this.espressoJustOneCup &&
-        this.data.getPreparation().style_type ===
-          PREPARATION_STYLE_TYPE.ESPRESSO,
-    );
   }
 
   /** A machine that was away at the tap can be back by the start, and measures all of it then. */

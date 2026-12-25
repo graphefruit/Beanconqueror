@@ -42,7 +42,7 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
  */
 export type TimedSession = Pick<
   FormerFormSession,
-  'clock' | 'progress' | 'stop'
+  'clock' | 'progress' | 'resume' | 'stop'
 >;
 
 @Component({
@@ -79,10 +79,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @Output() public ignoreWeight = new EventEmitter();
   @Output() public unignoreWeight = new EventEmitter();
 
-  // Each names its cause, and a start or a stop without one does not compile: whether a
-  // machine is told something hangs on it. The form starts the timer itself.
+  // It names its cause, and a start without one does not compile: whether a machine is told
+  // something hangs on it. The form starts the timer itself.
   public readonly timerStartPressed = output<StartCause>();
-  public readonly timerResumedPressed = output<StartCause>();
   /** Someone entered the time in its dialog. */
   public readonly timeEntered = output<void>();
   /** The clock was started, reset or set here. Its ticks it tells by itself. */
@@ -257,13 +256,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.__preventEventClickOnIos(_event);
     this.timerStartPressed.emit(_cause);
   }
-  public startTimer(_resumed: boolean = false): void {
+  public startTimer(): void {
     this.inPass(() => {
-      if (_resumed) {
-        this.clock().resume();
-      } else {
-        this.clock().start();
-      }
+      this.clock().start();
       this.changeEvent();
     });
   }
@@ -305,13 +300,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.dripTimer.emit(this.getSeconds());
   }
 
-  public __resumeTimer(_event = null) {
-    this.__preventEventClickOnIos(_event);
-    this.timerResumedPressed.emit('button');
-  }
-
-  public resumeTimer(): void {
-    this.startTimer(true);
+  public __resumeTimer(): void {
+    this.session().resume('button');
   }
 
   public getSeconds(): number {

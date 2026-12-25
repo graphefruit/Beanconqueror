@@ -8,6 +8,7 @@ import type { BrewParts, BrewPartsListener } from './brew-parts';
 import type { BrewProgress } from './brew-progress';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
 import type { StopCause } from './rules/machine-stop-rules';
+import type { StartCause } from './rules/start-rules';
 import type { SessionClock } from './session-clock';
 
 /** What only the old form needs of a brew session. The file goes with that form. */
@@ -34,8 +35,8 @@ export interface FormerFormOptions extends BrewSessionOptions {
   /** The seconds of bloom and first drip as they stand in its fields: the form takes both by itself. */
   readonly marks: () => readonly number[];
   /**
-   * The session has stopped the clock, which no tick says. The form has the time before the
-   * session goes by it, as with what the form does with the clock by itself.
+   * The session has started or stopped the clock, which no tick says. The form has the time
+   * before the session goes by it, as with what the form does with the clock by itself.
    */
   readonly clockChanged: () => void;
 }
@@ -50,6 +51,8 @@ export interface FormerForm extends Omit<
 > {
   /** The brew is over and recorded no more. Its devices hear of that only after this. */
   stops(): void;
+  /** It goes on, and all of its devices know. */
+  goesOn(): void;
 }
 
 /** The session as the old form has it: what it lends out goes into it step by step. */
@@ -68,6 +71,8 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
   ignoreWeight(ignored: boolean): void;
   /** Nothing, where the brew does not run: a machine goes on to report its end, also after "Done". */
   stop(cause: StopCause): void;
+  /** Goes on after a stop with the same recording, and starts no machine. */
+  resume(by: StartCause): void;
   /** Until its first start, wait or reset a stored brew is as it was stored, and no device has a part in it. */
   isAsStored(): boolean;
   /** Somebody has started, stopped or set the clock: its ticks the session hears by itself. */

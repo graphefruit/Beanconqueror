@@ -26,10 +26,11 @@ import type {
 import type { SilentDevice } from './rules/deviceSilenceHint';
 import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
 import type { BrewAtItsEnd, StopCause } from './rules/machine-stop-rules';
+import type { StartCause } from './rules/start-rules';
 
 /**
  * Runs a brew without a view: it makes the parts and says in which order things happen. So far it
- * opens, stops and leaves a brew. What starts, resumes and resets one is still done by the graph
+ * opens, stops, resumes and leaves a brew. What starts and resets one is still done by the graph
  * component, see FormerForm.
  */
 export class BrewRun implements FormerFormSession {
@@ -196,8 +197,27 @@ export class BrewRun implements FormerFormSession {
       this.shot.ends(cause, hasWaited);
       this.form.stops?.();
       this.stopDevices(cause);
-      this.options.clockChanged?.();
-      this.timeChanged();
+      this.clockChanged();
+    });
+  }
+
+  public resume(by: StartCause): void {
+    if (this.clock.status().running) {
+      return;
+    }
+    this.progress.pass(() => {
+      const { machineLink, sensorLinks, weightStops } = this.parts;
+      this.shot.goesOn();
+      this.progress.goesOn();
+      weightStops.resume();
+      // That of the recording stays, also where it dropped in the pause.
+      this.parts.holdScale();
+      this.recordScale(by);
+      sensorLinks.resume();
+      machineLink.resume();
+      this.form.goesOn?.();
+      this.clock.resume();
+      this.clockChanged();
     });
   }
 
@@ -227,6 +247,23 @@ export class BrewRun implements FormerFormSession {
     this.moments?.unsubscribe();
     this.progress.end();
     this.parts.dispose();
+  }
+
+  /** No tick says that it was started or stopped. */
+  private clockChanged(): void {
+    this.options.clockChanged?.();
+    this.timeChanged();
+  }
+
+  /** Its timer runs along with the brew, and does so already where that has begun it. */
+  private recordScale(by: StartCause): void {
+    const { readingPath, scaleLink } = this.parts;
+    if (scaleLink.readsConnected()) {
+      if (by !== 'scaleButton') {
+        void scaleLink.timer(SCALE_TIMER_COMMAND.START);
+      }
+      readingPath.recordScale();
+    }
   }
 
   private stopDevices(cause: StopCause): void {

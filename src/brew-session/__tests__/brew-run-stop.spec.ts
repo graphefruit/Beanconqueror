@@ -1,3 +1,4 @@
+import type { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import type { ISettings } from '../../interfaces/settings/iSettings';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
@@ -7,8 +8,8 @@ import { RecordedScale } from './recorded-devices';
 import { SessionByHand } from './session-by-hand';
 
 /**
- * How a brew stops: what counts, and who hears of it when. What its devices are told and what is
- * in its shot is in the specs of whole brews.
+ * How a brew stops and goes on: what counts, and who hears of it when. What its devices are told
+ * and what is in its shot is in the specs of whole brews.
  */
 describe('A brew session that stops its brew', () => {
   let hand: SessionByHand;
@@ -16,6 +17,8 @@ describe('A brew session that stops its brew', () => {
   /** What happens, in turn, with the time that the brew has by then. */
   let happened: string[];
   let told: BrewEvent[];
+  /** Bloom and first drip as the form has them. */
+  let marks: number[];
 
   useFakeClock();
 
@@ -25,9 +28,10 @@ describe('A brew session that stops its brew', () => {
 
   function open(settings: Partial<ISettings> = {}): void {
     hand?.run.dispose();
-    [happened, told] = [[], []];
+    [happened, told, marks] = [[], [], []];
     hand = new SessionByHand({
       settings,
+      marks: () => marks,
       clockChanged: () => note('the form takes the time'),
     });
     scale = new RecordedScale();
@@ -38,6 +42,7 @@ describe('A brew session that stops its brew', () => {
     });
     hand.run.follow({
       stops: () => note('the form says that it is over'),
+      goesOn: () => note('the form says the weight again'),
     } as FormerForm);
     hand.run.events$.subscribe((event) => {
       told.push(event);
@@ -106,6 +111,102 @@ describe('A brew session that stops its brew', () => {
     expect(stops()).toEqual(['saving']);
     expect(hand.run.endForSaving()).toBe(shot);
     expect(stops().length).toBe(1);
+  });
+
+  describe('and lets it go on', () => {
+    const pauses = () => hand.run.parts.recorder.flow.pauses;
+    /** It stops now, and goes on after so many milliseconds. */
+    const pauseFor = async (ms: number) => {
+      hand.run.stop('button');
+      await advance(ms);
+      hand.run.resume('button');
+    };
+
+    it('has its devices before its clock runs, and tells a view last', async () => {
+      await brew(2000);
+      hand.run.stop('button');
+      happened.length = 0;
+
+      hand.run.resume('button');
+
+      expect(happened).toEqual([
+        `the scale gets ${SCALE_TIMER_COMMAND.START}, 2.0 s`,
+        'the form says the weight again, 2.0 s',
+        'the form takes the time, 2.0 s',
+        'resumed, 2.0 s',
+      ]);
+      await advance(1000);
+      expect(hand.run.clock.now().seconds).toBe(3);
+    });
+
+    it('once, also where somebody asks for it again', async () => {
+      await brew(2000);
+      await pauseFor(1000);
+      happened.length = 0;
+
+      hand.run.resume('scaleButton');
+
+      expect(happened).toEqual([]);
+    });
+
+    it('stops anew after that, for another reason', async () => {
+      await brew(2000);
+      await pauseFor(1000);
+      await advance(1000);
+      hand.run.stop('machineEnded');
+
+      expect(stops()).toEqual(['button', 'machineEnded']);
+    });
+
+    describe('keeps for the graph', () => {
+      it('where it has stopped and for how long', async () => {
+        open({ brew_milliseconds: true });
+        await brew(12_300);
+        await pauseFor(4500);
+
+        const pause = { start: 12.3, duration: 4.5 };
+        expect(pauses()).toEqual([pause]);
+        expect(hand.chart.pauses).toEqual([pause]);
+      });
+
+      it('whole seconds where it counts no milliseconds', async () => {
+        await brew(12_300);
+        await pauseFor(2000);
+
+        // A drip tapped in second 12 after that lies after the pause.
+        expect(pauses()).toEqual([{ start: 11.999, duration: 2 }]);
+      });
+
+      it('that a mark was set in that very second, but before the stop', async () => {
+        await brew(12_000);
+        marks = [0, 12];
+        await pauseFor(2000);
+
+        expect(pauses()).toEqual([{ start: 12, duration: 2 }]);
+      });
+
+      it('no pause where it has never stopped, nor one that does not end', async () => {
+        await pauseFor(0);
+        expect(pauses()).toBeUndefined();
+
+        await advance(3000);
+        hand.run.stop('button');
+        await advance(2000);
+        expect(pauses()).toBeUndefined();
+      });
+    });
+
+    it('also in the graph of an older brew, whose file lacks most of the series', async () => {
+      hand.run.parts.recorder.load({ weight: [] } as BrewFlow);
+      hand.run.progress.waits('machine');
+      hand.run.clock.start();
+      await advance(3000);
+
+      await pauseFor(1000);
+
+      expect(hand.run.state().phase).toBe('running');
+      expect(pauses().length).toBe(1);
+    });
   });
 
   it('has nothing to save before a brew', () => {

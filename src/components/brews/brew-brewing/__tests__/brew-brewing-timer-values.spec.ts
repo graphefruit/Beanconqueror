@@ -6,7 +6,10 @@ import { EMPTY } from 'rxjs';
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import type { Measured } from '../../../../brew-session/brew-session';
+import type {
+  BrewEvent,
+  Measured,
+} from '../../../../brew-session/brew-session';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
@@ -124,6 +127,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       announcer: { announce: () => true },
     });
     spyOn(component, 'checkChanges').and.stub();
+    // As it hears its session once that is open.
+    const form = component as unknown as { brewTells(event: BrewEvent): void };
+    hand.run.events$.subscribe((event) => form.brewTells(event));
   });
 
   afterEach(() => hand.run.dispose());
@@ -684,6 +690,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     // Fails when the form leaves a timer behind.
     useFakeClock();
 
+    afterEach(() => hand.run.dispose());
+
     beforeEach(() => {
       running = false;
       saved = jasmine.createSpy('automaticSave');
@@ -699,7 +707,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       settings.brew_save_automatic_active = true;
       settings.brew_save_automatic_active_delay = 4;
       Object.assign(graph, {
-        timerResumed: () => Promise.resolve(),
         timerReset: () => Promise.resolve(),
         destroy: () => undefined,
       });
@@ -853,7 +860,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     const ways: { name: string; leave: () => unknown }[] = [
       {
         name: 'the brew goes on',
-        leave: () => component.timerResumed('button'),
+        leave: () => hand.run.resume('button'),
       },
       { name: 'the brew is reset', leave: () => component.timerReset('') },
       {
@@ -904,7 +911,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await stop('button');
 
       close('timeout');
-      void component.timerResumed('button');
+      hand.run.resume('button');
       await settle();
 
       expect(saved).not.toHaveBeenCalled();

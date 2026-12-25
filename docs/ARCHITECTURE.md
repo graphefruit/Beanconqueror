@@ -1968,7 +1968,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2900 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, start of a brew, 2000 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, start of a brew, 1980 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1988,7 +1988,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 22 lines of the graph component: a third of them go on
+- `brewComponent` stands in 21 lines of the graph component: a third of them go on
   to the timer. The machine and the brew session come to it as inputs. The machine part has
   it in 6 lines and reads the form in 28 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -2240,7 +2240,7 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   was so far. `BrewParts` (`src/brew-session/brew-parts.ts`) makes them. What a part asks
   is answered there out of the others, and what one tells is done there with the others.
 - `BrewRun` (`src/brew-session/brew-run.ts`) is a session: it says in which order things
-  happen as the brew opens, stops and is left. What starts, resumes and resets it still
+  happen as the brew opens, stops, goes on and is left. What starts and resets it still
   sits in the [components of the brew form](#coupling-in-the-brew-area) and moves over step
   by step. What several parts have of its shot is one thing in `BrewShot` (`brew-shot.ts`
   beside it), which makes the `Shot` that a view gets. The brew form, the barista mode and the live view will then read the session. It

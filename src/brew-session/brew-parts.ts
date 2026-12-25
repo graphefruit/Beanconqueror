@@ -170,6 +170,18 @@ export class BrewParts {
     private readonly brew: BrewPartsListener,
   ) {}
 
+  /**
+   * The brew keeps the scale that is there now, as it begins or goes on. Where one of the two
+   * cups of an espresso stands on it, that counts twice until the brew stops, also once the scale
+   * has come back.
+   */
+  public holdScale(): void {
+    this.scaleLink.holdForRecording();
+    this.scaleLink.doubleWeight(
+      this.options.plan().oneOfTwoCups && this.isEspresso(),
+    );
+  }
+
   /** Ends all of them for good: nothing is heard, told or sent any more, and nothing runs. */
   public dispose(): void {
     this.readingPath.dispose();
