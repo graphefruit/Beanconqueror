@@ -8,6 +8,14 @@ import { PreparationDeviceType } from '../../enums/preparationDevice/preparation
 import type { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
 import type { MachineNames } from '../brew-session';
 
+/**
+ * A machine in the network answers within a second or two. Where it is off, the phone may go on
+ * asking for a minute, and the socket of a Meticulous for 20 s.
+ */
+const NETWORK_SEARCH_MS = 10_000;
+/** The driver tries twice, and scans for the machine before and after each of them. */
+const MOVE2_SEARCH_MS = 40_000;
+
 /** The machine that a method has, with a driver that nobody has used yet. */
 export interface WantedMachine {
   readonly type: PreparationDeviceType;
@@ -25,6 +33,7 @@ export interface SharedMachines {
 /** Told of a machine whose driver notices it by itself, which that of a Move 2 alone does. */
 export interface ReachListener {
   lost(): void;
+  /** With the first connection as well, which the search for it brings. */
   back(): void;
 }
 
@@ -34,6 +43,8 @@ export interface MachineAccess {
   readonly driver: PreparationDevice;
   /** Resolves whether it answers. */
   readonly find: () => Promise<boolean>;
+  /** Milliseconds after which nobody needs to wait for that any more. */
+  readonly longestSearch: number;
   /** Asks it for what is chosen there. Rejects where it does not tell that. */
   readonly read?: () => Promise<void>;
   /** What it has told of that by now, see MachineOfMethod. Read from signals, but for what read() asks. */
@@ -58,80 +69,94 @@ const told = (
 
 /**
  * Until it is let go, the driver goes on trying by itself, after a first try in vain as well as
- * after a loss. It reports every connection alike: the first answer is that to the search, and
- * with a connection after it the machine is back.
+ * after a loss, and reports every connection alike.
  */
-function connect(move2: Move2Device, reach: ReachListener): Promise<boolean> {
-  return new Promise((resolve) => {
-    let isAnswered = false;
-    const answer = (isThere: boolean) => {
-      isAnswered = true;
-      resolve(isThere);
-    };
+const connect = (move2: Move2Device, reach: ReachListener): Promise<boolean> =>
+  new Promise((resolve) => {
     void move2.connect(
-      () => (isAnswered ? reach.back() : answer(true)),
-      () => answer(false),
+      () => {
+        resolve(true);
+        reach.back();
+      },
+      () => resolve(false),
       // A connection after a loss is told to the first callback as well.
       undefined,
       () => reach.lost(),
     );
   });
+
+/** It accepts one socket client: the brew joins one that a screen holds open. */
+function accessToSanremo(
+  driver: SanremoYOUDevice,
+  method: Preparation,
+  { sanremo, places }: SharedMachines,
+): MachineAccess {
+  const { device, release } = sanremo().hold(driver);
+  device.usePreparation(method);
+  let hasPlaces = false;
+  return {
+    driver: device,
+    find: () => answers(device.deviceConnected()),
+    longestSearch: NETWORK_SEARCH_MS,
+    names: () => {
+      // Its driver forgets the firmware with the end of each connection.
+      hasPlaces ||= device.isYoumodDetected();
+      return hasPlaces ? places(method.config.uuid) : undefined;
+    },
+    leave: release,
+  };
 }
+
+const accessToMeticulous = (driver: MeticulousDevice): MachineAccess => ({
+  driver,
+  find: () => driver.connectToSocket(),
+  longestSearch: NETWORK_SEARCH_MS,
+  read: () => driver.loadProfiles(),
+  names: () => told(driver.getProfiles().map(({ id, name }) => [id, name])),
+  stopTrying: () => driver.disconnectSocket(),
+  leave: () => driver.disconnectSocket(),
+});
+
+const accessToMove2 = (
+  driver: Move2Device,
+  reach: ReachListener,
+): MachineAccess => ({
+  driver,
+  find: () => connect(driver, reach),
+  longestSearch: MOVE2_SEARCH_MS,
+  stopTrying: () => driver.destroy(),
+  leave: () => driver.destroy(),
+});
+
+const accessToXenia = (driver: XeniaDevice): MachineAccess => ({
+  driver,
+  find: () => answers(driver.deviceConnected()),
+  longestSearch: NETWORK_SEARCH_MS,
+  read: async () => driver.mapScriptsAndSaveTemp(await driver.getScripts()),
+  names: () =>
+    told(driver.scriptList.map(({ INDEX, TITLE }) => [INDEX, TITLE])),
+});
 
 /** The only place that knows how a machine of each kind is found and let go. */
 export function accessTo(
   { type, driver, method }: WantedMachine,
-  { sanremo, places }: SharedMachines,
+  shared: SharedMachines,
   reach: ReachListener,
 ): MachineAccess {
   switch (type) {
-    case PreparationDeviceType.SANREMO_YOU: {
-      // It accepts one socket client: the brew joins one that a screen holds open.
-      const { device, release } = sanremo().hold(driver as SanremoYOUDevice);
-      device.usePreparation(method);
-      let hasPlaces = false;
-      return {
-        driver: device,
-        find: () => answers(device.deviceConnected()),
-        names: () => {
-          // Its driver forgets the firmware with the end of each connection.
-          hasPlaces ||= device.isYoumodDetected();
-          return hasPlaces ? places(method.config.uuid) : undefined;
-        },
-        leave: release,
-      };
-    }
-    case PreparationDeviceType.METICULOUS: {
-      const meticulous = driver as MeticulousDevice;
-      return {
-        driver,
-        find: () => meticulous.connectToSocket(),
-        read: () => meticulous.loadProfiles(),
-        names: () =>
-          told(meticulous.getProfiles().map(({ id, name }) => [id, name])),
-        leave: () => meticulous.disconnectSocket(),
-      };
-    }
-    case PreparationDeviceType.MOVE2: {
-      const move2 = driver as Move2Device;
-      return {
-        driver,
-        find: () => connect(move2, reach),
-        stopTrying: () => move2.destroy(),
-        leave: () => move2.destroy(),
-      };
-    }
-    case PreparationDeviceType.XENIA: {
-      const xenia = driver as XeniaDevice;
-      return {
-        driver,
-        find: () => answers(xenia.deviceConnected()),
-        read: async () => xenia.mapScriptsAndSaveTemp(await xenia.getScripts()),
-        names: () =>
-          told(xenia.scriptList.map(({ INDEX, TITLE }) => [INDEX, TITLE])),
-      };
-    }
+    case PreparationDeviceType.SANREMO_YOU:
+      return accessToSanremo(driver as SanremoYOUDevice, method, shared);
+    case PreparationDeviceType.METICULOUS:
+      return accessToMeticulous(driver as MeticulousDevice);
+    case PreparationDeviceType.MOVE2:
+      return accessToMove2(driver as Move2Device, reach);
+    case PreparationDeviceType.XENIA:
+      return accessToXenia(driver as XeniaDevice);
     default:
-      return { driver, find: () => answers(driver.deviceConnected()) };
+      return {
+        driver,
+        find: () => answers(driver.deviceConnected()),
+        longestSearch: NETWORK_SEARCH_MS,
+      };
   }
 }

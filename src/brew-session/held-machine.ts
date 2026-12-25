@@ -1,6 +1,14 @@
 import { computed, signal } from '@angular/core';
 
-import { Subject } from 'rxjs';
+import {
+  EMPTY,
+  firstValueFrom,
+  from,
+  Subject,
+  takeUntil,
+  timeout,
+  type Observable,
+} from 'rxjs';
 
 import type { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import type { MachineMoment } from './brew-session';
@@ -10,6 +18,23 @@ import {
   type SharedMachines,
   type WantedMachine,
 } from './machines/machine-access';
+
+/** How long a machine that has answered may take to tell what can be chosen at it. */
+const LONGEST_READ_MS = 10_000;
+
+/** Resolves undefined where it takes longer, or where nobody waits for it any more. */
+const inTime = <T>(
+  answer: Promise<T>,
+  ms: number,
+  end: Observable<void>,
+): Promise<T | undefined> =>
+  firstValueFrom(
+    from(answer).pipe(
+      timeout({ first: ms, with: () => EMPTY }),
+      takeUntil(end),
+    ),
+    { defaultValue: undefined },
+  );
 
 /** Whoever holds the machine is told by its search. */
 interface Holder {
@@ -37,6 +62,7 @@ export class MachineSearch {
     this.reached() === undefined ? undefined : this.access.names?.(),
   );
   private isOver = false;
+  private readonly over = new Subject<void>();
   private readonly access: MachineAccess;
 
   constructor(
@@ -59,6 +85,12 @@ export class MachineSearch {
     return this.isOver ? Promise.resolve(false) : this.access.find();
   }
 
+  /** As find(), but in vain as well where the machine takes too long for a brew that waits for it. */
+  public async findInTime(): Promise<boolean> {
+    const isThere = inTime(this.find(), this.access.longestSearch, this.over);
+    return (await isThere) ?? false;
+  }
+
   /**
    * It was looked for in vain, and nobody goes on with that. The driver that the brew has
    * already may do so, as after a loss: it tells once the machine is back.
@@ -75,6 +107,11 @@ export class MachineSearch {
    */
   public async read(): Promise<void> {
     await this.access.read?.();
+  }
+
+  /** As read(), but a machine that takes too long for it is done without. */
+  public readInTime(): Promise<void> {
+    return inTime(this.read(), LONGEST_READ_MS, this.over);
   }
 
   /** It has answered, so the brew asks it from now on, if it does not do that already. */
@@ -108,13 +145,14 @@ export class MachineSearch {
   public giveBack(): void {
     this.holder.moment({ kind: 'goes' });
     this.isOver = true;
+    this.over.next();
     this.access.leave?.();
     this.taken.set(undefined);
   }
 
-  /** Its driver has lost it, or has it again. */
+  /** Its driver has lost it, or has it again. As long as it is looked for, find() says the second. */
   private hear(isThere: boolean): void {
-    if (this.isOver) {
+    if (this.isOver || (isThere && this.goesOn())) {
       return;
     }
     if (isThere) {

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import Api from '@meticulous-home/espresso-api';
+
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import {
@@ -18,6 +20,7 @@ import { DISCONNECTS, MACHINE_KINDS, RUNTIME } from './machine-kinds';
 import {
   aMeticulous,
   CLOSES_SOCKET,
+  MeticulousStub,
   OPENS_SOCKET,
   SanremoStub,
   START_P1,
@@ -293,6 +296,102 @@ describe('The machine of the method of a screen', () => {
       await advance(5000);
       expect(screen.sent()).toEqual([]);
       expect(screen.told).toEqual(['goes, XENIA looked for without driver']);
+    });
+  });
+
+  describe('that says nothing at all', () => {
+    /** Long after nobody waits for it any more. */
+    const LATE_MS = 45_000;
+    const answers = { answersAfter: LATE_MS };
+
+    for (const [name, machine, ends, sent] of [
+      [
+        'Xenia',
+        () => Object.assign(new XeniaStub(), answers),
+        10_000,
+        MACHINE_KINDS.Xenia.inVain,
+      ],
+      [
+        'Sanremo YOU',
+        () => Object.assign(new SanremoStub(), answers),
+        10_000,
+        [RUNTIME],
+      ],
+      [
+        'GaggiMate',
+        () => Object.assign(importedMachineStub('GAGGIMATE'), answers),
+        10_000,
+        MACHINE_KINDS.GaggiMate.inVain,
+      ],
+      // Its socket would go on looking for it for 20 s.
+      [
+        'Meticulous',
+        () =>
+          new MeticulousStub({
+            profiles: { a: 'Profile' },
+            connectsAfter: LATE_MS,
+          }),
+        10_000,
+        [OPENS_SOCKET, CLOSES_SOCKET],
+      ],
+      // Its driver needs that long for its two tries.
+      [
+        'Move 2',
+        () => new Move2Stub({ foundAfter: LATE_MS }),
+        40_000,
+        [DISCONNECTS],
+      ],
+    ] as const) {
+      it(`is away after ${ends / 1000} s, also where it answers after that: ${name}`, async () => {
+        await screen.open(machine());
+        await advance(ends - 100);
+        expect(screen.stands()).toContain('looked for without driver');
+
+        await advance(200);
+        expect(screen.stands()).toContain('away without driver');
+        expect(screen.sent()).toEqual(sent);
+        await advance(LATE_MS);
+        expect(screen.stands()).toContain('away without driver');
+        expect(screen.sent()).toEqual([]);
+        expect(screen.told).toEqual([]);
+      });
+    }
+
+    it('is waited for no more as soon as the screen has ended', async () => {
+      await screen.open(
+        new MeticulousStub({
+          profiles: { a: 'Profile' },
+          connectsAfter: LATE_MS,
+        }),
+      );
+      await advance(1000);
+      screen.end();
+
+      expect(screen.around.running()).toEqual([]);
+    });
+  });
+
+  describe('that answers, but never tells what it has', () => {
+    beforeEach(async () => {
+      await screen.open(aMeticulous());
+      (Api.prototype.listProfiles as jasmine.Spy).and.returnValue(
+        new Promise(() => undefined),
+      );
+      await advance(9000);
+      expect(screen.stands()).toBe('METICULOUS looked for with driver');
+    });
+
+    it('is there without it 10 s later', async () => {
+      await advance(1500);
+
+      expect(screen.stands()).toBe('METICULOUS there with driver');
+      expect(screen.machine.names()).toBeUndefined();
+    });
+
+    it('is waited for no more as soon as the screen has ended', () => {
+      screen.end();
+
+      expect(screen.around.running()).toEqual([]);
     });
   });
 
