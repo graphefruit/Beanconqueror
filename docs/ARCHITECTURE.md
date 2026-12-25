@@ -743,7 +743,25 @@ new code ◀─signal── CollectionStore      entries
   into the same layers (`storedLayers`), so recording it anew empties what was
   measured and an undo brings it back. `brew-entry-undo-rules.ts` has one rule
   for the undo of every action: a value that still is as the action has left it
-  becomes the one from before, and what was entered since stays.
+  becomes the one from before, and what was entered since stays. What somebody
+  has corrected in the result of a shot belongs to that shot and goes with it.
+- What an entry has chosen at its machine follows `machine-choice-rules.ts`
+  (`src/stores/brews/`): the settings of the brew that it starts from, else
+  those of the last one with this kind of machine, and the weight that the page
+  of the machine names for bean, method and program, until somebody types one.
+  It is asked with every choice (`machineChoice`), as the brew is opened and
+  once more when the machine has answered (`withMachine`), since only then
+  anybody knows which scripts or profiles are gone. A stored brew keeps what it
+  was made with, whatever is put right in it and whatever its method has by now;
+  only once it is recorded anew (`recordedAnew`) it is asked for like a new one,
+  and an undo of that gives it back as it was. What is special to a machine
+  stands in its folder in `src/app/brew/machines/`; `MACHINE_FACES`
+  lists them. A rule imports no screen, so it is handed the list.
+- A shot that a machine has recorded comes into an entry with `withImport`
+  (`src/stores/brews/brew-entry-import-rules.ts`), whichever machine it is from:
+  what was noted there goes into the draft, what was measured into the brew
+  session. What the machine does not know stays as it is, and another import
+  takes the place of the one before.
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session
@@ -755,6 +773,18 @@ new code ◀─signal── CollectionStore      entries
   as long as nobody has sorted the fields. The form of today and the brew
   details still have tables of their own (`brewFieldLayout.ts`); a spec holds
   that they have the same fields.
+- What the new form shows of a field is one plain record, `FieldView`
+  (`src/stores/brews/field-view.ts`): its text and unit, where the value comes
+  from, whether it can be changed now, what there is to say of it and which of
+  its tools help. The parts of the form get nothing else of it. `fieldView()`
+  (`field-view-rules.ts`) works it out from the brew, the state of the session
+  and the names of what is chosen; `field-use-rules.ts` says what can be done
+  with a field, in one table for all tools.
+  `field-text-rules.ts` has a pair of functions for each kind of field, one
+  that writes what is stored and one that reads what is typed, in the language
+  of the app and also where an older version has stored it in another way. An
+  empty field is not a 0: that only stands there where somebody has entered it
+  or a device has measured it.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -2046,6 +2076,10 @@ widths. From a 900 px wide viewport the navigation rail takes
 `--bq-nav-rail-width` at the start edge and the column is centred in the page
 beside it. Covered by `e2e/tablet.spec.ts` and `e2e/nav-rail.spec.ts`.
 
+The new brew form has a column of its own, `--bq-brew-column`, also on a phone on
+its side: dark title row and bar keep to it. A page that takes the whole width there,
+as the live view does on a wide tablet, sets the property to `100%`.
+
 ### System bars and ThemeService
 
 `ThemeService` reads `--bq-system-bar-light` / `--bq-system-bar-dark` from the
@@ -2055,6 +2089,15 @@ tokens and applies the colour to the `theme-color` meta tags, the status bar
 through `THEME_PLUGINS` (`src/services/theme/theme-plugins.ts`) so the service
 is unit-testable. `src/index.html` and the Android resources repeat the bar
 colours because they cannot read CSS. Covered by `e2e/system-bars.spec.ts`.
+
+A screen with a dark head (`bq-on-head`) calls
+`ThemeService.darkenStatusBar(destroyRef)`: in both modes the status bar takes
+the colour of that head (`--bq-head`) and light signs, and it goes back to the
+page with the screen. A page that stays alive behind others, as one of the tabs
+does, also hands over an observable that tells whether it is in front. The
+navigation bar keeps the colour of the page. The app begins below the notch of
+an iPhone (`ion-app` in `src/app/app.scss`), so the strip above it is drawn by
+`_bq-blocks.scss` as long as `<html>` has the class `bq-dark-status-bar`.
 
 ### i18n
 

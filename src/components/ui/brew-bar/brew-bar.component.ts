@@ -1,8 +1,10 @@
 import {
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   input,
   output,
@@ -11,127 +13,35 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, starOutline } from 'ionicons/icons';
+import {
+  closeOutline,
+  playOutline,
+  starOutline,
+  stopOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   BrewBarAction,
   BrewBarButtons,
-  BrewBarMain,
-  BrewBarSide,
+  BrewBarMark,
 } from '../../../interfaces/brew/brew-bar';
+import { isMark, mainKeyOf, SideKey, sideKeysOf } from './brew-bar-keys';
+import { fitLine } from './fit-line';
 
-interface SideButton {
-  readonly icon: string;
-  /** The visible word, a translation key. */
-  readonly word: string;
-  /** The name, a translation key; it contains the word (voice control). */
-  readonly name: string;
-  /** It goes away with its tap, as its time is taken or the brew goes on. */
-  readonly once?: true;
-}
-
-const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
-  tare: {
-    icon: 'beanconqueror-scale-tare',
-    word: 'BREW_BAR.TARE',
-    name: 'BREW_BAR.TARE_NAME',
-  },
-  ignore: {
-    icon: 'beanconqueror-scale-pause',
-    word: 'A11Y.IGNORE_SCALE_WEIGHT',
-    name: 'A11Y.IGNORE_SCALE_WEIGHT',
-  },
-  bloom: {
-    icon: 'beanconqueror-blooming',
-    word: 'A11Y.SET_BLOOM_TIME',
-    name: 'A11Y.SET_BLOOM_TIME',
-    once: true,
-  },
-  drip: {
-    icon: 'beanconqueror-water-drop',
-    word: 'A11Y.SET_FIRST_DRIP_TIME',
-    name: 'A11Y.SET_FIRST_DRIP_TIME',
-    once: true,
-  },
-  reset: {
-    icon: 'beanconqueror-full-reset',
-    word: 'BREW_BAR.RESET',
-    name: 'A11Y.RESET_TIMER',
-    once: true,
-  },
-  resume: {
-    icon: 'beanconqueror-play',
-    word: 'BREW_BAR.RESUME',
-    name: 'A11Y.RESUME_TIMER',
-    once: true,
-  },
-  rate: {
-    icon: 'star-outline',
-    word: 'BREW_DATA_RATING',
-    name: 'BREW_DATA_RATING',
-  },
-  timer: {
-    icon: 'beanconqueror-play',
-    word: 'A11Y.START_TIMER',
-    name: 'A11Y.START_TIMER',
-    once: true,
-  },
-  waitForScale: {
-    icon: 'beanconqueror-listening-start',
-    word: 'A11Y.START_LISTENING_TO_SCALE',
-    name: 'A11Y.START_LISTENING_TO_SCALE',
-    once: true,
-  },
-  stopWaiting: {
-    icon: 'close-outline',
-    word: 'BREW_BAR.STOP_WAITING',
-    name: 'BREW_BAR.STOP_WAITING',
-    once: true,
-  },
-};
-
-interface MainButton {
-  readonly icon?: string;
-  /** The visible word, a translation key. */
-  readonly word: string;
-  /** The word where the line is too narrow for the other; the name contains it. */
-  readonly short?: string;
-  /** The name where it is not the word, a translation key. */
-  readonly name?: string;
-  readonly params?: Readonly<Record<string, unknown>>;
-}
-
-const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
-  start: {
-    icon: 'beanconqueror-play',
-    word: 'BREW_BAR.START',
-    name: 'A11Y.START_TIMER',
-  },
-  waitForMachine: {
-    word: 'BREW_BAR.WAIT_FOR_MACHINE',
-    short: 'BREW_BAR.WAIT_SHORT',
-    name: 'BREW_BAR.WAIT_FOR_MACHINE_SPOKEN',
-  },
-  waitForScale: {
-    icon: 'beanconqueror-listening-start',
-    word: 'A11Y.START_LISTENING_TO_SCALE',
-  },
-  startNow: {
-    word: 'BREW_BAR.START_NOW',
-    short: 'BREW_BAR.START',
-    name: 'BREW_BAR.START_NOW',
-  },
-  stopWaiting: {
-    word: 'BREW_BAR.STOP_WAITING',
-    short: 'BREW_BAR.STOP_WAITING_SHORT',
-    name: 'BREW_BAR.STOP_WAITING',
-  },
-  finish: { word: 'BREW_BAR.FINISH' },
-  import: { word: 'SHOT_IMPORT.TITLE' },
-  save: { word: 'SAVE' },
-};
+/** What the bar does without on a narrow screen or with large text, in this order. */
+const STEPS = ['no-words', 'short-main'] as const;
+/** A round bar keeps its words. With the last step its main button is below the others. */
+const ROUND_STEPS = [
+  'short-words',
+  'close-words',
+  'no-clock',
+  'short-main',
+  'no-sign',
+  'wraps',
+  'stacked',
+] as const;
 
 /**
  * The bar "Brewing" at the foot of a brew and of the live view: always one line, the
@@ -143,13 +53,20 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
  *
  * Most buttons beside it go away with their tap, so the focus moves on to the
  * main button instead of the page start.
+ *
+ * With `round` it is the bar of the new brew form, and its buttons come from `barOf`. The
+ * sign of a button stands over its word, which stays on a narrow screen, too. A mark that
+ * is set shows its time there, and a tap on it is `corrected`. What cannot be pressed now
+ * keeps its place and the focus.
  */
 @Component({
   selector: 'app-brew-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, IonIcon],
-  styleUrl: './brew-bar.component.scss',
+  styleUrls: ['./brew-bar.component.scss', './round-bar.scss'],
+  host: { '[class.round]': 'round()' },
   template: `
+    <div #room class="room"></div>
     <div
       #line
       class="line"
@@ -157,49 +74,85 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
       [attr.aria-label]="'BREW_BAR.NAME' | translate"
       [attr.data-phase]="buttons().phase"
     >
-      @for (side of buttons().side; track side) {
-        @let button = SIDE[side];
+      @for (key of sideKeys(); track key.place) {
+        @let word = key.word | translate;
+        @let said = key.name ? (key.name | translate) : null;
         <button
           type="button"
           class="side"
-          [attr.data-action]="side"
-          [attr.aria-label]="button.name | translate"
-          [attr.aria-pressed]="side === 'ignore' ? ignored() : null"
-          (click)="pressSide(side)"
+          [attr.data-action]="key.action"
+          [attr.aria-label]="
+            key.time
+              ? ('BREW_BAR.MARK_SET'
+                | translate: { mark: word, time: key.time })
+              : said
+          "
+          [attr.aria-pressed]="key.action === 'ignore' ? ignored() : null"
+          [attr.aria-haspopup]="key.time ? 'dialog' : null"
+          [attr.aria-disabled]="key.isBlocked || null"
+          (focus)="placeWithFocus = key.place"
+          (blur)="placeWithFocus = undefined"
+          (click)="pressSide(key)"
         >
-          <ion-icon aria-hidden="true" [name]="button.icon" />
-          <span class="word" aria-hidden="true">{{
-            button.word | translate
-          }}</span>
+          @if (key.time) {
+            <span class="time bq-figure" aria-hidden="true">{{
+              key.time
+            }}</span>
+          } @else {
+            <ion-icon aria-hidden="true" [name]="key.icon" />
+          }
+          <span
+            class="word"
+            [class.long]="!!key.short"
+            [attr.aria-hidden]="!!key.name || null"
+            >{{ word }}</span
+          >
+          @if (key.short) {
+            <span class="word short" [attr.aria-hidden]="!!key.name || null">{{
+              key.short | translate
+            }}</span>
+          }
         </button>
       }
       <!-- One element for every action: a new one would lose the focus. -->
-      @let action = buttons().main;
-      @let shown = mainButton();
+      @let shown = mainKey();
       <button
         #main
         type="button"
         class="main"
-        [attr.data-action]="action"
+        [attr.data-action]="shown.action"
         [attr.aria-label]="
           shown.name ? (shown.name | translate: shown.params) : null
         "
-        [attr.aria-haspopup]="action === 'import' ? 'dialog' : null"
-        (click)="pressed.emit(action)"
+        [attr.aria-haspopup]="shown.action === 'import' ? 'dialog' : null"
+        [attr.aria-disabled]="shown.isHeld || null"
+        (click)="pressMain()"
       >
         @if (shown.icon) {
           <ion-icon aria-hidden="true" [name]="shown.icon" />
         }
         <span>
-          <span [class.long]="!!shown.short">{{
-            shown.word | translate: shown.params
-          }}</span>
+          <span [class.long]="!!shown.short">
+            <span>{{ shown.word | translate: shown.params }}</span>
+            @if (shown.machine) {
+              <span class="said">, {{ shown.machine }}</span>
+            }
+          </span>
           @if (shown.short) {
-            <span class="short">{{ shown.short | translate }}</span>
+            <span class="short">
+              <span>{{ shown.short | translate }}</span>
+              @if (shown.machine) {
+                <span class="said">, {{ shown.machine }}</span>
+              }
+            </span>
           }
-          @if (action === 'finish') {
+          @if (shown.secondsLeft !== undefined) {
+            &ngsp;<span class="bq-figure">{{ shown.secondsLeft }}</span>
+          }
+          @if (shown.action === 'finish') {
             &ngsp;<span class="clock"
-              ><span aria-hidden="true">&nbsp;·&#32;</span>{{ clock() }}</span
+              ><span aria-hidden="true">{{ dot() }}</span
+              ><span [class.bq-figure]="round()">{{ clock() }}</span></span
             >
           }
         </span>
@@ -213,71 +166,92 @@ export class BrewBarComponent {
   public readonly clock = input('0:00');
   /** The weight of the scale is ignored ("Ignore scale weight" pressed). */
   public readonly ignored = input(false);
+  public readonly round = input(false, { transform: booleanAttribute });
   public readonly pressed = output<BrewBarAction>();
+  /** A mark that is set was tapped, to correct its time. */
+  public readonly corrected = output<BrewBarMark>();
 
-  protected readonly SIDE = SIDE;
-  protected readonly mainButton = computed<MainButton>(() => {
-    const { main, mainLabel } = this.buttons();
-    const button = MAIN[main];
-    return {
-      ...button,
-      word: mainLabel?.key ?? button.word,
-      name: mainLabel?.spokenKey ?? button.name,
-      params: mainLabel?.params,
-    };
-  });
+  protected readonly sideKeys = computed(() =>
+    sideKeysOf(this.buttons(), this.round()),
+  );
+  protected readonly mainKey = computed(() =>
+    mainKeyOf(this.buttons(), this.round()),
+  );
+  protected placeWithFocus: string | undefined;
+  /** Between "Done" and its time, never read out. */
+  protected readonly dot = computed(() => (this.round() ? '· ' : '\u00a0· '));
 
+  private readonly room = viewChild.required<ElementRef<HTMLElement>>('room');
   private readonly line = viewChild.required<ElementRef<HTMLElement>>('line');
   private readonly main =
     viewChild.required<ElementRef<HTMLButtonElement>>('main');
-  /** Tabular digits keep the same width; only a longer string can overflow. */
-  private readonly clockLength = computed(() => this.clock().length);
+  /**
+   * All that the line has to hold. Digits are as wide as each other, so of a time that
+   * runs only the length counts.
+   */
+  private readonly content = computed(() =>
+    JSON.stringify([
+      this.sideKeys().map(({ word, time }) => [word, time?.length]),
+      this.mainKey(),
+      this.clock().length,
+    ]),
+  );
 
   public constructor() {
-    addIcons({ closeOutline, starOutline });
-    // Width and text size change what fits; both change the size of the line.
-    afterRenderEffect((onCleanup) => {
-      const resize = new ResizeObserver(() => this.fitLine());
-      resize.observe(this.line().nativeElement);
-      onCleanup(() => resize.disconnect());
-    });
+    addIcons({ closeOutline, playOutline, starOutline, stopOutline });
     afterRenderEffect(() => {
-      this.buttons();
-      this.clockLength();
+      this.content();
       this.fitLine();
+    });
+    // Width and text size change what fits; both change the size of this element, but
+    // nothing that the bar does then. So does a font that comes later.
+    afterRenderEffect((onCleanup) => {
+      let live = true;
+      const resize = new ResizeObserver(() => this.fitLine());
+      resize.observe(this.room().nativeElement);
+      void document.fonts?.ready.then(() => live && this.fitLine());
+      onCleanup(() => {
+        live = false;
+        resize.disconnect();
+      });
+    });
+    // Runs before the buttons are drawn anew: one that goes would take the focus along.
+    effect(() => {
+      const isGoing = !this.sideKeys().some(
+        (key) => key.place === this.placeWithFocus,
+      );
+      if (this.round() && this.placeWithFocus && isGoing) {
+        this.main().nativeElement.focus();
+      }
     });
   }
 
-  protected pressSide(side: BrewBarSide): void {
-    this.pressed.emit(side);
-    if (SIDE[side].once) {
+  protected pressSide(key: SideKey): void {
+    if (key.isBlocked) {
+      return;
+    }
+    if (key.time && isMark(key.action)) {
+      this.corrected.emit(key.action);
+      return;
+    }
+    this.pressed.emit(key.action);
+    if (key.once) {
       this.main().nativeElement.focus();
     }
   }
 
-  /**
-   * Shows everything, then leaves out the words beside the main button and
-   * then shortens that one while the line overflows. Straight on the element:
-   * measuring needs the line drawn each way, which a render per step would
-   * only delay.
-   */
-  private fitLine(): void {
-    const line = this.line().nativeElement;
-    line.classList.remove('no-words', 'short-main');
-    if (this.overflows(line)) {
-      line.classList.add('no-words');
-      if (this.overflows(line)) {
-        line.classList.add('short-main');
-      }
+  protected pressMain(): void {
+    const { action, isHeld } = this.mainKey();
+    if (!isHeld) {
+      this.pressed.emit(action);
     }
   }
 
-  /** Whether a button or the text of the main button is cut off. */
-  private overflows(line: HTMLElement): boolean {
-    const text = this.main().nativeElement.querySelector('span');
-    return (
-      line.scrollWidth > line.clientWidth + 1 ||
-      text.scrollWidth > text.clientWidth + 1
+  private fitLine(): void {
+    fitLine(
+      this.line().nativeElement,
+      this.main().nativeElement.querySelector('span'),
+      this.round() ? ROUND_STEPS : STEPS,
     );
   }
 }

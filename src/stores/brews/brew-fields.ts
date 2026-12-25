@@ -77,7 +77,7 @@ interface FieldBase {
   readonly after: FieldPlace;
   /** Beside the value; that of the speed is a text, and an amount brings its own. */
   readonly unit?: 'g' | '°C' | '%' | 'g/l' | 'MILL_SPEED_UNIT';
-  /** At most. */
+  /** At most, also of what is typed; an amount can be weighed in hundredths of a gram. */
   readonly decimals?: number;
   readonly tools?: readonly FieldTool[];
   /** What has to be so besides its switch. */
@@ -136,7 +136,7 @@ export type BrewField = EnteredField | ComputedField;
 type BrewFields = Record<BrewOrderField, EnteredField> &
   Record<ComputedFieldKey, ComputedField>;
 
-export const BREW_FIELDS: Readonly<BrewFields> = {
+const FIELDS = {
   bean_type: {
     kind: 'choice',
     before: 'plate',
@@ -167,7 +167,7 @@ export const BREW_FIELDS: Readonly<BrewFields> = {
   grind_weight: {
     kind: 'number',
     unit: 'g',
-    decimals: 1,
+    decimals: 2,
     before: 'plate',
     after: 'plate',
     chosenUnder: 'grinding',
@@ -175,7 +175,7 @@ export const BREW_FIELDS: Readonly<BrewFields> = {
   },
   brew_quantity: {
     kind: 'amount',
-    decimals: 1,
+    decimals: 2,
     before: 'plate',
     after: 'plate',
     chosenUnder: 'brewing',
@@ -202,7 +202,7 @@ export const BREW_FIELDS: Readonly<BrewFields> = {
   bean_weight_in: {
     kind: 'number',
     unit: 'g',
-    decimals: 1,
+    decimals: 2,
     before: 'grinding',
     after: 'grinding',
     tools: ['scale'],
@@ -230,7 +230,7 @@ export const BREW_FIELDS: Readonly<BrewFields> = {
   vessel: { kind: 'choice', before: 'equipment', after: 'equipment' },
   brew_beverage_quantity: {
     kind: 'amount',
-    decimals: 1,
+    decimals: 2,
     before: 'result',
     after: 'plate',
     tools: ['scale', 'amountCalculator'],
@@ -317,7 +317,13 @@ export const BREW_FIELDS: Readonly<BrewFields> = {
     needs: ({ shows }) =>
       shows('grind_weight') && shows('brew_beverage_quantity') && shows('tds'),
   },
-  rating: { kind: 'stars', before: 'rating', after: 'rating' },
+  rating: {
+    kind: 'stars',
+    // The steps of a scale can be as fine as that.
+    decimals: 2,
+    before: 'rating',
+    after: 'rating',
+  },
   note: { kind: 'note', before: 'rating', after: 'rating' },
   coffee_type: { kind: 'text', before: 'rating', after: 'rating' },
   coffee_concentration: { kind: 'text', before: 'rating', after: 'rating' },
@@ -329,4 +335,11 @@ export const BREW_FIELDS: Readonly<BrewFields> = {
     chosenUnder: 'rating',
     tools: ['now'],
   },
-};
+} as const satisfies BrewFields;
+
+export const BREW_FIELDS: Readonly<BrewFields> = FIELDS;
+
+/** The fields that are entered in one of these ways. */
+export type FieldOfKind<K extends BrewField['kind']> = {
+  [Key in BrewFieldKey]: (typeof FIELDS)[Key]['kind'] extends K ? Key : never;
+}[BrewFieldKey];

@@ -5,8 +5,16 @@
  */
 
 import type {
+  BrewAction,
+  BrewBusy,
+  BrewState,
+} from '../../brew-session/brew-session';
+import type { MeasureSources } from '../../brew-session/rules/measure-sources';
+import type {
+  BrewBarAction,
   BrewBarButtons,
   BrewBarLabel,
+  BrewBarMark,
   BrewBarPhase,
   BrewBarSide,
 } from '../../interfaces/brew/brew-bar';
@@ -186,6 +194,175 @@ function takeNow(_input: BrewBarInput): BrewBarSide[] {
     ...(_input.bloom ? ['bloom' as const] : []),
     ...(_input.drip ? ['drip' as const] : []),
   ];
+}
+
+/** What the bar of a brew goes by besides the state and the offers of its session. */
+export interface BrewBarFacts extends Pick<
+  BrewBarInput,
+  'importOffered' | 'startLabel'
+> {
+  /** These two as the session tells them. */
+  readonly sources: Pick<MeasureSources, 'weight' | 'kind'>;
+  readonly busy: BrewBusy | null;
+  /**
+   * There is a scale for the brew that can be tared, connected or not: before the start
+   * the session does not know one that is away.
+   */
+  readonly canTare: boolean;
+  /**
+   * The seconds of each mark that was set in this brew, as its field shows them. A time
+   * that was only taken over from an earlier brew is none.
+   */
+  readonly marks: Readonly<Partial<Record<BrewBarMark, number>>>;
+  /** The name of the machine at which the shot is started. */
+  readonly machine?: string;
+}
+
+/** In the order in which they come in a brew. */
+const MARKS: readonly BrewBarMark[] = ['bloom', 'drip'];
+
+/** What a button asks of the session. "Save" and "Import brew" ask something of the form. */
+const ASKS: Readonly<Partial<Record<BrewBarAction, BrewAction>>> = {
+  tare: 'tare',
+  timer: 'start',
+  waitForScale: 'waitForScale',
+  stopWaiting: 'stopWaiting',
+  bloom: 'bloom',
+  drip: 'firstDrip',
+  resume: 'resume',
+  start: 'start',
+  waitForMachine: 'waitForMachine',
+  startNow: 'startNow',
+  finish: 'finish',
+};
+
+/** What to press in the session for a button of barOf(), undefined where the form acts. */
+export function sessionActionOf(button: BrewBarAction): BrewAction | undefined {
+  return ASKS[button];
+}
+
+/**
+ * The bar of the new brew form and its live view: of what the session offers, always the
+ * same few buttons in the same places. All else, as a reset, is in the menu of the form.
+ * "Start now" and "Done" need no look at `offers`: every wait and every running brew has
+ * them.
+ */
+export function barOf(
+  state: BrewState,
+  offers: ReadonlySet<BrewAction>,
+  facts: BrewBarFacts,
+): BrewBarButtons {
+  const { phase } = state;
+  const offered = <B extends BrewBarSide>(...buttons: B[]): B[] =>
+    buttons.filter((button) => offers.has(ASKS[button]));
+  switch (phase) {
+    case 'before':
+      return withTare({ phase, ...startOf(offers, facts) }, offers, facts);
+    case 'waiting':
+      return withTare(
+        { phase, side: offered('stopWaiting'), main: 'startNow' },
+        offers,
+        facts,
+      );
+    case 'starting':
+      return {
+        phase,
+        side: offered('stopWaiting'),
+        main: 'start',
+        held: facts.busy ?? { why: 'start' },
+      };
+    case 'running':
+      return withMarks(
+        withTare({ phase, side: [], main: 'finish' }, offers, facts),
+        offered(...MARKS),
+        facts,
+      );
+    case 'done':
+      // A stored or an imported shot. It can be recorded anew, but not by a tap here.
+      if (state.shot.stoppedBy === null) {
+        return { phase, side: [], main: 'save' };
+      }
+      return withTare(
+        { phase, side: offered('resume'), main: 'save' },
+        offers,
+        facts,
+      );
+  }
+}
+
+/** Which button starts the brew, or why none does yet. */
+function startOf(
+  offers: ReadonlySet<BrewAction>,
+  { importOffered, startLabel, machine, busy }: BrewBarFacts,
+): Omit<BrewBarButtons, 'phase'> {
+  // Offered beside the others where the first weight is set to start a brew.
+  const byWeight = offers.has('waitForScale');
+  if (importOffered) {
+    const byHand = offers.has('start') ? (['timer'] as const) : [];
+    return { side: byWeight ? ['waitForScale'] : byHand, main: 'import' };
+  }
+  if (byWeight) {
+    return { side: [], main: 'waitForScale' };
+  }
+  if (offers.has('waitForMachine')) {
+    return {
+      side: [],
+      main: 'waitForMachine',
+      ...(machine && { mainLabel: { params: { machine } } }),
+    };
+  }
+  if (offers.has('start')) {
+    return {
+      side: [],
+      main: 'start',
+      ...(startLabel && { mainLabel: startLabel }),
+    };
+  }
+  return { side: [], main: 'start', held: busy ?? { why: 'machine' } };
+}
+
+/**
+ * "Tare" first. While the scale is away it keeps its place, or the others would move. A
+ * machine that weighs the brew itself leaves nothing to tare.
+ */
+function withTare(
+  bar: BrewBarButtons,
+  offers: ReadonlySet<BrewAction>,
+  { canTare, sources }: BrewBarFacts,
+): BrewBarButtons {
+  const side: BrewBarSide[] = ['tare', ...bar.side];
+  if (offers.has('tare')) {
+    return { ...bar, side };
+  }
+  const keepsItsPlace = canTare && sources.weight !== 'machine';
+  return keepsItsPlace ? { ...bar, side, blocked: ['tare'] } : bar;
+}
+
+/**
+ * The marks that can be set, `open`, or are set. Beside "Tare" is room for one: the bloom
+ * as long as it is open, then the first drip.
+ */
+function withMarks(
+  bar: BrewBarButtons,
+  open: readonly BrewBarMark[],
+  { marks, sources }: BrewBarFacts,
+): BrewBarButtons {
+  const all = MARKS.filter(
+    (mark) => open.includes(mark) || marks[mark] !== undefined,
+  );
+  const one = open.includes('bloom') ? 'bloom' : all.at(-1);
+  const shown = bar.side.includes('tare')
+    ? all.filter((mark) => mark === one)
+    : all;
+  const set = shown.filter((mark) => !open.includes(mark));
+  const times = set.map((mark) => [mark, brewBarClock(marks[mark])] as const);
+  return {
+    ...bar,
+    side: [...bar.side, ...shown],
+    ...(set.length > 0 && { times: Object.fromEntries(times) }),
+    ...(shown.includes('bloom') &&
+      sources.kind.espresso && { preinfusion: true }),
+  };
 }
 
 /** "0:24", "12:05", "1:02:03": the clock of the main button, whole seconds. */

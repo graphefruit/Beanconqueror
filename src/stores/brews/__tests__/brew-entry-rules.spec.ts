@@ -1,7 +1,6 @@
 import { isEqual, pick } from 'lodash';
 
 import type { Measured } from '../../../brew-session/brew-session';
-import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import {
@@ -40,7 +39,6 @@ import {
   MEASURED,
   OWN,
   PlayedBrew,
-  shotWith,
   TAKEN,
 } from './played-brew';
 
@@ -636,6 +634,20 @@ describe('a stored brew that is opened', () => {
     brew.undoes();
     expect(brew.stored).toEqual(valuesOfBrew(STORED));
     expect(brew.entry.stored.flow_profile).toBe(STORED.flow_profile);
+  });
+
+  it('says from then on that it is recorded anew, also where it never had a curve', () => {
+    for (const stored of [STORED, { ...STORED, flow_profile: '' }]) {
+      const brew = opened(stored);
+      const { entry } = brew;
+      expect(entry.recordedAnew).toBeUndefined();
+
+      expect(brew.resets().entry.recordedAnew).toBeTrue();
+      expect(brew.undoes().entry).toEqual(entry);
+      expect(brew.resets().starts().stops().entry.recordedAnew).toBeTrue();
+    }
+    const fresh = new PlayedBrew().starts().stops().resets();
+    expect(Object.keys(fresh.entry)).not.toContain('recordedAnew');
   });
 
   it('shows nothing where a value is missing or was stored as 0', () => {
