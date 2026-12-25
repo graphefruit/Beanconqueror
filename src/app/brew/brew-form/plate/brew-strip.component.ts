@@ -18,7 +18,12 @@ import { appText } from '../../../../services/i18n/app-language';
 import { NO_VALUE } from '../../../../stores/core/number-text';
 import type { Told } from '../told';
 import type { ChosenView } from './chosen-view';
-import { StockPart, StripBean, stripBeans } from './strip-rules';
+import {
+  areLong,
+  stripBeans,
+  type StockPart,
+  type StripBean,
+} from './strip-rules';
 
 type Chooser = 'bean' | 'method' | 'mill';
 
@@ -34,10 +39,6 @@ interface Choice {
   readonly stock: readonly StockPart[];
   readonly isFresh: boolean;
 }
-
-/** With more letters than this the names need some of the room of the pictures. */
-const LONG_BEANS = 32;
-const LONG_METHOD = 26;
 
 let nextId = 0;
 
@@ -82,10 +83,8 @@ export class BrewStripComponent {
         : []),
     ];
   });
-  protected readonly isLong = computed(
-    () =>
-      this.beanNames().names.length > LONG_BEANS ||
-      this.method().name.length > LONG_METHOD,
+  protected readonly isLong = computed(() =>
+    areLong(this.beanNames().names, this.method().name),
   );
 
   public constructor() {

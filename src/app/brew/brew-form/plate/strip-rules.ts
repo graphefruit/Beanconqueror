@@ -25,6 +25,14 @@ export interface StripBeans {
   readonly stock: readonly StockPart[];
 }
 
+/** With more letters than this the names need some of the room of the pictures. */
+const LONG_BEANS = 32;
+const LONG_METHOD = 26;
+
+export function areLong(beans: string, method: string): boolean {
+  return beans.length > LONG_BEANS || method.length > LONG_METHOD;
+}
+
 /** The beans of a brew in words, as they stand beside their pictures. */
 export function stripBeans(
   beans: readonly StripBean[],

@@ -1,6 +1,6 @@
 import german from '../../../../../assets/i18n/de.json';
 import { fileTranslator } from '../../../../../test-utils/translator';
-import { StockPart, StripBean, stripBeans } from '../strip-rules';
+import { areLong, StockPart, StripBean, stripBeans } from '../strip-rules';
 
 const DATERRA: StripBean = {
   bean: 'daterra',
@@ -98,5 +98,15 @@ describe('stripBeans', () => {
 
   it('leaves the doses out where the brew has none', () => {
     expect(stockOf(DATERRA, KIAMBU)).toEqual([]);
+  });
+});
+
+describe('names beside the pictures', () => {
+  const letters = (count: number) => 'a'.repeat(count);
+
+  it('are long from 33 letters of the beans or 27 of the method on', () => {
+    expect(areLong(letters(32), letters(26))).toBeFalse();
+    expect(areLong(letters(33), letters(1))).toBeTrue();
+    expect(areLong(letters(1), letters(27))).toBeTrue();
   });
 });
