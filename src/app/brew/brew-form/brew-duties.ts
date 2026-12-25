@@ -9,12 +9,13 @@ import { BREW_FORM_MODE } from './brew-form-mode';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
+import { DoubleTap } from './double-tap';
 import { KeptDraft } from './kept-draft';
 import { injectWebhookLesson } from './webhook-lesson';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
- * on leaving, the place, the screen that stays on and the lesson of the webhook.
+ * on leaving, the place, the screen that stays on, the double tap and the lesson of the webhook.
  */
 @Injectable()
 export class BrewDuties {
@@ -25,6 +26,7 @@ export class BrewDuties {
   private readonly place = inject(BrewPlace);
   private readonly leaving = new BrewLeaving();
   private readonly anew = new BrewAnew();
+  private readonly doubleTap = new DoubleTap();
 
   constructor() {
     const { settings } = inject(BrewFormSources);
@@ -38,6 +40,7 @@ export class BrewDuties {
       return;
     }
     this.leaving.begin();
+    this.doubleTap.begin();
     // Not before: the phone may ask the user whether the app is to know it.
     this.modal?.addEventListener(
       'ionModalDidPresent',
