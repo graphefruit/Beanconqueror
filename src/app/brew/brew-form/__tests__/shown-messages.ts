@@ -27,7 +27,9 @@ export class ShownMessages implements Messages {
 
   /** What each of them leaves free; undefined for the "+" of the list. */
   public get above(): (HTMLElement | undefined)[] {
-    return this.shown.map(({ above }) => above);
+    return this.shown.map(({ above }) =>
+      typeof above === 'function' ? above() : above,
+    );
   }
 
   /** Whether Tab comes to all that stand there, also from a dialog. */

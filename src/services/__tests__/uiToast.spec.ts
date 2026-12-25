@@ -923,6 +923,32 @@ describe('UIToast', () => {
       expect(toasts[0].positionAnchor).toBe(footer);
     });
 
+    it('leaves free what is there as it is shown, or nothing, where a function says so', async () => {
+      const uiToast = createService();
+      let foot = document.createElement('ion-footer');
+      const tabs = document.createElement('ion-tab-bar');
+      tabs.style.cssText = 'display: block; height: 56px';
+      document.body.append(tabs);
+
+      try {
+        void uiToast.showUndoToast('RESET_DONE', undefined, {
+          above: () => foot,
+        });
+        // The page draws its foot anew right after the call.
+        foot = document.createElement('ion-footer');
+        await drainMicrotasks();
+        expect(toasts[0].positionAnchor).toBe(foot);
+
+        void uiToast.showUndoToast('RESET_DONE', undefined, {
+          above: () => undefined,
+        });
+        await drainMicrotasks();
+        expect(toasts[1].positionAnchor).toBeUndefined();
+      } finally {
+        tabs.remove();
+      }
+    });
+
     it('stands above the "+" of the list shown, else above the tab bar', async () => {
       const uiToast = createService();
       const page = (hidden: boolean) => {
