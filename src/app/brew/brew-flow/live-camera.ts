@@ -32,6 +32,9 @@ export class LiveCamera {
 
   /** It starts a second after its element is shown. */
   public readonly isOn = signal(false);
+  private placed: ReturnType<typeof setTimeout> | undefined;
+  /** The phone can ask somebody first whether it may, and stops nothing that still starts. */
+  private phone: 'idle' | 'starts' | 'shows' = 'idle';
   private resized: PluginListenerHandle | undefined;
 
   /** @param preview the plugin, whose methods a test cannot replace */
@@ -44,31 +47,38 @@ export class LiveCamera {
       await this.stop();
     } else {
       this.isOn.set(true);
-      setTimeout(() => void this.start(), PLACED_MS);
+      this.placed = setTimeout(() => void this.start(), PLACED_MS);
     }
   }
 
-  /** One that does not stop is logged. */
+  /** One that still starts ends as soon as it has. */
   public async stop(): Promise<void> {
-    if (!this.isOn()) {
-      return;
+    clearTimeout(this.placed);
+    if (this.phone === 'shows') {
+      await this.end();
     }
+    this.isOn.set(false);
+  }
+
+  /** One that does not stop is logged. */
+  private async end(): Promise<void> {
     const { resized } = this;
     this.resized = undefined;
+    this.phone = 'idle';
     try {
       await resized?.remove();
       await this.preview.stop();
     } catch (error) {
       this.log.error('Camera could not be stopped', error);
     }
-    this.isOn.set(false);
   }
 
   /** One that does not start is reported. */
   private async start(): Promise<void> {
-    if (!this.isOn()) {
+    if (this.phone !== 'idle') {
       return;
     }
+    this.phone = 'starts';
     try {
       // Where the view has gone meanwhile there is none, which is reported as well.
       const box = boxOf(document.getElementById(CAMERA_PLACE));
@@ -79,14 +89,20 @@ export class LiveCamera {
         toBack: false,
         ...(Capacitor.getPlatform() === 'web' ? {} : box),
       });
+      this.phone = 'shows';
       this.resized = await this.preview.addListener(
         'screenResize',
         () => void this.fit(),
       );
     } catch (error) {
       this.log.error('Camera could not be started', error);
+      this.phone = 'idle';
       this.isOn.set(false);
       void this.toast.showInfoToast('CAMERA_COULD_NOT_BE_STARTED');
+      return;
+    }
+    if (!this.isOn()) {
+      await this.end();
       return;
     }
     setTimeout(() => void this.fit(), SETTLED_MS);

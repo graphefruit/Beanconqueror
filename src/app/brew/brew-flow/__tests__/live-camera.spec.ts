@@ -124,6 +124,68 @@ describe('the camera beside a live graph', () => {
     expect(preview.stop).toHaveBeenCalledTimes(1);
   });
 
+  it('starts once where somebody switches it off and on again at once', async () => {
+    await camera.toggle();
+    jasmine.clock().tick(900);
+    await camera.toggle();
+    await camera.toggle();
+    jasmine.clock().tick(900);
+    await settled();
+    expect(preview.start).not.toHaveBeenCalled();
+
+    jasmine.clock().tick(1000);
+    await settled();
+    expect(preview.start).toHaveBeenCalledTimes(1);
+    expect(camera.isOn()).toBeTrue();
+  });
+
+  describe('while the phone still asks whether it may', () => {
+    let isRunning: boolean;
+    let allow: () => void;
+
+    beforeEach(async () => {
+      isRunning = false;
+      preview.start.and.callFake(
+        () =>
+          new Promise<void>((resolve) => {
+            allow = () => {
+              isRunning = true;
+              resolve();
+            };
+          }),
+      );
+      // It refuses to stop what has not started yet.
+      preview.stop.and.callFake(() => {
+        if (!isRunning) {
+          return Promise.reject(new Error('not started'));
+        }
+        isRunning = false;
+        return Promise.resolve();
+      });
+      await switchOn();
+    });
+
+    it('ends with the start where it has been switched off by then', async () => {
+      await camera.toggle();
+      expect(camera.isOn()).toBeFalse();
+
+      allow();
+      await settled();
+      expect(isRunning).toBeFalse();
+      expect(log.errors).toEqual([]);
+    });
+
+    it('goes on where it has been switched on again', async () => {
+      await camera.toggle();
+      await switchOn();
+      expect(preview.start).toHaveBeenCalledTimes(1);
+
+      allow();
+      await settled();
+      expect([camera.isOn(), isRunning]).toEqual([true, true]);
+    });
+  });
+
   it('is off also where the phone does not stop it, which is logged', async () => {
     preview.stop.and.rejectWith(new Error('busy'));
     await switchOn();
