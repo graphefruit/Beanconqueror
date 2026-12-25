@@ -14,9 +14,9 @@ import {
  * The tables are read as they stand: two spaces or more end a cell, a line of
  * one cell is a heading, "-" is nobody. "barista filter" is the barista mode
  * with a method of another style, "cells" a scale with two of them, "sensor" the
- * pressure sensor. A machine that is "away" does not answer, one that is "missing"
- * has not done so since the start, and a scale that is "silent" has sent nothing
- * since it came back.
+ * pressure sensor. A machine that is "away" does not answer, one that is "unreachable"
+ * was looked for in vain as the brew began and has sent nothing since, and a scale that
+ * is "silent" has sent nothing since it came back.
  */
 function rowsOf(table: string): Record<string, string>[] {
   const [names, ...lines] = table
@@ -35,8 +35,8 @@ function brewWith(kind: string, connected: string): ConnectedForBrew {
     machine: Object.values(PreparationDeviceType).find((type) =>
       words.includes(type),
     ),
-    machineAway: words.includes('away') || words.includes('missing'),
-    machineMissing: words.includes('missing'),
+    machineAway: words.includes('away') || words.includes('unreachable'),
+    machineUnreachable: words.includes('unreachable'),
     scale: words.includes('scale') || words.includes('cells'),
     scaleSilent: words.includes('silent'),
     twoWeights: words.includes('cells'),
@@ -290,12 +290,12 @@ describe('the sources of a brew that is recorded', () => {
     espresso        METICULOUS away scale     METICULOUS scale                scale    -       machine   -            -        weight       weight machine    -
     espresso        SANREMO_YOU away sensor   SANREMO_YOU sensor              -        -       sensor    machine      machine  pressure     machine           -
 
-    a machine that has not answered since the start leaves its values also to who joins
-    espresso        METICULOUS missing        METICULOUS missing scale sensor  scale    -       sensor    -            -        weight       weight machine    -
-    espresso        METICULOUS missing scale  METICULOUS missing              scale    -       machine   -            -        -            machine           -
-    espresso        METICULOUS missing        METICULOUS scale                machine  -       machine   -            -        weight       machine           scale
-    filter          METICULOUS missing        METICULOUS missing cells        scale    scale   machine   -            -        weight       machine           -
-    espresso        SANREMO_YOU missing       SANREMO_YOU missing sensor thermometer  -  -     sensor    thermometer  machine  pressure     pressure machine  -
+    a machine that could not be reached leaves its values also to who joins
+    espresso        METICULOUS unreachable    METICULOUS unreachable scale sensor  scale  -    sensor    -            -        weight       weight machine    -
+    espresso        METICULOUS unreachable scale  METICULOUS unreachable      scale    -       machine   -            -        -            machine           -
+    espresso        METICULOUS unreachable    METICULOUS scale                machine  -       machine   -            -        weight       machine           scale
+    filter          METICULOUS unreachable    METICULOUS unreachable cells    scale    scale   machine   -            -        weight       machine           -
+    espresso        SANREMO_YOU unreachable   SANREMO_YOU unreachable sensor thermometer  -  -  sensor   thermometer  machine  pressure     pressure machine  -
 
     a machine joins, or takes the place of the one before
     espresso        nothing                   METICULOUS                      -        -       -         -            -        -            -                 machine
@@ -331,7 +331,7 @@ describe('the sources of a brew that is recorded', () => {
     MOVE2 away              nothing                                          yes
 
     it could not be reached, as shows only a moment after the start
-    SANREMO_YOU             SANREMO_YOU missing                              yes
+    SANREMO_YOU             SANREMO_YOU unreachable                          yes
 
     it goes only in the brew
     SANREMO_YOU             SANREMO_YOU away                                 no
@@ -342,7 +342,7 @@ describe('the sources of a brew that is recorded', () => {
     it comes, and can go again
     MOVE2 away              MOVE2                                            no
     MOVE2 away              MOVE2, MOVE2 away                                no
-    SANREMO_YOU             SANREMO_YOU missing, SANREMO_YOU, SANREMO_YOU away  no
+    SANREMO_YOU             SANREMO_YOU unreachable, SANREMO_YOU, SANREMO_YOU away  no
 
     the brew has begun without one
     scale                   SANREMO_YOU away scale                           no

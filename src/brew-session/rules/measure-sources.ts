@@ -19,10 +19,10 @@ export interface BrewDevices {
   /** It is out of reach and sends nothing until it answers. */
   readonly machineAway: boolean;
   /**
-   * It could not be reached as the brew began, and has sent nothing since: whoever joins the
-   * brew measures in its place.
+   * The brew has tried to reach it as it began, in vain, and it has sent nothing since: whoever
+   * joins the brew measures in its place. `machineMissing` of the sources says more, see there.
    */
-  readonly machineMissing?: boolean;
+  readonly machineUnreachable?: boolean;
   /** A scale the brew may take: where there are two, a recording keeps its own. */
   readonly scale: boolean;
   /** It has come back into a brew and sent nothing since. */
@@ -89,6 +89,9 @@ export interface MeasureSources extends Suppliers {
    * The machine was out of reach before the brew, and nothing of it has come since. A view leaves
    * its values out, as nobody waits for them. One that goes in the brew is only `away`: its values
    * keep their places, as they go on once it is back.
+   *
+   * True for one whose connection was away as the brew began, too, and not only for one that the
+   * brew has tried to reach in vain. What joins the brew then does not measure in its place.
    */
   readonly machineMissing: boolean;
   /**
@@ -151,7 +154,7 @@ export function recordingSources(
     // The temperature of the start is no live value.
     const measures =
       before === 'machine'
-        ? !now.machineMissing && readingsOf(machine).includes(value)
+        ? !now.machineUnreachable && readingsOf(machine).includes(value)
         : before !== null;
     return measures ? before : (joining[value] ?? before);
   };
@@ -160,7 +163,7 @@ export function recordingSources(
     {
       kind,
       machine,
-      machineMissing: held.machineMissing || now.machineMissing === true,
+      machineMissing: held.machineMissing || now.machineUnreachable === true,
       weight,
       secondWeight: held.secondWeight ?? onSecondCell(weight, kind, now),
       pressure: supplierOf('pressure'),

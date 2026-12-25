@@ -36,7 +36,7 @@ export class BrewSources {
     const now = {
       ...connected,
       machineAway: news ? news !== 'sends' : connected.machineAway,
-      machineMissing: news === 'unreachable',
+      machineUnreachable: news === 'unreachable',
     };
     return held ? recordingSources(held, now) : sourcesOf(now);
   });
