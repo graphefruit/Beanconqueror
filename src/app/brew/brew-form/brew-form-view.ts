@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
+import type { BrewEntry } from '../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import {
   cellsNamedBy,
@@ -28,7 +29,7 @@ import { LiveLayer } from './live-layer';
 import { machineView } from './machine-view';
 import { methodView, millView } from './plate/chosen-view-rules';
 import { grindView } from './plate/grind-view-rules';
-import { recipeView } from './plate/recipe-view-rules';
+import { isStopFresh, recipeView } from './plate/recipe-view-rules';
 
 /**
  * What each part of the form is given, by the rule of that part. A part gets something new only
@@ -92,20 +93,14 @@ export class BrewFormView {
   );
 
   public readonly recipe = this.shown(() => {
-    const { machine, webhookGrams } = this.brew.entry();
-    const target = this.brew.target();
+    const entry = this.brew.entry();
     const { sources } = this.facts.now();
     return recipeView({
       views: this.fields(),
       phase: this.phase(),
-      target,
-      stop:
-        target === 'machine'
-          ? (machineStop(machine, MACHINE_FACES)?.now?.weight ?? 0)
-          : (webhookGrams ??
-            this.stored.settings().brew_by_weight_webhook
-              ?.defaultTargetWeight ??
-            0),
+      target: this.brew.target(),
+      stop: this.stopOf(entry),
+      isStopFresh: isStopFresh(entry, (before) => this.stopOf(before)),
       isWeighed: sources.weight !== null,
       isFirstBrew: this.stored.choice().index().newest === undefined,
       words: this.facts.words(),
@@ -175,6 +170,16 @@ export class BrewFormView {
       ]),
     });
   });
+
+  /** The grams that end the shot, of the machine or of the webhook; 0 for none. */
+  private stopOf({ machine, webhookGrams }: BrewEntry): number {
+    const { brew_by_weight_webhook } = this.stored.settings();
+    const grams =
+      this.brew.target() === 'machine'
+        ? machineStop(machine, MACHINE_FACES)?.now?.weight
+        : (webhookGrams ?? brew_by_weight_webhook?.defaultTargetWeight);
+    return grams ?? 0;
+  }
 
   private machineFacts(): MachineFacts {
     const { sources, fields } = this.facts.now();

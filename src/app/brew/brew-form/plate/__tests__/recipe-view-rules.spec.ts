@@ -1,6 +1,11 @@
+import type { BrewEntry } from '../../../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../../../stores/brews/field-view';
-import { recipeView, type RecipeFacts } from '../recipe-view-rules';
+import {
+  isStopFresh,
+  recipeView,
+  type RecipeFacts,
+} from '../recipe-view-rules';
 
 function view(
   key: BrewFieldKey,
@@ -199,5 +204,28 @@ describe('the recipe on the plate', () => {
 
     expect(grind).toBeUndefined();
     expect(dose?.text).toBe('');
+  });
+});
+
+describe('a weight to stop at', () => {
+  const entry = (webhookGrams: number, changed?: BrewEntry['changed']) =>
+    ({ webhookGrams, changed }) as BrewEntry;
+  const stopOf = ({ webhookGrams }: BrewEntry) => webhookGrams;
+
+  it('is new as long as it is the one that the last choice has brought', () => {
+    const moved = { before: entry(36), after: entry(40) };
+
+    expect(isStopFresh(entry(40, moved), stopOf)).toBeTrue();
+    // Somebody has typed one since.
+    expect(isStopFresh(entry(41, moved), stopOf)).toBeFalse();
+    expect(isStopFresh(entry(40), stopOf)).toBeFalse();
+  });
+
+  it('is not where that has left it alone, or taken it away', () => {
+    const same = { before: entry(36), after: entry(36) };
+    const gone = { before: entry(36), after: entry(0) };
+
+    expect(isStopFresh(entry(36, same), stopOf)).toBeFalse();
+    expect(isStopFresh(entry(0, gone), stopOf)).toBeFalse();
   });
 });

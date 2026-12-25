@@ -1,4 +1,5 @@
 import type { BrewState } from '../../../../brew-session/brew-session';
+import type { BrewEntry } from '../../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../../stores/brews/brew-fields';
 import type { TypedField } from '../../../../stores/brews/field-text-rules';
 import type {
@@ -148,4 +149,19 @@ export function recipeView(facts: RecipeFacts): RecipeView {
     ...(isOver && { share: 1 }),
     ...(asksForAll && { grind: { ...grind, inWords: true } }),
   };
+}
+
+/** The last choice has brought another weight to stop at, and nobody has typed one since. */
+export function isStopFresh(
+  entry: BrewEntry,
+  stopOf: (entry: BrewEntry) => number,
+): boolean {
+  const { changed } = entry;
+  const stop = stopOf(entry);
+  return (
+    changed !== undefined &&
+    stop > 0 &&
+    stop === stopOf(changed.after) &&
+    stop !== stopOf(changed.before)
+  );
 }
