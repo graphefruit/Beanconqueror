@@ -12,6 +12,7 @@ import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import type { BrewReading, Measured } from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
+import type { MeasureSources } from '../rules/measure-sources';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
@@ -246,6 +247,8 @@ export interface BrewSessionDriver {
   running(): readonly string[];
   /** A message to wait covers the app. */
   isCovered(): boolean;
+  /** Who measures the brew, as a view shows it. */
+  sources(): MeasureSources;
   /** All that is measured at this moment, as a view reads it that opens in the middle. */
   reading(): BrewReading;
   /** Each change of that since the brew was opened. */

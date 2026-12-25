@@ -134,6 +134,45 @@ describe('BrewSources', () => {
     expect(pressure()).toBe('pressureSensor');
   });
 
+  describe('of a machine', () => {
+    /** Whether it is away, and whether that is so since before the brew. */
+    const machineIs = () => {
+      const { away, machineMissing } = sources.current();
+      const isAway = away.includes('machine');
+      return isAway ? (machineMissing ? 'missing' : 'gone') : 'there';
+    };
+
+    beforeEach(() => connect({ machine: MOVE2 }));
+
+    it('that is out of reach as the brew begins say that it is missing, until it has sent something', () => {
+      connect({ machineAway: true });
+      sources.hold();
+      expect(machineIs()).toBe('missing');
+
+      connect({ machineAway: false });
+      sources.machineAnswered();
+      expect(machineIs()).toBe('there');
+
+      connect({ machineAway: true });
+      expect(machineIs()).toBe('gone');
+    });
+
+    it('that goes in the brew say only that it is away', () => {
+      sources.hold();
+      connect({ machineAway: true });
+      expect(machineIs()).toBe('gone');
+    });
+
+    it('that could not be reached say that it is missing, until it answers', () => {
+      sources.hold();
+      sources.machineUnreachable();
+      expect(machineIs()).toBe('missing');
+
+      sources.machineAnswered();
+      expect(machineIs()).toBe('there');
+    });
+  });
+
   it('hold nothing where nothing is recorded', () => {
     connect({ pressureSensor: true });
     sources.follow();

@@ -1758,6 +1758,12 @@ joins takes over from it. A machine that could not be reached as the brew began
 leaves its values to the devices beside it, and to those that connect before it
 answers. From then on it brings only what nobody else measures.
 
+The sources of a brew tell a machine that was out of reach before the start from one
+that goes in the brew. The first is missing (`machineMissing`) until it has sent
+something: a view leaves its values out, as nobody waits for them. The second is away
+(`away`), and its values keep their places, as they go on once it is back. The form of
+today shows both alike.
+
 An attempt to connect can take seconds to fail, and the coffee is in the cup by
 then. So a Meticulous whose connection has broken since the form opened, as its
 driver knows, counts as out of reach from the tap on (`isAway()` of its part): the

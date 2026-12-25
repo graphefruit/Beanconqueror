@@ -18,7 +18,10 @@ export interface BrewDevices {
   readonly machine: PreparationDeviceType | undefined;
   /** It is out of reach and sends nothing until it answers. */
   readonly machineAway: boolean;
-  /** It has been so from the start of the brew on, so it has measured nothing of it. */
+  /**
+   * It could not be reached as the brew began, and has sent nothing since: whoever joins the
+   * brew measures in its place.
+   */
   readonly machineMissing?: boolean;
   /** A scale the brew may take: where there are two, a recording keeps its own. */
   readonly scale: boolean;
@@ -82,6 +85,12 @@ export interface MeasureSources extends Suppliers {
   readonly machine: PreparationDeviceType | null;
   /** The suppliers that send nothing at the moment; their values have a gap. */
   readonly away: readonly SourceDevice[];
+  /**
+   * The machine was out of reach before the brew, and nothing of it has come since. A view leaves
+   * its values out, as nobody waits for them. One that goes in the brew is only `away`: its values
+   * keep their places, as they go on once it is back.
+   */
+  readonly machineMissing: boolean;
   /**
    * The first value that comes at the moment. A weight counts the time that all
    * of them are stored with, and without one each sensor does.
@@ -151,6 +160,7 @@ export function recordingSources(
     {
       kind,
       machine,
+      machineMissing: held.machineMissing || now.machineMissing === true,
       weight,
       secondWeight: held.secondWeight ?? onSecondCell(weight, kind, now),
       pressure: supplierOf('pressure'),
@@ -206,6 +216,7 @@ function suppliersOf(kind: BrewKind, now: BrewDevices): Held {
   return {
     kind,
     machine: followed(now.machine),
+    machineMissing: now.machineAway,
     weight,
     secondWeight: onSecondCell(weight, kind, now),
     pressure: from(
@@ -267,6 +278,8 @@ function sourcesFrom(held: Held, now: BrewDevices): MeasureSources {
     away: [...new Set([weight, pressure, temperature, water])].filter(
       (device) => device !== null && !sends[device],
     ),
+    machineMissing:
+      held.machineMissing && held.machine !== null && !sends.machine,
     clock: CLOCK_ORDER.find(comes) ?? null,
     endBy: {
       weight: espresso && weight === 'scale' && sends.scale,

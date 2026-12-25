@@ -292,8 +292,8 @@ export interface BrewSession {
     'status' | 'seconds' | 'now' | 'elapsed' | 'ticks$'
   >;
   /**
-   * Who delivers each value, who of them is away, and who is connected but not used,
-   * with the reason.
+   * Who delivers each value, who of them is away, whether the machine has been so since
+   * before the brew, and who is connected but not used, with the reason.
    */
   readonly sources: Signal<MeasureSources>;
   /** Connected devices that send nothing, each with the key of its hint. */

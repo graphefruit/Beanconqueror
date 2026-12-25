@@ -167,6 +167,20 @@ describe('the sources of a brew', () => {
     });
   }
 
+  it('say that a machine is missing while it is out of reach, but not one that they await nothing from', () => {
+    const isMissing = (connected: string) =>
+      sourcesOf(brewWith('espresso', connected)).machineMissing;
+    for (const machine of ['SANREMO_YOU', 'METICULOUS', 'XENIA', 'MOVE2']) {
+      expect(isMissing(machine)).withContext(machine).toBeFalse();
+      expect(isMissing(`${machine} away`))
+        .withContext(machine)
+        .toBeTrue();
+    }
+    for (const connected of ['nothing', 'scale silent', 'GAGGIMATE away']) {
+      expect(isMissing(connected)).withContext(connected).toBeFalse();
+    }
+  });
+
   it('are those without a machine while the method has none', () => {
     for (const brew of KINDS.flatMap(everythingFor)) {
       const without = sourcesOf({ ...brew, machine: undefined });
@@ -305,6 +319,43 @@ describe('the sources of a brew that is recorded', () => {
       expect(asRow(recordingSources(held, brewWith(chosen, now)))).toEqual(
         sources,
       );
+    });
+  }
+
+  for (const { began, then, missing } of rowsOf(`
+    began                   then                                             missing
+    a machine is out of reach from the start on
+    SANREMO_YOU away        SANREMO_YOU away                                 yes
+    MOVE2 away              MOVE2 away                                       yes
+    METICULOUS away scale   METICULOUS away scale                            yes
+    MOVE2 away              nothing                                          yes
+
+    it could not be reached, as shows only a moment after the start
+    SANREMO_YOU             SANREMO_YOU missing                              yes
+
+    it goes only in the brew
+    SANREMO_YOU             SANREMO_YOU away                                 no
+    MOVE2                   MOVE2 away                                       no
+    METICULOUS scale        METICULOUS away scale                            no
+    XENIA                   nothing                                          no
+
+    it comes, and can go again
+    MOVE2 away              MOVE2                                            no
+    MOVE2 away              MOVE2, MOVE2 away                                no
+    SANREMO_YOU             SANREMO_YOU missing, SANREMO_YOU, SANREMO_YOU away  no
+
+    the brew has begun without one
+    scale                   SANREMO_YOU away scale                           no
+    GAGGIMATE away scale    GAGGIMATE away scale                             no
+  `)) {
+    it(`say ${missing} to whether the machine is missing of a brew that began with ${began}, then with ${then}`, () => {
+      const last = then
+        .split(', ')
+        .reduce(
+          (held, now) => recordingSources(held, brewWith('espresso', now)),
+          sourcesOf(brewWith('espresso', began)),
+        );
+      expect(last.machineMissing).toBe(missing === 'yes');
     });
   }
 

@@ -61,6 +61,9 @@ export class BrewSources {
   /** It sends something: the brew takes from it what nobody else measures. */
   public machineAnswered(): void {
     this.machineMissing.set(false);
+    if (untracked(this.held)?.machineMissing) {
+      this.follow();
+    }
   }
 
   /** It answers a moment after the start, so the recording begins with it after all. */

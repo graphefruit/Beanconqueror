@@ -376,6 +376,59 @@ describe('The devices of a brew', () => {
     });
   });
 
+  describe('say of their machine', () => {
+    const machineIs = () => {
+      const { away, machineMissing } = driver.sources();
+      const isAway = away.includes('machine');
+      return isAway ? (machineMissing ? 'missing' : 'gone') : 'there';
+    };
+
+    it('that it is missing where it has gone before the start, until it is back', async () => {
+      const machine = new Move2Stub();
+      await openEspresso({ machine });
+      machine.goAway();
+      await driver.wait(1000);
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(machineIs()).toBe('missing');
+
+      machine.comeBack();
+      await driver.wait(12_000);
+      expect(pressures().length).toBeGreaterThan(0);
+      expect(machineIs()).toBe('there');
+
+      machine.goAway();
+      await driver.wait(1000);
+      expect(machineIs()).toBe('gone');
+    });
+
+    it('that it is missing where it cannot be reached as the brew begins, until it answers', async () => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      const machine = new SanremoStub();
+      await openEspresso({ machine });
+      machine.dropSocket();
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(machineIs()).toBe('missing');
+
+      machine.takeSockets();
+      await driver.wait(6000);
+      expect(pressures().length).toBeGreaterThan(0);
+      expect(machineIs()).toBe('there');
+    });
+
+    it('that it is away, but not missing, where it goes in the shot', async () => {
+      const machine = new Move2Stub();
+      await startEspresso({ machine });
+      await driver.wait(3000);
+      expect(machineIs()).toBe('there');
+
+      machine.goAway();
+      await driver.wait(3000);
+      expect(machineIs()).toBe('gone');
+    });
+  });
+
   describe('whose machine is out of reach as it begins', () => {
     beforeEach(() => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
