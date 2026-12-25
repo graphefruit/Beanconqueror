@@ -1,9 +1,12 @@
+import { TestBed } from '@angular/core/testing';
+
 import {
   FilterSheetComponent,
   FilterSheetModel,
   FilterState,
 } from '../../../../components/ui/filter-sheet/filter-sheet.component';
 import { BEAN_SORT_AFTER } from '../../../../enums/beans/beanSortAfter';
+import { BeanSortFilterHelperService } from '../../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { noBeanFilter } from '../../../../stores/beans/bean-sheet-rules';
 import {
   ARCHIVED,
@@ -127,6 +130,24 @@ describe('BeanChooserComponent', () => {
     await chooser.open();
 
     expect(chooser.folds()).toEqual([]);
+  });
+
+  it('sorts the beans anew only for what it shows of them', async () => {
+    chooser = new OpenedBeanChooser(...SOME);
+    const sorted = spyOn(
+      TestBed.inject(BeanSortFilterHelperService),
+      'initializeBeansView',
+    ).and.callThrough();
+    await chooser.open();
+    sorted.calls.reset();
+
+    chooser.settings.update((settings) => ({
+      ...settings,
+      wake_lock: !settings.wake_lock,
+    }));
+    await chooser.drawn();
+
+    expect(sorted).not.toHaveBeenCalled();
   });
 
   it('leaves out the other beans of a blend', async () => {

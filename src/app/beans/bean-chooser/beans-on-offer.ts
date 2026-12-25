@@ -53,6 +53,12 @@ export class BeansOnOffer {
   private readonly t = appText();
   private readonly language = appLanguage();
 
+  // Each apart, so that any other setting sorts no bean anew.
+  private readonly isFreezing = computed(
+    () => this.settings().freeze_coffee_beans,
+  );
+  private readonly dateFormat = computed(() => this.settings().date_format);
+
   private readonly asked = signal<Signal<Offer> | undefined>(undefined);
   private readonly offer = computed(
     (): Offer =>
@@ -65,7 +71,7 @@ export class BeansOnOffer {
   public readonly all = computed(() =>
     offeredBeans(this.beanStore.entries(), {
       ...this.offer(),
-      withFrozen: this.settings().freeze_coffee_beans,
+      withFrozen: this.isFreezing(),
     }),
   );
   private readonly named = computed(() => beansByName(this.all()));
@@ -135,7 +141,7 @@ export class BeansOnOffer {
 
   /** For the lines below the names. */
   public readonly words = computed((): ChoiceWords => {
-    const format = this.settings().date_format;
+    const format = this.dateFormat();
     return {
       at: this.clock.today(),
       t: this.t,
@@ -163,7 +169,7 @@ export class BeansOnOffer {
       this.query().toLowerCase(),
       sort,
       filter,
-      this.settings().bean_rating,
+      this.filter.ratingScale(),
     );
   }
 

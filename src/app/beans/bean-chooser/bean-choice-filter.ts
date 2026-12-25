@@ -75,35 +75,43 @@ export class BeanChoiceFilter {
   private readonly t = appText();
   private readonly language = appLanguage();
 
-  private readonly none = computed(() =>
-    noBeanFilter(this.settings().bean_rating),
+  // Each apart, so that any other setting sorts no bean anew.
+  private readonly storedFilter = computed(
+    () => this.settings().bean_filter_selection,
   );
+  private readonly storedSort = computed(
+    () => this.settings().bean_sort_selection,
+  );
+  private readonly beanFields = computed(
+    () => this.settings().bean_manage_parameters,
+  );
+  private readonly dateFormat = computed(() => this.settings().date_format);
+  /** The best rating that a bean can be given. */
+  public readonly ratingScale = computed(() => this.settings().bean_rating);
+
+  private readonly none = computed(() => noBeanFilter(this.ratingScale()));
   private readonly words = computed((): BeanFilterWords => {
-    const { date_format: format, bean_rating: maxRating } = this.settings();
+    const format = this.dateFormat();
     const language = this.language();
     return {
       t: this.t,
       number: (value) => numberText(value, language, { max: 2 }),
       day: (stored) => dateShown(stored, format),
-      maxRating,
+      maxRating: this.ratingScale(),
     };
   });
   private readonly sorts = computed(() => [
     ...MAIN_BEAN_SORTS,
-    ...extendedBeanSorts(this.settings().bean_manage_parameters),
+    ...extendedBeanSorts(this.beanFields()),
   ]);
 
-  public readonly listing = computed((): BeanListing => {
-    const { bean_filter_selection: filter, bean_sort_selection: sort } =
-      this.settings();
-    return {
-      filter: storedBeanFilter(filter?.OPEN, this.none()),
-      sort: sort?.OPEN ?? {
-        sort_after: BEAN_SORT_AFTER.UNKOWN,
-        sort_order: BEAN_SORT_ORDER.UNKOWN,
-      },
-    };
-  });
+  public readonly listing = computed((): BeanListing => ({
+    filter: storedBeanFilter(this.storedFilter()?.OPEN, this.none()),
+    sort: this.storedSort()?.OPEN ?? {
+      sort_after: BEAN_SORT_AFTER.UNKOWN,
+      sort_order: BEAN_SORT_ORDER.UNKOWN,
+    },
+  }));
   /** One for each value that is set, none for the sort. */
   public readonly chips = computed(() => {
     const { filter } = this.listing();
@@ -160,7 +168,7 @@ export class BeanChoiceFilter {
 
   /** That of the scale, or of a bean that was rated on a larger one before. */
   private topRatingOf(beans: BeansToNarrow['beans']): number {
-    const { bean_rating: scale } = this.settings();
+    const scale = this.ratingScale();
     return Math.max(
       filterRatingMax(beans, 'open', scale),
       filterRatingMax(beans, 'archive', scale),
@@ -247,7 +255,7 @@ export class BeanChoiceFilter {
         const roast = await chooseRoast(this.modalController, this.tablet(), {
           roast: roastOf(values, none),
           whole: roastOf([], none),
-          format: this.settings().date_format,
+          format: this.dateFormat(),
         });
         return roast && roastValues(roast, none);
       },
