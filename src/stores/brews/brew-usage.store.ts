@@ -174,6 +174,13 @@ export class BrewUsageStore {
     return this.brewsByRef[key]().get(uuid) ?? [];
   }
 
+  /** One brew, as stored. */
+  public storedBrew(uuid: string): unknown {
+    // Read, so that whoever asks in a signal asks again once the brews have changed.
+    this.version();
+    return this.brews.getByUUID(uuid) as unknown;
+  }
+
   private brewsBy(
     key: BrewRefKey,
   ): Signal<ReadonlyMap<unknown, readonly unknown[]>> {

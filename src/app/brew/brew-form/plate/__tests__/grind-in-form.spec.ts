@@ -11,9 +11,12 @@ import { Announcer } from '../../../../../services/a11y/announcer.service';
 import {
   brewAt,
   kitchen,
+  list,
   mill,
+  settings,
   type Kitchen,
 } from '../../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { DRAFT_FIELDS } from '../../../../../stores/brews/brew-draft';
 import { runFramesAtOnce } from '../../../../../test-utils/frames-at-once';
 import { buttonName } from '../../../../../test-utils/tap';
 import { BrewEntryEditor } from '../../brew-entry-editor';
@@ -134,6 +137,18 @@ describe('the grind size in the form of a brew', () => {
     );
     await tap('Coarser');
     expect(form.all('app-earlier-grinds')).toEqual([]);
+  });
+
+  it('says so as well where the last brew has brought it along without its bean', async () => {
+    const lists = list(DRAFT_FIELDS.filter((field) => field !== 'bean_type'));
+    await open({
+      settings: settings(true, { default_last_coffee_parameters: lists }),
+    });
+
+    // Brazil stands first in the list.
+    expect(form.brew.entry().draft.values.bean).toBe('brazil');
+    expect(field().value).toBe('14,5');
+    expect(key('from another bean')).toBeDefined();
   });
 
   it('that somebody has set for another grinder says so, and both keys lead to the last one on this', async () => {

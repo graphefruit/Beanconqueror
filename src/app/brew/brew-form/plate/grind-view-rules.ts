@@ -1,4 +1,3 @@
-import type { Origin } from '../../../../stores/brews/brew-draft';
 import type {
   FieldView,
   FieldWords,
@@ -12,8 +11,8 @@ import type { EarlierGrind, EarlierGrinds, GrindView } from './grind-view';
 /** What the grind size of a brew is compared with follows from. */
 export interface EarlierGrindFacts {
   readonly size: FieldView;
-  /** Where that comes from. */
-  readonly origin?: Origin;
+  /** It was filled in from a brew with another bean, see beanOfGrind(). */
+  readonly isOfOtherBean: boolean;
   /** Those of the last brews with this bean, as they are stored, see lastGrinds(). */
   readonly last: readonly string[];
   readonly words: FieldWords;
@@ -47,18 +46,17 @@ function earlierGrind(stored: string, words: FieldWords): EarlierGrind {
 /** What stands beside the grind size, or below one in words. */
 export function earlierGrinds({
   size,
-  origin,
+  isOfOtherBean,
   last,
   words,
 }: EarlierGrindFacts): EarlierGrinds {
   // One that was set for another grinder says so in their place.
   const isOffered = size.tools.includes('lastGrinds') && !size.hint;
+  const own = isOffered ? last : [];
   return {
-    last: isOffered ? last.map((stored) => earlierGrind(stored, words)) : [],
-    isOfOtherBean:
-      size.text !== '' &&
-      origin?.kind === 'prefilled' &&
-      origin.rule === 'mill-preparation',
+    last: own.map((stored) => earlierGrind(stored, words)),
+    // Those of this bean can be taken, and their sheet says where the one that is set comes from.
+    isOfOtherBean: isOfOtherBean && own.length === 0,
   };
 }
 

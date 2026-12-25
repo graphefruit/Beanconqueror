@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -310,6 +311,24 @@ describe('BrewUsageStore', () => {
 
     expect(store.brewsOf('bean', 'a')).toEqual([]);
     expect(store.brewsOf('bean', 'b').length).toBe(1);
+  });
+
+  it('hands out one stored brew by its uuid, and tells a signal once the brews have changed', async () => {
+    const store = TestBed.inject(BrewUsageStore);
+    const named = (uuid: string, bean: string) => ({
+      bean,
+      config: { uuid, unix_timestamp: 1 },
+    });
+    const beanOfOne = computed(
+      () => (store.storedBrew('one') as { bean?: string } | undefined)?.bean,
+    );
+    await source.load([named('one', 'a'), named('two', 'b')]);
+
+    expect(beanOfOne()).toBe('a');
+    expect(store.storedBrew('gone')).toBeUndefined();
+
+    source.change([named('one', 'c')]);
+    expect(beanOfOne()).toBe('c');
   });
 
   it('hands out the stored brews of a grinder as they are, without building brews', async () => {

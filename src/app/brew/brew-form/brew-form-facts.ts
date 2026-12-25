@@ -9,7 +9,10 @@ import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
 import { openOne, storedOne } from '../../../stores/brews/brew-choice-rules';
 import { grindChoice } from '../../../stores/brews/brew-draft-mill-rules';
 import { workedOut } from '../../../stores/brews/brew-entry-save-rules';
-import type { SourceWords } from '../../../stores/brews/brew-entry-source-rules';
+import {
+  beanOfGrind,
+  type SourceWords,
+} from '../../../stores/brews/brew-entry-source-rules';
 import {
   equipmentNames,
   fieldsWithoutChoice,
@@ -138,6 +141,11 @@ export class BrewFormFacts {
       isEspresso,
     );
   }
+
+  /** The bean of the brew that the grind size was filled in from, where that is another one. */
+  public readonly beanOfGrind = computed(() =>
+    beanOfGrind(this.brew.entry().draft, this.stored.brewOf),
+  );
 
   /** The grinder that a grind size was set for that did not go along with another one. */
   private readonly grindFor = computed(() =>

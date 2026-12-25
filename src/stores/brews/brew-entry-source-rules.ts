@@ -8,6 +8,7 @@ import {
   type Sentence,
 } from '../../interfaces/i18n/sentence';
 import { listText } from '../core/list-text';
+import { isStoredObject, textField } from '../core/stored-entry-fields';
 import { timeText } from '../core/value-text';
 import {
   DateFormats,
@@ -24,6 +25,7 @@ import { GRIND_FIELDS } from './brew-draft-mill-rules';
 import { ALWAYS_KEPT, emptied, isOfParts } from './brew-draft-rules';
 import type { BrewEntry, LeftOut } from './brew-entry';
 import { withoutChange } from './brew-entry-rules';
+import { beanAsGroup, brewRef } from './brew-prefill-index';
 
 /**
  * Which earlier brew the values of another one come from, as pure functions: what the line
@@ -50,6 +52,28 @@ function isOfBrew(
   origin: Origin | undefined,
 ): origin is Origin & { readonly kind: 'prefilled' } & BrewSource {
   return origin?.kind === 'prefilled' && 'brew' in origin;
+}
+
+/** A bean that something was brewed with before, and when that was, in unix seconds. */
+export interface EarlierBean {
+  readonly bean: string;
+  readonly at: number;
+}
+
+/**
+ * The bean that the grind size of a brew was filled in from, where the brew has another one. It
+ * goes by the brew it comes from and not by the rule that found that, as each of them can.
+ */
+export function beanOfGrind(
+  { values, origins }: Pick<BrewDraft, 'values' | 'origins'>,
+  brewOf: (uuid: string) => unknown,
+): EarlierBean | undefined {
+  const origin = origins.grind_size;
+  const brew = isOfBrew(origin) ? brewOf(origin.brew) : undefined;
+  return isStoredObject(brew) &&
+    beanAsGroup(brew) !== beanAsGroup({ bean: values.bean })
+    ? { bean: textField(brew, 'bean'), at: brewRef(brew).at }
+    : undefined;
 }
 
 export interface SourceWords {

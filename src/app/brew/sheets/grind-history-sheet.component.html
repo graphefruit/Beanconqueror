@@ -5,6 +5,12 @@
 <ion-content>
   <app-sheet-edge />
   <app-pieces class="of" [pieces]="history().of" />
+  @if (rows().length === 0) {
+    <p>{{ 'BREW_GRIND_HISTORY.NONE' | translate }}</p>
+  }
+  @if (history().from; as from) {
+    <p><app-sentence [text]="from" /></p>
+  }
   @if (rows().length > 0) {
     <ul>
       @for (row of rows(); track row.brew) {
@@ -48,11 +54,6 @@
       <button type="button" class="older" (click)="seeOlder()">
         {{ 'BREW_GRIND_HISTORY.OLDER' | translate: { count: older() } }}
       </button>
-    }
-  } @else {
-    <p>{{ 'BREW_GRIND_HISTORY.NONE' | translate }}</p>
-    @if (history().from; as from) {
-      <p><app-sentence [text]="from" /></p>
     }
   }
 </ion-content>

@@ -30,7 +30,7 @@ const MICRON: IGrindScale = { kind: 'micron', step: 10, min: 200, max: 900 };
 function facts(
   grind_size: string,
   grindScale: IGrindScale,
-  { given, words, ...changes }: Changes = {},
+  { given, words, origin = TAKEN, ...changes }: Changes = {},
 ): GrindFacts {
   const written: FieldWords = {
     t: fileTranslator(de),
@@ -40,7 +40,7 @@ function facts(
     grindAsNumber: false,
     ...words,
   };
-  const from = { grind_size: changes.origin ?? TAKEN };
+  const from = { grind_size: origin };
   return {
     size: fieldView(
       'grind_size',
@@ -48,6 +48,7 @@ function facts(
       written,
     ),
     steps: {},
+    isOfOtherBean: false,
     last: [],
     words: written,
     ...changes,
@@ -57,6 +58,7 @@ function facts(
 interface Changes extends Partial<Omit<GrindFacts, 'words'>> {
   readonly given?: Given;
   readonly words?: Partial<FieldWords>;
+  readonly origin?: Origin;
 }
 
 describe('the grind size on the plate', () => {
@@ -199,26 +201,13 @@ describe('the earlier grind sizes of a bean', () => {
     });
   });
 
-  it('are none where the one that is set comes from another bean, which is said', () => {
-    const source = { brew: 'at 3', at: 3 };
-    const isOfOther = (origin: Origin, grind = '14.5') =>
-      earlierGrinds(facts(grind, NUMBER, { origin })).isOfOtherBean;
+  it('say where there is none that the one that is set comes from another bean', () => {
+    const isSaid = (changes: Changes) =>
+      earlierGrinds(facts('14.5', NUMBER, changes)).isOfOtherBean;
 
-    expect(
-      isOfOther({ kind: 'prefilled', rule: 'mill-preparation', ...source }),
-    ).toBeTrue();
-    expect(
-      isOfOther({
-        kind: 'prefilled',
-        rule: 'group-mill-preparation',
-        ...source,
-      }),
-    ).toBeFalse();
-    expect(isOfOther(TAKEN)).toBeFalse();
-    expect(isOfOther(OWN)).toBeFalse();
-    expect(
-      isOfOther({ kind: 'prefilled', rule: 'mill-preparation', ...source }, ''),
-    ).toBeFalse();
+    expect(isSaid({ isOfOtherBean: true })).toBeTrue();
+    expect(isSaid({ isOfOtherBean: true, last: ['12'] })).toBeFalse();
+    expect(isSaid({})).toBeFalse();
   });
 
   it('give way to what there is to say of a size that is for another grinder', () => {

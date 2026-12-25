@@ -6,9 +6,12 @@ import { Announcer } from '../../../../services/a11y/announcer.service';
 import {
   brewAt,
   kitchen,
+  list,
   mill,
+  settings,
   type Kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { DRAFT_FIELDS } from '../../../../stores/brews/brew-draft';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
 import { BrewEntryEditor } from '../../brew-form/brew-entry-editor';
@@ -45,6 +48,12 @@ const TWO_BURRS = ['Stock', 'SSP Red'].map((name, at) => ({
   config: { uuid: at === 0 ? 'niche' : 'ssp', unix_timestamp: at + 1 },
 }));
 const NICHE_ZERO = mill('niche', { grind_scale: NICHE, burrs: TWO_BURRS });
+/** A new brew takes over everything but the bean. */
+const WITHOUT_BEAN = settings(true, {
+  default_last_coffee_parameters: list(
+    DRAFT_FIELDS.filter((field) => field !== 'bean_type'),
+  ),
+});
 
 describe('the grind sizes of a bean over the form of a brew', () => {
   let form: OpenedForm<BrewNewPage | BrewStoredPage>;
@@ -147,7 +156,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     expect(document.activeElement).toBe(word());
   });
 
-  it('say where the one that is set comes from while this bean has none', async () => {
+  it('say from which other bean the one comes that is set', async () => {
     await open({ brews: [groundAt(10, '14', { bean: 'brazil' })] });
     form.get(BrewEntryEditor).chooseBean('kenya');
     await form.drawn();
@@ -155,6 +164,18 @@ describe('the grind sizes of a bean over the form of a brew', () => {
 
     expect(shown().rows).toEqual([]);
     expect(sentenceText(shown().from)).toMatch(/^14 comes from brazil, /);
+  });
+
+  it('say so as well where the last brew has brought it along without its bean', async () => {
+    // Brazil stands first in the list, and has been ground before.
+    await open({ settings: WITHOUT_BEAN });
+    await choose();
+
+    expect(shown().of[0]).toBe('brazil');
+    expect(shown().rows.map(({ stored, isSet }) => [stored, isSet])).toEqual([
+      ['18', false],
+    ]);
+    expect(sentenceText(shown().from)).toMatch(/^14.5 comes from kenya, /);
   });
 
   it('mark none as set where that is for another grinder', async () => {

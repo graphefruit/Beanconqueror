@@ -56,7 +56,7 @@ export interface GrindHistoryView {
   readonly of: readonly string[];
   /** The newest first. */
   readonly rows: readonly GroundRow[];
-  /** Where the grind size that is set comes from, as long as this bean has none of its own. */
+  /** Where the grind size that is set comes from, if from another bean. */
   readonly from?: Sentence;
 }
 
@@ -204,6 +204,6 @@ export function grindHistoryView(
   return {
     of: names.filter(Boolean),
     rows: brews.map((brew) => groundRow(brew, set, words)),
-    ...(takenFrom && { from: originOf(set, takenFrom, words) }),
+    ...(takenFrom && set && { from: originOf(set, takenFrom, words) }),
   };
 }

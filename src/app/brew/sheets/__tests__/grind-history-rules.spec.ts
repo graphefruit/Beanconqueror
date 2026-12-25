@@ -156,7 +156,7 @@ describe('the grind sizes of a bean, one brew below the other', () => {
     ]);
   });
 
-  it('say where the one that is set comes from while the bean has none of its own', () => {
+  it('say where the one that is set comes from if from another bean', () => {
     const takenFrom = { bean: 'Kiambu AA', at: at('2026-12-24T15:20') };
     expect(view({ set: '24', takenFrom }, words(CLICKS)).from).toEqual([
       '24 Klicks',
@@ -169,5 +169,7 @@ describe('the grind sizes of a bean, one brew below the other', () => {
       '.',
     ]);
     expect('from' in view({ set: '24' })).toBeFalse();
+    // Of one that is for another grinder there is another thing to say.
+    expect('from' in view({ set: '', takenFrom })).toBeFalse();
   });
 });

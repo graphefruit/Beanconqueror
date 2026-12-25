@@ -4,12 +4,19 @@ import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import { fileTranslator } from '../../../test-utils/translator';
 import { chooseBean, choosePreparation } from '../brew-choice-rules';
-import { BrewDraft, DraftValues, Origin, Origins } from '../brew-draft';
+import {
+  BrewDraft,
+  DRAFT_FIELDS,
+  DraftValues,
+  Origin,
+  Origins,
+} from '../brew-draft';
 import { enterValue } from '../brew-draft-change-rules';
 import type { BrewEntry, LeftOut } from '../brew-entry';
 import { BrewWay } from '../brew-entry-open-rules';
 import { isBegun } from '../brew-entry-rules';
 import {
+  beanOfGrind,
   filledFrom,
   sourceLine,
   SourceLine,
@@ -129,6 +136,63 @@ describe('the brew that the values of another one come from', () => {
     };
 
     expect(filledFrom({ origins })).toBeUndefined();
+  });
+});
+
+describe('the bean that a grind size comes from', () => {
+  const brewOf = (uuid: string) =>
+    BREWS.find((brew) => (brew.config as { uuid: string }).uuid === uuid);
+  const otherOf = (draft: BrewDraft) => beanOfGrind(draft, brewOf);
+  /** Prefilled like the last brew of all, but for its bean: Brazil stands first in the list. */
+  const WITHOUT_BEAN = kitchen({
+    settings: settings(true, {
+      default_last_coffee_parameters: list(
+        DRAFT_FIELDS.filter((field) => field !== 'bean_type'),
+      ),
+    }),
+  });
+
+  it('is that of the brew it was filled in from, where this one has another', () => {
+    const { draft } = openedBy(NEW, WITHOUT_BEAN);
+
+    expect([draft.values.bean, draft.values.grind_size]).toEqual([
+      'brazil',
+      '26',
+    ]);
+    expect(draft.origins.grind_size).toEqual(
+      jasmine.objectContaining({ rule: 'last-brew' }),
+    );
+    expect(otherOf(draft)).toEqual({ bean: 'kenya', at: 40 });
+  });
+
+  it('is told whatever rule has found the brew, also of one that nothing follows any more', () => {
+    const { draft } = openedBy();
+    expect(otherOf(draft)).toBeUndefined();
+    expect(otherOf(openedBy({ by: 'bean', bean: 'brazil' }).draft)).toBe(
+      undefined,
+    );
+    const decaf = openedBy(
+      { by: 'bean', bean: 'decaf' },
+      kitchen({ beans: [bean('decaf'), bean('kenya')] }),
+    );
+    expect(otherOf(decaf.draft)?.bean).toBe('kenya');
+
+    const begun = { ...draft, brewed: true };
+    const corrected = chooseBean(
+      begun,
+      { bean: 'brazil' },
+      sourcesOf(kitchen()),
+    );
+    expect(otherOf(corrected)?.bean).toBe('kenya');
+  });
+
+  it('is nothing to tell of one that somebody has set, or whose brew is gone', () => {
+    const { draft } = openedBy(NEW, WITHOUT_BEAN);
+    const typed = enterValue(draft, 'grind_size', { grind_size: '20' }, 'own');
+
+    expect(otherOf(typed)).toBeUndefined();
+    expect(otherOf(draftWith({ bean: 'kenya' }))).toBeUndefined();
+    expect(beanOfGrind(draft, () => undefined)).toBeUndefined();
   });
 });
 

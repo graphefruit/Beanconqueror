@@ -187,7 +187,7 @@ describe('GrindHistorySheetComponent', () => {
     expect(answers).toEqual([SENTENCE.stored, undefined, undefined]);
   });
 
-  it('says that there is none yet, and where the one comes from that is set', async () => {
+  it('says that there is none yet, and from which other bean the one comes that is set', async () => {
     const from = [
       '14,5 kommt von Kiambu AA, gestern, ',
       { number: '15:20', unit: '' },
@@ -204,6 +204,14 @@ describe('GrindHistorySheetComponent', () => {
     page.host.history.set({ of: OF, rows: [] });
     await page.drawn();
     expect(page.all('p').length).toBe(1);
+
+    // Also above those of its own, none of which is set then.
+    page.host.history.set({ of: OF, rows: [CLICKS], from });
+    await page.drawn();
+    expect(page.all('p').map((text) => accessibleName(text))).toEqual([
+      '14,5 kommt von Kiambu AA, gestern, 15:20 .',
+    ]);
+    expect(page.place('p').bottom).toBeLessThanOrEqual(page.place('ul').top);
   });
 
   it('draws the newest first, and older ones as they are asked for', async () => {
