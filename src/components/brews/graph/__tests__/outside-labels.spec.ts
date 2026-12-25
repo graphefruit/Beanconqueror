@@ -121,6 +121,8 @@ describe('OutsideLabels', () => {
     readonly height?: number;
     /** The text size of the user, 1 at first. */
     readonly text?: number;
+    /** Where the settings begin and end the weight. */
+    readonly weight?: Settings['graph_weight']['ESPRESSO'];
     readonly ids?: readonly FixedSeriesId[];
     readonly marks?: readonly ChartAnnotation[];
   }
@@ -130,11 +132,14 @@ describe('OutsideLabels', () => {
     width = 390,
     height = 492,
     text = 1,
+    weight = { lower: 0, upper: 50 },
     ids = ['weight', 'pressure'],
     marks = [],
     ...options
   }: Look = {}): Promise<void> {
     document.documentElement.style.fontSize = `${16 * text}px`;
+    const axisSettings = new Settings();
+    axisSettings.graph_weight.ESPRESSO = weight;
     renderer = new UplotRenderer([], {
       labelsOutside: true,
       language: () => 'de',
@@ -150,7 +155,7 @@ describe('OutsideLabels', () => {
       height,
       dark: false,
       mode: 'live',
-      axisSettings: new Settings(),
+      axisSettings,
       style: PREPARATION_STYLE_TYPE.ESPRESSO,
     });
     renderer.setSeries(
@@ -323,6 +328,19 @@ describe('OutsideLabels', () => {
       await draw();
       expect(written()).toContain('36 g');
       expect(written()).not.toContain('g');
+    });
+
+    it('is left out like its line where the settings begin the weight above it', async () => {
+      await open({ weight: { lower: 37, upper: 70 } });
+      const without = [written(), area()];
+      expect(written()).toContain('37');
+      renderer.setAnnotations([stopAt(36)]);
+      await draw();
+      expect([written(), area()]).toEqual(without);
+
+      renderer.setAnnotations([stopAt(37)]);
+      await draw();
+      expect(written()).toEqual(jasmine.arrayContaining(['37', 'Stopp']));
     });
   });
 

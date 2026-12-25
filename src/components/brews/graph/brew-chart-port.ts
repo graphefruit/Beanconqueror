@@ -110,7 +110,8 @@ export interface BrewChartPort {
   setCutMarkers(range: readonly [number, number] | null): void;
   /**
    * The marks of the brew; a host sets them only when they change. An axis
-   * with an hline reaches at least its value, so the line is always seen.
+   * with an hline reaches up to its value, so the line is seen unless the
+   * settings begin the axis above it.
    */
   setAnnotations(list: readonly ChartAnnotation[]): void;
   /** CSS pixels, e.g. from a ResizeObserver; several calls in a frame draw once. */

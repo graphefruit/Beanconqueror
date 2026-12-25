@@ -240,6 +240,7 @@ describe('brew marks plugin', () => {
       { id: 'bloom', kind: 'range', t: 15, t2: 25, label: 'Past its end' },
       { id: 'target', kind: 'hline', y: 36, axisId: 'weight', label: 'Stop' },
       { id: 'target', kind: 'hline', y: 60, axisId: 'weight', label: 'Above' },
+      { id: 'target', kind: 'hline', y: -5, axisId: 'weight', label: 'Below' },
     ];
     const labelled = placeMarks(marks, PLOT, toX, toY, width);
     expect(labelled.length).toBe(4);
