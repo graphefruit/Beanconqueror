@@ -28,8 +28,8 @@ const notThere = (type: string) =>
 /** What the app sends each kind of machine to find it and to let it go, and what it says meanwhile. */
 export interface MachineKind {
   readonly there: () => MachineStub;
-  /** One that does not answer. */
-  readonly away: () => MachineStub;
+  /** One that does not answer until it comes back. */
+  readonly away: () => MachineStub & { comeBack(): void };
   /** What goes over the wire until it is found, and what as it is let go. */
   readonly finding: readonly string[];
   readonly lettingGo: readonly string[];
@@ -41,13 +41,21 @@ export interface MachineKind {
   readonly covers: readonly string[];
 }
 
+/** One that nobody reaches over HTTP until it comes back. */
+const outOfReach = <T extends MachineStub & { unreachable: boolean }>(
+  machine: T,
+) =>
+  Object.assign(machine, {
+    unreachable: true,
+    comeBack: () => (machine.unreachable = false),
+  });
+
 const sanremo = (
   stub: typeof SanremoStub,
   mode: SanremoYOUMode,
 ): MachineKind => ({
   there: () => new stub({ mode, place: 12 }),
-  away: () =>
-    Object.assign(new stub({ mode, place: 12 }), { unreachable: true }),
+  away: () => outOfReach(new stub({ mode, place: 12 })),
   finding: [RUNTIME],
   lettingGo: [],
   inVain: [RUNTIME],
@@ -61,7 +69,7 @@ const imported = (
   path: string,
 ): MachineKind => ({
   there: () => importedMachineStub(type),
-  away: () => Object.assign(importedMachineStub(type), { unreachable: true }),
+  away: () => outOfReach(importedMachineStub(type)),
   finding: [path],
   lettingGo: [],
   inVain: [path],
@@ -77,7 +85,9 @@ export const MACHINE_KINDS: Readonly<Record<string, MachineKind>> = {
     away: () => {
       const machine = new XeniaStub();
       machine.silent.add(OVERVIEW);
-      return machine;
+      return Object.assign(machine, {
+        comeBack: () => machine.silent.delete(OVERVIEW),
+      });
     },
     finding: [`GET ${OVERVIEW}`, `GET ${SCRIPTS}`],
     lettingGo: [],

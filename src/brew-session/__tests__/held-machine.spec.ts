@@ -173,19 +173,29 @@ describe('A held machine', () => {
       expect(reach).toEqual([false, true]);
     });
 
-    it('is looked for on by its driver after a search in vain, unless that is given up', async () => {
+    it('is looked for no more after a search in vain', async () => {
+      const search = look(MOVE2, driver);
+      const found = search.find();
+      fails();
+      expect(await found).toBeFalse();
+
+      search.giveUp();
+      expect(log).toEqual(['it is disconnected, not held']);
+    });
+
+    it('is looked for on by its driver where the brew has that already, after "Connect again"', async () => {
       const search = held.lookAgain({ type: MOVE2, driver, method });
       const found = search.find();
       fails();
       expect(await found).toBeFalse();
+      search.giveUp();
+      search.settle(false);
+      expect(log).toEqual([]);
       expect(held.connected()).toBeFalse();
 
       connects();
       expect(held.connected()).toBeTrue();
       expect(reach).toEqual([true]);
-
-      search.giveUp();
-      expect(log).toEqual(['it is disconnected, held']);
     });
 
     it('is neither lost nor back for a brew that has let it go', async () => {
@@ -260,6 +270,7 @@ describe('A held machine', () => {
     expect(held.driver()).toBe(driver);
     expect(held.connected()).toBeFalse();
     expect(search.isGivenBack).toBeFalse();
+    search.take();
     expect(log).toEqual(['goes, held', 'it is disconnected, held']);
   });
 

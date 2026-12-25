@@ -465,6 +465,13 @@ export interface MachineOfMethod extends MachineAtHand {
    * left out, though it can be chosen.
    */
   readonly names: Signal<MachineNames | undefined>;
+  /** Also again; only once that is over does `connection` say how it went. */
+  readonly isLookedFor: Signal<boolean>;
+  /**
+   * "Connect again": a new search, at the address that is stored now. The machine of before
+   * goes, so offer it only where no brew runs. Does nothing while it is looked for.
+   */
+  connectAgain(): void;
 }
 
 export interface BrewSessionOptions {

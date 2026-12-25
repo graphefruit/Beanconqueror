@@ -14,7 +14,7 @@ import { BARISTA_SERIES } from '../brew-modes';
 import { MachineConnections } from '../machine-connections.service';
 import { MachineLink } from '../machine-link';
 import { METHOD } from './brew-surroundings';
-import { MACHINE_KINDS, RUNTIME } from './machine-kinds';
+import { DISCONNECTS, MACHINE_KINDS, RUNTIME } from './machine-kinds';
 import {
   aMeticulous,
   CLOSES_SOCKET,
@@ -140,8 +140,82 @@ describe('The machine of the method of a screen', () => {
         expect(screen.sent()).toEqual([]);
         expect(screen.told).toEqual([]);
       });
+
+      describe('and was away', () => {
+        let machine: ReturnType<typeof kind.away>;
+
+        beforeEach(async () => {
+          machine = kind.away();
+          logged = kind.logged;
+          await screen.open(machine);
+          await advance(SEARCHED_MS);
+          screen.sent();
+        });
+
+        it('is looked for again on request, and the brew has its driver from then on', async () => {
+          machine.comeBack();
+          screen.machine.connectAgain();
+          expect(screen.stands()).toBe(
+            `${type} away and looked for again with driver`,
+          );
+
+          await advance(2000);
+          // The one of before is let go once more.
+          const letGo = screen.sent().slice(0, -kind.finding.length);
+          expect(letGo).toEqual(name === 'Move 2' ? [DISCONNECTS] : []);
+          expect(screen.stands()).toBe(`${type} there with driver`);
+          expect(screen.told).toEqual([
+            `goes, ${type} away without driver`,
+            `ready, ${type} there with driver`,
+          ]);
+        });
+
+        it('is away again where that was in vain, though the brew keeps its driver', async () => {
+          logged = [...kind.logged, ...kind.logged];
+          screen.machine.connectAgain();
+          await advance(SEARCHED_MS);
+
+          expect(screen.stands()).toBe(`${type} away with driver`);
+          expect(screen.told).toEqual([`goes, ${type} away without driver`]);
+        });
+      });
     });
   }
+
+  it('is there as soon as the driver of a Move 2 has found it after all, which goes on trying after "Connect again"', async () => {
+    const machine = new Move2Stub();
+    machine.goAway();
+    await screen.open(machine);
+    await advance(SEARCHED_MS);
+    screen.machine.connectAgain();
+    await advance(SEARCHED_MS);
+    expect(screen.stands()).toBe('MOVE2 away with driver');
+
+    machine.comeBack();
+    await advance(10_000);
+    expect(screen.stands()).toBe('MOVE2 there with driver');
+  });
+
+  it('is not looked for again as long as it is looked for', async () => {
+    await screen.open(new XeniaStub());
+    screen.machine.connectAgain();
+    expect(screen.stands()).toBe('XENIA looked for without driver');
+
+    await advance(1000);
+    expect(screen.sent()).toEqual(MACHINE_KINDS.Xenia.finding);
+  });
+
+  it('is not looked for again once the screen has ended', async () => {
+    await screen.open(new XeniaStub());
+    await advance(1000);
+    screen.end();
+    screen.sent();
+
+    screen.machine.connectAgain();
+    await advance(1000);
+    expect(screen.sent()).toEqual([]);
+    expect(screen.machine.connection().driver).toBeUndefined();
+  });
 
   it('is looked for in the same turn in which the method of another machine is chosen', async () => {
     await screen.open(aMeticulous(), new Move2Stub());
@@ -253,7 +327,7 @@ describe('The machine of the method of a screen', () => {
     expect(screen.told).toEqual([]);
   });
 
-  it('is away where nobody has entered its address yet, and looked for once that is stored and its method chosen again', async () => {
+  it('is away where nobody has entered its address yet, and looked for again at the one that is stored by then', async () => {
     const machine = new SanremoStub();
     const { url } = machine.connection;
     await screen.open(
@@ -264,10 +338,11 @@ describe('The machine of the method of a screen', () => {
     await advance();
     expect(screen.stands()).toBe('SANREMO_YOU away without driver');
 
+    screen.machine.connectAgain();
+    expect(screen.stands()).toBe('SANREMO_YOU away without driver');
+
     await screen.store({ url });
-    screen.chooseOther();
-    await advance();
-    screen.chooseOther();
+    screen.machine.connectAgain();
     await advance(1000);
     expect(screen.stands()).toBe('SANREMO_YOU there with driver');
   });

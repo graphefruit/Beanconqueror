@@ -59,9 +59,12 @@ export class MachineSearch {
     return this.isOver ? Promise.resolve(false) : this.access.find();
   }
 
-  /** It was looked for in vain, and nobody goes on with that. */
+  /**
+   * It was looked for in vain, and nobody goes on with that. The driver that the brew has
+   * already may do so, as after a loss: it tells once the machine is back.
+   */
   public giveUp(): void {
-    if (!this.isOver) {
+    if (!this.isOver && !this.taken()) {
       this.access.stopTrying?.();
     }
   }
@@ -74,10 +77,12 @@ export class MachineSearch {
     await this.access.read?.();
   }
 
-  /** It has answered, so the brew asks it from now on. */
+  /** It has answered, so the brew asks it from now on, if it does not do that already. */
   public take(): void {
-    this.holder.moment({ kind: 'comes', type: this.wanted.type });
-    this.taken.set(this.access.driver);
+    if (!this.taken()) {
+      this.holder.moment({ kind: 'comes', type: this.wanted.type });
+      this.taken.set(this.access.driver);
+    }
   }
 
   /** The brew asks it from now on, though it has not answered yet. */

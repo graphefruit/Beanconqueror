@@ -89,7 +89,12 @@ export class ScreenWithMachine {
     const { type, connected, driver } = connection;
     const how =
       connected === undefined ? 'looked for' : connected ? 'there' : 'away';
-    return `${type} ${how} ${driver ? 'with' : 'without'} driver`;
+    // Only the first search leaves open whether it is connected.
+    const again =
+      this.machine.isLookedFor() !== (connected === undefined)
+        ? ' and looked for again'
+        : '';
+    return `${type} ${how}${again} ${driver ? 'with' : 'without'} driver`;
   }
 
   /** Chooses the other method, or the first one again; nothing follows from it in this turn. */

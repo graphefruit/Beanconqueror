@@ -70,6 +70,14 @@ export class MethodMachine implements MachineOfMethod {
   public readonly names = computed(() =>
     this.isFollowed() ? this.held.names() : undefined,
   );
+  public readonly isLookedFor = computed(() => {
+    const connection = this.connection();
+    return (
+      connection !== undefined &&
+      (connection.connected === undefined || this.held.isLookedFor())
+    );
+  });
+  private isOver = false;
 
   constructor(private readonly options: MethodMachineOptions) {
     this.held = new HeldMachine(options.shared);
@@ -87,7 +95,7 @@ export class MethodMachine implements MachineOfMethod {
       }
       this.followed.set(method);
       if (!isSame) {
-        void this.look(method);
+        void this.look(method, 'look');
       } else if (method) {
         // Its driver reads the lag there, which can be another one by now.
         this.held.driver()?.usePreparation(this.options.toLegacy(method));
@@ -95,12 +103,24 @@ export class MethodMachine implements MachineOfMethod {
     });
   }
 
+  public connectAgain(): void {
+    untracked(() => {
+      if (!this.isOver && !this.isLookedFor()) {
+        void this.look(this.options.method(), 'lookAgain');
+      }
+    });
+  }
+
   /** The screen ends: nothing is asked or held any more. */
   public dispose(): void {
+    this.isOver = true;
     this.held.dispose();
   }
 
-  private async look(stored: StoredMethod | undefined): Promise<void> {
+  private async look(
+    stored: StoredMethod | undefined,
+    how: 'look' | 'lookAgain',
+  ): Promise<void> {
     const method = stored && this.options.toLegacy(stored);
     const driver = method && this.options.driverOf(method);
     if (!driver) {
@@ -108,7 +128,7 @@ export class MethodMachine implements MachineOfMethod {
       return;
     }
     const { type } = method.connectedPreparationDevice;
-    const search = this.held.look({ type, driver, method });
+    const search = this.held[how]({ type, driver, method });
     try {
       await this.run(search);
     } catch (error) {
@@ -137,7 +157,7 @@ export class MethodMachine implements MachineOfMethod {
     } else {
       search.giveUp();
     }
-    search.settle();
+    search.settle(isThere);
     if (isThere) {
       this.held.tellReady();
     }
