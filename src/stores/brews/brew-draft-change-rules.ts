@@ -532,19 +532,19 @@ export function enterValue(
   content: FieldContent,
   kind: 'own' | 'measured',
 ): BrewDraft {
+  // No milliseconds, no second bean and no burrs stay of what stood there before.
+  const cleared = {
+    ...omit(draft.values, valueKeys(field)),
+    ...emptied(field),
+  } as DraftValues;
   if (content === 'emptied') {
     return withEntered(draft, field, {
-      values: { ...omit(draft.values, valueKeys(field)), ...emptied(field) },
+      values: cleared,
       origins: { [field]: { kind: 'own', emptied: true } },
     });
   }
   const isUnit = !valueKeys(field).some((key) => key in content);
-  const values = {
-    ...draft.values,
-    // A time does not keep the milliseconds of the one before.
-    ...(!isUnit && emptied(field)),
-    ...content,
-  };
+  const values = { ...(isUnit ? draft.values : cleared), ...content };
   if (isUnit && isEmpty(field, values)) {
     return withEntered(draft, field, { values, origins: draft.origins });
   }

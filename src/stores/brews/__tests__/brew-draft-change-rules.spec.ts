@@ -1273,6 +1273,34 @@ describe('enterValue', () => {
     expect(typed.origins.grind_weight).toEqual(OWN);
   });
 
+  it('takes the place of all that stood there: a second bean, burrs, milliseconds', () => {
+    const draft = espresso(TAKEN, {
+      bean: 'brazil',
+      bean_parts: [
+        { bean: 'brazil', grind_weight: 9 },
+        { bean: 'kenya', grind_weight: 9 },
+      ],
+      mill: 'df64',
+      mill_burr: 'ssp',
+      brew_time: 28,
+      brew_time_milliseconds: 500,
+    });
+    const entered = (
+      field: DraftField,
+      content: Partial<DraftValues>,
+    ): Partial<DraftValues> => {
+      const { values } = enterValue(draft, field, content, 'own');
+      return pick(values, DRAFT_KEYS[field]);
+    };
+
+    expect(entered('bean_type', { bean: 'kenya' })).toEqual({ bean: 'kenya' });
+    expect(entered('mill', { mill: 'niche' })).toEqual({ mill: 'niche' });
+    expect(entered('brew_time', { brew_time: 30 })).toEqual({
+      brew_time: 30,
+      brew_time_milliseconds: 0,
+    });
+  });
+
   it('leaves the unit of an amount that was cleared', () => {
     const ml = 'ML' as DraftValues['brew_quantity_type'];
     const draft = espresso(TAKEN, { brew_quantity_type: ml });
