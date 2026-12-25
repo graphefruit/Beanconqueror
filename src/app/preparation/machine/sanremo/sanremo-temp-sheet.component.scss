@@ -17,3 +17,8 @@
     font-weight: 600;
   }
 }
+
+// In a sheet of a brew the rows bring the edge of the sheet along themselves.
+:host-context(ion-modal.bq-sheet--flat) .sr-body > ion-list.bq-rows {
+  margin-inline: calc(-1 * var(--row-reach));
+}
