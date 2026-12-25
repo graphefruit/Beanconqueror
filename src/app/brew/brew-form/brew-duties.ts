@@ -2,7 +2,11 @@ import { inject, Injectable } from '@angular/core';
 
 import { IonModalToken } from '@ionic/angular';
 
+import { BrewEntryState } from './brew-entry-state';
+import { BREW_FORM_MODE } from './brew-form-mode';
+import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
+import { KeptDraft } from './kept-draft';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
@@ -11,19 +15,37 @@ import { BrewPlace } from './brew-place';
 @Injectable()
 export class BrewDuties {
   private readonly modal = inject(IonModalToken, { optional: true });
+  private readonly mode = inject(BREW_FORM_MODE);
+  private readonly brew = inject(BrewEntryState);
+  private readonly draft = inject(KeptDraft);
   private readonly place = inject(BrewPlace);
+  private readonly leaving = new BrewLeaving();
 
   /** The page is open and its brew is there. */
   public begin(): void {
+    if (this.mode.keepsDraft) {
+      this.leaving.begin();
+    }
     this.place.find();
   }
 
   /** ✕, back and Escape. */
   public leave(): void {
-    void this.close();
+    void this.leaving.leave();
   }
 
+  /**
+   * For a sheet that leads to a page with a route, which would open below the form: `open` shows
+   * it once the form has closed, whose brew waits for the next "+". False where the form stays.
+   * Not to be offered while a brew is under way.
+   */
+  public leaveFor(open: () => unknown): Promise<boolean> {
+    return this.leaving.leaveFor(open);
+  }
+
+  /** The brew is stored: its form closes, and no draft of it waits any more. */
   public async close(): Promise<void> {
+    this.draft.drop(this.brew.entry().uuid);
     await this.modal?.dismiss({ dismissed: true });
   }
 }

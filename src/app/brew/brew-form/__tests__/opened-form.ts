@@ -1,7 +1,11 @@
 import type { Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
-import { IonModalToken } from '@ionic/angular';
+import {
+  AlertController,
+  IonModalToken,
+  ModalController,
+} from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -10,6 +14,7 @@ import type { Measured } from '../../../../brew-session/brew-session';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { UIToast } from '../../../../services/uiToast';
 import {
   kitchen,
   type Kitchen,
@@ -18,7 +23,11 @@ import { provideStandIn } from '../../../../test-utils/provide-stand-in';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
 import { BrewEntryState } from '../brew-entry-state';
 import { BrewFormSources } from '../brew-form-sources';
+import { AskedQuestions } from './asked-questions';
+import { FormModal } from './form-modal';
 import { formSources } from './held-brew';
+import { PhotoFiles } from './photo-files';
+import { ShownMessages } from './shown-messages';
 
 /**
  * A page with the form of a brew on a stand-in for its session, as it is rendered. It comes in
@@ -27,8 +36,10 @@ import { formSources } from './held-brew';
 export class OpenedForm<P> {
   public readonly session = new StandInSession();
   public readonly tracked: string[] = [];
-  /** How often the page has closed its modal. */
-  public closed = 0;
+  public readonly modal = new FormModal();
+  public readonly questions = new AskedQuestions();
+  public readonly messages = new ShownMessages();
+  public readonly files = new PhotoFiles();
   public readonly brew: BrewEntryState;
   private readonly page: ComponentFixture<P>;
 
@@ -62,15 +73,11 @@ export class OpenedForm<P> {
           provide: ThemeService,
           useValue: { darkenStatusBar: () => undefined },
         },
-        {
-          provide: IonModalToken,
-          useValue: {
-            dismiss: () => {
-              this.closed++;
-              return Promise.resolve(true);
-            },
-          },
-        },
+        { provide: IonModalToken, useValue: this.modal.element },
+        { provide: AlertController, useValue: {} },
+        { provide: ModalController, useValue: this.questions },
+        { provide: UIToast, useValue: this.messages },
+        ...this.files.providers(),
       ],
     });
     TestBed.overrideProvider(BrewFormSources, {
@@ -89,6 +96,11 @@ export class OpenedForm<P> {
 
   public get element(): HTMLElement {
     return this.page.nativeElement as HTMLElement;
+  }
+
+  /** How often the page has closed its modal. */
+  public get closed(): number {
+    return this.modal.closed;
   }
 
   /** Waits until the form is there with all its cards. */
