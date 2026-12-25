@@ -42,6 +42,11 @@ export interface SheetOptions {
    * directly on it, what is chosen or switched on in red. With a search it is `tall` by itself.
    */
   readonly flat?: boolean;
+  /**
+   * Aborted once there is nothing to choose any more, as a scale has begun the brew: the sheet
+   * closes then as if somebody had closed it.
+   */
+  readonly end?: AbortSignal;
 }
 
 export interface SheetResult<T> {
@@ -81,7 +86,13 @@ export async function openSheet<T>(
   } else if (options.focus) {
     focusTarget(modal.querySelector<HTMLElement>('[data-sr-focus]'));
   }
+  const close = () => void modal.dismiss(undefined, 'cancel');
+  if (options.end?.aborted) {
+    close();
+  }
+  options.end?.addEventListener('abort', close);
   const { data, role } = await modal.onWillDismiss<T>();
+  options.end?.removeEventListener('abort', close);
   return { data, role };
 }
 
