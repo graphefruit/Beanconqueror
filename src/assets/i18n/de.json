@@ -1660,13 +1660,26 @@
     },
     "BREW_MACHINE": {
         "AWAY_CHECK": "Ist sie eingeschaltet und im selben WLAN wie dieses Gerät?",
-        "BY_HAND": "Start und Stopp von Hand"
+        "BY_HAND": "Start und Stopp von Hand",
+        "AT_MACHINE": "Start und Stopp an der Maschine",
+        "START_AND_STOP": "Start und Stopp",
+        "BY_MACHINE": "an der Maschine",
+        "STOPS_AT": "Die App stoppt bei {{grams}}",
+        "STOPPED_AT": "Stopp bei {{grams}}",
+        "NO_STOP": "ohne Stopp bei Gewicht",
+        "YOU_STOP": "Du stoppst von Hand",
+        "PROGRAM_RUNS": "Das Programm läuft durch",
+        "PROFILE_RUNS": "Das Profil läuft durch",
+        "RUNS": "{{program}} · läuft",
+        "NONE": "keiner",
+        "NEEDS_SCALE": "ohne Waage kein Stopp"
     },
     "BREW_PROFILE": {
         "PLACEHOLDER": "Druck, Fluss, Gießmethode",
         "OPEN": "Seite öffnen"
     },
     "BREW_SOURCE": {
+        "OWN": "von dir",
         "FILLED_LIKE": "Ausgefüllt wie {{when}}",
         "FILLED_LIKE_SHORT": "wie {{when}}",
         "DRAFT": "Entwurf von {{when}}",

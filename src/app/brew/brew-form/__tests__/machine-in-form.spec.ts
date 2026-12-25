@@ -18,6 +18,8 @@ import { MACHINE_OF_BREW } from '../form-machine';
 import { OpenedForm } from './opened-form';
 
 const { METICULOUS, SANREMO_YOU, XENIA } = PreparationDeviceType;
+/** A brew at a Sanremo YOU that has chosen nothing. */
+const RECORDED = 'Record only, Start and stop at the machine';
 
 /** What the form shows of a machine while that is looked for, there, off or away. */
 describe('the row of the machine in the form of a brew', () => {
@@ -65,11 +67,11 @@ describe('the row of the machine in the form of a brew', () => {
     machine.answers(SANREMO_YOU);
     machine.isOff.set(false);
     await form.drawn();
-    expect(row()).toBe('Sanremo YOU, on');
+    expect(row()).toBe(`${RECORDED}, Sanremo YOU on`);
 
     machine.isOff.set(true);
     await form.drawn();
-    expect(row()).toBe('Sanremo YOU, standby');
+    expect(row()).toBe(`${RECORDED}, Sanremo YOU standby`);
 
     machine.goesOutOfReach();
     await form.drawn();
