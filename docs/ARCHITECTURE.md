@@ -745,6 +745,25 @@ new code ◀─signal── CollectionStore      entries
   for the undo of every action: a value that still is as the action has left it
   becomes the one from before, and what was entered since stays. What somebody
   has corrected in the result of a shot belongs to that shot and goes with it.
+- What an entry begins with is one function of the way that has led to it and of
+  what is stored: `openEntry()` (`src/stores/brews/brew-entry-open-rules.ts`).
+  `BrewWay` lists the ways: a brew that was put aside, "+", "Brew" at a method or
+  a bean, "Repeat" and "Edit". Beside the entry it gives the same as it was
+  opened, for `isBegun()`, and the earlier brew that it starts from, as its
+  machine goes on from there; of a stored brew also the results, for `load()` of
+  the session. Every brew has a bean, a method and a grinder:
+  `brew-choice-rules.ts` says which come first where nothing else does, and what
+  takes the place of one that was archived or deleted since a brew was put aside.
+  Without an open one of each no form opens: `BrewSetup`
+  (`src/services/brew-setup.service.ts`) says what is missing and leads there.
+  The same file has the choices of the form (`chooseBean`, `chooseMill`,
+  `choosePreparation`, `chooseSource`): each is the rule of
+  `brew-draft-change-rules.ts` with all that it asks, as fields and prefilling go
+  by the method and the grinder after the choice, which can bring one along.
+  What had to stay away is in `leftOut` of the entry. `brew-entry-source-rules.ts`
+  names it in the line below the title, with the earlier brew that the values
+  come from, and empties an entry of those values. A spec opens the same data in
+  the form of today and by these rules, and both have to begin with the same.
 - What an entry has chosen at its machine follows `machine-choice-rules.ts`
   (`src/stores/brews/`): the settings of the brew that it starts from, else
   those of the last one with this kind of machine, and the weight that the page
