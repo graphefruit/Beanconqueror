@@ -1,0 +1,38 @@
+@let plate = view();
+<div class="plate {{ plate.leads }}" [style.--first]="plate.large[0].width" [style.--second]="plate.large[1]?.width">
+  <div class="numbers">
+    @for (large of plate.large; track large.place.value) {
+      <app-reading
+        fit
+        [class]="large.place.value"
+        [place]="large.place"
+        (tapped)="pressed.emit('zeroPressure')"
+      />
+    }
+  </div>
+  @if (plate.way; as way) {
+    <app-target-bar [view]="way" (pressed)="pressed.emit($event)" />
+  }
+  @if (plate.small.length || plate.waits) {
+    <div class="small" [class.waits]="plate.waits">
+      @if (plate.small.length) {
+        <app-readings
+          large
+          [places]="plate.small"
+          [facts]="readingFacts()"
+          [running]="state().phase === 'running'"
+          (tapped)="pressed.emit('zeroPressure')"
+        />
+      }
+      @if (plate.waits; as waits) {
+        <p>
+          <b>{{ waits.text }}</b>
+          <span>{{ waits.more }}</span>
+        </p>
+      }
+    </div>
+  }
+  @for (warning of plate.warnings; track warning.text) {
+    <app-note-line [warn]="true" [text]="warning.text" [more]="warning.more ?? ''" />
+  }
+</div>

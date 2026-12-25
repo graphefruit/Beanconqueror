@@ -2242,6 +2242,14 @@ flowchart LR
   Without this look both draw the same picture, pixel by pixel
   (`live-chart-same-picture.spec.ts`). Whoever fills a `FlowSeriesBuffer` tells it with
   `gap()` that the device of a line is away; the stored graph knows no gaps.
+- The numbers above that chart stand on one plate, `LivePlateComponent`
+  (`src/components/brews/live/live-plate/`), in the live view and in the barista mode.
+  What stands around them comes from a pure function, `plateView()`, and is rendered a few
+  times in a brew. The numbers pass Angular by: `write()` and `writeTime()` keep the newest,
+  and the next frame writes each number that is another text now into its place. So neither
+  a reading nor a tick of the clock causes a render pass. No number moves what stands
+  beside it either: the large ones have places as wide as the longest number that this brew
+  will show, worked out with `figureWidth()` and not measured in the page.
 
 ### Zoneless change detection
 

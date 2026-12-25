@@ -1,0 +1,232 @@
+// What says that the scale is gone lies over the rest, so nothing below it moves.
+:host {
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.way {
+  display: grid;
+  align-content: start;
+  gap: calc(var(--bq-space-1) * 1.25);
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+.no-bar {
+  block-size: calc(var(--bq-space-1) * 2.5);
+}
+
+// It answers as the brew arrives at its target.
+app-rest-bar {
+  transform-origin: 50% 0;
+
+  &.arrives {
+    animation: arrive var(--motion-arrive) var(--motion-arrive-ease);
+  }
+
+  &.pale {
+    --bq-rest-fill: color-mix(in srgb, var(--bq-brass) 62%, var(--bq-track));
+  }
+}
+
+@keyframes arrive {
+  40% {
+    transform: scaleY(0.35);
+  }
+}
+
+.below {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-label);
+  line-height: 1.35;
+}
+
+.weight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--bq-space-1) * 3.5);
+  min-width: 0;
+}
+
+button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 1.5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-control);
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  // It can be tapped far beyond its words.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--bq-space-1) * -3.25) calc(var(--bq-space-2) * -1);
+  }
+
+  &:active {
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  ion-icon {
+    --sign: calc(var(--bq-space-1) * 5);
+    flex: none;
+    inline-size: var(--sign);
+    block-size: var(--sign);
+  }
+
+  span {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+}
+
+.target {
+  --bq-sentence-figure: var(--bq-live-value);
+  --bq-sentence-figure-color: var(--bq-text-primary);
+  flex: none;
+  font-size: var(--bq-type-group);
+  line-height: 1;
+
+  // As high as with its number, so nothing below moves as the weight is ignored.
+  &::before {
+    content: '\200b';
+    font: 600 var(--bq-live-value) / 1 var(--bq-font-family-digits);
+  }
+}
+
+.ignored {
+  color: var(--bq-text-primary);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.lost {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 2.5);
+  margin: 0;
+  font-size: min(var(--bq-type-caption), 5cqi);
+  line-height: 1.3;
+
+  ion-icon {
+    --sign: 30px;
+    flex: none;
+    inline-size: var(--sign);
+    block-size: var(--sign);
+  }
+
+  .long b {
+    display: block;
+    font-size: min(var(--bq-type-body), 5.55cqi);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+}
+
+.short {
+  display: none;
+}
+
+.warn {
+  color: var(--bq-warn);
+  font-weight: 600;
+}
+
+@container (max-width: 20.3em) {
+  .below {
+    gap: var(--bq-space-2);
+  }
+
+  .weight {
+    column-gap: calc(var(--bq-space-1) * 2.25);
+  }
+}
+
+// The sign says it alone, larger; its words are still said.
+@container (max-width: 17em) {
+  button::after {
+    inset: calc(var(--bq-space-1) * -2.25);
+  }
+
+  button ion-icon {
+    --sign: 26px;
+  }
+
+  button span {
+    display: none;
+  }
+}
+
+// Large text: bar and target share a line, with the number of the target alone. Of the lost
+// scale there is room for what matters.
+@container (max-width: 15.4em) {
+  .way {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--bq-space-1) * 2.5);
+    min-block-size: calc(1.35 * var(--bq-type-label));
+  }
+
+  app-rest-bar {
+    flex: 1;
+  }
+
+  app-rest-bar + .below app-line-name {
+    display: none;
+  }
+
+  .no-bar {
+    display: none;
+  }
+
+  .below {
+    gap: calc(var(--bq-space-1) * 3.5);
+  }
+
+  app-sentence.target {
+    font-size: 0;
+  }
+
+  .lost {
+    gap: var(--bq-space-2);
+
+    ion-icon {
+      --sign: 26px;
+    }
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    --words: min(var(--bq-type-body), 21px);
+    display: block;
+    font-size: var(--words);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+}
