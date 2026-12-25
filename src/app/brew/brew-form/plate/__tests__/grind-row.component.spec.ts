@@ -468,6 +468,15 @@ describe('GrindRowComponent', () => {
       });
     }
 
+    it('has two of the earlier ones on a phone of 360 as well', async () => {
+      await resize(328);
+      for (const grind of [NUMBER, CLICKS, MICRONS]) {
+        await show(grind);
+        const seen = page.all('.earlier').filter(isSeen).map(nameOf);
+        expect(seen.length).withContext(grind.size.text).toBe(2);
+      }
+    });
+
     it('is touched on 24 by 24 and more in each of its keys', async () => {
       for (const [width, textSize] of [
         [PHONE, 100],

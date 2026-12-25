@@ -69,7 +69,7 @@ app-earlier-grinds,
 // What can be tapped of the last one reaches over the gap before the keys.
 app-earlier-grinds {
   margin-block-start: calc(var(--above) * -1);
-  margin-inline-end: calc(var(--bq-space-1) * -1.5);
+  margin-inline-end: var(--over-the-gap, calc(var(--bq-space-1) * -1.5));
 }
 
 .hint {
@@ -91,12 +91,15 @@ app-earlier-grinds {
 
 // What can be tapped of it goes from the earlier ones down to the line below the row.
 .mill {
+  --reach: var(--bq-space-2);
+  --reach-below: calc(var(--bq-space-1) * 1.25);
   position: relative;
   grid-area: 2 / 3;
   min-width: 0;
-  margin-block: 0 calc(var(--bq-space-1) / -4);
-  margin-inline: var(--apart) 0;
-  padding: 0;
+  margin-block: calc(var(--reach-below) / -2)
+    calc(var(--reach-below) * -1 - var(--bq-space-1) / 4);
+  margin-inline: calc(var(--apart) - var(--reach)) calc(var(--reach) * -1);
+  padding: calc(var(--reach-below) / 2) var(--reach) var(--reach-below);
   border: 0;
   background: none;
   color: inherit;
@@ -105,13 +108,6 @@ app-earlier-grinds {
   line-height: 1.3;
   text-align: start;
   cursor: pointer;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: calc(var(--bq-space-1) / -2) calc(var(--bq-space-1) * -2)
-      calc(var(--bq-space-1) * -1.25);
-  }
 
   &[aria-disabled='true'] {
     cursor: default;
@@ -148,12 +144,13 @@ app-earlier-grinds {
 }
 
 .empty .mill {
-  margin-block-end: calc(var(--bq-space-1) * -0.75);
+  margin-block-end: calc(var(--reach-below) * -1 - var(--bq-space-1) * 0.75);
 }
 
 .empty .alone {
   align-items: center;
-  margin-block-end: 0;
+  margin-block: 0;
+  padding-block: 0;
 }
 
 app-step-buttons {
@@ -187,7 +184,7 @@ app-step-buttons {
 
     .mill {
       grid-area: 2 / 1 / auto / span 3;
-      margin-inline-start: 0;
+      margin-inline-start: calc(var(--reach) * -1);
 
       app-chosen-name {
         white-space: normal;

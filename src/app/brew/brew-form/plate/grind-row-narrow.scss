@@ -4,6 +4,8 @@
 @container (width < 22.3em) {
   .row {
     --apart: calc(var(--bq-space-1) * 2.25);
+    // Two of the earlier ones beside "24" need it all.
+    --over-the-gap: calc(var(--bq-space-1) * -2);
   }
 
   .mill:not(.with-burrs) {
@@ -17,6 +19,7 @@
     --above: calc(var(--bq-space-1) * 0.9);
     --keys: 37.8px;
     --apart: calc(var(--bq-space-1) * 1.75);
+    --over-the-gap: calc(var(--bq-space-1) * -1.5);
     --box: 4.8125rem;
     --low: var(--bq-space-2);
     --low-beside-unit: calc(var(--bq-space-1) * 1.75);
@@ -66,14 +69,10 @@
   .row .mill {
     grid-area: 1 / 1 / auto / -1;
     margin: 0 0 var(--bq-space-1);
-    padding-block: max(var(--bq-space-1), var(--bq-space-1) * 5 - 0.65em);
+    padding: max(var(--bq-space-1), var(--bq-space-1) * 5 - 0.65em) 0;
 
     app-chosen-name {
       white-space: normal;
-    }
-
-    &::after {
-      inset: 0;
     }
   }
 
