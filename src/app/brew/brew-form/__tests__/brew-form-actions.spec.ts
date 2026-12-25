@@ -184,6 +184,45 @@ describe('the sheets of the form', () => {
     ]);
   });
 
+  it('lead the focus back to the key that was tapped, or to the title where that has gone', async () => {
+    await form.filled();
+    let closes: (() => void) | undefined;
+    const open = () => new Promise<void>((resolve) => (closes = resolve));
+    spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
+    const closed = async () => {
+      closes?.();
+      await new Promise((resolve) => setTimeout(resolve));
+      return document.activeElement;
+    };
+    const key = form.find('app-brew-strip button');
+    // As WebKit does it, which gives a key no focus.
+    key.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await form.drawn();
+    expect(document.activeElement).not.toBe(key);
+    expect(await closed()).toBe(key);
+
+    key.click();
+    await form.drawn();
+    key.remove();
+    expect(await closed()).toBe(form.find('h1'));
+  });
+
+  it('can lead it somewhere else', async () => {
+    await form.filled();
+    const elsewhere = form.find('app-fields-card');
+    elsewhere.tabIndex = -1;
+    const open = () => {
+      elsewhere.focus();
+      return true;
+    };
+    spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
+
+    form.find('app-brew-strip button').click();
+    await form.drawn();
+
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it('open once, also where somebody taps twice while they load', async () => {
     const load = spyOn(form.get(ScreenLoader), 'load').and.resolveTo(undefined);
     const sheets = form.get(BrewFormSheets);
