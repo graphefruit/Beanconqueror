@@ -53,10 +53,13 @@ label.number {
 .typed {
   position: relative;
   display: grid;
+  // It gives way where its row has no more room, and what is typed runs in it.
+  grid-template-columns: minmax(0, 1fr);
   min-width: 1ch;
 
   &::after {
     @include field-box.typed-copy;
+    overflow: hidden;
   }
 
   // The quiet line of all that can be typed here.
@@ -103,6 +106,18 @@ input {
 
 app-digit-roll.rolling + input {
   color: transparent;
+}
+
+// Words look like words, at the foot of the digits that they replace.
+.sentence.sentence {
+  &::after,
+  input {
+    align-self: end;
+    height: auto;
+    margin-block: 0;
+    font-family: var(--bq-font-family-brand);
+    @include field-box.words;
+  }
 }
 
 // Handed over by the scale.

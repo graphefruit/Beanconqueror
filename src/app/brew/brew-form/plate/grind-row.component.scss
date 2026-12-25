@@ -26,7 +26,7 @@
   grid-template:
     minmax(var(--values), auto)
     var(--names)
-    / auto auto minmax(0, 1fr) auto;
+    / minmax(0, auto) minmax(0, auto) minmax(0, 1fr) auto;
   align-items: end;
   padding-block-start: var(--above);
 }
@@ -175,7 +175,7 @@ app-step-buttons {
       --name-line: baseline;
       grid-area: 1 / 1 / auto / span 2;
       display: grid;
-      grid-template-columns: auto auto;
+      grid-template-columns: minmax(0, auto) auto;
       align-items: baseline;
       column-gap: var(--bq-space-1);
       margin-block-end: calc(var(--bq-space-1) * -0.55);

@@ -21,6 +21,7 @@ import {
   type DigitStep,
 } from '../../../../components/ui/digit-roll/digit-roll.component';
 import { SelectOnFocusDirective } from '../../../../components/ui/select-on-focus/select-on-focus.directive';
+import { isGrindInWords } from '../../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../../stores/core/number-text';
 import type { Told } from '../told';
 import {
@@ -78,9 +79,13 @@ export class PlateValueComponent {
   protected readonly isBox = computed(
     () => (this.boxed() && this.isOpen()) || isMissing(this.view()),
   );
+  /** Somebody writes a sentence where a number has stood. */
+  protected readonly isSentence = computed(
+    () => !!this.view().inWords && isGrindInWords(this.shown()),
+  );
   /** Behind the number, but not where it stands below it. */
   protected readonly unit = computed(() =>
-    this.shown() === '' || this.view().isNamedByUnit
+    this.shown() === '' || this.isSentence() || this.view().isNamedByUnit
       ? undefined
       : this.view().unit,
   );

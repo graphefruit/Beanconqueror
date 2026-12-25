@@ -487,6 +487,23 @@ describe('GrindRowComponent', () => {
       }
     });
 
+    it('leaves a sentence that is typed no more room than up to its keys', async () => {
+      for (const [width, textSize] of [
+        [PHONE, 100],
+        [296, 200],
+      ] as const) {
+        await resize(width, textSize);
+        await show(CLICKS);
+        const keysBefore = page.place('app-step-buttons');
+        tapField(field(), 0);
+        typeKeys('zwischen 3 und 4, eher Richtung 3');
+        await page.drawn();
+        expect(page.place('app-step-buttons')).toEqual(keysBefore);
+        expect(page.place('.typed').to).toBeLessThanOrEqual(keysBefore.from);
+        field().blur();
+      }
+    });
+
     it('goes below a number that gets longer while it is typed', async () => {
       await show({ ...NUMBER, mill: { ...COMANDANTE, detail: undefined } });
       const grinder = () => page.place('app-chosen-name').from;

@@ -236,6 +236,39 @@ describe('PlateValueComponent', () => {
     expect(describedBy()).toContain('for-whom');
   });
 
+  describe('in words', () => {
+    const TYPED = 'zwischen 3 und 4, eher Richtung 3';
+
+    beforeEach(async () => {
+      page.host.size.set('large');
+      page.host.width.set(200);
+      await show(CLICKS.size);
+    });
+
+    it('look like words, and find room where the number has some', async () => {
+      const { top, bottom } = page.place('.typed');
+      await type(TYPED);
+
+      expect(styleOf('input').fontSize).toBe('17px');
+      expect(styleOf('input').fontFamily).not.toContain('BQ Digits');
+      expect(page.place('.typed').to).toBeLessThanOrEqual(16 + 200);
+      // The line does not move for them.
+      expect(page.place('.typed').top).toBeCloseTo(top, 0);
+      expect(page.place('.typed').bottom).toBeCloseTo(bottom, 0);
+    });
+
+    it('are digits again with a number, and in no field that is one alone', async () => {
+      await type('etwa 2');
+      field().blur();
+      await type('22');
+      expect(styleOf('input').fontSize).toBe('48px');
+
+      await show({ ...DOSE, inWords: false });
+      await type('achtzehn');
+      expect(styleOf('input').fontFamily).toContain('BQ Digits');
+    });
+  });
+
   describe('typed', () => {
     it('is told as the field is left, never one key of it', async () => {
       await show(STOP);

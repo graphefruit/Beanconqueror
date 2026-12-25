@@ -9,7 +9,11 @@
       [attr.for]="id()"
       (animationend)="isTaken.set(false)"
     >
-      <span class="typed" [attr.data-text]="shown() || none">
+      <span
+        class="typed"
+        [class.sentence]="isSentence()"
+        [attr.data-text]="shown() || none"
+      >
         <app-digit-roll [step]="step()" />
         <input
           #field
