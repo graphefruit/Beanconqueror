@@ -5,6 +5,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   input,
@@ -15,7 +16,7 @@ import {
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { HeadLineComponent } from '../../../components/header/head-line.component';
 import { fitLine } from '../../../components/ui/brew-bar/fit-line';
-import type { HeadLine } from './head-line';
+import { TITLE_ID, type HeadLine } from './head-line';
 import type { Told } from './told';
 
 /** What it does without as long as its words do not fit into one line. */
@@ -148,5 +149,11 @@ export class FormLineComponent {
       fit();
     });
     refitOnResize(this.room, fit);
+    // Runs before the line is drawn anew without its key, which would take the focus along.
+    effect(() => {
+      if (!this.line().leadsTo && host.contains(document.activeElement)) {
+        document.getElementById(TITLE_ID)?.focus();
+      }
+    });
   }
 }

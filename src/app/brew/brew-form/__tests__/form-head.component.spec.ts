@@ -84,6 +84,28 @@ describe('the title row of the form', () => {
     expect(told).toEqual([{ do: 'live' }]);
   });
 
+  it('takes the focus with its title once the line leads nowhere any more', async () => {
+    document.body.append(element);
+    const recording: HeadLine = {
+      text: 'Recording · Live',
+      leadsTo: { do: 'live' },
+      isRecording: true,
+    };
+    await shows(recording);
+    element.querySelector<HTMLElement>('app-head-line button')?.focus();
+    await shows({ text: 'today, 10:46' });
+    expect(document.activeElement).toBe(element.querySelector('h1'));
+
+    // Whoever is somewhere else stays there.
+    await shows(recording);
+    const field = document.createElement('input');
+    element.append(field);
+    field.focus();
+    await shows({ text: 'today, 10:46' });
+    expect(document.activeElement).toBe(field);
+    element.remove();
+  });
+
   it('only shows a line that leads nowhere', async () => {
     await shows({ text: 'today, 09:41' });
 
