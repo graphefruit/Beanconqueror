@@ -5,8 +5,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
-import { Device, type DeviceInfo } from '@capacitor/device';
-import { DeviceWeb } from '@capacitor/device/dist/esm/web';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { EMPTY, merge, Subject } from 'rxjs';
@@ -73,15 +71,8 @@ describe('BrewTimerComponent', () => {
   let clockChanged$: Subject<void>;
   /** The time the user picks in the time dialog. */
   let picked: string;
-  /** The app runs on an iPhone; the web build has neither capacitor nor iOS. */
-  let ios: boolean;
 
-  beforeAll(async () => {
-    defineInput();
-    // The first call loads the plugin; a timer opened meanwhile may hear of its
-    // answer after the test does.
-    await Device.getInfo();
-  });
+  beforeAll(() => defineInput());
 
   beforeEach(() => {
     installFakeClock();
@@ -90,17 +81,13 @@ describe('BrewTimerComponent', () => {
     clockChanged$ = new Subject();
     hand = new SessionByHand({ clockChanged: () => clockChanged$.next() });
     ({ clock } = hand.run);
-    ios = false;
     TestBed.configureTestingModule({
       imports: [BrewTimerComponent],
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: timeDialog(() => picked) },
-        {
-          provide: Platform,
-          useValue: { is: (name: string) => ios && name === 'ios' },
-        },
+        { provide: Platform, useValue: { is: () => false } },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
@@ -186,7 +173,7 @@ describe('BrewTimerComponent', () => {
   function press(name: string): void {
     const timer = fixture.componentInstance;
     const actions: Record<string, () => void> = {
-      start: () => timer.__startTimer(undefined),
+      start: () => timer.__startTimer(),
       finish: () => timer.pauseTimer('button'),
       resume: () => timer.__resumeTimer(),
       reset: () => timer.reset(),
@@ -550,31 +537,6 @@ describe('BrewTimerComponent', () => {
     expect(uninstallFakeClock).not.toThrow();
   });
 
-  it('keeps a tap from the elements around it on iOS 16', async () => {
-    spyOn(DeviceWeb.prototype, 'getInfo').and.resolveTo({
-      osVersion: '16.7',
-    } as DeviceInfo);
-    ios = true;
-    await open(false);
-    await Device.getInfo();
-    const button = document.createElement('button');
-    element.append(button);
-    button.focus();
-    const around = jasmine.createSpy('around');
-    element.addEventListener('click', around);
-    const tap = new MouseEvent('click', { bubbles: true, cancelable: true });
-    button.addEventListener('click', () =>
-      fixture.componentInstance.reset(tap),
-    );
-
-    button.dispatchEvent(tap);
-
-    expect(tap.defaultPrevented).toBeTrue();
-    expect(around).not.toHaveBeenCalled();
-    expect(document.activeElement).not.toBe(button);
-    await stop();
-  });
-
   itKnownWrong(
     'holds the milliseconds of a time set in its dialog beside its seconds',
     'they are a fraction of the seconds, and the brew is stored with it',
@@ -747,8 +709,8 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(element.querySelector('input').value).toMatch(/^0:01\.\d$/);
     expect(component.getSeconds()).toBe(1);
 
-    // The brew form resets the timer itself when a scale or machine resets.
-    await fromCallback(() => component.resetWithoutEmit(false));
+    // As before the start of another brew.
+    await fromCallback(() => component.makeWay());
     expect(hand.run.state().phase).toBe('done');
     expect(component.getSeconds()).toBe(0);
     expect(buttons()).toEqual(['start']);
@@ -834,19 +796,14 @@ describe('BrewTimerComponent without zone.js', () => {
     const used = jasmine.createSpy('unignoreWeight');
     component.unignoreWeight.subscribe(used);
 
-    for (const reset of [
-      () => component.reset(),
-      () => component.resetWithoutEmit(),
-    ]) {
-      used.calls.reset();
-      await fromCallback(() => component.ignoreScaleWeight());
-      await fromCallback(() => component.initTimer(false));
-      expect(component.unignoreWeightButtonActive).toBeTrue();
+    await fromCallback(() => component.ignoreScaleWeight());
+    await fromCallback(() => component.makeWay());
+    expect(component.unignoreWeightButtonActive).toBeTrue();
+    expect(used).not.toHaveBeenCalled();
 
-      await fromCallback(reset);
-      expect(component.unignoreWeightButtonActive).toBeFalse();
-      expect(used).toHaveBeenCalledTimes(1);
-    }
+    await fromCallback(() => component.reset());
+    expect(component.unignoreWeightButtonActive).toBeFalse();
+    expect(used).toHaveBeenCalledTimes(1);
   });
 
   it('hides the listening button once the brew flow starts listening', async () => {

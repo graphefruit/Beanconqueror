@@ -598,15 +598,15 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     describe('that no timer of this brew has counted', () => {
-      let resetWithoutEmit: jasmine.Spy;
+      let makeWay: jasmine.Spy;
 
       beforeEach(() => {
-        resetWithoutEmit = jasmine
-          .createSpy('resetWithoutEmit')
+        makeWay = jasmine
+          .createSpy('makeWay')
           .and.callFake(() => (data.brew_time = 0));
         component.measured.clear();
         Object.assign(component, {
-          timer: { ...timerField(25, 0), resetWithoutEmit },
+          timer: { ...timerField(25, 0), makeWay },
         });
         suppliedBy({ weight: 'scale' });
       });
@@ -614,7 +614,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       it('starts at 0 when it is that of the last brew', async () => {
         await component.timerStartPressed('pressure');
 
-        expect(resetWithoutEmit).toHaveBeenCalledOnceWith(false);
+        expect(makeWay).toHaveBeenCalledTimes(1);
         expect(showMessage).not.toHaveBeenCalled();
         expect(startTimer()).toHaveBeenCalled();
       });
@@ -627,7 +627,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         expect(blockedWith()).toBe(
           'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
         );
-        expect(resetWithoutEmit).not.toHaveBeenCalled();
+        expect(makeWay).not.toHaveBeenCalled();
       });
     });
 

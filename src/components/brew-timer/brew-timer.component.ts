@@ -18,7 +18,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 
-import { Device } from '@capacitor/device';
 import moment from 'moment';
 
 import type { BrewEvent } from '../../brew-session/brew-session';
@@ -162,15 +161,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return { runTimer: running, hasStarted: started };
   }
   public settings: Settings;
-  private isIos16 = false;
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
-    Device.getInfo().then((deviceInfo) => {
-      this.isIos16 =
-        this.platform.is('ios') && deviceInfo.osVersion.indexOf('16.') >= 0;
-    });
-
     this.bleManager
       .attachOnEvent()
       .pipe(takeUntilDestroyed())
@@ -200,7 +193,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.session()
       .events$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.hear(event));
-    this.initTimer();
+    this.initTimer(true);
     // The input is not rendered yet; initTimer writes the time into it.
     this.holdTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
   }
@@ -215,7 +208,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   private hear(event: BrewEvent): void {
     if (event.kind === 'reset') {
-      this.showAnew();
+      this.showAnew(true);
     }
     if (event.kind === 'waiting' && event.for === 'scale') {
       // It has begun with a reset, which offers the wait again.
@@ -224,16 +217,14 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private fieldWrite: ReturnType<typeof setTimeout> | undefined;
-  public initTimer(_resetButtons: boolean = true): void {
+  /** Back to 0: for another brew, or for one that counts anew and keeps its buttons as they are. */
+  public initTimer(isAnother: boolean): void {
     this.clock().reset();
-    this.showAnew(_resetButtons);
+    this.showAnew(isAnother);
   }
 
-  private showAnew(_resetButtons: boolean = true): void {
-    /**
-     * If Resetbuttons is false, we likely had the "listening" feature for the scale, so this button was presesd, but we don'T want to reset the buttons in the end
-     */
-    if (_resetButtons === true) {
+  private showAnew(isAnother: boolean): void {
+    if (isAnother) {
       this.showBloomTimer = this.bloomTimerVisible;
       this.showDripTimer = this.dripTimerVisible;
       this.showListeningButton = this.listeningButtonVisible;
@@ -252,21 +243,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private __preventEventClickOnIos(_event) {
-    try {
-      //Just do this on iOS 16.X...
-      if (_event && this.isIos16) {
-        _event.cancelBubble = true;
-        _event.preventDefault();
-        _event.stopImmediatePropagation();
-        _event.stopPropagation();
-        _event.target.blur();
-      }
-    } catch (ex) {}
-  }
-
-  public __startTimer(_event, _cause: StartCause = 'button') {
-    this.__preventEventClickOnIos(_event);
+  public __startTimer(_cause: StartCause = 'button') {
     this.timerStartPressed.emit(_cause);
   }
   public startTimer(): void {
@@ -276,8 +253,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     });
   }
 
-  public __tareScale(_event = null): void {
-    this.__preventEventClickOnIos(_event);
+  public __tareScale(): void {
     this.tareScale.emit();
   }
 
@@ -285,30 +261,25 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.session().stop(_cause);
   }
 
-  public ignoreScaleWeight(_event = null) {
-    this.__preventEventClickOnIos(_event);
+  public ignoreScaleWeight() {
     this.unignoreWeightActive.set(true);
     this.ignoreWeight.emit();
   }
-  public unignoreScaleWeight(_event = null) {
-    this.__preventEventClickOnIos(_event);
+  public unignoreScaleWeight() {
     this.unignoreWeightActive.set(false);
     this.unignoreWeight.emit();
   }
 
-  public startListening(_event = null) {
-    this.__preventEventClickOnIos(_event);
+  public startListening() {
     this.showListeningButton = false;
     this.listeningToScaleChange.emit();
   }
-  public bloomTime(_event = null): void {
-    this.__preventEventClickOnIos(_event);
+  public bloomTime(): void {
     this.showBloomTimer = false;
     this.bloomTimer.emit(this.getSeconds());
   }
 
-  public dripTime(_event = null): void {
-    this.__preventEventClickOnIos(_event);
+  public dripTime(): void {
     this.showDripTimer = false;
     this.dripTimer.emit(this.getSeconds());
   }
@@ -328,14 +299,14 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this.clock().beganAt();
   }
 
-  public reset(_event = null) {
-    this.__preventEventClickOnIos(_event);
+  public reset() {
     void this.session().reset();
   }
 
-  public resetWithoutEmit(_resetButtons: boolean = true) {
+  /** The time that stands there makes way for that of a brew that is about to begin. */
+  public makeWay(): void {
     this.inPass(() => {
-      this.initTimer(_resetButtons);
+      this.initTimer(false);
       this.changeEvent();
     });
   }

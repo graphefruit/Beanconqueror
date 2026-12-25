@@ -309,8 +309,8 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
 const TIMER_BAR_ACTIONS: Partial<
   Record<BrewBarAction, (_timer: BrewTimerComponent) => void>
 > = {
-  start: (_timer) => _timer.__startTimer(undefined),
-  waitForMachine: (_timer) => _timer.__startTimer(undefined),
+  start: (_timer) => _timer.__startTimer(),
+  waitForMachine: (_timer) => _timer.__startTimer(),
   waitForScale: (_timer) => _timer.startListening(),
   finish: (_timer) => _timer.pauseTimer('button'),
   resume: (_timer) => _timer.__resumeTimer(),
@@ -835,7 +835,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         break;
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
-        timer.__startTimer(undefined, 'startNow');
+        timer.__startTimer('startNow');
         break;
       case 'ignore':
         if (this.barIgnored()) {
@@ -902,7 +902,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       graph.beginShot('startNow');
       this.announcer.announce(this.translate.instant('BREW_BAR.TIMER_STARTED'));
     } else {
-      _timer.__startTimer(undefined);
+      _timer.__startTimer();
     }
   }
 
@@ -2247,7 +2247,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const { progress } = this.session();
     const time = timeAtStart(this.standingTime());
     if (time === 'makesWay') {
-      this.timer.resetWithoutEmit(false);
+      this.timer.makeWay();
     }
     if (time === 'lockedByDevice' || time === 'lockedByMachine') {
       progress.tell({ kind: 'startRefused', why: time });
