@@ -1,22 +1,19 @@
-import type { DestroyRef } from '@angular/core';
+import type { FootMessage, UIToast } from '../../../../services/uiToast';
 
-import type { UIToast } from '../../../../services/uiToast';
-
-interface Message {
+interface Message extends Pick<FootMessage, 'above' | 'key' | 'inReach'> {
   readonly text: string;
   readonly button?: string;
-  readonly key?: string;
   readonly close: (isTapped: boolean) => void;
 }
 
 type Messages = Pick<
   UIToast,
-  'showInfoToast' | 'showActionToast' | 'showUndoToast' | 'closeToast'
+  'showInfoToastBottom' | 'showActionToast' | 'showUndoToast' | 'closeToast'
 >;
 
 /**
- * The messages of the app in the place of UIToast: each stands until somebody taps its button,
- * another one takes its place, its screen closes or it times out.
+ * The messages of the app in the place of UIToast: each stands at the foot of the screen until
+ * somebody taps its button, another one takes its place, its screen closes or it times out.
  */
 export class ShownMessages implements Messages {
   private shown: Message[] = [];
@@ -26,6 +23,16 @@ export class ShownMessages implements Messages {
     return this.shown.map(({ text, button }) =>
       button ? `${text} · ${button}` : text,
     );
+  }
+
+  /** What each of them leaves free; undefined for the "+" of the list. */
+  public get above(): (HTMLElement | undefined)[] {
+    return this.shown.map(({ above }) => above);
+  }
+
+  /** Whether Tab comes to all that stand there, also from a dialog. */
+  public get areInReach(): boolean {
+    return this.shown.every(({ inReach }) => inReach);
   }
 
   public tap(button: string): Promise<void> {
@@ -44,25 +51,23 @@ export class ShownMessages implements Messages {
     return this.heard();
   }
 
-  public showInfoToast(
-    ...[text, , , { key } = {}]: Parameters<UIToast['showInfoToast']>
-  ): Promise<void> {
-    void this.show(text, undefined, key);
+  public showInfoToastBottom(text: string, at?: FootMessage): Promise<void> {
+    void this.show(text, undefined, at);
     return Promise.resolve();
   }
 
   public showActionToast(
     text: string,
     button: string,
-    { key }: { key?: string } = {},
+    at?: FootMessage,
   ): Promise<boolean> {
-    return this.show(text, button, key);
+    return this.show(text, button, at);
   }
 
   public showUndoToast(
-    ...[text, , { key, until } = {}]: Parameters<UIToast['showUndoToast']>
+    ...[text, , at]: Parameters<UIToast['showUndoToast']>
   ): Promise<boolean> {
-    return this.show(text, 'TOAST_UNDO_BUTTON', key, until);
+    return this.show(text, 'TOAST_UNDO_BUTTON', at);
   }
 
   public closeToast(key: string): void {
@@ -73,18 +78,17 @@ export class ShownMessages implements Messages {
 
   private show(
     text: string,
-    button?: string,
-    key?: string,
-    until?: DestroyRef,
+    button: string | undefined,
+    { until, ...at }: FootMessage = {},
   ): Promise<boolean> {
-    if (key) {
-      this.closeToast(key);
+    if (at.key) {
+      this.closeToast(at.key);
     }
     return new Promise((resolve) => {
       const message: Message = {
+        ...at,
         text,
         button,
-        key,
         close: (isTapped) => {
           this.shown = this.shown.filter((one) => one !== message);
           resolve(isTapped);

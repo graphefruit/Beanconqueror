@@ -101,6 +101,20 @@ describe('a brew that is left before its shot', () => {
     expect(files.deleted).toEqual([]);
   });
 
+  it('speaks at the foot of the list, with keys that are in reach', async () => {
+    drafts.keep(brew('mine'));
+    void drafts.tellKept();
+    expect(messages.above).toEqual([undefined]);
+    expect(messages.areInReach).toBeTrue();
+
+    await messages.tap(DISCARD);
+    expect(messages.areInReach).toBeTrue();
+
+    await messages.tap(UNDO);
+    expect(messages.texts).toEqual(['BREW_LEAVE.DRAFT_BACK']);
+    expect(messages.areInReach).toBeTrue();
+  });
+
   it('keeps the files of its photos until nobody can bring it back', async () => {
     void drafts.discard(brew('mine', 'photos/1.jpg'));
     await heard();

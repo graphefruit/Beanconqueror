@@ -63,6 +63,19 @@ describe('a brew that is begun anew in its form', () => {
     expect(form.messages.texts).toEqual(['BREW_LEAVE.DRAFT_BACK']);
   });
 
+  it('says all of it above the bar, where Tab comes to it from the form', async () => {
+    const foot = form.find('app-form-foot');
+
+    await beginAnew();
+    expect(form.messages.above).toEqual([foot]);
+    expect(form.messages.areInReach).toBeTrue();
+
+    await form.messages.tap(UNDO);
+    expect(form.messages.texts).toEqual(['BREW_LEAVE.DRAFT_BACK']);
+    expect(form.messages.above).toEqual([foot]);
+    expect(form.messages.areInReach).toBeTrue();
+  });
+
   it('leaves another brew alone that waits as the draft', async () => {
     const draft = keepIt();
     const other = {

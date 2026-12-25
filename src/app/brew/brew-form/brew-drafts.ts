@@ -1,12 +1,12 @@
-import { inject, Service, type DestroyRef } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
 import { UIImage } from '../../../services/uiImage';
-import { UIToast } from '../../../services/uiToast';
+import { UIToast, type FootMessage } from '../../../services/uiToast';
 import type { KeptEntry } from '../../../stores/brews/brew-entry-open-rules';
 import { KeptDraft } from './kept-draft';
 
-/** Only the last thing that became of a draft is said. */
-const MESSAGE = 'brew-draft';
+/** Only the last thing that became of a draft is said, and each in the same place. */
+const MESSAGE = { key: 'brew-draft', inReach: true } as const;
 
 /**
  * Puts a brew that is left aside as the draft, or gives it up, and says so with the key that takes
@@ -34,7 +34,7 @@ export class BrewDrafts {
     const isDiscarded = await this.toast.showActionToast(
       'BREW_LEAVE.DRAFT_KEPT',
       'BREW_LEAVE.DISCARD',
-      { key: MESSAGE },
+      MESSAGE,
     );
     if (isDiscarded) {
       await this.discard(brew);
@@ -54,17 +54,18 @@ export class BrewDrafts {
 
   /** "Draft discarded"; resolves to whether somebody wants it back. */
   public tellDiscarded(
-    options: { until?: DestroyRef; above?: HTMLElement } = {},
+    at: Pick<FootMessage, 'until' | 'above'> = {},
   ): Promise<boolean> {
     return this.toast.showUndoToast('BREW_LEAVE.DRAFT_DISCARDED', undefined, {
-      ...options,
-      key: MESSAGE,
+      ...at,
+      ...MESSAGE,
     });
   }
 
-  public tellBack(): void {
-    void this.toast.showInfoToast('BREW_LEAVE.DRAFT_BACK', true, undefined, {
-      key: MESSAGE,
+  public tellBack(at: Pick<FootMessage, 'above'> = {}): void {
+    void this.toast.showInfoToastBottom('BREW_LEAVE.DRAFT_BACK', {
+      ...at,
+      ...MESSAGE,
     });
   }
 
@@ -76,7 +77,7 @@ export class BrewDrafts {
 
   /** What it says is over, as another brew is open or has begun. */
   public endMessage(): void {
-    this.toast.closeToast(MESSAGE);
+    this.toast.closeToast(MESSAGE.key);
   }
 
   private deletePhotos({ entry }: KeptEntry): void {

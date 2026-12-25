@@ -51,7 +51,7 @@ export class BrewAnew {
     this.draft.drop(brew.entry.uuid);
     const isWanted = await this.drafts.tellDiscarded({
       until: this.destroyRef,
-      above: this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined,
+      above: this.foot(),
     });
     if (isWanted) {
       this.takeBack(draft);
@@ -80,6 +80,10 @@ export class BrewAnew {
     if (draft && this.isOpen(draft)) {
       this.draft.keep(draft);
     }
-    this.drafts.tellBack();
+    this.drafts.tellBack({ above: this.foot() });
+  }
+
+  private foot(): HTMLElement | undefined {
+    return this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined;
   }
 }
