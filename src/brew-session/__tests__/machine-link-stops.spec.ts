@@ -5,7 +5,6 @@ import {
   pendingTimers,
   useFakeClock,
 } from '../../test-utils/fake-clock';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import type { ChosenAtMachine } from '../brew-session';
 import { MachineLink } from '../machine-link';
 import type { BrewMachine, MachineStopResult } from '../machines/brew-machine';
@@ -272,20 +271,33 @@ describe('The stops that a machine was sent', () => {
       'once the brew is left': () => link.dispose(),
     };
     for (const [name, does] of Object.entries(later)) {
-      itKnownWrong(
-        `without a word ${name}`,
-        'it hears that its own stop took nothing',
-        async () => {
-          begin();
-          link.stopAt(36);
-          does();
-          answers.shift()('failed');
-          await advance(0);
+      it(`without a word ${name}`, async () => {
+        begin();
+        link.stopAt(36);
+        does();
+        answers.shift()('failed');
+        await advance(0);
 
-          expect(told).toEqual([]);
-        },
-      );
+        expect(told).toEqual([]);
+      });
     }
+
+    it('to the brew they were for alone, so the next one goes by the answer to its own', async () => {
+      begin();
+      link.stopAt(36);
+      link.reset();
+      begin();
+      link.stopAt(36);
+      goOn();
+      // That of the first brew, of which nobody knows yet whether the second one has got its stop.
+      answers.shift()('failed');
+      await advance(0);
+      expect(link.mayStopAt(36)).toBeFalse();
+
+      await answer('failed');
+      expect(link.mayStopAt(36)).toBeTrue();
+      expect(told).toEqual([['stopTookNothing']]);
+    });
   });
 
   describe('are followed by what is in the cup', () => {

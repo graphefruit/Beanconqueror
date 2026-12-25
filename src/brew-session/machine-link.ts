@@ -83,6 +83,25 @@ export interface MachineLinkListener {
   notice(key: string, tone: 'toast' | 'dialog'): void;
 }
 
+/** What a brew knows of the stops that it has sent to its machine in one recording. */
+interface SentStops {
+  /** It was told to stop since the brew began or last went on. */
+  isTold: boolean;
+  /** It was told so before the brew went on, which starts nothing there. */
+  wasToldBefore: boolean;
+  /** It has not answered yet what became of its stop. */
+  isUnderWay: boolean;
+  /** The weight that has stopped it; 0 before that, and when it did not take the stop. */
+  atWeight: number;
+}
+
+const NO_STOPS: Readonly<SentStops> = {
+  isTold: false,
+  wasToldBefore: false,
+  isUnderWay: false,
+  atWeight: 0,
+};
+
 /**
  * The machine of one brew: the part that uses it, the start and the stops that the brew
  * sends it, how long the brew listens to it and what it takes from the reports. Nothing
@@ -109,14 +128,8 @@ export class MachineLink {
   private isAwayTold = false;
   /** One array for each recording: a line that comes after its reset is in no other. */
   private lines: string[] = [];
-  /** It was told to stop since the brew began or last went on. */
-  private toldToStop = false;
-  /** It was told so before the brew went on, which starts nothing there. */
-  private toldBefore = false;
-  /** It has not answered yet what became of its stop. */
-  private stopIsUnderWay = false;
-  /** The weight that has stopped it; 0 before that, and when it did not take the stop. */
-  private stoppedAt = 0;
+  /** One object for each recording: an answer that comes after its reset counts for no other. */
+  private stops: SentStops = { ...NO_STOPS };
   /**
    * Closed once the brew was left: it starts no machine from then on, listens to none and
    * hands none the weight of its cup. The answer to a stop still comes after that.
@@ -184,8 +197,9 @@ export class MachineLink {
    * as far as the app knows. The brew reads on, and none of its times begins anew.
    */
   public resume(): void {
-    this.toldBefore ||= this.toldToStop;
-    this.toldToStop = false;
+    const { stops } = this;
+    stops.wasToldBefore ||= stops.isTold;
+    stops.isTold = false;
     if (!this.isOfSeries()) {
       this.listen(true);
     }
@@ -230,21 +244,22 @@ export class MachineLink {
    * the weight stops them all the same, but none of them twice at the same one.
    */
   public mayStopAt(grams: number): boolean {
-    if (this.toldToStop) {
+    const { isTold, wasToldBefore, isUnderWay, atWeight } = this.stops;
+    if (isTold) {
       return false;
     }
-    if (!this.toldBefore) {
+    if (!wasToldBefore) {
       return true;
     }
     const machine = this.part();
     return machine?.runningShot
-      ? !this.stopIsUnderWay && machine.runningShot() !== undefined
-      : grams > this.stoppedAt;
+      ? !isUnderWay && machine.runningShot() !== undefined
+      : grams > atWeight;
   }
 
   /** The shot has reached its weight. To be asked before: mayStopAt(). */
   public stopAt(grams: number): void {
-    this.stoppedAt = grams;
+    this.stops.atWeight = grams;
     this.stop('weightReached');
   }
 
@@ -258,7 +273,7 @@ export class MachineLink {
     if (stop) {
       this.stop(stop);
     }
-    if (machine && this.toldToStop && this.options.hasWeighed()) {
+    if (machine && this.stops.isTold && this.options.hasWeighed()) {
       // The weight that has stopped the brew is recorded only after this.
       this.life.add(
         timer(0).subscribe(() => machine.finalWeight?.(this.options.cup())),
@@ -300,6 +315,7 @@ export class MachineLink {
   public dispose(): void {
     this.life.unsubscribe();
     this.leave();
+    this.forgetStops();
   }
 
   /** Of the shots of its machine, which the brew records one after the other. */
@@ -319,13 +335,13 @@ export class MachineLink {
 
   /** What the reports of one listening mean for the brew. */
   private hear(machine: BrewMachine, resumed: boolean): MachineListener {
-    const { brew, lines } = this;
+    const { brew, lines, stops } = this;
     const { awaitsShot } = this.options;
     // With a shot, or from the tap on.
     let begun = resumed;
     let isToCome = false;
     // The end that a stop from before "Resume" brings about is no news.
-    let endIsKnown = resumed && this.stopIsUnderWay;
+    let endIsKnown = resumed && stops.isUnderWay;
     const lost = () => {
       this.goAway();
       begun ||= countsFromTap({
@@ -356,7 +372,7 @@ export class MachineLink {
         this.takeProfile(profile);
       },
       shotEnded: () => {
-        if (!endIsKnown || !this.stopIsUnderWay) {
+        if (!endIsKnown || !stops.isUnderWay) {
           brew.shotEnded();
         }
       },
@@ -432,26 +448,27 @@ export class MachineLink {
 
   /** Only of a machine that is there. */
   private stop(cause: MachineStopCause): void {
-    this.toldToStop = true;
-    this.stopIsUnderWay = true;
+    const { stops } = this;
+    stops.isTold = true;
+    stops.isUnderWay = true;
     void this.part()
       .stop(cause)
       .then((result) => {
-        this.stopIsUnderWay = false;
+        stops.isUnderWay = false;
         if (mayBrewOn(result)) {
-          this.stoppedAt = 0;
+          stops.atWeight = 0;
         }
-        if (mayBrewOn(result) || result === 'notRunning') {
+        const tookNothing = mayBrewOn(result) || result === 'notRunning';
+        if (tookNothing && stops === this.stops) {
           this.brew.stopTookNothing();
         }
         this.options.log(`Stop of the machine, ${cause}: ${result}`);
       });
   }
 
+  /** What becomes of those that are under way is no news of the brew any more. */
   private forgetStops(): void {
-    this.toldToStop = false;
-    this.toldBefore = false;
-    this.stoppedAt = 0;
+    this.stops = { ...NO_STOPS };
   }
 
   /** The line stands there at once, and says later that the machine did not take the order. */

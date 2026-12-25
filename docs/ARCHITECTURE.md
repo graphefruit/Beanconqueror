@@ -1607,6 +1607,8 @@ do not tell whether they brew, and after "Done" somebody may have started them
 again by hand. So the weight stops them all the same then, but not twice at the
 same one. A part knows only its shot, so `MachineLink` keeps for the whole brew which
 weight has stopped the machine, and whether it was told to stop before the brew went on.
+It keeps that for each recording by itself: an answer to a stop can come only once the next
+brew has begun, and counts for the one that has sent it.
 
 The webhook stops at the amount that was typed before the start, else at the weight of its
 settings (`webhookTarget()`). The amount of the brew takes the place of the typed one as
