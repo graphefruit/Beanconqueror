@@ -92,6 +92,19 @@ describe('what the parts of the form are given', () => {
     expect(view.isLocked()).toBeTrue();
   });
 
+  it('marks what a choice has brought along only once somebody was told of it', async () => {
+    const view = await opened('espresso');
+    const editor = form.get(BrewEntryEditor);
+    const mill = () => [view.mill().name, view.mill().fresh];
+    expect(mill()).toEqual(['niche', false]);
+
+    editor.chooseMethod('v60');
+    expect(mill()).toEqual(['comandante', false]);
+
+    editor.choiceTold();
+    expect(mill()).toEqual(['comandante', true]);
+  });
+
   it('is no way to the fields of the method while the brew is under way', async () => {
     const view = await opened('espresso');
     expect(cards().at(-1)).toBe('adjust');

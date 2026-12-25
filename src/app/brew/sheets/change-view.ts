@@ -45,6 +45,6 @@ export interface KeptRow {
   readonly by: string;
   /** It is a grind size for another grinder, as `by` says. */
   readonly isForAnother: boolean;
-  /** The key that takes the other value: "Take over 15 g". */
-  readonly take?: Sentence;
+  /** The key that takes the other value over, and what is said once it was pressed. */
+  readonly take?: { readonly text: Sentence; readonly taken: string };
 }

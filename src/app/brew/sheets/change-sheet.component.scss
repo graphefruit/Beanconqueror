@@ -1,0 +1,307 @@
+// Each line at the edge of the title. Its width, not that of the screen, says how much stands
+// side by side: it is as narrow at large text as on a small phone.
+.content {
+  container-type: inline-size;
+  margin-inline: var(--bq-gutter);
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+li {
+  list-style: none;
+}
+
+// What was chosen, and the grinder that came along.
+.tiles {
+  display: flex;
+  gap: calc(var(--bq-space-1) * 1.5);
+  margin-block: var(--bq-space-1) var(--bq-space-2);
+}
+
+.tile {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: calc(var(--bq-space-1) * 15);
+  overflow: hidden;
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-fill);
+
+  app-thumb {
+    width: calc(var(--bq-space-1) * 14);
+    height: auto;
+    border-radius: 0;
+  }
+
+  p {
+    flex: 1;
+    align-self: center;
+    min-width: 0;
+    padding: calc(var(--bq-space-1) * 1.25);
+    padding-block-end: calc(var(--bq-space-1) * 1.5);
+    padding-inline-start: calc(var(--bq-space-1) * 2.25);
+  }
+}
+
+.chosen {
+  display: block;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  line-height: var(--bq-leading-heading);
+}
+
+.instead {
+  display: block;
+  font-size: var(--bq-type-label);
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-secondary);
+}
+
+.from {
+  margin-block-end: var(--bq-space-3);
+  font-size: var(--bq-type-group);
+  line-height: 1.45;
+  color: var(--bq-text-secondary);
+}
+
+.before {
+  --bq-figure-unit: currentColor;
+  --bq-sentence-figure-weight: 500;
+  color: var(--bq-text-secondary);
+}
+
+.to {
+  color: var(--bq-text-secondary);
+
+  &:dir(rtl) {
+    transform: scaleX(-1);
+  }
+}
+
+// The grind size leads, as large as on the plate.
+.grind {
+  padding-block: var(--bq-space-3);
+  border-block-start: 1px solid var(--bq-card-line);
+
+  .name {
+    font-size: var(--bq-type-label);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .values {
+    // The unit beside a number of this size.
+    --bq-type-label: var(--bq-type-body);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin-block-start: calc(var(--bq-space-1) / 2);
+  }
+
+  .before {
+    --bq-sentence-figure: min(2rem, 10cqi);
+  }
+
+  .now {
+    --bq-sentence-figure: min(3rem, 15cqi);
+    font-size: var(--bq-type-subhead);
+    font-weight: 600;
+  }
+
+  .to {
+    margin-inline: 0.45em;
+    font-size: 1.375rem;
+  }
+}
+
+.rows {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) fit-content(32%) auto
+    fit-content(40%);
+
+  li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-height: var(--bq-touch-target);
+    padding-block: calc(var(--bq-space-1) * 1.5);
+    border-block-start: 1px solid var(--bq-card-line);
+    line-height: var(--bq-leading-subhead);
+  }
+
+  .before {
+    --bq-sentence-figure: 1.1875rem;
+    padding-inline-start: var(--bq-space-2);
+    text-align: end;
+  }
+
+  .to {
+    padding-inline: var(--bq-space-3);
+  }
+
+  .now {
+    --bq-sentence-figure: 1.375rem;
+    min-width: 4.6rem;
+    font-weight: 500;
+  }
+}
+
+// What was entered stands apart from what the app has changed, over the whole width.
+.kept {
+  margin-inline: calc(-1 * var(--bq-gutter));
+  padding: var(--bq-space-1) var(--bq-gutter);
+  border-block: 1px solid var(--bq-card-line);
+  background: var(--bq-surface-fill);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bq-space-1) var(--bq-space-3);
+    padding-block: var(--bq-space-2);
+  }
+
+  .stays {
+    flex: 1 1 9em;
+    min-width: 0;
+  }
+
+  .value {
+    --bq-sentence-figure: 1.25rem;
+    display: block;
+    font-weight: 600;
+    line-height: var(--bq-leading-subhead);
+  }
+
+  .by {
+    display: block;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .for-another {
+    display: flex;
+    gap: calc(var(--bq-space-1) * 1.25);
+    font-weight: 600;
+    color: var(--bq-warn);
+
+    ion-icon {
+      flex: none;
+      width: 1.2em;
+      height: 1lh;
+    }
+  }
+
+  button {
+    --bq-figure-unit: currentColor;
+    border-radius: calc(var(--bq-touch-target) / 2);
+    background: var(--bq-surface-card);
+  }
+}
+
+.end {
+  display: block;
+  height: 1px;
+}
+
+@container (max-width: 21em) {
+  .tiles {
+    margin-block: 0 calc(var(--bq-space-1) * 1.25);
+  }
+
+  .tile app-thumb {
+    width: calc(var(--bq-space-1) * 10.5);
+  }
+
+  .tile p {
+    padding: var(--bq-space-1) calc(var(--bq-space-1) * 0.75);
+    padding-inline-start: calc(var(--bq-space-1) * 1.75);
+  }
+
+  .chosen {
+    font-size: var(--bq-type-label);
+  }
+
+  .from {
+    margin-block-end: var(--bq-space-2);
+  }
+
+  .grind {
+    padding-block: var(--bq-space-2);
+  }
+
+  .rows li {
+    min-height: calc(var(--bq-space-1) * 10);
+    padding-block: calc(var(--bq-space-1) * 1.25);
+  }
+
+  .rows .to {
+    padding-inline: calc(var(--bq-space-1) * 2.5);
+  }
+
+  .kept button {
+    flex: 1 1 100%;
+  }
+}
+
+// At very large text the names alone, and each value below its own.
+@container (max-width: 16.6em) {
+  .tiles {
+    flex-direction: column;
+    gap: var(--bq-space-1);
+  }
+
+  .tile {
+    flex: none;
+    min-height: 0;
+    border-radius: 0;
+    background: none;
+
+    app-thumb {
+      display: none;
+    }
+
+    p {
+      padding: 0;
+    }
+  }
+
+  .chosen {
+    font-size: var(--bq-type-body);
+  }
+
+  .rows,
+  .rows li {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .rows li {
+    flex: 1 1 100%;
+    align-items: baseline;
+    min-height: 0;
+    padding-block: var(--bq-space-2);
+  }
+
+  .rows .name {
+    flex: 1 1 100%;
+  }
+
+  .rows .before {
+    padding: 0;
+  }
+
+  .to {
+    font-size: 1.125rem;
+  }
+}

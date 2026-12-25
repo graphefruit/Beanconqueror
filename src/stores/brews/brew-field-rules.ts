@@ -217,6 +217,7 @@ const UNTIL_DONE: readonly BrewCard[] = [
 ];
 
 const WHEN_DONE: readonly BrewCard[] = [
+  'changed',
   'rating',
   'graph',
   'result',

@@ -1,0 +1,83 @@
+@let view = this.view();
+<app-sheet-head [title]="view?.title ?? ''" (closed)="close()" />
+<ion-content>
+  @if (view) {
+    <div class="content">
+      <div class="tiles">
+        @for (tile of view.tiles; track $index) {
+          <div class="tile">
+            <app-thumb
+              fill
+              [icon]="tile.picture.icon"
+              [image]="tile.picture.image"
+              [photo]="tile.picture.photo"
+              [roast]="tile.picture.photo ? 0 : (tile.roast ?? 0)"
+            />
+            <p>
+              <app-sentence class="chosen" [text]="tile.name" />
+              @if (tile.instead; as instead) {
+                <app-sentence class="instead" [text]="instead" />
+              }
+            </p>
+          </div>
+        }
+      </div>
+      @if (view.from.length > 0) {
+        <p class="from"><app-sentence [text]="view.from" /></p>
+      }
+      @if (view.grind; as grind) {
+        <div class="grind">
+          <p class="visually-hidden">{{ grind.said }}</p>
+          <p class="name" aria-hidden="true">{{ grind.name }}</p>
+          <p class="values" aria-hidden="true">
+            <app-sentence class="before" [text]="grind.before" />
+            <span class="to">→</span>
+            <app-sentence class="now" [text]="grind.now" />
+          </p>
+        </div>
+      }
+      @if (view.rows.length > 0) {
+        <ul class="rows">
+          @for (row of view.rows; track row.of) {
+            <li>
+              <span class="visually-hidden">{{ row.said }}</span>
+              <span class="name" aria-hidden="true">{{ row.name }}</span>
+              <app-sentence class="before" aria-hidden="true" [text]="row.before" />
+              <span class="to" aria-hidden="true">→</span>
+              <app-sentence class="now" aria-hidden="true" [text]="row.now" />
+            </li>
+          }
+        </ul>
+      }
+      @if (view.kept.length > 0) {
+        <ul class="kept">
+          @for (row of view.kept; track row.of) {
+            <li>
+              <span class="stays">
+                <app-sentence class="value" [text]="row.text" />
+                <span class="by" [class.for-another]="row.isForAnother">
+                  @if (row.isForAnother) {
+                    <ion-icon name="warning-outline" aria-hidden="true" />
+                  }
+                  <span>{{ row.by }}</span>
+                </span>
+              </span>
+              @if (row.take; as take) {
+                <button
+                  type="button"
+                  class="bq-outline-pill bq-outline-pill-key"
+                  (click)="takeOver(row.of)"
+                >
+                  <span class="visually-hidden">{{ row.name }}: </span>
+                  <app-sentence [text]="take.text" />
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+  <span #end class="end"></span>
+</ion-content>
+<app-sheet-keys [keys]="keys()" [below]="end" (pressed)="press($event)" />

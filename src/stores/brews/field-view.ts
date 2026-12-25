@@ -50,6 +50,8 @@ export type ChosenField = FieldOfKind<'choice' | 'choices' | 'moment'>;
 /** What the fields of one brew follow from, the same for all of them. */
 export interface FieldViewFacts {
   readonly entry: BrewEntry;
+  /** Nobody has been told yet what the last choice has changed, so nothing is marked as new. */
+  readonly isUntold?: boolean;
   /** `shownValues()` of it. */
   readonly shown: ShownValues;
   /** Those that the brew has, see `shownFields()`. */

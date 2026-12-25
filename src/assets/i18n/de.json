@@ -1752,7 +1752,18 @@
         "LINE_CLEARED_MANY": "{{count}} Werte geleert",
         "LINE_CLEARED_OTHER": "{{count}} Werte geleert",
         "LINE_CLEARED_NAME": "{{name}} geleert",
-        "LINE_CHANGED": "gewechselt"
+        "LINE_CHANGED": "gewechselt",
+        "UNDONE": "Wechsel zurückgenommen.",
+        "UNDONE_STAYS_ONE": "{{names}} bleibt.",
+        "UNDONE_STAYS_TWO": "{{names}} bleiben.",
+        "UNDONE_STAYS_FEW": "{{names}} bleiben.",
+        "UNDONE_STAYS_MANY": "{{names}} bleiben.",
+        "UNDONE_STAYS_OTHER": "{{names}} bleiben.",
+        "UNDONE_GOES_ONE": "{{names}} entfällt.",
+        "UNDONE_GOES_TWO": "{{names}} entfallen.",
+        "UNDONE_GOES_FEW": "{{names}} entfallen.",
+        "UNDONE_GOES_MANY": "{{names}} entfallen.",
+        "UNDONE_GOES_OTHER": "{{names}} entfallen."
     },
     "BREW_LEAVE": {
         "DRAFT_TITLE": "Als Entwurf behalten?",

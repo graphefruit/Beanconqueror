@@ -1,4 +1,3 @@
-import german from '../../../../assets/i18n/de.json';
 import english from '../../../../assets/i18n/en.json';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import {
@@ -11,6 +10,7 @@ import {
   secondsAt,
 } from '../../../../stores/brews/__tests__/choosing-brew';
 import {
+  bean,
   brewAt,
   BREWS,
   espresso,
@@ -21,6 +21,7 @@ import {
   v60,
   type Kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { partTitles } from '../../../../stores/brews/brew-bean-names';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
 import type { ChangeView } from '../change-view';
@@ -36,6 +37,14 @@ const BURRS = ['comandante', 'red-clix'].map((uuid, at) => ({
 
 const TODAY = secondsAt('2026-12-24T09:15');
 const YESTERDAY = secondsAt('2026-12-23T15:20');
+
+const BEAN_TEXTS = {
+  none: () => 'keine Bohne',
+  numbered: (at: number) => `Bohne ${at}`,
+  date: (day: string) => day,
+  andMore: () => '',
+  grams: () => '',
+};
 
 /** Kenya with both methods, each on its grinder: the V60 today, the espresso yesterday. */
 const LAST = [
@@ -73,7 +82,7 @@ function told(
       methodOf: one(all.methods),
       millOf: one(all.mills),
       beanOf: one(all.beans),
-      titlesOf: (parts) => parts.map(({ bean }) => ({ name: bean, apart: '' })),
+      titlesOf: (parts) => partTitles(parts, one(all.beans), BEAN_TEXTS),
       words,
     })
   );
@@ -87,7 +96,9 @@ function rows({ grind, rows: others, kept }: ChangeView): string[] {
       ({ name, before, now }) => `${name}: ${text(before)} → ${text(now)}`,
     ),
     ...kept.map(({ text: stays, by, take }) =>
-      [text(stays), by, take && `[${text(take)}]`].filter(Boolean).join(' / '),
+      [text(stays), by, take && `[${text(take.text)}]`]
+        .filter(Boolean)
+        .join(' / '),
     ),
   ];
 }
@@ -169,6 +180,7 @@ describe('the sheet for the last choice', () => {
       'Brühtemperatur 91 °C bleibt / gemessen',
     ]);
     expect(size.text).toContain({ number: '15', unit: '' });
+    expect(dose.take.taken).toBe('Dosis 16 g übernommen');
     expect([size, dose, temperature].map((row) => row.isForAnother)).toEqual([
       true,
       false,
@@ -191,6 +203,20 @@ describe('the sheet for the last choice', () => {
     expect(head(gone.view)).toBe('Bohne entfernt: brazil');
     expect(rows(gone.view)).toEqual(['Dosis: 18 → 10 g']);
     expect(from(gone)).toBe('');
+  });
+
+  it('shows the roast of the bean that has come, and tells two of one name apart', () => {
+    const beans = [
+      { ...bean('kenya'), roast_range: 2 },
+      { ...bean('brazil'), name: 'kenya', roast_range: 4 },
+    ];
+    const [tile] = told((brew) => brew.bean('brazil'), { beans }).view.tiles;
+
+    expect(tile.roast).toBe(4);
+    expect([tile.name, tile.instead]).toEqual([
+      'kenya (Bohne 1)',
+      'statt kenya (Bohne 2)',
+    ]);
   });
 
   it('names a grinder with its burrs, and other burrs of the same one alone', () => {
@@ -372,6 +398,13 @@ describe('the line that stays in the form', () => {
     );
     const lost = told((brew) => brew.method('v60'), { brews: [LAST[0]] });
     expect(lines(lost)[1]).toBe('v60: 3 Werte geleert');
+    // The water goes with its field, so it is none of them.
+    const back = told(
+      (brew) => brew.method('espresso'),
+      { brews: [LAST[1]] },
+      { by: 'method', method: 'v60' },
+    );
+    expect(lines(back)[1]).toBe('espresso: 3 Werte geleert');
   });
 
   it('says no more than what was chosen where only an own value stays', () => {

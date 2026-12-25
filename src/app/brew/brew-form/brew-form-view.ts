@@ -61,7 +61,10 @@ export class BrewFormView {
   private readonly typing = inject(FormTyping);
 
   private readonly values = computed(() => this.brew.entry().draft.values);
-  private readonly change = computed(() => this.brew.entry().draft.change);
+  /** What it has changed is marked once somebody has been told of it. */
+  private readonly change = computed(() =>
+    this.brew.isUntold() ? undefined : this.brew.entry().draft.change,
+  );
   private readonly phase = computed(() => this.facts.now().state.phase);
 
   /** Of all the fields that the brew has, in their order. */
@@ -132,7 +135,8 @@ export class BrewFormView {
       phase: this.placedFor(),
       target: this.brew.target(),
       stop: this.stopOf(entry),
-      isStopFresh: isStopFresh(entry, (one) => this.stopOf(one)),
+      isStopFresh:
+        !this.brew.isUntold() && isStopFresh(entry, (one) => this.stopOf(one)),
       isWeighed: sources.weight !== null,
       scaleAnswer: this.takes.scaleAnswer(),
       isFirstBrew: this.stored.choice().index().newest === undefined,

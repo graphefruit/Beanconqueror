@@ -2,6 +2,7 @@ import type { AppText } from '../../../interfaces/i18n/appText';
 import {
   joinedSentence,
   sentenceOf,
+  sentenceText,
   type Sentence,
 } from '../../../interfaces/i18n/sentence';
 import {
@@ -176,6 +177,13 @@ function changedRow(
   };
 }
 
+function takeKey(name: string, value: Sentence, t: AppText): KeptRow['take'] {
+  return {
+    text: sentenceOf(t, 'BREW_CHANGE.TAKE', { value }),
+    taken: t('BREW_CHANGE.TAKEN', { name, value: sentenceText(value) }),
+  };
+}
+
 function keptRow(
   { of, label, by, now, hint, instead }: KeptValue,
   t: AppText,
@@ -192,11 +200,7 @@ function keptRow(
         : sentenceOf(t, 'BREW_CHANGE.STAYS', { name, value }),
     by: hint ?? t(own),
     isForAnother: hint !== undefined,
-    ...(instead && {
-      take: sentenceOf(t, 'BREW_CHANGE.TAKE', {
-        value: valueSentence(of, instead),
-      }),
-    }),
+    ...(instead && { take: takeKey(name, valueSentence(of, instead), t) }),
   };
 }
 

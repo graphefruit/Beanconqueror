@@ -11,7 +11,12 @@ import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
+import { BrewEntryEditor } from './brew-entry-editor';
+import { BrewEntryState } from './brew-entry-state';
+import { BrewFormChange } from './brew-form-change';
 import { BREW_SESSION } from './brew-form-session';
+import { choiceKey } from './choice-key';
+import { formFoot } from './form-foot';
 import type { BrewSheet } from './told';
 
 /** Each sheet loads with its first tap and none with the form. */
@@ -56,6 +61,9 @@ export class BrewFormSheets {
   private readonly loader = inject(ScreenLoader);
   private readonly injector = inject(Injector);
   private readonly session = inject(BREW_SESSION);
+  private readonly brew = inject(BrewEntryState);
+  private readonly editor = inject(BrewEntryEditor);
+  private readonly change = inject(BrewFormChange);
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -82,28 +90,63 @@ export class BrewFormSheets {
       return;
     }
     const opener = this.tapped;
+    const isLedElsewhere = await this.show(sheet, asked);
+    const isTold = await this.tellOfChoice();
+    if (!isLedElsewhere && !isTold) {
+      focusWhenShown(this.keyFor(sheet, opener));
+    }
+  }
+
+  /**
+   * Whoever chooses another bean, method, grinder or source sees at once what that has changed;
+   * where it has changed nothing, no sheet opens. True once the focus was led on from there.
+   */
+  public async tellOfChoice(): Promise<boolean> {
+    if (!this.brew.isUntold()) {
+      return false;
+    }
+    const isSeen =
+      this.change.told() !== undefined && (await this.show('change'));
+    // Also where it could not load: what is new is marked in the form only then.
+    this.editor.choiceTold();
+    return isSeen;
+  }
+
+  /** True where the sheet has led the focus somewhere itself, false also if it did not load. */
+  private async show(
+    sheet: BrewSheet,
+    asked: Omit<SheetAsked, 'above'> = {},
+  ): Promise<boolean> {
     this.isLoading = true;
     const loaded = await this.loader.load(SHEETS[sheet]);
     this.isLoading = false;
     if (!loaded) {
-      return;
+      return false;
     }
     const above = this.barInUse();
     const isLedElsewhere = await runInInjectionContext(this.injector, () =>
       loaded.open({ ...asked, ...(above && { above }) }),
     );
-    if (!isLedElsewhere) {
-      // The key can have gone with what was chosen.
-      focusWhenShown(
-        opener?.isConnected ? opener : this.page.querySelector('h1'),
-      );
+    return isLedElsewhere === true;
+  }
+
+  /** The key that was tapped can have gone with what was chosen, or be a picture. */
+  private keyFor(
+    sheet: BrewSheet,
+    tapped: HTMLElement | null,
+  ): HTMLElement | null {
+    if (tapped?.isConnected && !tapped.closest('[aria-hidden="true"]')) {
+      return tapped;
     }
+    const isChoice = sheet === 'bean' || sheet === 'method' || sheet === 'mill';
+    return (
+      (isChoice ? choiceKey(this.page, sheet) : null) ??
+      this.page.querySelector('h1')
+    );
   }
 
   /** What a sheet has to end above, see `openSheet()`: the bar of a brew that is under way. */
   public barInUse(): HTMLElement | undefined {
-    return isUnderWay(this.session.state())
-      ? (this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined)
-      : undefined;
+    return isUnderWay(this.session.state()) ? formFoot(this.page) : undefined;
   }
 }

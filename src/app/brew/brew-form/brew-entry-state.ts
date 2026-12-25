@@ -48,6 +48,7 @@ import {
 } from '../../../stores/brews/brew-entry-save-rules';
 import type { EquipmentSources } from '../../../stores/brews/brew-equipment-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
+import { stopAt } from '../../../stores/brews/brew-target-rules';
 import type {
   BrewMoment,
   ChangeFacts,
@@ -140,6 +141,13 @@ export class BrewEntryState {
   public readonly target = computed(() =>
     targetOfHeld(this.now(), this.asked()),
   );
+  /** The grams that stop it, see `stopAt()`. */
+  public readonly stop = computed(() => stopAt(this.entry(), this.asked()));
+  /** Somebody has set these since the last choice. */
+  public readonly isStopSetSince = computed(() => {
+    const { changed } = this.entry();
+    return !!changed && stopAt(changed.after, this.asked()) !== this.stop();
+  });
   /** The grind sizes that the keys for finer and coarser lead to, as they are stored. */
   public readonly steps = computed(() => ({
     finer: stepOf(this.now(), -1, this.asked())?.grind,

@@ -129,6 +129,7 @@ export class BrewFormFacts {
     const grindFor = this.grindFor();
     return {
       entry: this.brew.entry(),
+      isUntold: this.brew.isUntold(),
       shown,
       fields: this.brew.fields(),
       state: this.session.state(),
