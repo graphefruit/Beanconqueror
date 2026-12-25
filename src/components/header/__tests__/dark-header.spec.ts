@@ -289,6 +289,25 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(getComputedStyle(heading()).visibility).toBe('visible');
   });
 
+  it('shows the title again for the keyboard on a key below it, but not for the focus on itself', async () => {
+    host.line.set('Filled like today, 07:42');
+    host.runningName.set('Daterra Sweet Collection');
+    host.rolled.set(true);
+    await render();
+    const seen = () => [find('.shown'), find('.running')].map(opacity);
+
+    // As the page does after a reset. The browser takes it for a focus of the keyboard.
+    heading().focus();
+    await render();
+    expect(heading().matches(':focus-visible')).toBeTrue();
+    expect(seen()).toEqual(['0', '1']);
+    expect(getComputedStyle(find('.running')).pointerEvents).toBe('auto');
+
+    find('app-head-line button').focus();
+    await render();
+    expect(seen()).toEqual(['1', '0']);
+  });
+
   it('takes more than a name from the page', async () => {
     host.figures.set('18 → 36 g · 14.5');
     host.rolled.set(true);

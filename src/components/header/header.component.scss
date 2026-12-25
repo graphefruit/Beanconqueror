@@ -123,8 +123,8 @@ h1 {
 /* One of the two is seen. With the keyboard on a key below the title that is the title, so
    nobody loses where they are. */
 .titles:not(.rolled) .running,
-.titles:has(.shown :focus-visible) .running,
-.rolled .shown:not(:has(:focus-visible)) {
+.titles:has(.line :focus-visible) .running,
+.rolled .shown:not(:has(.line :focus-visible)) {
   opacity: 0;
   pointer-events: none;
 }
