@@ -173,6 +173,18 @@ describe('GrindRowComponent', () => {
     expect(heights[0]).toBeCloseTo(65.5, 0);
   });
 
+  it('has digits of one size with every step, smaller ones where any of them makes it long', async () => {
+    const sizeOf = async (text: string, widest: string) => {
+      await show({ ...NUMBER, widest, size: { ...NUMBER.size, text } });
+      return getComputedStyle(field()).fontSize;
+    };
+    const long = await sizeOf('112,5', '112,5');
+
+    expect(await sizeOf('112', '112,5')).toBe(long);
+    expect(await sizeOf('14', '14,5')).toBe('48px');
+    expect(long).not.toBe('48px');
+  });
+
   it('has the unit in the place of the name, each kind in its own way', async () => {
     const shown: string[][] = [];
     for (const kind of ['NUMBER', 'CLICKS', 'TURNS', 'MICRONS'] as const) {
