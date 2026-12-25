@@ -2061,7 +2061,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.data.coffee_blooming_time,
           this.data.coffee_first_drip_time,
         ],
-        clockChanged: () => this.takeTime(),
+        clockSetBySession: () => this.takeTime(),
         cover: (work) => this.uiAlert.withLoadingSpinner(work),
       }),
     );
@@ -2135,9 +2135,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.changeDetectorRef.markForCheck();
   }
 
-  /** The clock was started or set here. */
+  /** The clock was started or set here, of which the session does not know yet. */
   protected clockChanged(): void {
-    this.brewTimeTicked();
+    this.takeTime();
     this.session().timeChanged();
     this.takeMeasured();
   }

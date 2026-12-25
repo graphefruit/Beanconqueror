@@ -68,7 +68,7 @@ describe('BrewTimerComponent', () => {
   let hand: SessionByHand;
   let clock: SessionClock;
   /** The session has started, stopped or reset the clock. */
-  let clockChanged$: Subject<void>;
+  let clockSet$: Subject<void>;
   /** The time the user picks in the time dialog. */
   let picked: string;
 
@@ -78,8 +78,8 @@ describe('BrewTimerComponent', () => {
     installFakeClock();
     runFramesAtOnce();
     settings = new Settings();
-    clockChanged$ = new Subject();
-    hand = new SessionByHand({ clockChanged: () => clockChanged$.next() });
+    clockSet$ = new Subject();
+    hand = new SessionByHand({ clockSetBySession: () => clockSet$.next() });
     ({ clock } = hand.run);
     TestBed.configureTestingModule({
       imports: [BrewTimerComponent],
@@ -203,7 +203,7 @@ describe('BrewTimerComponent', () => {
     return {
       timerTicked: merge(
         clock.ticks$,
-        clockChanged$,
+        clockSet$,
         outputToObservable(timer.clockChanged),
       ),
       getSeconds: () => timer.getSeconds(),

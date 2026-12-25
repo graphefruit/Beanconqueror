@@ -291,7 +291,7 @@ class BareBrewDriver implements Bare {
           oneOfTwoCups: false,
         }),
         marks: () => [this.form.drip?.seconds ?? 0],
-        clockChanged: () => undefined,
+        clockSetBySession: () => undefined,
         cover: (work) => work(),
       }),
     );

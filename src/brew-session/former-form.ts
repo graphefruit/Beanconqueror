@@ -38,7 +38,7 @@ export interface FormerFormOptions extends BrewSessionOptions {
    * The session has started, stopped or reset the clock, which no tick says. The form has the time
    * before the session goes by it, as with what the form does with the clock by itself.
    */
-  readonly clockChanged: () => void;
+  readonly clockSetBySession: () => void;
   /** Lays a message over the app, does the work once that is up, and takes it away after that. */
   readonly cover: (work: () => Promise<void>) => Promise<void>;
 }

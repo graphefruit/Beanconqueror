@@ -51,7 +51,7 @@ describe('A brew session that throws its brew away', () => {
     hand = new SessionByHand({
       mode,
       settings: { bluetooth_command_delay: DELAY, ...settings },
-      clockChanged: () => happened.push('the form takes the time'),
+      clockSetBySession: () => happened.push('the form takes the time'),
       cover: async (work) => {
         happened.push('covered');
         await work();

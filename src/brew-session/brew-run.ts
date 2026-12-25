@@ -208,7 +208,7 @@ export class BrewRun implements FormerFormSession {
       this.shot.ends(cause, hasWaited);
       this.form.stops?.();
       this.devices.stop(cause);
-      this.clockChanged();
+      this.clockIsSet();
     });
     if (this.mode.shots === 'series' && this.parts.machineLink.part()) {
       this.untilNextShot = timer(NEXT_SHOT_MS).subscribe(
@@ -230,7 +230,7 @@ export class BrewRun implements FormerFormSession {
       this.devices.goOn(by);
       this.form.goesOn?.();
       this.clock.resume();
-      this.clockChanged();
+      this.clockIsSet();
     });
   }
 
@@ -309,8 +309,8 @@ export class BrewRun implements FormerFormSession {
   }
 
   /** No tick says that it was started, stopped or reset. */
-  private clockChanged(): void {
-    this.options.clockChanged?.();
+  private clockIsSet(): void {
+    this.options.clockSetBySession?.();
     this.timeChanged();
   }
 
@@ -328,7 +328,7 @@ export class BrewRun implements FormerFormSession {
     this.isIgnored.set(false);
     const scale = this.devices.release();
     this.shot.clear();
-    this.clockChanged();
+    this.clockIsSet();
     return scale;
   }
 

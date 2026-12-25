@@ -32,7 +32,7 @@ describe('A brew session that stops its brew', () => {
     hand = new SessionByHand({
       settings,
       marks: () => marks,
-      clockChanged: () => note('the form takes the time'),
+      clockSetBySession: () => note('the form takes the time'),
     });
     scale = new RecordedScale();
     hand.connect(scale);

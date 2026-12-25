@@ -88,7 +88,7 @@ describe('A session that a screen has opened', () => {
         plan,
         machine: { connection: signal(undefined), moments$ },
         marks: () => [],
-        clockChanged: () => undefined,
+        clockSetBySession: () => undefined,
         cover: (work) => work(),
       }),
     );
