@@ -803,9 +803,19 @@ new code ◀─signal── CollectionStore      entries
   (`shownFields`), in which card each of them stands (`cardsOf`, `fieldsAt`)
   and under which heading it is switched on and off (`fieldGroups`). The cards
   stand fixed; inside them the order of the user counts, and that of the rows
-  as long as nobody has sorted the fields. The form of today and the brew
-  details still have tables of their own (`brewFieldLayout.ts`); a spec holds
-  that they have the same fields.
+  as long as nobody has sorted the fields. The brew details ask `shownFields`
+  as well and show the fields in groups of their own (`brew-detail-rules.ts`).
+  The form of today still has a table of its own (`brewFieldLayout.ts`); a spec
+  holds that it has the same fields.
+- The page of the fields previews the form that the app has:
+  `src/components/parameter/form-preview.ts` names the preview, and the build
+  with the new form takes `form-preview.new.ts` in its place. That preview
+  (`brew-form-preview/`) draws the dark head and the cards as `formPreview()`
+  (`src/stores/brews/brew-form-preview-rules.ts`) puts the fields of a method
+  into them before a brew. Both previews fill in the same example values
+  (`brew-field-examples.ts`). What follows from them, as the ratio or the
+  extraction time, the new one works out by the rules of the form
+  (`form-examples.ts`), so it stands there where the form has it.
 - What the new form shows of a field is one plain record, `FieldView`
   (`src/stores/brews/field-view.ts`): its text and unit, where the value comes
   from, whether it can be changed now, what there is to say of it and which of
@@ -1955,8 +1965,12 @@ field by field (`src/stores/baristamode/__tests__/kept-shots.ts`).
 What a page shows of the stored shots comes from one walk through them
 (`machineShots()` in `src/stores/baristamode/barista-view-rules.ts`): the rows of
 today, how the last shot of each program hit its target, and what they tell about
-the lags. With that `programCells()` gives the programs as the machine page has
-them.
+the lags. For both of the last only shots count that their weight has stopped, as
+one that somebody ends by hand says nothing about how well a program hits. With
+that `programCells()` gives the programs as the machine page has them. Two parts
+of the new page (`src/app/baristamode/barista-live/`) draw both as they come and
+tell what is to open: `app-program-cells`, large before the first shot and small
+after one, and `app-shots-today`. Their words are in `barista-texts.ts`.
 
 What the machine screen does is pinned by whole shots in
 `src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
@@ -2225,13 +2239,13 @@ flowchart LR
   `e2e/brew-quick-action.spec.ts`, `e2e/reading-order.spec.ts`,
   `e2e/baristamode.spec.ts`.
 - What runs a brew moves out of these components into the
-  [brew session](#layers), rules first. Which fields the brew form and the brew
-  details show is computed by `brewFieldLayout()`
-  (`src/brew-session/rules/brewFieldLayout.ts`) from the settings and the chosen
-  preparation. The form renders them in that order, the details in the groups of
-  `brewDetailGroups()`, both with `@for`, so the reading order of screen readers
-  and the Tab key matches the screen; the CSS `order` property is no longer used
-  for it.
+  [brew session](#layers), rules first. Which fields the brew form shows is
+  computed by `brewFieldLayout()` (`src/brew-session/rules/brewFieldLayout.ts`)
+  from the settings and the chosen preparation, and which the brew details show
+  by `shownFields()` (`src/stores/brews/brew-field-rules.ts`). The form renders
+  them in that order, the details in the groups of `brewDetailGroups()`, both
+  with `@for`, so the reading order of screen readers and the Tab key matches
+  the screen; the CSS `order` property is no longer used for it.
 - The views of a brew that are built anew have one chart for all of it, from before
   the start until after the end: `LiveChartComponent`
   (`src/components/brews/live/live-chart/`). It draws from the buffer that the brew is

@@ -1,0 +1,59 @@
+<h2 class="title" id="brew-field-preview-title">{{ 'PREPARATION_FIELDS_PREVIEW_TITLE' | translate: { name: name() } }}</h2>
+<p class="cap">{{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: ('ADD_BREW' | translate) } }}</p>
+@if (source()) {
+  <p class="cap src">{{ source() }}</p>
+}
+<div class="head bq-on-head" role="list" aria-labelledby="brew-field-preview-title">
+  @for (row of form().head; track $index) {
+    <div class="boxes">
+      @for (box of row; track box.key) {
+        <ng-container *ngTemplateOutlet="boxOf; context: { $implicit: box }" />
+      }
+    </div>
+  }
+</div>
+@for (card of form().cards; track card.id) {
+  <div class="card">
+    <div [class.rated]="card.rating">
+      <h3 [id]="card.id"><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h3>
+      @if (card.rating; as rating) {
+        <div class="rating">
+          <span class="visually-hidden">{{ rating.said }}</span>
+          <!-- The stars of the form itself, here only to look at. -->
+          @if (isInStars()) {
+            <app-star-rating inert brass [label]="rating.name" [value]="rating.stars" />
+          } @else {
+            <ng-container *ngTemplateOutlet="valueOf; context: { $implicit: rating }" />
+          }
+        </div>
+      }
+    </div>
+    @if (card.boxes.length > 0) {
+      <div class="boxes" role="list" [attr.aria-labelledby]="card.id">
+        @for (box of card.boxes; track box.key) {
+          <ng-container *ngTemplateOutlet="boxOf; context: { $implicit: box }" />
+        }
+      </div>
+    }
+  </div>
+}
+@if (form().inMenu; as names) {
+  <p class="cap menu">{{ 'PREPARATION_FIELDS_PREVIEW_MENU' | translate: { names } }}</p>
+}
+
+<!-- Read as "Grind size: 24 clicks, preset"; the line above says "preset" once for the eye. -->
+<ng-template #boxOf let-box>
+  <div class="box" role="listitem" [class.wide]="box.isWide" [class.read]="box.isRead">
+    <span class="visually-hidden">{{ box.said }}</span>
+    <span class="name" aria-hidden="true" [attr.data-name]="box.name">{{ box.name }}</span>
+    <ng-container *ngTemplateOutlet="valueOf; context: { $implicit: box }" />
+  </div>
+</ng-template>
+
+<ng-template #valueOf let-box>
+  @if (box.number) {
+    <span class="value bq-figure" aria-hidden="true">{{ box.number }}@if (box.unit) {<small> {{ box.unit }}</small>}</span>
+  } @else {
+    <span class="value words" aria-hidden="true" [class.empty]="!box.words">{{ box.words || none }}</span>
+  }
+</ng-template>

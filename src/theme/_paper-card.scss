@@ -1,0 +1,29 @@
+// A card of the redesigned brew: of the page of the barista mode and of the form.
+
+// What it lies on. Its edge in the dark is inside, so the card keeps its measures.
+@mixin surface {
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-card);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-list-card-edge);
+}
+
+// Its heading, with a sign (`ion-icon`) before the words.
+@mixin heading {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 2.25);
+  margin: 0;
+  padding: calc(var(--bq-space-1) * 2.75) var(--bq-card-pad) 0;
+  font-size: var(--bq-type-lead);
+  font-weight: 650;
+  line-height: var(--bq-leading-heading);
+  letter-spacing: -0.005em;
+
+  ion-icon {
+    flex: none;
+    font-size: 1.25rem;
+    color: var(--bq-brass);
+  }
+}

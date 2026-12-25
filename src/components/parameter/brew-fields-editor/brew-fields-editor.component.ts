@@ -23,8 +23,8 @@ import {
 import { BrewCardLevelsComponent } from '../brew-card-levels/brew-card-levels.component';
 import { BrewCardPreviewComponent } from '../brew-card-preview/brew-card-preview.component';
 import { BrewFieldListComponent } from '../brew-field-list/brew-field-list.component';
-import { BrewFieldPreviewComponent } from '../brew-field-preview/brew-field-preview.component';
 import { CustomParameters } from '../custom-parameter-editor';
+import { FormPreviewComponent } from '../form-preview';
 
 /** The tabs of the page of the fields: the brew form and the brew card. */
 export type FieldsTab = 'form' | 'card';
@@ -46,7 +46,7 @@ export type FieldsTab = 'form' | 'card';
     TranslatePipe,
     TabPanelDirective,
     BrewFieldListComponent,
-    BrewFieldPreviewComponent,
+    FormPreviewComponent,
     BrewCardLevelsComponent,
     BrewCardPreviewComponent,
     IonSegment,
