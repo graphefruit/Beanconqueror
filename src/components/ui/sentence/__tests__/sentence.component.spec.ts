@@ -101,6 +101,13 @@ describe('SentenceComponent', () => {
     expect(getComputedStyle(strong).fontWeight).toBe('600');
   });
 
+  it('shows a sign that nobody has to hear', async () => {
+    await show(['Bean ', { sign: '→' }, ' Kiambu AA']);
+
+    expect(element().textContent).toContain('Bean → Kiambu AA');
+    expect(element().querySelector('[aria-hidden]').textContent).toBe('→');
+  });
+
   it('keeps its words and its number in the order they are read, on a page from right to left', async () => {
     host.dir.set('rtl');
     const figure: SentencePart = { number: '36', unit: 'g' };

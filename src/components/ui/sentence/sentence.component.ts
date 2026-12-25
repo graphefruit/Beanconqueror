@@ -8,7 +8,7 @@ import {
 import type { Sentence, SentencePart } from '../../../interfaces/i18n/sentence';
 
 interface ShownPart {
-  readonly look: 'words' | 'strong' | 'figure';
+  readonly look: 'words' | 'strong' | 'figure' | 'sign';
   readonly text: string;
   readonly unit: string;
 }
@@ -16,6 +16,9 @@ interface ShownPart {
 function shownPart(part: SentencePart): ShownPart {
   if (typeof part === 'string') {
     return { look: 'words', text: part, unit: '' };
+  }
+  if ('sign' in part) {
+    return { look: 'sign', text: part.sign, unit: '' };
   }
   return 'strong' in part
     ? { look: 'strong', text: part.strong, unit: '' }
@@ -64,6 +67,9 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
             }
             @case ('strong') {
               <b [textContent]="part.text"></b>
+            }
+            @case ('sign') {
+              <span aria-hidden="true" [textContent]="part.text"></span>
             }
             @default {
               <span [textContent]="part.text"></span>

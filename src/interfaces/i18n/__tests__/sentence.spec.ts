@@ -1,5 +1,10 @@
 import type { AppText } from '../appText';
-import { Sentence, sentenceOf, sentenceText } from '../sentence';
+import {
+  joinedSentence,
+  Sentence,
+  sentenceOf,
+  sentenceText,
+} from '../sentence';
 
 const GRAMS = { number: '36', unit: 'g' };
 
@@ -31,10 +36,33 @@ describe('sentenceOf', () => {
     ).toEqual([GRAMS, ': ', { strong: 'V60' }]);
   });
 
+  it('takes a whole sentence as a part', () => {
+    const when = ['today, ', { number: '07:42', unit: '' }];
+
+    expect(
+      sentenceOf(translating('Filled in like {{when}}.'), 'LIKE', { when }),
+    ).toEqual(['Filled in like ', ...when, '.']);
+    expect(
+      sentenceOf(translating('Filled in like {{when}}'), 'LIKE', {
+        when: 'an earlier brew',
+      }),
+    ).toEqual(['Filled in like ', 'an earlier brew']);
+  });
+
   it('is only the words of a translation that names no part', () => {
     expect(
       sentenceOf(translating('It runs'), 'RUNS', { grams: GRAMS }),
     ).toEqual(['It runs']);
+  });
+});
+
+describe('sentences behind each other', () => {
+  it('are parted by a dot', () => {
+    expect(
+      joinedSentence(['Control', ['Stops at ', GRAMS], 'Slot 12']),
+    ).toEqual(['Control', ' · ', 'Stops at ', GRAMS, ' · ', 'Slot 12']);
+    expect(joinedSentence(['Control'])).toEqual(['Control']);
+    expect(joinedSentence([])).toEqual([]);
   });
 });
 
@@ -44,6 +72,7 @@ describe('sentenceText', () => {
     [['Webhook stops at ', GRAMS], 'Webhook stops at 36 g'],
     [['Saves in ', { number: '10', unit: '' }, ' s'], 'Saves in 10 s'],
     [[{ strong: 'Not in reach.' }, ' Is it on?'], 'Not in reach. Is it on?'],
+    [['Bean ', { sign: '→' }, ' Kiambu AA'], 'Bean Kiambu AA'],
   ];
   for (const [sentence, text] of cases) {
     it(`is "${text}"`, () => {
