@@ -340,6 +340,10 @@ describe('RecipeRowComponent', () => {
       expect(places[1].from - places[0].to).toBeCloseTo(8, 0);
       expect(places[2].from - places[1].to).toBeCloseTo(8, 0);
       expect(places[2].to).toBe(PHONE);
+      // A longer name has a wider box.
+      expect(places.map(({ from, to }) => Math.round(to - from))).toEqual([
+        115, 92, 135,
+      ]);
       expect(fieldOf('Mahlgrad').getAttribute('inputmode')).toBeNull();
     });
 

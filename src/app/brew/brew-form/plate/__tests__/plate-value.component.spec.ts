@@ -176,7 +176,9 @@ describe('PlateValueComponent', () => {
       );
       expect(page.all('.typed')).toEqual([]);
 
+      // Without a box, which would ask for it.
       await show({ ...NO_DOSE, state: 'readonly' });
+      expect(page.all('.box')).toEqual([]);
       expect(page.find('.number').textContent.trim()).toBe('–');
       expect(page.find('.visually-hidden').textContent.trim()).toBe(
         'Dosis: leer',

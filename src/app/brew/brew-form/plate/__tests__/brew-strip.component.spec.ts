@@ -205,11 +205,13 @@ describe('BrewStripComponent', () => {
         const arrows = page.all('.choice .last + ion-icon');
         expect(arrows.length).toBe(2);
         for (const arrow of arrows) {
-          const word = [...arrow.previousElementSibling.getClientRects()].at(
-            -1,
-          );
-          const { right, top } = arrow.getBoundingClientRect();
-          expect(right).withContext(`${width}`).toBeCloseTo(word.right, 0);
+          const name = document.createRange();
+          name.selectNodeContents(arrow.previousElementSibling);
+          const word = [...name.getClientRects()].at(-1);
+          const { left, top } = arrow.getBoundingClientRect();
+          expect(left - word.right)
+            .withContext(`${width}`)
+            .toBeCloseTo(2, 0);
           expect(top)
             .withContext(`${width}`)
             .toBeGreaterThan(word.top - 3);
