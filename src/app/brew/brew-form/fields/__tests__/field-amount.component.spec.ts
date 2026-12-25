@@ -29,7 +29,7 @@ class HostComponent {
 
 const BRIX = 'Brix in TDS umrechnen';
 const READ = 'Vom Refraktometer lesen';
-const CHART = 'Extraktionsdiagramm anzeigen';
+const CHART = 'Diagramm zur Extraktion anzeigen';
 
 describe('FieldAmountComponent', () => {
   let page: DrawnPart<HostComponent>;
@@ -57,6 +57,18 @@ describe('FieldAmountComponent', () => {
     await show(YIELD);
     expect(words()).toEqual(['Diagramm']);
     expect(names()).toEqual([CHART]);
+  });
+
+  // Whoever speaks to the phone says the word that stands on the key.
+  it('has the word of each key in its name', async () => {
+    for (const view of [TDS, YIELD]) {
+      await show(view);
+      for (const { ariaLabel, textContent } of keys()) {
+        expect(ariaLabel.toLowerCase().split(' ')).toContain(
+          textContent.trim().toLowerCase(),
+        );
+      }
+    }
   });
 
   it('has only the keys that are of use now', async () => {

@@ -49,7 +49,7 @@ const TOOL_KEYS: readonly ToolKey[] = [
   {
     tool: 'extractionChart',
     word: 'BREW_AMOUNT.CHART',
-    name: 'A11Y.SHOW_EXTRACTION_CHART',
+    name: 'BREW_AMOUNT.SHOW_CHART',
     icon: 'analytics-outline',
     told: { do: 'open', sheet: 'extraction' },
   },

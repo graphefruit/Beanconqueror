@@ -1750,6 +1750,7 @@
         "READS": "liest …",
         "READS_SAID": "Refraktometer liest",
         "CHART": "Diagramm",
+        "SHOW_CHART": "Diagramm zur Extraktion anzeigen",
         "EXTRACTION": "TDS {{tds}} · Extraktionsausbeute {{yield}}",
         "IDEAL": "im Zielbereich",
         "NOT_IDEAL": "außerhalb des Zielbereichs",

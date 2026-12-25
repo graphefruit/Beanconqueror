@@ -1750,6 +1750,7 @@
         "READS": "reading …",
         "READS_SAID": "Refractometer is reading",
         "CHART": "Chart",
+        "SHOW_CHART": "Show extraction chart",
         "EXTRACTION": "TDS {{tds}} · Extraction yield {{yield}}",
         "IDEAL": "within the target range",
         "NOT_IDEAL": "outside the target range",
