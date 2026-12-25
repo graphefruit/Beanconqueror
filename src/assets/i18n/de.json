@@ -4280,6 +4280,7 @@
         "RANGE_FROM": "{{name}}, von",
         "RANGE_TO": "{{name}}, bis",
         "STARS": "{{name}}: {{rating}} von {{max}} Sternen",
+        "STARS_HALF": "Noch einmal auf denselben Stern tippen gibt einen halben, ein drittes Mal keine Bewertung.",
         "RATING_OF": "{{name}}: {{rating}} von {{max}}",
         "RANGE_FROM_VALUE": "von {{value}}",
         "RANGE_TO_VALUE": "bis {{value}}",

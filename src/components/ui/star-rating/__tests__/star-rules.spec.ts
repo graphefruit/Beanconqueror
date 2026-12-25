@@ -1,0 +1,38 @@
+import { starFill, STARS, tappedRating } from '../star-rules';
+
+describe('tappedRating', () => {
+  const cases: [string, number, number, boolean, number][] = [
+    ['gives the star that is tapped', 4, 0, false, 4],
+    ['gives another star', 2, 4, false, 2],
+    ['takes the star back with the next tap on it', 4, 4, false, 0],
+    ['gives the star that is tapped, with halves', 4, 0, true, 4],
+    ['gives another star, with halves', 5, 3.5, true, 5],
+    ['gives half of the star with the next tap on it', 4, 4, true, 3.5],
+    ['takes the rating back with the third tap', 4, 3.5, true, 0],
+    ['gives half a star at the least', 1, 1, true, 0.5],
+    ['takes half a star back', 1, 0.5, true, 0],
+    ['fills a star that a stored rating reaches into', 4, 3.7, true, 4],
+    ['begins anew where a rating was never given', 1, -1, true, 1],
+  ];
+  for (const [name, tapped, now, halves, next] of cases) {
+    it(name, () => {
+      expect(tappedRating(tapped, now, halves)).toBe(next);
+    });
+  }
+});
+
+describe('starFill', () => {
+  const cases: [string, number, ReturnType<typeof starFill>[]][] = [
+    ['fills the stars up to a rating', 3, [1, 1, 1, 0, 0]],
+    ['fills half of the star a rating reaches into', 3.5, [1, 1, 1, 0.5, 0]],
+    ['shows what lies between two stars as half', 3.7, [1, 1, 1, 0.5, 0]],
+    ['fills all of them', 5, [1, 1, 1, 1, 1]],
+    ['fills none without a rating', 0, [0, 0, 0, 0, 0]],
+    ['fills none for the rating of -1 of older brews', -1, [0, 0, 0, 0, 0]],
+  ];
+  for (const [name, rating, fills] of cases) {
+    it(name, () => {
+      expect(STARS.map((star) => starFill(star, rating))).toEqual(fills);
+    });
+  }
+});

@@ -542,6 +542,8 @@ brew-timer,
 :root {
   // A sign or a word gives way to another; a part opens or turns.
   --motion-fast: 160ms;
+  // What comes in one after the other: from one to the next.
+  --motion-next: 45ms;
   --motion-base: 220ms;
   // A bar fills once, as it comes into sight.
   --motion-bar: 600ms;

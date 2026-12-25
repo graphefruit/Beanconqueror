@@ -46,3 +46,40 @@ svg {
 button.on svg {
   fill: currentColor;
 }
+
+// On a brew: brass over a thin edge, the stars a little closer. They grow with the text,
+// as far as five of them fit the card of a narrow phone.
+:host(.brass) {
+  margin-inline: calc(var(--bq-space-1) * -2.25);
+
+  button {
+    color: var(--bq-border-field);
+  }
+
+  button + button {
+    margin-inline-start: calc(var(--bq-space-1) * -0.75);
+  }
+
+  ion-icon {
+    grid-area: 1 / 1;
+    width: calc(0.625em + var(--bq-space-4));
+    height: calc(0.625em + var(--bq-space-4));
+    color: inherit;
+  }
+
+  .fill {
+    color: var(--bq-brass);
+  }
+
+  .new {
+    animation: come-in var(--motion-fast) var(--motion-ease) backwards;
+    animation-delay: calc(var(--after) * var(--motion-next));
+  }
+}
+
+@keyframes come-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}

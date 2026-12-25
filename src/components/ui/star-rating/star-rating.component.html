@@ -1,28 +1,49 @@
+@let words =
+  {
+    ofFive: 'A11Y.RANGE_VALUE_OF_MAX' | translate: { value: '#', max: 5 },
+    none: 'VALUE_NOT_RATED' | translate,
+  };
 <div
   class="stars"
   role="radiogroup"
   [attr.aria-label]="label()"
-  [attr.aria-describedby]="describedBy()"
+  [attr.aria-describedby]="describedFrom()"
 >
-  @for (star of stars; track star) {
+  @for (star of stars(); track star.place) {
     <button
-      #star
+      #button
       type="button"
       role="radio"
-      [class.on]="star <= value()"
-      [attr.aria-checked]="star === value()"
-      [attr.aria-label]="
-        'A11Y.RANGE_VALUE_OF_MAX' | translate: { value: star, max: 5 }
-      "
-      [tabIndex]="star === focusable() ? 0 : -1"
-      (click)="choose(star, $event)"
-      (keydown)="move($event, $index)"
+      [class.on]="star.fill > 0"
+      [attr.aria-checked]="star.isChecked"
+      [attr.aria-label]="textOf(star.rating, words)"
+      [tabIndex]="star.place === focusable() ? 0 : -1"
+      (click)="tap(star, $event, words)"
+      (keydown)="move(star, $event, words)"
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path
-          d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"
-        />
-      </svg>
+      @if (brass()) {
+        <ion-icon name="star-outline" aria-hidden="true" />
+        @if (star.fill > 0) {
+          <!-- Half a star is its first half, in either direction of reading. -->
+          <ion-icon
+            class="fill"
+            aria-hidden="true"
+            [class.new]="star.after !== null"
+            [style.--after]="star.after"
+            [name]="star.fill === 1 ? 'star' : 'star-half'"
+            [flipRtl]="true"
+          />
+        }
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"
+          />
+        </svg>
+      }
     </button>
   }
 </div>
+@if (half()) {
+  <span hidden [id]="hintId">{{ 'A11Y.STARS_HALF' | translate }}</span>
+}
