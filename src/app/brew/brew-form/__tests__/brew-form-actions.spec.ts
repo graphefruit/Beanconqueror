@@ -1,5 +1,6 @@
 import { ScreenLoader } from '../../../../services/screenLoader/screen-loader.service';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import type { SheetModule } from '../../sheets/sheet-opener';
 import { AutomaticSave } from '../automatic-save';
 import { BrewDuties } from '../brew-duties';
 import { BrewEntryEditor } from '../brew-entry-editor';
@@ -143,11 +144,12 @@ describe('the sheets of the form', () => {
 
   it('load by their names, each with something that opens it', async () => {
     const loader = form.get(ScreenLoader);
-    const loaded: object[] = [];
+    const loaded: unknown[] = [];
+    // What a sheet asks for has cases of its own; this form has only stand-ins.
+    const opensNothing = { open: () => undefined };
     spyOn(loader, 'load').and.callFake(async (load) => {
-      const file = await load();
-      loaded.push(file as object);
-      return file;
+      loaded.push(((await load()) as SheetModule).open);
+      return opensNothing as Awaited<ReturnType<typeof load>>;
     });
     const names = [
       'bean anotherBean method mill water vessel tools change sources',
@@ -161,6 +163,7 @@ describe('the sheets of the form', () => {
       await form.get(BrewFormSheets).open(name);
     }
 
+    expect(loaded).toEqual(names.map(() => jasmine.any(Function)));
     expect(new Set(loaded).size).toBe(names.length);
   });
 
