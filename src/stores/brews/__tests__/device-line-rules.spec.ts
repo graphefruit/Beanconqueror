@@ -14,6 +14,7 @@ import {
   deviceLines,
   deviceStatus,
   readingCells,
+  sourceNames,
 } from '../device-line-rules';
 import type { DeviceFacts } from '../device-standing-rules';
 import type { DeviceKey } from '../device-text';
@@ -304,6 +305,23 @@ describe('the devices of a brew', () => {
         devices: { pressureSensor: both, thermometer: both },
       });
       expect(cellsNamedBy(readingCells(facts, GERMAN))).toBe('value');
+    });
+
+    it('and tell for each who sends it, also a device that is gone', () => {
+      const names = (brew: string) =>
+        sourceNames(readingCells(factsOf(brew), GERMAN));
+
+      expect(names('XENIA scale')).toEqual({
+        weight: 'Bookoo Themis',
+        pressure: 'Xenia',
+        temperature: 'Xenia',
+      });
+      expect(names('filter cells')).toEqual({
+        weight: 'Bookoo Themis',
+        secondWeight: 'Bookoo Themis',
+      });
+      expect(names('-pressureSensor')).toEqual({ pressure: 'Popsicle' });
+      expect(names('filter')).toEqual({});
     });
   });
 

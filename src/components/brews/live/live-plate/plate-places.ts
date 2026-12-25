@@ -5,6 +5,7 @@ import type {
 import type { MeasureSources } from '../../../../brew-session/rules/measure-sources';
 import type { AppText } from '../../../../interfaces/i18n/appText';
 import { sentenceOf } from '../../../../interfaces/i18n/sentence';
+import type { SenderNames } from '../../../../stores/brews/device-line-rules';
 import type { CellValue } from '../../../../stores/brews/device-standing-rules';
 import type { DeviceWarning } from '../../../../stores/brews/device-warning-rules';
 import {
@@ -32,7 +33,6 @@ export interface PlateFacts {
   readonly target: BrewTarget | null;
   /** Grams, see LivePlateFacts. */
   readonly dose: number | undefined;
-  /** Who sends a value, "Bookoo Themis". */
   readonly names: SenderNames;
   /** The lines of the chart below, none without one. */
   readonly curves: readonly ShownCurve[];
@@ -45,7 +45,6 @@ export interface PlateFacts {
   readonly msDigits: number;
 }
 
-export type SenderNames = Readonly<Partial<Record<CellValue, string>>>;
 export type ShownCurve = Pick<GraphCurve, 'key' | 'color' | 'visible'>;
 
 export interface PlateWords {

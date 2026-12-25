@@ -20,6 +20,7 @@ import type {
 import type { MeasureSources } from '../../../../brew-session/rules/measure-sources';
 import type { ClockTime } from '../../../../brew-session/rules/timer-status';
 import { appLanguage, appText } from '../../../../services/i18n/app-language';
+import type { SenderNames } from '../../../../stores/brews/device-line-rules';
 import type { DeviceWarning } from '../../../../stores/brews/device-warning-rules';
 import {
   liveBarShare,
@@ -34,11 +35,7 @@ import { NoteLineComponent } from '../../note-line/note-line.component';
 import { oncePerFrame } from '../readings/frame-writer';
 import { ReadingComponent } from '../readings/reading.component';
 import { ReadingsComponent } from '../readings/readings.component';
-import {
-  isWeightIgnored,
-  type SenderNames,
-  type ShownCurve,
-} from './plate-places';
+import { isWeightIgnored, type ShownCurve } from './plate-places';
 import { plateView } from './plate-view';
 import { TargetBarComponent } from './target-bar.component';
 
@@ -90,7 +87,7 @@ export class LivePlateComponent {
    * ratio go by it then, and not by what lies on the scale.
    */
   public readonly result = input<number>();
-  /** Who sends the values, "Bookoo Themis". */
+  /** Who sends the values, see sourceNames(). */
   public readonly names = input<SenderNames>({});
   /** The lines of the chart below, whose colours stand beside the names. */
   public readonly curves = input<readonly ShownCurve[]>([]);

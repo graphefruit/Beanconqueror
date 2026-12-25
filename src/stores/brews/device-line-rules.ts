@@ -4,6 +4,7 @@ import type { AppText } from '../../interfaces/i18n/appText';
 import {
   BesideDevice,
   BrewDevice,
+  CellValue,
   DeviceFacts,
   hasPlace,
   isInReach,
@@ -104,6 +105,16 @@ export function cellsNamedBy(
 ): 'device' | 'value' {
   const names = new Set(cells.map(({ name }) => name));
   return cells.length > 2 || names.size < cells.length ? 'value' : 'device';
+}
+
+/** Who sends a value, "Bookoo Themis". */
+export type SenderNames = Readonly<Partial<Record<CellValue, string>>>;
+
+/** For a place that shows more values than those that a device sends, as the plate of a brew. */
+export function sourceNames(
+  cells: readonly Pick<ReadingCell, 'value' | 'name'>[],
+): SenderNames {
+  return Object.fromEntries(cells.map(({ value, name }) => [value, name]));
 }
 
 /** A device in the sheet. */
