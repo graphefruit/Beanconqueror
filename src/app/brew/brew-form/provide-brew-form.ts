@@ -7,6 +7,7 @@ import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormActions } from './brew-form-actions';
 import { BrewFormBar } from './brew-form-bar';
+import { BrewFormChange } from './brew-form-change';
 import { BrewFormChart } from './brew-form-chart';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
@@ -41,6 +42,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewEntryState,
     BrewFormActions,
     BrewFormBar,
+    BrewFormChange,
     BrewFormChart,
     BrewFormDevices,
     BrewFormFacts,

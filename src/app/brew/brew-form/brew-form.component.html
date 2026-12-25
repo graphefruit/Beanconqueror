@@ -38,6 +38,7 @@
             <app-note-line
               opens="sheet"
               [text]="view.changed()?.text ?? ''"
+              [shorter]="view.changed()?.shorter ?? []"
               [actions]="undo()"
               (opened)="run({ do: 'open', sheet: 'change' })"
               (acted)="run({ do: 'undo' })"

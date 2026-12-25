@@ -20,12 +20,12 @@ import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
 import type { MachineFacts } from '../machines/machine-face';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
+import { BrewFormChange } from './brew-form-change';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSources } from './brew-form-sources';
 import type { BeanOfBlend } from './cards/bean-of-blend';
 import { cardViews, workedOutIn } from './cards/card-views';
-import { changedView } from './cards/changed-view';
 import { webhookLine } from './cards/webhook-line';
 import { FormTyping } from './form-typing';
 import { headLine } from './head-line';
@@ -53,6 +53,7 @@ import { ValueTakes } from './value-takes';
 export class BrewFormView {
   private readonly brew = inject(BrewEntryState);
   private readonly facts = inject(BrewFormFacts);
+  private readonly lastChange = inject(BrewFormChange);
   private readonly devices = inject(BrewFormDevices);
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
@@ -215,11 +216,7 @@ export class BrewFormView {
     machineView(this.brew.entry(), this.machineFacts(), this.devices.words()),
   );
   public readonly webhook = this.shown(webhookLine);
-  public readonly changed = this.shown(() =>
-    this.phase() === 'before'
-      ? changedView(this.change(), this.facts.words())
-      : undefined,
-  );
+  public readonly changed = this.shown(() => this.lastChange.told()?.line);
 
   public readonly cards = this.shown(() => {
     const { stored, recordedAnew, at } = this.brew.entry();

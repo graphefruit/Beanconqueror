@@ -21,6 +21,7 @@ import type {
   InSession,
   NextHeld,
 } from '../../../stores/brews/brew-entry-held';
+import { changeFacts } from '../../../stores/brews/brew-entry-held-change-rules';
 import { isUntold } from '../../../stores/brews/brew-entry-held-choice-rules';
 import {
   afterEvent,
@@ -45,7 +46,12 @@ import {
   planOf,
   withClocks,
 } from '../../../stores/brews/brew-entry-save-rules';
+import type { EquipmentSources } from '../../../stores/brews/brew-equipment-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
+import type {
+  BrewMoment,
+  ChangeFacts,
+} from '../../../stores/brews/changed-value-rules';
 import { withShotTime } from '../../../stores/brews/shot-import-rules';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewFormSources } from './brew-form-sources';
@@ -183,6 +189,15 @@ export class BrewEntryState {
     return session
       ? { ...session.measured(), time: session.clock.now() }
       : NO_SHOT;
+  }
+
+  /** What the last choice is told from; `now` is what the form shows of the brew. */
+  public changeFacts(
+    now: BrewMoment,
+    equipment: EquipmentSources,
+  ): ChangeFacts | undefined {
+    const sources = { ...this.asked(), equipment };
+    return changeFacts(this.now(), this.measured(), now, sources);
   }
 
   /** Runs a rule on the brew. False where it does not hold now, or the session refuses. */

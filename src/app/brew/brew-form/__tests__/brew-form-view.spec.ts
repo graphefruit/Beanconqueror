@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { BluetoothTypes, ScaleType } from '../../../../classes/devices/types';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
+import { sentenceText } from '../../../../interfaces/i18n/sentence';
 import {
   brewAt,
   BREWS,
@@ -84,7 +85,7 @@ describe('what the parts of the form are given', () => {
 
     form.get(BrewEntryEditor).chooseBean('brazil');
     expect(cards()[0]).toBe('changed');
-    expect(view.changed()?.text).toBe('Grind Setting');
+    expect(sentenceText(view.changed().text)).toBe('Bean brazil: 1 new value');
 
     form.session.start();
     expect(cards()).not.toContain('changed');

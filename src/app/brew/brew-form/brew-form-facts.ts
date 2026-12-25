@@ -13,6 +13,7 @@ import {
   equipmentNames,
   fieldsWithoutChoice,
   grinderOfGrind,
+  type EquipmentSources,
 } from '../../../stores/brews/brew-equipment-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import type {
@@ -81,15 +82,19 @@ export class BrewFormFacts {
     });
   });
 
-  private readonly equipment = computed(() => {
+  /** Where the names of what is chosen are looked up. */
+  public readonly equipmentSources = computed<EquipmentSources>(() => {
     const { methods, mills } = this.stored.choice();
-    const { draft, stored, at } = this.brew.entry();
-    const sources = {
+    return {
       methods,
       mills,
       ...this.stored.equipment(),
       words: this.dayWords(),
     };
+  });
+  private readonly equipment = computed(() => {
+    const { draft, stored, at } = this.brew.entry();
+    const sources = this.equipmentSources();
     return {
       chosen: equipmentNames(draft.values, at, sources),
       nothingToChoose: fieldsWithoutChoice(draft.values, !!stored, sources),

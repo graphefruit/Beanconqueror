@@ -1,0 +1,250 @@
+import type { AppText } from '../../../interfaces/i18n/appText';
+import {
+  joinedSentence,
+  sentenceOf,
+  type Sentence,
+} from '../../../interfaces/i18n/sentence';
+import {
+  whenSentence,
+  type SourceWords,
+} from '../../../stores/brews/brew-entry-source-rules';
+import { boxLabel } from '../../../stores/brews/brew-field-rules';
+import { BREW_FIELDS, type BrewField } from '../../../stores/brews/brew-fields';
+import type { GrindField } from '../../../stores/brews/brew-prefill-index';
+import {
+  changeOrigins,
+  type ChangeOrigin,
+  type OriginSources,
+} from '../../../stores/brews/change-origin-rules';
+import {
+  seenChange,
+  type ChangedOf,
+  type ChangedValue,
+  type ChangeFacts,
+  type KeptValue,
+  type ReadAs,
+  type SeenChange,
+} from '../../../stores/brews/changed-value-rules';
+import {
+  chosenKind,
+  type ChosenKind,
+} from '../../../stores/brews/chosen-kind-rules';
+import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
+import { listText } from '../../../stores/core/list-text';
+import { NO_VALUE } from '../../../stores/core/number-text';
+import { shownBurrName } from '../../../stores/mills/burr-rules';
+import { changedView, type ChangedView } from '../brew-form/cards/changed-view';
+import { changeTiles, type TileSources } from './change-tiles';
+import type { ChangedRow, ChangeView, KeptRow } from './change-view';
+
+/**
+ * What the last choice in a brew has changed, in the words of its sheet and of the line that
+ * stays in the form, as a pure function.
+ */
+
+export type ChangeViewSources = TileSources & OriginSources;
+
+export interface ToldChange {
+  readonly view: ChangeView;
+  readonly line: ChangedView;
+}
+
+/** What the names in the sentence of the sources go by. */
+interface MadeWith {
+  /** The name of the method that the brew has now. */
+  readonly method: string;
+  /** Its grinder has several burrs, so what was ground with it goes by them. */
+  readonly hasBurrs: boolean;
+}
+
+const TITLES: Readonly<Record<ChosenKind, string>> = {
+  bean: 'BREW_CHANGE.BEAN',
+  beanGone: 'BREW_CHANGE.BEAN_GONE',
+  method: 'BREW_CHANGE.METHOD',
+  mill: 'BREW_CHANGE.GRINDER',
+  burrs: 'BREW_CHANGE.BURRS',
+  source: 'BREW_CHANGE.SOURCE',
+};
+
+/** As the page of the machine calls what a new brew begins with. */
+const STARTS = {
+  fixed: 'PREPARATION_MACHINE_STOP_START_FIXED',
+  bean: 'PREPARATION_MACHINE_STOP_START_BEAN',
+  last: 'PREPARATION_MACHINE_STOP_START_LAST',
+} as const;
+
+function originText(
+  origin: ChangeOrigin,
+  { method, hasBurrs }: MadeWith,
+  words: SourceWords,
+): Sentence {
+  const { t, language } = words;
+  const namesOf = (fields: readonly GrindField[]) =>
+    listText(
+      fields.map((field) => t(boxLabel(field))),
+      language,
+    );
+  switch (origin.by) {
+    case 'brew': {
+      const like = origin.isOffered
+        ? 'BREW_CHANGE.OFFERED_LIKE'
+        : 'BREW_SOURCE.FILLED_LIKE';
+      return sentenceOf(t, like, { when: whenSentence(origin.at, words) });
+    }
+    case 'bean':
+      return t('BREW_CHANGE.LAST_WITH_BEAN', { names: namesOf(origin.fields) });
+    case 'mill': {
+      const last = hasBurrs ? 'LAST_WITH_BURRS' : 'LAST_WITH_GRINDER';
+      return t(`BREW_CHANGE.${last}`, { names: namesOf(origin.fields) });
+    }
+    case 'vessel':
+      return t('BREW_CHANGE.LAST_VESSEL');
+    case 'stop':
+      return t('BREW_CHANGE.STOP_START', { start: t(STARTS[origin.from]) });
+    case 'noBrew':
+      return t('BREW_CHANGE.NO_BREW');
+    case 'noGrind':
+      return t(`BREW_CHANGE.${hasBurrs ? 'NO_GRIND_BURRS' : 'NO_GRIND'}`);
+    case 'off':
+      return t(`BREW_CHANGE.${origin.isElsewhere ? 'OFF_HERE' : 'OFF'}`, {
+        method,
+      });
+    case 'notFilled':
+      return t('BREW_CHANGE.NOT_FILLED', { names: namesOf(origin.fields) });
+  }
+}
+
+/** What is chosen or written in words; everything else is a number. */
+const IN_WORDS: ReadonlySet<BrewField['kind']> = new Set<BrewField['kind']>([
+  'choice',
+  'choices',
+  'text',
+  'note',
+]);
+
+/** A number in the digits of values with its unit, or the words that somebody has chosen. */
+export function valueSentence(
+  of: ChangedOf,
+  { text, unit = '' }: ReadAs,
+): Sentence {
+  const isInWords =
+    of === 'grind_size'
+      ? isGrindInWords(text)
+      : of !== 'stop' && IN_WORDS.has(BREW_FIELDS[of].kind);
+  return isInWords ? text : [{ number: text, unit }];
+}
+
+/** Without a value there is a dash. */
+function shownValue(of: ChangedOf, value: ReadAs): Sentence {
+  return value.text === '' ? NO_VALUE : valueSentence(of, value);
+}
+
+/** "250 grams", or "empty". */
+function saidValue(
+  { text, unit, unitSaid = unit }: ReadAs,
+  t: AppText,
+): string {
+  return text === ''
+    ? t('BREW_CHANGE.EMPTY')
+    : [text, unitSaid].filter((word) => !!word).join(' ');
+}
+
+const BECAME = {
+  emptied: 'BREW_CHANGE.CLEARED',
+  dropped: 'BREW_CHANGE.REMOVED',
+  off: 'BREW_CHANGE.OFF_NOW',
+} as const;
+
+function changedRow(
+  { of, label, before, became, now }: ChangedValue,
+  t: AppText,
+): ChangedRow {
+  const name = t(label);
+  const word = became === 'changed' ? undefined : t(BECAME[became]);
+  // One unit is enough for two numbers that have the same.
+  const isUnitTwice = became === 'changed' && before.unit === now.unit;
+  return {
+    of,
+    name,
+    before: shownValue(of, isUnitTwice ? { text: before.text } : before),
+    now: word ?? shownValue(of, now),
+    said: t(`BREW_CHANGE.${became === 'dropped' ? 'ROW_GONE' : 'ROW'}`, {
+      name,
+      before: saidValue(before, t),
+      now: word ?? saidValue(now, t),
+    }),
+  };
+}
+
+function keptRow(
+  { of, label, by, now, hint, instead }: KeptValue,
+  t: AppText,
+): KeptRow {
+  const name = t(label);
+  const value = valueSentence(of, now);
+  const own = by === 'own' ? 'BREW_SOURCE.OWN' : 'BREW_CHANGE.MEASURED';
+  return {
+    of,
+    name,
+    text:
+      now.text === ''
+        ? t('BREW_CHANGE.STAYS_EMPTY', { name })
+        : sentenceOf(t, 'BREW_CHANGE.STAYS', { name, value }),
+    by: hint ?? t(own),
+    isForAnother: hint !== undefined,
+    ...(instead && {
+      take: sentenceOf(t, 'BREW_CHANGE.TAKE', {
+        value: valueSentence(of, instead),
+      }),
+    }),
+  };
+}
+
+function rowsOf(
+  { changed }: SeenChange,
+  t: AppText,
+): Pick<ChangeView, 'grind' | 'rows'> {
+  const size = changed.find(({ of }) => of === 'grind_size');
+  const isInWords =
+    size && [size.before, size.now].some(({ text }) => isGrindInWords(text));
+  const rows = changed.map((value) => changedRow(value, t));
+  const grind = isInWords ? undefined : rows.find(({ of }) => of === size?.of);
+  return {
+    ...(grind && { grind }),
+    rows: rows.filter((row) => row !== grind),
+  };
+}
+
+/** Undefined where nobody would see a difference: then there is nothing to tell of. */
+export function toldChange(
+  facts: ChangeFacts,
+  sources: ChangeViewSources,
+): ToldChange | undefined {
+  const seen = seenChange(facts);
+  if (!seen) {
+    return undefined;
+  }
+  const { words, millOf } = sources;
+  const { t } = words;
+  const { entry, chosen } = facts.now.facts;
+  const { change, values } = entry.draft;
+  const kind = chosenKind(change, values);
+  const tiles = changeTiles(entry.draft, seen.bringsMill, sources);
+  const madeWith = {
+    method: chosen.method_of_preparation ?? '',
+    hasBurrs: shownBurrName(millOf(values.mill), values) !== '',
+  };
+  const from = changeOrigins(facts, seen, sources).map((origin) =>
+    originText(origin, madeWith, words),
+  );
+  return {
+    view: {
+      title: t(TITLES[kind]),
+      tiles,
+      from: joinedSentence(from),
+      ...rowsOf(seen, t),
+      kept: seen.kept.map((value) => keptRow(value, t)),
+    },
+    line: changedView(kind, tiles[0].name, seen, words),
+  };
+}

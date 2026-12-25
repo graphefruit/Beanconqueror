@@ -8,6 +8,7 @@ import {
   type Sentence,
 } from '../../interfaces/i18n/sentence';
 import { listText } from '../core/list-text';
+import { languageTag } from '../core/number-text';
 import { timeText } from '../core/value-text';
 import {
   DateFormats,
@@ -114,6 +115,16 @@ export function keptWhen(at: number, words: SourceWords): string {
 /** "today, 07:42", "yesterday, 15:20", and before that the day alone. */
 export function whenText(at: number, words: SourceWords): string {
   return sentenceText(whenSentence(at, words));
+}
+
+/** The same as a name of its own: "Today, 07:42". */
+export function whenTitle(at: number, words: SourceWords): string {
+  const text = whenText(at, words);
+  const [first] = text;
+  return (
+    first.toLocaleUpperCase(languageTag(words.language)) +
+    text.slice(first.length)
+  );
 }
 
 /** The same with the time in the digits of values. */
