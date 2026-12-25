@@ -348,3 +348,17 @@ ion-footer {
   gap: var(--bq-space-3);
   margin: 0;
 }
+
+// Over a sheet of a brew the words of the rows and of the keys stand at the edge of the title,
+// their grounds reach beyond it. The content has the gutter already.
+:host(.flat) {
+  ion-list.bq-rows,
+  ion-searchbar.bq-search {
+    --bq-gutter: 0px;
+  }
+
+  .reset-line {
+    padding: 0;
+    margin-inline-end: calc(-1 * var(--bq-space-2));
+  }
+}

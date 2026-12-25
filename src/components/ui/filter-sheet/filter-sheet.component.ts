@@ -1,4 +1,4 @@
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -48,6 +48,7 @@ import {
   MultiChoiceResult,
 } from '../choice-multi-sheet/choice-multi-sheet.component';
 import { openChosen } from '../choice-sheet/choice-sheet.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 
 /** A value of a section; `label` is shown as given, `count` after it. */
 export interface FilterOption {
@@ -94,6 +95,8 @@ export interface FilterFacet {
   readonly options: readonly FilterOption[];
   /** A component with the inputs of `FacetRowsInputs`. */
   readonly rows?: Type<unknown>;
+  /** The values chosen in words, where they are none of the options, e.g. a range. */
+  readonly text?: (chosen: readonly string[]) => string;
 }
 
 /**
@@ -207,7 +210,7 @@ export function facetOptions(
 @Component({
   selector: 'app-filter-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.flat]': 'flat()' },
   imports: [
     TranslatePipe,
     IonHeader,
@@ -225,8 +228,10 @@ export function facetOptions(
     IonRange,
     IonSearchbar,
     NgComponentOutlet,
+    NgTemplateOutlet,
     RangeNameDirective,
     SearchbarNameDirective,
+    SheetHeadComponent,
   ],
   styleUrl: './filter-sheet.component.scss',
   templateUrl: './filter-sheet.component.html',
@@ -238,12 +243,18 @@ export class FilterSheetComponent {
   private readonly backButton = viewChild('backButton', {
     read: ElementRef<HTMLElement>,
   });
+  private readonly sheetHead = viewChild<
+    SheetHeadComponent,
+    ElementRef<HTMLElement>
+  >(SheetHeadComponent, { read: ElementRef });
   private readonly pageRows = viewChildren('pageRow', {
     read: ElementRef<HTMLElement>,
   });
 
   public readonly model = input.required<FilterSheetModel>();
   public readonly state = input.required<FilterState>();
+  /** Over a sheet of a brew, it has the look and the head of that. */
+  public readonly flat = input(false);
 
   protected readonly sort = linkedSignal(() => this.state().sort);
   protected readonly reversed = linkedSignal(() => this.state().reversed);
@@ -352,7 +363,7 @@ export class FilterSheetComponent {
         .map((option) => option.label);
       return {
         facet,
-        summary: names.join(', '),
+        summary: facet.text?.(values) ?? names.join(', '),
         chosen: values.length > 0,
         page: facet.rows !== undefined,
       };
@@ -427,11 +438,13 @@ export class FilterSheetComponent {
       const next = this.focusNext();
       const target =
         next === BACK
-          ? this.backButton()
-          : this.pageRows().find((row) => row.nativeElement.id === next);
+          ? (this.backButton()?.nativeElement ??
+            this.sheetHead()?.nativeElement.querySelector<HTMLElement>('.back'))
+          : this.pageRows().find((row) => row.nativeElement.id === next)
+              ?.nativeElement;
       if (target) {
         this.focusNext.set(null);
-        void focusControl(target.nativeElement);
+        void focusControl(target);
       }
     });
   }
@@ -439,21 +452,27 @@ export class FilterSheetComponent {
   /**
    * Opens the sheet: from the bottom on a phone, a centred dialog on a
    * tablet. Resolves the state chosen, or undefined when it was closed.
+   * `flat` over a sheet of a brew.
    */
   public static async open(
     modalController: ModalController,
     tablet: boolean,
     model: FilterSheetModel,
     state: FilterState,
+    { flat = false } = {},
   ): Promise<FilterState | undefined> {
-    const modal = await modalController.create({
-      component: FilterSheetComponent,
+    const looks = [
       // As high as its content; with filters one size, which keeps
       // the foot with its button in view.
-      cssClass:
-        model.groups.length > 0 ? ['bq-sheet', 'bq-sheet--tall'] : 'bq-sheet',
+      ...(model.groups.length > 0 ? ['bq-sheet--tall'] : []),
+      ...(flat ? ['bq-sheet--flat'] : []),
+    ];
+    const modal = await modalController.create({
+      component: FilterSheetComponent,
+      cssClass: looks.length > 0 ? ['bq-sheet', ...looks] : 'bq-sheet',
       ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      componentProps: { model, state },
+      ...(flat ? { handle: false } : {}),
+      componentProps: { model, state, ...(flat ? { flat } : {}) },
     });
     await modal.present();
     const { data, role } = await modal.onWillDismiss<FilterState>();

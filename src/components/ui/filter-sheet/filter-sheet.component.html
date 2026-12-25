@@ -1,37 +1,55 @@
-<ion-header>
-  <ion-toolbar class="bq-head">
-    @if (facet(); as facet) {
-      <ion-buttons slot="start">
-        <ion-button #backButton class="back" [attr.aria-label]="'LIST_FILTER_BACK' | translate" (click)="back()">
-          <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
-        </ion-button>
-      </ion-buttons>
-      <div class="head">
-        <h1 class="title">{{ facet.title }}</h1>
-        <ion-button class="reset bq-text" fill="clear" [disabled]="!facet.any" (click)="clearPage()">{{
-          'LIST_FILTER_CLEAR_SELECTION' | translate
-        }}</ion-button>
-      </div>
-    } @else {
-      <ion-buttons slot="start">
-        <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target, false)">
-          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-        </ion-button>
-      </ion-buttons>
-      <!-- In place of ion-title, which keeps one line: the title wraps. -->
-      <div class="head">
-        <h1 class="title">{{ 'LIST_FILTER_TITLE' | translate }}</h1>
-      </div>
-    }
-  </ion-toolbar>
-</ion-header>
+@if (flat()) {
+  <app-sheet-head
+    [title]="facet()?.title ?? ('LIST_FILTER_TITLE' | translate)"
+    [backName]="facet() ? ('LIST_FILTER_BACK' | translate) : undefined"
+    (back)="back()"
+    (closed)="close($event, false)"
+  />
+} @else {
+  <ion-header>
+    <ion-toolbar class="bq-head">
+      @if (facet(); as facet) {
+        <ion-buttons slot="start">
+          <ion-button #backButton class="back" [attr.aria-label]="'LIST_FILTER_BACK' | translate" (click)="back()">
+            <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+          </ion-button>
+        </ion-buttons>
+        <div class="head">
+          <h1 class="title">{{ facet.title }}</h1>
+          <ng-container [ngTemplateOutlet]="clearSelection" />
+        </div>
+      } @else {
+        <ion-buttons slot="start">
+          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target, false)">
+            <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+          </ion-button>
+        </ion-buttons>
+        <!-- In place of ion-title, which keeps one line: the title wraps. -->
+        <div class="head">
+          <h1 class="title">{{ 'LIST_FILTER_TITLE' | translate }}</h1>
+        </div>
+      }
+    </ion-toolbar>
+  </ion-header>
+}
+<ng-template #clearSelection>
+  <ion-button class="reset bq-text" fill="clear" [disabled]="!facet()?.any" (click)="clearPage()">{{
+    'LIST_FILTER_CLEAR_SELECTION' | translate
+  }}</ion-button>
+</ng-template>
 <ion-content>
   @if (facet(); as facet) {
+    @if (flat()) {
+      <div class="reset-line"><ng-container [ngTemplateOutlet]="clearSelection" /></div>
+    }
     @if (facet.searchable) {
       <ion-searchbar
-        class="search bq-field"
+        class="search"
+        [class.bq-field]="!flat()"
+        [class.bq-search]="flat()"
         [placeholder]="'LIST_FILTER_SEARCH_VALUES' | translate"
         [searchName]="'LIST_FILTER_SEARCH_VALUES' | translate"
+        [namePlaceholder]="flat()"
         [value]="query()"
         (ionInput)="query.set($event.detail.value ?? '')"
       />
@@ -143,12 +161,12 @@
           @if (group.row) {
             @let summary = group.chosen || ('LIST_FILTER_ALL_VALUES' | translate: { count: group.options.length });
             <ion-list class="bq-rows group">
-              <ion-item #pageRow lines="none" button detail="true" class="facet" [id]="'filter-sheet-facet-' + index" (click)="openPage(index)"
+              <ion-item #pageRow lines="none" button [attr.detail]="!flat()" class="facet" [id]="'filter-sheet-facet-' + index" (click)="openPage(index)"
                 ><span class="visually-hidden">{{ group.title }}, {{ summary }}</span
                 ><span class="facet-words" aria-hidden="true"
                   ><span class="facet-title">{{ group.title }}</span
                   ><span class="facet-chosen" [class.set]="!!group.chosen">{{ summary }}</span></span
-                ></ion-item
+                >@if (flat()) {<ion-icon slot="end" name="chevron-forward-outline" aria-hidden="true" />}</ion-item
               >
             </ion-list>
           } @else {
