@@ -3,6 +3,7 @@ import {
   BrewAmounts,
   extractionYield,
   gramsPerLiter,
+  tdsOfBrix,
 } from '../brew-extraction-rules';
 
 const { ESPRESSO, FULL_IMMERSION, PERCOLATION, POUR_OVER } =
@@ -91,5 +92,17 @@ describe('gramsPerLiter', () => {
     expect(gramsPerLiter({ ...WHOLE, brew_beverage_quantity: 0 }, ESPRESSO))
       .withContext('beverage')
       .toBeUndefined();
+  });
+});
+
+describe('tdsOfBrix', () => {
+  it('is what is dissolved in coffee that a refractometer for sugar shows so many degrees of', () => {
+    expect(tdsOfBrix(1.8)).toBeCloseTo(1.426024, 6);
+    expect(tdsOfBrix(10)).toBeCloseTo(8.2499, 6);
+  });
+
+  it('is never below nothing', () => {
+    expect(tdsOfBrix(0)).toBe(0);
+    expect(tdsOfBrix(0.005)).toBe(0);
   });
 });

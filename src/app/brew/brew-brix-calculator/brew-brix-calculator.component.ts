@@ -17,6 +17,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { tdsOfBrix } from '../../../stores/brews/brew-extraction-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 
 @Component({
@@ -65,14 +66,9 @@ export class BrewBrixCalculatorComponent {
       return;
     }
 
-    let tdsValue: number = (0.0036 * brix + 0.7897) * brix - 0.0071;
-    if (tdsValue < 0) {
-      tdsValue = 0;
-    }
-    tdsValue = +tdsValue.toFixed(2);
     this.modalController.dismiss(
       {
-        tds: tdsValue,
+        tds: +tdsOfBrix(brix).toFixed(2),
         dismissed: true,
       },
       undefined,

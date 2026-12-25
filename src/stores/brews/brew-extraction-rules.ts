@@ -38,3 +38,11 @@ export function gramsPerLiter(
     ? (grind_weight * 1000) / liquid
     : undefined;
 }
+
+/**
+ * Percent of coffee that is dissolved, from the degrees that a refractometer for sugar shows. Its
+ * line lies a little below 0 at the start.
+ */
+export function tdsOfBrix(brix: number): number {
+  return Math.max(0, (0.0036 * brix + 0.7897) * brix - 0.0071);
+}
