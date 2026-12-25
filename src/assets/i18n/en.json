@@ -1637,6 +1637,19 @@
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
         "BAG_EMPTY": "the bag is empty"
     },
+    "BREW_FIELD": {
+        "MILL_SPEED": "Grind speed",
+        "MILLILITRES_SAID": "millilitres",
+        "GRAMS_PER_LITRE_SAID": "grams per litre",
+        "DELETED": "deleted",
+        "RUNS": "running",
+        "SCALE_GONE": "scale missing",
+        "GRIND_FOR": "for {{mill}}",
+        "OWN_GRIND_FOR": "yours · for {{mill}}",
+        "VESSEL_TAKEN_OFF": "{{grams}} taken off",
+        "LOCKED": "locked during the brew",
+        "NOTHING_TO_CHOOSE": "none added yet"
+    },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "weight ignored",

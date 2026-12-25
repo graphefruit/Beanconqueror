@@ -1637,6 +1637,19 @@
         "ONLY_LEFT_IN_BAG": "nur noch {{grams}} in der Packung",
         "BAG_EMPTY": "die Packung ist leer"
     },
+    "BREW_FIELD": {
+        "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
+        "MILLILITRES_SAID": "Milliliter",
+        "GRAMS_PER_LITRE_SAID": "Gramm pro Liter",
+        "DELETED": "gelöscht",
+        "RUNS": "läuft",
+        "SCALE_GONE": "Waage fehlt",
+        "GRIND_FOR": "für {{mill}}",
+        "OWN_GRIND_FOR": "von dir · für {{mill}}",
+        "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
+        "LOCKED": "während der Brühung gesperrt",
+        "NOTHING_TO_CHOOSE": "noch keins angelegt"
+    },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "Gewicht ignoriert",

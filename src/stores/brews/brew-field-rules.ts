@@ -289,3 +289,18 @@ export function fieldLabel(key: BrewFieldKey): string {
   const field = BREW_FIELDS[key];
   return field.kind === 'computed' ? field.label : LABELS.getLabel(key);
 }
+
+/** Names of the form for fields whose own has the unit in it, or asks for a yes or no. */
+const NAMES_IN_BOX: Readonly<Partial<Record<BrewFieldKey, string>>> = {
+  grind_weight: 'BREW_CARD_GRIND_WEIGHT',
+  bean_weight_in: 'BREW_CARD_BEAN_WEIGHT_IN',
+  mill_speed: 'BREW_FIELD.MILL_SPEED',
+  tds: 'BREW_CARD_TDS',
+  calculated_extraction_yield: 'BREW_CARD_EXTRACTION_YIELD',
+  set_custom_brew_time: 'BREW_CREATION_DATE',
+};
+
+/** The key of the name of a field where its unit stands beside the value. */
+export function boxLabel(key: BrewFieldKey): string {
+  return NAMES_IN_BOX[key] ?? fieldLabel(key);
+}
