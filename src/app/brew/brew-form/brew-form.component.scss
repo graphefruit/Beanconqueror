@@ -64,7 +64,7 @@ app-live-view {
    ends beside it. */
 @media (orientation: landscape) and (max-height: 500px) {
   :host {
-    --live-column: clamp(328px, 46%, 360px);
+    --live-column: calc(clamp(328px, 46%, 360px) + var(--bq-edge-start, 0px));
   }
 
   app-live-view.both {
@@ -72,6 +72,8 @@ app-live-view {
   }
 
   app-form-foot.beside-chart {
+    --bq-edge-end: 0px;
+
     justify-self: start;
     inline-size: var(--live-column);
   }

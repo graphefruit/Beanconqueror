@@ -1,18 +1,21 @@
 // The bar of the new brew form, on top of brew-bar.component.scss: 68 high at 100 %, what
 // can be tapped is round, and beside the main button the sign stands over the word. Its
 // widths go by the size of the text, not by the screen; on a wide one it keeps to the
-// column of the form.
+// column of the form. It goes from edge to edge, also of a phone that lies on its side, where
+// its buttons keep clear of the camera.
 :host(.round) {
   container: brew-bar / inline-size;
   box-shadow: 0 -1px 0 var(--bq-card-line);
 
   .line {
+    --beside-column: calc((100% - var(--bq-brew-column)) / 2);
+    --edge-start: calc(var(--bq-gutter) + var(--bq-edge-start, 0px));
+    --edge-end: calc(var(--bq-gutter) + var(--bq-edge-end, 0px));
+
     align-items: stretch;
     min-height: 0;
-    padding-inline: max(
-      var(--bq-gutter),
-      calc((100% - var(--bq-brew-column)) / 2)
-    );
+    padding-inline: max(var(--edge-start), var(--beside-column))
+      max(var(--edge-end), var(--beside-column));
     padding-bottom: var(--bq-space-3);
   }
 

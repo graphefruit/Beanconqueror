@@ -1345,6 +1345,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The status bar in the colour of a dark head while its screen is open    | `ThemeService.darkenStatusBar()`                                       | `src/services/theme/theme.service.ts`                         |
 | The bar at the foot of the new brew form and its live view              | `barOf()`, `sessionActionOf()`; `app-brew-bar` with `round`            | `src/stores/brews/brew-bar-rules.ts`                          |
 | The column of a brew on a wide screen; the whole width instead of it    | `--bq-brew-column`; set to `100%` by the page                          | `src/theme/bq-tokens.scss`                                    |
+| What the camera of a phone on its side takes at either end of a line    | `--bq-edge-start`, `--bq-edge-end`                                     | `src/theme/bq-tokens.scss`                                    |
 | An outline for a scale, tare, grinder, stopwatch, pressure, vessel …    | `ion-icon name="beanconqueror-nodo-…"`                                 | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet below each other, Cancel in ink below the main   | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
 | A question in the form of a brew: a sentence, its answers side by side  | `QuestionSheetComponent.ask()`                                         | `src/components/ui/question-sheet/`                           |

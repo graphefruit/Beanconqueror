@@ -39,7 +39,9 @@ app-header {
   grid-area: 2 / 1;
   display: grid;
   min-width: 0;
-  padding: var(--bq-space-3) var(--bq-gutter);
+  padding-block: var(--bq-space-3);
+  padding-inline: calc(var(--bq-gutter) + var(--bq-edge-start))
+    calc(var(--bq-gutter) + var(--bq-edge-end));
   background: none;
 }
 
@@ -48,6 +50,7 @@ app-header {
   grid-area: 3 / 1;
   min-width: 0;
   padding-block-start: var(--bq-space-2);
+  padding-inline: var(--bq-edge-start) var(--bq-edge-end);
   container-type: inline-size;
 }
 
@@ -151,12 +154,21 @@ app-live-chart {
     contain: none;
   }
 
+  // Title and numbers reach the side alone where a line begins, the chart that where it ends.
+  :host(.both) app-header {
+    --ion-safe-area-left: 0px;
+    --ion-safe-area-right: 0px;
+    padding-inline-start: var(--bq-edge-start);
+  }
+
   :host(.both) .panel {
     min-height: 0;
+    padding-inline-end: var(--bq-gutter);
     overflow-y: auto;
   }
 
-  .graph {
+  :host(.both) .graph {
     grid-area: 1 / 2 / 4 / 3;
+    padding-inline-start: 0;
   }
 }

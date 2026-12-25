@@ -246,6 +246,10 @@ $bq-on-action-primary: #ffffff;
   // Page edge of titles, the search, section titles and the edge of cards:
   // they all line up. 24 on tablets (below).
   --bq-gutter: var(--bq-space-4);
+  // What the camera of a phone that lies on its side takes of the screen, where a line begins
+  // and where it ends; 0 on any other. For what reaches the edge and is no toolbar of Ionic.
+  --bq-edge-start: var(--ion-safe-area-left, 0px);
+  --bq-edge-end: var(--ion-safe-area-right, 0px);
   // Inside cards and cards of rows.
   --bq-card-pad: var(--bq-space-3);
   // Between cards; leaves room for the focus ring.
@@ -344,6 +348,11 @@ $bq-on-action-primary: #ffffff;
 // Tablets keep the wider edge of their content column (TabletLayoutService).
 :root.bq-tablet {
   --bq-gutter: var(--bq-content-gutter);
+}
+
+:root[dir='rtl'] {
+  --bq-edge-start: var(--ion-safe-area-right, 0px);
+  --bq-edge-end: var(--ion-safe-area-left, 0px);
 }
 
 // ── Typography ──────────────────────────────────────────────────────────────

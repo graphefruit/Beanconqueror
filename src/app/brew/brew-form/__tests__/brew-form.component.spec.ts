@@ -8,6 +8,7 @@ import {
 import { FakeScale } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { useScreen } from '../../../../test-utils/screen-size';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { tap } from '../../../../test-utils/tap';
 import { BrewEntryEditor } from '../brew-entry-editor';
@@ -241,6 +242,68 @@ describe('the form of a brew', () => {
     expect(boxes()).toEqual(before);
     const { top, bottom } = boxOf('app-live-view');
     expect([top, bottom]).toEqual([0, before[2][0]]);
+  });
+
+  describe('on a phone that lies on its side', () => {
+    useScreen(844, 390);
+
+    const box = (selector: string) =>
+      form.find(selector).getBoundingClientRect();
+
+    beforeEach(async () => {
+      form.resize(844, 390);
+      form.session.sources.set(sourcesWith({ scale: true }));
+      await form.filled();
+      form.get(BrewFormActions).run({ do: 'live' });
+      await form.drawn();
+    });
+
+    it('has the live view beside its chart, which is as high as the screen', () => {
+      const [graph, panel, foot] = ['.graph', '.panel', 'app-form-foot'].map(
+        box,
+      );
+      expect([graph.top, graph.bottom]).toEqual([0, 390]);
+      expect([graph.left, graph.right]).toEqual([360, 844]);
+      expect(panel.right).toBe(360);
+      expect(panel.bottom).toBeCloseTo(foot.top, 0);
+      expect([foot.left, foot.right, foot.bottom]).toEqual([0, 360, 390]);
+    });
+
+    it('has the bar as wide as the form again once that is back', async () => {
+      tap(form.find('app-live-view'), 'Back to the brew');
+      await form.drawn();
+      expect(box('app-form-foot').width).toBe(844);
+    });
+
+    it('keeps what is read and tapped clear of a camera in the screen', async () => {
+      const page = form
+        .find('app-live-view')
+        .closest<HTMLElement>('app-brew-form');
+      const sizes = {
+        '--bq-gutter': '16px',
+        '--bq-brew-column': '632px',
+        '--bq-edge-start': '59px',
+        '--bq-edge-end': '34px',
+      };
+      Object.entries(sizes).forEach(([name, size]) =>
+        page?.style.setProperty(name, size),
+      );
+      await form.drawn();
+      const [title, plate, bar, tare, done, chart] = [
+        'app-live-view app-header ion-toolbar',
+        'app-live-plate',
+        'app-brew-bar',
+        'app-brew-bar .side',
+        'app-brew-bar .main',
+        'app-live-chart',
+      ].map(box);
+      expect([title.left, title.right]).toEqual([59, 419]);
+      expect([plate.left, plate.right]).toEqual([75, 403]);
+      // The line above the keys goes on to the edge of the screen.
+      expect([bar.left, bar.right]).toEqual([0, 419]);
+      expect([tare.left, done.right]).toEqual([75, 403]);
+      expect([chart.left, chart.right]).toEqual([419, 810]);
+    });
   });
 
   it('gives a part below the live view nothing new until that closes', async () => {
