@@ -645,14 +645,41 @@ describe('LivePlateComponent', () => {
       tick(72);
       expect(text('app-live-plate')).toMatch(/1:12/);
       expect(page().querySelector('app-readings')).toBeNull();
-      const number = box('.time .digits > span');
-      expect(number.height).toBeGreaterThan(140);
-      const middle = box('app-live-plate');
-      expect((number.left + number.right) / 2).toBeCloseTo(
-        (middle.left + middle.right) / 2,
-        0,
-      );
+      expect(box('.time .digits > span').height).toBeGreaterThan(140);
     });
+
+    it('has that clock in the middle, also on a tablet and on a phone that lies on its side', async () => {
+      host.devices.set({ ...NO_MACHINE, scale: false, espresso: false });
+      host.warnings.set([]);
+      for (const [width, height] of [
+        [390, 844],
+        [1024, 768],
+        [844, 390],
+      ]) {
+        setScreen(width, height);
+        host.width.set(width - 32);
+        await settle();
+        tick(72);
+        const [number, plate] = [
+          box('.time .digits > span'),
+          box('app-live-plate'),
+        ];
+        expect((number.left + number.right) / 2)
+          .withContext(`${width}`)
+          .toBeCloseTo((plate.left + plate.right) / 2, 0);
+        expect(number.height)
+          .withContext(`${width}`)
+          .toBeLessThan(height / 2);
+      }
+    });
+  });
+
+  it('has reading and time at once as it comes into sight, not with the next frame', async () => {
+    await create();
+    host.plate().show(SHOT, { seconds: 24, milliseconds: 0 });
+    expect(text('.weight .digits')).toBe('31,7');
+    expect(text('.time .digits')).toBe('0:24');
+    expect(share()).toBe('0.880');
   });
 
   describe('can be told', () => {

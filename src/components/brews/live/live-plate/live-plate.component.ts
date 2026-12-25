@@ -170,6 +170,14 @@ export class LivePlateComponent {
     this.showTimeSoon();
   }
 
+  /** Both at once, as the plate comes into sight: with the next frame it would be too late. */
+  public show(reading: BrewReading, time: ClockTime): void {
+    this.reading = reading;
+    this.time = time;
+    this.showReading();
+    this.showTime();
+  }
+
   private showReading(): void {
     const target = this.target();
     const reading =

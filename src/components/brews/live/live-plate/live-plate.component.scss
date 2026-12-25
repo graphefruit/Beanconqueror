@@ -233,7 +233,8 @@ app-note-line {
   }
 
   .clock {
-    --most: 260px;
+    --most: min(34vh, 260px);
     display: flex;
+    align-items: stretch;
   }
 }
