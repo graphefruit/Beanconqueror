@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  ViewContainerRef,
+  type ComponentRef,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import Api from '@meticulous-home/espresso-api';
@@ -657,27 +663,50 @@ describe('The machine of the method of a screen', () => {
     link.dispose();
   });
 
-  it('is let go with the component that has asked for it', async () => {
-    const stub = importedMachineStub('GAGGIMATE');
-    await screen.open(undefined);
-    stub.install();
-    await screen.store(stub.connection);
+  describe('that a page has asked for', () => {
     @Component({
       changeDetection: ChangeDetectionStrategy.OnPush,
       template: '',
     })
-    class BrewScreenComponent {
+    class BrewPageComponent {
       public readonly machine = inject(MachineConnections).of(screen.method);
     }
-    const fixture = TestBed.createComponent(BrewScreenComponent);
-    const told: string[] = [];
-    fixture.componentInstance.machine.moments$.subscribe(({ kind }) =>
-      told.push(kind),
-    );
-    await advance(1000);
-    expect(told).toEqual(['comes', 'ready']);
+    /** Pages are put into the outlet of Ionic. */
+    @Component({
+      changeDetection: ChangeDetectionStrategy.OnPush,
+      template: '',
+    })
+    class OutletComponent {
+      public readonly place = inject(ViewContainerRef);
+    }
+    let page: ComponentRef<BrewPageComponent>;
+    let told: string[];
 
-    fixture.destroy();
-    expect(told).toEqual(['comes', 'ready', 'goes']);
+    beforeEach(async () => {
+      const stub = importedMachineStub('GAGGIMATE');
+      await screen.open(undefined);
+      stub.install();
+      await screen.store(stub.connection);
+      const { place } =
+        TestBed.createComponent(OutletComponent).componentInstance;
+      page = place.createComponent(BrewPageComponent);
+      told = [];
+      page.instance.machine.moments$.subscribe(({ kind }) => told.push(kind));
+      await advance(1000);
+      expect(told).toEqual(['comes', 'ready']);
+    });
+
+    it('is let go with that', () => {
+      page.destroy();
+      expect(told).toEqual(['comes', 'ready', 'goes']);
+    });
+
+    it('is let go with another method also while that is in the background, where Ionic lets it show no changes', async () => {
+      page.changeDetectorRef.detach();
+      screen.chooseOther();
+      await advance(1000);
+
+      expect(told).toEqual(['comes', 'ready', 'goes']);
+    });
   });
 });

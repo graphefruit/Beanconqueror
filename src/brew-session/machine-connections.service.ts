@@ -64,8 +64,15 @@ export class MachineConnections {
       shared: this.shared,
       log: (message, error) => uiLog.error(message, error),
     });
-    effect(() => machine.follow());
-    inject(DestroyRef).onDestroy(() => machine.dispose());
+    // Not an effect of the page: Ionic stops those of one that is in the background.
+    const following = effect(() => machine.follow(), {
+      injector: this.injector,
+      manualCleanup: true,
+    });
+    inject(DestroyRef).onDestroy(() => {
+      following.destroy();
+      machine.dispose();
+    });
     return machine;
   }
 
