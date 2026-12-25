@@ -1644,6 +1644,15 @@
         "SCALE_ON_CHANGE": "Die Waage ist verbunden, sendet das Gewicht aber erst, wenn es sich ändert. Leg etwas auf die Waage.",
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
+    "BEAN_CHOICE": {
+        "ROASTED": "geröstet {{date}}",
+        "ALL_IN_BREW": "Alle deine Bohnen sind schon in dieser Brühung.",
+        "NONE_IN_STOCK": "Keine weitere Bohne vorrätig.",
+        "NEW": "Neue Bohne anlegen",
+        "ANOTHER": "Weitere Bohne",
+        "REMOVE": "Entfernen",
+        "CHOOSE_NTH": "Bohne {{number}} wählen"
+    },
     "BREW_BEAN_LINE": {
         "LEFT": "noch {{grams}}",
         "ONLY_LEFT": "nur noch {{grams}}",
@@ -1658,6 +1667,17 @@
         "STOP": "Stopp",
         "WATER": "Wasser",
         "TEMPERATURE": "Temperatur"
+    },
+    "BREW_GRIND": {
+        "FINER": "feiner",
+        "COARSER": "gröber",
+        "FINER_TO": "Feiner, auf {{grind}}",
+        "COARSER_TO": "Gröber, auf {{grind}}",
+        "LAST": "zuletzt",
+        "OF_OTHER_BEAN": "von anderer Bohne",
+        "OF_OTHER_BEAN_SHORT": "andere Bohne",
+        "SEE_ALL": "Mahlgrade mit dieser Bohne ansehen",
+        "TAKE": "Mahlgrad {{grind}} übernehmen"
     },
     "BREW_FORM": {
         "EDIT": "Brühung bearbeiten",
