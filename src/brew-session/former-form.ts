@@ -11,8 +11,13 @@ import type { SessionClock } from './session-clock';
 
 /** What only the old form needs of a brew session. The file goes with that form. */
 
-const NEW_BREW: BrewMode = { ...BREW_FORM, stopWeight: 'heldAtStart' };
-const EDITED_BREW: BrewMode = { ...STORED_BREW, stopWeight: 'heldAtStart' };
+const NEW_BREW: BrewMode = {
+  ...BREW_FORM,
+  stopWeight: 'heldAtStart',
+  tellsOfDevices: false,
+};
+const EDITED_BREW: BrewMode = { ...NEW_BREW, stored: STORED_BREW.stored };
+const SERIES: BrewMode = { ...BARISTA_SERIES, tellsOfDevices: false };
 
 /**
  * That of the old form, which learns only from its inputs what page it serves. The weight at
@@ -23,7 +28,7 @@ export function modeOfFormerForm(page: {
   readonly edits: boolean;
 }): BrewMode {
   if (page.barista) {
-    return BARISTA_SERIES;
+    return SERIES;
   }
   return page.edits ? EDITED_BREW : NEW_BREW;
 }

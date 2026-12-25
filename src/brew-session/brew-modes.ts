@@ -25,6 +25,11 @@ export interface BrewMode {
   /** The weight below which a dry coffee does not end it. */
   readonly endsAbove: 'dose' | 'target';
   /**
+   * The view hears more of the devices than what the brew records of them: what they measure
+   * before it, and that its machine answers no more. The old form shows neither.
+   */
+  readonly tellsOfDevices: boolean;
+  /**
    * The protection against a cup that is lifted or put down. Its values were found at
    * machines, so only a trial at one can change them.
    */
@@ -53,6 +58,7 @@ export const BREW_FORM: BrewMode = {
   webhook: true,
   lastDrips: 'asSet',
   endsAbove: 'dose',
+  tellsOfDevices: true,
   cup: { maxRise: 10, settleSeconds: null, taresNewOne: false },
 };
 
@@ -69,5 +75,6 @@ export const BARISTA_SERIES: BrewMode = {
   webhook: false,
   lastDrips: 'always',
   endsAbove: 'target',
+  tellsOfDevices: true,
   cup: { maxRise: 5, settleSeconds: 6, taresNewOne: true },
 };

@@ -76,6 +76,7 @@ export class BrewRun implements FormerFormSession {
         app,
         records: () => this.progress.records(),
         awaitsShot: () => this.progress.awaitsShot(),
+        isToBegin: () => this.isToBegin(),
         ignored: this.isIgnored,
         pass: (work) => this.progress.pass(work),
       },
@@ -161,8 +162,10 @@ export class BrewRun implements FormerFormSession {
 
   /** The scale is set back, then it is read and the sensors begin. */
   public async open(): Promise<boolean> {
-    const { readingPath, scaleLink, sensorLinks } = this.parts;
+    const { readingPath, scaleLink, sensorLinks, standingReadings } =
+      this.parts;
     const { stored } = this.mode;
+    standingReadings?.open();
     if (!this.app.hasBluetooth || scaleLink.connected()) {
       if (!stored && !(await this.setScaleBack())) {
         return false;
@@ -216,6 +219,18 @@ export class BrewRun implements FormerFormSession {
     };
   }
 
+  /** The brew, or in one that runs the shot of its machine: until then that tells nothing by itself. */
+  private isToBegin(): boolean {
+    switch (this.progress.phase()) {
+      case 'running':
+        return this.parts.machineLink.awaitsReadings();
+      case 'done':
+        return false;
+      default:
+        return !this.isAsStored();
+    }
+  }
+
   /** Its machine has no part in a brew, so no start waits until it is found. */
   private isOnlyImportedFrom(): boolean {
     const { type } = this.options.machine?.connection() ?? {};
@@ -243,7 +258,7 @@ export class BrewRun implements FormerFormSession {
         this.parts.machineLink.listenBetweenShots();
         break;
       case 'goes':
-        this.parts.machineLink.leave();
+        this.parts.machineGoes();
         break;
     }
   }

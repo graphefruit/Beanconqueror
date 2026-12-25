@@ -32,6 +32,7 @@ import { startTriggers } from './rules/start-rules';
 import { ScaleLink } from './scale-link';
 import { SensorLinks, type Sensor } from './sensor-links';
 import { SessionClock } from './session-clock';
+import { StandingReadings } from './standing-readings';
 import { WeightStops, type WeightStopsListener } from './weight-stops';
 
 /** What a brew has of the app around it. */
@@ -65,6 +66,8 @@ export interface BrewPartsOptions extends BrewSessionOptions {
   readonly records: () => boolean;
   /** It waits for a shot that somebody starts at its machine; the clock runs already. */
   readonly awaitsShot: () => boolean;
+  /** See StandingReadingsOptions. */
+  readonly isToBegin: () => boolean;
   /** The user has the brew ignore the scale. */
   readonly ignored: () => boolean;
   /** Does all that a device sets off as one pass, see Passes. */
@@ -120,6 +123,8 @@ export class BrewParts {
   );
   /** Reads the scale and tells it what to do; nothing else in a brew does. */
   public readonly scaleLink = this.linkScale();
+  /** What sensors and machine measure before the brew, for a mode that tells of it. */
+  public readonly standingReadings = this.showStanding();
   /** Reads the pressure sensor and the thermometer; nothing else in a brew does. */
   public readonly sensorLinks = this.linkSensors();
   /** The machine of the brew, if it has one; nothing else in a brew starts it or listens to it. */
@@ -173,11 +178,20 @@ export class BrewParts {
   /** Ends all of them for good: nothing is heard, told or sent any more, and nothing runs. */
   public dispose(): void {
     this.readingPath.dispose();
+    this.standingReadings?.dispose();
     this.scaleLink.dispose();
     this.machineLink.dispose();
     this.madeUpReadings?.stop();
     this.sensorLinks.dispose();
     this.clock.dispose();
+  }
+
+  /** Told before its driver changes hands, see MachineMoment: nothing of it is of the next one. */
+  public machineGoes(): void {
+    this.machineLink.leave();
+    if (this.options.mode.tellsOfDevices) {
+      this.brewSources.machineGoes();
+    }
   }
 
   private settings(): DeepReadonly<ISettings> {
@@ -246,6 +260,22 @@ export class BrewParts {
     });
   }
 
+  private showStanding(): StandingReadings | undefined {
+    const { isToBegin, mode } = this.options;
+    return mode.tellsOfDevices
+      ? new StandingReadings(
+          { machine: () => this.machineLink.part(), isToBegin },
+          {
+            show: this.inPass((from, reading) =>
+              this.readingPath.show(from, reading),
+            ),
+            machineAnswered: () => this.brewSources.machineAnswered(),
+            machineLost: () => this.brewSources.machineLost(),
+          },
+        )
+      : undefined;
+  }
+
   private linkSensors(): SensorLinks {
     const { devices, logError } = this.options.app;
     return new SensorLinks(
@@ -262,6 +292,7 @@ export class BrewParts {
         temperature: this.inPass((reading) =>
           this.readingPath.temperature(reading),
         ),
+        standing: this.standingReadings,
         reached: this.inPass((sensor) => this.brew.sensorStarts(sensor)),
         silent: this.inPass((hint, name) =>
           this.brew.silent('pressure', hint, name, false),
@@ -319,7 +350,7 @@ export class BrewParts {
         startsLate: this.inPass(() => brew.startsLate()),
         unreachable: this.inPass((type) => brew.unreachable(type)),
         reachable: this.inPass(() => brew.reachable()),
-        lost: this.inPass(() => this.readingPath.lose('machine')),
+        lost: this.inPass(() => this.loseMachine()),
         stopTookNothing: this.inPass(() => this.brewEnd.weightStoppedNothing()),
         busy: this.inPass((key) => brew.busy(key)),
         notice: this.inPass((key, tone) => brew.notice(key, tone)),
@@ -338,7 +369,16 @@ export class BrewParts {
     this.readingPath.frame(machine.type, frame);
   }
 
+  /** With a word on it nothing more is awaited from the machine until it answers. */
+  private loseMachine(): void {
+    this.readingPath.lose('machine');
+    if (this.options.mode.tellsOfDevices) {
+      this.brewSources.machineLost();
+    }
+  }
+
   private takeShotEnd(): void {
+    this.brewSources.machineAnswered();
     if (this.sources().endBy.machine) {
       this.brewEnd.machineEnded();
       this.readingPath.machineEnded();

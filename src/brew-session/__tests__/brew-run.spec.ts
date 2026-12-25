@@ -4,7 +4,7 @@ import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { BARISTA_SERIES, STORED_BREW, type BrewMode } from '../brew-modes';
 import type { BrewReading } from '../brew-session';
-import type { FormerForm } from '../former-form';
+import { modeOfFormerForm, type FormerForm } from '../former-form';
 import type { MachineListener } from '../machines/brew-machine';
 import { SanremoBrewMachine } from '../machines/sanremo';
 import { DELAY } from './linked-scale';
@@ -123,6 +123,208 @@ describe('A brew session', () => {
       expect(await hand.run.open()).toBeTrue();
 
       expect(sensor.commands).toEqual(['ZERO', 'ENABLE']);
+    });
+  });
+
+  describe('before its start', () => {
+    /** A Sanremo YOU whose connection is open: what its driver holds. */
+    let holds: { pumpPress: number; tempBoilerCoffe: number } | undefined;
+
+    beforeEach(() => (holds = { pumpPress: 0.3, tempBoilerCoffe: 93.4 }));
+
+    const connectMachine = () =>
+      hand.connectMachine({
+        type: SANREMO_YOU,
+        connected: true,
+        driver: {
+          hasStatus: () => holds !== undefined,
+          getActualShotData: () => holds,
+        },
+      });
+
+    const sensorsSend = (bar: number, degrees: number) => {
+      sensor.put(bar);
+      sensor.report();
+      thermometer.temperatureChange.emit({
+        actual: degrees,
+        old: degrees,
+        date: new Date(),
+      });
+    };
+
+    const temperature = () => hand.run.readings.latest().temperature;
+    const beginAtScale = () => {
+      hand.run.progress.begins('scaleButton');
+      hand.run.parts.machineLink.prepareStart('scaleButton');
+      hand.run.parts.machineLink.begin();
+    };
+
+    it('tells what its sensors measure, and records nothing of it', async () => {
+      await Promise.all([hand.run.open(), advance(SET_BACK.length * DELAY)]);
+
+      sensorsSend(0.4, 21.5);
+
+      const { pressure, temperature } = readings.at(-1);
+      expect([pressure, temperature]).toEqual([0.4, 21.5]);
+      expect(hand.run.hasData()).toBeFalse();
+      expect(hand.run.measured().temperature).toBeUndefined();
+    });
+
+    it('tells once a second what its machine measures, until that tells it by itself', async () => {
+      connectMachine();
+      void hand.run.open();
+      await advance();
+      expect(hand.run.readings.latest()).toEqual(
+        jasmine.objectContaining({ pressure: 0.3, temperature: 93.4 }),
+      );
+
+      holds = { pumpPress: 0.2, tempBoilerCoffe: 93.5 };
+      await advance(1000);
+      expect(temperature()).toBe(93.5);
+
+      hand.run.progress.waits('scale');
+      holds = { pumpPress: 0.1, tempBoilerCoffe: 93.6 };
+      await advance(1000);
+      expect(temperature()).toBe(93.6);
+
+      // The brew runs, but no shot shows.
+      beginAtScale();
+      holds = { pumpPress: 0.1, tempBoilerCoffe: 94 };
+      await advance(2000);
+      expect(temperature()).toBe(94);
+      expect(hand.run.hasData()).toBeFalse();
+
+      machine.frame({ pressure: 9, temperature: 92 });
+      await advance(2000);
+      expect(temperature()).toBe(92);
+      hand.run.progress.stops();
+      hand.run.parts.machineLink.leave();
+      await advance(2000);
+      expect(temperature()).toBe(92);
+    });
+
+    it('says of a machine that it is away once it shows nothing any more, but not of the next one', async () => {
+      connectMachine();
+      void hand.run.open();
+      await advance();
+      expect(hand.run.sources().pressure).toBe('machine');
+
+      const before = holds;
+      holds = undefined;
+      await advance(1000);
+      expect(temperature()).toBeUndefined();
+      expect(hand.run.sources().away).toEqual(['machine']);
+      expect(hand.run.sources().pressure).toBe('pressureSensor');
+
+      hand.moments$.next({ kind: 'goes' });
+      connectMachine();
+      expect(hand.run.sources().away).toEqual([]);
+      await advance(1000);
+      expect(hand.run.sources().away).toEqual([]);
+
+      holds = before;
+      await advance(1000);
+      expect(temperature()).toBe(93.4);
+    });
+
+    it('tells nothing more of a machine that has gone', async () => {
+      connectMachine();
+      void hand.run.open();
+      await advance();
+
+      hand.connectMachine(undefined);
+      await advance(1000);
+
+      const { pressure } = hand.run.readings.latest();
+      expect([pressure, temperature()]).toEqual([undefined, undefined]);
+    });
+
+    it('tells it again of a machine that was lost between two shots', async () => {
+      open({ mode: BARISTA_SERIES });
+      connectMachine();
+      hand.moments$.next({ kind: 'ready' });
+      void hand.run.open();
+      await advance(1000);
+
+      const held = holds;
+      holds = undefined;
+      machine.lost();
+      await advance(1000);
+      expect(hand.run.readings.latest().temperature).toBeUndefined();
+      expect(hand.run.sources().away).toEqual(['machine']);
+
+      holds = held;
+      await advance(1000);
+      expect(hand.run.readings.latest().temperature).toBe(93.4);
+      expect(hand.run.sources().away).toEqual([]);
+    });
+
+    it('leaves the devices of a stored brew alone until that is recorded anew', async () => {
+      open({ mode: STORED_BREW });
+      connectMachine();
+      void hand.run.open();
+      await advance(1000);
+      expect(readings).toEqual([]);
+
+      hand.run.progress.resets();
+      await advance(1000);
+      expect(readings.at(-1).temperature).toBe(93.4);
+    });
+
+    it('tells the old form nothing of all that', async () => {
+      open({ mode: modeOfFormerForm({ barista: false, edits: false }) });
+      await Promise.all([hand.run.open(), advance(SET_BACK.length * DELAY)]);
+      sensorsSend(0.4, 21.5);
+      connectMachine();
+      await advance(1000);
+
+      expect(readings).toEqual([]);
+    });
+  });
+
+  describe('whose machine answers no more', () => {
+    let ended: string[];
+
+    const goesAway = (mode?: BrewMode) => {
+      open({ mode });
+      hand.connect(null);
+      ended = [];
+      hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });
+      const nothing = () => undefined;
+      followedBy({
+        ends: (cause) => ended.push(cause),
+        notice: nothing,
+        shotBegins: nothing,
+        shotStarted: nothing,
+      });
+      hand.run.parts.brewSources.hold();
+      begin();
+      hand.run.parts.machineLink.prepareStart('button');
+      hand.run.parts.machineLink.begin();
+      machine.shotStarted({}, 'a shot');
+      machine.frame({ pressure: 9 });
+      machine.lost();
+    };
+
+    it('says that it is away, until it answers', () => {
+      goesAway();
+      expect(hand.run.sources().away).toEqual(['machine']);
+      expect(hand.run.sources().machineMissing).toBeFalse();
+
+      machine.frame({ pressure: 8 });
+      expect(hand.run.sources().away).toEqual([]);
+    });
+
+    it('is over once it answers that its shot is, and has it for one that is there', () => {
+      goesAway();
+      machine.shotEnded();
+      expect(ended).toEqual(['machineEnded']);
+      expect(hand.run.sources().away).toEqual([]);
+    });
+
+    it('says nothing of it to the old form', () => {
+      goesAway(modeOfFormerForm({ barista: false, edits: false }));
+      expect(hand.run.sources().away).toEqual([]);
     });
   });
 

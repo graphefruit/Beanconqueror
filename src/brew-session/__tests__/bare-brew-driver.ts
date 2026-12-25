@@ -59,6 +59,7 @@ type Bare = Pick<
   | 'readings'
   | 'result'
   | 'running'
+  | 'sources'
   | 'state'
   | 'stopsAt'
   | 'wait'
@@ -200,6 +201,10 @@ class BareBrewDriver implements Bare {
 
   public measured(): Measured {
     return this.session.measured();
+  }
+
+  public sources(): ReturnType<BrewSessionDriver['sources']> {
+    return this.session.sources();
   }
 
   /** Only what comes from the session: a brew has it laid over what was typed. */
