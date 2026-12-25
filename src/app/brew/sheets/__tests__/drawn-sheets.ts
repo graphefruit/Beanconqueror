@@ -61,6 +61,8 @@ export class DrawnSheet {
     if (!this.view.hostView.destroyed) {
       this.view.destroy();
       this.element.remove();
+      // As Ionic says it, for whoever watches the page as long as a sheet is there.
+      this.element.dispatchEvent(new CustomEvent('ionModalDidDismiss'));
     }
   }
 
