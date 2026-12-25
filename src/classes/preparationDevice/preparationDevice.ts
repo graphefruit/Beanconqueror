@@ -34,6 +34,11 @@ export class PreparationDevice {
     this.preparation = preparation;
   }
 
+  /** Where the machine is reached; empty as long as nobody has entered that. */
+  public getAddress(): string {
+    return this.preparation.connectedPreparationDevice.url;
+  }
+
   public async deviceConnected(): Promise<boolean> {
     return null;
   }
