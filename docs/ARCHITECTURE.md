@@ -830,7 +830,8 @@ new code ◀─signal── CollectionStore      entries
 - What becomes of a brew whose form is left without saving it is one rule,
   `leavingOf()` (`src/stores/brews/brew-leave-rules.ts`). An untouched brew
   closes at once, one that was begun can wait as the draft for the next "+", and
-  what was recorded or changed is asked for before it is lost. `DiscardGuard`
+  what was recorded or changed is asked for before it is lost. A draft that was
+  taken up and emptied again goes with its form. `DiscardGuard`
   leads "✕", back and Escape to one place, and `BrewLeaving`
   (`src/app/brew/brew-form/`) asks there; `leaveFor()` is the same for a page
   that would open below the form. There is one draft at most, and it lives in
@@ -2112,6 +2113,11 @@ file maps them onto Ionic's variables at the end.
   `src/interfaces/overlay/sheet-host.ts`), such as the bar of a brew that
   runs, leaves that in reach, alone of all that lies behind it: Tab goes on
   from the sheet to the bar and round, and neither dialog calls itself modal.
+  It is the same with a dialog and a message over it whose keys stay in reach
+  (`MessageHost`, `src/interfaces/overlay/message-host.ts`), as "Undo" of what
+  was done in a form; `UIToast` says so of a message shown with `inReach`, and
+  gives the focus back from there. All other messages are out of reach of a
+  dialog, as Ionic throws the focus back into it.
   Covered by `e2e/overlay-stack-a11y.spec.ts`. The same service names the
   dialog of a modal after the `ion-title` in its header.
 - Status messages: toasts and loading messages are spoken through `Announcer`
