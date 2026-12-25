@@ -1,8 +1,10 @@
+import { Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { chosenMachine } from '../../../../brew-session/rules/machine-capabilities';
 import { shotStart } from '../../../../brew-session/rules/start-rules';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import {
   BREWS,
   espresso,
@@ -14,7 +16,9 @@ import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { BrewFormView } from '../brew-form-view';
 import { BrewNewPage } from '../brew-new.page';
+import { BrewStoredPage } from '../brew-stored.page';
 import { MACHINE_OF_BREW } from '../form-machine';
+import { shownMachine } from '../shown-machine';
 import { OpenedForm } from './opened-form';
 
 const { METICULOUS, SANREMO_YOU, XENIA } = PreparationDeviceType;
@@ -150,6 +154,62 @@ describe('the row of the machine in the form of a brew', () => {
     expect(form.find('app-brew-bar').textContent).toContain(
       'Wait for the machine',
     );
+  });
+});
+
+describe('the machine of a stored brew', () => {
+  let form: OpenedForm<BrewStoredPage>;
+  let machine: StandInMachine;
+
+  beforeEach(() => {
+    runFramesAtOnce();
+    machine = new StandInMachine();
+    TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
+  });
+  afterEach(() => form.close());
+
+  /** Made from place 3 of a Sanremo YOU, with a method that has such a machine by now. */
+  async function madeAtSanremo(now: PreparationDeviceType): Promise<void> {
+    const params = {
+      selectedMode: SanremoYOUMode.SLOT_CONTROLLING,
+      slot: 3,
+      stopAtWeight: 36,
+    };
+    const brew = {
+      ...BREWS[2],
+      preparationDeviceBrew: { type: SANREMO_YOU, params },
+    };
+    const connected = { connectedPreparationDevice: { type: now } };
+    form = new OpenedForm(
+      BrewStoredPage,
+      { brew },
+      kitchen({
+        methods: [espresso(connected as object), v60()],
+        brews: [brew],
+      }),
+    );
+    await form.filled();
+    machine.answers(now, new Map([[3, 'Bloom']]));
+    await form.drawn();
+  }
+  const shown = () =>
+    runInInjectionContext(form.get(Injector as never), shownMachine)();
+
+  it('goes by what that tells of itself', async () => {
+    await madeAtSanremo(SANREMO_YOU);
+
+    expect(shown().facts.names?.get(3)).toBe('Bloom');
+    expect(shown().facts.connected).toBeTrue();
+    expect(shown().stands).toBeDefined();
+  });
+
+  it('goes by nothing that another one tells, which its method has by now', async () => {
+    await madeAtSanremo(XENIA);
+
+    expect(shown().name).toBe('Sanremo YOU');
+    expect(shown().facts.names).toBeUndefined();
+    expect(shown().facts.connected).toBeUndefined();
+    expect(shown().stands).toBeUndefined();
   });
 });
 

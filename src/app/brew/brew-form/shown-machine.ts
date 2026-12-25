@@ -46,9 +46,10 @@ export function shownMachine(): Signal<ShownMachine> {
     const { machine: chosen, stopFrom } = entry;
     const { state, sources, fields } = form.now();
     const { machine } = devices.facts();
-    const { names } = told();
     const type = chosen?.type ?? machine?.type;
     const face = faceOf(type);
+    // Another one than that of the brew says nothing of it.
+    const isItsOwn = type === machine?.type;
     const stands = deviceLines(devices.facts(), devices.words()).find(
       ({ device }) => device === 'machine',
     );
@@ -56,14 +57,13 @@ export function shownMachine(): Signal<ShownMachine> {
       chosen,
       name: face ? text(MACHINE_TYPE_KEYS[type]) : '',
       face,
-      // One that is not that of the brew says nothing of it.
-      stands: type === machine?.type ? stands : undefined,
+      stands: isItsOwn ? stands : undefined,
       methodName: form.method()?.name ?? '',
       isAsStored: hasStoredShot(entry),
       facts: {
         method: entry.draft.values.method_of_preparation,
-        connected: machine?.connected,
-        names,
+        connected: isItsOwn ? machine?.connected : undefined,
+        names: isItsOwn ? told().names : undefined,
         phase: state.phase,
         isGone: brew.isChoiceGone(),
         isWeighed: sources.weight !== null,
