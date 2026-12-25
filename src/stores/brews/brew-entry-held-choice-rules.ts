@@ -18,10 +18,10 @@ import {
   FieldChange,
 } from './brew-draft';
 import {
-  ChooseFirst,
   withAnotherBean,
   withBeanAt,
   withoutBean,
+  type ChooseBeans,
 } from './brew-entry-beans-rules';
 import type { HeldEntry, HeldSources, NextHeld } from './brew-entry-held';
 import { askedFor, clockAfter, isTimeDropped } from './brew-entry-held-rules';
@@ -45,8 +45,8 @@ export function chosenBean(
   sources: HeldSources,
 ): NextHeld | undefined {
   const { draft } = held.entry;
-  const chooseFirst = firstBeanOf(draft, sources);
-  return withOther(held, withBeanAt(draft, at, bean, chooseFirst), sources);
+  const choose = beansOf(draft, sources);
+  return withOther(held, withBeanAt(draft, at, bean, choose), sources);
 }
 
 /** One more, which has no dose yet. */
@@ -67,11 +67,11 @@ export function removedBean(
   sources: HeldSources,
 ): NextHeld | undefined {
   const { draft } = held.entry;
-  const chooseFirst = firstBeanOf(draft, sources);
-  return withOther(held, withoutBean(draft, at, chooseFirst), sources);
+  const choose = beansOf(draft, sources);
+  return withOther(held, withoutBean(draft, at, choose), sources);
 }
 
-function firstBeanOf(draft: BrewDraft, { choice }: HeldSources): ChooseFirst {
+function beansOf(draft: BrewDraft, { choice }: HeldSources): ChooseBeans {
   return (beans) => chooseBean(draft, beans, choice);
 }
 
@@ -107,8 +107,9 @@ export function chosenSource(
 }
 
 /**
- * What is chosen again as it was is no choice. Nothing follows a bean behind the first one, so
- * there is nothing to take back, and the choice before it is not the last one any more.
+ * What is chosen again as it was is no choice. Nothing moves with one more bean, or with another
+ * one behind the first, so there is nothing to take back, and the choice before it is not the last
+ * one any more.
  */
 function withOther(
   held: HeldEntry,

@@ -538,13 +538,36 @@ describe('a choice in the form of a brew', () => {
     expect(written(brew.state.entry())).toBe(
       'brazil, espresso, niche: 13, 8 g, 93 °C',
     );
-    expect(changed(brew)).toBe('bean: grind_size changed');
+    expect(changed(brew)).toBe(
+      'bean: grind_size changed, grind_weight changed',
+    );
 
     // Nothing follows a second bean, so the last choice is not that of the first any more.
     brew.editor.addBean('kenya');
     expect(changed(brew)).toBeUndefined();
     brew.editor.undoChoice();
     expect(brew.state.entry().draft.values.bean).toBe('brazil');
+  });
+
+  it('of several beans takes one out, whose dose is back with "Undo"', () => {
+    for (const [at, without] of [
+      [0, 'brazil, espresso, niche: 13, 8 g, 93 °C'],
+      [1, 'kenya, espresso, niche: 14, 10 g, 93 °C'],
+    ] as const) {
+      const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+      brew.editor.addBean('brazil');
+      brew.editor.type('grind_weight', '10', 0);
+      brew.editor.type('grind_weight', '8', 1);
+      const both = written(brew.state.entry());
+
+      brew.editor.removeBean(at);
+      expect(written(brew.state.entry())).toBe(without);
+      expect(changed(brew)).toContain('grind_weight changed');
+
+      brew.editor.undoChoice();
+      expect(written(brew.state.entry())).toBe(both);
+      TestBed.resetTestingModule();
+    }
   });
 });
 

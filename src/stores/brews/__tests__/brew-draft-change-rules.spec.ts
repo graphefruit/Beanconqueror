@@ -352,6 +352,19 @@ describe('grind size, speed and timer after a choice', () => {
     );
   });
 
+  it('stay with the first bean where another one of several goes', () => {
+    const next = changeBean(
+      espresso(TAKEN, { grind_size: '15', grind_weight: 18 }),
+      { bean: 'kenya', grind_weight: 10 },
+      sources(),
+    );
+
+    expect(next.values.grind_size).toBe('15');
+    expect(next.change.fields.map(({ field }) => field)).toEqual([
+      'grind_weight',
+    ]);
+  });
+
   it('follow the burrs named, else those in the grinder', () => {
     const named = { mill: 'df64', mill_burr: 'df64' };
 

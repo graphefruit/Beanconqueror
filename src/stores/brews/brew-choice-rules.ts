@@ -18,6 +18,7 @@ import {
   changeSource,
   EarlierBrewSources,
   PreparationSources,
+  type ChosenBeans,
 } from './brew-draft-change-rules';
 import { filledFields } from './brew-draft-rules';
 import type { LeftOut } from './brew-entry';
@@ -163,7 +164,7 @@ function withItsFields(
  */
 export function chooseBean(
   draft: BrewDraft,
-  beans: Pick<DraftValues, 'bean' | 'bean_parts'>,
+  beans: ChosenBeans,
   sources: ChoiceSources,
 ): BrewDraft {
   return withItsFields(draft, sources, (asks) =>

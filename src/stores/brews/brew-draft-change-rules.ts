@@ -1,5 +1,6 @@
 import { difference, intersection, isEqual, omit, pick } from 'lodash';
 
+import type { BeanPartWeight } from './brew-bean-form-rules';
 import {
   BrewDraft,
   DRAFT_FIELDS,
@@ -83,23 +84,38 @@ const NOT_OF_RECIPE: ReadonlySet<DraftField> = new Set<DraftField>([
   ...GRIND_FIELDS,
 ]);
 
-/** The grind size follows the bean; dose and temperature stay. */
+/** The beans of a brew; several bring their weights along, which somebody has entered. */
+export type ChosenBeans = Pick<DraftValues, 'bean' | 'bean_parts'> &
+  Partial<Pick<DraftValues, BeanPartWeight>>;
+
+const WEIGHTS: readonly BeanPartWeight[] = ['grind_weight', 'bean_weight_in'];
+
+/** The grind size follows the first bean; temperature and dose stay, but for the weights of several. */
 export function changeBean(
   draft: BrewDraft,
-  beans: Pick<DraftValues, 'bean' | 'bean_parts'>,
+  beans: ChosenBeans,
   sources: ChangeSources,
 ): BrewDraft {
   const chosen = { bean_parts: undefined, ...beans };
   const grindFollows =
+    beans.bean !== draft.values.bean &&
     follows(draft) &&
     sources.shows('grind_size') &&
     sources.fills('grind_size');
-  return changed(
+  const next = changed(
     draft,
     'bean_type',
     chosen,
     grindFollows ? grindOffers(draft, chosen, ['grind_size'], sources) : [],
   );
+  const weighed = WEIGHTS.filter((field) => field in beans);
+  return {
+    ...next,
+    origins: {
+      ...next.origins,
+      ...Object.fromEntries(weighed.map((field) => [field, { kind: 'own' }])),
+    },
+  };
 }
 
 /** Grind size, speed and timer follow grinder and burrs. */
