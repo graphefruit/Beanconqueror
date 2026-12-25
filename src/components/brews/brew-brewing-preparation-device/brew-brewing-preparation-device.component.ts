@@ -803,9 +803,8 @@ export class BrewBrewingPreparationDeviceComponent
     const search =
       connectedDevice &&
       this.machine.look({
-        type: this.getDataPreparationDeviceType(),
-        driver: connectedDevice,
         method: this.preparation,
+        driver: connectedDevice,
       });
     if (search) {
       try {
@@ -1233,9 +1232,8 @@ export class BrewBrewingPreparationDeviceComponent
     }
     this.sayAway('PREPARATION_MACHINE_STATE_CHECKING');
     const search = this.machine.lookAgain({
-      type: PreparationDeviceType.MOVE2,
-      driver: machine,
       method: this.preparation,
+      driver: machine,
     });
     const isThere = await search.find();
     if (search.isGivenBack) {

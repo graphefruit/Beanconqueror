@@ -139,13 +139,7 @@ export class MethodMachine implements MachineOfMethod {
     this.followed.set(stored);
     const method = stored && this.options.toLegacy(stored);
     const driver = method && this.options.driverOf(method);
-    const search =
-      driver &&
-      this.held[how]({
-        type: method.connectedPreparationDevice.type,
-        driver,
-        method,
-      });
+    const search = driver && this.held[how]({ method, driver });
     if (!search) {
       this.held.giveBack();
       return;

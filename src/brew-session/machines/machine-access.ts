@@ -16,11 +16,10 @@ const NETWORK_SEARCH_MS = 10_000;
 /** The driver tries twice, and scans for the machine before and after each of them. */
 const MOVE2_SEARCH_MS = 40_000;
 
-/** The machine that a method has, with a driver that nobody has used yet. */
+/** The machine that a method has, with a driver for it that nobody has used yet. */
 export interface WantedMachine {
-  readonly type: PreparationDeviceType;
-  readonly driver: PreparationDevice;
   readonly method: Preparation;
+  readonly driver: PreparationDevice;
 }
 
 /** What several parts of the app share of the machines, asked for only where one needs it. */
@@ -144,11 +143,11 @@ const accessToXenia = (driver: XeniaDevice): MachineAccess => ({
 
 /** The only place that knows how a machine of each kind is found and let go. */
 export function accessTo(
-  { type, driver, method }: WantedMachine,
+  { method, driver }: WantedMachine,
   shared: SharedMachines,
   reach: ReachListener,
 ): MachineAccess {
-  switch (type) {
+  switch (method.connectedPreparationDevice.type) {
     case PreparationDeviceType.SANREMO_YOU:
       return accessToSanremo(driver as SanremoYOUDevice, method, shared);
     case PreparationDeviceType.METICULOUS:

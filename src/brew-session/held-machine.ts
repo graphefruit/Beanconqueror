@@ -128,7 +128,8 @@ export class MachineSearch {
   /** It has answered, so the brew asks it from now on, if it does not do that already. */
   public take(): void {
     if (!this.taken()) {
-      this.holder.moment({ kind: 'comes', type: this.wanted.type });
+      const { type } = this.wanted.method.connectedPreparationDevice;
+      this.holder.moment({ kind: 'comes', type });
       this.taken.set(this.access.driver);
     }
   }

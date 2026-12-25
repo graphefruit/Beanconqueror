@@ -22,7 +22,12 @@ describe('A held machine', () => {
   let shared: SanremoYOUDevice | undefined;
   /** How often that was asked for. */
   let shares: number;
-  const method = new Preparation();
+  /** One with that kind of machine. */
+  const methodWith = (type: PreparationDeviceType) => {
+    const method = new Preparation();
+    method.connectedPreparationDevice.type = type;
+    return method;
+  };
 
   const note = (what: string) =>
     log.push(`${what}, ${held.driver() ? 'held' : 'not held'}`);
@@ -42,7 +47,9 @@ describe('A held machine', () => {
     [GAGGIMATE]: () => driverDouble(GaggimateDevice, {}),
   };
   const look = (type: PreparationDeviceType, driver = DRIVERS[type]()) =>
-    held.look({ type, driver, method });
+    held.look({ method: methodWith(type), driver });
+  const lookAgain = (type: PreparationDeviceType, driver = DRIVERS[type]()) =>
+    held.lookAgain({ method: methodWith(type), driver });
 
   beforeEach(() => {
     log = [];
@@ -127,7 +134,7 @@ describe('A held machine', () => {
     expect(held.isLookedFor()).toBeFalse();
 
     const driver = DRIVERS[XENIA]();
-    const again = held.lookAgain({ type: XENIA, driver, method });
+    const again = lookAgain(XENIA, driver);
     expect(held.isLookedFor()).toBeTrue();
     again.settle(false);
     expect(held.isLookedFor()).toBeFalse();
@@ -190,7 +197,7 @@ describe('A held machine', () => {
     });
 
     it('is looked for on by its driver where the brew has that already, after "Connect again"', async () => {
-      const search = held.lookAgain({ type: MOVE2, driver, method });
+      const search = lookAgain(MOVE2, driver);
       const found = search.find();
       fails();
       expect(await found).toBeFalse();
@@ -260,8 +267,7 @@ describe('A held machine', () => {
 
     log = [];
     expect(look(SANREMO_YOU)).toBeUndefined();
-    const driver = DRIVERS[MOVE2]();
-    expect(held.lookAgain({ type: MOVE2, driver, method })).toBeUndefined();
+    expect(lookAgain(MOVE2)).toBeUndefined();
     expect(held.driver()).toBeUndefined();
     expect(shares).toBe(0);
     held.dispose();
@@ -269,14 +275,13 @@ describe('A held machine', () => {
   });
 
   it('is looked for by nobody after "Connect again" in vain either where it would not tell that it is back', async () => {
-    const search = held.lookAgain({
-      type: METICULOUS,
-      driver: driverDouble(MeticulousDevice, {
+    const search = lookAgain(
+      METICULOUS,
+      driverDouble(MeticulousDevice, {
         connectToSocket: () => Promise.resolve(false),
         disconnectSocket: leaves('its socket is closed'),
       }),
-      method,
-    });
+    );
     expect(await search.find()).toBeFalse();
 
     search.giveUp();
@@ -301,7 +306,7 @@ describe('A held machine', () => {
     log = [];
 
     const driver = DRIVERS[MOVE2]();
-    const search = held.lookAgain({ type: MOVE2, driver, method });
+    const search = lookAgain(MOVE2, driver);
 
     expect(held.driver()).toBe(driver);
     expect(held.connected()).toBeFalse();
@@ -324,7 +329,8 @@ describe('A held machine', () => {
   it('is the connection of another screen where that has one open, with the method of the brew', () => {
     shared = driverDouble(SanremoYOUDevice, {});
 
-    look(SANREMO_YOU).take();
+    const method = methodWith(SANREMO_YOU);
+    held.look({ method, driver: DRIVERS[SANREMO_YOU]() }).take();
 
     expect(held.driver()).toBe(shared);
     expect(shared.getPreparation()).toBe(method);
