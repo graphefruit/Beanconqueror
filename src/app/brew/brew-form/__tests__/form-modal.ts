@@ -15,6 +15,11 @@ export class FormModal {
     },
   });
 
+  /** It has slid in. */
+  public present(): void {
+    this.element.dispatchEvent(new CustomEvent('ionModalDidPresent'));
+  }
+
   /** Back on the phone, Escape and a tap beside a dialog are all the same to Ionic. */
   public async goBack(
     role: 'backdrop' | 'gesture' = 'backdrop',

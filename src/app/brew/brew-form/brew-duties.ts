@@ -11,7 +11,7 @@ import { KeptDraft } from './kept-draft';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
- * on leaving, the place, the screen that stays on and the double tap.
+ * on leaving, and the place.
  */
 @Injectable()
 export class BrewDuties {
@@ -25,10 +25,16 @@ export class BrewDuties {
 
   /** The page is open and its brew is there. */
   public begin(): void {
-    if (this.mode.keepsDraft) {
-      this.leaving.begin();
+    if (this.mode.session.stored) {
+      return;
     }
-    this.place.find();
+    this.leaving.begin();
+    // Not before: the phone may ask the user whether the app is to know it.
+    this.modal?.addEventListener(
+      'ionModalDidPresent',
+      () => void this.place.find(),
+      { once: true },
+    );
   }
 
   /** ✕, back and Escape. */

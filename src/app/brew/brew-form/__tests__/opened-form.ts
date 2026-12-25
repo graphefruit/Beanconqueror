@@ -106,6 +106,7 @@ export class OpenedForm<P> {
   /** Waits until the form is there with all its cards. */
   public async filled(): Promise<void> {
     await this.drawn();
+    this.modal.present();
     for (let i = 0; i < 40 && this.isBusy(); i++) {
       await new Promise((resolve) => setTimeout(resolve));
       await this.drawn();
