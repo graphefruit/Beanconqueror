@@ -1,4 +1,4 @@
-import { omit } from 'lodash';
+import { isEqual, omit } from 'lodash';
 
 import type {
   BrewEvent,
@@ -229,10 +229,13 @@ function afterReset(held: HeldEntry, shot: Shot | undefined): HeldEntry {
   };
 }
 
-/** "Empty": the brew without all that was filled in. */
+/** "Empty": the brew without all that was filled in; a second time there is nothing to empty. */
 export function withEmptied(held: HeldEntry): NextHeld {
   const { entry, undos } = held;
   const after = withoutPrefilled(entry);
+  if (isEqual(after.draft, entry.draft)) {
+    return { held };
+  }
   return {
     held: {
       ...held,

@@ -926,6 +926,18 @@ describe('a brew that is emptied or given up', () => {
     expect(brew.state.undos().emptied).toBeUndefined();
   });
 
+  it('has nothing more to lose where somebody empties it twice', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    brew.editor.emptyPrefilled();
+    brew.editor.emptyPrefilled();
+
+    brew.editor.takeBack('emptied');
+
+    expect(written(brew.state.entry())).toBe(
+      'kenya, espresso, niche: 14, 18 g, 93 °C',
+    );
+  });
+
   it('comes back as the brew that it was, with its time and a shot that can be had back', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
     brew.brews({ beverage: 34 });
