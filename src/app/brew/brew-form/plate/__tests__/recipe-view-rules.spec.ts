@@ -1,6 +1,12 @@
+import type { BrewEntry } from '../../../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../../../stores/brews/field-view';
-import { recipeView, type RecipeFacts } from '../recipe-view-rules';
+import {
+  asksForAll,
+  isStopFresh,
+  recipeView,
+  type RecipeFacts,
+} from '../recipe-view-rules';
 
 function view(
   key: BrewFieldKey,
@@ -83,8 +89,22 @@ describe('the recipe on the plate', () => {
     expect(beside).toEqual(
       jasmine.objectContaining({ field: 'brew_temperature', text: '93' }),
     );
-    expect(ratio).toEqual({ shown: '1\u00a0:\u00a02.00', spoken: '1 to 2.00' });
+    expect(ratio).toEqual({ shown: '1\u00a0:\u00a02', spoken: '1 to 2' });
     expect(way).toBe('bar');
+  });
+
+  it('writes the ratio that is wanted without zeros, and one that was measured with them', () => {
+    const wanted = (stop: number) => recipeView(facts({ stop })).ratio?.shown;
+    expect([wanted(37), wanted(40.5), wanted(270)]).toEqual([
+      '1\u00a0:\u00a02.06',
+      '1\u00a0:\u00a02.25',
+      '1\u00a0:\u00a015',
+    ]);
+
+    const views = new Map([...FIELDS, view('brew_beverage_quantity', '36')]);
+    expect(recipeView(facts({ views, phase: 'done' })).ratio?.shown).toBe(
+      '1\u00a0:\u00a02.00',
+    );
   });
 
   it('asks for a stop with an empty box, and only leads there with an arrow where nobody weighs', () => {
@@ -95,6 +115,20 @@ describe('the recipe on the plate', () => {
     expect([target?.text, target?.number]).toEqual(['', undefined]);
     expect(ratio).toBeUndefined();
     expect(way).toBe('arrow');
+  });
+
+  it('has the answer of the scale beside the number that was wanted from it', () => {
+    const answered = (scaleAnswer: RecipeFacts['scaleAnswer']) => {
+      const views = new Map(FILTER);
+      const { dose, target } = recipeView(
+        facts({ views, target: 'water', scaleAnswer }),
+      );
+      return [dose, target].map(({ scaleShows, taken }) => scaleShows ?? taken);
+    };
+    const field = 'brew_quantity';
+
+    expect(answered({ field, shows: '0 g' })).toEqual([undefined, '0 g']);
+    expect(answered({ field, taken: 3 })).toEqual([undefined, 3]);
   });
 
   it('has nothing to lead to where only a tap ends an espresso', () => {
@@ -128,7 +162,7 @@ describe('the recipe on the plate', () => {
       facts({
         views: new Map([
           ...FIELDS,
-          view('brew_beverage_quantity', '36,4'),
+          view('brew_beverage_quantity', '36,4', WEIGHED),
           view('brew_time', '0:28', { unit: undefined }),
         ]),
         phase: 'done',
@@ -142,6 +176,8 @@ describe('the recipe on the plate', () => {
     expect([beside?.field, beside?.text]).toEqual(['brew_time', '0:28']);
     expect(ratio?.shown).toBe('1\u00a0:\u00a02.02');
     expect(share).toBe(1);
+    // Nobody takes its vessel off yet, so no sign promises it.
+    expect(target?.fromScale).toBeUndefined();
   });
 
   it('leaves out what the brew has no field for', () => {
@@ -150,32 +186,53 @@ describe('the recipe on the plate', () => {
     expect([dose, beside]).toEqual([undefined, undefined]);
   });
 
-  it('asks for the first recipe of all side by side, until it has all three numbers', () => {
-    const first = { isFirstBrew: true, target: 'water', stop: 0 } as const;
-    const empty = new Map([
+  describe('of the first brew of all', () => {
+    const FIRST = { isFirstBrew: true, target: 'water', stop: 0 } as const;
+    const EMPTY = new Map([
       ...FILTER,
       view('grind_weight', ''),
       view('grind_size', ''),
       view('brew_quantity', ''),
     ]);
+    const FULL = new Map(FILTER);
+    /** The row with these numbers, after `wasAsked` for them or not. */
+    const row = (changes: Partial<RecipeFacts>, wasAsked = false) => {
+      const now = facts({ ...FIRST, ...changes });
+      return recipeView(now, asksForAll(now, wasAsked));
+    };
 
-    const { grind, dose, beside } = recipeView(
-      facts({ ...first, views: empty }),
-    );
-    expect(grind).toEqual(
-      jasmine.objectContaining({
-        field: 'grind_size',
-        text: '',
-        inWords: true,
-      }),
-    );
-    expect(dose?.text).toBe('');
-    // It has a place of its own in the card of the recipe then.
-    expect(beside).toBeUndefined();
+    it('asks for grind size, dose and target side by side', () => {
+      const { grind, dose, beside } = row({ views: EMPTY });
+      expect(grind).toEqual(
+        jasmine.objectContaining({
+          field: 'grind_size',
+          text: '',
+          inWords: true,
+        }),
+      );
+      expect(dose?.text).toBe('');
+      // It has a place of its own in the card of the recipe then.
+      expect(beside).toBeUndefined();
+    });
 
-    const filled = recipeView(facts({ ...first, views: new Map(FILTER) }));
-    expect(filled.grind).toBeUndefined();
-    expect(filled.beside).toBeDefined();
+    it('does so until it has all of them, and longer where somebody goes on typing', () => {
+      const isAsked = (changes: Partial<RecipeFacts>, wasAsked: boolean) =>
+        row({ views: FULL, ...changes }, wasAsked).grind !== undefined;
+
+      expect(isAsked({}, true)).toBeFalse();
+      expect(isAsked({ isTyping: true }, true)).toBeTrue();
+      // Not for somebody who corrects a number of the usual row.
+      expect(isAsked({ isTyping: true }, false)).toBeFalse();
+      expect(isAsked({ isTyping: true, phase: 'starting' }, true)).toBeFalse();
+      expect(row({ views: FULL }).beside).toBeDefined();
+    });
+
+    it('does not where the brew has no field for a grind size, nor once there is another brew', () => {
+      const views = new Map(EMPTY);
+      views.delete('grind_size');
+      expect(row({ views }).grind).toBeUndefined();
+      expect(row({ views: EMPTY, isFirstBrew: false }).grind).toBeUndefined();
+    });
   });
 
   it('asks a brew that is missing something beside earlier ones where each number stands', () => {
@@ -185,5 +242,28 @@ describe('the recipe on the plate', () => {
 
     expect(grind).toBeUndefined();
     expect(dose?.text).toBe('');
+  });
+});
+
+describe('a weight to stop at', () => {
+  const entry = (webhookGrams: number, changed?: BrewEntry['changed']) =>
+    ({ webhookGrams, changed }) as BrewEntry;
+  const stopOf = ({ webhookGrams }: BrewEntry) => webhookGrams;
+
+  it('is new as long as it is the one that the last choice has brought', () => {
+    const moved = { before: entry(36), after: entry(40) };
+
+    expect(isStopFresh(entry(40, moved), stopOf)).toBeTrue();
+    // Somebody has typed one since.
+    expect(isStopFresh(entry(41, moved), stopOf)).toBeFalse();
+    expect(isStopFresh(entry(40), stopOf)).toBeFalse();
+  });
+
+  it('is not where that has left it alone, or taken it away', () => {
+    const same = { before: entry(36), after: entry(36) };
+    const gone = { before: entry(36), after: entry(0) };
+
+    expect(isStopFresh(entry(36, same), stopOf)).toBeFalse();
+    expect(isStopFresh(entry(0, gone), stopOf)).toBeFalse();
   });
 });

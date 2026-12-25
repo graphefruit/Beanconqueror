@@ -1,0 +1,269 @@
+@use '../../../../theme/leads-on';
+@use 'fresh-line';
+
+// The names go by the width of the strip in the size of its text: large text is the same to them
+// as a narrow phone.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.strip {
+  --pictures: 56cqi;
+  --bean: var(--bq-touch-target);
+  --mill: max(var(--bq-touch-target), (var(--pictures) - var(--bean)) * 0.385);
+  --method: calc(var(--pictures) - var(--bean) - var(--mill));
+  --high: 79px;
+  --between: calc(var(--bq-space-1) / 4);
+  --bean-name: max(var(--bq-type-input), min(var(--bq-type-lead), 5.07cqi));
+  --other-name: var(--bq-type-group);
+  position: relative;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  column-gap: var(--bq-space-3);
+}
+
+.strip.long {
+  --pictures: calc(56cqi * 0.82);
+  --bean-name: var(--bq-type-body);
+  --other-name: var(--bq-type-caption);
+}
+
+button {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.locked button {
+  cursor: default;
+}
+
+// One window of three pictures with fine gaps, as high as the names beside it.
+.pictures {
+  grid-area: 1 / 1 / span 3;
+  display: grid;
+  grid-auto-flow: column;
+  gap: var(--between);
+  min-height: var(--high);
+  overflow: hidden;
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-tile-gap);
+
+  > * {
+    display: grid;
+  }
+}
+
+.beans {
+  gap: var(--between);
+  grid-auto-rows: minmax(0, 1fr);
+  width: var(--bean);
+}
+
+.pictures > .method {
+  width: var(--method);
+}
+
+.pictures > .mill {
+  width: var(--mill);
+}
+
+// The bean stands at the top, the others at the lower edge of the pictures. Around each lies a
+// margin that belongs to it (`--reach`): it makes a target of 24 of a line of text, and moves
+// nothing.
+.choice {
+  --reach: var(--bq-space-1);
+  position: relative;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  margin: calc(var(--reach) * -1);
+  margin-block-end: calc(var(--bq-space-1) / -2 - var(--reach));
+  padding: var(--reach);
+  font-size: var(--other-name);
+  line-height: 1.25;
+  overflow-wrap: break-word;
+
+  &:focus-visible {
+    outline: 2px solid var(--bq-focus-ring);
+    outline-offset: calc(var(--bq-space-1) / 4 - var(--reach));
+  }
+}
+
+.choice.bean {
+  align-self: start;
+  margin-block-end: calc(var(--reach) * -1);
+  font-size: var(--bean-name);
+  line-height: 1.17;
+  letter-spacing: -0.005em;
+}
+
+// Less towards the name above, which needs its share of what lies between them. The margin
+// below that one lies under this one.
+.choice.method + .mill {
+  min-height: var(--bq-space-6);
+  margin-block-start: 0;
+  padding-block-start: calc(var(--reach) / 2);
+}
+
+.choice.method:has(+ .mill) {
+  min-height: calc(var(--bq-space-6) + var(--bq-space-1) / 2 + var(--reach));
+}
+
+.thing {
+  position: relative;
+  max-width: 100%;
+  font-weight: 600;
+
+  .last {
+    @include leads-on.text;
+  }
+
+  ion-icon {
+    @include leads-on.arrow;
+
+    color: var(--bq-text-secondary);
+  }
+
+  .part ~ .part {
+    font-weight: 400;
+  }
+}
+
+.locked .thing ion-icon {
+  visibility: hidden;
+}
+
+// Up to its arrow.
+.fresh::after {
+  @include fresh-line.line;
+
+  inset-block-end: calc(var(--bq-space-1) / -4);
+  inset-inline-end: 1.2em;
+}
+
+.stock {
+  max-width: 100%;
+  font-size: var(--bq-type-label);
+  line-height: 1.3;
+  letter-spacing: normal;
+  color: var(--bq-text-secondary);
+}
+
+.part {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.low,
+.warn {
+  font-weight: 600;
+}
+
+.low {
+  color: var(--bq-text-accent);
+}
+
+.warn {
+  color: var(--bq-warn);
+
+  ion-icon {
+    width: 1.15em;
+    height: 1.15em;
+    margin-inline-end: 0.25em;
+    color: inherit;
+    vertical-align: -0.2em;
+  }
+}
+
+.short {
+  display: none;
+}
+
+@container (width < 24em) {
+  .part:has(.short) .whole {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+@container (width < 18em) {
+  .strip {
+    --pictures: 52cqi;
+  }
+
+  .strip.long {
+    --pictures: calc(52cqi * 0.82);
+  }
+}
+
+@container (width >= 20.45em) {
+  .choice.method:has(+ .mill) {
+    padding-block: calc(var(--bq-space-1) / 2 + var(--reach));
+  }
+
+  .choice.method + .mill {
+    padding-block: var(--reach) calc(var(--bq-space-1) / 2 + var(--reach));
+  }
+}
+
+// Phones under 360.
+@container (width < 20.45em) {
+  .strip {
+    --high: 69px;
+    --other-name: var(--bq-type-caption);
+    column-gap: calc(var(--bq-space-1) * 2.5);
+  }
+
+  .strip.long {
+    --bean-name: var(--bq-type-group);
+    --other-name: var(--bq-type-label);
+  }
+}
+
+// Large text: the names have the whole width, each with its own 44.
+@container (width < 15.5em) {
+  .strip {
+    --bean-name: var(--bq-type-lead);
+    grid-template: none / minmax(0, 1fr);
+    row-gap: var(--bq-space-1);
+  }
+
+  .pictures {
+    display: none;
+  }
+
+  .choice.choice,
+  .choice.method + .mill {
+    --reach: 0px;
+    grid-column: 1;
+    margin: 0;
+    padding: max(var(--bq-space-1) * 0.75, var(--bq-space-1) * 5 - 0.625em) 0;
+  }
+}
+
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) .strip {
+    --bean: 64px;
+    --method: 124px;
+    --mill: 80px;
+    --high: 96px;
+  }
+}

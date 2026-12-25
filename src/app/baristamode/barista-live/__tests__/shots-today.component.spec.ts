@@ -54,7 +54,7 @@ describe('ShotsTodayComponent', () => {
     page.host.shots.set([]);
     await page.drawn();
     expect(wordsOf(heading())).toBe('Heute noch kein Shot');
-    expect(page.find('ul')).toBeNull();
+    expect(page.all('ul')).toEqual([]);
   });
 
   it('has a row for each, the newest first: time, program, weight, how far it was off, duration', () => {

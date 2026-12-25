@@ -259,21 +259,35 @@ describe('HeaderComponent on the dark head of a screen', () => {
     ).toBeTrue();
   });
 
-  it('keeps the arrow of that key beside the last word', async () => {
-    host.start.set(true);
-    for (const width of [250, 260, 270, 280, 290, 300, 310]) {
-      host.width.set(width);
-      host.line.set('Filled like today, 07:42');
-      await render();
+  for (const [ending, blank] of [
+    ['', ''],
+    [', also where a blank ends the text', ' '],
+  ] as const) {
+    it(`keeps the arrow of that key beside the last word${ending}`, async () => {
+      const line = 'Filled like today, 07:42';
+      host.start.set(true);
+      host.line.set(line + blank);
+      for (let width = 250; width <= 310; width += 4) {
+        host.width.set(width);
+        await render();
 
-      const words = [...find('app-head-line .text').getClientRects()].at(-1);
-      const arrow = find('app-head-line ion-icon').getBoundingClientRect();
-      expect(arrow.right).withContext(`${width}`).toBeCloseTo(words.right, 0);
-      expect(arrow.top)
-        .withContext(`${width}`)
-        .toBeGreaterThan(words.top - 3);
-    }
-  });
+        const last = document.createRange();
+        const text = find('app-head-line .text').firstChild;
+        last.setStart(text, line.length - 1);
+        last.setEnd(text, line.length);
+        const letter = last.getBoundingClientRect();
+        const arrow = find('app-head-line ion-icon').getBoundingClientRect();
+        expect(arrow.left - letter.right)
+          .withContext(`${width}`)
+          .toBeCloseTo(0.12 * 13, 0);
+        // In the middle of the same line.
+        const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+        expect(Math.abs(middle(arrow) - middle(letter)))
+          .withContext(`${width}`)
+          .toBeLessThan(1.5);
+      }
+    });
+  }
 
   it('puts the name in the place of the title once the head has rolled away', async () => {
     host.runningName.set('Daterra Sweet Collection');

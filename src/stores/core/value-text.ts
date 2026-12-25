@@ -17,7 +17,13 @@ import {
 import { ratingDisplay } from '../settings/settings-view-rules';
 import { currencySymbol } from './currency';
 import { storedSeconds } from './local-day';
-import { decimalSign, languageTag, NO_VALUE, numberText } from './number-text';
+import {
+  decimalSign,
+  languageTag,
+  NO_VALUE,
+  numberText,
+  type Digits,
+} from './number-text';
 import { pluralKey } from './plural-key';
 import { ratioNumber, ratioShown } from './ratio-text';
 
@@ -109,17 +115,18 @@ function recorded(value: number): boolean {
   return Number.isFinite(value) && value > 0;
 }
 
-/** "1 : 2,07", said "1 zu 2,07"; undefined without dose or quantity. */
+/** "1 : 2,07", said "1 zu 2,07"; undefined without dose or quantity. For `digits` see ratioNumber(). */
 export function ratioText(
   dose: number,
   quantity: number,
   language: string,
   t: AppText,
+  digits?: Digits,
 ): ValueText | undefined {
-  const number = ratioNumber(dose, quantity, language);
+  const number = ratioNumber(dose, quantity, language, digits);
   return number
     ? withFigure({
-        shown: ratioShown(dose, quantity, language),
+        shown: ratioShown(dose, quantity, language, digits),
         spoken: t('VALUE_RATIO_SAID', { ratio: number }),
       })
     : undefined;

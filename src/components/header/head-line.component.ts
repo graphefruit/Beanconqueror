@@ -19,54 +19,7 @@ import { chevronForwardOutline } from 'ionicons/icons';
   selector: 'app-head-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
-  styles: `
-    button {
-      position: relative;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: inherit;
-      cursor: pointer;
-    }
-
-    button::after {
-      content: '';
-      position: absolute;
-      inset: calc(-1 * var(--bq-space-6)) calc(-1.5 * var(--bq-space-1))
-        calc(-1.5 * var(--bq-space-1));
-    }
-
-    /* Around the line, but clear of the title above it. */
-    button:focus-visible {
-      outline: none;
-    }
-
-    button:focus-visible::before {
-      content: '';
-      position: absolute;
-      inset: calc(-0.25 * var(--bq-space-1)) calc(-1.5 * var(--bq-space-1))
-        calc(-1 * var(--bq-space-1));
-      border: calc(var(--bq-space-1) / 2) solid var(--bq-focus-ring);
-      border-radius: var(--bq-radius-control);
-    }
-
-    /* The arrow has its room at the end of the last word, so it never stands in a line
-       of its own. */
-    .text {
-      padding-inline-end: 1.12em;
-    }
-
-    ion-icon {
-      position: absolute;
-      width: 1em;
-      height: 1em;
-      margin-inline-start: -1em;
-      color: inherit;
-      transform: translateY(0.14em);
-    }
-  `,
+  styleUrl: './head-line.component.scss',
   template: `<button
     type="button"
     [attr.aria-haspopup]="opens() ? 'dialog' : null"

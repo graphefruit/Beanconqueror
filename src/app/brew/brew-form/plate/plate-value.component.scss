@@ -1,0 +1,241 @@
+@use '../../../../theme/field-box';
+@use 'fresh-line';
+
+// A number, its unit and its name, one below the other. A row of the plate lays its values out
+// in one grid: with `display: contents` each part takes the place there that the row gives it
+// (`--number-at`, `--name-at`; `--side` for the end of the line, `--name-line` for a name beside
+// its number), as a name can be wider than its number.
+:host {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+
+.value {
+  display: contents;
+}
+
+.number {
+  position: relative;
+  grid-area: var(--number-at, auto);
+  justify-self: var(--side, start);
+  display: flex;
+  align-items: baseline;
+  max-width: 100%;
+  font-size: var(--bq-plate-figure, var(--bq-type-head-value));
+
+  small {
+    flex: none;
+    margin-inline-start: 0.25rem;
+  }
+}
+
+// A tap goes into the field, also right after its number was selected: Chromium takes none on a
+// label for as long as a text is. Ionic gives each label a line height of its own.
+label {
+  line-height: inherit;
+  cursor: text;
+  user-select: none;
+}
+
+// Touched on 44 by 44 at least, its name included.
+label.number {
+  &::after {
+    --reach: calc(var(--bq-space-1) * 1.5);
+    content: '';
+    position: absolute;
+    inset-block: calc(var(--bq-space-1) * -1) calc(var(--bq-space-1) * -5);
+    inset-inline: calc(var(--reach) * -1)
+      min(var(--reach) * -1, 100% + var(--reach) - var(--bq-touch-target));
+  }
+}
+
+.typed {
+  position: relative;
+  display: grid;
+  min-width: 1ch;
+
+  &::after {
+    @include field-box.typed-copy;
+  }
+
+  // The quiet line of all that can be typed here.
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block-end: calc(var(--bq-space-1) / -4);
+    inset-inline: 0;
+    height: 1px;
+    background: var(--bq-border-field);
+  }
+
+  &:focus-within::before {
+    inset-block-end: calc(var(--bq-space-1) / -2);
+    height: 2px;
+    background: var(--bq-focus-ring);
+  }
+}
+
+input {
+  @include field-box.typed-field;
+  // Above what widens the touch, so the next tap sets the caret.
+  position: relative;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  user-select: text;
+
+  &::placeholder {
+    color: inherit;
+    opacity: 1;
+  }
+
+  // The line below it shows the focus; high contrast shows this instead.
+  &:focus-visible {
+    outline: 2px solid transparent;
+  }
+}
+
+app-digit-roll.rolling + input {
+  color: transparent;
+}
+
+// Handed over by the scale.
+.taken {
+  animation: comes var(--motion-base) var(--motion-ease);
+}
+
+@keyframes comes {
+  from {
+    opacity: 0.3;
+  }
+}
+
+// Up to its unit.
+.fresh .number::before {
+  @include fresh-line.line;
+
+  inset-block-end: calc(var(--bq-space-1) / 4);
+}
+
+.fresh .typed:not(:focus-within)::before {
+  content: none;
+}
+
+.name {
+  grid-area: var(--name-at, auto);
+  align-self: var(--name-line, start);
+  justify-self: var(--side, start);
+  display: inline-flex;
+  align-items: end;
+  gap: calc(var(--bq-space-1) * 1.25);
+  min-width: 0;
+  color: var(--bq-text-secondary);
+  text-align: var(--side, start);
+  @include field-box.label-size;
+
+  // At large text a long word breaks between its parts, "Wasser-menge".
+  label {
+    min-width: 0;
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
+    overflow-wrap: break-word;
+  }
+}
+
+// Which of the two names finds room says the place.
+.whole:not(:only-child) {
+  display: var(--bq-name-whole, inline);
+}
+
+.short {
+  display: var(--bq-name-short, none);
+}
+
+// What the scale shows while nothing lies on it, for a moment and in the place of the name, so
+// that nothing moves.
+.reading {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + var(--bq-space-1));
+  transform: translateY(-50%);
+  color: var(--bq-warn);
+  font-weight: 600;
+  white-space: nowrap;
+  @include field-box.label-size;
+}
+
+.noted label {
+  visibility: hidden;
+}
+
+// Touched on 44 by 44 down and towards the end, so number and name keep their own.
+.scale {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 1.0625rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+
+  ion-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: inherit;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: calc(var(--bq-space-1) * -1.5) calc(var(--bq-space-1) * -5.25);
+    inset-inline: 0 calc(var(--bq-space-1) * -6.5);
+  }
+
+  &:active {
+    color: var(--bq-text-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(var(--bq-focus-ring-offset) / 2);
+  }
+}
+
+// As high as its digits, its line clear of a comma. A field is never lower than its type, so it
+// reaches beyond.
+:host(.large) .number {
+  margin-block-end: calc(var(--bq-space-1) * 1.25);
+  font-size: var(--bq-plate-figure, 3rem);
+  line-height: 0.86;
+
+  .typed {
+    height: 0.86em;
+
+    &::before {
+      inset-block-end: calc(var(--bq-space-1) * -1.25);
+    }
+
+    &:focus-within::before {
+      inset-block-end: calc(var(--bq-space-1) * -1.5);
+    }
+  }
+
+  input {
+    height: 1.2em;
+    margin-block-start: -0.175em;
+    line-height: 1.2;
+  }
+}

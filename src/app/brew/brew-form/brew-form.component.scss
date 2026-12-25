@@ -3,6 +3,13 @@
   display: contents;
 }
 
+/* The dark plate goes from edge to edge like the title row, also on a wide screen. What stands on
+   it and the cards below keep to the column of a brew by themselves. */
+ion-content {
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
 .cards {
   display: flex;
   flex-direction: column;

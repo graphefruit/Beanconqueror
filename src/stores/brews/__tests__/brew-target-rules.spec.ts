@@ -3,13 +3,14 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparationDeviceBrew';
-import { TargetFacts, targetOf } from '../brew-target-rules';
+import type { BrewEntry } from '../brew-entry';
+import { stopGrams, TargetFacts, targetOf } from '../brew-target-rules';
 import { entryWith } from './played-brew';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIMATE } =
   PreparationDeviceType;
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
-const ON = { active: true, url: 'http://plug.local' };
+const ON = { active: true, url: 'http://plug.local', defaultTargetWeight: 0 };
 
 function target(
   machine?: IPreparationDeviceBrew,
@@ -63,7 +64,7 @@ describe('the weight that a brew leads to', () => {
     for (const webhook of [
       { ...ON, active: false },
       { ...ON, url: ' ' },
-      { active: true, url: undefined },
+      { ...ON, url: undefined },
     ]) {
       expect(target(undefined, { webhook })).toBeUndefined();
     }
@@ -72,5 +73,41 @@ describe('the weight that a brew leads to', () => {
   it('is the water of any other brew, whatever the webhook does there', () => {
     expect(target(undefined, { style: POUR_OVER, webhook: ON })).toBe('water');
     expect(target(undefined, { style: undefined })).toBe('water');
+  });
+});
+
+describe('the grams that end the shot of a brew', () => {
+  const grams = (
+    entry: Partial<BrewEntry>,
+    facts: Partial<TargetFacts> = {},
+  ): number =>
+    stopGrams(entryWith(entry), {
+      style: ESPRESSO,
+      faces: MACHINE_FACES,
+      webhook: { ...ON, defaultTargetWeight: 30 },
+      ...facts,
+    });
+  const stoppedAt = (stopAtWeight: number) =>
+    at(SANREMO_YOU, {
+      selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
+      stopAtWeight,
+    });
+
+  it('are those of its machine, also where that has none', () => {
+    expect(grams({ machine: stoppedAt(40), webhookGrams: 33 })).toBe(40);
+    expect(grams({ machine: stoppedAt(0) })).toBe(0);
+  });
+
+  it('are those of the webhook without one: of this brew, else of the settings', () => {
+    expect(grams({ webhookGrams: 33 })).toBe(33);
+    expect(grams({})).toBe(30);
+    // An earlier version has stored the text of its field.
+    const webhook = { ...ON, defaultTargetWeight: '30,5' as never };
+    expect(grams({}, { webhook })).toBe(30.5);
+  });
+
+  it('are none where nothing ends it, or only its water leads somewhere', () => {
+    expect(grams({ webhookGrams: 33 }, { webhook: undefined })).toBe(0);
+    expect(grams({ webhookGrams: 33 }, { style: POUR_OVER })).toBe(0);
   });
 });

@@ -72,6 +72,13 @@ describe('value texts', () => {
       );
     });
 
+    it('writes and says it in the digits that are asked for', () => {
+      expect(words(ratioText(18, 36, 'de', t, { max: 2 }))).toEqual({
+        shown: `1${_}:${_}2`,
+        spoken: '1 zu 2',
+      });
+    });
+
     it('needs a dose and a quantity', () => {
       expect(words(ratioText(0, 250, 'de', t))).toBeUndefined();
       expect(words(ratioText(15, 0, 'de', t))).toBeUndefined();

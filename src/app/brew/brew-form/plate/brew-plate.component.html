@@ -1,0 +1,18 @@
+<div class="ground" aria-hidden="true"></div>
+<div class="column">
+  <app-brew-strip
+    [beans]="beans()"
+    [method]="method()"
+    [mill]="mill()"
+    [namesMill]="!grind()"
+    [locked]="locked()"
+    (told)="told.emit($event)"
+  />
+  @if (grind(); as grind) {
+    <app-grind-row [grind]="grind" (told)="told.emit($event)" />
+  }
+  @if (!isBoxed()) {
+    <div class="line"></div>
+  }
+  <app-recipe-row [class.first]="recipe().grind" [recipe]="recipe()" (told)="told.emit($event)" />
+</div>
