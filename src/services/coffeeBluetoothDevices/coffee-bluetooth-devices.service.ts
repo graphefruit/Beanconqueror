@@ -1091,6 +1091,8 @@ export class CoffeeBluetoothDevicesService {
             );
             connectFailed = true;
             _wasConnected = false;
+            // Drop any previous scale instance (e.g. after "reconnect scale").
+            this.disconnectCallback();
             errorCallback(AUTO_CONNECT_UNSUPPORTED);
             ble.disconnect(
               deviceId,
@@ -1143,8 +1145,9 @@ export class CoffeeBluetoothDevicesService {
 
           this.disconnectCallback();
           if (connectFailed) {
-            // We dropped the link ourselves because the scale isn't supported:
-            // don't report a second error and don't start a reconnect loop.
+            // Defensive: the plugin normally doesn't call this after our own
+            // ble.disconnect, but if it does, don't report a second error or
+            // start a reconnect loop for a scale we can't use.
             return;
           }
           errorCallback();

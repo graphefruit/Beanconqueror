@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { memoize } from 'lodash';
 
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { Characteristic } from '../ble.types';
+import { Characteristic, Property } from '../ble.types';
 import { DEBUG } from '../common/constants';
 import { Logger } from '../common/logger';
 import { sleep, to128bitUUID } from '../common/util';
@@ -104,6 +104,9 @@ export class AcaiaScale {
   private weight_uuid: string;
 
   private isPyxisStyle: boolean;
+  // True when the TX characteristic only supports write-without-response
+  // (newer Pyxis, ST module): every write must then go without response.
+  private txWriteWithoutResponseOnly = false;
   private readonly characteristics: Characteristic[];
 
   private worker: DecoderWorker;
@@ -383,6 +386,9 @@ export class AcaiaScale {
         this.tx_char_uuid = char.characteristic.toLowerCase();
         this.weight_uuid = char.service.toLowerCase();
         this.isPyxisStyle = true;
+        this.txWriteWithoutResponseOnly = !(char.properties ?? []).includes(
+          Property.WRITE,
+        );
         foundTx = true;
       }
       this.logger.log('findBleeUIDS', {
@@ -390,6 +396,7 @@ export class AcaiaScale {
         weight_uuid: this.weight_uuid,
         char_uuid: this.rx_char_uuid,
         isPyxis: this.isPyxisStyle,
+        txWriteWithoutResponseOnly: this.txWriteWithoutResponseOnly,
         foundRx: foundRx,
         foundTx: foundTx,
       });
@@ -510,7 +517,8 @@ export class AcaiaScale {
     this.logger.debug('trying to write: ', new Uint8Array(data));
     return new Promise((resolve) => {
       if (this.connected) {
-        window.ble[withoutResponse ? 'writeWithoutResponse' : 'write'](
+        const noResponse = withoutResponse || this.txWriteWithoutResponseOnly;
+        window.ble[noResponse ? 'writeWithoutResponse' : 'write'](
           this.device_id,
           this.weight_uuid,
           this.tx_char_uuid,
