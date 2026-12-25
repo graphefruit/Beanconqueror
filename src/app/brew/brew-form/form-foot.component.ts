@@ -11,8 +11,8 @@ import type {
   BrewBarButtons,
   BrewBarMark,
 } from '../../../interfaces/brew/brew-bar';
-import { sessionActionOf } from '../../../stores/brews/brew-bar-rules';
 import { MARK_FIELDS } from './brew-form-bar';
+import { keyTold } from './key-told';
 import type { Told } from './told';
 
 /** The bar of the form, and the line that counts down to a brew that saves itself. */
@@ -45,14 +45,10 @@ export class FormFootComponent {
   public readonly countdown = input<number>();
   public readonly told = output<Told>();
 
-  protected press(button: BrewBarAction): void {
-    const action = sessionActionOf(button);
-    if (action) {
-      this.told.emit({ do: 'press', action });
-    } else if (button === 'save') {
-      this.told.emit({ do: 'save' });
-    } else if (button === 'import') {
-      this.told.emit({ do: 'open', sheet: 'import' });
+  protected press(key: BrewBarAction): void {
+    const told = keyTold(key);
+    if (told) {
+      this.told.emit(told);
     }
   }
 
