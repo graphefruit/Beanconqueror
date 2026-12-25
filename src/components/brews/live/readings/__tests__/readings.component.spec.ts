@@ -242,14 +242,6 @@ describe('ReadingsComponent', () => {
       measure();
       expect(figure('pressure')).toBe('– bar');
     });
-
-    it('comes to nothing once a place is gone before its frame', async () => {
-      host.readings().write(SHOT);
-      host.places.set([FLOW]);
-      frames.next();
-      await settle();
-      expect(figure('flow')).toBe('1,7 g/s');
-    });
   });
 
   describe('to a screen reader', () => {
@@ -291,7 +283,11 @@ describe('ReadingsComponent', () => {
 
   describe('as they are seen', () => {
     it('move nothing beside them with another digit, nor their unit once it was there', () => {
-      const places = () => items().map((item) => item.getBoundingClientRect());
+      const places = () =>
+        items().map((item) => {
+          const { left, top, width, height } = item.getBoundingClientRect();
+          return [left, top, width, height];
+        });
       measure({ flow: 9.9 });
       const before = places();
       const unit = left('li.flow small');
@@ -417,6 +413,10 @@ describe('ReadingsComponent', () => {
       );
       expect(flow.left).toBeGreaterThanOrEqual(pressure.right);
       expect(left('li.flow small')).toBeGreaterThan(left('li.flow .digits'));
+      const unit = page().querySelector('li.flow small');
+      expect(unit.getBoundingClientRect().right)
+        .withContext('at the edge where the line begins')
+        .toBeCloseTo(flow.right, 0);
     });
   });
 

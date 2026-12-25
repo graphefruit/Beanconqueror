@@ -166,6 +166,11 @@ describe('LivePlateComponent', () => {
     return found;
   };
   const box = (selector: string) => find(selector).getBoundingClientRect();
+  /** Its edges as plain numbers, as two boxes of a browser count as equal whatever they are. */
+  const place = (selector: string) => {
+    const { left, top, right, bottom } = box(selector);
+    return [left, top, right, bottom].map((edge) => Math.round(edge * 10) / 10);
+  };
   const text = (selector: string) =>
     find(selector).textContent.replaceAll('\u00a0', ' ').trim();
   const share = () =>
@@ -361,10 +366,10 @@ describe('LivePlateComponent', () => {
     it('beside a weight that gets another digit', async () => {
       await create();
       const places = () => [
-        box('.weight small'),
-        box('.time .digits'),
-        box('app-rest-bar'),
-        box('li.pressure'),
+        place('.weight small'),
+        place('.time .digits'),
+        place('app-rest-bar'),
+        place('li.pressure'),
       ];
       const end = () => box('.weight .digits > span').right;
       measure(weighing(0));
@@ -382,22 +387,23 @@ describe('LivePlateComponent', () => {
       host.state.set({ phase: 'before' });
       await settle();
       measure({ seconds: 0, weight: 0 });
-      const [unit, height] = [box('.weight small'), plateHeight()];
+      const [unit, height] = [place('.weight small'), plateHeight()];
       measure({ seconds: 0, weight: 120.4 });
-      expect(box('.weight small')).toEqual(unit);
+      expect(place('.weight small')).toEqual(unit);
       expect(plateHeight()).toBe(height);
       const number = box('.weight .digits > span');
       expect(number.left).toBeGreaterThanOrEqual(box('.numbers').left - 0.5);
+      expect(number.right).toBeLessThanOrEqual(box('.weight small').left + 0.5);
     });
 
     it('as ten minutes are over', async () => {
       await create();
       measure(SHOT);
       tick(599);
-      const [weight, height] = [box('.weight .digits'), plateHeight()];
+      const [weight, height] = [place('.weight .digits'), plateHeight()];
       tick(754);
       expect(text('.time .digits')).toBe('12:34');
-      expect(box('.weight .digits')).toEqual(weight);
+      expect(place('.weight .digits')).toEqual(weight);
       expect(plateHeight()).toBe(height);
       const time = box('.time .digits > span');
       expect(time.right).toBeLessThanOrEqual(box('.numbers').right + 0.5);
@@ -409,11 +415,11 @@ describe('LivePlateComponent', () => {
       host.offers.set(new Set<BrewAction>(['ignoreWeight']));
       await settle();
       measure(SHOT);
-      const [height, cells] = [plateHeight(), box('li.pressure')];
+      const [height, cells] = [plateHeight(), place('li.pressure')];
       host.state.set({ ...RUNNING, weightIgnored: true });
       host.offers.set(new Set<BrewAction>(['countWeight']));
       await settle();
-      expect(box('li.pressure')).toEqual(cells);
+      expect(place('li.pressure')).toEqual(cells);
 
       host.state.set(RUNNING);
       host.later.set({ scale: false });
@@ -466,10 +472,10 @@ describe('LivePlateComponent', () => {
     it('moves nothing as the pressure gets a second digit', () => {
       measure({ seconds: 24, pressure: 9.9 });
       tick(24);
-      const [time, unit] = [box('.time'), box('.pressure small')];
+      const [time, unit] = [place('.time'), place('.pressure small')];
       measure({ seconds: 24, pressure: 10.1 });
-      expect(box('.time')).toEqual(time);
-      expect(box('.pressure small')).toEqual(unit);
+      expect(place('.time')).toEqual(time);
+      expect(place('.pressure small')).toEqual(unit);
       expect(
         parseFloat(getComputedStyle(find('.pressure .digits > span')).fontSize),
       ).toBeGreaterThan(60);

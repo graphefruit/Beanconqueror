@@ -94,6 +94,9 @@ Karma shows the specs in a window that lies on its side and is lower than most p
 has media queries or sizes in `vw` and `vh`, `useScreen(390, 844)` (`src/test-utils/screen-size.ts`)
 in its describe gives it the screen of a device.
 
+Compare places in a page by their numbers. What `getBoundingClientRect()` gives has no properties of its
+own, so `toEqual()` finds any two of them equal.
+
 A part or a page that shows a running brew is tested on a `StandInSession`
 (`src/test-utils/stand-in-session.ts`), which `provideStandIn()` gives to whoever opens a brew
 session. The case says where the brew stands, what it offers and what is measured. Steps such as
