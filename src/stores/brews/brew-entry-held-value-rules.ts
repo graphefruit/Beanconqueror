@@ -169,10 +169,16 @@ export function stepped(
     : { held };
 }
 
-/** What a field could have got with the last choice, in the place of what was entered. */
+/**
+ * What a field could have got with the last choice, in the place of what was entered. Once the
+ * brew has begun there is none any more, though a sheet can still offer it.
+ */
 export function withSuggestion(held: HeldEntry, field: DraftField): NextHeld {
   const { entry } = held;
   const draft = takeSuggestion(entry.draft, field);
+  if (draft === entry.draft) {
+    return { held };
+  }
   return {
     ...withEntry(held, { ...entry, draft }),
     // Or a typed time would go on covering the one that is taken over.

@@ -1069,6 +1069,47 @@ describe('what is set beside the fields', () => {
     expect(brew.text('grind_weight')).toBe('16');
     expect(brew.text('brew_time')).toBe('1:00,0');
   });
+
+  describe('is the time of an earlier brew', () => {
+    const opened = () => {
+      const earlier = brewAt(45, {
+        bean: 'kenya',
+        method_of_preparation: 'v60',
+        mill: 'comandante',
+        brew_time: 170,
+      });
+      const brew = new HeldBrew(
+        { by: 'method', method: 'espresso' },
+        kitchen({ brews: [...BREWS, earlier] }),
+      );
+      brew.editor.type('brew_time', '1:00');
+      return brew;
+    };
+
+    it('in place of a typed one, but only where it was offered', () => {
+      const brew = opened();
+      brew.editor.takeSuggestion('brew_time');
+      expect(brew.text('brew_time')).toBe('1:00,0');
+
+      brew.editor.chooseMethod('v60');
+      expect(brew.text('brew_time')).toBe('1:00,0');
+
+      brew.editor.takeSuggestion('brew_time');
+      expect(brew.text('brew_time')).toBe('2:50,0');
+      expect(brew.from('brew_time')).toBe('prefilled');
+    });
+
+    it('no more once the brew has begun: its shot stays, however late the offer is taken', () => {
+      const brew = opened();
+      brew.editor.chooseMethod('v60');
+      brew.brews({ water: 250 });
+
+      brew.editor.takeSuggestion('brew_time');
+
+      expect(brew.session.state().phase).toBe('done');
+      expect(brew.text('brew_quantity')).toBe('250');
+    });
+  });
 });
 
 describe('the brew of a form', () => {
