@@ -21,20 +21,30 @@ export interface TargetFacts {
     | undefined;
 }
 
+type StopFacts = Omit<TargetFacts, 'style'>;
+
 /**
  * What the weight is that a brew leads to, so where a number goes that is typed there: into the
  * settings of the machine that is stopped at it, to the webhook, or into the water of any brew
  * but an espresso. Undefined where nothing stops an espresso but a tap or its machine itself.
  */
 export function targetOf(
-  { machine }: BrewEntry,
-  { style, faces, webhook }: TargetFacts,
+  entry: BrewEntry,
+  { style, ...facts }: TargetFacts,
 ): BrewTarget['by'] | undefined {
+  const by = stoppedBy(entry, facts);
+  return by !== 'machine' && style !== PREPARATION_STYLE_TYPE.ESPRESSO
+    ? 'water'
+    : by;
+}
+
+/** Whose weight stops a brew, whatever is made with it; undefined where none does. */
+function stoppedBy(
+  { machine }: BrewEntry,
+  { faces, webhook }: StopFacts,
+): 'machine' | 'webhook' | undefined {
   if (machineStop(machine, faces)?.now) {
     return 'machine';
-  }
-  if (style !== PREPARATION_STYLE_TYPE.ESPRESSO) {
-    return 'water';
   }
   const choice = (machine?.params ?? {}) as MachineChoice;
   const isEnded = machine && endsItself({ type: machine.type, choice });
@@ -43,17 +53,24 @@ export function targetOf(
 }
 
 /**
- * The grams at which the app ends the shot of a brew, 0 for none: those of its machine, or those
- * of the webhook, which has one weight for this brew and one for all.
+ * The grams that a brew leads to and that the app ends its shot at, 0 for none: those of its
+ * machine, or those of the webhook, which has one weight for this brew and one for all.
  */
 export function stopGrams(entry: BrewEntry, facts: TargetFacts): number {
-  const { faces, webhook } = facts;
-  switch (targetOf(entry, facts)) {
+  return targetOf(entry, facts) === 'water' ? 0 : (stopAt(entry, facts) ?? 0);
+}
+
+/**
+ * The grams at which something stops a brew, 0 where it is there and switched off; undefined where
+ * nothing does. The webhook also goes by the water of a filter, which leads elsewhere.
+ */
+export function stopAt(entry: BrewEntry, facts: StopFacts): number | undefined {
+  switch (stoppedBy(entry, facts)) {
     case 'machine':
-      return machineStop(entry.machine, faces).now.weight;
+      return machineStop(entry.machine, facts.faces).now.weight;
     case 'webhook':
-      return entry.webhookGrams ?? webhookDefaultWeight(webhook);
+      return entry.webhookGrams ?? webhookDefaultWeight(facts.webhook);
     default:
-      return 0;
+      return undefined;
   }
 }

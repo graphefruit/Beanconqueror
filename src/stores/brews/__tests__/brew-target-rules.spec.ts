@@ -4,7 +4,7 @@ import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremo
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparationDeviceBrew';
 import type { BrewEntry } from '../brew-entry';
-import { stopGrams, TargetFacts, targetOf } from '../brew-target-rules';
+import { stopAt, stopGrams, TargetFacts, targetOf } from '../brew-target-rules';
 import { entryWith } from './played-brew';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIMATE } =
@@ -109,5 +109,28 @@ describe('the grams that end the shot of a brew', () => {
   it('are none where nothing ends it, or only its water leads somewhere', () => {
     expect(grams({ webhookGrams: 33 }, { webhook: undefined })).toBe(0);
     expect(grams({ webhookGrams: 33 }, { style: POUR_OVER })).toBe(0);
+  });
+});
+
+describe('the grams at which something stops a brew', () => {
+  const webhook = { ...ON, defaultTargetWeight: 30 };
+  const grams = (entry: Partial<BrewEntry>, facts: Partial<TargetFacts> = {}) =>
+    stopAt(entryWith(entry), { faces: MACHINE_FACES, webhook, ...facts });
+  const stoppedAt = (stopAtWeight: number) =>
+    at(MOVE2, { stopAtWeight, preinfusion: false });
+
+  it('are those of its machine, 0 where that is switched off', () => {
+    expect(grams({ machine: stoppedAt(40) })).toBe(40);
+    expect(grams({ machine: stoppedAt(0) })).toBe(0);
+  });
+
+  it('are those of the webhook without one, which goes by the water of a filter as well', () => {
+    expect(grams({ webhookGrams: 33 })).toBe(33);
+    expect(grams({ machine: program(SanremoYOUMode.LISTENING) })).toBe(30);
+  });
+
+  it('are none where nobody stops it', () => {
+    expect(grams({}, { webhook: undefined })).toBeUndefined();
+    expect(grams({ machine: at(METICULOUS) })).toBeUndefined();
   });
 });
