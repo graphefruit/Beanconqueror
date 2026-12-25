@@ -250,6 +250,18 @@ describe('"Undo" of an action', () => {
     expect(brew.resets().shows('brew_beverage_quantity')).toEqual([40, 'own']);
   });
 
+  it('keeps what was corrected since in a shot that it has left alone', () => {
+    const step = emptyAll(filled({ corrected: { tds: { tds: 9 } } }));
+    const corrected = {
+      brew_beverage_quantity: { brew_beverage_quantity: 35 },
+      tds: { tds: 9 },
+    };
+
+    expect(undone({ ...step.after, corrected }, step).corrected).toEqual(
+      corrected,
+    );
+  });
+
   it('keeps a place and a photo that came late', () => {
     const { before, after } = emptyAll(filled());
     const { photos } = after;
@@ -767,6 +779,23 @@ describe('"Undo" at the machine', () => {
     });
   });
 
+  it('keeps what was chosen for the next shot after a reset', () => {
+    const entry = filled({
+      machine: machine(SANREMO_YOU, { selectedMode: 'P1', stopAtWeight: 36 }),
+      stopFrom: 'bean',
+    });
+    const chosen = {
+      machine: machine(SANREMO_YOU, { selectedMode: 'P2', stopAtWeight: 40 }),
+      stopFrom: 'own' as const,
+    };
+    const brew = new PlayedBrew(entry).starts().stops().resets();
+    brew.entry = { ...brew.entry, ...chosen };
+
+    brew.undoes();
+
+    expect(pick(brew.entry, ['machine', 'stopFrom'])).toEqual(chosen);
+  });
+
   it('brings the machine of the method back, with the weight that was chosen there', () => {
     const espresso = filled({
       machine: machine(XENIA, { scriptStartId: 3 }),
@@ -896,6 +925,37 @@ describe('"Undo" at the machine', () => {
     expect(undone(now, { before, after }).stopFrom).toBe('fixed');
   });
 
+  it('keeps where the weight of a machine comes from that was set aside', () => {
+    const typed = filled({
+      machine: machine(SANREMO_YOU, { selectedMode: 'P1', stopAtWeight: 38 }),
+      stopFrom: 'own',
+    });
+    const other = withChoice(
+      typed,
+      changePreparation(typed.draft, 'other', SOURCES),
+      {
+        machine: machine(XENIA, { scriptAtWeightReachedNumber: 36 }),
+        stopFrom: 'fixed',
+        aside: typed.machine,
+        asideStopFrom: 'own',
+      },
+    );
+    expect(other.asideStopFrom).toBe('own');
+    expect(undoneChange(other, () => true)).toEqual(typed);
+
+    // That one was set aside for a third since, and its weight was typed as well.
+    const third = {
+      ...other,
+      draft: changePreparation(other.draft, 'third', SOURCES),
+      machine: undefined,
+      aside: other.machine,
+    };
+    const back = undone(third, { before: typed, after: other });
+
+    expect(back.aside).toEqual(other.machine);
+    expect(back.asideStopFrom).toBe('own');
+  });
+
   it('makes up no settings for a brew that had none', () => {
     const before = filled({ machine: machine(GAGGIMATE, undefined) });
     const after = { ...before, machine: machine(GAGGIMATE, { shotId: 7 }) };
@@ -1010,6 +1070,38 @@ describe('"Undo" of another bean, method, grinder or source', () => {
     const brew = new PlayedBrew(bean(stored, 'brazil', 36)).stops().resets();
 
     expect(undoneChange(brew.entry, () => true)).toEqual(stored);
+  });
+
+  describe('in a stored brew that is recorded anew since', () => {
+    const { draft } = FIRST;
+    const STORED = filled({
+      draft: { ...draft, entry: 'edit' },
+      machine: machine(GAGGIMATE, { chosenProfileId: 2, shotId: 7 }),
+      stored: { flow_profile: 'brews/old.json' } as BrewEntry['stored'],
+    });
+    const recordedAnew = () =>
+      PlayedBrew.of(
+        withChoice(STORED, changePreparation(STORED.draft, 'v60', SOURCES), {
+          machine: undefined,
+          aside: STORED.machine,
+        }),
+        {},
+      ).resets();
+
+    it('brings nothing of its old shot back', () => {
+      const back = undoneChange(recordedAnew().entry, () => true);
+
+      expect(back.draft.values.method_of_preparation).toBe('espresso');
+      expect(back.machine).toEqual(machine(GAGGIMATE, { chosenProfileId: 2 }));
+      expect(back.stored.flow_profile).toBe('');
+      expect(back.recordedAnew).toBeTrue();
+    });
+
+    it('brings all of it back once that shot has come back itself', () => {
+      const { entry } = recordedAnew().undoes();
+
+      expect(undoneChange(entry, () => true)).toEqual(STORED);
+    });
   });
 
   it('is not there without a change, nor once the brew has started', () => {

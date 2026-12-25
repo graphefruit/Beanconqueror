@@ -1,8 +1,11 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { countedReads } from '../../../test-utils/counted-reads';
+import { lagShotsOf } from '../lag-rules';
 import {
   addressProblem,
+  baristaStops,
   chosenMachineSettings,
   connectionFor,
   deviceRowView,
@@ -519,6 +522,40 @@ describe('stopEntries', () => {
 
     expect(xenia.weightParam).toBe('brewStopAtWeight');
     expect(xenia.brewByWeight).toBe(true);
+  });
+
+  it('walks once through the barista shots for all programs together', () => {
+    const { list, reads } = countedReads([
+      shot('P1', 36, 36.4, 1),
+      shot('P2', 40, 41, 2),
+      shot('M', 36, 35.9, 3),
+    ]);
+    const sanremo = device(PreparationDeviceType.SANREMO_YOU);
+
+    const misses = stopEntries(sanremo, list, 'm1').flatMap(
+      ({ lag }) => lag.misses,
+    );
+
+    expect(misses).toEqual([0.4, 1, -0.1]);
+    expect(reads()).toBe(3);
+  });
+
+  it('gives those of the barista mode alone from what its shots have told', () => {
+    const sanremo = device(PreparationDeviceType.SANREMO_YOU, {
+      stopAtWeightP1: 36,
+      residualLagTimeP1: 0.85,
+      residualLagTimeP1SetAt: 2,
+    });
+    const shots = [
+      shot('P1', 36, 38, 1),
+      shot('P1', 36, 36.2, 2),
+      shot('P2', 40, 41, 3),
+    ];
+
+    const stops = baristaStops(sanremo, lagShotsOf(shots, 'm1'));
+
+    expect(stops.map(({ lag }) => lag.misses)).toEqual([[0.2], [1], [], []]);
+    expect(stops).toEqual(stopEntries(sanremo, shots, 'm1').slice(0, 4));
   });
 });
 

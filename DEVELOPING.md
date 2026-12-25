@@ -95,6 +95,10 @@ session. The case says where the brew stands, what it offers and what is measure
 is only noted, in `pressed`. `measuredBy()` gives the sources of a brew with some devices, `shotOf()`
 a shot.
 
+Whether a rule walks through a long list once is asked with `countedReads()`
+(`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
+way the rule does that.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would
@@ -1104,7 +1108,9 @@ change that rebuilds one of them, in addition to the rules above.
   of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
   what a device is told, its buttons and a connection that comes and goes. These begin with
   `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices, and those
-  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`).
+  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`). What is kept of a
+  shot there stands in one table, `KEPT_SHOTS` (`src/stores/baristamode/__tests__/kept-shots.ts`): it
+  holds for everything that stores such shots, so a new case goes into it.
 
 **R17. What happens after saving a brew lives in the runner.**
 
@@ -1241,6 +1247,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Wait for something no longer than a given time                          | `withinTime()`, `TimeLimitError`                                       | `src/classes/withinTime.ts`                                   |
 | Load the page of the app again; was it loaded again since the start?    | `ViewReload`: `reload()`, `isFirstLoad()`                              | `src/services/view-reload.ts`                                 |
 | Save the brew of a form, and what follows each way of saving a brew     | `BrewSaveRunner`, `BrewFollowUps`                                      | `src/stores/brews/`                                           |
+| Keep a shot of the barista mode: its graph, its lag and its upload      | `BaristaShotRecorder`: `record()`                                      | `src/stores/baristamode/`                                     |
+| What the barista mode shows of its shots, from one walk through them    | `machineShots()`, `programCells()`, `shotRow()`, `flowFigures()`       | `src/stores/baristamode/barista-view-rules.ts`                |
+| How far a shot missed its target; what the shots tell about a lag       | `targetMiss()`, `lagShotsOf()`, `missesOf()`, `lagState()`             | `src/stores/preparations/lag-rules.ts`                        |
 | Read or write the file of a graph, replace one with its entry's save    | `FlowFiles`: `read()`, `write()`, `replace()`                          | `src/stores/brews/flow-files.ts`                              |
 | Read a stored entry into its model (legacy null, numbers)               | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
 | Fit an image into a longest edge; a white canvas for a JPEG             | `fitWithin()`, `whiteCanvas()`                                         | `src/classes/canvasImage.ts`                                  |
@@ -1253,6 +1262,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What follows another bean, method or grinder of a brew, and its undo    | `changeBean()`, `changePreparation()`, `changeMill()`, `undoChange()`  | `src/stores/brews/brew-draft-change-rules.ts`                 |
 | What the new brew form holds: typed, measured and corrected, each apart | `BrewEntry`, `enter()`, `shownValues()`, `storedLayers()`              | `src/stores/brews/brew-entry-rules.ts`                        |
 | The undo of any action in the new brew form; what came since stays      | `undone()`, `withChoice()`, `undoneChange()`, `thrownAway()`           | `src/stores/brews/brew-entry-undo-rules.ts`                   |
+| What a brew has chosen at its machine, and the weight it is stopped at  | `machineChoice()`, `withMachine()`, `withStop()`, `withStartStop()`    | `src/stores/brews/machine-choice-rules.ts`                    |
+| What is special to a machine in the new brew form                       | `MACHINE_FACES`                                                        | `src/app/brew/machines/`                                      |
+| A shot that a brew takes over from its machine, with its undo           | `withImport()`                                                         | `src/stores/brews/brew-entry-import-rules.ts`                 |
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text  | `readField()`, `fieldText()`, `typedTime()`                            | `src/stores/brews/field-text-rules.ts`                        |
@@ -1268,6 +1280,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | A measured or set number and its unit, all digits of one width          | `.bq-figure`                                                           | `src/theme/_bq-blocks.scss`                                   |
 | What lies on the dark head of a screen, in both modes                   | `.bq-on-head`                                                          | `src/theme/bq-tokens.scss`                                    |
+| The bar at the top of a dark head: title, a line below it that leads on | `app-header` with `dark`, `start`, `rolled`; `app-head-line`           | `src/components/header/`                                      |
+| The status bar in the colour of a dark head while its screen is open    | `ThemeService.darkenStatusBar()`                                       | `src/services/theme/theme.service.ts`                         |
+| The bar at the foot of the new brew form and its live view              | `barOf()`, `sessionActionOf()`; `app-brew-bar` with `round`            | `src/stores/brews/brew-bar-rules.ts`                          |
+| The column of a brew on a wide screen; the whole width instead of it    | `--bq-brew-column`; set to `100%` by the page                          | `src/theme/bq-tokens.scss`                                    |
 | An outline for a scale, tare, grinder, stopwatch, pressure, vessel …    | `ion-icon name="beanconqueror-nodo-…"`                                 | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet below each other, Cancel in ink below the main   | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |

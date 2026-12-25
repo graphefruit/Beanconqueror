@@ -110,7 +110,7 @@ function isCorrection(
 }
 
 /** What the brew session has measured for a field. */
-function measuredFor(
+export function measuredFor(
   field: DraftField,
   measured: Measured,
 ): Measured[keyof Measured] | undefined {
@@ -336,13 +336,21 @@ export function resumed(entry: BrewEntry, measured: Measured): BrewEntry {
 export function withoutShot(entry: BrewEntry): BrewEntry {
   const { machine, aside, stored } = entry;
   const next = entry.draft.brewed ? withoutChange(entry) : entry;
+  const { changed } = next;
   return {
     ...next,
     draft: draftForNext(next.draft),
     corrected: {},
     ...(machine && { machine: takenMachine(machine) }),
     ...(aside && { aside: takenMachine(aside) }),
-    ...(stored && { stored: withoutCurve(stored) }),
+    ...(stored && { stored: withoutCurve(stored), recordedAnew: true }),
+    // Or the undo of the last choice would bring the shot back.
+    ...(changed && {
+      changed: {
+        before: withoutShot(changed.before),
+        after: withoutShot(changed.after),
+      },
+    }),
   };
 }
 
@@ -362,7 +370,15 @@ function draftForNext(draft: BrewDraft): BrewDraft {
   };
 }
 
-function withoutCurve(stored: IBrew): IBrew {
+/**
+ * Whether a stored brew still has its shot, or one that was imported in its place. Then what
+ * it has at its machine is what that was made with.
+ */
+export function hasStoredShot({ draft, recordedAnew }: BrewEntry): boolean {
+  return draft.entry === 'edit' && !recordedAnew;
+}
+
+export function withoutCurve(stored: IBrew): IBrew {
   return Object.assign(clone(stored), { flow_profile: '' });
 }
 

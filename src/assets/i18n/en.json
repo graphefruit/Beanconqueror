@@ -66,7 +66,20 @@
         "WAITING_STOPPED": "No longer waiting for the machine",
         "WAITING_FOR_SCALE_STOPPED": "No longer waiting for the scale",
         "TIMER_STARTED": "Timer started",
-        "FINISH": "Done"
+        "FINISH": "Done",
+        "TIMER": "Timer",
+        "WAIT_FOR_SCALE": "Wait for the scale",
+        "WAIT_FOR_SCALE_SHORT": "Wait for scale",
+        "WAIT_FOR_MACHINE_SHORT": "Wait for machine",
+        "LOOKS_FOR_MACHINE": "Looking for the machine …",
+        "TARES": "Taring the scale …",
+        "STARTS": "Starting …",
+        "STARTS_IN": "Start in",
+        "FIRST_DRIP_SHORT": "Drip",
+        "SET_FIRST_DRIP": "Set first drip time",
+        "SET_PREINFUSION": "Set pre-infusion time",
+        "MARK_SET": "{{mark}} {{time}}, change time",
+        "SET_BLOOM": "Set bloom time"
     },
     "SHOT_IMPORT": {
         "TITLE": "Import brew",
