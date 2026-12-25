@@ -52,6 +52,16 @@ describe('focusEdge', () => {
     expect(focused()).toBe('Inside');
   });
 
+  it('focuses the first or the last button that a message draws in its shadow root', () => {
+    const shadow = place.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<button>Undo</button><button>Close</button>';
+
+    expect(focusEdge(shadow, 'first')).toBeTrue();
+    expect(focused()).toBe('Undo');
+    expect(focusEdge(shadow, 'last')).toBeTrue();
+    expect(focused()).toBe('Close');
+  });
+
   it('tells when nothing there takes the focus', () => {
     place.innerHTML = '<p>Words</p><button hidden>Hidden</button>';
 

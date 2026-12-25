@@ -6,7 +6,10 @@ const TABBABLE =
  * Focuses the first or the last control in `place` that Tab reaches, also one in the shadow root
  * of an Ionic host. Tells whether there is one.
  */
-export function focusEdge(place: Element, edge: 'first' | 'last'): boolean {
+export function focusEdge(
+  place: Element | ShadowRoot,
+  edge: 'first' | 'last',
+): boolean {
   const elements = [...place.querySelectorAll('*')];
   if (edge === 'last') {
     elements.reverse();
@@ -17,6 +20,7 @@ export function focusEdge(place: Element, edge: 'first' | 'last'): boolean {
       : element.shadowRoot?.querySelector(TABBABLE);
     (control as HTMLElement | undefined)?.focus();
     // A shadow root hands the focus within it on to its host.
-    return element === element.ownerDocument.activeElement;
+    const { activeElement } = element.getRootNode() as Document | ShadowRoot;
+    return element === activeElement;
   });
 }
