@@ -120,7 +120,7 @@ describe('BrewInformationComponent', () => {
             'cupBrew',
             'copyBrewToRepeat',
             'repeatBeansState',
-            'checkIfBeanPackageIsConsumedTriggerMessageAndArchive',
+            'askAboutEmptiedBags',
           ]),
         },
         {
@@ -1365,9 +1365,7 @@ describe('BrewInformationComponent', () => {
       expect(
         spyOf(UIHealthKit, 'trackCaffeineConsumption'),
       ).toHaveBeenCalledOnceWith(120, jasmine.any(Date));
-      expect(
-        helper().checkIfBeanPackageIsConsumedTriggerMessageAndArchive,
-      ).toHaveBeenCalledTimes(1);
+      expect(helper().askAboutEmptiedBags).toHaveBeenCalledTimes(1);
     });
   });
 

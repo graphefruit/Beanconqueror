@@ -203,7 +203,7 @@ export class BrewFollowUps {
     }
     if (asksAboutPackages) {
       await this.step('asking about empty packages', () =>
-        this.askAboutPackages(saved),
+        this.uiBrewHelper.askAboutEmptiedBags(saved.brew.getBeans()),
       );
     }
   }
@@ -244,14 +244,6 @@ export class BrewFollowUps {
       if (bean && !bean.openDate) {
         await this.beanCommands.setOpenDate(bean.config.uuid, openDate);
       }
-    }
-  }
-
-  private async askAboutPackages({ brew }: SavedBrew): Promise<void> {
-    for (const bean of brew.getBeans()) {
-      await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-        bean,
-      );
     }
   }
 }

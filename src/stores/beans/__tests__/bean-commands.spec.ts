@@ -95,6 +95,34 @@ describe('BeanCommands', () => {
     ]);
   });
 
+  it('takes back all that were archived with one save, and leaves alone what was changed since', async () => {
+    const before = { rating: 2, note: 'old' };
+    const after = { rating: 4.5, note: 'gone' };
+    await commands.archive('a', after.rating, after.note);
+    await commands.archive('b', after.rating, after.note);
+    await commands.saveEdit('b', { note: 'not so good' });
+    const writes = db.writes('BEANS');
+
+    expect(
+      await commands.undoArchive([
+        { uuid: 'a', name: 'Alpha', before, after },
+        { uuid: 'b', name: 'Beta', before, after },
+        { uuid: 'x', name: 'Deleted since', before, after },
+      ]),
+    ).toBeTrue();
+
+    expect(db.writes('BEANS')).toBe(writes + 1);
+    expect(
+      ['a', 'b'].map((uuid) => {
+        const { finished, rating, note } = stored(uuid);
+        return [finished, rating, note];
+      }),
+    ).toEqual([
+      [false, 2, 'old'],
+      [false, 2, 'not so good'],
+    ]);
+  });
+
   it('takes an archived bean back', async () => {
     expect(await commands.unarchive('b')).toBeTrue();
 
@@ -126,6 +154,12 @@ describe('BeanCommands', () => {
 
     expect(await commands.setFavourite('x', true)).toBeFalse();
     expect(await commands.unarchive('x')).toBeFalse();
+    const none = { rating: 0, note: '' };
+    expect(
+      await commands.undoArchive([
+        { uuid: 'x', name: 'X', before: none, after: none },
+      ]),
+    ).toBeFalse();
     expect(
       await commands.setCupping('x', new Bean().cupping, {
         custom_flavors: [],

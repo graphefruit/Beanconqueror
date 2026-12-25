@@ -10,6 +10,11 @@ function inputsOf(page: Type<unknown>): string[] {
   );
 }
 
+it('What a brew asks looks like the sheets of the form that the app has', () => {
+  expect([today.asksFlat, anew.asksFlat]).toEqual([false, true]);
+  expect(Object.keys(anew).sort()).toEqual(Object.keys(today).sort());
+});
+
 for (const [which, screens] of [
   ['of today', today],
   ['that are built anew', anew],
@@ -39,14 +44,18 @@ for (const [which, screens] of [
 }
 
 it('No screen of a brew has the tag of the one it takes the place of', async () => {
-  const tagsOf = async (pages: readonly (() => Promise<Type<unknown>>)[]) =>
-    (await Promise.all(pages.map((page) => page()))).map(
-      (page) => reflectComponentType(page).selector,
-    );
-  const before = await tagsOf(Object.values(today));
+  const tagsOf = async (screens: typeof today | typeof anew) => {
+    const { newBrewPage, storedBrewPage, baristaPage } = screens;
+    const pages: Type<unknown>[] = await Promise.all([
+      newBrewPage(),
+      storedBrewPage(),
+      baristaPage(),
+    ]);
+    return pages.map((page) => reflectComponentType(page).selector);
+  };
+  const before = await tagsOf(today);
 
-  expect(before.length).toBe(3);
-  for (const tag of await tagsOf(Object.values(anew))) {
+  for (const tag of await tagsOf(anew)) {
     expect(before).not.toContain(tag);
   }
 });

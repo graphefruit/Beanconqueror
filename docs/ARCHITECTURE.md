@@ -821,6 +821,14 @@ new code ◀─signal── CollectionStore      entries
   and it does not begin while a field has the focus. A tap or a key anywhere in the
   form is enough for that, so a part that tells nothing, such as the photos, ends it
   as well.
+- A brew that leaves at most five grams in a bag asks whether its bean goes to the
+  archive: for each bean of the brew, by its own share, after it was saved by hand and
+  after the quick repeat (`askAboutEmptiedBags()`), but not where it saved itself, as
+  nobody may be there. `BeanArchiveFlow.archiveEmptied()` asks one after the other,
+  about the same bag again only once its weight has changed. However a question is
+  closed, the next one comes, and with the new form a rating or a note that somebody
+  has given stays with the bean. `asksFlat` in `brew-screens.ts` gives the questions
+  the look of the form that the app has.
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.

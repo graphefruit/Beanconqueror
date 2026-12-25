@@ -16,3 +16,6 @@ export const baristaPage = () =>
   import('../baristamode/barista/barista.page').then(
     ({ BaristaPage }) => BaristaPage,
   );
+
+/** What a stored brew asks looks like the sheets of its form. */
+export const asksFlat: boolean = false;

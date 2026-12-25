@@ -1732,6 +1732,13 @@
         "NOT_YET_SAID": "Not yet, keep the brew open",
         "READS_LOG": "Reading the machine logs\u00a0…"
     },
+    "EMPTY_BAG": {
+        "PLACE": "{{at}} of {{of}}",
+        "KEEP": "Keep",
+        "NOTES": "Add notes about this bean",
+        "NAME": "“{{name}}”",
+        "ARCHIVED": "{{names}} archived"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",
         "COFFEE_BREW_TIME": "Coffee brew time",

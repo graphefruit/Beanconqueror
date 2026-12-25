@@ -15,3 +15,5 @@ export const baristaPage = () =>
   import('../baristamode/barista-live/barista-live.page').then(
     ({ BaristaLivePage }) => BaristaLivePage,
   );
+
+export const asksFlat: boolean = true;

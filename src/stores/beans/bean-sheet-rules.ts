@@ -4,6 +4,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { DeepReadonly } from '../core/read-only';
+import { ratingAsStars } from '../settings/settings-view-rules';
 
 /** Rules of the archive, filter and sort sheets of the bean list. */
 
@@ -158,6 +159,8 @@ export interface BeanRatingControl {
   readonly max: number;
   readonly step: number;
   readonly stars: boolean;
+  /** Of these half ones can be given, too. */
+  readonly half?: boolean;
 }
 
 /**
@@ -178,6 +181,22 @@ export function beanRatingControl(
     max: Math.max(scale, value),
     step,
     stars: scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
+  };
+}
+
+/** The same where the stars can show halves, as on a brew. */
+export function beanRatingInHalves(
+  value: number,
+  stored: number,
+  scale: number,
+  step: number,
+): BeanRatingControl {
+  const stars =
+    ratingAsStars(scale, step) && stored <= 5 && Number.isInteger(stored * 2);
+  return {
+    ...beanRatingControl(value, stored, scale, step),
+    stars,
+    half: stars && step < 1,
   };
 }
 

@@ -107,7 +107,7 @@ describe('BrewAddComponent finish', () => {
     uiBrewHelper = jasmine.createSpyObj('UIBrewHelper', {
       cleanInvisibleBrewData: undefined,
       logUsedBrewParameters: undefined,
-      checkIfBeanPackageIsConsumedTriggerMessageAndArchive: Promise.resolve(),
+      askAboutEmptiedBags: Promise.resolve(),
     });
     TestBed.configureTestingModule({
       providers: [
@@ -261,7 +261,7 @@ describe('BrewAddComponent finish', () => {
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
-  it('asks about the package of each bean of the brew', async () => {
+  it('asks about the packages of all beans of the brew', async () => {
     const kenya = { name: 'Kenya' };
     const brazil = { name: 'Brazil' };
     spyOn(Brew.prototype, 'getBeans').and.returnValue([kenya, brazil] as any);
@@ -269,9 +269,10 @@ describe('BrewAddComponent finish', () => {
 
     await component.finish();
 
-    expect(
-      uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.calls.allArgs(),
-    ).toEqual([[kenya], [brazil]]);
+    expect(uiBrewHelper.askAboutEmptiedBags).toHaveBeenCalledOnceWith([
+      kenya,
+      brazil,
+    ]);
   });
 
   it('counts the devices that have measured the brew', async () => {
@@ -593,9 +594,7 @@ describe('BrewAddComponent finish', () => {
       },
       {
         name: 'the question about the empty package',
-        fails: () =>
-          service(UIBrewHelper)
-            .checkIfBeanPackageIsConsumedTriggerMessageAndArchive,
+        fails: () => service(UIBrewHelper).askAboutEmptiedBags,
       },
       {
         name: 'the statistics of the fields used',

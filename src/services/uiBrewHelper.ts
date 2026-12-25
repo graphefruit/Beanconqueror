@@ -8,7 +8,11 @@ import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
-import { newBrewPage, storedBrewPage } from '../app/brew/brew-screens';
+import {
+  asksFlat,
+  newBrewPage,
+  storedBrewPage,
+} from '../app/brew/brew-screens';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import type { Suppliers } from '../brew-session/rules/measure-sources';
 import { Bean } from '../classes/bean/bean';
@@ -219,27 +223,25 @@ export class UIBrewHelper {
   }
 
   /**
-   * After a brew left at most 5 g in the bag of the bean: the archive sheet
-   * with the rest, unless it was asked at this weight of the bag before.
+   * After a brew of these beans: the archive sheet for each in stock whose bag
+   * looks used up now (`emptyBagLeft`), unless it was asked at this weight before.
    */
-  public async checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-    _bean: Bean,
-  ): Promise<void> {
-    const left = this.beanPackageLeft(_bean);
-    if (left !== undefined) {
-      await this.injector.get(BeanArchiveFlow).archiveEmpty(_bean, left);
-    }
-  }
-
-  /** The grams left when the bag looks used up (`emptyBagLeft`). */
-  private beanPackageLeft(_bean: Bean): number | undefined {
+  public async askAboutEmptiedBags(beans: readonly Bean[]): Promise<void> {
     // Stored brews, without building 30,000 instances; a brew of several
-    // beans takes only its share of this one.
-    return emptyBagLeft(
-      Number(_bean.weight),
-      buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(_bean.config.uuid)
-        ?.grams ?? 0,
-    );
+    // beans takes only its share of each.
+    const usage = buildBeanUsage(this.uiBrewStorage.getRawEntries());
+    const inStock = beans.filter((bean) => bean && !bean.finished);
+    const bags = new Map(inStock.map((bean) => [bean.config.uuid, bean]));
+    const emptied = [...bags].flatMap(([uuid, bean]) => {
+      const used = usage.get(uuid)?.grams ?? 0;
+      const left = emptyBagLeft(Number(bean.weight), used);
+      return left === undefined ? [] : [{ bean, left }];
+    });
+    if (emptied.length > 0) {
+      await this.injector
+        .get(BeanArchiveFlow)
+        .archiveEmptied(emptied, asksFlat);
+    }
   }
 
   /** Whether the beans of a brew let fast repeat brew it as it is. */

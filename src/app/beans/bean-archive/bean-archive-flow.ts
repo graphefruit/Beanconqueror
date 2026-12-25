@@ -17,23 +17,31 @@ import { UIStorage } from '../../../services/uiStorage';
 import { UIToast } from '../../../services/uiToast';
 import {
   archiveAsks,
+  ArchivedBean,
   ArchivedValues,
   AskedEmpty,
   askedEmptyAfter,
   askedEmptyOf,
   asksEmpty,
   brewRatingsOfBean,
+  EmptiedBag,
 } from '../../../stores/beans/bean-archive-rules';
 import { BeanCommands } from '../../../stores/beans/bean-commands';
 import {
   beanRatingControl,
+  beanRatingInHalves,
   suggestedBeanRating,
 } from '../../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { changedFields } from '../../../stores/core/changed-fields';
+import { listText } from '../../../stores/core/list-text';
 import { positiveDecimal } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { BeanArchiveSheetComponent } from './bean-archive-sheet.component';
+import {
+  BeanArchiveSheetComponent,
+  type BeanArchiveSheetProps,
+} from './bean-archive-sheet.component';
 
 type BeanEntry = DeepReadonly<IBean>;
 
@@ -44,6 +52,10 @@ export interface ArchiveCause {
   /** All of the bag went into frozen portions: the sheet says so. */
   readonly frozen?: boolean;
 }
+
+/** A brew has emptied its bag: that can be asked in the look of its form. */
+type EmptiedCause = ArchiveCause &
+  Pick<BeanArchiveSheetProps, 'flat' | 'place'>;
 
 /**
  * Archiving a bean and taking it back, each with Undo in the message after
@@ -70,6 +82,17 @@ export class BeanArchiveFlow {
     bean: BeanEntry,
     cause: ArchiveCause = {},
   ): Promise<boolean> {
+    const archived = await this.askAndArchive(bean, cause);
+    if (archived) {
+      this.offerBack([archived]);
+    }
+    return archived !== undefined;
+  }
+
+  private async askAndArchive(
+    bean: BeanEntry,
+    cause: EmptiedCause,
+  ): Promise<ArchivedBean | undefined> {
     this.analytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.ARCHIVE,
@@ -84,53 +107,76 @@ export class BeanArchiveFlow {
         this.commands.archive(uuid, values.rating, values.note),
       );
     const asks = archiveAsks(this.settings().bean_manage_parameters);
-    let after: ArchivedValues | undefined = before;
+    let after: ArchivedValues | undefined;
     if (asks.rating || asks.note || cause.left !== undefined) {
-      after = await this.ask(bean, before, asks, save, cause);
-    } else if (!(await save(before))) {
-      after = undefined;
+      after = await this.ask(bean, before, { asks, save, ...cause });
+    } else if (await save(before)) {
+      after = before;
     }
-    if (!after) {
-      return false;
-    }
-    const archived = after;
-    void this.offerUndo('BEAN_ARCHIVED_UNDO', bean.name, () =>
-      this.commands.undoArchive(uuid, before, archived),
-    );
-    return true;
+    return after && { uuid, name: bean.name, before, after };
   }
 
   /**
-   * After a brew left `left` grams in the bag: the archive sheet, unless it
-   * was asked at this weight of the bag before. However it is closed, it
-   * does not come up by itself again until the weight changes.
+   * After a brew: the archive sheet for each bag that it has emptied, one after
+   * the other, unless it was asked at this weight of the bag before. However a
+   * sheet is closed, the next one comes, and it does not come up by itself again
+   * until the weight changes.
+   * With `flat` they look as in the form of a brew. Then each says which of them
+   * it is, and one message at the end takes back all that were archived.
    */
-  public async archiveEmpty(bean: BeanEntry, left: number): Promise<boolean> {
-    const uuid = bean.config.uuid;
-    const weight = Number(bean.weight);
-    let asked: AskedEmpty;
+  public async archiveEmptied(
+    bags: readonly EmptiedBag<BeanEntry>[],
+    flat = false,
+  ): Promise<void> {
+    let asked = await this.readAsked();
+    const toAsk = bags.filter(({ bean }) =>
+      asksEmpty(asked, bean.config.uuid, Number(bean.weight)),
+    );
+    const archived: ArchivedBean[] = [];
+    for (const [index, { bean, left }] of toAsk.entries()) {
+      const isOneOfMore = flat && toAsk.length > 1;
+      const gone = await this.askAndArchive(bean, {
+        left,
+        flat,
+        ...(isOneOfMore && { place: { at: index + 1, of: toAsk.length } }),
+      });
+      asked = await this.noteAsked(asked, bean, gone !== undefined);
+      if (gone && !flat) {
+        this.offerBack([gone]);
+      } else if (gone) {
+        archived.push(gone);
+      }
+    }
+    if (archived.length > 0) {
+      this.offerBack(archived);
+    }
+  }
+
+  private async readAsked(): Promise<AskedEmpty> {
     try {
-      asked = askedEmptyOf(await this.storage.get(ASKED_EMPTY_STORAGE_KEY));
+      return askedEmptyOf(await this.storage.get(ASKED_EMPTY_STORAGE_KEY));
     } catch (error) {
       this.log.error('Bean archive - asked empty beans not read', error);
-      asked = {};
+      return {};
     }
-    if (!asksEmpty(asked, uuid, weight)) {
-      return false;
-    }
-    const archived = await this.archive(bean, { left });
-    const inStock = (one: string) =>
-      this.beans.byUuid().get(one)?.finished === false;
+  }
+
+  private async noteAsked(
+    asked: AskedEmpty,
+    { config, weight }: BeanEntry,
+    isArchived: boolean,
+  ): Promise<AskedEmpty> {
+    const inStock = (uuid: string) =>
+      this.beans.byUuid().get(uuid)?.finished === false;
+    const at = isArchived ? undefined : Number(weight);
+    const now = askedEmptyAfter(asked, config.uuid, at, inStock);
     try {
-      await this.storage.set(
-        ASKED_EMPTY_STORAGE_KEY,
-        askedEmptyAfter(asked, uuid, archived ? undefined : weight, inStock),
-      );
+      await this.storage.set(ASKED_EMPTY_STORAGE_KEY, now);
     } catch (error) {
       // At worst the sheet comes up once more after the next brew.
       this.log.error('Bean archive - asked empty beans not stored', error);
     }
-    return archived;
+    return now;
   }
 
   /** Takes an archived bean back; resolves whether it is in stock again. */
@@ -143,18 +189,20 @@ export class BeanArchiveFlow {
     if (!(await this.stored(() => this.commands.unarchive(uuid)))) {
       return false;
     }
-    void this.offerUndo('BEAN_UNARCHIVED_UNDO', bean.name, () =>
+    void this.offerUndo('BEAN_UNARCHIVED_UNDO', { name: bean.name }, () =>
       this.commands.finish(uuid),
     );
     return true;
   }
 
-  private ask(
+  /** Resolves what was stored with the archive mark, undefined for a bean that stays. */
+  private async ask(
     bean: BeanEntry,
     before: ArchivedValues,
-    asks: ReturnType<typeof archiveAsks>,
-    save: (values: ArchivedValues) => Promise<boolean>,
-    cause: ArchiveCause,
+    {
+      asks,
+      ...asked
+    }: Pick<BeanArchiveSheetProps, 'asks' | 'save'> & EmptiedCause,
   ): Promise<ArchivedValues | undefined> {
     const settings = this.settings();
     const ratings = brewRatingsOfBean(
@@ -165,11 +213,14 @@ export class BeanArchiveFlow {
     const suggested = asks.rating
       ? suggestedBeanRating(before.rating, ratings, settings)
       : undefined;
-    return BeanArchiveSheetComponent.ask(
+    const ratingControl = asked.flat ? beanRatingInHalves : beanRatingControl;
+    let given: Partial<ArchivedValues> = {};
+    const stored = await BeanArchiveSheetComponent.ask(
       this.modalController,
       this.translate,
       this.tabletLayout.tablet(),
       {
+        ...asked,
         name: bean.name,
         brews: ratings.length,
         rated:
@@ -177,29 +228,66 @@ export class BeanArchiveFlow {
             ? 0
             : ratings.filter((rating) => rating > 0).length,
         asks,
-        rating: beanRatingControl(
+        rating: ratingControl(
           suggested ?? before.rating,
           before.rating,
           Number(settings.bean_rating) || 5,
           Number(settings.bean_rating_steps) || 1,
         ),
         note: before.note,
-        left: cause.left,
-        frozen: cause.frozen === true,
-        language: this.translate.getCurrentLang() ?? 'en',
-        save,
+        language: this.language(),
+        given: (values) => (given = values),
       },
+    );
+    if (!stored && asked.flat) {
+      await this.keepGiven(bean.config.uuid, before, given);
+    }
+    return stored;
+  }
+
+  /** Whoever keeps the bean, or wipes the sheet away, has rated it all the same. */
+  private async keepGiven(
+    uuid: string,
+    before: ArchivedValues,
+    given: Partial<ArchivedValues>,
+  ): Promise<void> {
+    const changed = changedFields(before, { ...before, ...given });
+    if (Object.keys(changed).length > 0) {
+      await this.stored(() => this.commands.saveEdit(uuid, changed));
+    }
+  }
+
+  private language(): string {
+    return this.translate.getCurrentLang() ?? 'en';
+  }
+
+  /** Offers to take back all of these at once. */
+  private offerBack(archived: readonly ArchivedBean[]): void {
+    const undo = () => this.commands.undoArchive(archived);
+    if (archived.length === 1) {
+      const [{ name }] = archived;
+      void this.offerUndo('BEAN_ARCHIVED_UNDO', { name }, undo);
+      return;
+    }
+    const names = archived.map(
+      ({ name }) =>
+        this.translate.instant('EMPTY_BAG.NAME', { name }) as string,
+    );
+    void this.offerUndo(
+      'EMPTY_BAG.ARCHIVED',
+      { names: listText(names, this.language()) },
+      undo,
     );
   }
 
   /** Offers Undo; chosen, `undo` reverts the change and says so. */
   private async offerUndo(
     message: string,
-    name: string,
+    names: Record<string, string>,
     undo: () => Promise<boolean>,
   ): Promise<void> {
     if (
-      (await this.toast.showUndoToast(message, { name })) &&
+      (await this.toast.showUndoToast(message, names)) &&
       (await this.stored(undo))
     ) {
       this.toast.announceUndone();

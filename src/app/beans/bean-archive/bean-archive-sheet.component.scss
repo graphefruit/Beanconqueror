@@ -53,3 +53,52 @@ ion-content {
 .bq-answers {
   padding: var(--bq-space-3) var(--bq-gutter);
 }
+
+// As in the form of a brew. The place among several bags stands below the title, where it stays.
+.place {
+  display: block;
+  margin-block-start: calc(var(--bq-space-1) * 1.25);
+  padding-block-end: calc(var(--bq-space-1) * 1.5);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+}
+
+:host(.flat) {
+  .text {
+    margin: 0;
+    line-height: var(--bq-leading-caption);
+  }
+
+  .rating {
+    gap: 0;
+    margin-block: calc(var(--bq-space-1) * 3.5) calc(var(--bq-space-1) * 2.5);
+  }
+
+  .label {
+    font-size: var(--bq-type-label);
+    font-weight: 400;
+    line-height: 1.35;
+  }
+
+  // The target of the last star reaches over the edge of the stars.
+  .stars {
+    column-gap: calc(var(--bq-space-1) * 5.75);
+  }
+
+  .number {
+    margin: 0;
+    font-size: var(--bq-type-subhead);
+  }
+
+  .hint {
+    font-size: var(--bq-type-label);
+  }
+
+  app-cell-grid {
+    margin-inline: var(--bq-gutter);
+    // Or the content would cut the ring of the note.
+    padding-block-end: var(--bq-focus-ring-width);
+  }
+}

@@ -35,7 +35,7 @@ const bean = {
 
 describe('BeanArchiveFlow', () => {
   let commands: Record<
-    'archive' | 'undoArchive' | 'unarchive' | 'finish',
+    'archive' | 'undoArchive' | 'unarchive' | 'finish' | 'saveEdit',
     jasmine.Spy
   >;
   let toast: Record<'showUndoToast' | 'announceUndone', jasmine.Spy>;
@@ -48,6 +48,7 @@ describe('BeanArchiveFlow', () => {
   let shown: () => BeanArchiveSheetProps;
   let stored: unknown;
   let storage: { get: jasmine.Spy; set: jasmine.Spy };
+  let inStock: Map<string, { finished: boolean }>;
 
   beforeEach(() => {
     commands = {
@@ -55,11 +56,13 @@ describe('BeanArchiveFlow', () => {
       undoArchive: jasmine.createSpy('undoArchive'),
       unarchive: jasmine.createSpy('unarchive'),
       finish: jasmine.createSpy('finish'),
+      saveEdit: jasmine.createSpy('saveEdit'),
     };
     commands.archive.and.resolveTo(true);
     commands.undoArchive.and.resolveTo(true);
     commands.unarchive.and.resolveTo(true);
     commands.finish.and.resolveTo(true);
+    commands.saveEdit.and.resolveTo(true);
     toast = {
       showUndoToast: jasmine.createSpy('showUndoToast'),
       announceUndone: jasmine.createSpy('announceUndone'),
@@ -70,6 +73,10 @@ describe('BeanArchiveFlow', () => {
     track = jasmine.createSpy('trackEvent');
     settings = new Settings();
     stored = null;
+    inStock = new Map([
+      ['k', { finished: false }],
+      ['old', { finished: true }],
+    ]);
     storage = {
       get: jasmine.createSpy('get').and.callFake(() => Promise.resolve(stored)),
       set: jasmine.createSpy('set').and.callFake((_key: string, value) => {
@@ -100,13 +107,7 @@ describe('BeanArchiveFlow', () => {
         { provide: UIStorage, useValue: storage },
         {
           provide: BeanStore,
-          useValue: {
-            byUuid: () =>
-              new Map([
-                ['k', { finished: false }],
-                ['old', { finished: true }],
-              ]),
-          },
+          useValue: { byUuid: () => inStock },
         },
       ],
     });
@@ -143,11 +144,14 @@ describe('BeanArchiveFlow', () => {
       name: 'Kiambu AA',
     });
     // Undo takes rating and note back with the archive mark.
-    expect(commands.undoArchive).toHaveBeenCalledOnceWith(
-      'k',
-      { rating: 0, note: '' },
-      { rating: 4, note: 'Sweet' },
-    );
+    expect(commands.undoArchive).toHaveBeenCalledOnceWith([
+      {
+        uuid: 'k',
+        name: 'Kiambu AA',
+        before: { rating: 0, note: '' },
+        after: { rating: 4, note: 'Sweet' },
+      },
+    ]);
     expect(toast.announceUndone).toHaveBeenCalledTimes(1);
   });
 
@@ -256,21 +260,22 @@ describe('BeanArchiveFlow', () => {
       settings.bean_manage_parameters.note = false;
       stored = { old: 100 };
 
-      expect(await flow.archiveEmpty(bean, 4)).toBeTrue();
+      await flow.archiveEmptied([{ bean, left: 4 }]);
 
       expect(shown().left).toBe(4);
+      expect(commands.archive).toHaveBeenCalledTimes(1);
       expect(storage.set).toHaveBeenCalledOnceWith('ASKED_EMPTY_BEANS', {});
     });
 
     it('remembers a closed sheet and asks again only at another weight', async () => {
       ask.and.resolveTo(undefined);
 
-      expect(await flow.archiveEmpty(bean, 4)).toBeFalse();
+      await flow.archiveEmptied([{ bean, left: 4 }]);
       expect(stored).toEqual({ k: 250 });
-      expect(await flow.archiveEmpty(bean, 2)).toBeFalse();
+      await flow.archiveEmptied([{ bean, left: 2 }]);
       expect(ask).toHaveBeenCalledTimes(1);
 
-      await flow.archiveEmpty({ ...bean, weight: 500 }, 3);
+      await flow.archiveEmptied([{ bean: { ...bean, weight: 500 }, left: 3 }]);
       expect(ask).toHaveBeenCalledTimes(2);
       expect(stored).toEqual({ k: 500 });
     });
@@ -280,8 +285,177 @@ describe('BeanArchiveFlow', () => {
       storage.set.and.rejectWith(new Error('locked'));
       ask.and.resolveTo(undefined);
 
-      expect(await flow.archiveEmpty(bean, 4)).toBeFalse();
+      await flow.archiveEmptied([{ bean, left: 4 }]);
       expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    describe('of several beans', () => {
+      const other = {
+        ...bean,
+        name: 'Guji',
+        weight: 60,
+        rating: 3,
+        config: { uuid: 'g' },
+      } as typeof bean;
+      const bags = [
+        { bean, left: 3 },
+        { bean: other, left: 1.5 },
+      ];
+      /** What the sheets were opened with, and how each is answered. */
+      let sheets: { props: BeanArchiveSheetProps; close: () => void }[];
+      let archives: boolean;
+
+      beforeEach(() => {
+        inStock.set('g', { finished: false });
+        sheets = [];
+        archives = true;
+        ask.and.callFake(async (_modal, _translate, _tablet, props) => {
+          await new Promise<void>((close) => sheets.push({ props, close }));
+          const values = { rating: 4, note: 'Sweet' };
+          return archives && (await props.save(values)) ? values : undefined;
+        });
+      });
+
+      /** The sheet that is open now is closed; the next one can have come then. */
+      const close = async () => {
+        sheets.at(-1).close();
+        await new Promise((done) => setTimeout(done));
+      };
+      const asked = () =>
+        sheets.map(({ props: { name, left, place } }) => [name, left, place]);
+
+      for (const flat of [true, false]) {
+        it(`asks one after the other, each by its name and with its own rest, ${flat ? 'as in the form of a brew' : 'as in the list of the beans'}`, async () => {
+          const [first, second] = flat
+            ? [
+                { at: 1, of: 2 },
+                { at: 2, of: 2 },
+              ]
+            : [];
+          const done = flow.archiveEmptied(bags, flat);
+          await new Promise((next) => setTimeout(next));
+          expect(asked()).toEqual([['Kiambu AA', 3, first]]);
+
+          await close();
+          expect(asked()).toEqual([
+            ['Kiambu AA', 3, first],
+            ['Guji', 1.5, second],
+          ]);
+          await close();
+          await done;
+
+          expect(sheets.map(({ props }) => props.flat)).toEqual([flat, flat]);
+          expect(commands.archive.calls.allArgs()).toEqual([
+            ['k', 4, 'Sweet'],
+            ['g', 4, 'Sweet'],
+          ]);
+        });
+      }
+
+      it('asks the next one also where a sheet was closed, and none of them again', async () => {
+        archives = false;
+        const done = flow.archiveEmptied(bags, true);
+        await new Promise((next) => setTimeout(next));
+        await close();
+        await close();
+        await done;
+        expect(asked().map(([name]) => name)).toEqual(['Kiambu AA', 'Guji']);
+        expect(stored).toEqual({ k: 250, g: 60 });
+        expect(toast.showUndoToast).not.toHaveBeenCalled();
+
+        await flow.archiveEmptied(bags, true);
+        expect(sheets.length).toBe(2);
+      });
+
+      it('counts only those that it really asks about, and one alone not at all', async () => {
+        const third = { ...other, name: 'Sidamo', config: { uuid: 's' } };
+        const all = [...bags, { bean: third as typeof bean, left: 0 }];
+        stored = { k: 250 };
+        archives = false;
+        let done = flow.archiveEmptied(all, true);
+        await new Promise((next) => setTimeout(next));
+        await close();
+        await close();
+        await done;
+        expect(asked()).toEqual([
+          ['Guji', 1.5, { at: 1, of: 2 }],
+          ['Sidamo', 0, { at: 2, of: 2 }],
+        ]);
+
+        stored = { k: 250, s: 60 };
+        done = flow.archiveEmptied(all, true);
+        await new Promise((next) => setTimeout(next));
+        await close();
+        await done;
+        expect(asked().at(-1)).toEqual(['Guji', 1.5, undefined]);
+      });
+
+      it('takes back all that went to the archive from one message at the end', async () => {
+        toast.showUndoToast.and.resolveTo(true);
+        const done = flow.archiveEmptied(bags, true);
+        await new Promise((next) => setTimeout(next));
+        await close();
+        expect(toast.showUndoToast).not.toHaveBeenCalled();
+        await close();
+        await done;
+        await new Promise((next) => setTimeout(next));
+
+        expect(toast.showUndoToast).toHaveBeenCalledOnceWith(
+          'EMPTY_BAG.ARCHIVED',
+          { names: 'EMPTY_BAG.NAME and EMPTY_BAG.NAME' },
+        );
+        const [[archived]] = commands.undoArchive.calls.allArgs() as [
+          { uuid: string; before: ArchivedValues }[],
+        ][];
+        expect(archived.map(({ uuid, before }) => [uuid, before])).toEqual([
+          ['k', { rating: 0, note: '' }],
+          ['g', { rating: 3, note: '' }],
+        ]);
+      });
+
+      it('has a message for each in the list of the beans', async () => {
+        const done = flow.archiveEmptied(bags);
+        await new Promise((next) => setTimeout(next));
+        await close();
+        expect(toast.showUndoToast).toHaveBeenCalledOnceWith(
+          'BEAN_ARCHIVED_UNDO',
+          { name: 'Kiambu AA' },
+        );
+        await close();
+        await done;
+        expect(toast.showUndoToast).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    describe('and somebody keeps the bean or wipes the sheet away', () => {
+      const closeWith = (given: Partial<ArchivedValues>) =>
+        ask.and.callFake((_modal, _translate, _tablet, props) => {
+          (props as BeanArchiveSheetProps).given?.(given);
+          return Promise.resolve(undefined);
+        });
+
+      it('keeps the rating and the note that were given', async () => {
+        closeWith({ rating: 4.5, note: 'Sweet' });
+        await flow.archiveEmptied([{ bean, left: 4 }], true);
+        expect(commands.saveEdit).toHaveBeenCalledOnceWith('k', {
+          rating: 4.5,
+          note: 'Sweet',
+        });
+        expect(commands.archive).not.toHaveBeenCalled();
+      });
+
+      it('stores nothing where nothing has changed', async () => {
+        closeWith({ rating: 0 });
+        await flow.archiveEmptied([{ bean, left: 4 }], true);
+        expect(commands.saveEdit).not.toHaveBeenCalled();
+      });
+
+      it('stores nothing from the sheet of the list of the beans, which has "Cancel"', async () => {
+        closeWith({ rating: 4.5 });
+        await flow.archiveEmptied([{ bean, left: 4 }]);
+        await flow.archive(bean);
+        expect(commands.saveEdit).not.toHaveBeenCalled();
+      });
     });
   });
 });

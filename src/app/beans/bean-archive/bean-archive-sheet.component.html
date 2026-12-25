@@ -2,8 +2,15 @@
   [title]="'BEAN_ARCHIVE_SHEET_TITLE' | translate: { name: name() }"
   [closable]="!saving()"
   (closed)="close($event)"
-/>
+>
+  @if (place(); as place) {
+    <span class="place">{{ 'EMPTY_BAG.PLACE' | translate: place }}</span>
+  }
+</app-sheet-head>
 <ion-content>
+  @if (flat()) {
+    <app-sheet-edge />
+  }
   <p class="bq-measure text" [id]="leadId">{{ lead() }}</p>
   @if (asks().rating) {
     <div class="rating">
@@ -15,11 +22,16 @@
           <app-star-rating
             [label]="'BREW_DATA_RATING' | translate"
             [describedBy]="suggested() ? hintId : null"
+            [brass]="flat()"
+            [half]="rating().half ?? false"
             [value]="value()"
             (valueChange)="choose($event)"
+            (announce)="flat() && announce($event)"
           />
           <!-- The checked star says the number already. -->
-          <span class="number" aria-hidden="true">{{ ratingText() }}</span>
+          <span class="number" [class.bq-figure]="flat()" aria-hidden="true">{{
+            ratingText()
+          }}</span>
         </div>
       } @else {
         <app-stepper
@@ -40,22 +52,33 @@
     </div>
   }
   @if (asks().note) {
-    <app-cell-grid>
+    <app-cell-grid [box]="flat()">
       <app-cell
         label="NOTES"
         kind="text"
+        [box]="flat()"
         [multiline]="true"
         [wide]="true"
+        [placeholder]="notePlaceholder()"
         [value]="noteText()"
-        (valueChange)="noteText.set($event)"
+        (valueChange)="write($event)"
       />
     </app-cell-grid>
   }
   @if (flowing()) {
     <ng-container *ngTemplateOutlet="answers" />
   }
+  <span #end></span>
 </ion-content>
-@if (!flowing()) {
+@if (flat()) {
+  <ion-footer class="ion-no-border">
+    <app-sheet-keys
+      [keys]="keys()"
+      [below]="end"
+      (pressed)="answer($event)"
+    />
+  </ion-footer>
+} @else if (!flowing()) {
   <ion-footer class="ion-no-border">
     <ng-container *ngTemplateOutlet="answers" />
   </ion-footer>

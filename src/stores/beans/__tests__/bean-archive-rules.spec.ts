@@ -7,7 +7,7 @@ import {
   emptyBagLeft,
   unarchivedValues,
 } from '../bean-archive-rules';
-import { beanRatingControl } from '../bean-sheet-rules';
+import { beanRatingControl, beanRatingInHalves } from '../bean-sheet-rules';
 
 describe('bean archive rules', () => {
   describe('archiveAsks', () => {
@@ -86,6 +86,25 @@ describe('bean archive rules', () => {
         step: 1,
         stars: false,
       });
+    });
+  });
+
+  describe('beanRatingInHalves', () => {
+    const starsOf = (stored: number, scale: number, step: number) => {
+      const { stars, half } = beanRatingInHalves(stored, stored, scale, step);
+      return [stars, half];
+    };
+
+    it('takes stars also for halves, which are given only in steps of a half', () => {
+      expect(starsOf(4, 5, 1)).toEqual([true, false]);
+      expect(starsOf(4.5, 5, 0.5)).toEqual([true, true]);
+      expect(starsOf(3.5, 5, 1)).toEqual([true, false]);
+    });
+
+    it('steps what no star shows: another scale, finer steps, a rating between or above', () => {
+      const others = [starsOf(8, 10, 0.5), starsOf(4, 5, 0.1)];
+      others.push(starsOf(4.3, 5, 0.5), starsOf(7, 5, 1));
+      expect(others).toEqual(others.map(() => [false, false]));
     });
   });
 

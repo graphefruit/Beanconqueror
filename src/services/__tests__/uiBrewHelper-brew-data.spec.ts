@@ -250,7 +250,7 @@ describe('UIBrewHelper brew data', () => {
       providers: [
         {
           provide: BeanArchiveFlow,
-          useValue: { archiveEmpty: () => Promise.resolve(false) },
+          useValue: { archiveEmptied: () => Promise.resolve() },
         },
         UIBrewHelper,
         { provide: ModalController, useValue: modalController },
@@ -937,13 +937,13 @@ describe('UIBrewHelper brew data', () => {
   });
 
   describe('noticing an emptied bean package', () => {
-    let archiveEmpty: jasmine.Spy;
+    let archiveEmptied: jasmine.Spy<BeanArchiveFlow['archiveEmptied']>;
 
     beforeEach(() => {
-      archiveEmpty = spyOn(
+      archiveEmptied = spyOn(
         TestBed.inject(BeanArchiveFlow),
-        'archiveEmpty',
-      ).and.resolveTo(true);
+        'archiveEmptied',
+      ).and.resolveTo();
     });
 
     function brewOf(beanUuid: string, dose: number, groundWeight = 0): Brew {
@@ -958,9 +958,9 @@ describe('UIBrewHelper brew data', () => {
     /** Whether the app asks about a bag of this weight. */
     async function consumed(weight: number): Promise<boolean> {
       bean.weight = weight;
-      archiveEmpty.calls.reset();
-      await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bean);
-      return archiveEmpty.calls.any();
+      archiveEmptied.calls.reset();
+      await helper.askAboutEmptiedBags([bean]);
+      return archiveEmptied.calls.any();
     }
 
     it('never asks for a bean without a package weight', async () => {
@@ -1024,18 +1024,45 @@ describe('UIBrewHelper brew data', () => {
       });
 
       it('opens the archive sheet at once with the grams left', async () => {
-        await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bean);
+        await helper.askAboutEmptiedBags([bean]);
 
         expect(showConfirm).not.toHaveBeenCalled();
-        expect(archiveEmpty).toHaveBeenCalledOnceWith(bean, 2);
+        expect(archiveEmptied).toHaveBeenCalledOnceWith(
+          [{ bean, left: 2 }],
+          false,
+        );
+      });
+
+      it('asks about each bean of the brew once, in its order, and not about one that is gone or in the archive', async () => {
+        const full = withUuid(new Bean(), 'bean-2');
+        full.weight = 250;
+        const other = withUuid(new Bean(), 'bean-3');
+        other.weight = 4;
+        const archived = withUuid(new Bean(), 'bean-4');
+        Object.assign(archived, { weight: 3, finished: true });
+
+        await helper.askAboutEmptiedBags([
+          other,
+          undefined,
+          archived,
+          full,
+          bean,
+          other,
+        ]);
+
+        const [[bags]] = archiveEmptied.calls.allArgs();
+        expect(bags).toEqual([
+          { bean: other, left: 4 },
+          { bean, left: 2 },
+        ]);
       });
 
       it('does not ask while more than five grams are left', async () => {
         bean.weight = 250;
 
-        await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bean);
+        await helper.askAboutEmptiedBags([bean]);
 
-        expect(archiveEmpty).not.toHaveBeenCalled();
+        expect(archiveEmptied).not.toHaveBeenCalled();
       });
     });
   });

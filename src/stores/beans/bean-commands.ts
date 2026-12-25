@@ -4,7 +4,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { newShareCode } from './bean-action-rules';
-import { ArchivedValues, unarchivedValues } from './bean-archive-rules';
+import { ArchivedBean, unarchivedValues } from './bean-archive-rules';
 import {
   frozenFieldsOnEdit,
   leftAloneInFrozenGroup,
@@ -39,18 +39,27 @@ export class BeanCommands {
   }
 
   /**
-   * Undo of `archive`: back in stock, with the rating and note from
-   * `before` where `after`, what archiving wrote, still stands.
+   * Undo of `archive` for all of these with one save: back in stock, with the
+   * rating and note from `before` where `after` still stands. Resolves false
+   * where none of them is stored any more.
    */
-  public undoArchive(
-    uuid: string,
-    before: ArchivedValues,
-    after: ArchivedValues,
+  public async undoArchive(
+    archived: readonly ArchivedBean[],
   ): Promise<boolean> {
-    return this.beans.update(uuid, (bean) => {
-      bean.finished = false;
-      Object.assign(bean, unarchivedValues(bean, before, after));
-    });
+    let found = false;
+    const saved = await this.beans.replace((stored) =>
+      archived.flatMap(({ uuid, before, after }) => {
+        const current = stored.find((bean) => bean.config.uuid === uuid);
+        if (!current) {
+          return [];
+        }
+        found = true;
+        const bean = toLegacyBean(current);
+        bean.finished = false;
+        return [Object.assign(bean, unarchivedValues(bean, before, after))];
+      }),
+    );
+    return found && saved;
   }
 
   /** Back in stock; `finish` takes it to the archive again, as it stands. */

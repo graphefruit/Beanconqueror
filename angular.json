@@ -200,6 +200,7 @@
               },
               "include": [
                 "src/app/__tests__/start-by-link.spec.ts",
+                "src/app/brew/__tests__/brew-emptied-packages.spec.ts",
                 "src/app/brew/__tests__/brew-form-place.spec.ts",
                 "src/app/brew/brew-add/__tests__/brew-add-save-by-hand.spec.ts",
                 "src/app/brew/brew-add/__tests__/brew-add-save-by-itself.spec.ts",

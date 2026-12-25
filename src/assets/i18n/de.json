@@ -1732,6 +1732,13 @@
         "NOT_YET_SAID": "Noch nicht speichern",
         "READS_LOG": "Maschinen-Logs werden gelesen\u00a0…"
     },
+    "EMPTY_BAG": {
+        "PLACE": "{{at}} von {{of}}",
+        "KEEP": "Behalten",
+        "NOTES": "Füge Notizen zu dieser Bohne hinzu",
+        "NAME": "„{{name}}“",
+        "ARCHIVED": "{{names}} archiviert"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
         "COFFEE_BREW_TIME": "Kaffee\u00adbezugszeit",

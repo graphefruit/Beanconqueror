@@ -90,6 +90,8 @@ export class BrewSaveHarness {
   /** Changed before `start()`. */
   public readonly settings = new Settings();
   public readonly preparation = new Preparation();
+  /** The grams in the package of each bean, changed before `start()`. */
+  public readonly packages = { kenya: 20, brazil: 250 };
   /** When the caffeine was taken, for each entry of `caffeine`. */
   public readonly caffeineAt: Date[] = [];
   /** The note as Visualizer got it, for each entry of `visualizer`. */
@@ -303,10 +305,13 @@ export class BrewSaveHarness {
         withUuid(new Bean(), 'kenya', {
           name: 'Kenya',
           roaster: 'Roaster',
-          weight: 20,
+          weight: this.packages.kenya,
           qr_code: 'scanned',
         }),
-        withUuid(new Bean(), 'brazil', { name: 'Brazil', weight: 250 }),
+        withUuid(new Bean(), 'brazil', {
+          name: 'Brazil',
+          weight: this.packages.brazil,
+        }),
       ],
       BREWS: [
         withUuid(new Brew(), 'last', {
@@ -341,10 +346,10 @@ export class BrewSaveHarness {
       machine.push(brew.config.uuid);
       return Promise.resolve();
     });
-    spyOn(TestBed.inject(BeanArchiveFlow), 'archiveEmpty').and.callFake(
-      (bean) => {
-        asked.push(bean.name);
-        return Promise.resolve(false);
+    spyOn(TestBed.inject(BeanArchiveFlow), 'archiveEmptied').and.callFake(
+      (bags) => {
+        asked.push(...bags.map(({ bean }) => bean.name));
+        return Promise.resolve();
       },
     );
   }
