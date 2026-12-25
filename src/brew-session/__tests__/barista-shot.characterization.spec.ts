@@ -194,6 +194,19 @@ describe('Brew session', () => {
       });
     }
 
+    it('is stopped as before when it begins while its weight and its lag are set anew, until that page is closed', async () => {
+      const stored = { stopAtWeightP1: 36, residualLagTimeP1: 1.5 };
+      const machine = new SanremoStub({ stored });
+      await open({ machine });
+      await driver.openMachinePage();
+      await driver.setProgram('P1', { weight: 30, lag: 0.9 });
+
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      // With the new lag alone that would be at 8257 ms.
+      expect(driver.result().toMachine).toEqual([[7672, STOP_P1]]);
+    });
+
     /** What comes of a shot of the manual program, which has no target. */
     const withoutTarget = async (stored: Record<string, unknown> = {}) => {
       const machine = new SanremoStub({ stored });
