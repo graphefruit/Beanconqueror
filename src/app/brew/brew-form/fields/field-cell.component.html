@@ -11,7 +11,7 @@
   [wide]="isNote()"
   [enterKeyHint]="isNote() ? null : 'done'"
   [placeholder]="asksFor() ? (asksFor() | translate) : none"
-  [readonly]="!isTyped()"
+  [readonly]="field.state !== 'open'"
   [source]="field.note ?? ''"
   [hint]="field.hint ?? ''"
   [fresh]="field.fresh"

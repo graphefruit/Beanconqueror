@@ -77,9 +77,6 @@ export class FieldCellComponent {
   /** The colons of a time that is typed are those of the app. */
   private autoColon = false;
 
-  protected readonly isTyped = computed(
-    () => this.view().state === 'open' && this.view().keyboard !== undefined,
-  );
   private readonly inWords = computed(() => isInWords(this.view()));
   protected readonly kind = computed(() => {
     const { keyboard } = this.view();
