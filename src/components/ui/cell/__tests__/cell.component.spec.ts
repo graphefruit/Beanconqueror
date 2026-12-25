@@ -28,6 +28,7 @@ import { CellComponent } from '../cell.component';
     [beside]="beside()"
     [recognised]="recognised()"
     [suggest]="suggest()"
+    [suggestOnFocus]="suggestOnFocus()"
     (suggestionCount)="counts.push($event)"
     [format]="format()"
     (left)="leaves = leaves + 1"
@@ -50,6 +51,7 @@ class HostComponent {
   public readonly beside = signal(false);
   public readonly recognised = signal(false);
   public readonly suggest = signal<Suggest | undefined>(undefined);
+  public readonly suggestOnFocus = signal(false);
   public readonly counts: number[] = [];
   public readonly format = signal<((typed: string) => string) | null>(null);
   public scalePresses = 0;
@@ -337,7 +339,8 @@ describe('CellComponent', () => {
     expect(fieldName()).toBe('Weight, recognised');
   });
 
-  it('suggests values while typing in a text and takes the one picked', async () => {
+  /** A field for words with one suggestion, once it is ready for it. */
+  async function suggestingField() {
     const option: ISuggestion = {
       value: 'Kenya',
       text: 'Kenya',
@@ -351,7 +354,11 @@ describe('CellComponent', () => {
     host.suggest.set(() => ({ own: [option], known: [] }));
     await render();
     await fixture.whenStable();
-    const text = field();
+    return field();
+  }
+
+  it('suggests values while typing in a text and takes the one picked', async () => {
+    const text = await suggestingField();
     // A combobox is a line, never a text area (ARIA).
     expect(text.tagName).toBe('INPUT');
     expect(text.getAttribute('role')).toBe('combobox');
@@ -368,5 +375,19 @@ describe('CellComponent', () => {
 
     expect(host.value()).toBe('Kenya');
     expect(host.counts).toEqual([1, 0]);
+  });
+
+  it('suggests them with the focus where asked to, else with the first letter', async () => {
+    const text = await suggestingField();
+    text.focus();
+    await render();
+    expect(host.counts).toEqual([]);
+
+    text.blur();
+    host.suggestOnFocus.set(true);
+    await render();
+    text.focus();
+    await render();
+    expect(host.counts).toEqual([1]);
   });
 });
