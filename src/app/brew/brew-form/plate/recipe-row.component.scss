@@ -8,7 +8,14 @@
 }
 
 .recipe {
-  --bq-plate-figure: var(--bq-type-head-value);
+  // The digits get smaller where dose and target have so many that the row would not hold them:
+  // each takes 0.57 of its size, with its share of a comma, and all else in the row `--others`.
+  --figure: var(--bq-type-head-value);
+  --others: calc(9.4rem + var(--bq-space-1) * 11.25);
+  --bq-plate-figure: min(
+    var(--figure),
+    (100cqi - var(--others)) / (0.57 * var(--digits))
+  );
   --box-dose: 6.5625rem;
   --box-beside: 7.5625rem;
   --way-gap: calc(var(--bq-space-1) / 2);
@@ -19,7 +26,7 @@
     1fr
     1.8125rem
     auto
-    / auto auto minmax(min-content, 1fr) auto;
+    / auto auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--bq-space-2);
 }
@@ -172,6 +179,7 @@
 // After the shot what has come of it leads, and all numbers stand on one line.
 :host(.large) {
   .recipe {
+    --bq-plate-figure: var(--figure);
     grid-template-rows: 1fr calc(3rem + var(--bq-space-1) * 1.25) auto;
   }
 

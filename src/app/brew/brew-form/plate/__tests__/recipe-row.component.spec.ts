@@ -462,6 +462,50 @@ describe('RecipeRowComponent', () => {
       }
     });
 
+    it('holds long numbers as well, in smaller digits where they need it', async () => {
+      const digits = () =>
+        parseFloat(getComputedStyle(fieldOf(names()[0])).fontSize);
+      await page.resize(296);
+      const usual = digits();
+      for (const [dose, water] of [
+        ['17,6', '251,3'],
+        ['18,55', '250,5'],
+        ['60,5', '1000,5'],
+        ['18,55', '1000,5'],
+      ]) {
+        await show({
+          ...FILTER,
+          dose: { ...DOSE, text: dose },
+          target: { ...WATER, text: water },
+        });
+        for (const [width, textSize] of [
+          [296, 100],
+          [296, 106],
+          [296, 119],
+          [328, 100],
+          [366, 130],
+          [366, 147],
+        ] as const) {
+          await page.resize(width, textSize);
+          for (const language of ['en', 'de'] as const) {
+            await page.speak(language);
+            const context = `${dose} to ${water} at ${width}, ${textSize} %, ${language}`;
+            expect(fits()).withContext(context).toBeTrue();
+            const [from, ratio, to] = [
+              '.dose .number',
+              '.ratio [aria-hidden]',
+              '.target .number',
+            ].map((part) => page.place(part));
+            expect(ratio.from).withContext(context).toBeGreaterThan(from.to);
+            expect(ratio.to).withContext(context).toBeLessThan(to.from);
+          }
+        }
+        await page.resize(296);
+        expect(digits()).toBeLessThanOrEqual(usual);
+      }
+      expect(digits()).toBeLessThan(usual);
+    });
+
     it('takes the short names where the whole ones have no room, and still says the whole', async () => {
       await page.resize(343);
       expect(names()).toEqual(['Dosis', 'Stopp bei Gewicht', 'Temperatur']);
@@ -492,7 +536,22 @@ describe('RecipeRowComponent', () => {
           expect(bar.to).withContext(context).toBe(width);
           expect(beside.top).withContext(context).toBeGreaterThan(bar.bottom);
           expect(fits()).withContext(context).toBeTrue();
+          // The digits have the line to themselves, and grow with the text.
+          for (const field of fields()) {
+            expect(parseFloat(getComputedStyle(field).fontSize))
+              .withContext(context)
+              .toBeCloseTo(0.26 * textSize, 0);
+          }
         }
+        await show({
+          ...FILTER,
+          dose: { ...DOSE, text: '18,55' },
+          target: { ...WATER, text: '1000,5' },
+        });
+        expect(fits()).withContext(`${width}, ${textSize} %`).toBeTrue();
+        expect(page.place('.target .number').from).toBeGreaterThan(
+          page.place('.dose .number').to,
+        );
         await show({
           dose: missing(DOSE),
           target: missing(WATER),

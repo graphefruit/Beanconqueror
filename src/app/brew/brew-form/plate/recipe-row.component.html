@@ -3,6 +3,7 @@
   role="group"
   [class]="view.grind ? 'first' : 'recipe'"
   [class.halves]="!view.grind && !view.target"
+  [style.--digits]="digits()"
   [attr.aria-label]="
     (size() === 'large' ? 'BREW_DETAIL_GROUP_RESULT' : 'BREW_DETAIL_GROUP_RECIPE') | translate
   "

@@ -19,7 +19,8 @@
   .recipe {
     --box-dose: 4.8125rem;
     --box-beside: 5.6875rem;
-    --bq-plate-figure: 1.625rem;
+    --figure: 1.625rem;
+    --others: calc(9.4rem + var(--bq-space-1) * 9.25);
     --bq-plate-box-pad: var(--bq-space-2);
     --way-gap: 0px;
     --beside-gap: calc(var(--bq-space-1) * 0.75);
@@ -58,6 +59,8 @@
 // first, that of the target the one below the way.
 @container (width < 15.5em) {
   .recipe.recipe {
+    // Only the units stand beside the digits.
+    --others: calc(1.8rem + var(--bq-space-8));
     grid-template: none / auto minmax(0, 1fr) auto;
     align-items: baseline;
     column-gap: var(--bq-space-4);

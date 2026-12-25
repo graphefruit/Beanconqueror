@@ -9,6 +9,13 @@ export function isMissing({
   return state === 'open' && text === '';
 }
 
+/** How many digits it has, 0 for none. */
+export function digitsOf(
+  number: Pick<PlateNumber, 'text'> | undefined,
+): number {
+  return number?.text.match(/\d/g)?.length ?? 0;
+}
+
 /** A box has an edge of its own, so no line sets such a row apart from what stands above it. */
 export function hasBox({ grind, dose, target, beside }: RecipeView): boolean {
   return (

@@ -1,4 +1,5 @@
 import {
+  digitsOf,
   hasBox,
   isMissing,
   stepBetween,
@@ -18,6 +19,12 @@ describe('a number on the plate', () => {
     expect(isMissing(missing(DOSE))).toBeTrue();
     expect(isMissing({ ...missing(DOSE), state: 'readonly' })).toBeFalse();
     expect(isMissing(DOSE)).toBeFalse();
+  });
+
+  it('has its digits counted without what stands between them', () => {
+    expect(digitsOf({ text: '1000,5' })).toBe(5);
+    expect(digitsOf(missing(DOSE))).toBe(0);
+    expect(digitsOf(undefined)).toBe(0);
   });
 
   it('that is missing makes its recipe a row with a box', () => {

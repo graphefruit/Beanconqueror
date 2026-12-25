@@ -16,7 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { RestBarComponent } from '../../../../components/ui/rest-bar/rest-bar.component';
 import type { Told } from '../told';
-import { isMissing } from './plate-number-rules';
+import { digitsOf, isMissing } from './plate-number-rules';
 import { PlateValueComponent } from './plate-value.component';
 import type { RecipeView } from './recipe-view';
 
@@ -50,8 +50,13 @@ export class RecipeRowComponent {
 
   /** "112.8" instead of "36.4". */
   protected readonly isLong = computed(
-    () => (this.recipe().target?.text.match(/\d/g) ?? []).length > 3,
+    () => digitsOf(this.recipe().target) > 3,
   );
+  /** Of dose and target, which share the row with whatever stands between and beside them. */
+  protected readonly digits = computed(() => {
+    const { dose, target } = this.recipe();
+    return digitsOf(dose) + digitsOf(target) || 1;
+  });
 
   public constructor() {
     addIcons({ chevronForwardOutline });
