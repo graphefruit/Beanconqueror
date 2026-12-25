@@ -87,7 +87,22 @@ describe('What devices have measured of a brew', () => {
       expect(measured()).toEqual({ beverage: 10.6, temperature: 93 });
     });
 
-    it('come a second later at the latest where no other value follows', () => {
+    it('have an amount that comes once a second at once, also after another value in between', () => {
+      weigh(2);
+      values.take({ temperature: 93 });
+      for (const [seconds, beverage] of [
+        [1, 4],
+        [2, 6],
+        [3, 8],
+      ]) {
+        brew.seconds = seconds;
+        values.ticked();
+        weigh(beverage);
+        expect(values.measured()).toEqual({ beverage, temperature: 93 });
+      }
+    });
+
+    it('come two seconds later at the latest where no other value follows', () => {
       weigh(10, 10.2);
       for (const [seconds, beverage] of [
         [1, 10],

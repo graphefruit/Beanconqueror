@@ -38,6 +38,18 @@ describe('What devices have measured of a brew', () => {
     expect(brew.brew_temperature).toBe(93.4);
   });
 
+  it('has the amount as soon as the brew has it, also once its machine has told something in between', async () => {
+    await startEspresso({ machine: new XeniaStub({ celsius: 93.4 }) });
+    await driver.play(
+      weighed(8, (second) => 2 * second),
+      { to: 5500 },
+    );
+
+    const { brew_beverage_quantity: beverage } = driver.result().brew;
+    expect(beverage).toBe(10);
+    expect(driver.measured()).toEqual({ beverage, temperature: 93.4 });
+  });
+
   it('is the water of a pour over, and the coffee on the second cell', async () => {
     const scale = new RecordedScale('scale', { twoCells: true });
     await openPourOver({ scale });

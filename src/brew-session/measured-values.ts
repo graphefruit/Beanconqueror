@@ -74,7 +74,11 @@ export class MeasuredValues {
     }
   }
 
-  /** To call with each tick of the clock: a value that none has followed for a second is told as well. */
+  /**
+   * To call with each tick of the clock: a value that none has followed is told as well, two
+   * seconds later at the latest. Not with the first tick after it, which comes before the
+   * weight of its second: that would wait for the next one then, and so would all after it.
+   */
   public ticked(): void {
     if (this.options.seconds() > this.toldIn + 1) {
       this.tell();
