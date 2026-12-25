@@ -182,8 +182,10 @@ export interface BrewSessionDriver {
   shown(field: BrewField): Promise<string>;
   /** The form shows the text with this key. */
   shows(key: string): boolean;
-  /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
-  changeMethod(): Promise<void>;
+  /** Chooses the other method, or the first one again, whose machine then has a second to connect, or so many ms. */
+  changeMethod(connectsFor?: number): Promise<void>;
+  /** How the machine of the method stands, as far as what runs the brew knows it; undefined where it has none. */
+  machineIs(): 'looked for' | 'there' | 'away' | undefined;
   /** Taps "Connect again" at a machine that is out of reach; the form goes on meanwhile. */
   connectMachineAgain(): Promise<void>;
   /**

@@ -6,6 +6,7 @@ import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { FakeBle } from '../../test-utils/fake-ble';
 import { addToPhone } from '../../test-utils/fake-bluetooth';
+import { noteOnWire } from './fake-network';
 import { Command, MachineStub } from './machine-stubs';
 
 /** What the app writes to a Move 2: a register and its value. */
@@ -94,6 +95,7 @@ export class Move2Stub implements MachineStub {
   public install(): void {
     this.ble.onWrite = (characteristic, data) =>
       this.take(characteristic, data);
+    this.ble.onLink = noteOnWire;
     const takeAway = addToPhone(this.ble, {
       id: this.connection.bluetoothId,
       name: Move2Device.DEVICE_NAME,
@@ -171,6 +173,7 @@ export class Move2Stub implements MachineStub {
         ? `overwrite shot time=${data[0]}`
         : `${word(data, 0)}=${word(data, 2)}`;
     this.received.push({ at: Date.now(), command });
+    noteOnWire(command);
     if (command === MOVE2.OVERWRITE_SHOT_TIME) {
       this.reportSoon();
     } else if (command === MOVE2.START) {

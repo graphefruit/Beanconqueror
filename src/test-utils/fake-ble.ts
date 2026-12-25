@@ -24,6 +24,8 @@ export class FakeBle {
   /** Told of each write that reaches the device. */
   public onWrite: (characteristic: string, data: Uint8Array) => void = () =>
     undefined;
+  /** Told when a connection is asked for, and when it is given up. */
+  public onLink: (asked: 'connect' | 'disconnect') => void = () => undefined;
   /** Which writes fail, although the device is connected. */
   public refuses: (data: Uint8Array) => boolean = () => false;
   /** Milliseconds until a write has reached the device, or has failed. */
@@ -126,6 +128,7 @@ export class FakeBle {
         broken: (reason: object) => void,
       ) => {
         this.connects++;
+        this.onLink('connect');
         if (this.inReach) {
           this.broken = broken;
           connected({ id });
@@ -133,6 +136,7 @@ export class FakeBle {
       },
       // Whoever leaves the device hears no more of the connection.
       disconnect: (_id: string, done: () => void) => {
+        this.onLink('disconnect');
         this.broken = undefined;
         done();
       },
