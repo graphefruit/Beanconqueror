@@ -579,6 +579,11 @@ describe('copies of the tokens outside CSS', () => {
     assert.equal(light('--bq-system-bar-dark'), dark('--bq-surface-page'));
   });
 
+  test('the dark head is a plain hex colour, as the status bar takes it', () => {
+    assert.match(light('--bq-head'), /^#[\da-f]{6}$/i);
+    assert.match(dark('--bq-head'), /^#[\da-f]{6}$/i);
+  });
+
   test('the iOS widget', () => {
     // Dark background, light background, then the action fill.
     const colours = [

@@ -280,6 +280,11 @@ $bq-on-action-primary: #ffffff;
   // Navigation rail at the start edge, which replaces the tab bar on tablets
   // from a 900px wide viewport (home.page.scss).
   --bq-nav-rail-width: 80px;
+  // The column of a brew on any wide screen, a phone on its side included: its title
+  // row, what is below that and the bar at its foot. It grows with the text, as more
+  // stands side by side in it than in a list. A page that takes the whole width sets
+  // it to 100%.
+  --bq-brew-column: 37.5rem;
 
   // Elevation
   --bq-shadow-bar: 0 -2px 10px rgba(0, 0, 0, 0.13);
@@ -424,6 +429,13 @@ $bq-font-stack-base:
   --bq-type-live: 2.125rem;
   --bq-type-live-value: var(--bq-type-value);
   --bq-type-bar-side: 0.9375rem;
+  // The round bar of the new brew form: main button, words and times beside it. They stop
+  // growing where they would no longer fit into one line.
+  --bq-type-bar-main: min(1rem, 22px);
+  --bq-type-bar-word: min(0.8125rem, 20px);
+  --bq-type-bar-time: min(1.25rem, 26px);
+  --bq-type-bar-word-tight: min(0.8125rem, 18px);
+  --bq-type-bar-time-tight: min(1.1875rem, 20px);
   --bq-type-title: 1.75rem;
   --bq-type-headline: 1.5rem;
   --bq-type-subhead: 1.25rem;
@@ -923,6 +935,10 @@ ion-button.ion-color-accent.button-clear {
 
 .bq-on-head {
   @include head-tokens;
+  // The bar at its top: the title, the line below it and "Save" grow a little.
+  --bq-type-head-title: min(var(--bq-type-value), 20px);
+  --bq-type-head-subtitle: min(var(--bq-type-label), 16px);
+  --bq-type-head-action: min(var(--bq-type-body), 22px);
   background: var(--bq-head);
   color: var(--bq-text-primary);
   color-scheme: dark;

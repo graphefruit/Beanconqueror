@@ -1,3 +1,4 @@
+import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
 import type { Measured, Shot } from '../../../brew-session/brew-session';
 import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -12,6 +13,7 @@ import {
   Origins,
 } from '../brew-draft';
 import { BrewEntry, UndoStep } from '../brew-entry';
+import { ImportSources, withImport } from '../brew-entry-import-rules';
 import {
   enter,
   isBegun,
@@ -22,6 +24,7 @@ import {
   started,
 } from '../brew-entry-rules';
 import { thrownAway, undone } from '../brew-entry-undo-rules';
+import type { ShotImport } from '../shot-import-rules';
 
 /** Taken over from an earlier brew. */
 export const TAKEN: Origin = {
@@ -80,8 +83,17 @@ export class PlayedBrew {
   private phase: ShotNow['phase'] = 'before';
   private measured: Measured = { time: CLOCK_AT_0 };
   private thrownAway: UndoStep | undefined;
+  private imported: UndoStep | undefined;
 
   constructor(public entry: BrewEntry = entryWith()) {}
+
+  /** A stored brew that is opened: what it had measured lies in the session. */
+  public static of(entry: BrewEntry, measured: Measured): PlayedBrew {
+    const brew = new PlayedBrew(entry);
+    brew.measured = { time: CLOCK_AT_0, ...measured };
+    brew.phase = 'done';
+    return brew;
+  }
 
   public types(field: DraftField, content: FieldContent): this {
     return this.enters(field, content, 'own');
@@ -113,6 +125,7 @@ export class PlayedBrew {
     this.entry = started(this.entry);
     this.measured = { time };
     this.thrownAway = undefined;
+    this.imported = undefined;
     this.phase = 'running';
     return this;
   }
@@ -133,8 +146,39 @@ export class PlayedBrew {
     return this;
   }
 
+  /** Takes the shot of a machine over, in the place of one that it has taken over before. */
+  public imports(shot: ShotImport, by: Partial<ImportSources> = {}): this {
+    const { measured, imported: earlier } = this;
+    const isDone = this.phase === 'done';
+    const { step, loaded } = withImport(this.entry, shot, {
+      faces: MACHINE_FACES,
+      milliseconds: true,
+      hasFirstDrip: true,
+      inSession: isDone
+        ? { shot: shotWith(measured) }
+        : { time: measured.time },
+      ...(isDone && earlier && { earlier }),
+      ...by,
+    });
+    this.imported = step;
+    this.entry = step.after;
+    this.measured = { time: CLOCK_AT_0, ...loaded.measured };
+    this.phase = 'done';
+    return this;
+  }
+
+  /** "Undo" after an import. */
+  public undoesImport(): this {
+    const { shot, time } = this.imported;
+    this.entry = undone(this.entry, this.imported);
+    this.measured = shot?.measured ?? { time };
+    this.phase = shot ? 'done' : 'before';
+    this.imported = undefined;
+    return this;
+  }
+
   /** "Reset", or "Record anew" of a stored brew. */
-  public resets(imported?: UndoStep): this {
+  public resets(imported = this.imported): this {
     this.thrownAway = thrownAway(this.entry, shotWith(this.measured), imported);
     this.entry = this.thrownAway.after;
     this.measured = { time: CLOCK_AT_0 };

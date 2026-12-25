@@ -1,3 +1,4 @@
+import { countedReads } from '../../../test-utils/counted-reads';
 import { BurrMill, burrUses, installedBurr } from '../../mills/burr-rules';
 import { beanAsGroup, prefillIndex } from '../brew-prefill-index';
 import {
@@ -44,20 +45,6 @@ function chain(
   choice: GrindChoice = ESPRESSO_ON_NICHE,
 ) {
   return grindChain(prefillIndex(brews), choice);
-}
-
-/** The brews as a list that counts how often one is taken out of it. */
-function counted(brews: readonly unknown[]) {
-  let taken = 0;
-  const list = new Proxy(brews, {
-    get(target, key) {
-      if (/^\d+$/.test(String(key))) {
-        taken++;
-      }
-      return Reflect.get(target, key) as unknown;
-    },
-  });
-  return { list, read: () => taken };
 }
 
 describe('grindChain', () => {
@@ -224,7 +211,7 @@ describe('grindChain', () => {
   });
 
   it('reads each of 30,000 brews once for the index and none for a change', () => {
-    const { list, read } = counted(
+    const { list, reads } = countedReads(
       Array.from({ length: 30_000 }, (_, i) =>
         brew({
           at: 1_600_000_000 + i * 60,
@@ -238,7 +225,7 @@ describe('grindChain', () => {
     );
 
     const index = prefillIndex(list);
-    expect(read()).toBe(30_000);
+    expect(reads()).toBe(30_000);
 
     for (let i = 0; i < 100; i++) {
       grindChain(index, {
@@ -247,7 +234,7 @@ describe('grindChain', () => {
         preparation: `prep${i % 7}`,
       });
     }
-    expect(read()).toBe(30_000);
+    expect(reads()).toBe(30_000);
   });
 });
 

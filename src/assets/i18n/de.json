@@ -66,7 +66,20 @@
         "WAITING_STOPPED": "Es wird nicht mehr auf die Maschine gewartet",
         "WAITING_FOR_SCALE_STOPPED": "Es wird nicht mehr auf die Waage gewartet",
         "TIMER_STARTED": "Timer gestartet",
-        "FINISH": "Fertig"
+        "FINISH": "Fertig",
+        "TIMER": "Timer",
+        "WAIT_FOR_SCALE": "Auf die Waage warten",
+        "WAIT_FOR_SCALE_SHORT": "Auf Waage warten",
+        "WAIT_FOR_MACHINE_SHORT": "Auf Maschine warten",
+        "LOOKS_FOR_MACHINE": "Maschine wird gesucht …",
+        "TARES": "Waage wird tariert …",
+        "STARTS": "Startet …",
+        "STARTS_IN": "Start in",
+        "FIRST_DRIP_SHORT": "Tropfen",
+        "SET_FIRST_DRIP": "Erster Tropfen, Zeit jetzt setzen",
+        "SET_PREINFUSION": "Preinfusion, Zeit jetzt setzen",
+        "MARK_SET": "{{mark}} {{time}}, Zeit ändern",
+        "SET_BLOOM": "Blooming, Zeit jetzt setzen"
     },
     "SHOT_IMPORT": {
         "TITLE": "Brühung importieren",
@@ -1636,6 +1649,20 @@
         "ONLY_LEFT": "nur noch {{grams}}",
         "ONLY_LEFT_IN_BAG": "nur noch {{grams}} in der Packung",
         "BAG_EMPTY": "die Packung ist leer"
+    },
+    "BREW_FIELD": {
+        "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
+        "CLICKS": "Klicks",
+        "MILLILITRES_SAID": "Milliliter",
+        "GRAMS_PER_LITRE_SAID": "Gramm pro Liter",
+        "DELETED": "gelöscht",
+        "RUNS": "läuft",
+        "SCALE_GONE": "Waage fehlt",
+        "GRIND_FOR": "für {{mill}}",
+        "OWN_GRIND_FOR": "von dir · für {{mill}}",
+        "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
+        "LOCKED": "während der Brühung gesperrt",
+        "NOTHING_TO_CHOOSE": "noch keins angelegt"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",

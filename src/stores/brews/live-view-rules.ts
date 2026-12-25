@@ -488,8 +488,11 @@ function flowOf(
   return flow ?? (weight === undefined ? undefined : 0);
 }
 
-/** From a kilogram on without the decimal, or the large digits would have to shrink. */
-function gramsText(grams: number | undefined, language: string): string {
+/**
+ * A weight of the scale with its decimal; from a kilogram on without it, or the large
+ * digits would have to shrink.
+ */
+export function gramsText(grams: number | undefined, language: string): string {
   return digitsText(
     grams,
     language,
