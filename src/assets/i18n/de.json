@@ -1707,6 +1707,12 @@
         "NO_WEIGHT_NO_STOP": "Ohne Gewicht stoppt die App nicht.",
         "NO_WEIGHT_NO_WEBHOOK": "Ohne Gewicht löst der Webhook nicht aus.",
         "CLOCK_RUNS_ON": "Die Uhr läuft weiter.",
+        "LACKS": {
+            "START": "Ohne Waage kein Start",
+            "STOP": "Ohne Waage kein Stopp",
+            "START_BY_WEIGHT": "Ohne Gewicht kein Start",
+            "STOP_BY_WEIGHT": "Ohne Gewicht kein Stopp"
+        },
         "MEASURES": {
             "PRESSURE": "misst Druck",
             "PRESSURE_TEMPERATURE": "misst Druck und Temperatur",

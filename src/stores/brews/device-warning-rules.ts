@@ -29,20 +29,34 @@ export interface DeviceWarning {
   readonly text: string;
   /** What it means for the brew, or what helps. */
   readonly more?: string;
+  /**
+   * What the app does not do because of it, in the fewest words: for a place with room for one
+   * line. Left out where the brew goes on as it should.
+   */
+  readonly lacks?: string;
   readonly key?: DeviceKey;
+}
+
+/** What does not happen, as a sentence and in short. */
+interface Lack {
+  readonly text: string;
+  readonly short: string;
 }
 
 function warningOf(
   devices: readonly SourceDevice[],
   text: string,
   more: readonly (string | undefined)[],
-  key?: DeviceKey,
+  { lack, key }: { readonly lack?: Lack; readonly key?: DeviceKey } = {},
 ): DeviceWarning {
-  const sentences = more.filter((sentence) => !!sentence).join(' ');
+  const sentences = [lack?.text, ...more]
+    .filter((sentence) => !!sentence)
+    .join(' ');
   return {
     devices,
     text,
     ...(sentences && { more: sentences }),
+    ...(lack && { lacks: lack.short }),
     ...(key && { key }),
   };
 }
@@ -60,20 +74,29 @@ const WITHOUT = {
     webhook: 'BREW_DEVICE.NO_WEIGHT_NO_WEBHOOK',
   },
 } as const;
+const WITHOUT_IN_SHORT = {
+  scale: { start: 'BREW_DEVICE.LACKS.START', stop: 'BREW_DEVICE.LACKS.STOP' },
+  weight: {
+    start: 'BREW_DEVICE.LACKS.START_BY_WEIGHT',
+    stop: 'BREW_DEVICE.LACKS.STOP_BY_WEIGHT',
+  },
+} as const;
 
 /** Undefined where the brew does without a weight. */
-function withoutText(
+function lackOf(
   what: keyof typeof WITHOUT,
   facts: DeviceFacts,
   { t }: DeviceWords,
-): string | undefined {
+): Lack | undefined {
   if (!needsWeight(facts)) {
     return undefined;
   }
-  const lacks = waitsForScale(facts)
-    ? 'start'
-    : (facts.stopsAt?.by ?? 'machine');
-  return t(WITHOUT[what][lacks]);
+  const isStart = waitsForScale(facts);
+  const lacks = isStart ? 'start' : (facts.stopsAt?.by ?? 'machine');
+  return {
+    text: t(WITHOUT[what][lacks]),
+    short: t(WITHOUT_IN_SHORT[what][isStart ? 'start' : 'stop']),
+  };
 }
 
 /**
@@ -111,9 +134,8 @@ function silenceWarning(
     return [];
   }
   const [text, ...help] = sentencesOf(words.t(hint), words.language);
-  const lacks =
-    device === 'scale' ? withoutText('weight', facts, words) : undefined;
-  return [warningOf([device], text, [lacks, ...help])];
+  const lack = device === 'scale' ? lackOf('weight', facts, words) : undefined;
+  return [warningOf([device], text, help, { lack })];
 }
 
 function sentencesOf(text: string, language: string): string[] {
@@ -128,12 +150,10 @@ function unsetScaleWarning(
   words: DeviceWords,
 ): DeviceWarning {
   const { t } = words;
-  return warningOf(
-    ['scale'],
-    t('PROFILE_HUB.NO_SCALE'),
-    [withoutText('scale', facts, words)],
-    isLocked(facts) ? undefined : connectKey(t(DEVICE_ROLES.scale), words),
-  );
+  return warningOf(['scale'], t('PROFILE_HUB.NO_SCALE'), [], {
+    lack: lackOf('scale', facts, words),
+    key: isLocked(facts) ? undefined : connectKey(t(DEVICE_ROLES.scale), words),
+  });
 }
 
 /**
@@ -148,23 +168,21 @@ function missedWarnings(
 ): DeviceWarning[] {
   const devices = gone.filter((device) => device !== 'machine');
   const isSearched = isOnlySearched(devices, facts);
-  const [lacks, help] = devices.includes('scale')
-    ? [withoutText('scale', facts, words), searchHelp(facts, words)]
+  const [lack, help] = devices.includes('scale')
+    ? [lackOf('scale', facts, words), searchHelp(facts, words)]
     : [];
   // Its only place says already that it is looked for.
-  const isSaid = isSearched && places.length === 1 && !lacks;
+  const isSaid = isSearched && places.length === 1 && !lack;
   if (devices.length === 0 || isSaid) {
     return [];
   }
   const roles = devices.map((device) => words.t(DEVICE_ROLES[device]));
   const key = againKey(listText(roles, words.language), words);
   return [
-    warningOf(
-      devices,
-      goneText(devices, facts, words),
-      [lacks, help],
-      isSearched || isLocked(facts) ? undefined : key,
-    ),
+    warningOf(devices, goneText(devices, facts, words), [help], {
+      lack,
+      key: isSearched || isLocked(facts) ? undefined : key,
+    }),
   ];
 }
 
@@ -188,12 +206,14 @@ function lostWarnings(
     .map((group) => gone.filter((device) => group.includes(device)))
     .filter((devices) => devices.length > 0)
     .map((devices) => {
-      const lost = places.filter(({ device }) => devices.includes(device));
-      const loss = devices.includes('scale')
-        ? (withoutText('scale', facts, words) ??
-          words.t('BREW_DEVICE.CLOCK_RUNS_ON'))
-        : missingText(lost, words);
-      return warningOf(devices, goneText(devices, facts, words), [loss]);
+      const text = goneText(devices, facts, words);
+      if (!devices.includes('scale')) {
+        const lost = places.filter(({ device }) => devices.includes(device));
+        return warningOf(devices, text, [missingText(lost, words)]);
+      }
+      const lack = lackOf('scale', facts, words);
+      const goesOn = words.t('BREW_DEVICE.CLOCK_RUNS_ON');
+      return warningOf(devices, text, lack ? [] : [goesOn], { lack });
     });
 }
 

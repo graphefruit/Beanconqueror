@@ -553,6 +553,31 @@ describe('the devices of a brew', () => {
       );
     });
 
+    it('say in the fewest words what the app does not do then, where there is room for no more', () => {
+      const lacks = (brew: string, changes: Partial<DeviceFacts>) =>
+        deviceWarnings(factsOf(brew, changes), GERMAN)[0].lacks;
+      const silent = { silent: { scale: SCALE } };
+
+      expect(lacks('SANREMO_YOU -scale', { stopsAt: BY_MACHINE })).toBe(
+        'Ohne Waage kein Stopp',
+      );
+      expect(lacks('SANREMO_YOU -scale', { stopsAt: BY_WEBHOOK })).toBe(
+        'Ohne Waage kein Stopp',
+      );
+      expect(lacks('filter -scale', { state: WAITS_FOR_SCALE })).toBe(
+        'Ohne Waage kein Start',
+      );
+      expect(lacks('scale', { ...silent, stopsAt: BY_MACHINE })).toBe(
+        'Ohne Gewicht kein Stopp',
+      );
+      expect(lacks('scale', { ...silent, state: WAITS_FOR_SCALE })).toBe(
+        'Ohne Gewicht kein Start',
+      );
+      expect(lacks('SANREMO_YOU -scale', { stopsAt: null }))
+        .withContext('nothing is missing')
+        .toBeUndefined();
+    });
+
     it('name one that has gone beside it as well', () => {
       const facts = factsOf('scale -thermometer', { silent: { scale: SCALE } });
 
@@ -1137,6 +1162,7 @@ describe('the devices of a brew', () => {
         devices: ['scale'],
         text: 'Scale not connected',
         more: 'Without a scale the app does not stop.',
+        lacks: 'No scale, no stop',
         key: {
           press: 'again',
           text: 'Try again',

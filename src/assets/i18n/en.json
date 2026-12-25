@@ -1707,6 +1707,12 @@
         "NO_WEIGHT_NO_STOP": "Without a weight the app does not stop.",
         "NO_WEIGHT_NO_WEBHOOK": "Without a weight the webhook does not fire.",
         "CLOCK_RUNS_ON": "The clock keeps running.",
+        "LACKS": {
+            "START": "No scale, no start",
+            "STOP": "No scale, no stop",
+            "START_BY_WEIGHT": "No weight, no start",
+            "STOP_BY_WEIGHT": "No weight, no stop"
+        },
         "MEASURES": {
             "PRESSURE": "measures pressure",
             "PRESSURE_TEMPERATURE": "measures pressure and temperature",
