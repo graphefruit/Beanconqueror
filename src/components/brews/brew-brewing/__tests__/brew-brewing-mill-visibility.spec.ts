@@ -89,7 +89,7 @@ class BrewBrewingGraphStubComponent {
   public readonly sources = signal({ unused: [] });
   public readonly shownSources = signal(NO_SUPPLIERS);
   public readonly awaitsShot = signal(false);
-  public readonly deattachToScaleListening = jasmine.createSpy();
+  public readonly giveUpScaleWait = jasmine.createSpy();
 
   public shallFlowProfileBeHidden(): boolean {
     return true;

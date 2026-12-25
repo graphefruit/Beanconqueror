@@ -50,6 +50,7 @@ import { defer, map, merge, Observable, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import type { BrewParts } from '../../../brew-session/brew-parts';
+import type { BrewProgress } from '../../../brew-session/brew-progress';
 import type {
   BrewReading,
   BrewSession,
@@ -95,7 +96,6 @@ import {
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
-import { triggerBrewByWeightWebhook } from '../../../classes/settings/brewByWeightWebhook';
 import { Settings } from '../../../classes/settings/settings';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
@@ -130,11 +130,6 @@ import { sanremoShotKey } from '../../../stores/brews/sanremo-brew-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
 import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
-import {
-  differentRoles,
-  readSetups,
-  setupValues,
-} from '../../../stores/settings/scale-role-rules';
 import {
   StartAxes,
   startAxes,
@@ -288,6 +283,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private get parts(): BrewParts {
     return this.session().parts;
   }
+  /** What the session cannot do yet of a brew is done here, and said there. */
+  private get progress(): BrewProgress {
+    return this.session().progress;
+  }
   /** Ends the wait for the first weight. */
   private endScaleWait: (() => void) | undefined;
 
@@ -297,7 +296,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly baristaGraphShown = output<void>();
   /** The app waits for the machine to report the shot that is started at it. */
   public awaitsShot(): boolean {
-    return this.session().awaitsShot();
+    return this.progress.awaitsShot();
   }
   /** The awaited shot began. */
   public readonly shotBegan = output<void>();
@@ -381,8 +380,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private graphHeight = GRAPH_HEIGHT;
   /** The form was left: what was still waited for goes no further. */
   private left = false;
-  /** What has started the brew: "Resume" does not change that. */
-  private startedBy: StartCause | undefined;
   private graphSizes: ResizeObserver | null = null;
 
   /** The message that the shot starts soon, as long as it covers the app. */
@@ -484,14 +481,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * its machine or sets the scale back.
    */
   private listenToDevices(): void {
+    const { progress } = this;
     // For good: also of a scale that comes later, or after another one.
     this.scaleLink.read({
-      button: (command) => this.scaleButtonPressed(command),
-      tared: () => this.scaleTared(),
+      button: (command) =>
+        progress.pass(() => this.scaleButtonPressed(command)),
+      tared: () => progress.pass(() => this.scaleTared()),
     });
     this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
-      .subscribe((event) => this.deviceCameOrWent(event));
+      .subscribe((event) => progress.pass(() => this.deviceCameOrWent(event)));
     this.session().readings.changes$.subscribe((reading) =>
       this.showReading(reading),
     );
@@ -1057,6 +1056,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The timer of the scale is back at zero already; the brew follows only with a "yes". */
   private async askForReset(): Promise<void> {
+    this.progress.tell({ kind: 'resetAtScale' });
     const choice = await this.uiAlert.showConfirm(
       'SCALE_RESET_TRIGGERED_DESCRIPTION',
       'SCALE_RESET_TRIGGERED_TITLE',
@@ -1081,6 +1081,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     const amount = weighedAmount(this.sources().kind);
     this.parts.measuredValues.tared(amount);
+    this.progress.tell({ kind: 'tared', by: 'scale' });
     this.taredAtScale.emit(amount);
     this.changeDetectorRef.markForCheck();
   }
@@ -1229,7 +1230,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         graphTime: this.liveAxisSettings().graph_time,
         style: this.getPreparation().style_type,
         maximized,
-        timerRunning: this.session().records() || this.brewRuns(),
+        timerRunning: this.progress.records() || this.brewRuns(),
         hasSamples: this.chart().seriesIds().length > 0,
         timerSec: this.axisSec,
       });
@@ -1249,27 +1250,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private async resetRecording(): Promise<void> {
-    this.session().enter({ phase: 'before' });
-    this.parts.weightStops.forget();
-    this.parts.madeUpReadings?.stop();
-    // From its release on, another scale can be heard, too. That one had no part
-    // in the brew, so it is not set back.
-    this.parts.readingPath.stopRecording();
-    this.scaleLink.doubleWeight(false);
-    const setsScaleBack = this.scaleLink.readsConnected();
-    const hasWeighed = this.sources().weight === 'scale';
-    this.scaleLink.releaseRecording();
-    this.parts.brewSources.release();
-    // At once: the next brew can begin while the devices are still set back.
-    const hadData = this.parts.recorder.hasData();
-    this.clearRecording();
-    this.parts.brewEnd.forget();
-    this.parts.machineLink.reset();
-
-    const devices =
-      !!this.bleManager.getScale() ||
-      this.deviceState.pressureConnected() ||
-      this.deviceState.temperatureConnected();
+    const { devices, hadData, setsScaleBack, hasWeighed } = this.progress.pass(
+      () => this.throwAway(),
+    );
     if (!devices && !hadData) {
       this.parts.sensorLinks.reset();
       this.lookForNextShot();
@@ -1286,12 +1269,39 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.lookForNextShot();
     // A brew that began meanwhile has its devices from its start on.
-    if (!this.left && !this.session().records()) {
+    if (!this.left && !this.progress.records()) {
       await this.showDevicesAnew();
       // Give the buttons a bit of time, 100ms won't be an issue for user flow
       await sleep(200);
     }
     await this.uiAlert.hideLoadingSpinner();
+  }
+
+  /**
+   * At once, as the next brew can begin while the devices are still set back. Returns what was
+   * there, for what has to be set back.
+   */
+  private throwAway() {
+    this.progress.resets();
+    this.parts.weightStops.forget();
+    this.parts.madeUpReadings?.stop();
+    // From its release on, another scale can be heard, too. That one had no part
+    // in the brew, so it is not set back.
+    this.parts.readingPath.stopRecording();
+    this.scaleLink.doubleWeight(false);
+    const setsScaleBack = this.scaleLink.readsConnected();
+    const hasWeighed = this.sources().weight === 'scale';
+    this.scaleLink.releaseRecording();
+    this.parts.brewSources.release();
+    const hadData = this.parts.recorder.hasData();
+    this.clearRecording();
+    this.parts.brewEnd.forget();
+    this.parts.machineLink.reset();
+    const devices =
+      !!this.bleManager.getScale() ||
+      this.deviceState.pressureConnected() ||
+      this.deviceState.temperatureConnected();
+    return { devices, hadData, setsScaleBack, hasWeighed };
   }
 
   /**
@@ -1333,9 +1343,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerPaused(cause: StopCause) {
-    const session = this.session();
-    const [hasWaited, hasRecorded] = [this.awaitsShot(), session.records()];
-    session.enter({ phase: 'done' });
+    this.progress.pass(() => this.stopBrew(cause));
+  }
+
+  private stopBrew(cause: StopCause): void {
+    const [hasWaited, hasRecorded] = [
+      this.awaitsShot(),
+      this.progress.records(),
+    ];
+    this.progress.stops();
     this.parts.brewEnd.stopped(cause);
     if (hasWaited) {
       // No report came: what was weighed since the tap is the brew.
@@ -1377,10 +1393,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerResumed(cause: StartCause) {
+    this.progress.pass(() => this.resumeBrew(cause));
+  }
+
+  private resumeBrew(cause: StartCause): void {
     this.parts.brewEnd.forget();
     this.parts.recorder.closePause();
     this.parts.readingPath.resumed();
-    this.session().enter({ phase: 'running', startedBy: this.startedBy });
+    this.progress.goesOn();
     this.parts.weightStops.resume();
     // The scale of the recording stays, also when it dropped during the pause.
     this.holdScale();
@@ -1504,8 +1524,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * that the app has started may show only once the machine has heated up.
    */
   public beginShot(by: StartCause, wasToCome = false): void {
+    this.progress.pass(() => this.countFromShot(by, wasToCome));
+  }
+
+  private countFromShot(by: StartCause, wasToCome: boolean): void {
     const { timer } = this.brewComponent;
     const hasWaited = wasToCome || this.awaitsShot();
+    if (this.progress.phase() === 'running') {
+      this.progress.tell({ kind: 'countsAnew' });
+    }
     this.endWait(by);
     this.brewComponent.countAnew();
     timer?.initTimer(false);
@@ -1528,17 +1555,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const { listening } = this.parts.machineLink;
     await this.timerStartPressed('button');
     if (this.parts.machineLink.listening === listening) {
-      this.clearRecording();
-      this.brewComponent.forgetWeighed();
-      this.beginShot('button');
+      this.progress.pass(() => {
+        this.clearRecording();
+        this.brewComponent.forgetWeighed();
+        this.beginShot('button');
+      });
     }
   }
 
   /** The app waits no longer and the brew runs, with the report of the machine or without. */
-  private endWait(by: StartCause): void {
+  private endWait(by?: StartCause): void {
     if (this.awaitsShot()) {
-      this.startedBy = by;
-      this.session().enter({ phase: 'running', startedBy: by });
+      this.progress.begins(by);
+      this.progress.tellNow();
       this.brewBegins();
       this.shotBegan.emit();
     }
@@ -1555,8 +1584,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.uiLog.error(
       `Brew-Brewing-Graph - ${machine} - We could not connect to websocket`,
     );
-    this.endWait(this.startedBy);
-    if (this.session().records()) {
+    this.endWait();
+    if (this.progress.records()) {
       this.parts.brewSources.machineUnreachable();
       this.tareLateCup();
     }
@@ -1637,16 +1666,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
     }
-    this.startedBy = cause;
-    this.session().enter(
-      this.parts.machineLink.prepareStart(cause) === 'awaited'
-        ? { phase: 'waiting', for: 'machine' }
-        : { phase: 'running', startedBy: cause },
-    );
+    this.progress.pass(() => this.startBrew(cause));
+  }
+
+  private startBrew(cause: StartCause): void {
+    if (this.parts.machineLink.prepareStart(cause) === 'awaited') {
+      this.progress.waits('machine', cause);
+    } else {
+      this.progress.begins(cause);
+    }
     this.parts.weightStops.start();
     this.scaleLink.releaseRecording();
     this.holdScale();
     this.holdSources();
+    this.progress.tellNow();
     if (this.awaitsShot()) {
       void this.uiToast.showInfoToast('BREW_BAR.WAITING');
     } else {
@@ -1706,9 +1739,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (this.isEdit) {
         this.brewComponent.clearTakenTimes();
       }
-      const reset = this.resetRecording();
-      // Not after it: a sensor can start the brew before the scale is set back.
-      this.brewComponent.timer?.resetWithoutEmit(false);
+      const reset = this.progress.pass(() => {
+        const isSetBack = this.resetRecording();
+        // Not after it: a sensor can start the brew before the scale is set back.
+        this.brewComponent.timer?.resetWithoutEmit(false);
+        this.progress.waits('scale');
+        return isSetBack;
+      });
       await reset;
 
       const open = await this.scaleLink.untilTareShows();
@@ -1719,6 +1756,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // One that connected meanwhile was not tared; the bar offers the wait anew.
       const sameScale = this.bleManager.getScale() === scale;
       if (!open || !wanted || !sameScale || this.brewRuns()) {
+        this.progress.givesUpWait();
         return;
       }
 
@@ -1736,6 +1774,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public deattachToScaleListening() {
     this.endScaleWait?.();
+  }
+
+  /** Nothing starts with the first weight any more, and the brew has not begun. */
+  public giveUpScaleWait(): void {
+    this.deattachToScaleListening();
+    this.progress.givesUpWait();
   }
 
   /** The brew ends, and the timer of the scale with it unless it never ran along. */

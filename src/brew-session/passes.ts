@@ -34,12 +34,11 @@ export class Passes {
   }
 
   /**
-   * In the middle of the pass, for what has to be known before the devices are told. What has
-   * happened before it goes first.
+   * All that has happened so far, in the middle of the pass: for what has to be known before the
+   * devices are told.
    */
-  public tellNow(news: () => void): void {
+  public tellNow(): void {
     if (!this.isOver) {
-      this.toTell.push(news);
       this.tellFirst(this.toTell.length);
     }
   }

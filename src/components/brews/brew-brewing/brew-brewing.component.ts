@@ -125,13 +125,13 @@ import {
   isTap,
   shotStart,
   StandingTime,
-  TimeAtStart,
   timeAtStart,
   type StartCause,
 } from '../../../brew-session/rules/start-rules';
 import {
   brewStart,
   NEW_TIMER_STATUS,
+  type ClockTime,
 } from '../../../brew-session/rules/timer-status';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -317,7 +317,7 @@ const TIMER_BAR_ACTIONS: Partial<
 };
 
 /** Why the time shown has to be reset before the start, by who records the brew. */
-const START_LOCKED: Partial<Record<TimeAtStart, string>> = {
+const START_LOCKED = {
   lockedByDevice: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
   lockedByMachine:
     'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
@@ -765,7 +765,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       running: status.running,
       hasTime: status.hasTime,
       listening: start.waitsForScale && timer?.showListeningButton === false,
-      awaitsShot: session?.awaitsShot() === true,
+      awaitsShot: session?.progress.awaitsShot() === true,
       scale: session?.parts.inReach().weight === 'scale',
       canTare: session?.parts.scaleLink.canTare() === true,
       ...start,
@@ -885,7 +885,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * went. The wait for it has to be tapped anew.
    */
   private endWaitForScale(): void {
-    this.brewBrewingGraphEl?.deattachToScaleListening();
+    this.brewBrewingGraphEl?.giveUpScaleWait();
     if (this.timer) {
       this.timer.showListeningButton = this.timer.listeningButtonVisible;
     }
@@ -939,7 +939,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** The scale reached the first drip threshold of an espresso. */
   public firstDripDetected(): void {
-    this.setCoffeeDripTime(undefined);
+    this.setCoffeeDripTime(undefined, 'scale');
     this.announcer.announce(this.translate.instant('LIVE.FIRST_DRIP'));
   }
 
@@ -1411,12 +1411,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public setCoffeeDripTime($event): void {
+  public setCoffeeDripTime($event, by: 'scale' | 'user' = 'user'): void {
     this.noteMeasured('coffee_first_drip_time');
-    const { seconds, milliseconds } = firstDripTime({
+    const at = firstDripTime({
       seconds: this.getTime(),
       milliseconds: this.timer?.getMilliseconds() ?? 0,
     });
+    const { seconds, milliseconds } = at;
     this.data.coffee_first_drip_time = seconds;
     if (this.settings.brew_milliseconds) {
       this.data.coffee_first_drip_time_milliseconds = milliseconds;
@@ -1427,6 +1428,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
 
     this.brewBrewingGraphEl.setFirstDripFromMachine();
+    this.tellMark('firstDrip', at, by);
+  }
+
+  private tellMark(
+    mark: 'bloom' | 'firstDrip',
+    at: ClockTime,
+    by: 'scale' | 'user',
+  ): void {
+    this.session().progress.tell({ kind: 'marked', mark, at, by });
   }
 
   /**
@@ -1962,6 +1972,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.data.coffee_blooming_time,
       this.data.coffee_blooming_time_milliseconds,
     );
+    this.tellMark('bloom', this.session().clock.now(), 'user');
   }
 
   /** The time of this brew was entered in the dialog of its timer. */
@@ -2086,20 +2097,22 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   private async startPressed(_cause: StartCause) {
+    const { progress } = this.session();
     const time = timeAtStart(this.standingTime());
     if (time === 'makesWay') {
       this.timer.resetWithoutEmit(false);
     }
-    const locked = START_LOCKED[time];
-    if (locked) {
+    if (time === 'lockedByDevice' || time === 'lockedByMachine') {
+      progress.tell({ kind: 'startRefused', why: time });
       this.uiAlert.showMessage(
-        locked,
+        START_LOCKED[time],
         'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
         undefined,
         true,
       );
       return;
     }
+    progress.starts();
     const open = await this.brewBrewingGraphEl.timerStartPressed(_cause);
     if (!open) {
       return;
@@ -2117,7 +2130,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.checkChanges();
 
     await this.timerStarted(_cause);
-    this.timer.startTimer();
+    // Whoever has heard of the start can have thrown the brew away by now.
+    if (progress.records()) {
+      this.timer.startTimer();
+    }
   }
 
   /**
@@ -2168,8 +2184,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async timerResumedPressed(_cause: StartCause) {
-    await this.timerResumed(_cause);
-    this.timer.resumeTimer();
+    this.session().progress.pass(() => {
+      void this.timerResumed(_cause);
+      this.timer.resumeTimer();
+    });
     if (this.liveViewReturns) {
       void this.maximizeFlowGraph();
     }
@@ -2414,6 +2432,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const scale = this.session()?.parts.scaleLink;
     if (scale?.connected()) {
       void scale.tare();
+      this.session().progress.tell({ kind: 'tared', by: 'app' });
       this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
       this.beanScaleHint = undefined;
       if (

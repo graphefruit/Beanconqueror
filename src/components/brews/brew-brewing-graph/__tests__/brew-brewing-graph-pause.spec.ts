@@ -19,7 +19,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   function create(settings: Partial<ISettings> = {}): void {
     hand = new SessionByHand({ settings });
     hand.choose({ style: PREPARATION_STYLE_TYPE.POUR_OVER });
-    hand.run.enter({ phase: 'running', startedBy: 'button' });
+    hand.run.progress.begins('button');
     component = graphOn(hand, {
       bleManager: { getScale: () => null },
       data: brew,
@@ -83,7 +83,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   });
 
   it('keeps no pause for a timer that was not running or never resumes', async () => {
-    hand.run.enter({ phase: 'before' });
+    hand.run.progress.resets();
     await pauseFor(0, 'flowEnded');
     expect(component.flow_profile_raw.pauses).toBeUndefined();
 
@@ -93,7 +93,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   it('ends the wait for a machine also in the graph of an older brew, whose file lacks the second weight', async () => {
     hand.run.parts.recorder.load({ weight: [] } as BrewFlow);
-    hand.run.enter({ phase: 'waiting', for: 'machine' });
+    hand.run.progress.waits('machine');
 
     await expectAsync(component.timerPaused('button')).toBeResolved();
     expect(component.awaitsShot()).toBeFalse();

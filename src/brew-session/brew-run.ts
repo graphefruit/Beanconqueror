@@ -9,32 +9,34 @@ import {
   type AppOfBrew,
   type BrewPartsListener,
 } from './brew-parts';
+import { BrewProgress } from './brew-progress';
 import type {
   BrewBusy,
   BrewSession,
   BrewSessionOptions,
   MachineMoment,
+  Shot,
 } from './brew-session';
-import type { BrewStand, FormerForm, FormerFormSession } from './former-form';
-import { Passes } from './passes';
+import type { FormerForm, FormerFormSession } from './former-form';
 import type { SilentDevice } from './rules/deviceSilenceHint';
 import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
+import type { StopCause } from './rules/machine-stop-rules';
 
 /**
- * Runs a brew without a view: it makes the parts, knows where the brew stands, and says in
- * which order things happen. So far it opens and leaves a brew. What starts, stops, resumes and
- * resets one is still done by the graph component, see FormerForm.
+ * Runs a brew without a view: it makes the parts and says in which order things happen. So far it
+ * opens and leaves a brew. What starts, stops, resumes and resets one is still done by the graph
+ * component, see FormerForm.
  */
 export class BrewRun implements FormerFormSession {
   public readonly parts: BrewParts;
-  private readonly passes = new Passes();
-  /** It changes at once, as the parts ask for it in the middle of a pass. */
-  private readonly stand = signal<BrewStand>({ phase: 'before' });
   private readonly isIgnored = signal(false);
+  public readonly progress = new BrewProgress({
+    ignored: this.isIgnored,
+    program: () => this.parts.weightStops.program,
+    shot: (stoppedBy) => this.shotBy(stoppedBy),
+  });
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
-  /** Nothing has happened to the brew yet. */
-  private isUntouched = true;
   private form: FormerForm | undefined;
   private readonly moments: Subscription | undefined;
 
@@ -49,7 +51,7 @@ export class BrewRun implements FormerFormSession {
     if (key) {
       return { why: 'machine', key };
     }
-    return this.stand().phase === 'before' && this.looksForMachine()
+    return this.progress.phase() === 'before' && this.looksForMachine()
       ? { why: 'machine' }
       : null;
   });
@@ -70,10 +72,10 @@ export class BrewRun implements FormerFormSession {
       {
         ...options,
         app,
-        records: () => this.records(),
-        awaitsShot: () => this.awaitsShot(),
+        records: () => this.progress.records(),
+        awaitsShot: () => this.progress.awaitsShot(),
         ignored: this.isIgnored,
-        pass: (work) => this.pass(work),
+        pass: (work) => this.progress.pass(work),
       },
       this.hearParts(),
     );
@@ -81,12 +83,18 @@ export class BrewRun implements FormerFormSession {
     // finds the clock standing then.
     this.clock.ticks$.subscribe(() => this.timeChanged());
     this.moments = options.machine?.moments$.subscribe((moment) =>
-      this.pass(() => this.machineChangesHands(moment)),
+      this.progress.pass(() => this.machineChangesHands(moment)),
     );
   }
 
   public get mode(): BrewMode {
     return this.options.mode;
+  }
+  public get state(): BrewSession['state'] {
+    return this.progress.state;
+  }
+  public get events$(): BrewSession['events$'] {
+    return this.progress.events$;
   }
   public get clock(): FormerFormSession['clock'] {
     return this.parts.clock;
@@ -114,30 +122,13 @@ export class BrewRun implements FormerFormSession {
     this.form = form;
   }
 
-  public pass<T>(work: () => T): T {
-    return this.passes.run(work);
-  }
-
-  public enter(stand: BrewStand): void {
-    this.isUntouched = false;
-    this.stand.set(stand);
-  }
-
-  public records(): boolean {
-    return this.stand().phase === 'running' || this.awaitsShot();
-  }
-
-  public awaitsShot(): boolean {
-    const stand = this.stand();
-    return stand.phase === 'waiting' && stand.for === 'machine';
-  }
-
   public ignoreWeight(ignored: boolean): void {
     this.isIgnored.set(ignored);
+    this.progress.changes();
   }
 
   public timeChanged(): void {
-    this.pass(() => {
+    this.progress.pass(() => {
       this.parts.readingPath.ticked();
       this.parts.measuredValues.ticked();
     });
@@ -177,7 +168,7 @@ export class BrewRun implements FormerFormSession {
   }
 
   public isAsStored(): boolean {
-    return this.mode.stored && this.isUntouched;
+    return this.mode.stored && this.progress.isUntouched();
   }
 
   public leave(): void {
@@ -190,8 +181,29 @@ export class BrewRun implements FormerFormSession {
   /** For good: from then on nothing runs, is sent or told. */
   public dispose(): void {
     this.moments?.unsubscribe();
-    this.passes.end();
+    this.progress.end();
     this.parts.dispose();
+  }
+
+  /** The times of bloom and first drip are not in it yet: the form takes them. */
+  private shotBy(
+    stoppedBy: StopCause | null = this.parts.brewEnd.stoppedBy(),
+  ): Shot {
+    const { clock, machineLink, measuredValues, recorder, weightStops } =
+      this.parts;
+    measuredValues.tell();
+    return {
+      measured: { ...measuredValues.measured(), time: clock.now() },
+      flow: recorder.flow,
+      averageFlow: recorder.averageFlow(),
+      stoppedBy,
+      beganAt: clock.beganAt(),
+      endedAt: Date.now(),
+      suppliers: this.sources(),
+      program: weightStops.program,
+      target: this.stopsAt() ?? undefined,
+      machineNotes: machineLink.notes,
+    };
   }
 
   private setScaleBack(): Promise<boolean> {
@@ -230,13 +242,22 @@ export class BrewRun implements FormerFormSession {
       },
       ends: (cause) => this.form?.ends(cause),
       firstDrip: () => this.form?.firstDrip(),
-      named: (program) => this.form?.named(program),
-      notice: (key, tone) => this.form?.notice(key, tone),
+      named: (program) => {
+        this.progress.changes();
+        this.form?.named(program);
+      },
+      notice: (key, tone) => {
+        this.progress.tell({ kind: 'notice', key, tone });
+        this.form?.notice(key, tone);
+      },
       reachable: () => this.form?.reachable(),
       sensorStarts: (sensor) => this.form?.sensorStarts(sensor),
       shotBegins: (wasToCome) => this.form?.shotBegins(wasToCome),
       shotStarted: (isFirst) => this.form?.shotStarted(isFirst),
-      silent: (...told) => this.form?.silent(...told),
+      silent: (device, hint, name, cameBack) => {
+        this.progress.tell({ kind: 'silent', device, name, hint });
+        this.form?.silent(device, hint, name, cameBack);
+      },
       startsLate: () => this.form?.startsLate() ?? Promise.resolve(),
       stopIsDue: (grams, weight) => this.form?.stopIsDue(grams, weight),
       taken: (values) => this.form?.taken(values),

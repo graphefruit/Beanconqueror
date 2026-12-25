@@ -70,7 +70,7 @@ describe('A brew session', () => {
   /** It is recorded from now on. */
   function begin(): void {
     const { parts } = hand.run;
-    hand.run.enter({ phase: 'running', startedBy: 'button' });
+    hand.run.progress.begins('button');
     parts.readingPath.recordScale();
     parts.sensorLinks.start('button');
     hand.run.clock.start();
@@ -130,7 +130,7 @@ describe('A brew session', () => {
     const leaves = (mode?: BrewMode, isTouched = false) => {
       open({ mode });
       if (isTouched) {
-        hand.run.enter({ phase: 'before' });
+        hand.run.progress.resets();
       }
       hand.run.leave();
       return scale.commands;
@@ -148,10 +148,10 @@ describe('A brew session', () => {
       hand.connectMachine({ type: XENIA });
       expect(hand.run.busy()).toEqual({ why: 'machine' });
 
-      hand.run.enter({ phase: 'running', startedBy: 'scaleButton' });
+      hand.run.progress.begins('scaleButton');
       expect(hand.run.busy()).toBeNull();
 
-      hand.run.enter({ phase: 'before' });
+      hand.run.progress.resets();
       hand.connectMachine({ type: XENIA, connected: false });
       expect(hand.run.busy()).toBeNull();
     });
@@ -225,6 +225,27 @@ describe('A brew session', () => {
     await advance(2000);
 
     expect(heard).toEqual(['second 1', 'tick', 'second 2', 'tick']);
+  });
+
+  it('tells what a weight has set off once a view has seen that weight', async () => {
+    const { progress, events$, readings: weighed } = hand.run;
+    const heard: string[] = [];
+    weighed.changes$.subscribe(({ counted }) => heard.push(`${counted} g`));
+    events$.subscribe(({ kind }) => heard.push(kind));
+    followedBy({
+      amount: () => undefined,
+      taken: () => undefined,
+      firstDrip: () => progress.stops(),
+    });
+    begin();
+    // In the first second there is no drip yet.
+    await advance(1000);
+    heard.length = 0;
+
+    scale.put({ brew: 2 });
+    scale.report();
+
+    expect(heard).toEqual(['2 g', 'stopped']);
   });
 
   it('is recorded also where nobody draws it', async () => {

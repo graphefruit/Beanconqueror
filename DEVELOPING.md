@@ -1157,6 +1157,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | Average and highest flow of a stored brew, average of its scale alone  | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
 | Run a brew without a view; opened for the old form, ends with it       | `BrewRun` by `openForFormerForm()`, its parts by `BrewParts`           | `src/brew-session/`                                           |
+| Where a brew stands; what is told of it (started, stopped, marked …)   | `BrewProgress`: `state`, `events$`; what happens to it: `begins()` …   | `src/brew-session/brew-progress.ts`                           |
 | Do all that one reading sets off as one, and tell of it at its end     | `Passes`: `run()`, `tell()`, `tellNow()`, `next()`                     | `src/brew-session/passes.ts`                                  |
 | Record a brew: its graph as it is stored and drawn, average flow       | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
 | What becomes of a reading of an open brew; what is measured of it now  | `ReadingPath`: `recordScale()`, `frame()` …, `latest()`, `changes$`    | `src/brew-session/reading-path.ts`                            |

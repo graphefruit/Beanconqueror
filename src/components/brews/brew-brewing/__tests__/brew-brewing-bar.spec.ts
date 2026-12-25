@@ -26,6 +26,7 @@ describe('BrewBrewingComponent bar', () => {
   }>;
   let graph: jasmine.SpyObj<{
     deattachToScaleListening: () => void;
+    giveUpScaleWait: () => void;
     awaitsShot: () => boolean;
     beginShot: () => void;
   }>;
@@ -51,6 +52,7 @@ describe('BrewBrewingComponent bar', () => {
     timer.dripTime.and.callFake(() => (data.coffee_first_drip_time = 52));
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'deattachToScaleListening',
+      'giveUpScaleWait',
       'awaitsShot',
       'beginShot',
     ]);
@@ -98,7 +100,7 @@ describe('BrewBrewingComponent bar', () => {
 
   it('stops waiting for the scale, which the timer has no part in, and says so', () => {
     component.barPressed('stopWaiting');
-    expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
+    expect(graph.giveUpScaleWait).toHaveBeenCalledTimes(1);
     expect(timer.reset).not.toHaveBeenCalled();
     expect(announce).toHaveBeenCalledOnceWith(
       'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
@@ -122,7 +124,7 @@ describe('BrewBrewingComponent bar', () => {
 
     component.firstDripDetected();
 
-    expect(setDrip).toHaveBeenCalledOnceWith(undefined);
+    expect(setDrip).toHaveBeenCalledOnceWith(undefined, 'scale');
     expect(announce).toHaveBeenCalledOnceWith('LIVE.FIRST_DRIP');
   });
 

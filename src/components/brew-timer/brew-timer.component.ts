@@ -21,6 +21,7 @@ import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 import { Device } from '@capacitor/device';
 import moment from 'moment';
 
+import type { BrewProgress } from '../../brew-session/brew-progress';
 import type { StopCause } from '../../brew-session/rules/machine-stop-rules';
 import type { StartCause } from '../../brew-session/rules/start-rules';
 import {
@@ -35,6 +36,14 @@ import { PickerFieldDirective } from '../../directive/picker-field.directive';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+
+/** What the timer has of the brew session. */
+export interface TimedSession {
+  /** Counts the time of the brew, which is shown and set here. */
+  readonly clock: SessionClock;
+  /** All that starting, stopping or setting the clock brings with it is one pass. */
+  readonly progress: Pick<BrewProgress, 'pass'>;
+}
 
 @Component({
   selector: 'brew-timer',
@@ -51,8 +60,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly label = input<string>();
-  /** Counts the time of the brew, which is shown and set here. Whoever has made it ends it. */
-  public readonly clock = input.required<SessionClock>();
+  /** Runs the brew. Whoever has opened it ends it. */
+  public readonly session = input.required<TimedSession>();
+  private readonly clock = computed(() => this.session().clock);
   /**
    * The time a new timer starts with, e.g. the stored time of a field that
    * is rendered again. It is only read when the timer is created, which sets
@@ -249,12 +259,14 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.timerStartPressed.emit(_cause);
   }
   public startTimer(_resumed: boolean = false): void {
-    if (_resumed) {
-      this.clock().resume();
-    } else {
-      this.clock().start();
-    }
-    this.changeEvent();
+    this.inPass(() => {
+      if (_resumed) {
+        this.clock().resume();
+      } else {
+        this.clock().start();
+      }
+      this.changeEvent();
+    });
   }
 
   public __tareScale(_event = null): void {
@@ -272,9 +284,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     if (!this.isTimerRunning()) {
       return;
     }
-    this.clock().pause();
-    this.timerPaused.emit(_cause);
-    this.changeEvent();
+    this.inPass(() => {
+      this.clock().pause();
+      this.timerPaused.emit(_cause);
+      this.changeEvent();
+    });
   }
 
   public ignoreScaleWeight(_event = null) {
@@ -327,14 +341,21 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public reset(_resetButtons: boolean = true, _event = null) {
     this.__preventEventClickOnIos(_event);
-    this.timerReset.emit();
-    this.initTimer(_resetButtons);
-    this.changeEvent();
+    this.inPass(() => {
+      this.timerReset.emit();
+      this.resetWithoutEmit(_resetButtons);
+    });
   }
 
   public resetWithoutEmit(_resetButtons: boolean = true) {
-    this.initTimer(_resetButtons);
-    this.changeEvent();
+    this.inPass(() => {
+      this.initTimer(_resetButtons);
+      this.changeEvent();
+    });
+  }
+
+  private inPass(work: () => void): void {
+    this.session().progress.pass(work);
   }
 
   public changeEvent() {
@@ -407,10 +428,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         modalData.data.displayingTime !== undefined
       ) {
         this.displayingTime = modalData.data.displayingTime;
-        this.clock().set(clockTimeOf(this.displayingTime));
-        this.updateBrewTimerText();
-        this.timeEntered.emit();
-        this.changeEvent();
+        this.inPass(() => {
+          this.clock().set(clockTimeOf(this.displayingTime));
+          this.updateBrewTimerText();
+          this.timeEntered.emit();
+          this.changeEvent();
+        });
       }
     } finally {
       this._overLaytimeShown = false;

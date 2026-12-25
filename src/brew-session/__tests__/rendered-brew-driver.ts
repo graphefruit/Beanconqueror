@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { TranslateService } from '@ngx-translate/core';
+import { first } from 'rxjs';
 
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
@@ -38,7 +39,12 @@ import {
 } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import { typeText } from '../../test-utils/type-into';
-import type { BrewReading, Measured } from '../brew-session';
+import type {
+  BrewEvent,
+  BrewReading,
+  BrewState,
+  Measured,
+} from '../brew-session';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -123,6 +129,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private graph: BrewBrewingGraphComponent | undefined;
   private live: LiveReading = {};
   private readonly told: BrewReading[] = [];
+  private readonly toldEvents: BrewEvent[] = [];
   private machine: MachineStub | undefined;
   private scale: RecordedScale | undefined;
   private pressure: RecordedPressure | undefined;
@@ -157,6 +164,9 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     this.graph.readings.changes$.subscribe((reading) =>
       this.told.push(reading),
     );
+    this.graph
+      .session()
+      .events$.subscribe((event) => this.toldEvents.push(event));
     if (setup.dose !== undefined) {
       await this.enter('dose', String(setup.dose));
     }
@@ -456,6 +466,28 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public measured(): Measured {
     return this.graph.measured();
+  }
+
+  public state(): BrewState {
+    return this.graph.session().state();
+  }
+
+  public events(): readonly BrewEvent[] {
+    return [...this.toldEvents];
+  }
+
+  public askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void {
+    const { events$, progress } = this.graph.session();
+    const { timer } = this.page.brewBrewing;
+    events$.pipe(first((event) => event.kind === kind)).subscribe(() =>
+      progress.next(() => {
+        if (action === 'reset') {
+          timer.reset();
+        } else {
+          timer.pauseTimer('button');
+        }
+      }),
+    );
   }
 
   public writtenPastForm(): readonly string[] {

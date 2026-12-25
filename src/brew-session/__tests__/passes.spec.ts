@@ -73,7 +73,8 @@ describe('A pass of a brew', () => {
       passes.run(() => {
         tells('the reset');
         does('the scale is held');
-        passes.tellNow(() => does('told: the start'));
+        tells('the start');
+        passes.tellNow();
         does('the machine is started');
         tells('the first tick');
       });
@@ -126,7 +127,8 @@ describe('A pass of a brew', () => {
 
       passes.run(() => {
         does('the brew begins');
-        passes.tellNow(() => events.next('started'));
+        happens('started');
+        passes.tellNow();
         does('the machine is started');
         happens('marked');
       });
@@ -175,7 +177,8 @@ describe('A pass of a brew', () => {
       events.subscribe((event) => does(`told: ${event}`));
 
       passes.run(() => {
-        passes.tellNow(() => events.next('started'));
+        happens('started');
+        passes.tellNow();
         does('the machine is started');
       });
 
@@ -223,7 +226,7 @@ describe('A pass of a brew', () => {
       passes.next(() => does('the reset'));
       passes.end();
       tells('the start');
-      passes.tellNow(() => does('told: the start'));
+      passes.tellNow();
       passes.next(() => does('the start'));
     });
     passes.run(() => tells('a reading'));

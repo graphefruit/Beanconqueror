@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { Brew } from '../../../../classes/brew/brew';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -13,10 +14,13 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
     ]);
     graph.sources = () => NO_SUPPLIERS;
     graph.timerStartPressed.and.resolveTo(true);
+    const { run } = new SessionByHand();
+    graph.timerStarted.and.callFake(() => run.progress.begins());
     const component = Object.assign(
       Object.create(BrewBrewingComponent.prototype),
       {
         data: new Brew(),
+        session: () => run,
         measured: new Map(),
         settings: { brew_timer_start_delay_active: false },
         platform: { is: () => true },

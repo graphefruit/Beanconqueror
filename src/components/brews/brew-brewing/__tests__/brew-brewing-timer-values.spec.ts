@@ -50,6 +50,7 @@ function timerField(seconds: number, milliseconds: number) {
  * into the brew, and what happens when the brew timer starts and stops.
  */
 describe('BrewBrewingComponent brew values from timers and scale', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingComponent;
   let settings: Settings;
   let data: Brew;
@@ -58,7 +59,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStarted: jasmine.Spy;
     awaitsShot: () => boolean;
     timerPaused: jasmine.Spy;
-    clockTicked: jasmine.Spy;
     moveTimeAxis: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     sources: WritableSignal<StandingTime['suppliers']>;
@@ -80,14 +80,16 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     showMessage = jasmine.createSpy('showMessage');
     recordings = new BrewRecordings();
     stopped = jasmine.createSpy('stopped');
+    hand = new SessionByHand();
     graph = {
       timerStartPressed: jasmine
         .createSpy('timerStartPressed')
         .and.resolveTo(true),
-      timerStarted: jasmine.createSpy('timerStarted'),
+      timerStarted: jasmine
+        .createSpy('timerStarted')
+        .and.callFake(() => hand.run.progress.begins()),
       awaitsShot: () => false,
       timerPaused: jasmine.createSpy('timerPaused'),
-      clockTicked: jasmine.createSpy('clockTicked'),
       moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       sources: signal({ ...NO_SUPPLIERS, machine: null }),
@@ -99,6 +101,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     };
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
+      session: () => hand.run,
       measured: new Map(),
       recordings,
       timerSeconds: signal(0),
@@ -122,6 +125,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
     spyOn(component, 'checkChanges').and.stub();
   });
+
+  afterEach(() => hand.run.dispose());
 
   describe('times from the timers', () => {
     const fields = [
@@ -276,21 +281,15 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   }
 
   describe('values from the scale', () => {
-    let hand: SessionByHand;
-
     beforeEach(() => {
       settings.text_to_speech_active = false;
       const scale = new SayingScale();
-      hand = new SessionByHand();
       hand.connect(scale);
       scale.weigh(356.437);
       Object.assign(component, {
-        session: () => hand.run,
         translate: { instant: (key: string) => key },
       });
     });
-
-    afterEach(() => hand.run.dispose());
 
     it('takes the beverage quantity as the scale weight minus the vessel weight', () => {
       withVessel(320);

@@ -30,7 +30,7 @@ import {
   timeDialog,
   type RecordedTick,
 } from '../../../test-utils/timer-testing';
-import { BrewTimerComponent } from '../brew-timer.component';
+import { BrewTimerComponent, type TimedSession } from '../brew-timer.component';
 
 /**
  * What the bar "Brewing" offers for the state of the timer, which starts,
@@ -68,6 +68,12 @@ function clockOfForm(settings: Settings): SessionClock {
       : { tickMs: 1000, withMilliseconds: false },
   );
 }
+
+/** What the form gives its timer of the brew session. */
+const sessionWith = (clock: SessionClock): TimedSession => ({
+  clock,
+  progress: { pass: (work) => work() },
+});
 
 /**
  * The brew timer of the brew form, in the web build without a device: the
@@ -137,7 +143,7 @@ describe('BrewTimerComponent', () => {
     initial: { seconds: number; milliseconds?: number } = undefined,
   ): Promise<void> {
     fixture = TestBed.createComponent(BrewTimerComponent);
-    fixture.componentRef.setInput('clock', clock);
+    fixture.componentRef.setInput('session', sessionWith(clock));
     fixture.componentRef.setInput('label', 'Time');
     // As the form does once it has told the devices.
     const timer = fixture.componentInstance;
@@ -445,6 +451,44 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('is through with all that the form does of a start, a stop, a reset or an entered time before a view hears of it', async () => {
+    await open(true);
+    const timer = fixture.componentInstance;
+    const done: string[] = [];
+    let depth = 0;
+    fixture.componentRef.setInput('session', {
+      clock,
+      progress: {
+        pass: (work: () => void) => {
+          depth++;
+          work();
+          depth--;
+          if (depth === 0) {
+            done.push(`through at ${clock.now().seconds} s`);
+          }
+        },
+      },
+    });
+    timer.timerPaused.subscribe(() => done.push('the form stops'));
+    timer.timerReset.subscribe(() => done.push('the form resets'));
+    timer.timeEntered.subscribe(() => done.push('the form takes the time'));
+    timer.clockChanged.subscribe(() => done.push('it has the time'));
+
+    timer.startTimer();
+    await advance(2000);
+    timer.pauseTimer('button');
+    timer.reset();
+    await pick(25);
+
+    expect(done).toEqual([
+      ...['it has the time', 'through at 0 s'],
+      ...['the form stops', 'it has the time', 'through at 2 s'],
+      ...['the form resets', 'it has the time', 'through at 0 s'],
+      ...['the form takes the time', 'it has the time', 'through at 25 s'],
+    ]);
+    await stop();
+  });
+
   it('tells the form that a tap starts the brew, and lets it go on', async () => {
     await open(false);
     const timer = fixture.componentInstance;
@@ -699,7 +743,7 @@ describe('BrewTimerComponent without zone.js', () => {
     clock = clockOfForm(settings);
     fixture = TestBed.createComponent(BrewTimerComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('clock', clock);
+    fixture.componentRef.setInput('session', sessionWith(clock));
     fixture.componentRef.setInput('bloomTimerVisible', false);
     fixture.componentRef.setInput('dripTimerVisible', false);
     element = fixture.nativeElement as HTMLElement;

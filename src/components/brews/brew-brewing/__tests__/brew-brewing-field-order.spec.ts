@@ -117,7 +117,7 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
 
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
-  public readonly deattachToScaleListening = jasmine.createSpy();
+  public readonly giveUpScaleWait = jasmine.createSpy();
   public readonly weighedByScale = signal(false);
   public readonly sources = signal({ unused: [] });
   public readonly shownSources = signal(NO_SUPPLIERS);

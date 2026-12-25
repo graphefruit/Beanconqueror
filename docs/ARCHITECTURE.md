@@ -2229,16 +2229,24 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   a reading and when a brew is over with it, what is measured at this moment and what
   was so far. `BrewParts` (`src/brew-session/brew-parts.ts`) makes them. What a part asks
   is answered there out of the others, and what one tells is done there with the others.
-- `BrewRun` (`src/brew-session/brew-run.ts`) is a session: it knows where the brew stands
-  and in which order things happen as it opens and is left. What starts, stops, resumes
-  and resets it still sits in the [components of the brew form](#coupling-in-the-brew-area)
-  and moves over step by step. The brew form, the barista mode and the live view will then
-  read the session. It hands measured values to whoever opened it and never writes into a
-  `Brew`.
+- `BrewRun` (`src/brew-session/brew-run.ts`) is a session: it says in which order things
+  happen as the brew opens and is left. What starts, stops, resumes and resets it still
+  sits in the [components of the brew form](#coupling-in-the-brew-area) and moves over step
+  by step. The brew form, the barista mode and the live view will then read the session. It
+  hands measured values to whoever opened it and never writes into a `Brew`.
+- Where a brew stands is one fact, held by `BrewProgress`
+  (`src/brew-session/brew-progress.ts`): before the start, waiting for the first weight or
+  for its machine, getting ready, running, or over. The parts go by it at once. For a view
+  it is the signal `state`, which has what belongs to the phase beside it, such as the shot
+  of a brew that is over. `events$` tells what has happened: the start with its cause, a
+  mark, a tare, the stop, the reset with the shot that it throws away.
 - All that one reading, one tick or one tap sets off is a pass, however many parts take part:
-  a stop in a tick in a reading is still one. What there is to tell of it waits for its end
-  (`Passes`, `src/brew-session/passes.ts`), so whoever listens finds the brew whole and may
-  ask for anything, which is a pass of its own then.
+  a stop in a tick in a reading is still one. State and events wait for its end (`Passes`,
+  `src/brew-session/passes.ts`), so whoever listens finds the brew whole, after the reading
+  that has brought it there. Only a wait and a start are told before that, in the middle:
+  the live view has to be open before the devices begin. Whoever listens may ask for
+  anything, which is a pass of its own then: a reset at the start comes once the machine
+  has got its start.
 - A session is opened by a function of `src/brew-session/brew-sessions.service.ts`, the one
   file of it that knows the app: it gives the brew its devices, settings and words, follows
   what changes who measures it, and ends it with the screen. From then on nothing runs, is

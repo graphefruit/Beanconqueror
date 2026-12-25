@@ -5,8 +5,8 @@ import {
   type BrewMode,
 } from './brew-modes';
 import type { BrewParts, BrewPartsListener } from './brew-parts';
-import type { BrewSession, BrewState } from './brew-session';
-import type { StartCause } from './rules/start-rules';
+import type { BrewProgress } from './brew-progress';
+import type { BrewSession } from './brew-session';
 import type { SessionClock } from './session-clock';
 
 /** What only the old form needs of a brew session. The file goes with that form. */
@@ -28,22 +28,9 @@ export function modeOfFormerForm(page: {
   return page.edits ? EDITED_BREW : NEW_BREW;
 }
 
-/** Where a brew stands: what it has by then is no part of that. */
-export type BrewStand =
-  | Exclude<BrewState, { readonly phase: 'done' | 'running' }>
-  | { readonly phase: 'running'; readonly startedBy: StartCause }
-  | { readonly phase: 'done' };
-
 /** What a session cannot do yet. The old form does it by itself, with the parts of the session. */
 type StillInForm =
-  | 'endForSaving'
-  | 'enterTime'
-  | 'events$'
-  | 'load'
-  | 'offers'
-  | 'press'
-  | 'shotSoFar'
-  | 'state';
+  'endForSaving' | 'enterTime' | 'load' | 'offers' | 'press' | 'shotSoFar';
 
 /** What the old form still does of running a brew: the session tells it when. */
 export type FormerForm = BrewPartsListener;
@@ -54,15 +41,10 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
   /** The timer of the old form shows a time in it that was taken over from the last brew. */
   readonly clock: SessionClock;
   readonly parts: BrewParts;
+  /** The old form says there what happens to the brew, as long as that is done by it. */
+  readonly progress: BrewProgress;
   /** From then on it hears what its brew has to do. */
   follow(form: FormerForm): void;
-  /** Does what one tap sets off as a pass. */
-  pass<T>(work: () => T): T;
-  enter(stand: BrewStand): void;
-  /** From the start of the brew to its stop: the clock runs, or is about to. */
-  records(): boolean;
-  /** It waits for a shot that somebody starts at its machine; the clock runs already. */
-  awaitsShot(): boolean;
   ignoreWeight(ignored: boolean): void;
   /** Until its first start, wait or reset a stored brew is as it was stored, and no device has a part in it. */
   isAsStored(): boolean;

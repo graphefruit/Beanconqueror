@@ -10,7 +10,12 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import type { BrewReading, Measured } from '../brew-session';
+import type {
+  BrewEvent,
+  BrewReading,
+  BrewState,
+  Measured,
+} from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
@@ -250,6 +255,12 @@ export interface BrewSessionDriver {
   readings(): readonly BrewReading[];
   /** What devices have measured of the brew, as a view shows it: the same object while nothing changes. */
   measured(): Measured;
+  /** Where the brew stands, as a view shows it. */
+  state(): BrewState;
+  /** What a view was told of the brew since that was opened, in turn. */
+  events(): readonly BrewEvent[];
+  /** Somebody who listens asks for it the moment that he hears of the next such event. */
+  askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void;
   /**
    * The fields of the brew that are written from now on by what runs it, and not by the form,
    * to which they belong: there have to be none. The list goes on with the brew.
