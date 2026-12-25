@@ -12,7 +12,9 @@ type Waiting = Extract<BrewState, { phase: 'waiting' }>;
 /** Where a brew stands, without what a view gets to see beside it. */
 type Stand =
   | Exclude<BrewState, { phase: 'done' | 'running' }>
-  | { readonly phase: 'done' | 'running' };
+  | { readonly phase: 'running' }
+  /** Its shot is made as somebody asks for it first, and is the same for all who ask later. */
+  | { readonly phase: 'done'; readonly shot: () => Shot };
 
 /** What the progress asks the brew each time it needs it. */
 export interface BrewProgressOptions {
@@ -108,15 +110,15 @@ export class BrewProgress {
     this.tell({ kind: 'started', by, ...(waitedFor && { waitedFor }) });
   }
 
-  /** The brew is over. Its shot has all that comes in until the end of this pass. */
+  /**
+   * The brew is over. Its shot has all that comes in until the end of this pass, unless it is
+   * thrown away before that.
+   */
   public stops(): void {
-    this.enter({ phase: 'done' });
-    this.passes.tell(() => {
-      const state = untracked(this.told);
-      if (state.phase === 'done') {
-        this.events.next({ kind: 'stopped', shot: state.shot });
-      }
-    });
+    let made: Shot | undefined;
+    const shot = () => (made ??= this.brew.shot());
+    this.enter({ phase: 'done', shot });
+    this.passes.tell(() => this.events.next({ kind: 'stopped', shot: shot() }));
   }
 
   /** It runs again after its stop, with the same recording. */
@@ -168,7 +170,7 @@ export class BrewProgress {
   private stateOf(stand: Stand): BrewState {
     switch (stand.phase) {
       case 'done':
-        return { phase: 'done', shot: this.brew.shot() };
+        return { phase: 'done', shot: stand.shot() };
       case 'running': {
         const program = this.brew.program();
         return {
@@ -185,12 +187,12 @@ export class BrewProgress {
 
   /** A brew that runs counts as ended by hand. One that has only waited has nothing to bring back. */
   private shotToThrowAway(): Shot | undefined {
-    const state = untracked(this.told);
-    switch (untracked(this.stand).phase) {
+    const stand = untracked(this.stand);
+    switch (stand.phase) {
       case 'running':
         return this.brew.shot('button');
       case 'done':
-        return state.phase === 'done' ? state.shot : undefined;
+        return stand.shot();
       default:
         return undefined;
     }

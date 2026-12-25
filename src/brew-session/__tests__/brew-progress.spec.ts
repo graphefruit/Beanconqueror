@@ -142,6 +142,10 @@ describe('The progress of a brew', () => {
     const shot = shotWith(36.4, 'weightReached');
     expect(progress.state()).toEqual({ phase: 'done', shot });
     expect(events.at(-1)).toEqual({ kind: 'stopped', shot });
+    const [state, stopped] = [progress.state(), events.at(-1)];
+    expect((state as { shot: Shot }).shot)
+      .withContext('one object, whoever asks for it')
+      .toBe((stopped as { shot: Shot }).shot);
   });
 
   it('goes on after that, begun by whoever has begun it', () => {
@@ -181,6 +185,22 @@ describe('The progress of a brew', () => {
         shot: shotWith(36.4, 'weightReached'),
       });
       expect(progress.state()).toEqual({ phase: 'before' });
+    });
+
+    it('with what it had also where it is stopped in the same pass', () => {
+      progress.begins('button');
+      brew.beverage = 36.4;
+
+      progress.pass(() => {
+        progress.stops();
+        reset();
+      });
+
+      const shot = shotWith(36.4, 'weightReached');
+      expect(events.slice(1)).toEqual([
+        { kind: 'stopped', shot },
+        { kind: 'reset', shot },
+      ]);
     });
 
     it('with what a brew that runs has had, as if somebody had ended it', () => {
