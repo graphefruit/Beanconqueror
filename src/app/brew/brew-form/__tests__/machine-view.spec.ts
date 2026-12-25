@@ -1,7 +1,7 @@
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import type { MachineFace, MachineFacts } from '../../machines/machine-face';
-import type { BrewAtMachine } from '../brew-at-machine';
 import { machineView } from '../machine-view';
+import type { ShownMachine } from '../shown-machine';
 
 const WORDS = {
   t: (key: string, params: Record<string, unknown> = {}) =>
@@ -30,9 +30,9 @@ const FACE: Partial<MachineFace<unknown>> = {
 };
 
 function atMachine(
-  changes: Partial<Omit<BrewAtMachine, 'facts'>> = {},
+  changes: Partial<Omit<ShownMachine, 'facts'>> = {},
   facts: Partial<MachineFacts> = {},
-): BrewAtMachine {
+): ShownMachine {
   return {
     chosen: {
       type: PreparationDeviceType.SANREMO_YOU,
@@ -41,9 +41,11 @@ function atMachine(
     name: 'Sanremo YOU',
     face: FACE,
     stands: { state: 'on', warn: false },
-    method: 'Lever',
+    methodName: 'Lever',
+    isAsStored: false,
     ...changes,
     facts: {
+      method: 'lever',
       connected: true,
       phase: 'before',
       isGone: false,

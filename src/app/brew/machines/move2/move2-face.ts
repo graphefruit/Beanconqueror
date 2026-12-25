@@ -14,6 +14,7 @@ export const MOVE2_FACE: MachineFaces[PreparationDeviceType.MOVE2] = {
     now: { weight: positiveDecimal(params.stopAtWeight) },
     write: ({ weight }) => ({ ...params, stopAtWeight: weight }),
   }),
+  awayCheck: 'PREPARATION_DEVICE.TYPE_MOVE2.AWAY_CHECK',
 };
 
 /** Seconds, as the machine takes them for the pause of its preinfusion. */

@@ -1659,6 +1659,7 @@
         "ADJUST_FIELDS": "Adjust fields"
     },
     "BREW_MACHINE": {
+        "AWAY_CHECK": "Is it switched on and in the same Wi-Fi as this device?",
         "BY_HAND": "Start and stop by hand"
     },
     "BREW_PROFILE": {

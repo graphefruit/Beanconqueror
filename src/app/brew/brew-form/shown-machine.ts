@@ -2,6 +2,7 @@ import { computed, inject, signal, type Signal } from '@angular/core';
 
 import { appText } from '../../../services/i18n/app-language';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
+import { hasStoredShot } from '../../../stores/brews/brew-entry-rules';
 import { deviceLines } from '../../../stores/brews/device-line-rules';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
 import type { MachineFace, MachineFacts } from '../machines/machine-face';
@@ -12,7 +13,7 @@ import { BrewFormFacts } from './brew-form-facts';
 import { MACHINE_OF_BREW, toldBy } from './form-machine';
 
 /** What the row and the sheet of a machine go by. */
-export interface BrewAtMachine {
+export interface ShownMachine {
   /**
    * What the brew has chosen, with the kind of machine that it is chosen at: a stored brew can
    * have been made at another one than its method has by now.
@@ -24,13 +25,14 @@ export interface BrewAtMachine {
   readonly face?: Partial<MachineFace<unknown>>;
   /** How it stands, in the words of the sheet of the devices; undefined while nobody looks for it. */
   readonly stands?: { readonly state: string; readonly warn: boolean };
-  /** The name of the method. */
-  readonly method: string;
+  readonly methodName: string;
+  /** A stored brew as it was made: what it has chosen can be put right. */
+  readonly isAsStored: boolean;
   readonly facts: MachineFacts;
 }
 
 /** To be called in the injection context of the form. */
-export function brewAtMachine(): Signal<BrewAtMachine> {
+export function shownMachine(): Signal<ShownMachine> {
   const brew = inject(BrewEntryState);
   const form = inject(BrewFormFacts);
   const devices = inject(BrewFormDevices);
@@ -40,7 +42,8 @@ export function brewAtMachine(): Signal<BrewAtMachine> {
     computed(() => form.method()?.connectedPreparationDevice?.type),
   );
   return computed(() => {
-    const { machine: chosen, stopFrom } = brew.entry();
+    const entry = brew.entry();
+    const { machine: chosen, stopFrom } = entry;
     const { state, sources, fields } = form.now();
     const { machine } = devices.facts();
     const { names } = told();
@@ -55,8 +58,10 @@ export function brewAtMachine(): Signal<BrewAtMachine> {
       face,
       // One that is not that of the brew says nothing of it.
       stands: type === machine?.type ? stands : undefined,
-      method: form.method()?.name ?? '',
+      methodName: form.method()?.name ?? '',
+      isAsStored: hasStoredShot(entry),
       facts: {
+        method: entry.draft.values.method_of_preparation,
         connected: machine?.connected,
         names,
         phase: state.phase,

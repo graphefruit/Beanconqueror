@@ -2,7 +2,7 @@ import type { BrewBarLabel } from '../../../interfaces/brew/brew-bar';
 import { sentenceText, type Sentence } from '../../../interfaces/i18n/sentence';
 import type { DeviceWords } from '../../../stores/brews/device-text';
 import type { ChosenLine, MachineLine } from '../machines/machine-face';
-import type { BrewAtMachine } from './brew-at-machine';
+import type { ShownMachine } from './shown-machine';
 
 /** What the machine of a brew shows in the form, each left out where it shows nothing. */
 export interface MachineView {
@@ -14,11 +14,8 @@ export interface MachineView {
 }
 
 /** The same for each kind of machine, with what is special to it from its face. */
-export function machineView(
-  at: BrewAtMachine,
-  words: DeviceWords,
-): MachineView {
-  const { chosen, name, face, method, facts } = at;
+export function machineView(at: ShownMachine, words: DeviceWords): MachineView {
+  const { chosen, name, face, methodName, facts } = at;
   if (!name) {
     return {};
   }
@@ -32,17 +29,17 @@ export function machineView(
       : undefined;
   return {
     line: lineOf(at, words),
-    ...(program && { title: `${method} · ${program}` }),
+    ...(program && { title: `${methodName} · ${program}` }),
     ...(startLabel && { startLabel }),
   };
 }
 
 /** Out of reach for a shot that is still to come, or runs: afterwards nothing depends on it. */
-function isAway({ stands, facts }: BrewAtMachine): boolean {
+function isAway({ stands, facts }: ShownMachine): boolean {
   return stands?.warn === true && facts.phase !== 'done';
 }
 
-function lineOf(at: BrewAtMachine, words: DeviceWords): MachineLine {
+function lineOf(at: ShownMachine, words: DeviceWords): MachineLine {
   const { name, stands } = at;
   const { title, below } = chosenLine(at, words);
   const state = stands?.state ?? '';
@@ -60,7 +57,7 @@ function lineOf(at: BrewAtMachine, words: DeviceWords): MachineLine {
   };
 }
 
-function chosenLine(at: BrewAtMachine, words: DeviceWords): ChosenLine {
+function chosenLine(at: ShownMachine, words: DeviceWords): ChosenLine {
   const { chosen, name, face, facts } = at;
   if (isAway(at)) {
     return { title: name, below: words.t('BREW_MACHINE.BY_HAND') };

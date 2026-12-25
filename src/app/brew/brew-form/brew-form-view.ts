@@ -16,7 +16,6 @@ import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
 import { machineStop } from '../../../stores/brews/machine-choice-rules';
 import { suggestedTexts } from '../../../stores/core/text-suggestions';
 import { MACHINE_FACES } from '../machines/machine-faces';
-import { brewAtMachine } from './brew-at-machine';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
@@ -31,6 +30,7 @@ import { machineView } from './machine-view';
 import { methodView, millView } from './plate/chosen-view-rules';
 import { grindView } from './plate/grind-view-rules';
 import { recipeView } from './plate/recipe-view-rules';
+import { shownMachine } from './shown-machine';
 
 /**
  * What each part of the form is given, by the rule of that part. A part gets something new only
@@ -43,7 +43,7 @@ export class BrewFormView {
   private readonly devices = inject(BrewFormDevices);
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
-  private readonly atMachine = brewAtMachine();
+  private readonly shownMachine = shownMachine();
 
   private readonly values = computed(() => this.brew.entry().draft.values);
   private readonly change = computed(() => this.brew.entry().draft.change);
@@ -151,7 +151,7 @@ export class BrewFormView {
     deviceWarnings(this.devices.facts(), this.devices.words()),
   );
   public readonly machine = this.shown(() =>
-    machineView(this.atMachine(), this.devices.words()),
+    machineView(this.shownMachine(), this.devices.words()),
   );
   public readonly webhook = this.shown(webhookLine);
   public readonly changed = this.shown(() =>
