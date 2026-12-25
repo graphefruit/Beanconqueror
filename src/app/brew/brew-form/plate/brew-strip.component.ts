@@ -9,7 +9,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
+import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -17,6 +17,7 @@ import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component'
 import { appText } from '../../../../services/i18n/app-language';
 import { NO_VALUE } from '../../../../stores/core/number-text';
 import type { Told } from '../told';
+import { ChosenNameComponent } from './chosen-name.component';
 import type { ChosenView } from './chosen-view';
 import {
   areLong,
@@ -50,7 +51,7 @@ let nextId = 0;
 @Component({
   selector: 'app-brew-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, ThumbComponent, TranslatePipe],
+  imports: [ChosenNameComponent, IonIcon, ThumbComponent, TranslatePipe],
   templateUrl: './brew-strip.component.html',
   styleUrl: './brew-strip.component.scss',
 })
@@ -96,7 +97,7 @@ export class BrewStripComponent {
   });
 
   public constructor() {
-    addIcons({ chevronForwardOutline, warningOutline });
+    addIcons({ warningOutline });
   }
 
   protected open(sheet: Chooser, bean = 0): void {

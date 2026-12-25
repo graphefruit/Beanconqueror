@@ -51,7 +51,7 @@ function countedIn(scale: IGrindScale, since: string): IGrindScale | undefined {
 }
 
 /** A number read in a scale it need not fit; NaN for none. */
-function numberIn(grind: string, scale: IGrindScale): number {
+export function numberIn(grind: string, scale: IGrindScale): number {
   const setting = parseGrind(grind, scale);
   if (setting !== undefined || scale.kind === 'turns') {
     return setting ?? NaN;

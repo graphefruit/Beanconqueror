@@ -1,6 +1,3 @@
-@use '../../../../theme/leads-on';
-@use 'fresh-line';
-
 // The names go by the width of the strip in the size of its text: large text is the same to them
 // as a narrow phone.
 :host {
@@ -117,38 +114,6 @@ button {
 
 .choice.method:has(+ .mill) {
   min-height: calc(var(--bq-space-6) + var(--bq-space-1) / 2 + var(--reach));
-}
-
-.thing {
-  position: relative;
-  max-width: 100%;
-  font-weight: 600;
-
-  .last {
-    @include leads-on.text;
-  }
-
-  ion-icon {
-    @include leads-on.arrow;
-
-    color: var(--bq-text-secondary);
-  }
-
-  .part ~ .part {
-    font-weight: 400;
-  }
-}
-
-.locked .thing ion-icon {
-  visibility: hidden;
-}
-
-// Up to its arrow.
-.fresh::after {
-  @include fresh-line.line;
-
-  inset-block-end: calc(var(--bq-space-1) / -4);
-  inset-inline-end: 1.2em;
 }
 
 .stock {

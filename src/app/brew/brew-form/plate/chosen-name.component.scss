@@ -1,0 +1,39 @@
+@use '../../../../theme/leads-on';
+@use 'fresh-line';
+
+:host {
+  position: relative;
+  max-width: 100%;
+  font-weight: 600;
+}
+
+.part {
+  display: inline-block;
+  max-width: 100%;
+
+  ~ .part {
+    font-weight: 400;
+  }
+}
+
+.last {
+  @include leads-on.text;
+}
+
+ion-icon {
+  @include leads-on.arrow;
+
+  color: var(--bq-text-secondary);
+}
+
+:host(.locked) ion-icon {
+  visibility: hidden;
+}
+
+// Up to its arrow.
+:host(.fresh)::after {
+  @include fresh-line.line;
+
+  inset-block-end: calc(var(--bq-space-1) / -4);
+  inset-inline-end: 1.2em;
+}

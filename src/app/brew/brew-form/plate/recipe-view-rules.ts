@@ -48,6 +48,7 @@ function plateNumber(
   }
   const { label, text, number, unit, unitSaid, state, fresh } = view;
   const { scaleShows, taken } = view;
+  const inWords = view.keyboard === 'text';
   const short = SHORT[field];
   const fromScale = scaleSign(view);
   return {
@@ -59,6 +60,7 @@ function plateNumber(
     unitSaid,
     state,
     fresh,
+    ...(inWords && { inWords }),
     ...(short && { short }),
     ...(fromScale && { fromScale }),
     ...(scaleShows && { scaleShows }),
@@ -163,7 +165,7 @@ export function recipeView(facts: RecipeFacts, isAsked = false): RecipeView {
     ...(ratio && { ratio }),
     way: isWeighed ? 'bar' : 'arrow',
     ...(isOver && { share: 1 }),
-    ...(grind && { grind: { ...grind, inWords: true } }),
+    ...(grind && { grind }),
   };
 }
 

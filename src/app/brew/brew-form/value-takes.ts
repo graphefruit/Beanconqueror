@@ -1,5 +1,6 @@
 import { ElementRef, inject, Injectable } from '@angular/core';
 
+import { STEPPER_VALUE_KEY } from '../../../components/ui/stepper/stepper.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appText } from '../../../services/i18n/app-language';
@@ -8,6 +9,7 @@ import type { DraftField } from '../../../stores/brews/brew-draft';
 import type { FieldTool } from '../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../stores/brews/field-view';
 import { fieldView } from '../../../stores/brews/field-view-rules';
+import type { GrindStep } from '../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
 import { roundedNumber } from '../../../stores/core/rounded-number';
 import {
@@ -19,6 +21,7 @@ import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
 import { FieldAnswers } from './field-answers';
 import { formFoot } from './form-foot';
+import { saidGrind } from './plate/grind-view-rules';
 import { RefractometerReader } from './refractometer-reader';
 import { TakenValueSpeech } from './taken-value-speech';
 import type { ToldAs } from './told';
@@ -41,7 +44,10 @@ const VESSEL_NOTES: Readonly<Record<Exclude<BeverageNote, undefined>, string>> =
     tared: 'VESSEL.BEV_TARED',
   };
 
-/** Values that come from somewhere else than the keyboard: a device, or what the app knows. */
+/**
+ * Values that come from somewhere else than the keyboard: a device, what the app knows, or a step
+ * from the one that is there. Each is said, as the focus stays on the key that was tapped.
+ */
 @Injectable()
 export class ValueTakes {
   private readonly page =
@@ -68,6 +74,7 @@ export class ValueTakes {
         return;
       case 'last':
         this.editor.put(field, { [field]: text });
+        this.sayGrind();
         return;
       case 'scale':
         // What several beans have left on the scale is not taken off yet.
@@ -81,9 +88,26 @@ export class ValueTakes {
     }
   }
 
+  /** A grind size finer or coarser. */
+  public step(by: GrindStep): void {
+    this.editor.step(by);
+    this.sayGrind();
+  }
+
   /** What was worked out in a sheet. */
   public takeOver(field: Calculated, value: number): void {
     this.speech.say(this.bring(field, value, 'own'));
+  }
+
+  /** While a key is held down the next one comes before the last one was said. */
+  private sayGrind(): void {
+    const { grind_size } = this.facts.now().shown.values;
+    const grind = saidGrind(grind_size, this.facts.words());
+    this.announcer.announce(
+      this.translated('MILL_GRIND_SIZE_SAY', { grind }),
+      'polite',
+      STEPPER_VALUE_KEY,
+    );
   }
 
   /** With nothing on the scale nothing changes: only somebody who types makes a 0. */

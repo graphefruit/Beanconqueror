@@ -43,6 +43,13 @@
               (acted)="run({ do: 'undo' })"
             />
           }
+          @case ('grindInWords') {
+            <app-grind-card
+              [size]="card.views[0]"
+              [earlier]="view.earlierGrinds()"
+              (told)="run($event)"
+            />
+          }
           @case ('beans') {
             <app-beans-card [beans]="view.beans()" (told)="run($event)" />
           }
