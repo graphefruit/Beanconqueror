@@ -1684,6 +1684,7 @@
         "OWN_GRIND_FOR": "yours · for {{mill}}",
         "GRIND_FOR_ANOTHER": "for another grinder",
         "OWN_GRIND_FOR_ANOTHER": "yours · for another grinder",
+        "FRESH": "new after the change",
         "VESSEL_TAKEN_OFF": "{{grams}} taken off",
         "LOCKED": "locked during the brew",
         "NOTHING_TO_CHOOSE": "none added yet"

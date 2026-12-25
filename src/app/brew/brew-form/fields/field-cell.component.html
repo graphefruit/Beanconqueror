@@ -1,0 +1,26 @@
+@let field = view();
+<app-cell
+  box
+  [label]="field.label"
+  [value]="text()"
+  [unit]="field.unit ?? ''"
+  [unitSaid]="field.unitSaid ?? ''"
+  [kind]="kind()"
+  [multiline]="isLong()"
+  [wide]="isNote()"
+  [enterKeyHint]="isNote() ? null : 'done'"
+  [placeholder]="asksFor() ? (asksFor() | translate) : none"
+  [readonly]="!isTyped()"
+  [source]="field.note ?? ''"
+  [hint]="field.hint ?? ''"
+  [fresh]="field.fresh"
+  [freshSaid]="'BREW_FIELD.FRESH' | translate"
+  [scaleLabel]="fromScale()"
+  [format]="format()"
+  (valueChange)="type($event)"
+  (left)="leave()"
+  (scalePressed)="weigh()"
+  (keydown.enter)="end($event)"
+>
+  <ng-content select="[bqEnd]" ngProjectAs="[bqEnd]" />
+</app-cell>

@@ -116,8 +116,8 @@ export class OpenedForm<P> {
     return found;
   }
 
-  public all(selector: string): HTMLElement[] {
-    return [...this.element.querySelectorAll<HTMLElement>(selector)];
+  public all<E extends HTMLElement = HTMLElement>(selector: string): E[] {
+    return [...this.element.querySelectorAll<E>(selector)];
   }
 
   /** Runs something of the page's own, such as a class that only it provides. */
