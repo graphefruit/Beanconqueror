@@ -13,6 +13,9 @@ import { BrewFormFacts } from '../brew-form/brew-form-facts';
 import { ExtractionSheetComponent } from './extraction-sheet.component';
 import type { SheetOpener } from './sheet-opener';
 
+/** The app knows the chart of a brew by this name, whichever screen has opened it. */
+const CHART_ID = 'brew-extraction';
+
 /** Where the brew lies between weak and strong, once it has a yield. */
 export const open: SheetOpener = async ({ above }) => {
   const { tablet } = inject(TabletLayoutService);
@@ -25,6 +28,7 @@ export const open: SheetOpener = async ({ above }) => {
 
   await openSheet(inject(ModalController), {
     component: ExtractionSheetComponent,
+    id: CHART_ID,
     props: {
       style,
       values: {
