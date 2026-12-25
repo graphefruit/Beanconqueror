@@ -80,7 +80,10 @@ export class OpenedForm<P> {
           provide: ThemeService,
           useValue: { darkenStatusBar: () => undefined },
         },
-        { provide: IonModalToken, useValue: this.modal.element },
+        {
+          provide: IonModalToken,
+          useValue: this.modal.element,
+        },
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: this.questions },
         { provide: UIToast, useValue: this.messages },
@@ -103,11 +106,6 @@ export class OpenedForm<P> {
 
   public get element(): HTMLElement {
     return this.page.nativeElement as HTMLElement;
-  }
-
-  /** How often the page has closed its modal. */
-  public get closed(): number {
-    return this.modal.closed;
   }
 
   /** Waits until the form is there with all its cards. */
@@ -151,6 +149,11 @@ export class OpenedForm<P> {
     this.session.measured.update((before) => ({ ...before, ...measured }));
     this.session.stop();
     await this.drawn();
+  }
+
+  /** How often the page has closed its modal. */
+  public get closed(): number {
+    return this.modal.closed;
   }
 
   public close(): void {
