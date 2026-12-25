@@ -95,6 +95,9 @@ const CHOOSERS: Record<
     ),
 };
 
+/** Those with a search: as the list gets shorter, what is on top stays where it is. */
+const SEARCHED: readonly ChooserKind[] = ['bean', 'preparation-tool'];
+
 function choiceOf(answer?: Answer): EntityChoice | undefined {
   if (typeof answer === 'string') {
     return { uuids: answer ? [answer] : [] };
@@ -138,6 +141,8 @@ export class EntityChooser {
       props: { ...inputs },
       id: chooser.COMPONENT_ID,
       tablet: this.tablet(),
+      flat: true,
+      tall: SEARCHED.includes(kind),
       above,
     });
     return choiceOf(data);
