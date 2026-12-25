@@ -124,11 +124,26 @@ describe('ThemeService', () => {
   function expectBars(color: string, iconStyle: 'dark-icons' | 'light-icons') {
     // Style.Light / SystemBarsStyle.Light: dark icons on a light bar.
     const style = iconStyle === 'dark-icons' ? Style.Light : Style.Dark;
-    const systemStyle =
-      iconStyle === 'dark-icons' ? SystemBarsStyle.Light : SystemBarsStyle.Dark;
     expect(statusBar.setStyle).toHaveBeenCalledWith({ style });
     expect(statusBar.setBackgroundColor).toHaveBeenCalledWith({ color });
-    expect(systemBars.setStyle).toHaveBeenCalledWith({ style: systemStyle });
+    expectSystemBars(
+      iconStyle === 'dark-icons' ? SystemBarsStyle.Light : SystemBarsStyle.Dark,
+    );
+  }
+
+  /** Each bar that the system has is told this style. */
+  function expectSystemBars(style: SystemBarsStyle): void {
+    expect(systemBars.setStyle).toHaveBeenCalledWith({
+      style,
+      bar: SystemBarType.StatusBar,
+    });
+    const navigationBar = { style, bar: SystemBarType.NavigationBar };
+    if (platform === 'android') {
+      expect(systemBars.setStyle).toHaveBeenCalledWith(navigationBar);
+    } else {
+      // An iPhone has none, and would take its style for the status bar.
+      expect(systemBars.setStyle).not.toHaveBeenCalledWith(navigationBar);
+    }
   }
 
   it('gives Android cream bars with dark icons in light mode', async () => {
@@ -304,9 +319,7 @@ describe('ThemeService', () => {
     await service.adjustTheme();
 
     expect(statusBar.setStyle).toHaveBeenCalledWith({ style: Style.Dark });
-    expect(systemBars.setStyle).toHaveBeenCalledWith({
-      style: SystemBarsStyle.Dark,
-    });
+    expectSystemBars(SystemBarsStyle.Dark);
     expect(statusBar.setBackgroundColor).not.toHaveBeenCalled();
     expect(edgeToEdge.setStatusBarColor).not.toHaveBeenCalled();
     expect(edgeToEdge.setNavigationBarColor).not.toHaveBeenCalled();
@@ -441,28 +454,38 @@ describe('ThemeService', () => {
     });
 
     it('stays dark when the mode changes, and the bar below follows the mode', async () => {
-      const last = <T>(call: jasmine.Spy<(options: T) => Promise<void>>): T =>
-        call.calls.mostRecent().args[0];
       await service.adjustTheme();
       openScreen();
 
-      for (const [mode, page, head] of [
-        [THEME_MODE_ENUM.DARK, DARK_BAR, DARK_HEAD],
-        [THEME_MODE_ENUM.LIGHT, LIGHT_BAR, LIGHT_HEAD],
+      for (const [mode, page, pageStyle, head] of [
+        [THEME_MODE_ENUM.DARK, DARK_BAR, SystemBarsStyle.Dark, DARK_HEAD],
+        [THEME_MODE_ENUM.LIGHT, LIGHT_BAR, SystemBarsStyle.Light, LIGHT_HEAD],
       ] as const) {
         themeMode = mode;
+        forgetCalls();
         await service.adjustTheme();
 
-        expect(last(statusBar.setStyle)).toEqual({ style: Style.Dark });
-        expect(last(statusBar.setBackgroundColor)).toEqual({ color: head });
-        expect(last(systemBars.setStyle)).toEqual({
-          style: SystemBarsStyle.Dark,
-          bar: SystemBarType.StatusBar,
+        // The status bar never hears of the page, not for a moment.
+        expect(statusBar.setStyle).toHaveBeenCalledOnceWith({
+          style: Style.Dark,
         });
-        expect(last(edgeToEdge.setStatusBarColor)).toEqual({ color: head });
+        expect(statusBar.setBackgroundColor).toHaveBeenCalledOnceWith({
+          color: head,
+        });
+        expect(edgeToEdge.setStatusBarColor).toHaveBeenCalledOnceWith({
+          color: head,
+        });
+        expect(systemBars.setStyle.calls.allArgs()).toEqual(
+          jasmine.arrayWithExactContents([
+            [{ style: SystemBarsStyle.Dark, bar: SystemBarType.StatusBar }],
+            [{ style: pageStyle, bar: SystemBarType.NavigationBar }],
+          ]),
+        );
         expect(metas.map((meta) => meta.content)).toEqual([head, head]);
-        expect(last(edgeToEdge.setNavigationBarColor)).toEqual({ color: page });
-        expect(last(androidNativeCalls.setBackgroundColor)).toEqual({
+        expect(edgeToEdge.setNavigationBarColor).toHaveBeenCalledOnceWith({
+          color: page,
+        });
+        expect(androidNativeCalls.setBackgroundColor).toHaveBeenCalledOnceWith({
           color: page,
         });
       }

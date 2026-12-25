@@ -151,63 +151,13 @@ export class ThemeService {
   }
 
   private async applyTheme(theme: Theme) {
-    const promises = [];
-
     document.documentElement.classList.toggle('ion-palette-dark', theme.isDark);
     // After the class, so a canvas redrawn on the signal reads the new tokens.
     this.darkMode.set(theme.isDark);
-
-    const barColor = this.getSystemBarColor(theme.systemBarColorToken);
-    if (barColor) {
-      this.setThemeColorMeta(barColor);
-    }
-
-    const isAndroid = this.plugins.getPlatform() === 'android';
-    const isIOS = this.plugins.getPlatform() === 'ios';
-    if (isAndroid || isIOS) {
-      // Status bar handling must be done both by the legacy status bar plugin...
-      promises.push(
-        this.plugins.statusBar.setStyle({ style: theme.statusBarStyle }),
-      );
-      if (barColor) {
-        promises.push(
-          this.plugins.statusBar.setBackgroundColor({ color: barColor }),
-        );
-      }
-      // ...and the new SystemBars plugin to work on all supported API levels
-      promises.push(
-        this.plugins.systemBars.setStyle({ style: theme.systemBarsStyle }),
-      );
-
-      if (isAndroid && barColor) {
-        // On Android we let the Android-specific edge-to-edge plugin handle the bar colors
-        // iOS should just work natively according to documentation.
-        promises.push(
-          this.plugins.edgeToEdge.setNavigationBarColor({ color: barColor }),
-        );
-        promises.push(
-          this.plugins.edgeToEdge.setStatusBarColor({ color: barColor }),
-        );
-        // The edge-to-edge plugin leaves the strip beside a display cutout
-        // uncoloured; it shows what lies behind the web view.
-        promises.push(
-          this.plugins.androidNativeCalls.setBackgroundColor({
-            color: barColor,
-          }),
-        );
-      }
-
-      // Keyboard
-      if (isIOS) {
-        promises.push(
-          this.plugins.keyboard.setStyle({ style: theme.keyboardStyle }),
-        );
-      }
-    }
-    if (this.isUnderDarkHead()) {
-      promises.push(...this.paintStatusBar());
-    }
-    await this.logRefused(promises);
+    await this.logRefused([
+      ...this.paintStatusBar(),
+      ...this.paintAroundPage(theme),
+    ]);
   }
 
   /** The status bar alone, as the page or the dark head below it. */
@@ -228,6 +178,8 @@ export class ThemeService {
       return [];
     }
     const { statusBar, systemBars, edgeToEdge } = this.plugins;
+    // The legacy status bar plugin and SystemBars together work on all supported API
+    // levels. On Android the edge-to-edge plugin draws the colours.
     return [
       statusBar.setStyle({ style: statusBarStyle }),
       systemBars.setStyle({
@@ -239,6 +191,36 @@ export class ThemeService {
         ? [edgeToEdge.setStatusBarColor({ color })]
         : []),
     ];
+  }
+
+  /** All else that the system draws around the app: it follows the page under any head. */
+  private paintAroundPage(theme: Theme): Promise<void>[] {
+    const { systemBars, edgeToEdge, androidNativeCalls, keyboard } =
+      this.plugins;
+    switch (this.plugins.getPlatform()) {
+      case 'ios':
+        return [keyboard.setStyle({ style: theme.keyboardStyle })];
+      case 'android': {
+        const color = this.getSystemBarColor(theme.systemBarColorToken);
+        return [
+          // Not on an iPhone, which would take it for its status bar.
+          systemBars.setStyle({
+            style: theme.systemBarsStyle,
+            bar: SystemBarType.NavigationBar,
+          }),
+          ...(color
+            ? [
+                edgeToEdge.setNavigationBarColor({ color }),
+                // The edge-to-edge plugin leaves the strip beside a display cutout
+                // uncoloured; it shows what lies behind the web view.
+                androidNativeCalls.setBackgroundColor({ color }),
+              ]
+            : []),
+        ];
+      }
+      default:
+        return [];
+    }
   }
 
   private async logRefused(calls: Promise<void>[]): Promise<void> {
