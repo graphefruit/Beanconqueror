@@ -42,21 +42,13 @@
       (click)="open(choice.opens)"
     >
       <span class="visually-hidden">{{ choice.kind | translate }}: {{ choice.said }}</span>
-      <span class="thing" [class.fresh]="choice.isFresh" [attr.aria-hidden]="choice.said ? true : null">
-        @for (name of choice.names; track $index) {
-          @if (!$first) {
-            <span class="bq-dot"><span class="visually-hidden">,</span>&ngsp;</span>
-          }
-          <span class="part">
-            @if ($last) {
-              <span class="last"><bdi>{{ name }}</bdi></span>
-              <ion-icon name="chevron-forward-outline" aria-hidden="true" [flipRtl]="true" />
-            } @else {
-              <bdi>{{ name }}</bdi>
-            }
-          </span>
-        }
-      </span>
+      <app-chosen-name
+        class="thing"
+        [names]="choice.names"
+        [fresh]="choice.isFresh"
+        [locked]="locked()"
+        [attr.aria-hidden]="choice.said ? true : null"
+      />
       @if (choice.stock.length > 0) {
         <span class="stock">
           @for (part of choice.stock; track $index) {
