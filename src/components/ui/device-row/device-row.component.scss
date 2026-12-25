@@ -105,8 +105,10 @@
     max-width: 100%;
   }
 
+  // On the middle of the words, whose line it stands in.
   .warn ion-icon {
     color: inherit;
+    vertical-align: -0.14em;
   }
 
   .reading {

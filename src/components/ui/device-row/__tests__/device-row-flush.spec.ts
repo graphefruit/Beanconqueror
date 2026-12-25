@@ -247,6 +247,13 @@ describe('DeviceRowComponent flush with its sheet', () => {
     const { color } = getComputedStyle(find('.warn'));
     expect(color).toBe('rgb(138, 75, 0)');
     expect(getComputedStyle(find('.warn ion-icon')).color).toBe(color);
+    const words = document.createRange();
+    words.selectNodeContents(find('.warn').lastChild);
+    const { top, bottom } = words.getBoundingClientRect();
+    expect(inRow('.warn ion-icon').middle).toBeCloseTo(
+      (top + bottom) / 2 - find('app-device-row').getBoundingClientRect().top,
+      0,
+    );
   });
 
   it('keeps its sign beside the words at twice the text size, and all of it on the row', async () => {
