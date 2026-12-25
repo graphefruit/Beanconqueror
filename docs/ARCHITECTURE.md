@@ -2286,6 +2286,11 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   somebody has typed. An amount counts from 0 g again once the scale is tared with its
   own button (`tared()`). The times of a brew are measured by its clock, and the form
   still takes them itself.
+- What differs between the pages that brew is data: a `BrewMode`
+  (`src/brew-session/brew-modes.ts`), one for a new brew, one for a stored brew and one for
+  the barista mode. It says who begins a shot, whose weight ends it, whether the last drips
+  are recorded, and how a cup that is lifted or put down is told from coffee. The parts of
+  the session ask these values, never which page it is.
 - The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
   began to run last. A tick that comes late, as in the background, moves none of
   those after it. When the clock stops it shows its true time, and tells it with a

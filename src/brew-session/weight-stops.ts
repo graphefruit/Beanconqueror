@@ -3,6 +3,7 @@ import type { BrewByWeightWebhookConfig } from '../interfaces/settings/iSettings
 import { roundedNumber } from '../stores/core/rounded-number';
 import type { StopProgram } from '../stores/preparations/stop-weight-rules';
 import { webhookLag, webhookTarget } from '../stores/settings/settings-rules';
+import type { BrewMode } from './brew-modes';
 import type { FlowRecorder } from './flow-recorder';
 import type { BrewMachine } from './machines/brew-machine';
 import {
@@ -10,6 +11,7 @@ import {
   endsItself,
   type ChosenMachine,
 } from './rules/machine-capabilities';
+import { scaleHasSettled } from './rules/weight-filter';
 import {
   predictStop,
   staysBelow,
@@ -34,8 +36,7 @@ export interface WeightStopsOptions {
   readonly chosen: () => ChosenMachine | undefined;
   readonly shotIsToCome: () => boolean;
   readonly mayStopAt: (grams: number) => boolean;
-  /** Each program of its machine stops at a weight of its own. */
-  readonly barista: () => boolean;
+  readonly mode: Pick<BrewMode, 'stopWeight' | 'webhook' | 'cup'>;
   /** Its clock runs. */
   readonly runs: () => boolean;
   /** From its start to its stop: the clock runs, or is about to. */
@@ -53,8 +54,8 @@ export interface WeightStopsOptions {
     | undefined;
   /** Grams of the beverage: before the start those that are typed, which the webhook stops at. */
   readonly beverage: () => number;
-  /** See scaleHasSettled(). */
-  readonly settled: () => boolean;
+  /** Whole seconds of its clock. */
+  readonly seconds: () => number;
   /** The user has the brew ignore the scale, so its last weight counts on. */
   readonly ignored: () => boolean;
   /** It has read a scale, which can be away by now. */
@@ -118,8 +119,9 @@ export class WeightStops {
    * undefined until the machine names it, for a shot that has no scale, and in the form.
    */
   public get programWeight(): number | undefined {
-    const { barista, hasScale } = this.options;
-    return barista() && this.held !== undefined && hasScale()
+    return this.isOfProgram() &&
+      this.held !== undefined &&
+      this.options.hasScale()
       ? (this.held?.grams ?? 0)
       : undefined;
   }
@@ -168,7 +170,7 @@ export class WeightStops {
    * in the same recording changes nothing of it.
    */
   public nameShot(machine: BrewMachine): void {
-    if (!this.options.barista() || this.shotProgram) {
+    if (!this.isOfProgram() || this.shotProgram) {
       return;
     }
     const program = machine.runningShot?.()?.program;
@@ -222,18 +224,23 @@ export class WeightStops {
 
   /** Grams at which the webhook stops the brew as it is set now, 0 where it does not. */
   public webhookAsSet(): number {
-    const { barista, beverage, webhook } = this.options;
+    const { beverage, mode, webhook } = this.options;
     return webhookTarget({
       webhook: webhook(),
-      baristaMode: barista(),
+      baristaMode: !mode.webhook,
       machineEnds: this.machineEndsShot(),
       quantity: beverage(),
     });
   }
 
-  /** One of the barista mode gets its weight with its program. */
+  /** Each program of the machine has a weight of its own, as in the barista mode. */
+  private isOfProgram(): boolean {
+    return this.options.mode.stopWeight === 'ofProgram';
+  }
+
+  /** Such a shot gets its weight with its program. */
   private hold(): void {
-    if (!this.options.barista()) {
+    if (!this.isOfProgram()) {
       this.held = this.asSet();
     }
   }
@@ -250,7 +257,7 @@ export class WeightStops {
    * next shot.
    */
   private stillStops({ machine }: ShotTarget): boolean {
-    return this.options.barista()
+    return this.isOfProgram()
       ? this.options.machine() !== undefined
       : this.asSet()?.machine === machine;
   }
@@ -299,9 +306,12 @@ export class WeightStops {
    * the recording, as the lag is learned from it.
    */
   private workOut(weight: number, target: WeightStopTarget): boolean {
-    const { ignored, recorder, scaleType, settled } = this.options;
+    const { ignored, mode, recorder, scaleType, seconds } = this.options;
     const { accepted, now, readingsPerSecond } = recorder;
-    if (!settled() || accepted.length === 0) {
+    if (
+      !scaleHasSettled(mode.cup.settleSeconds, seconds()) ||
+      accepted.length === 0
+    ) {
       return false;
     }
     const grams = ignored() ? accepted.at(-1).weight : weight;

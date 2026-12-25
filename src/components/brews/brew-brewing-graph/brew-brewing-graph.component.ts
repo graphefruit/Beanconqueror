@@ -49,6 +49,7 @@ import { map, merge, Observable, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import { BrewEnd } from '../../../brew-session/brew-end';
+import type { BrewMode } from '../../../brew-session/brew-modes';
 import type {
   BrewReading,
   BrewSession,
@@ -59,6 +60,7 @@ import type {
 } from '../../../brew-session/brew-session';
 import { BrewSources } from '../../../brew-session/brew-sources';
 import { FlowRecorder } from '../../../brew-session/flow-recorder';
+import { modeOfFormerForm } from '../../../brew-session/former-form';
 import { MachineLink } from '../../../brew-session/machine-link';
 import type { BrewMachine } from '../../../brew-session/machines/brew-machine';
 import { MadeUpReadings } from '../../../brew-session/made-up-readings';
@@ -89,7 +91,6 @@ import {
   type StartTriggers,
 } from '../../../brew-session/rules/start-rules';
 import type { ClockTime } from '../../../brew-session/rules/timer-status';
-import { scaleHasSettled } from '../../../brew-session/rules/weight-filter';
 import { ScaleLink } from '../../../brew-session/scale-link';
 import { SensorLinks, type Sensor } from '../../../brew-session/sensor-links';
 import { WeightStops } from '../../../brew-session/weight-stops';
@@ -319,6 +320,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public isEdit = false;
 
   @Input() public baristamode = false;
+  /** Asked each time: the parts that run the brew are made before the inputs come. */
+  private get mode(): BrewMode {
+    return modeOfFormerForm({ barista: this.baristamode, edits: this.isEdit });
+  }
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
   /** The machine of the method, from the part of the form that connects it. */
@@ -584,14 +589,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.takeStyle();
     if (this.allDevicesShown || this.scaleLink.connected()) {
       // A stored brew is only recorded anew after a reset, which sets it back.
-      if (!this.isEdit && !(await this.setScaleBack())) {
+      if (!this.mode.stored && !(await this.setScaleBack())) {
         return;
       }
       this.readingPath.showScale();
       this.attachToTextToSpeechChange();
       this.changeDetectorRef.markForCheck();
     }
-    if (!this.isEdit) {
+    if (!this.mode.stored) {
       this.sensorLinks.open();
     }
     if (somethingDelivers(this.sources())) {
@@ -700,7 +705,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly startTriggers = computed(() =>
     startTriggers({
       machine: this.machineLink.chosen(),
-      barista: this.baristamode,
+      barista: this.recordsSeries(),
       espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
       devices: {
         scale: this.weighedByScale(),
@@ -754,8 +759,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       pressureSensor: this.pressureShown(),
       thermometer: this.temperatureShown(),
       espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
-      barista: this.baristamode,
+      barista: this.recordsSeries(),
     };
+  }
+
+  /** The shots of its machine, one after the other. */
+  private recordsSeries(): boolean {
+    return this.mode.shots === 'series';
   }
 
   private takeStyle(): void {
@@ -806,7 +816,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * kept the stop of its machine, connected now or not, and no scale runs along.
    */
   private get showsStoredRun(): boolean {
-    return this.isEdit && !this.timerTouched;
+    return this.mode.stored && !this.timerTouched;
   }
 
   public shallFlowProfileBeHidden(): boolean {
@@ -1564,11 +1574,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** What the machine asks of the brew, and what becomes of what it reports. */
   private linkMachine(): MachineLink {
+    const mode = () => this.mode;
     return new MachineLink(
       {
+        get mode() {
+          return mode();
+        },
         connection: () => this.machineConnection,
         choice: () => this.chosenAtMachine()?.(),
-        barista: () => this.baristamode,
         awaitsShot: () => this.awaitsShot(),
         records: () => this.recording,
         hasWeighed: () => this.scaleLink.hasWeighed(),
@@ -1614,18 +1627,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** What the weights ask of the brew, and what becomes of a shot that has reached its own. */
   private linkWeightStops(): WeightStops {
+    const mode = () => this.mode;
     return new WeightStops(
       {
+        get mode() {
+          return mode();
+        },
         machine: () => this.machineOfBrew(),
         chosen: () => this.machineLink.chosen(),
         shotIsToCome: () => this.machineLink.shotIsToCome(),
         mayStopAt: (grams) => this.machineLink.mayStopAt(grams),
-        barista: () => this.baristamode,
         runs: () => this.brewRuns(),
         records: () => this.recording,
         webhook: () => this.settings?.brew_by_weight_webhook,
         beverage: () => this.data?.brew_beverage_quantity ?? 0,
-        settled: () => scaleHasSettled(this.baristamode, this.seconds()),
+        seconds: () => this.seconds(),
         ignored: () => this.ignoreScaleWeight,
         hasScale: () => this.scaleLink.inRecording(),
         scaleType: () => this.scaleLink.type(),
@@ -1646,14 +1662,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** What the readings ask of the brew, and what follows from them. */
   private linkReadingPath(): ReadingPath {
+    const mode = () => this.mode;
     return new ReadingPath(
       {
+        get mode() {
+          return mode();
+        },
         seconds: () => this.seconds(),
         runs: () => this.brewRuns(),
         records: () => this.recording,
         awaitsShot: () => this.awaitsShot(),
         shotIsToCome: () => this.machineLink.shotIsToCome(),
-        barista: () => this.baristamode,
         style: () => this.getPreparation().style_type,
         sources: () => this.sources(),
         ignored: () => this.ignoreScaleWeight,
@@ -1730,7 +1749,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!isFirst) {
       return;
     }
-    if (this.baristamode && this.scaleLink.weight() !== 0) {
+    if (this.recordsSeries() && this.scaleLink.weight() !== 0) {
       //Just tare if the scale is not zero yet.
       void this.scaleLink.tare();
     }
@@ -1755,7 +1774,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // The files of the first graphs lack the series.
       bar: this.recorder.flow.pressureFlow?.at(-1)?.actual_pressure ?? 0,
     });
-    if (this.baristamode && this.machineOfBrew()) {
+    if (this.recordsSeries() && this.machineOfBrew()) {
       //Let this timeout stand, we don't want to have an await
       setTimeout(() => {
         this.brewComponent.timer?.reset();
@@ -1774,7 +1793,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.endWait();
     this.brewComponent.countAnew();
     timer?.initTimer(false);
-    if (this.baristamode) {
+    if (this.recordsSeries()) {
       this.timerStarted('machine');
     }
     timer?.startTimer();
@@ -2238,10 +2257,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.uiLog.log(`Stop of the machine at ${weight} g`);
     this.brewEnd.weightReached();
     this.machineLink.stopAt(grams);
-    // Else the last drips are recorded, as always in the barista mode: that looks for
-    // the next shot after this one, and would take the machine that still runs for it.
+    // Else the last drips are recorded, as always in a series: that looks for the next shot
+    // after this one, and would take the machine that still runs for it.
     if (
-      !this.baristamode &&
+      this.mode.lastDrips === 'asSet' &&
       this.settings.bluetooth_scale_espresso_stop_on_no_weight_change === false
     ) {
       this.leaveMachine();

@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { BREW_FORM, type BrewMode } from '../brew-modes';
 import type { BrewReading } from '../brew-session';
 import { ReadingPath } from '../reading-path';
 import { sourcesOf, type ConnectedForBrew } from '../rules/measure-sources';
@@ -32,7 +33,6 @@ export class PathByHand {
   /** What the brew answers. It is recorded, and its field still wants a first drip. */
   public readonly is = {
     awaitsShot: false,
-    barista: false,
     ignored: false,
     machineHasEnded: false,
     records: true,
@@ -41,6 +41,8 @@ export class PathByHand {
     wantsFirstDrip: true,
   };
   public style = PREPARATION_STYLE_TYPE.ESPRESSO;
+  /** That of the form, until a test makes it another one. */
+  public readonly mode: BrewMode = { ...BREW_FORM };
   /** Nothing ends a brew by itself but its machine. */
   public readonly settings = {
     bluetooth_scale_first_drip_threshold: 0.5,
@@ -102,7 +104,7 @@ export class PathByHand {
   }
 
   private openPath(): ReadingPath {
-    const { brew, is, link, settings, stops } = this;
+    const { brew, is, link, mode, settings, stops } = this;
     return new ReadingPath(
       {
         seconds: () => brew.seconds,
@@ -111,7 +113,7 @@ export class PathByHand {
         records: () => is.records,
         awaitsShot: () => is.awaitsShot,
         shotIsToCome: () => is.shotToCome,
-        barista: () => is.barista,
+        mode,
         ignored: () => is.ignored,
         wantsFirstDrip: () => is.wantsFirstDrip,
         style: () => this.style,

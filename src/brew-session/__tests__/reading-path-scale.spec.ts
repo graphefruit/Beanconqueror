@@ -2,6 +2,7 @@ import { ScaleType } from '../../classes/devices/types';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { BARISTA_SERIES, BREW_FORM } from '../brew-modes';
 import type { ReadingPath } from '../reading-path';
 import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
 import { listenersOf, NOBODY, SayingScale } from './linked-scale';
@@ -210,7 +211,7 @@ describe('The scale of a brew', () => {
         .toEqual([...jump]);
 
       brew.recorder.clear();
-      hand.is.barista = true;
+      Object.assign(hand.mode, BARISTA_SERIES);
       hand.weigh(7000, ...jump);
       expect(recorded()).withContext('second 7').toEqual([20, 20, 20]);
 
@@ -339,9 +340,10 @@ describe('The scale of a brew', () => {
     });
 
     it('neither in the barista mode nor where the brew wants none', () => {
-      hand.is.barista = true;
+      Object.assign(hand.mode, BARISTA_SERIES);
       hand.weigh(7000, 3);
-      Object.assign(hand.is, { barista: false, wantsFirstDrip: false });
+      Object.assign(hand.mode, BREW_FORM);
+      hand.is.wantsFirstDrip = false;
       hand.weigh(7100, 3.1);
       expect(drips()).toBe(0);
     });

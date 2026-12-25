@@ -3,6 +3,7 @@ import { computed } from '@angular/core';
 import { Subscription, timer } from 'rxjs';
 
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
+import type { BrewMode } from './brew-modes';
 import type { MachineConnection } from './brew-session';
 import type {
   BrewMachine,
@@ -33,8 +34,7 @@ export interface MachineLinkOptions extends Omit<
 > {
   /** See MachineAtHand. */
   readonly connection: () => MachineConnection | undefined;
-  /** It records one shot after the other, and each of them begins at the machine. */
-  readonly barista: () => boolean;
+  readonly mode: Pick<BrewMode, 'shots' | 'stopWeight'>;
   /** It waits for a shot that somebody starts at the machine; its clock runs already. */
   readonly awaitsShot: () => boolean;
   /** From its start to its stop, also in that wait. */
@@ -133,7 +133,7 @@ export class MachineLink {
    * for one whose shots are only imported.
    */
   public part(): BrewMachine | undefined {
-    const { choice, connection, barista } = this.options;
+    const { choice, connection, mode } = this.options;
     // Another method takes away what is chosen before its machine goes.
     const driver = choice() && connection()?.driver;
     if (!driver) {
@@ -142,7 +142,7 @@ export class MachineLink {
     if (this.used?.driver !== driver) {
       const part = machineFor(connection, {
         ...this.options,
-        barista: barista(),
+        barista: mode.stopWeight === 'ofProgram',
         notice: (key) => this.brew.notice(key, 'toast'),
       });
       this.used = { driver, part };
@@ -162,16 +162,16 @@ export class MachineLink {
     return start;
   }
 
-  /** The brew has begun. In the barista mode it listens already, as the shot has begun it. */
+  /** The brew has begun. One of a series listens already, as the shot has begun it. */
   public begin(): void {
     const machine = this.part();
     if (!machine || this.life.closed) {
       return;
     }
-    const { barista, log } = this.options;
+    const { log } = this.options;
     log(`Brew begun, start sent to its machine: ${this.sendsStart}`);
     // First the listening: YOUmod has to hear before the shot that the app stops it.
-    if (!barista()) {
+    if (!this.isOfSeries()) {
       this.listen();
     }
     if (this.sendsStart) {
@@ -186,14 +186,14 @@ export class MachineLink {
   public resume(): void {
     this.toldBefore ||= this.toldToStop;
     this.toldToStop = false;
-    if (!this.options.barista()) {
+    if (!this.isOfSeries()) {
       this.listen(true);
     }
   }
 
-  /** The barista mode hears its machine between two shots as well, as the next begins there. */
+  /** A series hears its machine between two shots as well, as the next begins there. */
   public listenBetweenShots(): void {
-    if (this.options.barista()) {
+    if (this.isOfSeries()) {
       this.listen();
     }
   }
@@ -302,6 +302,11 @@ export class MachineLink {
     this.leave();
   }
 
+  /** Of the shots of its machine, which the brew records one after the other. */
+  private isOfSeries(): boolean {
+    return this.options.mode.shots === 'series';
+  }
+
   /**
    * Listens until leave(), and only once however often it is called. A brew that is
    * `resumed` reads on: neither the machine nor its times begin anew.
@@ -315,7 +320,7 @@ export class MachineLink {
   /** What the reports of one listening mean for the brew. */
   private hear(machine: BrewMachine, resumed: boolean): MachineListener {
     const { brew, lines } = this;
-    const { barista, awaitsShot } = this.options;
+    const { awaitsShot } = this.options;
     // With a shot, or from the tap on.
     let begun = resumed;
     let isToCome = false;
@@ -324,7 +329,7 @@ export class MachineLink {
     const lost = () => {
       this.goAway();
       begun ||= countsFromTap({
-        barista: barista(),
+        barista: this.isOfSeries(),
         waits: awaitsShot(),
         toCome: isToCome,
       });
@@ -391,8 +396,7 @@ export class MachineLink {
    * timer in the wait or at the scale, or a sensor has.
    */
   private isBegunByHand(): boolean {
-    const { barista, awaitsShot } = this.options;
-    return !barista() && !awaitsShot() && !this.sendsStart;
+    return !this.isOfSeries() && !this.options.awaitsShot() && !this.sendsStart;
   }
 
   /** The shot shows, or nobody waits for it any more. */

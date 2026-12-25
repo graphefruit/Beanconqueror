@@ -1,6 +1,7 @@
 import { ScaleType } from '../../classes/devices/types';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import type { BrewMachine } from '../machines/brew-machine';
 import type { MachineChoice } from '../rules/machine-capabilities';
 import type { WeightStopTarget } from '../rules/weight-stop';
@@ -38,12 +39,12 @@ describe('The weight that ends a shot', () => {
   let beverage: number;
   let runs: boolean;
   let records: boolean;
-  let barista: boolean;
+  /** That of the form, until a test makes it another one. */
+  let mode: BrewMode;
   let mayStop: boolean;
   /** The settings let the brew end with the stop, without its last drips. */
   let endsWithStop: boolean;
   let isToCome: boolean;
-  let settled: boolean;
   let ignored: boolean;
   let hasScale: boolean;
   /** What the brew was told, in turn. */
@@ -57,11 +58,10 @@ describe('The weight that ends a shot', () => {
     beverage = 0;
     runs = true;
     records = true;
-    barista = false;
+    mode = { ...BREW_FORM };
     mayStop = true;
     endsWithStop = false;
     isToCome = false;
-    settled = true;
     ignored = false;
     hasScale = true;
     told = [];
@@ -70,14 +70,14 @@ describe('The weight that ends a shot', () => {
         machine: () => machine && part(),
         chosen: () =>
           machine && { type: machine.type, choice: machine.choice ?? {} },
-        barista: () => barista,
+        mode,
         runs: () => runs,
         records: () => records,
         webhook: () => webhook,
         beverage: () => beverage,
         shotIsToCome: () => isToCome,
         mayStopAt: () => mayStop,
-        settled: () => settled,
+        seconds: () => brew.seconds,
         ignored: () => ignored,
         hasScale: () => hasScale,
         scaleType: () => ScaleType.DECENT,
@@ -182,17 +182,18 @@ describe('The weight that ends a shot', () => {
     });
 
     it('is not worked out while the shot is still to come, nor while the scale shows no coffee yet', () => {
+      // At 40 g the brew is 20 s old.
+      Object.assign(mode, { cup: { ...BREW_FORM.cup, settleSeconds: 20 } });
       machine = stoppedAt(36);
       stops.start();
       isToCome = true;
       pourUpTo(20);
-      [isToCome, settled] = [false, false];
-      pourUpTo(40);
+      isToCome = false;
+      pourUpTo(41);
       expect(worked()).toEqual([]);
 
-      settled = true;
-      pourUpTo(41);
-      expect(told).toEqual([['machine', 36, 40.2]]);
+      pourUpTo(43);
+      expect(told).toEqual([['machine', 36, 42]]);
     });
 
     it('goes by the last weight of the brew while that ignores its scale', () => {
@@ -369,7 +370,7 @@ describe('The weight that ends a shot', () => {
     });
 
     it('is none in the barista mode', () => {
-      barista = true;
+      Object.assign(mode, BARISTA_SERIES);
       stops.start();
       pourUpTo(40);
 
@@ -486,7 +487,7 @@ describe('The weight that ends a shot', () => {
   });
 
   describe('of the barista mode', () => {
-    beforeEach(() => (barista = true));
+    beforeEach(() => Object.assign(mode, BARISTA_SERIES));
 
     it('comes with the program that the machine names, and with its lag', () => {
       machine = stoppedAt(50, SANREMO_YOU);

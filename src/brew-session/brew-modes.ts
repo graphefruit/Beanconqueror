@@ -29,7 +29,12 @@ export interface BrewMode {
    * machines, so only a trial at one can change them.
    */
   readonly cup: {
-    /** Grams between two readings that are taken for coffee. */
+    /**
+     * Grams between two readings that are taken for coffee. A turbo shot gains 7 to 8 g a
+     * second, 2.3 g at once on a scale with three readings a second. For a form it is 10 and
+     * no longer 5, as a shot that went from 0 to 5.5 g was recorded no further. The machine
+     * of a series brews no turbo shots.
+     */
     readonly maxRise: number;
     /**
      * Seconds from the start in which every weight is taken and none stops the shot;
