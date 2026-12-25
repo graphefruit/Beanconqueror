@@ -1,3 +1,4 @@
+<!-- What a change is announced with; its number takes the place of the #. -->
 @let words =
   {
     ofFive: 'A11Y.RANGE_VALUE_OF_MAX' | translate: { value: '#', max: 5 },
@@ -16,7 +17,9 @@
       role="radio"
       [class.on]="star.fill > 0"
       [attr.aria-checked]="star.isChecked"
-      [attr.aria-label]="textOf(star.rating, words)"
+      [attr.aria-label]="
+        'A11Y.RANGE_VALUE_OF_MAX' | translate: { value: star.said, max: 5 }
+      "
       [tabIndex]="star.place === focusable() ? 0 : -1"
       (click)="tap(star, $event, words)"
       (keydown)="move(star, $event, words)"

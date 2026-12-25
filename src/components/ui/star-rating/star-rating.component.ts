@@ -27,15 +27,24 @@ interface Star {
   readonly isChecked: boolean;
   /** What it stands for; the checked one also for a rating between two stars. */
   readonly rating: number;
+  /** That as a screen reader says it, "3.5". */
+  readonly said: string;
   /** How many come in before it; null for one that does not come in. */
   readonly after: number | null;
 }
 
-/** Texts of the template, which alone can translate. */
+/** Texts of the template, which alone can translate, for `announce`. */
 interface Words {
   /** "# of 5". */
   readonly ofFive: string;
   readonly none: string;
+}
+
+/** In the language of the device, which reads it. */
+function saidNumber(rating: number): string {
+  return Number.isInteger(rating)
+    ? String(rating)
+    : spokenValueText(rating, 0.5, '');
 }
 
 let nextId = 0;
@@ -86,11 +95,13 @@ export class StarRatingComponent {
     const first = Math.max(0, Math.ceil(from)) + 1;
     return STARS.map((place) => {
       const isChecked = place === Math.ceil(value);
+      const rating = isChecked ? value : place;
       return {
         place,
         fill: starFill(place, value),
         isChecked,
-        rating: isChecked ? value : place,
+        rating,
+        said: saidNumber(rating),
         after: value === to && place >= first ? place - first : null,
       };
     });
@@ -132,16 +143,11 @@ export class StarRatingComponent {
     this.buttons()[Math.ceil(rating) - 1].nativeElement.focus();
   }
 
-  protected textOf(rating: number, { ofFive, none }: Words): string {
-    const number = Number.isInteger(rating)
-      ? String(rating)
-      : spokenValueText(rating, 0.5, '');
-    return rating > 0 ? ofFive.replace('#', number) : none;
-  }
-
-  private give(rating: number, words: Words): void {
+  private give(rating: number, { ofFive, none }: Words): void {
     this.given.set({ from: this.value(), to: rating });
     this.value.set(rating);
-    this.announce.emit(this.textOf(rating, words));
+    this.announce.emit(
+      rating > 0 ? ofFive.replace('#', saidNumber(rating)) : none,
+    );
   }
 }
