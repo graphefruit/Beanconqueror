@@ -7,6 +7,7 @@ import { BrewEntryEditor } from '../../app/brew/brew-form/brew-entry-editor';
 import { BrewFormSheets } from '../../app/brew/brew-form/brew-form-sheets';
 import { BrewNewPage } from '../../app/brew/brew-form/brew-new.page';
 import { DrawnSheets } from '../../app/brew/sheets/__tests__/drawn-sheets';
+import { Announcer } from '../../services/a11y/announcer.service';
 import {
   advance,
   discardPendingTimers,
@@ -27,6 +28,8 @@ describe('NewBrewFields', () => {
     sheets = new DrawnSheets();
     TestBed.overrideProvider(ModalController, { useValue: sheets });
     form = new OpenedForm(BrewNewPage);
+    // What is said waits for its turn, longer than a case.
+    spyOn(TestBed.inject(Announcer), 'announce');
     await form.filled();
     installFakeClock();
     chosen = [];
