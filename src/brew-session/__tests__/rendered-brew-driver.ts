@@ -312,7 +312,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
-  public async changeMethod(): Promise<void> {
+  public async changeMethod(connectsFor = 1000): Promise<void> {
     const other =
       this.page.data.method_of_preparation === METHOD ? OTHER_METHOD : METHOD;
     // It opens the list of methods instead of the native choice.
@@ -324,7 +324,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       data: { selected_values: [other] },
     });
     // The devices follow a moment later.
-    await this.wait(1000);
+    await this.wait(connectsFor);
   }
 
   public async connectMachineAgain(): Promise<void> {
