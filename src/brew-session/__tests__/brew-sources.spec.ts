@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { BrewSources } from '../brew-sources';
 import type { ConnectedForBrew } from '../rules/measure-sources';
+import { howMachineStands } from './how-machine-stands';
 
 const { METICULOUS, MOVE2, SANREMO_YOU } = PreparationDeviceType;
 
@@ -135,12 +136,7 @@ describe('BrewSources', () => {
   });
 
   describe('of a machine', () => {
-    /** Whether it is away, and whether that is so since before the brew. */
-    const machineIs = () => {
-      const { away, machineMissing } = sources.current();
-      const isAway = away.includes('machine');
-      return isAway ? (machineMissing ? 'missing' : 'gone') : 'there';
-    };
+    const machineIs = () => howMachineStands(sources.current());
 
     beforeEach(() => connect({ machine: MOVE2 }));
 

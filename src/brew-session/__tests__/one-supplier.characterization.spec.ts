@@ -3,6 +3,7 @@ import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BlePressureSensor, BleThermometer } from './ble-sensors';
 import { inNumbers, pressed, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import { howMachineStands } from './how-machine-stands';
 import {
   aMeticulous,
   MachineStub,
@@ -378,11 +379,7 @@ describe('The devices of a brew', () => {
   });
 
   describe('say of their machine', () => {
-    const machineIs = () => {
-      const { away, machineMissing } = driver.sources();
-      const isAway = away.includes('machine');
-      return isAway ? (machineMissing ? 'missing' : 'gone') : 'there';
-    };
+    const machineIs = () => howMachineStands(driver.sources());
 
     it('that it is missing where it has gone before the start, until it is back', async () => {
       const machine = new Move2Stub();
