@@ -140,12 +140,12 @@ export class MeasuredEnd {
   public recordingChanged(): void {
     const { weight, pressureFlow } = this.options.recorder.flow;
     this.course = 'toRise';
-    // The files of the first graphs lack some of the series.
-    for (const { actual_pressure } of pressureFlow ?? []) {
-      this.follow(actual_pressure);
+    // The files of the first graphs lack some of the series, a damaged one some of the samples.
+    for (const sample of pressureFlow ?? []) {
+      this.follow(sample?.actual_pressure);
     }
     this.heaviest = (weight ?? []).reduce(
-      (before, { actual_weight }, i) => heaviestCup(before, actual_weight, i),
+      (before, sample, i) => heaviestCup(before, sample?.actual_weight, i),
       NO_WEIGHT,
     );
   }

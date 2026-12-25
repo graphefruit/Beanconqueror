@@ -56,6 +56,7 @@ export const NO_WEIGHT = Number.NEGATIVE_INFINITY;
  * The same with the next weight of a brew. It is followed with each of them, so that none
  * has to go through all of a long brew again.
  *
+ * @param grams what a damaged file has in place of a number counts for none
  * @param place of the weight among those of the brew, from 0 on
  */
 export function heaviestCup(
@@ -64,7 +65,7 @@ export function heaviestCup(
   place: number,
 ): number {
   // #875: the first 15 readings are skipped, some scales are slow to tare.
-  return place >= 15 ? Math.max(before, grams) : before;
+  return place >= 15 && grams > before ? grams : before;
 }
 
 /** Nothing flows onto the scale with its last weight, and it has had the time to say so. */

@@ -59,6 +59,12 @@ describe('shot end rules', () => {
       expect(heaviest(...repeat(36, 15), ...repeat(0, 35))).toBe(0);
       expect(heaviest(...repeat(0, 15), 36, ...repeat(0, 34))).toBe(36);
     });
+
+    it('passes over what a damaged file has in place of a weight', () => {
+      const damaged = [Number.NaN, undefined, 'none' as unknown as number];
+      expect(heaviest(...repeat(0, 15), 12, ...damaged)).toBe(12);
+      expect(heaviest(...repeat(0, 15), ...damaged, 36)).toBe(36);
+    });
   });
 
   describe('hasShotEndedByWeight', () => {

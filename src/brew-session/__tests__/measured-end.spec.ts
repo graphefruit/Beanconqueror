@@ -169,6 +169,19 @@ describe('The end of a brew by what is measured', () => {
       expect(ends).toEqual([]);
     });
 
+    it('counts the cup of a damaged file as well, without the samples that cannot be read', () => {
+      const stored = new RecorderByHand();
+      stored.weigh(0, repeat(36, 40), ESPRESSO);
+      stored.recorder.pressure({ actual: 9, old: 9 }, false);
+      const { flow } = stored.recorder;
+      flow.weight.push(null, { ...flow.weight[0], actual_weight: undefined });
+      flow.pressureFlow.push(null);
+      brew.recorder.load(flow);
+      end.recordingChanged();
+      weigh(...repeat(0, 62));
+      expect(ends[0]).toBe('flowEnded');
+    });
+
     it('does not come for a brew that is not an espresso', () => {
       connected = { ...connected, espresso: false };
       weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
