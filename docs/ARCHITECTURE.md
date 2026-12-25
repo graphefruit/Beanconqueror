@@ -795,6 +795,30 @@ new code ◀─signal── CollectionStore      entries
   same brew in the form of today and by these rules and compares each field; what
   they differ in on purpose stands at its end
   (`brew-entry-save-as-today.spec.ts`).
+- The form holds its brew in one place that alone writes into it, `BrewEntryState`
+  (`src/app/brew/brew-form/`). Every change is one rule of `brew-entry-held-*.ts`
+  (`src/stores/brews/`): it gets the entry with all that can be taken back and
+  gives the next one, and beside it what has to go into the brew session, where
+  the time and the shot lie. `follow()` takes in what the session tells, and
+  `BrewEntryEditor` has a method for each thing that somebody can do with a brew.
+  As long as one is under way (`isUnderWay()`) the rules take no other bean,
+  method or grinder, and the method says false: a chooser can still be open that
+  was there before the scale has begun the brew.
+  What the machine of the method has told is laid over the entry as that is read,
+  so a profile that is gone is gone in the same turn in which the machine answers.
+  The page of a new brew and that of a stored one provide the same classes
+  (`provideBrewForm`) and differ in one record, `BrewFormMode`.
+- A part of the form gets data and tells what was done with it. `BrewFormView`
+  makes that data by the rule that lies beside the part, all of it in
+  `keptView()`: only what has changed is new, and below the live view nothing is.
+  Nothing changes its place while somebody types in the form (`FormTyping`). An
+  iPhone tells nothing of a field that is moved or taken away with the focus in it,
+  so what is typed there would be gone. A shot that ends by itself meanwhile
+  therefore shows its result once the field is left.
+  What a part tells is one `Told`, and `BrewFormActions` runs it, once it has left
+  a field that is still typed in. A sheet is a file in `src/app/brew/sheets/` that
+  opens it and brings its answer into the brew; `BrewFormSheets` names them all
+  and loads each with its first tap.
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session
@@ -807,6 +831,17 @@ new code ◀─signal── CollectionStore      entries
   as well and show the fields in groups of their own (`brew-detail-rules.ts`).
   The form of today still has a table of its own (`brewFieldLayout.ts`); a spec
   holds that it has the same fields.
+- What becomes of a brew whose form is left without saving it is one rule,
+  `leavingOf()` (`src/stores/brews/brew-leave-rules.ts`). An untouched brew
+  closes at once, one that was begun can wait as the draft for the next "+", and
+  what was recorded or changed is asked for before it is lost. A draft that was
+  taken up and emptied again goes with its form. `DiscardGuard`
+  leads "✕", back and Escape to one place, and `BrewLeaving`
+  (`src/app/brew/brew-form/`) asks there; `leaveFor()` is the same for a page
+  that would open below the form. There is one draft at most, and it lives in
+  memory alone (`KeptDraft`). `BrewDrafts` outlives the form, as the messages do
+  that can take its answer back: the files of the photos are deleted only once
+  nothing can bring their brew back.
 - The page of the fields previews the form that the app has:
   `src/components/parameter/form-preview.ts` names the preview, and the build
   with the new form takes `form-preview.new.ts` in its place. That preview
@@ -828,6 +863,17 @@ new code ◀─signal── CollectionStore      entries
   of the app and also where an older version has stored it in another way. An
   empty field is not a 0: that only stands there where somebody has entered it
   or a device has measured it.
+- A card of the new form draws its fields with `app-brew-field`
+  (`src/app/brew/brew-form/fields/`), which hands each to the part for its kind:
+  a box that is typed in or only read (`app-field-cell`), the same with the keys
+  of a clock (`app-field-clock`) or with a unit and its tools
+  (`app-field-amount`), or one that opens a sheet (`app-field-choice`). None of
+  them changes the brew: they tell what was done, a text only as its field is
+  left. Until then the box keeps what is typed, whatever else changes, and
+  afterwards it shows how the brew writes it. The clocks of the grinder and of
+  the water belong to the brew that the form holds (`form-clocks.ts`) and not to
+  their boxes. While one runs its time is laid over the entry, so it counts at
+  any moment in which the brew is saved, put aside or asked for.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -2090,6 +2136,11 @@ file maps them onto Ionic's variables at the end.
   `src/interfaces/overlay/sheet-host.ts`), such as the bar of a brew that
   runs, leaves that in reach, alone of all that lies behind it: Tab goes on
   from the sheet to the bar and round, and neither dialog calls itself modal.
+  It is the same with a dialog and a message over it whose keys stay in reach
+  (`MessageHost`, `src/interfaces/overlay/message-host.ts`), as "Undo" of what
+  was done in a form; `UIToast` says so of a message shown with `inReach`, and
+  gives the focus back from there. All other messages are out of reach of a
+  dialog, as Ionic throws the focus back into it.
   Covered by `e2e/overlay-stack-a11y.spec.ts`. The same service names the
   dialog of a modal after the `ion-title` in its header.
 - Status messages: toasts and loading messages are spoken through `Announcer`
@@ -2272,6 +2323,16 @@ flowchart LR
   Without this look both draw the same picture, pixel by pixel
   (`live-chart-same-picture.spec.ts`). Whoever fills a `FlowSeriesBuffer` tells it with
   `gap()` that the device of a line is away; the stored graph knows no gaps.
+- The numbers above that chart stand on one plate, `LivePlateComponent`
+  (`src/components/brews/live/live-plate/`), in the live view and in the barista mode.
+  What stands around them comes from a pure function, `plateView()`, and is rendered a few
+  times in a brew. The numbers pass Angular by: `write()` and `writeTime()` keep the newest,
+  and the next frame writes each number that is another text now into its place. So neither
+  a reading nor a tick of the clock causes a render pass. No number moves what stands
+  beside it either: each place is as wide from the start as the longest number that comes
+  there in such a brew (`longestText()`), worked out with `figureWidth()` and not measured
+  in the page. The number ends in it at its unit, and one that is longer all the same is
+  drawn smaller. What says that the scale is gone lies over the bar and moves nothing either.
 
 ### Zoneless change detection
 
@@ -2319,7 +2380,7 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                    | none; the app state is read only by `CoffeeBluetoothDevicesService`            |
 | `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                     | none here; device events: see the brew form below                              |
 | `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                      | none; navigates only                                                           |
-| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                           | none; closes the alert only, the form keeps its values                         |
+| `platform.backButton`, priority 101 (`DiscardGuard.askToDiscard`)                             | answers "no" to the open discard question: dismisses the top alert                           | none; closes the alert only, the form keeps its values                         |
 | `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                   | none; released by the popover's own buttons, not when it is destroyed          |
 | `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                               | moved with the brew form                                                       |
 | `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                         | none here; as `resume`                                                         |

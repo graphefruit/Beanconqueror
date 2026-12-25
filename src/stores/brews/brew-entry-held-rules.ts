@@ -1,4 +1,4 @@
-import { omit } from 'lodash';
+import { isEqual, omit } from 'lodash';
 
 import type {
   BrewEvent,
@@ -28,6 +28,7 @@ import {
 import { resumed, started, withoutShot } from './brew-entry-rules';
 import { withoutPrefilled } from './brew-entry-source-rules';
 import { thrownAway, undone } from './brew-entry-undo-rules';
+import { isUnderWay } from './field-use-rules';
 import {
   isChoiceGone,
   machineChoice,
@@ -116,12 +117,22 @@ function heldFrom({
   };
 }
 
-/** A brew that is put aside; of its clock only a time that somebody typed goes along. */
+/**
+ * A brew that is put aside; of its clock only a time that somebody typed goes along. A shot cannot
+ * wait: it goes along as one that was reset, which an undo can have back.
+ */
 export function keptAt(
-  { entry, opened: first, from, fromArchive, undos: { reset } }: HeldEntry,
+  held: HeldEntry,
   at: number,
-  time: ClockTime,
+  { time, shot }: Pick<UndoStep, 'time' | 'shot'>,
 ): KeptEntry {
+  const {
+    entry,
+    opened: first,
+    from,
+    fromArchive,
+    undos: { reset },
+  } = shot ? afterReset(held, shot) : held;
   return {
     entry,
     opened: first,
@@ -166,7 +177,7 @@ export function askedFor(
 export function withAnswer(held: HeldEntry, sources: AskedSources): HeldEntry {
   const { entry, undos } = held;
   const asked = askedFor(held, entry.draft, sources);
-  const { reset, imported, emptied } = undos;
+  const { reset, imported, emptied, anew } = undos;
   return {
     ...held,
     entry: withMachine(entry, asked),
@@ -176,9 +187,25 @@ export function withAnswer(held: HeldEntry, sources: AskedSources): HeldEntry {
       ...(reset && { reset: { ...reset, ...stepWithMachine(reset, asked) } }),
       ...(imported && { imported: stepWithMachine(imported, asked) }),
       ...(emptied && { emptied: stepWithMachine(emptied, asked) }),
+      ...(anew && {
+        anew: {
+          ...anew,
+          ...givenUpWithAnswer(anew.held, sources),
+          after: withMachine(anew.after, asked),
+        },
+      }),
     },
     isChoiceGone: held.isChoiceGone || isChoiceGone(entry, asked),
   };
+}
+
+/** It is asked for itself: it began with a brew of its own, and its shot can be over. */
+function givenUpWithAnswer(
+  givenUp: HeldEntry,
+  sources: AskedSources,
+): Pick<Undos['anew'], 'held' | 'before'> {
+  const held = withAnswer(givenUp, sources);
+  return { held, before: held.entry };
 }
 
 /** What a brew becomes with what its session tells. */
@@ -229,10 +256,13 @@ function afterReset(held: HeldEntry, shot: Shot | undefined): HeldEntry {
   };
 }
 
-/** "Empty": the brew without all that was filled in. */
+/** "Empty": the brew without all that was filled in; a second time there is nothing to empty. */
 export function withEmptied(held: HeldEntry): NextHeld {
   const { entry, undos } = held;
   const after = withoutPrefilled(entry);
+  if (isEqual(after.draft, entry.draft)) {
+    return { held };
+  }
   return {
     held: {
       ...held,
@@ -242,15 +272,27 @@ export function withEmptied(held: HeldEntry): NextHeld {
   };
 }
 
-/** "Start anew": the brew is given up for a new one. */
+/** What lies there now, for an undo: a shot, or only the time that somebody has typed. */
+function inSession({
+  now,
+  shot,
+}: HeldSources): Pick<UndoStep, 'shot' | 'time'> {
+  return shot ? { shot } : { time: now.measured.time };
+}
+
+/** "Start anew": the brew is given up for a new one, with the shot that lies there. */
 export function begunAnew(
   held: HeldEntry,
   uuid: string,
   sources: HeldSources,
 ): NextHeld {
   const { held: next } = opened({ by: 'new' }, uuid, sources);
-  const { time } = sources.now.measured;
-  const anew = { before: held.entry, after: next.entry, time, held };
+  const anew = {
+    before: held.entry,
+    after: next.entry,
+    ...inSession(sources),
+    held,
+  };
   return {
     held: { ...next, undos: { anew } },
     session: { time: NO_TIME },
@@ -265,8 +307,9 @@ export function withShotTaken(
   held: HeldEntry,
   shot: ShotImport,
   bean: string | undefined,
-  { choice, faces, now, shot: before }: HeldSources,
+  sources: HeldSources,
 ): NextHeld {
+  const { choice, faces } = sources;
   const { entry, undos } = held;
   const shown = fieldsWith(entry.draft.values, choice);
   const { step, loaded } = withImport(entry, shot, {
@@ -274,7 +317,7 @@ export function withShotTaken(
     ...(bean && { bean }),
     milliseconds: choice.settings.brew_milliseconds,
     hasFirstDrip: shown.includes('coffee_first_drip_time'),
-    inSession: before ? { shot: before } : { time: now.measured.time },
+    inSession: inSession(sources),
     ...(undos.imported && { earlier: undos.imported }),
   });
   return {
@@ -288,10 +331,11 @@ export function withShotTaken(
   };
 }
 
-/** What "Undo" leaves of a brew; undefined where there is nothing to take back. */
+/** What "Undo" leaves of a brew; undefined where there is nothing to take back, or not now. */
 export function takenBack(
   held: HeldEntry,
   what: keyof Undos,
+  { now }: Pick<HeldSources, 'now'>,
 ): NextHeld | undefined {
   const { reset, imported, emptied, anew } = held.undos;
   switch (what) {
@@ -302,7 +346,8 @@ export function takenBack(
     case 'emptied':
       return emptied && withValuesBack(held, emptied);
     case 'anew':
-      return anew && withBrewBack(held, anew);
+      // It has a bean, a method and a machine of its own.
+      return isUnderWay(now) ? undefined : anew && withBrewBack(held, anew);
   }
 }
 
@@ -346,14 +391,21 @@ function withValuesBack(held: HeldEntry, step: UndoStep): NextHeld {
   };
 }
 
+/** A shot that the new one has taken over since goes first, or it would lie in the other one. */
 function withBrewBack(
-  { entry }: HeldEntry,
-  { held, ...step }: Undos['anew'],
+  held: HeldEntry,
+  { held: givenUp, ...step }: Undos['anew'],
 ): NextHeld {
-  const after = undone(entry, step);
+  const { imported } = held.undos;
+  const { held: now, session } = imported
+    ? withoutShotTaken(held, imported)
+    : { held };
+  const after = undone(now.entry, step);
+  const { shot, time } = step;
   return {
-    held: { ...held, entry: after },
-    ...clockAfter(entry, after, step.time),
+    held: { ...givenUp, entry: after },
+    ...(session && { session }),
+    ...(shot ? { session: { shot } } : clockAfter(now.entry, after, time)),
   };
 }
 

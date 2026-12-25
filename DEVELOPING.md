@@ -82,11 +82,20 @@ helps, all in `src/test-utils`:
 - `runFramesAtOnce()` (`frames-at-once.ts`) in a `beforeEach` runs animation frames without the
   screen, for cases that only wait until Ionic has drawn or an element takes the focus. What a
   `ResizeObserver` or an `IntersectionObserver` tells comes with real frames only.
+- `stepFrames()` (`stepped-frames.ts`) in a `beforeEach` holds the frames back until the case lets one
+  come, for what gathers all that happens between two of them.
 - `drainMicrotasks()` lets promise callbacks run. A chain of `setTimeout(resolve)` does so too, but
   the browser holds each of them back for 4 ms.
 
 What the app loads only when it needs it takes real time all the same: load it before the case
 (`beforeAll`), or wait for what it brings, not for a number of frames.
+
+Karma shows the specs in a window that lies on its side and is lower than most phones. Where a part
+has media queries or sizes in `vw` and `vh`, `useScreen(390, 844)` (`src/test-utils/screen-size.ts`)
+in its describe gives it the screen of a device.
+
+Compare places in a page by their numbers. What `getBoundingClientRect()` gives has no properties of its
+own, so `toEqual()` finds any two of them equal.
 
 A part or a page that shows a running brew is tested on a `StandInSession`
 (`src/test-utils/stand-in-session.ts`), which `provideStandIn()` gives to whoever opens a brew
@@ -94,6 +103,16 @@ session. The case says where the brew stands, what it offers and what is measure
 `start()` and `stop()` do what a session does then, its event included; what the screen has asked for
 is only noted, in `pressed`. `measuredBy()` gives the sources of a brew with some devices, `shotOf()`
 a shot.
+
+A part whose looks follow a rule, such as that nothing is cut with large text, is measured as it is
+drawn. `DrawnPart` (`src/test-utils/drawn-part.ts`) puts it on a page of any width, with the words and
+the fonts of the app, in German or English and in any size of text. The component of the case has
+`drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`.
+
+The specs run in Chromium, which leaves a field before it is moved or taken away, so that what is
+typed there still counts. WebKit does not, and so no iPhone. `useSilentMoves()`
+(`src/test-utils/silent-moves.ts`) makes Chromium as silent, for a case in which something moves while
+somebody types.
 
 Whether a rule walks through a long list once is asked with `countedReads()`
 (`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
@@ -257,14 +276,26 @@ has no switch, and nothing of the swap is left once the form of today goes (R6).
 | put it on a phone or measure it                         | `pnpm run build:new-brew:release`, which writes into `www`, too |
 
 As long as no brew session runs a brew, these builds play a recorded espresso or pour over to their
-screens (`src/test-utils/played-brew/`), so there is something to look at.
+screens (`src/test-utils/played-brew/`), so there is something to look at. The devices that they
+play count as connected.
+
+A new part of the form is a component with data as its inputs and `told` as its output, the rule
+that makes this data in a file beside it, one line in `BrewFormView` and its place in
+`brew-form.component.html`. A new sheet is a name in `BrewSheet`, a file in `src/app/brew/sheets/`
+that exports `open`, and one line in `brew-form-sheets.ts`. A spec has the whole form on a stand-in
+for its session with `OpenedForm`, and its brew alone with `HeldBrew`
+(`src/app/brew/brew-form/__tests__/`).
 
 The unit tests of whole brews and of the form, and the browser tests, hold for both forms.
 `WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
 cannot pass yet; whoever builds what one of them asks for lets it run there as well, so both lists
-only get shorter. A browser test for the new form alone ends in `.new.spec.ts`. The web server of the
-browser tests refuses a build that holds a part of the other form; `PARTS` in the same file names
-them, so a new folder that only one of the two forms uses belongs there.
+only get shorter. A browser test for the new form alone ends in `.new.spec.ts`. The web server of
+the browser tests refuses a build that holds a part of the other form; `PARTS` in the same file
+names them, so a new folder that only one of the two forms uses belongs there.
+
+The unit tests reach a field by the name that it has in the form of today; `NewBrewFields`
+(`src/test-utils/new-brew-fields.ts`) knows how the new form names it and how it is worked there,
+and fails with a word for what is still to be built.
 
 #### Accessibility baseline
 
@@ -1280,12 +1311,20 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
 | The heading of a card of the brew form: its text and its sign           | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
+| A field of a brew in the form, by its kind; a card of such fields       | `app-brew-field`, `app-fields-card` with a `FieldView`                 | `src/app/brew/brew-form/fields/`, `cards/`                    |
+| The box of such a field, typed or only read, with keys at its end       | `app-field-cell` with `<button bqEnd>`                                 | `src/app/brew/brew-form/fields/`                              |
+| The room around the boxes of a card, in the form and in its preview     | mixin `boxes`                                                          | `src/theme/_paper-card.scss`                                  |
 | A value that is worked out of a brew, as its form writes it             | `computedText()`                                                       | `src/stores/brews/field-view-rules.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text  | `readField()`, `fieldText()`, `typedTime()`                            | `src/stores/brews/field-text-rules.ts`                        |
 | Equipment list page (grinders, water, vessels)                          | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                     | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
 | Shared actions of an equipment menu; can it merge                       | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |
 | Ask before discarding unsaved input                                     | `DiscardGuard`                                                         | `src/services/discardGuard/discard-guard.ts`                  |
+| The same with a question of the form itself, which can keep the input   | `DiscardGuard` with a function as `question`, and `kept`               | `src/services/discardGuard/discard-guard.ts`                  |
+| Lead from the form of a brew to a page, which would open below it       | `BrewDuties.leaveFor()`                                                | `src/app/brew/brew-form/brew-duties.ts`                       |
+| Put a brew that is left aside as the draft, or give it up               | `BrewDrafts`                                                           | `src/app/brew/brew-form/brew-drafts.ts`                       |
+| A message with a key of its own; one in the place of the one before     | `UIToast.showActionToast()`, `showUndoToast()`, both with `key`        | `src/services/uiToast.ts`                                     |
+| Such a message whose key shows as one and is in reach of a dialog       | the same with `inReach`; the answer to it: `showInfoToastBottom()`     | `src/services/uiToast.ts`                                     |
 | Close a full-screen view with Android back                              | `dismissOnHardwareBack()`                                              | `src/services/discardGuard/`                                  |
 | Equipment form in a modal or beside the list                            | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | Sheet title and hiding the drag handle from screen readers              | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
@@ -1302,11 +1341,13 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A number, a strong name or dots in a sentence, in every language        | `app-sentence` with a `Sentence`, made by `sentenceOf()`               | `src/components/ui/sentence/`, `src/interfaces/i18n/`         |
 | What lies on the dark head of a screen, in both modes                   | `.bq-on-head`                                                          | `src/theme/bq-tokens.scss`                                    |
 | The bar at the top of a dark head: title, a line below it that leads on | `app-header` with `dark`, `start`, `rolled`; `app-head-line`           | `src/components/header/`                                      |
+| The screen stays on as long as a page is open and wants it              | `injectScreenOn()`                                                     | `src/app/brew/screen-on.ts`                                   |
 | The status bar in the colour of a dark head while its screen is open    | `ThemeService.darkenStatusBar()`                                       | `src/services/theme/theme.service.ts`                         |
 | The bar at the foot of the new brew form and its live view              | `barOf()`, `sessionActionOf()`; `app-brew-bar` with `round`            | `src/stores/brews/brew-bar-rules.ts`                          |
 | The column of a brew on a wide screen; the whole width instead of it    | `--bq-brew-column`; set to `100%` by the page                          | `src/theme/bq-tokens.scss`                                    |
 | An outline for a scale, tare, grinder, stopwatch, pressure, vessel …    | `ion-icon name="beanconqueror-nodo-…"`                                 | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet below each other, Cancel in ink below the main   | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
+| A question in the form of a brew: a sentence, its answers side by side  | `QuestionSheetComponent.ask()`                                         | `src/components/ui/question-sheet/`                           |
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                 | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")      | `app-choice-row` (`action`, `actionName`, `act`)                       | `src/components/ui/choice-row/`                               |
@@ -1325,6 +1366,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The digits a step has changed roll to their place                       | `app-digit-roll`: `step` with `from`, `to`, `by`                       | `src/components/ui/digit-roll/`                               |
 | A field as wide as the number typed in it, in every web view            | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)        | `src/theme/_field-box.scss`                                   |
 | A card of the redesigned brew: what it lies on, and its heading         | mixins `surface`, `heading`                                            | `src/theme/_paper-card.scss`                                  |
+| An arrow behind a text that leads on, always beside its last word       | mixins `text`, `arrow`                                                 | `src/theme/_leads-on.scss`                                    |
 | A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
@@ -1336,16 +1378,23 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Focus an element Ionic has not rendered or shown yet                    | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                         | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
 | Whether the page around a component can be seen by the user             | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
+| Take what is still typed in a field before a key does something         | `leaveField()`                                                         | `src/services/a11y/leave-field.ts`                            |
+| Whether somebody types in the form of a brew, for what would move there | `FormTyping.isTyping()`                                                | `src/app/brew/brew-form/form-typing.ts`                       |
 | The name of a Bluetooth device that has connected, not its address      | `connectedTitle()`, `scaleTitle()`                                     | `known-device-rules.ts`, `scale-role-rules.ts`                |
 | A sentence under or above a button, said with the button                | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 | A fixed foot that ends the content at large text or when it is too tall | `footFlowsOf()`, `footFlows()`, `.foot.flow` (`_start-page.scss`)      | `src/components/ui/page-foot/`                                |
+| A line that does with fewer words before it wraps, by what fits into it | `fitLine()`, again with `refitOnResize()`                              | `src/components/ui/brew-bar/`, `src/classes/angular/`         |
 | Suggestions while typing in a field, or with its focus (combobox)       | `app-typeahead` (`onFocus`), `combobox.ts`; in a cell `suggestOnFocus` | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                  | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
 | Count values across entries, without blanks                             | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
+| Data for the parts of a screen of which only what has changed is new    | `keptView()`, `keptParts()`                                            | `src/classes/angular/kept-view.ts`                            |
 | Whether a brew is recorded right now, in whichever form                 | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
 | The graph of a brew from before its start until after its end           | `app-live-chart` with `liveMarks()`, `liveViewport()`                  | `src/components/brews/live/live-chart/`                       |
+| The numbers of a brew before, in and after the shot, none rendered anew | `app-live-plate`, `app-readings`: `write()`, `writeTime()`             | `src/components/brews/live/`                                  |
+| A text that can change with every frame, past every signal              | `oncePerFrame()`, `writeText()`                                        | `src/components/brews/live/readings/frame-writer.ts`          |
+| A line that does without one thing after the other as long as it is cut | `fitLine()`                                                            | `src/components/ui/brew-bar/fit-line.ts`                      |
 | A graph with its labels around it or lines open where a device was away | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                       | `src/components/brews/graph/`                                 |
 | A reference curve in the colours of the lines that it belongs to        | `matchedToLines()`                                                     | `src/components/brews/graph/reference-look.ts`                |
 

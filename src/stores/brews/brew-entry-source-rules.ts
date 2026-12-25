@@ -94,13 +94,16 @@ function filledText(
   };
 }
 
-/** Nearly always one of today, whose time is enough. */
 function draftText(at: number, words: SourceWords): SourceLine {
-  const { t, language, now } = words;
-  const isOfToday = at >= now.clone().startOf('day').unix();
-  const when = isOfToday ? timeText(at, language) : whenText(at, words);
-  const text = t('BREW_SOURCE.DRAFT', { when });
+  const text = words.t('BREW_SOURCE.DRAFT', { when: keptWhen(at, words) });
   return { text, short: text };
+}
+
+/** When a brew was put aside, in unix seconds: nearly always today, where the time is enough. */
+export function keptWhen(at: number, words: SourceWords): string {
+  const { language, now } = words;
+  const isOfToday = at >= now.clone().startOf('day').unix();
+  return isOfToday ? timeText(at, language) : whenText(at, words);
 }
 
 /** "today, 07:42", "yesterday, 15:20", and before that the day alone. */

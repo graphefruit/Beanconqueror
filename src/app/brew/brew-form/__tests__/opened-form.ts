@@ -1,7 +1,11 @@
 import type { Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
-import { IonModalToken } from '@ionic/angular';
+import {
+  AlertController,
+  IonModalToken,
+  ModalController,
+} from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -10,15 +14,21 @@ import type { Measured } from '../../../../brew-session/brew-session';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { UIToast } from '../../../../services/uiToast';
 import {
   kitchen,
   type Kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { provideStandIn } from '../../../../test-utils/provide-stand-in';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
 import { BrewEntryState } from '../brew-entry-state';
 import { BrewFormSources } from '../brew-form-sources';
+import { AskedQuestions } from './asked-questions';
+import { FormModal } from './form-modal';
 import { formSources } from './held-brew';
+import { PhotoFiles } from './photo-files';
+import { ShownMessages } from './shown-messages';
 
 /**
  * A page with the form of a brew on a stand-in for its session, as it is rendered. It comes in
@@ -27,8 +37,12 @@ import { formSources } from './held-brew';
 export class OpenedForm<P> {
   public readonly session = new StandInSession();
   public readonly tracked: string[] = [];
-  /** How often the page has closed its modal. */
-  public closed = 0;
+  /** What it has changed in the settings. */
+  public readonly changes: object[] = [];
+  public readonly modal = new FormModal();
+  public readonly questions = new AskedQuestions();
+  public readonly messages = new ShownMessages();
+  public readonly files = new PhotoFiles();
   public readonly brew: BrewEntryState;
   private readonly page: ComponentFixture<P>;
 
@@ -52,6 +66,10 @@ export class OpenedForm<P> {
           useValue: { getSettings: () => settings },
         },
         {
+          provide: SettingsCommands,
+          useValue: { change: (change: object) => this.changes.push(change) },
+        },
+        {
           provide: UIAnalytics,
           useValue: {
             trackEvent: (_title: string, action: string) =>
@@ -64,13 +82,12 @@ export class OpenedForm<P> {
         },
         {
           provide: IonModalToken,
-          useValue: {
-            dismiss: () => {
-              this.closed++;
-              return Promise.resolve(true);
-            },
-          },
+          useValue: this.modal.element,
         },
+        { provide: AlertController, useValue: {} },
+        { provide: ModalController, useValue: this.questions },
+        { provide: UIToast, useValue: this.messages },
+        ...this.files.providers(),
       ],
     });
     TestBed.overrideProvider(BrewFormSources, {
@@ -91,9 +108,20 @@ export class OpenedForm<P> {
     return this.page.nativeElement as HTMLElement;
   }
 
+  /** Gives the page the window of a phone, where a case measures. */
+  public resize(width: number, height: number): void {
+    Object.assign(this.element.style, {
+      position: 'fixed',
+      inset: '0 auto auto 0',
+      width: `${width}px`,
+      height: `${height}px`,
+    });
+  }
+
   /** Waits until the form is there with all its cards. */
   public async filled(): Promise<void> {
     await this.drawn();
+    this.modal.present();
     for (let i = 0; i < 40 && this.isBusy(); i++) {
       await new Promise((resolve) => setTimeout(resolve));
       await this.drawn();
@@ -116,8 +144,21 @@ export class OpenedForm<P> {
     return found;
   }
 
-  public all(selector: string): HTMLElement[] {
-    return [...this.element.querySelectorAll<HTMLElement>(selector)];
+  public all<E extends HTMLElement = HTMLElement>(selector: string): E[] {
+    return [...this.element.querySelectorAll<E>(selector)];
+  }
+
+  /** The number that is typed under this name, whatever its unit is. */
+  public number(name: string): HTMLInputElement {
+    const fields = [...this.element.querySelectorAll('input')];
+    const found = fields.find(({ ariaLabel }) =>
+      ariaLabel?.startsWith(`${name},`),
+    );
+    if (!found) {
+      const names = fields.map(({ ariaLabel }) => ariaLabel).join('; ');
+      throw new Error(`There is no number "${name}", only ${names}`);
+    }
+    return found;
   }
 
   /** Runs something of the page's own, such as a class that only it provides. */
@@ -133,7 +174,13 @@ export class OpenedForm<P> {
     await this.drawn();
   }
 
+  /** How often the page has closed its modal. */
+  public get closed(): number {
+    return this.modal.closed;
+  }
+
   public close(): void {
+    this.page.destroy();
     this.session.dispose();
     this.element.remove();
   }

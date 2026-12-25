@@ -39,6 +39,7 @@ import {
   withTarget,
   withWebhookGrams,
 } from '../../../stores/brews/brew-entry-held-value-rules';
+import { withClocks } from '../../../stores/brews/brew-entry-save-rules';
 import {
   timeIn,
   type TypedField,
@@ -51,7 +52,8 @@ import type { ClockField, ClockPress } from './told';
 
 /**
  * All that somebody can do with the brew of a form, each by one rule. What opens a chooser or a
- * sheet brings its answer here; it opens nothing and tells nobody.
+ * sheet brings its answer here; it opens nothing and tells nobody. What cannot be done while a
+ * brew is under way says false then, and the brew stays as it is.
  */
 @Injectable()
 export class BrewEntryEditor {
@@ -76,40 +78,48 @@ export class BrewEntryEditor {
   }
 
   /** In the place of the first bean, or of another one of several. */
-  public chooseBean(uuid: string, at = 0): void {
-    this.state.change((held, sources) => chosenBean(held, uuid, at, sources));
+  public chooseBean(uuid: string, at = 0): boolean {
+    return this.state.change((held, sources) =>
+      chosenBean(held, uuid, at, sources),
+    );
   }
 
-  public addBean(uuid: string): void {
-    this.state.change((held, sources) => addedBean(held, uuid, sources));
+  public addBean(uuid: string): boolean {
+    return this.state.change((held, sources) => addedBean(held, uuid, sources));
   }
 
-  public removeBean(at: number): void {
-    this.state.change((held, sources) => removedBean(held, at, sources));
+  public removeBean(at: number): boolean {
+    return this.state.change((held, sources) => removedBean(held, at, sources));
   }
 
   public weighBean(at: number, key: BeanPartWeight, grams: number): void {
     this.state.change((held) => weighedBean(held, at, key, grams));
   }
 
-  public chooseMethod(uuid: string): void {
-    this.state.change((held, sources) => chosenMethod(held, uuid, sources));
+  public chooseMethod(uuid: string): boolean {
+    return this.state.change((held, sources) =>
+      chosenMethod(held, uuid, sources),
+    );
   }
 
   /** Without burrs it is ground with those that are in the grinder. */
-  public chooseMill(mill: string, mill_burr?: string): void {
+  public chooseMill(mill: string, mill_burr?: string): boolean {
     const chosen: Pick<DraftValues, 'mill' | 'mill_burr'> = { mill, mill_burr };
-    this.state.change((held, sources) => chosenMill(held, chosen, sources));
+    return this.state.change((held, sources) =>
+      chosenMill(held, chosen, sources),
+    );
   }
 
   /** Another earlier brew that the values come from. */
-  public chooseSource(brew: object): void {
-    this.state.change((held, sources) => chosenSource(held, brew, sources));
+  public chooseSource(brew: object): boolean {
+    return this.state.change((held, sources) =>
+      chosenSource(held, brew, sources),
+    );
   }
 
   /** Takes the last bean, method, grinder or source back. */
-  public undoChoice(): void {
-    this.state.change(withoutChoice);
+  public undoChoice(): boolean {
+    return this.state.change(withoutChoice);
   }
 
   /** What a field could have got with the last choice. */
@@ -174,7 +184,7 @@ export class BrewEntryEditor {
     }
   }
 
-  /** A shot of the machine; `bean` is the one it names. False while a brew is under way. */
+  /** A shot of the machine; `bean` is the one it names. */
   public takeShot(shot: ShotImport, bean?: string): boolean {
     return this.state.change((held, sources) =>
       withShotTaken(held, shot, bean, sources),
@@ -186,16 +196,22 @@ export class BrewEntryEditor {
     this.state.change(withEmptied);
   }
 
-  /** Gives the brew up for a new one. */
-  public beginAnew(): void {
-    this.state.change((held, sources) =>
-      begunAnew(held, crypto.randomUUID(), sources),
-    );
+  /** Gives the brew up for a new one. Its clocks stand then, each at the time that it had. */
+  public beginAnew(): boolean {
+    const { clocks } = this.state;
+    const isGivenUp = this.state.change((held, sources) => {
+      const entry = withClocks(held.entry, clocks.running());
+      return begunAnew({ ...held, entry }, crypto.randomUUID(), sources);
+    });
+    if (isGivenUp) {
+      clocks.reset();
+    }
+    return isGivenUp;
   }
 
-  /** "Undo" of anything but a choice. False where there is nothing, or a brew is under way. */
+  /** "Undo" of anything but a choice. False also where there is nothing to take back. */
   public takeBack(what: keyof Undos): boolean {
-    return this.state.change((held) => takenBack(held, what));
+    return this.state.change((held, sources) => takenBack(held, what, sources));
   }
 
   private edit(change: (entry: BrewEntry) => BrewEntry): void {

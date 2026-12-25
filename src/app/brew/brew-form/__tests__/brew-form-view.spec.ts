@@ -88,6 +88,65 @@ describe('what the parts of the form are given', () => {
     expect(view.isLocked()).toBeTrue();
   });
 
+  it('is no way to the fields of the method while the brew is under way', async () => {
+    const view = await opened('espresso');
+    expect(cards().at(-1)).toBe('adjust');
+
+    for (const state of [
+      { phase: 'starting' },
+      { phase: 'waiting', for: 'scale' },
+    ] as const) {
+      form.session.state.set(state);
+      expect(cards()).not.toContain('adjust');
+    }
+    form.session.start();
+    expect(cards()).not.toContain('adjust');
+
+    form.session.stop();
+    expect(view.isOver()).toBeTrue();
+    expect(cards().at(-1)).toBe('adjust');
+  });
+
+  it('is a box for each result that it had before the brew began, and none more', async () => {
+    const view = await opened('v60');
+    const result = () =>
+      view
+        .cards()
+        .find(({ card }) => card === 'result')
+        .views.map(({ key }) => key);
+    const text = (key: string) =>
+      view
+        .cards()
+        .flatMap(({ views }) => views)
+        .find((field) => field.key === key)?.text;
+    const before = result();
+    expect(before).toContain('grams_per_liter');
+    expect(text('grams_per_liter')).toBe('61,5');
+
+    form.session.start();
+    form.session.clock.set({ seconds: 95, milliseconds: 0 });
+    form.session.measured.set({
+      water: 100,
+      firstDrip: { seconds: 30, milliseconds: 0 },
+    });
+    expect(result()).toEqual(before);
+    // There is no result yet.
+    expect(text('grams_per_liter')).toBe('');
+
+    form.session.stop();
+    expect(view.isOver()).toBeTrue();
+    expect(text('grams_per_liter')).toBe('160');
+    form.session.resume();
+    expect(result()).toEqual(before);
+
+    form.session.reset();
+    form.get(BrewEntryEditor).type('grind_weight', '');
+    expect(result()).not.toContain('grams_per_liter');
+    form.session.start();
+    form.get(BrewEntryEditor).type('grind_weight', '16');
+    expect(result()).not.toContain('grams_per_liter');
+  });
+
   it('is a grind size on the plate, or a card for one in words', async () => {
     const view = await opened('espresso');
     expect(view.grind()?.size.text).toBe('14');
@@ -104,6 +163,36 @@ describe('what the parts of the form are given', () => {
     expect(view.recipe().grind?.text).toBe('');
     expect(view.grind()).toBeUndefined();
     expect(cards()).toContain('recipe');
+  });
+
+  it('is the weight of the webhook as the target of an espresso, as set or for this brew alone', async () => {
+    const view = await opened('espresso', {
+      settings: settings(true, {
+        brew_by_weight_webhook: {
+          active: true,
+          url: 'http://plug.local',
+          defaultTargetWeight: 36,
+        },
+      } as object),
+    });
+    expect(view.recipe().target?.text).toBe('36');
+
+    form.get(BrewEntryEditor).setTarget('40');
+    expect(view.recipe().target?.text).toBe('40');
+  });
+
+  it('is that weight also where an older version has stored it as text', async () => {
+    const view = await opened('espresso', {
+      settings: settings(true, {
+        brew_by_weight_webhook: {
+          active: true,
+          url: 'http://plug.local',
+          defaultTargetWeight: '36,5',
+        },
+      } as object),
+    });
+
+    expect(view.recipe().target?.text).toBe('36,5');
   });
 
   it('is no grinder where the brew has no field for one', async () => {
@@ -163,6 +252,16 @@ describe('what the parts of the form are given', () => {
 
     expect(form.get(BrewFormBar).buttons().times).toEqual({ bloom: '0:35' });
     expect(form.get(BrewFormBar).clock()).toBe('0:35');
+
+    // Put right, it is another one there and in the curve.
+    form.get(BrewEntryEditor).type('coffee_blooming_time', '40');
+    expect(form.get(BrewFormBar).buttons().times).toEqual({ bloom: '0:40' });
+    expect(
+      form
+        .get(BrewFormChart)
+        .marks()
+        .map(({ figure }) => figure),
+    ).toEqual(['0:40']);
   });
 });
 
@@ -172,6 +271,21 @@ describe('the machine of a brew in its form', () => {
   beforeEach(() => runFramesAtOnce());
 
   afterEach(() => form.close());
+
+  it('has a card that says where its curve comes from if it sends none, without any other device, until the clock runs', async () => {
+    const machine = new StandInMachine();
+    machine.answers(PreparationDeviceType.GAGGIMATE);
+    TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
+    form = new OpenedForm(BrewNewPage, {});
+    await form.filled();
+    expect(form.find('app-measuring-card').textContent).toContain(
+      'The curve comes with the import',
+    );
+
+    form.session.start();
+    await form.drawn();
+    expect(form.all('app-measuring-card').length).toBe(0);
+  });
 
   it('has its name in the bar, and one whose shots are imported offers that', async () => {
     const machine = new StandInMachine();

@@ -59,7 +59,7 @@ export const ROUND_MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
   start: {
     icon: 'play-outline',
     word: 'BREW_BAR.START',
-    name: 'A11Y.START_TIMER',
+    name: 'BREW_BAR.START_NAME',
   },
   waitForMachine: {
     icon: 'beanconqueror-nodo-coffee-maker',

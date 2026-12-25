@@ -43,7 +43,7 @@ describe('the page of a stored brew', () => {
     ]);
     expect(form.session.options?.mode.stored).toBeTrue();
     expect(form.session.state().phase).toBe('done');
-    expect(form.find('app-result-plate').textContent).toContain('36,4');
+    expect(form.number('Beverage quantity').value).toBe('36,4');
     expect(form.brew.isBegun()).toBeFalse();
     expect(form.tracked).toEqual(['EDIT']);
   });
@@ -59,7 +59,7 @@ describe('the page of a stored brew', () => {
     await form.drawn();
 
     expect(form.session.pressed).toEqual(['reset']);
-    expect(form.find('app-brew-plate').textContent).toContain('18');
+    expect(form.number('Dose').value).toBe('18');
     expect(form.brew.shown().values.brew_beverage_quantity).toBe(0);
   });
 
@@ -72,6 +72,10 @@ describe('the page of a stored brew', () => {
 
     expect(form.find('app-head-line').textContent?.trim()).not.toBe('');
     expect(opened).toBe(1);
+  });
+
+  it('has the blocks of a redesigned page, as that of a new one', () => {
+    expect(form.element.classList).toContain('bq-page');
   });
 
   it('closes with ✕', async () => {

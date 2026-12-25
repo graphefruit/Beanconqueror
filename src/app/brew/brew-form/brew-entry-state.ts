@@ -30,6 +30,7 @@ import {
 } from '../../../stores/brews/brew-entry-held-rules';
 import {
   stepOf,
+  takenMoments,
   targetOfHeld,
   writingOf,
 } from '../../../stores/brews/brew-entry-held-value-rules';
@@ -50,7 +51,7 @@ import { BrewFormSources } from './brew-form-sources';
 import { FormClocks } from './form-clocks';
 import { toldBy, type MachineOfBrew } from './form-machine';
 
-/** A rule for a brew that is held; undefined where there is nothing to do. */
+/** A rule for a brew that is held; undefined where there is nothing to do, or not now. */
 type Rule = (held: HeldEntry, sources: HeldSources) => NextHeld | undefined;
 
 const NO_SHOT: Measured = { time: { seconds: 0, milliseconds: 0 } };
@@ -120,6 +121,8 @@ export class BrewEntryState {
   public readonly shown = computed(() =>
     shownValues(this.whole(), this.measured()),
   );
+  /** Bloom and first drip as they are marked. */
+  public readonly moments = computed(() => takenMoments(this.shown()));
   /** How what is typed is read, and what is shown is written. */
   public readonly writing = computed(() =>
     writingOf(this.held(), this.asked()),
@@ -145,6 +148,7 @@ export class BrewEntryState {
   }
 
   public open(way: BrewWay): void {
+    this.clocks.reset();
     this.change((_held, sources) => opened(way, crypto.randomUUID(), sources));
   }
 
@@ -178,7 +182,7 @@ export class BrewEntryState {
       : NO_SHOT;
   }
 
-  /** Runs a rule on the brew. False where that leaves it as it is, as the session refuses. */
+  /** Runs a rule on the brew. False where it does not hold now, or the session refuses. */
   public change(rule: Rule): boolean {
     return untracked(() => {
       const next = rule(this.now(), this.sources());
@@ -208,8 +212,9 @@ export class BrewEntryState {
 
   /** For the next "+"; `at` is now, in unix seconds. */
   public kept(at: number): KeptEntry {
-    const { time } = this.measured();
-    return keptAt({ ...this.now(), entry: this.whole() }, at, time);
+    const { now, shot } = this.sources();
+    const held = { ...this.now(), entry: this.whole() };
+    return keptAt(held, at, { time: now.measured.time, shot });
   }
 
   private sources(): HeldSources {

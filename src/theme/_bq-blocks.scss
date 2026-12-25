@@ -1962,3 +1962,57 @@ $bq-page: ':where(.bq-page):is(html *)';
   min-height: 0;
   overflow-y: auto;
 }
+
+// In reach (UIToast): the words stand quietly beside their key, which shows by the line below it
+// that it is one, and each key is as large as any other of the app. Its edge can be told from the
+// dark head of a form as well, which it may lie over with large text; in dark mode it is light.
+:root ion-toast.bq-toast-in-reach {
+  --background: var(--bq-selected-fill);
+  --color: var(--bq-selected-text);
+  --button-color: var(--bq-selected-text);
+  --border-color: var(--bq-head-border);
+  --min-height: 0;
+  --max-width: calc(26.25rem - 2px);
+  --start: var(--bq-gutter);
+  --end: var(--bq-gutter);
+  font-size: var(--bq-type-group);
+  font-weight: 400;
+  letter-spacing: normal;
+
+  &::part(content) {
+    padding-block: calc(var(--bq-space-1) * 2.75);
+  }
+
+  // The key keeps the distance to the words itself.
+  &:not(.bq-toast-stacked)::part(content) {
+    padding-inline-end: 0;
+  }
+
+  &::part(message) {
+    line-height: 1.35;
+  }
+
+  &::part(button) {
+    min-width: var(--bq-touch-target);
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-2);
+    border-radius: var(--bq-radius-tile);
+    font-size: inherit;
+    font-weight: 600;
+    letter-spacing: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.27em;
+  }
+
+  // So its sign stands as far from the edge as the words do.
+  &::part(button cancel) {
+    margin-inline-end: calc(var(--bq-space-2) * -1);
+    color: inherit;
+  }
+
+  &::part(button):focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-selected-text);
+    outline-offset: calc(var(--bq-focus-ring-width) * -1);
+  }
+}

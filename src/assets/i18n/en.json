@@ -56,6 +56,7 @@
         "RESET": "Reset",
         "RESUME": "Resume",
         "START": "Start",
+        "START_NAME": "Start timer",
         "START_NOW": "Start now",
         "WAIT_FOR_MACHINE": "Wait for the machine",
         "WAIT_FOR_MACHINE_SPOKEN": "Wait for the machine, {{machine}}",
@@ -1660,13 +1661,21 @@
         "ALMOST_EMPTY": "almost empty"
     },
     "BREW_PLATE": {
+        "FRESH": "new after the change",
+        "NOTHING_TAKEN": "Scale shows {{reading}}: nothing taken",
+        "NO_WEIGHT": "Scale sends no weight: nothing taken",
         "STOP": "Stop",
         "WATER": "Water",
         "TEMPERATURE": "Temperature"
     },
     "BREW_FORM": {
         "EDIT": "Edit brew",
-        "ADJUST_FIELDS": "Adjust fields"
+        "ADJUST_FIELDS": "Adjust fields",
+        "STARTS": "Starting",
+        "WAITS_FOR_SCALE": "Waiting for the scale",
+        "WAITS_FOR_MACHINE": "Waiting for the machine",
+        "WAITS": "Waiting",
+        "RECORDS": "Recording"
     },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Filled in like {{when}}",
@@ -1681,6 +1690,26 @@
         "DELETED_METHOD": "a deleted preparation",
         "DELETED_GRINDER": "a deleted grinder"
     },
+    "BREW_LEAVE": {
+        "DRAFT_TITLE": "Keep as draft?",
+        "DRAFT_TEXT": "You can continue it with your next new brew. It is lost if you close the app completely.",
+        "DRAFT_REPLACES": "You can continue it with your next new brew. It replaces the draft from {{when}}.",
+        "DRAFT_REPLACES_NAMED": "You can continue it with your next new brew. It replaces the draft from {{when}} ({{beans}}).",
+        "KEEP": "Keep",
+        "DISCARD": "Discard",
+        "BACK": "Back to the brew",
+        "RECORDING_TITLE": "Recording",
+        "RECORDING_TEXT": "The brew is not saved yet.",
+        "RECORDING_ANEW_TEXT": "If you leave now, the new recording is lost. The saved brew stays as it was.",
+        "GO_ON": "Keep recording",
+        "SHOT_TITLE": "Not saved yet",
+        "SHOT_TEXT": "If you leave now, the recorded brew is lost.",
+        "CHANGES_TITLE": "Changes not saved",
+        "CHANGES_TEXT": "If you leave now, your changes to this brew are lost.",
+        "DRAFT_KEPT": "Draft kept",
+        "DRAFT_DISCARDED": "Draft discarded",
+        "DRAFT_BACK": "Draft is back"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",
         "COFFEE_BREW_TIME": "Coffee brew time",
@@ -1694,9 +1723,10 @@
         "OWN_GRIND_FOR": "yours · for {{mill}}",
         "GRIND_FOR_ANOTHER": "for another grinder",
         "OWN_GRIND_FOR_ANOTHER": "yours · for another grinder",
+        "FRESH": "new after the change",
         "VESSEL_TAKEN_OFF": "{{grams}} taken off",
         "LOCKED": "locked during the brew",
-        "NOTHING_TO_CHOOSE": "none added yet"
+        "NOTHING_TO_CHOOSE": "none to choose from"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
@@ -1729,6 +1759,12 @@
         "NO_WEIGHT_NO_STOP": "Without a weight the app does not stop.",
         "NO_WEIGHT_NO_WEBHOOK": "Without a weight the webhook does not fire.",
         "CLOCK_RUNS_ON": "The clock keeps running.",
+        "LACKS": {
+            "START": "No scale, no start",
+            "STOP": "No scale, no stop",
+            "START_BY_WEIGHT": "No weight, no start",
+            "STOP_BY_WEIGHT": "No weight, no stop"
+        },
         "MEASURES": {
             "PRESSURE": "measures pressure",
             "PRESSURE_TEMPERATURE": "measures pressure and temperature",
@@ -4933,6 +4969,8 @@
         "START_PLACE_NAMED_SPOKEN": "Start, place {{place}}, {{name}}"
     },
     "LIVE": {
+        "LIVE_VIEW": "Live view",
+        "CURVE_WITH_IMPORT": "The curve comes with the import",
         "BACK": "Back to the brew",
         "VIEW": "View",
         "CURVES": "Curves",
@@ -4942,6 +4980,17 @@
         "WATER": "Water",
         "COFFEE": "Coffee",
         "COFFEE_FLOW": "Coffee flow",
+        "OF_TARGET": "of {{target}}",
+        "TARGET_SAID": "target {{target}}",
+        "NO_VALUE": "no value",
+        "GRAMS_PER_SECOND": "grams per second",
+        "IGNORE": "ignore",
+        "COUNT_AGAIN": "take again",
+        "COUNT_AGAIN_SAID": "Scale weight: take again",
+        "WAITS_FOR_WEIGHT": "Waiting for {{weight}} g",
+        "WAITS_FOR_WEIGHT_MORE": "The clock starts with the first weight.",
+        "WAITS_FOR_MACHINE": "Waiting for the machine",
+        "WAITS_FOR_MACHINE_MORE": "Start at the machine, the clock runs along.",
         "IGNORED": "ignored",
         "WAITING": "waiting for {{weight}} g",
         "WAITING_MACHINE": "waiting for the machine",

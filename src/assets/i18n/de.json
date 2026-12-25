@@ -56,6 +56,7 @@
         "RESET": "Zurücksetzen",
         "RESUME": "Fortsetzen",
         "START": "Start",
+        "START_NAME": "Start, Timer starten",
         "START_NOW": "Jetzt starten",
         "WAIT_FOR_MACHINE": "Auf die Maschine warten",
         "WAIT_FOR_MACHINE_SPOKEN": "Auf die Maschine warten, {{machine}}",
@@ -1660,13 +1661,21 @@
         "ALMOST_EMPTY": "fast leer"
     },
     "BREW_PLATE": {
+        "FRESH": "neu nach dem Wechsel",
+        "NOTHING_TAKEN": "Waage zeigt {{reading}}: nichts übernommen",
+        "NO_WEIGHT": "Waage sendet kein Gewicht: nichts übernommen",
         "STOP": "Stopp",
         "WATER": "Wasser",
         "TEMPERATURE": "Temperatur"
     },
     "BREW_FORM": {
         "EDIT": "Brühung bearbeiten",
-        "ADJUST_FIELDS": "Felder anpassen"
+        "ADJUST_FIELDS": "Felder anpassen",
+        "STARTS": "Startet",
+        "WAITS_FOR_SCALE": "Wartet auf die Waage",
+        "WAITS_FOR_MACHINE": "Wartet auf die Maschine",
+        "WAITS": "Wartet",
+        "RECORDS": "Läuft"
     },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Ausgefüllt wie {{when}}",
@@ -1681,6 +1690,26 @@
         "DELETED_METHOD": "eine gelöschte Zubereitung",
         "DELETED_GRINDER": "eine gelöschte Mühle"
     },
+    "BREW_LEAVE": {
+        "DRAFT_TITLE": "Als Entwurf behalten?",
+        "DRAFT_TEXT": "Deine nächste neue Brühung beginnt damit. Beendest du die App, geht er verloren.",
+        "DRAFT_REPLACES": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}}.",
+        "DRAFT_REPLACES_NAMED": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}} ({{beans}}).",
+        "KEEP": "Behalten",
+        "DISCARD": "Verwerfen",
+        "BACK": "Zurück zur Brühung",
+        "RECORDING_TITLE": "Aufnahme läuft",
+        "RECORDING_TEXT": "Die Brühung ist noch nicht gespeichert.",
+        "RECORDING_ANEW_TEXT": "Die neue Aufnahme geht sonst verloren. Die gespeicherte Brühung bleibt, wie sie war.",
+        "GO_ON": "Weiter aufnehmen",
+        "SHOT_TITLE": "Noch nicht gespeichert",
+        "SHOT_TEXT": "Die aufgezeichnete Brühung geht sonst verloren.",
+        "CHANGES_TITLE": "Änderungen nicht gespeichert",
+        "CHANGES_TEXT": "Was du an dieser Brühung geändert hast, geht sonst verloren.",
+        "DRAFT_KEPT": "Entwurf behalten",
+        "DRAFT_DISCARDED": "Entwurf verworfen",
+        "DRAFT_BACK": "Entwurf wieder da"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
         "COFFEE_BREW_TIME": "Kaffee\u00adbezugszeit",
@@ -1694,9 +1723,10 @@
         "OWN_GRIND_FOR": "von dir · für {{mill}}",
         "GRIND_FOR_ANOTHER": "für eine andere Mühle",
         "OWN_GRIND_FOR_ANOTHER": "von dir · für eine andere Mühle",
+        "FRESH": "neu nach dem Wechsel",
         "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
         "LOCKED": "während der Brühung gesperrt",
-        "NOTHING_TO_CHOOSE": "noch keins angelegt"
+        "NOTHING_TO_CHOOSE": "keins zur Auswahl"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
@@ -1729,6 +1759,12 @@
         "NO_WEIGHT_NO_STOP": "Ohne Gewicht stoppt die App nicht.",
         "NO_WEIGHT_NO_WEBHOOK": "Ohne Gewicht löst der Webhook nicht aus.",
         "CLOCK_RUNS_ON": "Die Uhr läuft weiter.",
+        "LACKS": {
+            "START": "Ohne Waage kein Start",
+            "STOP": "Ohne Waage kein Stopp",
+            "START_BY_WEIGHT": "Ohne Gewicht kein Start",
+            "STOP_BY_WEIGHT": "Ohne Gewicht kein Stopp"
+        },
         "MEASURES": {
             "PRESSURE": "misst Druck",
             "PRESSURE_TEMPERATURE": "misst Druck und Temperatur",
@@ -4933,6 +4969,8 @@
         "START_PLACE_NAMED_SPOKEN": "Start, Platz {{place}}, {{name}}"
     },
     "LIVE": {
+        "LIVE_VIEW": "Live-Ansicht",
+        "CURVE_WITH_IMPORT": "Die Kurve kommt mit dem Import",
         "BACK": "Zurück zur Brühung",
         "VIEW": "Ansicht",
         "CURVES": "Kurven",
@@ -4942,6 +4980,17 @@
         "WATER": "Wasser",
         "COFFEE": "Kaffee",
         "COFFEE_FLOW": "Kaffeefluss",
+        "OF_TARGET": "von {{target}}",
+        "TARGET_SAID": "Ziel {{target}}",
+        "NO_VALUE": "kein Wert",
+        "GRAMS_PER_SECOND": "Gramm pro Sekunde",
+        "IGNORE": "ignorieren",
+        "COUNT_AGAIN": "wieder übernehmen",
+        "COUNT_AGAIN_SAID": "Gewicht der Waage wieder übernehmen",
+        "WAITS_FOR_WEIGHT": "Wartet auf {{weight}} g",
+        "WAITS_FOR_WEIGHT_MORE": "Mit dem ersten Gewicht startet die Uhr.",
+        "WAITS_FOR_MACHINE": "Wartet auf die Maschine",
+        "WAITS_FOR_MACHINE_MORE": "Starte an der Maschine, die Uhr läuft mit.",
         "IGNORED": "ignoriert",
         "WAITING": "wartet auf {{weight}} g",
         "WAITING_MACHINE": "wartet auf die Maschine",
