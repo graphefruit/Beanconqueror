@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { IonContent, IonHeader } from '@ionic/angular';
 
@@ -21,6 +23,7 @@ import {
 } from '../../../components/brews/note-line/note-line.component';
 import { footFlowsOf } from '../../../components/ui/page-foot/page-foot';
 import { appText } from '../../../services/i18n/app-language';
+import { liveBarShare } from '../../../stores/brews/live-view-rules';
 import { injectFooterShown } from '../brew-footer';
 import { LiveViewComponent } from '../live/live-view.component';
 import { AutomaticSave } from './automatic-save';
@@ -102,6 +105,7 @@ export class BrewFormComponent {
     this.view.cards().slice(0, this.standing()),
   );
 
+  private readonly plate = viewChild(BrewPlateComponent);
   private readonly foot = viewChild(FormFootComponent, { read: ElementRef });
   private readonly isFootHigh = footFlowsOf(
     () => this.foot()?.nativeElement as HTMLElement | undefined,
@@ -125,10 +129,25 @@ export class BrewFormComponent {
 
   public constructor() {
     this.placeNextCard();
+    // By no signal, as each reading would draw the plate anew then.
+    this.session.readings.changes$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.fillPlate());
+    afterRenderEffect(() => this.fillPlate());
   }
 
   protected run(told: Told): void {
     this.actions.run(told);
+  }
+
+  /** The bar on the plate, as long as somebody sees it: the live view has one of its own. */
+  private fillPlate(): void {
+    const plate = this.plate();
+    const target = this.chart.target();
+    if (plate && !this.live.covers()) {
+      const reading = this.session.readings.latest();
+      plate.fill(target ? liveBarShare(target, reading) : 0);
+    }
   }
 
   private placeNextCard(): void {
