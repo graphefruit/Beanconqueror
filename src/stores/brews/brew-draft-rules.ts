@@ -304,17 +304,26 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
 }
 
 /**
- * The preparation of the earlier brew, when it comes along. It is looked at
- * first, because its own list may decide about the other fields; so whether it
- * comes along is up to the settings.
+ * Whether the preparation of the earlier brew comes along, unless it is
+ * archived. It is looked at first, because its own list may decide about the
+ * other fields; so this is up to the settings.
  */
+export function takesPreparation(
+  entry: 'new' | 'repeat',
+  settings: PrefillSwitches,
+): boolean {
+  return (
+    entry === 'repeat' ||
+    settings.default_last_coffee_parameters.method_of_preparation
+  );
+}
+
 function broughtPreparation(
   earlier: DraftValues,
-  start: DraftStart,
+  { entry, settings, openPreparation }: DraftStart,
 ): DraftPreparation | undefined {
-  return start.entry === 'repeat' ||
-    start.settings.default_last_coffee_parameters.method_of_preparation
-    ? start.openPreparation(earlier.method_of_preparation)
+  return takesPreparation(entry, settings)
+    ? openPreparation(earlier.method_of_preparation)
     : undefined;
 }
 
