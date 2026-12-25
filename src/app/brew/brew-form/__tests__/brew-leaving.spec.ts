@@ -279,16 +279,45 @@ describe('leaving the form of a brew', () => {
       expect(form.brew.undos().reset?.shot).toEqual(recorded);
     });
 
-    it('that is made of a wait has nothing of its clock', async () => {
-      await openNew();
-      enter('note', 'for guests');
-      form.session.wait('machine');
-      form.session.clock.set({ seconds: 5, milliseconds: 0 });
-      await leave();
-      await form.questions.answer('Keep');
+    describe('that is made of a wait for the machine', () => {
+      let press: jasmine.Spy;
 
-      expect(form.session.pressed).toEqual(['stopWaiting']);
-      expect(waiting()?.time).toBeUndefined();
+      beforeEach(async () => {
+        await openNew();
+        const { session } = form;
+        // As the session does it.
+        press = spyOn(session, 'press').and.callFake((action) => {
+          if (action === 'stopWaiting') {
+            session.reset();
+          }
+        });
+        enter('note', 'for guests');
+        enter('brew_time', '400');
+        session.wait('machine');
+        session.clock.set({ seconds: 5, milliseconds: 0 });
+        await leave();
+      });
+
+      const expectNoTime = () => {
+        expect(noteOf()).toBe('for guests');
+        expect(waiting()?.time).toBeUndefined();
+        expect(waiting()?.entry.draft.values.brew_time).toBe(0);
+      };
+
+      it('has nothing of its clock', async () => {
+        await form.questions.answer('Keep');
+
+        expect(press).toHaveBeenCalledOnceWith('stopWaiting');
+        expectNoTime();
+      });
+
+      it('has nothing of it either once it was discarded and is back', async () => {
+        await form.questions.answer('Discard');
+        await form.messages.tap(UNDO);
+
+        expect(press).toHaveBeenCalledOnceWith('stopWaiting');
+        expectNoTime();
+      });
     });
 
     it('as it was taken up closes without a question and waits on', async () => {

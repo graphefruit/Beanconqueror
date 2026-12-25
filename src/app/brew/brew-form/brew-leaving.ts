@@ -197,15 +197,13 @@ export class BrewLeaving {
   }
 
   private keep(): void {
-    if (this.session.state().phase !== 'before') {
-      // Or the clock of the wait would count as a time that somebody typed.
-      this.session.press('stopWaiting');
-    }
+    this.endWait();
     this.drafts.keep(this.asKept());
   }
 
   private giveUp(): void {
     const leaving = this.leaving();
+    this.endWait();
     if (leaving === 'closes') {
       return;
     }
@@ -214,6 +212,16 @@ export class BrewLeaving {
       void this.drafts.discard(brew);
     } else {
       this.drafts.giveUp(brew);
+    }
+  }
+
+  /**
+   * Nothing begins any more in a form that is left, and the clock of a wait does not go along as
+   * a time that somebody typed.
+   */
+  private endWait(): void {
+    if (this.session.offers().has('stopWaiting')) {
+      this.session.press('stopWaiting');
     }
   }
 
