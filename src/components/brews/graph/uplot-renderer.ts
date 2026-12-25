@@ -6,7 +6,8 @@
  * its own times. uPlot's mode 2 gives every series its own x: the data are
  * zero-copy Float64Array subarrays of the FlowSeriesBuffer, cut per frame to
  * the visible window by binary search. Appending costs the buffer's O(1);
- * a frame costs the visible samples. A gap (NaN) is bridged, not broken.
+ * a frame costs the visible samples. A gap in the samples is bridged; only with
+ * showsGaps the line is left open where a device was away.
  *
  * Pixel ratio: uPlot reads devicePixelRatio once into a module-level value.
  * loadUplot() caps it at 2 while the module evaluates, which bounds the
@@ -43,6 +44,7 @@ import { markExtent, marksOnAxis } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
+import { inParts } from './line-parts';
 import {
   LIVE_COLOURS,
   liveAxesPlugin,
@@ -77,6 +79,11 @@ export interface UplotRendererOptions {
    * By default every line does, hidden or not.
    */
   growsWithShown?: boolean;
+  /**
+   * Leaves a line open where its device was away, see FlowSeriesBuffer.gap().
+   * By default it goes on across the gap.
+   */
+  showsGaps?: boolean;
 }
 
 export const MAX_PIXEL_RATIO = 2;
@@ -880,7 +887,12 @@ export class UplotRenderer implements BrewChartPort {
         width: (def.kind === 'reference' ? 1.5 : 2) * k,
         dash: def.kind === 'reference' ? [6 * k, 4 * k] : undefined,
         points: { show: false },
-        paths: linear,
+        paths: this.options.showsGaps
+          ? inParts(
+              linear,
+              () => this.bufferOf(def.kind)?.resumedAt(def.id) ?? [],
+            )
+          : linear,
         facets: [
           { scale: 'x', auto: false, sorted: 1 },
           { scale: def.axisId, auto: false },

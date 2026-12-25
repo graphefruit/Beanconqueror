@@ -353,6 +353,88 @@ describe('UplotRenderer', () => {
     });
   });
 
+  describe('a line whose device was away', () => {
+    /** Whether something is painted at half the height of the plot, in its own scale. */
+    const isPaintedAt = (seconds: number): boolean => {
+      const u = plot();
+      const [x, y] = [
+        u.valToPos(seconds, 'x', true),
+        u.valToPos(25, 'weight', true),
+      ].map(Math.round);
+      const { data } = u.ctx.getImageData(x, y - 2, 1, 5);
+      return data.some(Boolean);
+    };
+
+    /** A cup of 25 g, of which the scale tells from 0 to 10 s and from 20 s on. */
+    async function brew(options: UplotRendererOptions = {}): Promise<void> {
+      await mount('live', false, options);
+      renderer.setSeries(defs('live', 'weight'));
+      buffer.append('weight', 0, 25);
+      buffer.append('weight', 10, 25);
+      buffer.gap('weight');
+      await frames.run();
+    }
+
+    it('goes on across the gap', async () => {
+      await brew();
+      buffer.append('weight', 20, 25);
+      buffer.append('weight', 30, 25);
+      await frames.run();
+      expect([5, 15, 25].map(isPaintedAt)).toEqual([true, true, true]);
+    });
+
+    it('is left open there where the chart shows gaps, from the last sample to the next', async () => {
+      await brew({ showsGaps: true });
+      expect([5, 15].map(isPaintedAt)).toEqual([true, false]);
+
+      buffer.append('weight', 20, 25);
+      buffer.append('weight', 30, 25);
+      await frames.run();
+      expect([5, 9, 11, 15, 19, 21, 25].map(isPaintedAt)).toEqual([
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+      ]);
+    });
+
+    it('ends at a gap as every line ends, at right angles to its way', async () => {
+      await mount('live', false, { showsGaps: true });
+      renderer.setSeries(defs('live', 'weight'));
+      renderer.setViewport({ mode: 'grow', startSec: 60 });
+      buffer.append('weight', 0, 0);
+      buffer.append('weight', 10, 40);
+      await frames.run();
+      const u = plot();
+      const [x, y] = [
+        u.valToPos(10, 'x', true),
+        u.valToPos(40, 'weight', true),
+      ].map(Math.round);
+      // So the corner of a line that rises lies a little beyond its last sample.
+      const hasCorner = () => u.ctx.getImageData(x, y, 1, 4).data.some(Boolean);
+      expect(hasCorner()).toBeTrue();
+
+      buffer.gap('weight');
+      buffer.append('weight', 30, 40);
+      buffer.append('weight', 40, 45);
+      await frames.run();
+      expect(hasCorner()).toBeTrue();
+    });
+
+    it('goes on over a pause of the timer, in which its device was there', async () => {
+      await mount('live', false, { showsGaps: true });
+      renderer.setSeries(defs('live', 'weight'));
+      buffer.append('weight', 0, 25);
+      buffer.addPause({ start: 1, duration: 18 });
+      buffer.append('weight', 20, 25);
+      await frames.run();
+      expect(isPaintedAt(10)).toBeTrue();
+    });
+  });
+
   it('draws reference lines dashed and live lines solid', async () => {
     await mount();
     renderer.setSeries([
