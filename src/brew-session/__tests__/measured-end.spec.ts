@@ -158,6 +158,21 @@ describe('The end of a brew by what is measured', () => {
       expect(ends).toEqual(['flowEnded']);
     });
 
+    it('counts the cup of a recording that the brew goes on in, but of none that is thrown away', () => {
+      const stored = new RecorderByHand();
+      stored.weigh(0, repeat(36, 40), ESPRESSO);
+      brew.recorder.load(stored.recorder.flow);
+      end.recordingChanged();
+      weigh(...repeat(0, 62));
+      expect(ends[0]).toBe('flowEnded');
+
+      ends.length = 0;
+      brew.recorder.clear();
+      end.recordingChanged();
+      weigh(...repeat(0, 62));
+      expect(ends).toEqual([]);
+    });
+
     it('does not come for a brew that is not an espresso', () => {
       connected = { ...connected, espresso: false };
       weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
@@ -378,8 +393,9 @@ describe('The end of a brew by what is measured', () => {
       expect(ends).toEqual(['pressureEnded']);
     });
 
-    it('takes the file of a first graph, which has no pressure, for none', () => {
+    it('takes the file of a first graph, which lacks some series, for none', () => {
       delete brew.recorder.flow.pressureFlow;
+      delete brew.recorder.flow.weight;
       expect(() => end.recordingChanged()).not.toThrow();
     });
 

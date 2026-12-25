@@ -3,8 +3,10 @@ import {
   followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
+  heaviestCup,
   isOverWithMachine,
   isPressed,
+  NO_WEIGHT,
   shotEndMinimumWeight,
   type PressureCourse,
 } from '../stores/brews/shot-end-rules';
@@ -66,6 +68,8 @@ export interface MeasuredEndListener {
 export class MeasuredEnd {
   /** So that the fall of the pressure ends the brew, and nothing else does. */
   private course: PressureCourse = 'toRise';
+  /** Of this recording, see heaviestCup(). */
+  private heaviest = NO_WEIGHT;
   /** The listening in which the machine was asked whether it brews on, until it answers. */
   private askedIn: object | undefined;
 
@@ -75,6 +79,12 @@ export class MeasuredEnd {
   ) {}
 
   public weighed(): void {
+    const { weight } = this.options.recorder.flow;
+    this.heaviest = heaviestCup(
+      this.heaviest,
+      weight.at(-1).actual_weight,
+      weight.length - 1,
+    );
     if (this.machineIsDone()) {
       this.withMachine();
     } else if (this.options.sources().endBy.weight && this.hasRunDry()) {
@@ -120,14 +130,18 @@ export class MeasuredEnd {
     this.course = 'toRise';
   }
 
-  /** Another recording begins: a stored one that the brew goes on in counts its pressure as well. */
+  /** Another recording begins. A stored one that the brew goes on in counts as well. */
   public recordingChanged(): void {
+    const { weight, pressureFlow } = this.options.recorder.flow;
     this.course = 'toRise';
-    // The files of the first graphs lack the series.
-    for (const { actual_pressure } of this.options.recorder.flow.pressureFlow ??
-      []) {
+    // The files of the first graphs lack some of the series.
+    for (const { actual_pressure } of pressureFlow ?? []) {
       this.follow(actual_pressure);
     }
+    this.heaviest = (weight ?? []).reduce(
+      (before, { actual_weight }, i) => heaviestCup(before, actual_weight, i),
+      NO_WEIGHT,
+    );
   }
 
   private follow(bar: number): void {
@@ -184,6 +198,7 @@ export class MeasuredEnd {
         settings().bluetooth_scale_espresso_stop_on_no_weight_change,
       minFlow: this.leastFlow(),
       brewTime: seconds(),
+      heaviest: this.heaviest,
       minimumWeight: shotEndMinimumWeight(dose(), barista(), programWeight()),
       // A machine that stopped ends the shot below the minimum weight.
       endsBelowMinimumWeight: () => machine !== undefined,

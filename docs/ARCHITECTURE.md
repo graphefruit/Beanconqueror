@@ -2258,7 +2258,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   reading is recorded. What follows from it is told to whoever runs the brew, in this order:
   the amount, the first drip, and that the brew is over with it (`MeasuredEnd`). A view hears
   of it last, and also of the one that has ended the brew: it shows the weight that the brew
-  is stored with. That the scale sends nothing is noticed here as well (`silenceHint`).
+  is stored with. None of this goes through the whole graph again: what the end has to know
+  of it, the most that the cup has held and how the pressure ran, is followed with each
+  reading. That the scale sends nothing is noticed here as well (`silenceHint`).
 - All that is measured at one moment is one plain object, a `BrewReading`
   (`src/brew-session/brew-session.ts`). `LastReadings` (`last-readings.ts` beside it), which
   the path fills, makes it with each reading of a device, once that is recorded, and with
