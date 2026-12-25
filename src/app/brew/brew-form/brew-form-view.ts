@@ -13,8 +13,8 @@ import {
 } from '../../../stores/brews/field-view-rules';
 import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
 import { machineStop } from '../../../stores/brews/machine-choice-rules';
-import type { MachineFacts } from '../machines/machine-face';
 import { MACHINE_FACES } from '../machines/machine-faces';
+import { brewAtMachine } from './brew-at-machine';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
@@ -41,6 +41,7 @@ export class BrewFormView {
   private readonly devices = inject(BrewFormDevices);
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
+  private readonly atMachine = brewAtMachine();
 
   private readonly values = computed(() => this.brew.entry().draft.values);
   private readonly change = computed(() => this.brew.entry().draft.change);
@@ -144,7 +145,7 @@ export class BrewFormView {
     deviceWarnings(this.devices.facts(), this.devices.words()),
   );
   public readonly machine = this.shown(() =>
-    machineView(this.brew.entry(), this.machineFacts(), this.devices.words()),
+    machineView(this.atMachine(), this.devices.words()),
   );
   public readonly webhook = this.shown(webhookLine);
   public readonly changed = this.shown(() =>
@@ -175,18 +176,6 @@ export class BrewFormView {
       ]),
     });
   });
-
-  private machineFacts(): MachineFacts {
-    const { sources, fields } = this.facts.now();
-    const { stopFrom } = this.brew.entry();
-    return {
-      connected: this.devices.facts().machine?.connected,
-      isGone: this.brew.isChoiceGone(),
-      isWeighed: sources.weight !== null,
-      ...(stopFrom && { stopFrom }),
-      hasFirstDrip: fields.includes('coffee_first_drip_time'),
-    };
-  }
 
   private isGrindInWords(): boolean {
     return isGrindInWords(this.values().grind_size);

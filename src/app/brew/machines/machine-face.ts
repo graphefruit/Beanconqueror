@@ -1,8 +1,10 @@
 import type { InputSignal, OutputEmitterRef, Type } from '@angular/core';
 
+import type { BrewState } from '../../../brew-session/brew-session';
 import type { XeniaChoice } from '../../../brew-session/machines/xenia';
 import type { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { BrewBarLabel } from '../../../interfaces/brew/brew-bar';
+import type { Sentence } from '../../../interfaces/i18n/sentence';
 import type { IGaggimateParams } from '../../../interfaces/preparationDevices/gaggimate/iGaggimateParams';
 import type { IGaggiuinoParams } from '../../../interfaces/preparationDevices/gaggiuino/iGaggiuinoParams';
 import type { IMeticulousParams } from '../../../interfaces/preparationDevices/meticulous/iMeticulousParams';
@@ -41,8 +43,8 @@ export interface MachineTold {
 
 /** The machine and the brew at it, as far as its row and its sheet go by them. */
 export interface MachineFacts extends MachineTold {
-  /** Whether it is switched off, where it tells that. */
-  readonly isOff?: boolean;
+  /** Where the brew stands: once its shot is over, its row says how that was made. */
+  readonly phase: BrewState['phase'];
   /** What the brew before had chosen is not there any more, see isChoiceGone(). */
   readonly isGone: boolean;
   /** Without a scale the app stops nothing at a weight. */
@@ -63,15 +65,21 @@ export interface MachineStop<P> {
   readonly write: (stop: ChosenStop) => P;
 }
 
+/** What is chosen at a machine, and what that does. */
+export interface ChosenLine {
+  /** "Control · P1" */
+  readonly title: Sentence;
+  /** "The app stops at 36 g", or '' where there is nothing to say of it. */
+  readonly below: Sentence;
+}
+
 /** The row of a machine in the card "Brewing". */
-export interface MachineLine {
-  /** What is chosen: "Control · P1". */
-  readonly title: string;
-  /** What that does: "The app stops at 36 g". */
-  readonly below: string;
-  /** How the machine stands: "on", "not reachable". */
+export interface MachineLine extends ChosenLine {
+  /** How the machine stands: "on", "not reachable"; '' while nobody looks for it. */
   readonly state: string;
   readonly warn: boolean;
+  /** All of it as a screen reader says it. */
+  readonly said: string;
 }
 
 /** What a key in the sheet of a machine asks of whoever has opened it. */
@@ -97,13 +105,18 @@ export interface MachineFace<P> {
   readonly first: (taken: P | undefined, told: MachineTold) => P | undefined;
   /** Left out for a machine that ends its shots itself. */
   readonly stop?: (params: P) => MachineStop<P>;
+  /** Of a machine that is there: machineView() has the words for one that is not. */
   readonly line: (
     params: P,
     at: MachineFacts,
     words: DeviceWords,
-  ) => MachineLine;
-  /** Of the live view: "Sanremo YOU · P1". */
-  readonly title: (params: P, at: MachineFacts, words: DeviceWords) => string;
+  ) => ChosenLine;
+  /** What a shot is started with, for the title of the live view: "P1". */
+  readonly program?: (
+    params: P,
+    at: MachineFacts,
+    words: DeviceWords,
+  ) => string | undefined;
   /** What stands on "Start" in place of that: "Start P1", "Start place 12". */
   readonly startWord?: (
     params: P,
