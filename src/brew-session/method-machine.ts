@@ -39,12 +39,30 @@ function hasSameMachine(
 }
 
 /**
+ * The method as it is stored now, but with its machine where that was looked for: a driver asks
+ * there, and a shot has to be stopped where it was started.
+ */
+function atAddressOf(before: StoredMethod, now: StoredMethod): StoredMethod {
+  const { customParams } = now.connectedPreparationDevice;
+  return {
+    ...now,
+    connectedPreparationDevice: {
+      ...before.connectedPreparationDevice,
+      customParams,
+    },
+  };
+}
+
+/**
  * The machine of the method that a screen shows. It is looked for once the method is chosen,
  * without a word to the user, held until another one is or the screen ends, and let go then.
  */
 export class MethodMachine implements MachineOfMethod {
   private readonly held: HeldMachine;
-  /** The method whose machine is looked for or held: for a moment that of before. */
+  /**
+   * The method whose machine is looked for or held, as it was stored when the last search began:
+   * for a moment that of before.
+   */
   private readonly followed = signal<StoredMethod | undefined>(undefined);
   private readonly isFollowed = computed(() =>
     hasSameMachine(this.followed(), this.options.method()),
@@ -90,16 +108,13 @@ export class MethodMachine implements MachineOfMethod {
   public follow(): void {
     const method = this.options.method();
     untracked(() => {
-      const isSame = hasSameMachine(this.followed(), method);
-      if (!isSame) {
+      const before = this.followed();
+      if (!hasSameMachine(before, method)) {
         // Before the next one is named, or `connection` would show it with this driver for a moment.
         this.held.giveBack();
-      }
-      this.followed.set(method);
-      if (!isSame) {
         void this.look(method, 'look');
       } else if (method) {
-        this.held.useMethod(this.options.toLegacy(method));
+        this.held.useMethod(this.options.toLegacy(atAddressOf(before, method)));
       }
     });
   }
@@ -121,6 +136,7 @@ export class MethodMachine implements MachineOfMethod {
     stored: StoredMethod | undefined,
     how: 'look' | 'lookAgain',
   ): Promise<void> {
+    this.followed.set(stored);
     const method = stored && this.options.toLegacy(stored);
     const driver = method && this.options.driverOf(method);
     const search =

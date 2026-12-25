@@ -11,6 +11,7 @@ import Api from '@meticulous-home/espresso-api';
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
+import type { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
 import {
   SanremoYOUDevice,
   SanremoYOUParams,
@@ -23,6 +24,7 @@ import { BARISTA_SERIES } from '../brew-modes';
 import { MachineConnections } from '../machine-connections.service';
 import { MachineLink } from '../machine-link';
 import { METHOD } from './brew-surroundings';
+import { answerAt, jsonResponse } from './fake-network';
 import { DISCONNECTS, MACHINE_KINDS, RUNTIME } from './machine-kinds';
 import {
   aMeticulous,
@@ -36,7 +38,7 @@ import { Move2Stub } from './move2-stub';
 import { ScreenWithMachine } from './screen-with-machine';
 import { importedMachineStub } from './silent-machine-stubs';
 import { asksBrew, notedInto, type ToldOfMachine } from './told-of-machine';
-import { SCRIPTS, XeniaStub } from './xenia-stub';
+import { SCRIPTS, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 import {
   HOLDS_NO_TARGET,
   HOLDS_TARGET,
@@ -503,6 +505,49 @@ describe('The machine of the method of a screen', () => {
     await advance(1000);
     expect(screen.stands()).toBe('SANREMO_YOU there with driver');
   });
+
+  for (const [name, machine, ask, asked] of [
+    [
+      'Xenia',
+      () => new XeniaStub(),
+      (driver: PreparationDevice) => (driver as XeniaDevice).stopScript(),
+      STOP_SCRIPT,
+    ],
+    [
+      'Sanremo YOU',
+      () => new SanremoStub(),
+      (driver: PreparationDevice) => (driver as SanremoYOUDevice).getDoses(),
+      'GET /api/doses',
+    ],
+  ] as const) {
+    it(`is asked where it was found, also once another address is stored, until it is looked for again: ${name}`, async () => {
+      const ELSEWHERE = 'http://elsewhere.test';
+      const askedElsewhere: string[] = [];
+      await screen.open(machine());
+      answerAt(ELSEWHERE, (path) => {
+        askedElsewhere.push(path);
+        return Promise.resolve(
+          jsonResponse({
+            MA_STATUS: 1,
+            index_list: [3],
+            title_list: ['Bloom'],
+          }),
+        );
+      });
+      await advance(1000);
+      screen.sent();
+
+      await screen.store({ url: ELSEWHERE });
+      await ask(screen.machine.connection().driver);
+      expect(screen.sent()).toEqual([asked]);
+      expect(askedElsewhere).toEqual([]);
+
+      screen.machine.connectAgain();
+      await advance(1000);
+      expect(screen.stands()).toContain('there with driver');
+      expect(askedElsewhere).toHaveSize(MACHINE_KINDS[name].finding.length);
+    });
+  }
 
   it('is stopped with the lag that was stored while it was still looked for', async () => {
     await screen.open(Object.assign(new XeniaStub(), { answersAfter: 3000 }));
