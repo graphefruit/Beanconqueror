@@ -624,6 +624,32 @@ describe('MeticulousBrewMachine', () => {
         );
       });
 
+      it('measures nothing for whoever asks after the brew, nor in the next one, until it reports again', async () => {
+        await advance(5000);
+        expect(brew.news().at(-1)).toEqual([14_000, 'lost']);
+        end();
+        expect(machine.isAway())
+          .withContext('its driver does not notice')
+          .toBeFalse();
+        expect(machine.standing()).toBeUndefined();
+
+        listen();
+        await advance(1000);
+        expect(machine.standing()).toBeUndefined();
+
+        stub.connectAgain();
+        await advance(100);
+        expect(machine.standing().pressure).toBe(9);
+      });
+
+      it('measures nothing either where its driver has it again, but no report yet', async () => {
+        const isConnected = spyOn(driver, 'isConnected').and.returnValue(false);
+        await advance(100);
+        end();
+        isConnected.and.returnValue(true);
+        expect(machine.standing()).toBeUndefined();
+      });
+
       it('is told once nothing new has come for four seconds, and again the next time', async () => {
         brew.forget();
         await advance(10_000);

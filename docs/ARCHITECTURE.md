@@ -1496,8 +1496,9 @@ Outside of a shot a machine tells a brew nothing. What it measures then its part
 whoever asks (`standing()`), as the driver holds it and without a word to the machine: that
 of a Meticulous and of a Move 2 as long as they are in reach, and that of a Sanremo YOU once
 its connection is open. The form leaves opening it to the brew, so nothing is known of a
-Sanremo YOU before the first one. A Xenia would have to be asked for each value, and says
-nothing here.
+Sanremo YOU before the first one. Of a Meticulous that was lost in a shot its driver goes on
+to hold the last report of that, so its part knows nothing until there is another one. A Xenia
+would have to be asked for each value, and says nothing here.
 
 The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
 YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
