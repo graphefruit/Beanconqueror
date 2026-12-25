@@ -351,6 +351,7 @@ describe('FieldCellComponent', () => {
         expect(page.find('app-cell').classList)
           .withContext(text)
           .not.toContain('words');
+        expect(field().placeholder).withContext(text).toBe('–');
       }
 
       await show({ ...GRIND, text: 'etwas unter 4', unit: undefined });
