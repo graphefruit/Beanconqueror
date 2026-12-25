@@ -6,7 +6,6 @@ import type {
   ProgramCell,
   ShotRow,
 } from '../../../stores/baristamode/barista-view-rules';
-import { sanremoShotKey } from '../../../stores/brews/sanremo-brew-rules';
 import { clockText } from '../../../stores/core/clock-text';
 import { NO_VALUE, numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
@@ -16,9 +15,9 @@ import {
   timeText,
 } from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
-import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import {
   lagStateText,
+  shotProgramText,
   stopTexts,
 } from '../../preparation/machine/machine-texts';
 
@@ -174,7 +173,7 @@ export function shotTexts(row: ShotRow, words: BaristaWords): ShotTexts {
     duration: clockText(seconds),
     said: spokenName([
       time,
-      t(sanremoShotKey(program as StopProgram)),
+      shotProgramText(program, t),
       grams === undefined
         ? t('BARISTA_LIVE.NO_WEIGHT')
         : gramsSaid(grams, words),

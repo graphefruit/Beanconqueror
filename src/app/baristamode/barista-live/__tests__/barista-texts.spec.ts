@@ -138,7 +138,7 @@ describe('The words of the barista page', () => {
         grams: '36,4',
         miss: '+0,4',
         duration: '0:29',
-        said: '08:12, P1, 36,4 Gramm, 0,4 Gramm über dem Ziel, 29 Sekunden, Graph anzeigen',
+        said: '08:12, Programm 1, 36,4 Gramm, 0,4 Gramm über dem Ziel, 29 Sekunden, Graph anzeigen',
       });
     });
 
@@ -146,13 +146,17 @@ describe('The words of the barista page', () => {
       const row: ShotRow = { ...ROW, grams: undefined, miss: undefined };
       const { grams, miss, said } = shotTexts(row, DE);
       expect([grams, miss]).toEqual([undefined, undefined]);
-      expect(said).toBe('08:12, P1, ohne Gewicht, 29 Sekunden, Graph anzeigen');
+      expect(said).toBe(
+        '08:12, Programm 1, ohne Gewicht, 29 Sekunden, Graph anzeigen',
+      );
     });
 
     it('are its weight alone where its program had no target', () => {
       const { grams, miss, said } = shotTexts({ ...ROW, miss: undefined }, DE);
       expect([grams, miss]).toEqual(['36,4', undefined]);
-      expect(said).toBe('08:12, P1, 36,4 Gramm, 29 Sekunden, Graph anzeigen');
+      expect(said).toBe(
+        '08:12, Programm 1, 36,4 Gramm, 29 Sekunden, Graph anzeigen',
+      );
     });
 
     it('call the program without a number by its name', () => {
@@ -184,9 +188,9 @@ describe('The words of the barista page', () => {
     ]);
     expect(programTexts(P3, true, EN).last?.when).toBe('Dec\u00a012');
     expect(ROWS.map((row) => shotTexts(row, EN).said)).toEqual([
-      '08:12, P1, 36.4 grams, 0.4 grams over the target, 29 seconds, Show graph',
-      '07:58, P1, 35.8 grams, 0.2 grams under the target, 27 seconds, Show graph',
-      '07:41, P2, 40.3 grams, 0.3 grams over the target, 31 seconds, Show graph',
+      '08:12, Program 1, 36.4 grams, 0.4 grams over the target, 29 seconds, Show graph',
+      '07:58, Program 1, 35.8 grams, 0.2 grams under the target, 27 seconds, Show graph',
+      '07:41, Program 2, 40.3 grams, 0.3 grams over the target, 31 seconds, Show graph',
     ]);
   });
 });

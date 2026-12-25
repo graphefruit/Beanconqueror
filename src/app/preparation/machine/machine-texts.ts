@@ -63,6 +63,13 @@ const LABEL_KEYS: Record<StopProgram, string> = {
   single: 'PREPARATION_MACHINE_STOP_WEIGHT',
 };
 
+/** "Program 1", or "Manual"; a shot that a place has started is stored without one. */
+export function shotProgramText(program: string, translate: AppText): string {
+  return translate(
+    LABEL_KEYS[program as StopProgram] ?? 'SANREMO_BREW.PROGRAM_UNKNOWN',
+  );
+}
+
 /**
  * Where a learned lag stands, under its short state: the shots it learned
  * from and, while learning, how the last ones hit the target; or that none

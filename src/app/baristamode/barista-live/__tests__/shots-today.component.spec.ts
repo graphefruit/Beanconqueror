@@ -74,7 +74,7 @@ describe('ShotsTodayComponent', () => {
       ROWS.map(() => 'dialog'),
     );
     expect(keys()[1].getAttribute('aria-label')).toBe(
-      '07:58, P1, 35,8 Gramm, 0,2 Gramm unter dem Ziel, 27 Sekunden, Graph anzeigen',
+      '07:58, Programm 1, 35,8 Gramm, 0,2 Gramm unter dem Ziel, 27 Sekunden, Graph anzeigen',
     );
   });
 
