@@ -109,6 +109,11 @@ drawn. `DrawnPart` (`src/test-utils/drawn-part.ts`) puts it on a page of any wid
 the fonts of the app, in German or English and in any size of text. The component of the case has
 `drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`.
 
+The specs run in Chromium, which leaves a field before it is moved or taken away, so that what is
+typed there still counts. WebKit does not, and so no iPhone. `useSilentMoves()`
+(`src/test-utils/silent-moves.ts`) makes Chromium as silent, for a case in which something moves while
+somebody types.
+
 Whether a rule walks through a long list once is asked with `countedReads()`
 (`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
 way the rule does that.
@@ -284,9 +289,13 @@ for its session with `OpenedForm`, and its brew alone with `HeldBrew`
 The unit tests of whole brews and of the form, and the browser tests, hold for both forms.
 `WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
 cannot pass yet; whoever builds what one of them asks for lets it run there as well, so both lists
-only get shorter. A browser test for the new form alone ends in `.new.spec.ts`. The web server of the
-browser tests refuses a build that holds a part of the other form; `PARTS` in the same file names
-them, so a new folder that only one of the two forms uses belongs there.
+only get shorter. A browser test for the new form alone ends in `.new.spec.ts`. The web server of
+the browser tests refuses a build that holds a part of the other form; `PARTS` in the same file
+names them, so a new folder that only one of the two forms uses belongs there.
+
+The unit tests reach a field by the name that it has in the form of today; `NewBrewFields`
+(`src/test-utils/new-brew-fields.ts`) knows how the new form names it and how it is worked there,
+and fails with a word for what is still to be built.
 
 #### Accessibility baseline
 
@@ -1302,6 +1311,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
 | The heading of a card of the brew form: its text and its sign           | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
+| A field of a brew in the form, by its kind; a card of such fields       | `app-brew-field`, `app-fields-card` with a `FieldView`                 | `src/app/brew/brew-form/fields/`, `cards/`                    |
+| The box of such a field, typed or only read, with keys at its end       | `app-field-cell` with `<button bqEnd>`                                 | `src/app/brew/brew-form/fields/`                              |
+| The room around the boxes of a card, in the form and in its preview     | mixin `boxes`                                                          | `src/theme/_paper-card.scss`                                  |
 | A value that is worked out of a brew, as its form writes it             | `computedText()`                                                       | `src/stores/brews/field-view-rules.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text  | `readField()`, `fieldText()`, `typedTime()`                            | `src/stores/brews/field-text-rules.ts`                        |
 | Equipment list page (grinders, water, vessels)                          | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
@@ -1356,6 +1368,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Focus an element after the render that shows it                         | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
 | Whether the page around a component can be seen by the user             | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
 | Take what is still typed in a field before a key does something         | `leaveField()`                                                         | `src/services/a11y/leave-field.ts`                            |
+| Whether somebody types in the form of a brew, for what would move there | `FormTyping.isTyping()`                                                | `src/app/brew/brew-form/form-typing.ts`                       |
 | The name of a Bluetooth device that has connected, not its address      | `connectedTitle()`, `scaleTitle()`                                     | `known-device-rules.ts`, `scale-role-rules.ts`                |
 | A sentence under or above a button, said with the button                | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 | A fixed foot that ends the content at large text or when it is too tall | `footFlowsOf()`, `footFlows()`, `.foot.flow` (`_start-page.scss`)      | `src/components/ui/page-foot/`                                |

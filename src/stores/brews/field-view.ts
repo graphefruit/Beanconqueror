@@ -6,7 +6,7 @@ import type { BeanLine } from './bean-line-rules';
 import type { BrewEntry } from './brew-entry';
 import type { ShownFrom, ShownValues } from './brew-entry-rules';
 import type { BrewFieldKey, FieldOfKind, FieldTool } from './brew-fields';
-import type { FieldWriting } from './field-text-rules';
+import type { FieldKeyboard, FieldWriting } from './field-text-rules';
 
 /** A field of a brew as its form shows it, and what that follows from, as plain data. */
 
@@ -28,6 +28,8 @@ export interface FieldView {
   readonly hint?: string;
   readonly from: ShownFrom | 'computed';
   readonly state: FieldState;
+  /** The keyboard that it is typed on; left out where nobody types. */
+  readonly keyboard?: FieldKeyboard;
   /** The last choice has changed it, and nobody has typed there since. */
   readonly fresh: boolean;
   /** Those that can be used now. */

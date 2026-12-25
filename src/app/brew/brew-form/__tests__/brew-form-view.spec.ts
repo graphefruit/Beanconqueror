@@ -107,6 +107,46 @@ describe('what the parts of the form are given', () => {
     expect(cards().at(-1)).toBe('adjust');
   });
 
+  it('is a box for each result that it had before the brew began, and none more', async () => {
+    const view = await opened('v60');
+    const result = () =>
+      view
+        .cards()
+        .find(({ card }) => card === 'result')
+        .views.map(({ key }) => key);
+    const text = (key: string) =>
+      view
+        .cards()
+        .flatMap(({ views }) => views)
+        .find((field) => field.key === key)?.text;
+    const before = result();
+    expect(before).toContain('grams_per_liter');
+    expect(text('grams_per_liter')).toBe('61,5');
+
+    form.session.start();
+    form.session.clock.set({ seconds: 95, milliseconds: 0 });
+    form.session.measured.set({
+      water: 100,
+      firstDrip: { seconds: 30, milliseconds: 0 },
+    });
+    expect(result()).toEqual(before);
+    // There is no result yet.
+    expect(text('grams_per_liter')).toBe('');
+
+    form.session.stop();
+    expect(view.isOver()).toBeTrue();
+    expect(text('grams_per_liter')).toBe('160');
+    form.session.resume();
+    expect(result()).toEqual(before);
+
+    form.session.reset();
+    form.get(BrewEntryEditor).type('grind_weight', '');
+    expect(result()).not.toContain('grams_per_liter');
+    form.session.start();
+    form.get(BrewEntryEditor).type('grind_weight', '16');
+    expect(result()).not.toContain('grams_per_liter');
+  });
+
   it('is a grind size on the plate, or a card for one in words', async () => {
     const view = await opened('espresso');
     expect(view.grind()?.size.text).toBe('14');

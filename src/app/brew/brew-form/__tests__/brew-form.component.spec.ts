@@ -245,20 +245,27 @@ describe('the form of a brew', () => {
 
   it('gives a part below the live view nothing new until that closes', async () => {
     await form.filled();
+    /** In its fields as well. */
+    const shown = () => [
+      form.find('ion-content').textContent,
+      ...form
+        .all<HTMLInputElement>('ion-content input')
+        .map(({ value }) => value),
+    ];
     form.session.start();
     form.get(BrewFormActions).run({ do: 'live' });
     await form.drawn();
-    const before = form.find('ion-content').textContent;
+    const before = shown();
 
     form.session.clock.set({ seconds: 12, milliseconds: 0 });
     form.session.measured.set({ beverage: 20 });
     form.session.send({ weight: 20 } satisfies Partial<BrewReading>);
     await form.drawn();
-    expect(form.find('ion-content').textContent).toBe(before);
+    expect(shown()).toEqual(before);
 
     form.session.stop();
     await form.drawn();
-    expect(form.find('ion-content').textContent).toContain('20');
+    expect(shown()).toContain('20,0');
   });
 
   it('fills the bar on the plate with each reading, and at once as the live view closes', async () => {

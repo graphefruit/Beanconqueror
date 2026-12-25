@@ -197,6 +197,28 @@ function notationOf(field: TypedField): Notation {
   return NOTATIONS[BREW_FIELDS[field].kind as TypedKind];
 }
 
+/** What a phone brings up to type into a field. */
+export type FieldKeyboard = 'decimal' | 'numeric' | 'text';
+
+/** The app sets the colons of a time, so only its milliseconds need more than digits. */
+export function fieldKeyboard(
+  field: TypedField,
+  { msDigits, grindAsNumber }: Pick<FieldWriting, 'msDigits' | 'grindAsNumber'>,
+): FieldKeyboard {
+  switch (BREW_FIELDS[field].kind as TypedKind) {
+    case 'time':
+    case 'clock':
+      return msDigits > 0 ? 'decimal' : 'numeric';
+    case 'grind':
+      return grindAsNumber ? 'decimal' : 'text';
+    case 'text':
+    case 'note':
+      return 'text';
+    default:
+      return 'decimal';
+  }
+}
+
 /** What a brew has stored of a field, under each of its keys. */
 function storedIn(
   field: TypedField,

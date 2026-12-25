@@ -291,12 +291,6 @@ const FIELDS = {
     chosenUnder: 'measuring',
     measuredAs: 'bloom',
   },
-  brew_temperature_time: {
-    kind: 'clock',
-    before: 'result',
-    after: 'graph',
-    chosenUnder: 'measuring',
-  },
   tds: {
     kind: 'number',
     unit: '%',
@@ -316,6 +310,13 @@ const FIELDS = {
     tools: ['extractionChart'],
     needs: ({ shows }) =>
       shows('grind_weight') && shows('brew_beverage_quantity') && shows('tds'),
+  },
+  // Its keys give it a row of its own, so it does not stand between two that share one.
+  brew_temperature_time: {
+    kind: 'clock',
+    before: 'result',
+    after: 'graph',
+    chosenUnder: 'measuring',
   },
   rating: {
     kind: 'stars',

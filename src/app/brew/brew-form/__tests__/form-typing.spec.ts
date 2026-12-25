@@ -45,6 +45,37 @@ describe('typing in a form', () => {
     expect(typing.isTyping()).toBeFalse();
   });
 
+  it('ends as the keyboard of the phone goes, which leaves the field its focus on Android', () => {
+    find('dose').focus();
+
+    window.dispatchEvent(new Event('keyboardDidHide'));
+
+    expect(typing.isTyping()).toBeFalse();
+    // So what was typed there counts.
+    expect(document.activeElement).not.toBe(find('dose'));
+
+    outside.focus();
+    window.dispatchEvent(new Event('keyboardDidHide'));
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it('ends with the release of a press that leaves a field, so that clicks where it was', () => {
+    const press = (type: string) => window.dispatchEvent(new Event(type));
+    for (const release of ['pointerup', 'pointercancel']) {
+      find('dose').focus();
+      press('pointerdown');
+      find('dose').blur();
+      expect(typing.isTyping()).toBeTrue();
+
+      press(release);
+      expect(typing.isTyping()).toBeFalse();
+    }
+
+    // To press something is not to type.
+    press('pointerdown');
+    expect(typing.isTyping()).toBeFalse();
+  });
+
   it('does not end on the way from one field to the next', () => {
     const seen: boolean[] = [];
     find('dose').focus();
