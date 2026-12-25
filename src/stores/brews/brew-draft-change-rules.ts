@@ -3,6 +3,7 @@ import { difference, intersection, isEqual, omit, pick } from 'lodash';
 import type { BeanPartWeight } from './brew-bean-form-rules';
 import {
   BrewDraft,
+  BrewSource,
   DRAFT_FIELDS,
   DRAFT_KEYS,
   DraftChange,
@@ -41,7 +42,7 @@ import {
   valuesOfBrew,
 } from './brew-draft-rules';
 import { beanAsGroup, GrindField } from './brew-prefill-index';
-import { newestWith } from './prefill-rules';
+import { FoundBrew, newestWith } from './prefill-rules';
 
 /**
  * What follows when bean, preparation or grinder of a brew change, or the
@@ -155,10 +156,12 @@ export function changePreparation(
       draft,
     );
   }
+  const newest =
+    draft.entry === 'new' ? newestOf(draft, uuid, sources) : undefined;
   const recipe =
-    draft.entry === 'new' ? recipeOffers(draft, uuid, sources) : [];
+    draft.entry === 'new' ? recipeOffers(draft, newest, sources) : [];
   const mill = recipe.find(({ field }) => field === 'mill')?.found?.values;
-  return changed(
+  const next = changed(
     draft,
     'method_of_preparation',
     chosen,
@@ -175,6 +178,23 @@ export function changePreparation(
     ],
     hidden(draft, sources.shows),
   );
+  return newest && recipe.length > 0
+    ? lookedUpIn(next, sourceOf(newest.brew, newest.rule))
+    : next;
+}
+
+/** The brew that a new one takes its recipe from with another preparation. */
+function newestOf(
+  { values }: BrewDraft,
+  preparation: string,
+  { index }: MillSources,
+): FoundBrew | undefined {
+  const group = beanAsGroup({ bean: values.bean });
+  return newestWith(index(), { group, preparation });
+}
+
+function lookedUpIn(draft: BrewDraft, from: BrewSource): BrewDraft {
+  return { ...draft, change: { ...draft.change, from } };
 }
 
 /** Fields that follow another earlier brew in a way of their own, or never. */
@@ -218,7 +238,7 @@ export function changeSource(
     const found = takenValue(field, from, taking, values);
     return isEmpty(field, found.values) ? { field } : { field, found };
   });
-  return mill
+  const next = mill
     ? changed(
         draft,
         'source',
@@ -227,6 +247,7 @@ export function changeSource(
         hiddenOfGrinder(draft, sources.shows),
       )
     : changed(draft, 'source', {}, others);
+  return lookedUpIn(next, from.source);
 }
 
 /** The grinder of the earlier brew, when it is another one or has other burrs. */
@@ -322,14 +343,10 @@ function grindOffers(
 
 function recipeOffers(
   draft: BrewDraft,
-  uuid: string,
+  newest: FoundBrew | undefined,
   sources: PreparationSources,
 ): Offer[] {
-  const { index, fills, milliseconds } = sources;
-  const newest = newestWith(index(), {
-    group: beanAsGroup({ bean: draft.values.bean }),
-    preparation: uuid,
-  });
+  const { fills, milliseconds } = sources;
   const earlier = valuesOfBrew(newest?.brew ?? {});
   const offer = (field: DraftField, values: Partial<DraftValues>): Offer => ({
     field,

@@ -172,6 +172,11 @@ export interface DraftChange {
    * earlier brew that the values are taken from.
    */
   readonly of: 'bean_type' | 'method_of_preparation' | 'mill' | 'source';
+  /**
+   * The earlier brew that the recipe was looked up in: what is empty there was emptied. Left out
+   * where there is none, or nothing is filled in.
+   */
+  readonly from?: BrewSource;
   /** Empty when nothing followed the choice. */
   readonly fields: readonly FieldChange[];
   /** What was entered since then. */
