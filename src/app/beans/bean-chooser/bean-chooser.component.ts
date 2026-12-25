@@ -27,6 +27,7 @@ import { ActiveChipsComponent } from '../../../components/ui/active-chips/active
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
 import { FoldSectionComponent } from '../../../components/ui/fold-section/fold-section.component';
 import { revealCard } from '../../../components/ui/list-row/reveal-card';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
   SheetKey,
@@ -66,6 +67,7 @@ const twoFramesOn = (then: () => void) =>
     IonIcon,
     IonSearchbar,
     SearchbarNameDirective,
+    SheetEdgeComponent,
     SheetHeadComponent,
     SheetKeysComponent,
     TranslatePipe,

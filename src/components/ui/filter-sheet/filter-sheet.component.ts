@@ -49,6 +49,7 @@ import {
   MultiChoiceResult,
 } from '../choice-multi-sheet/choice-multi-sheet.component';
 import { openChosen } from '../choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 
 /** A value of a section; `label` is shown as given, `count` after it. */
@@ -233,6 +234,7 @@ export function facetOptions(
     PlainListDirective,
     RangeNameDirective,
     SearchbarNameDirective,
+    SheetEdgeComponent,
     SheetHeadComponent,
   ],
   styleUrl: './filter-sheet.component.scss',

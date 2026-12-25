@@ -38,6 +38,9 @@
   }}</ion-button>
 </ng-template>
 <ion-content>
+  @if (flat()) {
+    <app-sheet-edge />
+  }
   @if (facet(); as facet) {
     @if (flat()) {
       <div class="reset-line"><ng-container [ngTemplateOutlet]="clearSelection" /></div>

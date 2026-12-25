@@ -12,6 +12,7 @@ import { IonContent, IonRange, ModalController } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
   SheetKey,
@@ -57,6 +58,7 @@ export async function chooseRoast(
     IonContent,
     IonRange,
     RangeNameDirective,
+    SheetEdgeComponent,
     SheetHeadComponent,
     SheetKeysComponent,
     TranslatePipe,
@@ -69,6 +71,7 @@ export async function chooseRoast(
       (closed)="close()"
     />
     <ion-content>
+      <app-sheet-edge />
       <div class="degree">
         <p aria-hidden="true">
           <span>{{ 'BEAN_DATA_ROAST_NAME' | translate }}</span>
@@ -98,8 +101,9 @@ export async function chooseRoast(
         [format]="format()"
         (valueChange)="change({ to: $event })"
       />
+      <span #end class="end"></span>
     </ion-content>
-    <app-sheet-keys [keys]="keys()" (pressed)="press($event)" />
+    <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="press($event)" />
   `,
 })
 export class RoastFilterSheetComponent {

@@ -1,13 +1,13 @@
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   input,
   output,
-  signal,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
+
+import { isInSight } from '../sheet/in-sight';
 
 /** A key at the foot of a sheet. */
 export interface SheetKey<Press extends string = string> {
@@ -30,7 +30,7 @@ export interface SheetKey<Press extends string = string> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
   styleUrl: './sheet-keys.component.scss',
-  host: { '[class.more]': 'hasMore()' },
+  host: { '[class.more]': '!isAtEnd()' },
   template: `
     @for (key of keys(); track key.press) {
       <button
@@ -53,19 +53,5 @@ export class SheetKeysComponent<Press extends string = string> {
   public readonly below = input<HTMLElement>();
   public readonly pressed = output<Press>();
 
-  protected readonly hasMore = signal(false);
-
-  public constructor() {
-    afterRenderEffect((onCleanup) => {
-      const end = this.below();
-      if (!end) {
-        return;
-      }
-      const watcher = new IntersectionObserver((seen) =>
-        this.hasMore.set(!seen.at(-1).isIntersecting),
-      );
-      watcher.observe(end);
-      onCleanup(() => watcher.disconnect());
-    });
-  }
+  protected readonly isAtEnd = isInSight(this.below);
 }

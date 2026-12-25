@@ -1294,6 +1294,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A sheet in the form of a brew: light, no grip, its rows without a card  | `openSheet()` with `flat`                                              | `src/components/ui/sheet/open-sheet.ts`                       |
 | A part of such a sheet that stays folded until somebody asks for it     | `app-fold-section`: `heading`, `count`, `said`, `expanded`             | `src/components/ui/fold-section/`                             |
 | Keys at the foot of such a sheet, a line above while more lies below    | `app-sheet-keys`: `keys`, `below`, `pressed`                           | `src/components/ui/sheet-keys/`                               |
+| The same line below its head or its search while more lies above        | `app-sheet-edge`, first in its `ion-content`                           | `src/components/ui/sheet-edge/`                               |
 | A number on a sign in a head, such as how many filters are set          | `app-header-button` with `count`, `app-sheet-head` with `actionCount`  | `src/theme/_count-badge.scss`                                 |
 | The symbol of "Share" in a head or a sheet of actions                   | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
