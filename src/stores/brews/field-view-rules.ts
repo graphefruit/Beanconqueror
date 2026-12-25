@@ -217,16 +217,28 @@ const GRIND_UNITS: Readonly<Partial<Record<IGrindScale['kind'], string>>> = {
   micron: 'MILL_SCALE_KIND_MICRON',
 };
 
+/** The unit of an amount as a screen reader says it, "grams" for g. */
+export function saidUnit(unit: string, t: AppText): string {
+  return t(UNITS_SAID[unit]);
+}
+
+/** What a grinder counts in, "clicks"; undefined for a grind size that is no setting of it. */
+export function grindUnitOf(
+  grind: string,
+  { t, grindScale }: Pick<FieldWords, 't' | 'grindScale'>,
+): string | undefined {
+  const unit = GRIND_UNITS[grindScale.kind];
+  const isSetting = grind === '' || parseGrind(grind, grindScale) !== undefined;
+  return unit && isSetting ? t(unit) : undefined;
+}
+
 /** Only a setting of the grinder of the brew is counted in what that counts. */
 function grindUnit(
   { shown: { values }, grindFor }: FieldViewFacts,
-  { t, grindScale }: FieldWords,
+  words: FieldWords,
 ): Unit {
-  const unit = GRIND_UNITS[grindScale.kind];
-  const isSetting =
-    values.grind_size === '' ||
-    parseGrind(values.grind_size, grindScale) !== undefined;
-  return unit && isSetting && !grindFor ? { unit: t(unit) } : {};
+  const unit = grindFor ? undefined : grindUnitOf(values.grind_size, words);
+  return unit ? { unit } : {};
 }
 
 function unitOf(
@@ -246,7 +258,7 @@ function unitOf(
     kind === 'amount'
       ? brewQuantityUnit(values[`${key as FieldOfKind<'amount'>}_type`])
       : unit;
-  return symbol ? { unit: symbol, unitSaid: words.t(UNITS_SAID[symbol]) } : {};
+  return symbol ? { unit: symbol, unitSaid: saidUnit(symbol, words.t) } : {};
 }
 
 function noteOf(
