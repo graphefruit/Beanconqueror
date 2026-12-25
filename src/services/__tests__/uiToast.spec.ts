@@ -50,6 +50,8 @@ const TRANSLATIONS: Record<string, string> = {
   TOAST_UNDO_BUTTON: 'Undo',
   TOAST_UNDONE_A11Y: 'Undone',
   RESET_DONE: 'Reset: {{name}}',
+  LINK_KEPT: 'Link kept',
+  FORGET: 'Forget',
 };
 
 class FakeLiveRegion implements LiveRegion {
@@ -687,6 +689,65 @@ describe('UIToast', () => {
 
       await uiToast.showInfoToast('Late', false, undefined, { until });
       expect(toasts[1].present).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a message with a button of its own', () => {
+    it('says the button with it and tells whether that was chosen', async () => {
+      const uiToast = createService();
+
+      const chosen = uiToast.showActionToast('LINK_KEPT', 'FORGET');
+      const passed = uiToast.showActionToast('LINK_KEPT', 'FORGET');
+      await drainMicrotasks();
+
+      const [first, second] = toasts;
+      expect(first.message).toBe('Link kept');
+      expect(first.duration).toBe(UNDO_TOAST_MS);
+      expect(first.buttons?.map(({ text }) => text)).toEqual([
+        'Forget',
+        undefined,
+      ]);
+      expect(liveRegion.heard[0].message).toBe('Link kept, Forget');
+
+      first.close(first.buttons[0].role);
+      second.close('timeout');
+      expect(await chosen).toBeTrue();
+      expect(await passed).toBeFalse();
+    });
+
+    it('gives way to the next one with the same key, also to one with Undo', async () => {
+      const uiToast = createService();
+
+      const kept = uiToast.showActionToast('LINK_KEPT', 'FORGET', {
+        key: 'link',
+      });
+      await drainMicrotasks();
+      const reset = uiToast.showUndoToast('RESET_DONE', {}, { key: 'link' });
+      await drainMicrotasks();
+      expect(await kept).toBeFalse();
+
+      void uiToast.showInfoToast('LINK_KEPT', true, undefined, { key: 'link' });
+      await drainMicrotasks();
+      expect(await reset).toBeFalse();
+
+      const another = uiToast.showUndoToast('RESET_DONE', {}, { key: 'scale' });
+      await drainMicrotasks();
+      toasts.at(-1).close('undo');
+      expect(await another).toBeTrue();
+    });
+
+    it('closes by its key once what it is about is over', async () => {
+      const uiToast = createService();
+      const kept = uiToast.showActionToast('LINK_KEPT', 'FORGET', {
+        key: 'link',
+      });
+      await drainMicrotasks();
+
+      uiToast.closeToast('scale');
+      uiToast.closeToast('link');
+
+      expect(await kept).toBeFalse();
+      expect(() => uiToast.closeToast('link')).not.toThrow();
     });
   });
 

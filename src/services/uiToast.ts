@@ -169,7 +169,7 @@ export class UIToast {
   private readonly toastController = inject(ToastController);
   private readonly announcer = inject(Announcer);
   private readonly screenReader = inject(ScreenReaderState);
-  /** The info toasts shown by their key, which a newer one replaces. */
+  /** The toasts shown by their key, which a newer one replaces. */
   private readonly keyed = new Map<string, HTMLIonToastElement>();
 
   /**
@@ -261,17 +261,9 @@ export class UIToast {
     if (untie === false) {
       return;
     }
-    if (key !== undefined) {
-      void this.keyed.get(key)?.dismiss(undefined, 'cancel');
-      this.keyed.set(key, toast);
-    }
-    if (untie || key !== undefined) {
-      void toast.onDidDismiss().then(() => {
-        untie?.();
-        if (key !== undefined && this.keyed.get(key) === toast) {
-          this.keyed.delete(key);
-        }
-      });
+    this.replaceBy(toast, key);
+    if (untie) {
+      void toast.onDidDismiss().then(untie);
     }
     void this.present(toast, said ?? message);
   }
@@ -296,7 +288,7 @@ export class UIToast {
    * leaves that element free, e.g. the buttons at the foot of a form, else
    * the "+" of the list shown or the tab bar. `said` is what a screen reader
    * hears instead of the message, when it tells more than the short message
-   * shows.
+   * shows. `key` as with `showInfoToast`.
    */
   public async showUndoToast(
     _message: string,
@@ -306,6 +298,7 @@ export class UIToast {
       above,
       said,
       also,
+      key,
     }: {
       until?: DestroyRef;
       above?: HTMLElement;
@@ -313,6 +306,7 @@ export class UIToast {
       said?: string;
       /** Buttons before "Undo", e.g. "Copy IDs". */
       also?: readonly ToastAction[];
+      key?: string;
     } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
@@ -338,6 +332,7 @@ export class UIToast {
     if (stop === false) {
       return false;
     }
+    this.replaceBy(toast, key);
     // Said with the button, which a screen reader user has to find in time.
     await this.present(toast, `${said ?? message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
@@ -362,14 +357,48 @@ export class UIToast {
   }
 
   /**
-   * Says what failed and offers to try again; resolves whether "Try again"
-   * was chosen. Stays as long as a message with "Undo", the time to reach
-   * the button.
+   * Shows `toast` in the place of the one with this key that is still shown.
    */
-  public async showRetryToast(_message: string): Promise<boolean> {
+  private replaceBy(toast: HTMLIonToastElement, key: string | undefined): void {
+    if (key === undefined) {
+      return;
+    }
+    this.closeToast(key);
+    this.keyed.set(key, toast);
+    void toast.onDidDismiss().then(() => {
+      if (this.keyed.get(key) === toast) {
+        this.keyed.delete(key);
+      }
+    });
+  }
+
+  /** Closes the toast with this key, as if it had timed out: what it says is over. */
+  public closeToast(key: string): void {
+    void this.keyed.get(key)?.dismiss(undefined, 'cancel');
+  }
+
+  /**
+   * Says what failed and offers to try again; resolves whether "Try again"
+   * was chosen.
+   */
+  public showRetryToast(_message: string): Promise<boolean> {
+    return this.showActionToast(_message, 'SHOT_IMPORT.RETRY');
+  }
+
+  /**
+   * Says something and offers one thing to do about it, `_action`, such as
+   * "Discard" of a draft that was kept; resolves whether that was chosen.
+   * Stays as long as a message with "Undo", the time to reach the button.
+   * `key` as with `showInfoToast`.
+   */
+  public async showActionToast(
+    _message: string,
+    _action: string,
+    { key }: { key?: string } = {},
+  ): Promise<boolean> {
     const message = this.translate.instant(_message) as string;
-    const retry = this.translate.instant('SHOT_IMPORT.RETRY') as string;
-    const buttons = [{ text: retry, role: 'retry' }, this.closeButton()];
+    const action = this.translate.instant(_action) as string;
+    const buttons = [{ text: action, role: 'action' }, this.closeButton()];
     const toast = await this.toastController.create({
       message: message,
       duration: this.undoSeconds() * 1000,
@@ -378,9 +407,10 @@ export class UIToast {
       animated: false,
       ...stackedIfNeeded(buttons),
     });
-    await this.present(toast, `${message}, ${retry}`);
+    this.replaceBy(toast, key);
+    await this.present(toast, `${message}, ${action}`);
     const { role } = await toast.onDidDismiss();
-    return role === 'retry';
+    return role === 'action';
   }
 
   /** How long a message with "Undo" stays, which a question may tell. */
