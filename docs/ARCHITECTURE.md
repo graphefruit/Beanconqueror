@@ -2021,6 +2021,10 @@ file maps them onto Ionic's variables at the end.
   page and every dialog below it are `inert` and `aria-hidden` until it starts
   to close, and Tab goes round inside it. It also shows the router outlet
   again when Ionic has left it `aria-hidden` with no blocking overlay open.
+  A sheet that ends above something in use (`SheetHost`,
+  `src/interfaces/overlay/sheet-host.ts`), such as the bar of a brew that
+  runs, leaves that in reach, alone of all that lies behind it: Tab goes on
+  from the sheet to the bar and round, and neither dialog calls itself modal.
   Covered by `e2e/overlay-stack-a11y.spec.ts`. The same service names the
   dialog of a modal after the `ion-title` in its header.
 - Status messages: toasts and loading messages are spoken through `Announcer`
