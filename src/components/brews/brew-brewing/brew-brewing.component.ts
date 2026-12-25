@@ -512,7 +512,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly automaticSave = output<void>();
   /** From a stop until its countdown is over; ended, the brew is not saved. */
   private savingCountdown: AbortController | undefined;
-  /** A brew that is about to be saved by hand ends right now. */
+  /**
+   * A brew ends right now as it is saved by hand. The event of its stop does not say so where
+   * something else has ended the shot before that.
+   */
   private endsForSaving = false;
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
@@ -1800,13 +1803,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.writeCalculatedCoffeeBrewTime();
   }
 
-  /** To call before it is saved by hand: a brew that runs ends. Returns whether one did. */
+  /**
+   * To call before it is saved by hand: a brew that runs ends. Returns whether one did. Not for
+   * whoever hears an event of the brew: its stop would be told only after this then.
+   */
   public endForSaving(): boolean {
     const session = this.session();
     const runs = session?.clock.status().running === true;
     this.endsForSaving = true;
-    session?.endForSaving();
-    this.endsForSaving = false;
+    try {
+      session?.endForSaving();
+    } finally {
+      this.endsForSaving = false;
+    }
     return runs;
   }
 
