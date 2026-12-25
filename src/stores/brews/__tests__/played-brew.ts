@@ -18,7 +18,7 @@ import {
   Origin,
   Origins,
 } from '../brew-draft';
-import { BrewEntry, UndoStep } from '../brew-entry';
+import { BrewEntry, Correction, UndoStep } from '../brew-entry';
 import { ImportSources, withImport } from '../brew-entry-import-rules';
 import {
   enter,
@@ -67,6 +67,11 @@ export function entryWith(fields: Partial<BrewEntry> = {}): BrewEntry {
     leftOut: [],
     ...fields,
   };
+}
+
+/** A result of a shot that somebody has typed over. */
+export function correctedTo(content: FieldContent): Correction {
+  return { content, by: 'own' };
 }
 
 /** A shot that has measured this; its curve plays no part here. */

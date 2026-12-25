@@ -16,8 +16,14 @@ import type { BrewDraft, DraftField, FieldContent } from './brew-draft';
  * the brew session's. So a reset or an undo has nothing to repair.
  */
 
+export interface Correction {
+  readonly content: FieldContent;
+  /** As in the draft: typed, or handed over by a device. */
+  readonly by: 'own' | 'measured';
+}
+
 /** What somebody has corrected in the result of a shot; it covers what was measured. */
-export type Corrections = Readonly<Partial<Record<DraftField, FieldContent>>>;
+export type Corrections = Readonly<Partial<Record<DraftField, Correction>>>;
 
 /** The curve that a brew is drawn against. */
 export type ChosenReference =
