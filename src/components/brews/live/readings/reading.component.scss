@@ -2,7 +2,7 @@
 //   --size         of the number
 //   --name-line    how high a line of the name below it is; --name-size, --name-weight and
 //                  --name-color where the name is more than a label
-//   --inset        the room that is part of its key
+//   --inset-block, --inset-inline   the room that is part of its key
 //   --place        with `fit`, how wide the place of the number is
 //   --layout       `grid` puts the name beside the number, with --figure `auto`, --fills 0
 //                  and --between, which keeps them apart
@@ -19,7 +19,8 @@
   inline-size: 100%;
   block-size: 100%;
   margin: 0;
-  padding: var(--inset, 0);
+  padding-block: var(--inset-block, 0);
+  padding-inline: var(--inset-inline, 0);
   border: 0;
   border-radius: var(--bq-radius-tile);
   background: none;
@@ -110,6 +111,8 @@ button.value {
   color: var(--bq-text-secondary);
   font-size: var(--bq-type-label);
   line-height: var(--name-line, 1.35);
+  // Its column gets as wide as its longest word instead.
+  hyphens: manual;
 
   app-line-name {
     color: var(--name-color, inherit);

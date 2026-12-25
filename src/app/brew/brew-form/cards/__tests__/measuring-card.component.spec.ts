@@ -102,7 +102,7 @@ function factsOf(
       box-sizing: border-box;
     }
   `,
-  template: `<div class="page" [dir]="dir()" [style.width.px]="width()">
+  template: `<div class="page bq-page" [dir]="dir()" [style.width.px]="width()">
     <app-measuring-card
       [cells]="cells()"
       [names]="names()"
@@ -470,6 +470,15 @@ describe('MeasuringCardComponent', () => {
           .toBeGreaterThan(box.width + 10);
       }
       expect([...lines]).toEqual([2, 1]);
+    });
+
+    it('for a name as a whole, which a browser would else part between its syllables', async () => {
+      await show({ devices: ALL }, { temperature: 92.8 });
+      for (const name of all('app-line-name, .reference, .live')) {
+        expect(getComputedStyle(name).hyphens)
+          .withContext(name.textContent)
+          .toBe('manual');
+      }
     });
 
     it('at 320, with large text, and from right to left', async () => {

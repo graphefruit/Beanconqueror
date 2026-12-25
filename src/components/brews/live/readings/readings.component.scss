@@ -8,8 +8,8 @@ ul {
   --least: calc(var(--bq-space-1) * 14.5);
   --size: var(--bq-type-card-value);
   --edge: var(--bq-space-3);
-  --inset: var(--bq-space-2) calc(var(--bq-space-1) * 1.5) var(--bq-space-2)
-    var(--edge);
+  --inset-block: calc(var(--bq-space-1) * 1.75);
+  --inset-inline: var(--edge) calc(var(--bq-space-1) * 1.5);
   --ring-offset: calc(var(--bq-focus-ring-width) * -1);
   display: grid;
   grid-template-columns: repeat(var(--places), minmax(min-content, 1fr));
@@ -37,7 +37,7 @@ li {
 
   // Room for the arrow, which belongs to the key.
   &:has(> ion-icon) {
-    --inset: var(--bq-space-2) var(--bq-space-8) var(--bq-space-2) var(--edge);
+    --inset-inline: var(--edge) var(--bq-space-8);
   }
 }
 
@@ -53,7 +53,7 @@ ion-icon {
 }
 
 // The device is what such a card is about, so its name is strong. It stands beside the number.
-:host(.one) ul {
+:host(.one:not(.large)) ul {
   --layout: grid;
   --figure: auto;
   --fills: 0;
@@ -107,8 +107,10 @@ ion-icon {
   }
 }
 
+// And below it at the largest.
 @container (max-width: 11.9em) {
-  :host(:not(.large)) ul {
+  :host(:not(.large)) ul,
+  :host(.one:not(.large)) ul {
     --layout: block;
   }
 }

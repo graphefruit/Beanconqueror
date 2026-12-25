@@ -396,6 +396,18 @@ describe('ReadingsComponent', () => {
       expect(small).toBeGreaterThan(16);
     });
 
+    it('have the name below the number, also where there is but one', async () => {
+      host.places.set([TEMPERATURE]);
+      await settle();
+      measure();
+      const [digits] = page().querySelectorAll('.digits');
+      const [name] = page().querySelectorAll('app-line-name');
+      expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        digits.getBoundingClientRect().bottom - 1,
+      );
+      expect(getComputedStyle(name).fontWeight).toBe('400');
+    });
+
     it('begin at the right in a language that does, their digits as ever', async () => {
       host.dir.set('rtl');
       await settle();
@@ -430,12 +442,19 @@ describe('ReadingsComponent', () => {
       await show(weight, pressure, temperature);
       expect(new Set(tops()).size).toBe(1);
       expect(height()).toBe(58);
-      const key = items()[2].querySelector('button').getBoundingClientRect();
-      const arrow = page().querySelector('ion-icon').getBoundingClientRect();
-      expect(arrow.right).toBeLessThan(key.right);
+      const boxes = () =>
+        ['li:last-child button', 'ion-icon', 'li:last-child app-sentence'].map(
+          (part) => page().querySelector(part).getBoundingClientRect(),
+        );
+      const [key, arrow, name] = boxes();
       expect(arrow.top - key.top).toBeCloseTo(key.bottom - arrow.bottom, 0);
-      const name = items()[2].querySelector('app-line-name > app-sentence');
-      expect(name.getBoundingClientRect().right).toBeLessThan(arrow.left);
+      expect(key.right - arrow.right).toBeCloseTo(10, 0);
+      expect(name.right).toBeLessThan(arrow.left);
+      host.dir.set('rtl');
+      await settle();
+      const [mirrored, back, word] = boxes();
+      expect(back.left - mirrored.left).toBeCloseTo(10, 0);
+      expect(word.left).toBeGreaterThan(back.right);
     });
 
     it('have the name of the device beside the number where there is but one', async () => {
@@ -475,6 +494,13 @@ describe('ReadingsComponent', () => {
       await settle();
       expect(name().top).toBeGreaterThanOrEqual(digits().bottom - 1);
       expect(name().left).toBeCloseTo(digits().left, 0);
+      await show({ ...weight, state: 'verbunden' });
+      const [alone] = items();
+      expect(alone.querySelector('.named').getBoundingClientRect().top)
+        .withContext('also where there is but one')
+        .toBeGreaterThanOrEqual(
+          alone.querySelector('.digits').getBoundingClientRect().bottom - 1,
+        );
     });
   });
 
