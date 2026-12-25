@@ -6,17 +6,22 @@ import {
 import { TestBed } from '@angular/core/testing';
 
 import { Brew } from '../../classes/brew/brew';
+import type { BrewFlow } from '../../classes/brew/brewFlow';
 import type {
   BrewBarAction,
   BrewBarButtons,
 } from '../../interfaces/brew/brew-bar';
+import type { IBrew } from '../../interfaces/brew/iBrew';
+import { jsonCopy } from '../../stores/core/read-only';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { advance } from '../../test-utils/fake-clock';
+import { STORED_BREW } from '../../test-utils/stored-entries';
 import type {
   BrewEvent,
   BrewReading,
   BrewState,
+  LoadedShot,
   Measured,
   WeightStop,
 } from '../brew-session';
@@ -64,6 +69,22 @@ type Bare = Pick<
   | 'wait'
 >;
 
+/** What is stored of a brew that its devices have measured. */
+function shotOf(brew: IBrew, flow: BrewFlow | undefined): LoadedShot {
+  return {
+    measured: {
+      time: {
+        seconds: brew.brew_time,
+        milliseconds: brew.brew_time_milliseconds,
+      },
+      water: brew.brew_quantity,
+      beverage: brew.brew_beverage_quantity,
+    },
+    // A copy: what is recorded goes into it.
+    flow: flow && jsonCopy(flow),
+  };
+}
+
 /**
  * Plays whole brews on a session that nobody shows: with the app around it, its drivers and the
  * stubs of the machines, but without form, timer and graph. What it hands out is what a new screen
@@ -80,18 +101,19 @@ class BareBrewDriver implements Bare {
   private screen: EnvironmentInjector | undefined;
   private session: FormerFormSession | undefined;
   private form: BrewByHand | undefined;
+  /** The brew that is edited. */
+  private stored: IBrew | undefined;
   private dose = 0;
 
   public async open(setup: BrewSetup): Promise<void> {
-    if (setup.mode === 'edit' || setup.devices || setup.inBrowser) {
-      throw new Error(
-        'A stored brew, or one without recorded devices, takes the form',
-      );
+    if (setup.devices || setup.inBrowser) {
+      throw new Error('A brew without recorded devices takes the form');
     }
     await this.around.setUp(storedData(setup));
     this.machine = setup.machine;
     this.machine?.install();
-    this.dose = setup.dose ?? 0;
+    this.stored = this.around.db.entry<IBrew>('BREWS', STORED_BREW);
+    this.dose = setup.dose ?? this.stored?.grind_weight ?? 0;
     this.devices.pressure = setup.pressure;
     if (setup.pressure) {
       this.around.setPressure(setup.pressure);
@@ -243,7 +265,8 @@ class BareBrewDriver implements Bare {
     }
   }
 
-  private async openSession({ mode, style }: BrewSetup): Promise<void> {
+  private async openSession(setup: BrewSetup): Promise<void> {
+    const { mode, style } = setup;
     const isSeries = mode === 'barista';
     const [method] = TestBed.inject(PreparationStore).entries();
     const { settings } = TestBed.inject(SettingsStore);
@@ -258,7 +281,7 @@ class BareBrewDriver implements Bare {
     );
     this.session = runInInjectionContext(this.screen, () =>
       openForFormerForm({
-        mode: modeOfFormerForm({ barista: isSeries, edits: false }),
+        mode: modeOfFormerForm({ barista: isSeries, edits: mode === 'edit' }),
         machine: this.method,
         plan: () => ({
           style,
@@ -277,6 +300,9 @@ class BareBrewDriver implements Bare {
       this.told.push(reading),
     );
     this.session.events$.subscribe((event) => this.toldEvents.push(event));
+    if (this.stored) {
+      this.session.load(shotOf(this.stored, setup.storedGraph));
+    }
     await advance();
     // The devices are set back once the machine has answered or not.
     void this.method.connect().then(() => this.session.open());

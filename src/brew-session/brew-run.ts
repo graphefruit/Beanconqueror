@@ -14,6 +14,7 @@ import type {
   BrewBusy,
   BrewSession,
   BrewSessionOptions,
+  LoadedShot,
   MachineMoment,
   Shot,
 } from './brew-session';
@@ -58,11 +59,20 @@ export class BrewRun implements FormerFormSession {
     if (key) {
       return { why: 'machine', key };
     }
-    return this.progress.phase() === 'before' &&
+    return this.canBegin() &&
       this.looksForMachine() &&
       !this.isOnlyImportedFrom()
       ? { why: 'machine' }
       : null;
+  });
+
+  /** Nothing was brewed here yet: also beside a stored or an imported shot. */
+  private readonly canBegin = computed(() => {
+    const state = this.state();
+    return (
+      state.phase === 'before' ||
+      (state.phase === 'done' && state.shot.stoppedBy === null)
+    );
   });
 
   public readonly silent = computed(
@@ -227,8 +237,35 @@ export class BrewRun implements FormerFormSession {
    */
   public endForSaving(): Shot | undefined {
     this.stop('saving');
+    return this.shotSoFar();
+  }
+
+  public shotSoFar(): Shot | undefined {
     const state = this.state();
-    return state.phase === 'done' ? state.shot : undefined;
+    switch (state.phase) {
+      case 'running':
+        return this.shot.soFar(null);
+      case 'done': {
+        const { shot } = state;
+        // Somebody can have entered another time since, of which only the clock knows so far.
+        const measured = { ...shot.measured, time: this.clock.now() };
+        return { ...shot, measured };
+      }
+      default:
+        return undefined;
+    }
+  }
+
+  public load(shot: LoadedShot | undefined): boolean {
+    const phase = this.progress.phase();
+    if (phase !== 'before' && phase !== 'done') {
+      return false;
+    }
+    this.progress.pass(() => {
+      this.progress.shows(this.shot.show(shot));
+      this.timeChanged();
+    });
+    return true;
   }
 
   public isAsStored(): boolean {

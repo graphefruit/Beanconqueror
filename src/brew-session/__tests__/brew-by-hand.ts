@@ -71,7 +71,7 @@ export class BrewByHand implements FormerForm {
       readingPath.stopRecording();
       scaleLink.releaseRecording();
       brewSources.release();
-      this.forgetRecorded();
+      parts.replaceRecording();
       brewEnd.forget();
       machineLink.reset();
       this.drip = undefined;
@@ -145,12 +145,13 @@ export class BrewByHand implements FormerForm {
 
   /** Nothing of what was weighed since the tap is of this shot. */
   public async startsLate(): Promise<void> {
-    const { machineLink } = this.session.parts;
+    const { parts } = this.session;
+    const { machineLink } = parts;
     const { listening } = machineLink;
     await this.getReady('button');
     if (machineLink.listening === listening) {
       this.session.progress.pass(() => {
-        this.forgetRecorded();
+        parts.replaceRecording();
         this.countFromShot('button', false);
       });
     }
@@ -173,7 +174,7 @@ export class BrewByHand implements FormerForm {
     parts.clock.start();
     this.session.timeChanged();
     if (hasWaited) {
-      this.forgetRecorded();
+      parts.replaceRecording();
       if (this.taresAtStart()) {
         void parts.scaleLink.tare();
       }
@@ -240,13 +241,6 @@ export class BrewByHand implements FormerForm {
       void scaleLink.timer(SCALE_TIMER_COMMAND.START);
     }
     readingPath.recordScale();
-  }
-
-  private forgetRecorded(): void {
-    const { measuredValues, readingPath, recorder } = this.session.parts;
-    recorder.clear();
-    readingPath.forget();
-    measuredValues.clear();
   }
 
   private isSeries(): boolean {

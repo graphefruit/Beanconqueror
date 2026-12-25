@@ -294,6 +294,11 @@ export class MachineLink {
     this.lines = [];
   }
 
+  /** Those of a shot that is shown again, in the same array: a line of it can still change. */
+  public takeNotes(lines: readonly string[]): void {
+    this.lines = lines as string[];
+  }
+
   /**
    * Stands for this one listening, undefined while there is none: what has waited for
    * something goes on only as long as it is the same.

@@ -1,5 +1,6 @@
 import { computed, type Signal } from '@angular/core';
 
+import { BrewFlow } from '../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../interfaces/settings/iSettings';
 import type { DeepReadonly } from '../stores/core/read-only';
@@ -180,6 +181,14 @@ export class BrewParts {
     this.scaleLink.doubleWeight(
       this.options.plan().oneOfTwoCups && this.isEspresso(),
     );
+  }
+
+  /** The recording goes, with all that devices have told of it so far, and that graph takes its place. */
+  public replaceRecording(flow = new BrewFlow()): void {
+    this.recorder.load(flow);
+    this.recorder.redraw();
+    this.readingPath.forget();
+    this.measuredValues.clear();
   }
 
   /** Ends all of them for good: nothing is heard, told or sent any more, and nothing runs. */

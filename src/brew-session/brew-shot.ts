@@ -1,7 +1,9 @@
+import type { BrewFlow } from '../classes/brew/brewFlow';
 import { wholeSecondPauseStart } from '../stores/brews/timer-pause-rules';
 import type { BrewParts } from './brew-parts';
-import type { Shot } from './brew-session';
+import type { LoadedShot, Shot } from './brew-session';
 import type { StopCause } from './rules/machine-stop-rules';
+import type { ClockTime } from './rules/timer-status';
 
 /** What the shot asks the brew each time it needs it. */
 export interface BrewShotOptions {
@@ -11,10 +13,12 @@ export interface BrewShotOptions {
   readonly marks: () => readonly number[];
 }
 
+const NO_TIME: ClockTime = { seconds: 0, milliseconds: 0 };
+
 /**
- * The shot of a brew as a whole. Several parts have a piece of what is recorded of it, and as it
- * ends each of them has to do its share. What the devices are told of that is said by whoever
- * runs the brew.
+ * The shot of a brew as a whole. Several parts have a piece of what is recorded of it. As it ends,
+ * or another one takes its place, each of them has to do its share. What the devices are told of
+ * that is said by whoever runs the brew.
  */
 export class BrewShot {
   constructor(
@@ -77,6 +81,51 @@ export class BrewShot {
     recorder.closePause();
     readingPath.resumed();
     measuredValues.resumed();
+  }
+
+  /**
+   * Another one takes its place, or none: a stored or an imported one, or one that was thrown
+   * away. Only that, which something has stopped, can go on from where it was.
+   */
+  public show(shot: LoadedShot | undefined): Shot | undefined {
+    this.replace(shot?.flow);
+    if (!shot) {
+      return undefined;
+    }
+    const { brewEnd, brewSources, clock, machineLink } = this.parts;
+    const { measuredValues, recorder, weightStops } = this.parts;
+    const { measured, stoppedBy = null, machineNotes = [] } = shot;
+    const { time = NO_TIME } = measured;
+    measuredValues.take(measured);
+    machineLink.takeNotes(machineNotes);
+    if (stoppedBy === null) {
+      clock.show(time);
+    } else {
+      clock.hold(time, shot.beganAt);
+      brewEnd.stopped(stoppedBy);
+      weightStops.show(shot);
+      brewSources.hold();
+      recorder.openPause(this.pauseStart(), shot.endedAt);
+    }
+    return {
+      ...shot,
+      flow: recorder.flow,
+      averageFlow: shot.averageFlow ?? recorder.averageFlow(),
+      stoppedBy,
+      machineNotes,
+    };
+  }
+
+  /** Nothing of the one before is left, but for that graph. */
+  private replace(flow?: BrewFlow): void {
+    const { brewEnd, brewSources, clock, machineLink, weightStops } =
+      this.parts;
+    brewSources.release();
+    weightStops.forget();
+    this.parts.replaceRecording(flow);
+    brewEnd.forget();
+    machineLink.reset();
+    clock.reset();
   }
 
   private pauseStart(): number {

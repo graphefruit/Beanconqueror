@@ -122,7 +122,7 @@ describe('A brew session that stops its brew', () => {
       }),
     );
     expect(stops()).toEqual(['saving']);
-    expect(hand.run.endForSaving()).toBe(shot);
+    expect(hand.run.endForSaving()).toEqual(shot);
     expect(stops().length).toBe(1);
   });
 

@@ -132,6 +132,17 @@ export class SessionClock {
   }
 
   /**
+   * Stands at the time of a brew that is brought back, as in its pause: resume() goes on from
+   * there, and beganAt() is that of then.
+   */
+  public hold(time: ClockTime, beganAt?: number): void {
+    this.stop();
+    this.firstRunAt = beganAt;
+    this.started.set(true);
+    this.set(time);
+  }
+
+  /**
    * Ends the clock for good, by whoever made it: a machine can go on
    * reporting after the form is gone, and would start it again.
    */

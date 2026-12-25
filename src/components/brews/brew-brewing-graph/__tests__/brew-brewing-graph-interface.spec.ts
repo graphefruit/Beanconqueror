@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { Shot } from '../../../../brew-session/brew-session';
 import type { MachineListener } from '../../../../brew-session/machines/brew-machine';
 import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
 import { Brew } from '../../../../classes/brew/brew';
@@ -103,6 +104,8 @@ function legacyMeticulousFlow(): BrewFlow {
   }
   return flow;
 }
+
+const STORED_GRAPH = 'brews/brew-1_flow_profile.json';
 
 /**
  * The maximized view, the barista page and the brew forms only talk to the
@@ -462,6 +465,11 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   });
 
   describe('editing', () => {
+    beforeEach(() => {
+      component.isEdit = true;
+      component.data.flow_profile = STORED_GRAPH;
+    });
+
     for (const [name, stored] of [
       ['a brew with custom metrics', flowWithMetric()],
       ['a legacy Meticulous shot', legacyMeticulousFlow()],
@@ -471,16 +479,13 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         readInternalJSONFile.and.callFake(() =>
           Promise.resolve(JSON.parse(file) as BrewFlow),
         );
-        component.isEdit = true;
 
         await component.readFlowProfile();
         await draw();
         component.toggleChartLines('weight');
         component.updateChart();
 
-        expect(readInternalJSONFile).toHaveBeenCalledWith(
-          'brews/brew-1_flow_profile.json',
-        );
+        expect(readInternalJSONFile).toHaveBeenCalledWith(STORED_GRAPH);
         expect(attached().length('weight')).toBe(stored.weight.length);
         expect(JSON.stringify(component.flow_profile_raw)).toBe(file);
       });
@@ -488,18 +493,42 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     it('reports the curve of the stored brew once it is read', async () => {
       readInternalJSONFile.and.resolveTo(flowWithMetric());
-      component.isEdit = true;
       expect(hand.run.hasData()).toBeFalse();
 
       await component.readFlowProfile();
 
       expect(hand.run.hasData()).toBeTrue();
     });
+
+    for (const file of [STORED_GRAPH, '']) {
+      it(`is of a brew that is over, ${file ? 'with' : 'also without'} a graph, and has the time of its field by then`, async () => {
+        const { data } = component;
+        Object.assign(data, { flow_profile: file, brew_time: 30 });
+        readInternalJSONFile.and.resolveTo(flowWithMetric());
+
+        const isRead = component.readFlowProfile();
+        if (file) {
+          data.brew_time = 25;
+        }
+        await isRead;
+
+        expect(hand.run.state()).toEqual({
+          phase: 'done',
+          shot: jasmine.objectContaining({
+            measured: {
+              time: { seconds: file ? 25 : 30, milliseconds: 0 },
+            },
+            stoppedBy: null,
+          }) as unknown as Shot,
+        });
+      });
+    }
   });
 
   it('reports a stored graph that cannot be read and keeps it out of the save', async () => {
     readInternalJSONFile.and.rejectWith(new Error('not found'));
     component.isEdit = true;
+    component.data.flow_profile = STORED_GRAPH;
 
     await component.readFlowProfile();
 

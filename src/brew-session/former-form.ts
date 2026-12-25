@@ -42,7 +42,7 @@ export interface FormerFormOptions extends BrewSessionOptions {
 }
 
 /** What a session cannot do yet. The old form does it by itself, with the parts of the session. */
-type StillInForm = 'enterTime' | 'load' | 'offers' | 'press' | 'shotSoFar';
+type StillInForm = 'enterTime' | 'offers' | 'press';
 
 /** What the old form still does of running a brew: the session tells it when. */
 export interface FormerForm extends Omit<

@@ -2243,8 +2243,14 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   happen as the brew opens, stops, goes on and is left. What starts and resets it still
   sits in the [components of the brew form](#coupling-in-the-brew-area) and moves over step
   by step. What several parts have of its shot is one thing in `BrewShot` (`brew-shot.ts`
-  beside it), which makes the `Shot` that a view gets. The brew form, the barista mode and the live view will then read the session. It
-  hands measured values to whoever opened it and never writes into a `Brew`.
+  beside it), which makes the `Shot` that a view gets and shows another one in its place.
+  The brew form, the barista mode and the live view will then read the session. It hands
+  measured values to whoever opened it and never writes into a `Brew`.
+- `load()` of a session shows a shot that was not brewed in it now: a stored one that is
+  edited, an imported one, or one that was thrown away and comes back. No device hears of
+  that. One that something has stopped can go on: its clock, its pause since then, its
+  program and its target are as they were. Any other can only begin anew, as its time
+  stands there like one that was typed. While a brew waits or runs none is taken.
 - Where a brew stands is one fact, held by `BrewProgress`
   (`src/brew-session/brew-progress.ts`): before the start, waiting for the first weight or
   for its machine, getting ready, running, or over. The parts go by it at once. For a view
