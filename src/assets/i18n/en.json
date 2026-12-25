@@ -1671,6 +1671,26 @@
         "DELETED_METHOD": "a deleted preparation",
         "DELETED_GRINDER": "a deleted grinder"
     },
+    "BREW_LEAVE": {
+        "DRAFT_TITLE": "Keep as draft?",
+        "DRAFT_TEXT": "“+” goes on with it. It is lost when you close the app.",
+        "DRAFT_REPLACES": "“+” goes on with it. It replaces the draft from {{when}}.",
+        "DRAFT_REPLACES_NAMED": "“+” goes on with it. It replaces the draft from {{when}} ({{beans}}).",
+        "KEEP": "Keep",
+        "DISCARD": "Discard",
+        "BACK": "Back to the brew",
+        "RECORDING_TITLE": "Recording",
+        "RECORDING_TEXT": "The brew is not saved yet.",
+        "RECORDING_ANEW_TEXT": "The new recording will be lost otherwise. The stored brew stays as it was.",
+        "GO_ON": "Keep recording",
+        "SHOT_TITLE": "Not saved yet",
+        "SHOT_TEXT": "The recorded brew will be lost otherwise.",
+        "CHANGES_TITLE": "Changes not saved",
+        "CHANGES_TEXT": "What you have changed in this brew will be lost otherwise.",
+        "DRAFT_KEPT": "Draft kept",
+        "DRAFT_DISCARDED": "Draft discarded",
+        "DRAFT_BACK": "Draft is back"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",
         "COFFEE_BREW_TIME": "Coffee brew time",

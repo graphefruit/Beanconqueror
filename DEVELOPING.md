@@ -1286,6 +1286,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Archive, delete, undo for equipment                                     | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
 | Shared actions of an equipment menu; can it merge                       | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |
 | Ask before discarding unsaved input                                     | `DiscardGuard`                                                         | `src/services/discardGuard/discard-guard.ts`                  |
+| Put a brew that is left aside as the draft, or give it up               | `BrewDrafts`                                                           | `src/app/brew/brew-form/brew-drafts.ts`                       |
 | Close a full-screen view with Android back                              | `dismissOnHardwareBack()`                                              | `src/services/discardGuard/`                                  |
 | Equipment form in a modal or beside the list                            | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | Sheet title and hiding the drag handle from screen readers              | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
