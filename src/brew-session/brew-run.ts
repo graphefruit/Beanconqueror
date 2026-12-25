@@ -51,7 +51,9 @@ export class BrewRun implements FormerFormSession {
     if (key) {
       return { why: 'machine', key };
     }
-    return this.progress.phase() === 'before' && this.looksForMachine()
+    return this.progress.phase() === 'before' &&
+      this.looksForMachine() &&
+      !this.isOnlyImportedFrom()
       ? { why: 'machine' }
       : null;
   });
@@ -204,6 +206,12 @@ export class BrewRun implements FormerFormSession {
       target: this.stopsAt() ?? undefined,
       machineNotes: machineLink.notes,
     };
+  }
+
+  /** Its machine has no part in a brew, so no start waits until it is found. */
+  private isOnlyImportedFrom(): boolean {
+    const { type } = this.options.machine?.connection() ?? {};
+    return MACHINE_CAPABILITIES[type]?.importOnly === true;
   }
 
   private setScaleBack(): Promise<boolean> {

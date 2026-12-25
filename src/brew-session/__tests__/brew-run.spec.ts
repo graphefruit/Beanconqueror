@@ -11,7 +11,7 @@ import { DELAY } from './linked-scale';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import { SessionByHand } from './session-by-hand';
 
-const { SANREMO_YOU, XENIA } = PreparationDeviceType;
+const { GAGGIMATE, SANREMO_YOU, XENIA } = PreparationDeviceType;
 /** After that long without a word a device counts as silent. */
 const SILENT_MS = 5000;
 /** All that a scale can be told as a brew opens. */
@@ -153,6 +153,11 @@ describe('A brew session', () => {
 
       hand.run.progress.resets();
       hand.connectMachine({ type: XENIA, connected: false });
+      expect(hand.run.busy()).toBeNull();
+    });
+
+    it('not while one is looked for whose shots are only imported', () => {
+      hand.connectMachine({ type: GAGGIMATE });
       expect(hand.run.busy()).toBeNull();
     });
 

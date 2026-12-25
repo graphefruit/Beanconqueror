@@ -1962,7 +1962,7 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2800 lines]
+    Form[BrewBrewingComponent<br/>brew form, 2900 lines]
     Graph[BrewBrewingGraphComponent<br/>graph, start and stop of a brew, 2100 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
@@ -1983,7 +1983,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 27 lines of the graph component: nearly half of them go on
+- `brewComponent` stands in 25 lines of the graph component: nearly half of them go on
   to the timer. The machine and the brew session come to it as inputs. The machine part has
   it in 6 lines and reads the form in 28 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
