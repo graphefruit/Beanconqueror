@@ -1,7 +1,7 @@
 import type { Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
-import { IonModalToken } from '@ionic/angular';
+import { IonModalToken, ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -64,6 +64,7 @@ export class OpenedForm<P> {
           useValue: { darkenStatusBar: () => undefined },
         },
         { provide: UIHelper, useValue: {} },
+        { provide: ModalController, useValue: {} },
         {
           provide: IonModalToken,
           useValue: {
