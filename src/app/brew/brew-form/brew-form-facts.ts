@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import moment from 'moment';
 
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
@@ -22,7 +23,11 @@ import type {
   FieldViewFacts,
   FieldWords,
 } from '../../../stores/brews/field-view';
-import { lastGrinds } from '../../../stores/brews/grind-step-rules';
+import {
+  grindHistory,
+  lastGrinds,
+  type GroundBrew,
+} from '../../../stores/brews/grind-step-rules';
 import { AppClock } from '../../../stores/core/app-clock';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import { vesselGrams } from '../../../stores/vessels/vessel-rules';
@@ -119,6 +124,14 @@ export class BrewFormFacts {
       scale: this.brew.writing().grindScale,
     }).map(({ value }) => value);
   });
+
+  /** Every brew with bean, method, grinder and burrs of this one, worked out as it is asked for. */
+  public grindHistory(): readonly GroundBrew[] {
+    const sources = this.millSources();
+    const choice = grindChoice(this.brew.entry().draft.values, sources);
+    const isEspresso = this.brew.style() === PREPARATION_STYLE_TYPE.ESPRESSO;
+    return grindHistory(sources.index(), choice, isEspresso);
+  }
 
   /** The grinder that a grind size was set for that did not go along with another one. */
   private readonly grindFor = computed<FieldViewFacts['grindFor']>(() => {

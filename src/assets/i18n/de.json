@@ -1679,6 +1679,15 @@
         "SEE_ALL": "Mahlgrade mit dieser Bohne ansehen",
         "TAKE": "Mahlgrad {{grind}} übernehmen"
     },
+    "BREW_GRIND_HISTORY": {
+        "TITLE": "Mahlgrade mit dieser Bohne",
+        "RESULT": "{{amount}} in {{time}}",
+        "SET": "eingestellt",
+        "BEST": "Beste",
+        "NONE": "Mit dieser Bohne, Mühle und Zubereitung noch keine Brühung.",
+        "FROM": "{{grind}} kommt von {{bean}}, {{when}}.",
+        "OLDER": "{{count}} ältere ansehen"
+    },
     "BREW_FORM": {
         "EDIT": "Brühung bearbeiten",
         "ADJUST_FIELDS": "Felder anpassen",

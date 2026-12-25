@@ -1,0 +1,58 @@
+<app-sheet-head
+  [title]="'BREW_GRIND_HISTORY.TITLE' | translate"
+  (closed)="close($event)"
+/>
+<ion-content>
+  <app-sheet-edge />
+  <app-pieces class="of" [pieces]="history().of" />
+  @if (rows().length > 0) {
+    <ul>
+      @for (row of rows(); track row.brew) {
+        <li>
+          <button
+            #key
+            type="button"
+            class="row"
+            (click)="take($event, row)"
+          >
+            <span class="visually-hidden">{{ row.name }}</span>
+            <app-sentence class="grind" aria-hidden="true" [class.words]="row.isInWords" [text]="row.grind" />
+            <span class="brought" aria-hidden="true">
+              @if (row.result; as result) {
+                <app-sentence class="result" [text]="result" />
+              }
+              <app-sentence class="when" [text]="row.when" />
+            </span>
+            <span class="rated" aria-hidden="true">
+              @if (row.rating; as rating) {
+                <span class="rating">
+                  @if (rating.stars; as stars) {
+                    <app-star-line [rating]="stars" />
+                  }
+                  <span class="bq-figure">{{ rating.text }}</span>
+                </span>
+              }
+              @if (row.isBest) {
+                <span class="best">
+                  <ion-icon name="trophy" />{{
+                    'BREW_GRIND_HISTORY.BEST' | translate
+                  }}
+                </span>
+              }
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (older() > 0) {
+      <button type="button" class="older" (click)="seeOlder()">
+        {{ 'BREW_GRIND_HISTORY.OLDER' | translate: { count: older() } }}
+      </button>
+    }
+  } @else {
+    <p>{{ 'BREW_GRIND_HISTORY.NONE' | translate }}</p>
+    @if (history().from; as from) {
+      <p><app-sentence [text]="from" /></p>
+    }
+  }
+</ion-content>

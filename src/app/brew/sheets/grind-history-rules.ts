@@ -1,0 +1,209 @@
+import {
+  sentenceOf,
+  sentenceText,
+  type Sentence,
+  type SentencePart,
+} from '../../../interfaces/i18n/sentence';
+import {
+  whenSentence,
+  whenText,
+  type SourceWords,
+} from '../../../stores/brews/brew-entry-source-rules';
+import type { FieldWords } from '../../../stores/brews/field-view';
+import { grindUnitOf, saidUnit } from '../../../stores/brews/field-view-rules';
+import type { GroundBrew } from '../../../stores/brews/grind-step-rules';
+import { languageTag } from '../../../stores/core/number-text';
+import {
+  amountValue,
+  durationText,
+  ratingText,
+} from '../../../stores/core/value-text';
+import {
+  sameGrind,
+  shownGrind,
+  writtenGrind,
+} from '../../../stores/mills/grind-scale';
+import {
+  ratingDisplay,
+  type RatingBounds,
+} from '../../../stores/settings/settings-view-rules';
+import { saidGrind } from '../brew-form/plate/grind-view-rules';
+
+/** One brew: its grind size, and what came of it. */
+export interface GroundRow {
+  /** Which brew it is. */
+  readonly brew: string;
+  /** Its grind size as it is stored, for the brew that takes it. */
+  readonly stored: string;
+  /** A number with its unit, or a sentence. */
+  readonly grind: Sentence;
+  readonly isInWords: boolean;
+  /** "36.4 g in 0:28", or as much of that as is known. */
+  readonly result?: Sentence;
+  /** "Today, 07:42 · set" */
+  readonly when: Sentence;
+  /** `stars` only where the user rates with stars. */
+  readonly rating?: { readonly text: string; readonly stars?: number };
+  readonly isBest: boolean;
+  /** That grind size is the one of the brew now. */
+  readonly isSet: boolean;
+  /** What a tap does, and all of the above, as a screen reader says it. */
+  readonly name: string;
+}
+
+export interface GrindHistoryView {
+  /** Bean, grinder, burrs and method that all of the brews have in common. */
+  readonly of: readonly string[];
+  /** The newest first. */
+  readonly rows: readonly GroundRow[];
+  /** Where the grind size that is set comes from, as long as this bean has none of its own. */
+  readonly from?: Sentence;
+}
+
+/** What the sheet follows from. */
+export interface GrindHistoryFacts {
+  /** The names of what the brew is made with; '' for what is not chosen. */
+  readonly names: readonly string[];
+  readonly brews: readonly GroundBrew[];
+  /** The grind size of the brew now; '' for none, or for one of another grinder. */
+  readonly set: string;
+  /** The brew with another bean that it was taken from. */
+  readonly takenFrom?: { readonly bean: string; readonly at: number };
+}
+
+/** All texts of it are written with. */
+export interface HistoryWords {
+  readonly field: FieldWords;
+  readonly day: SourceWords;
+  readonly rating: RatingBounds;
+}
+
+/** What one part of a row shows and says. */
+interface Part<T> {
+  readonly shown: T;
+  readonly said: string;
+}
+
+function grindOf(stored: string, words: FieldWords): Sentence {
+  const shown = shownGrind(stored, words.grindScale, words.language);
+  const written = writtenGrind(shown);
+  return written
+    ? [
+        {
+          number: written.number,
+          unit: grindUnitOf(stored, words) ?? written.unit.trim(),
+        },
+      ]
+    : shown;
+}
+
+function resultOf(
+  { amount, unit, seconds, milliseconds }: GroundBrew,
+  { t, language, msDigits }: FieldWords,
+): Part<Sentence> | undefined {
+  const weight = amountValue(amount, unit, language)?.figure;
+  const time = durationText(seconds, milliseconds, msDigits, language, t);
+  const saidWeight = weight && `${weight.number} ${saidUnit(unit, t)}`;
+  if (weight && time) {
+    const key = 'BREW_GRIND_HISTORY.RESULT';
+    return {
+      shown: sentenceOf(t, key, { amount: weight, time: time.figure }),
+      said: t(key, { amount: saidWeight, time: time.spoken }),
+    };
+  }
+  const only = weight ?? time?.figure;
+  return only && { shown: [only], said: saidWeight ?? time.spoken };
+}
+
+function ratingOf(
+  rating: number,
+  { max, step }: RatingBounds,
+  { t, language }: FieldWords,
+): Part<GroundRow['rating']> | undefined {
+  const { empty, stars, text } = ratingDisplay(rating, max, step, language);
+  const { spoken } = ratingText(rating, max, step, language, t);
+  return empty
+    ? undefined
+    : {
+        shown: { text, ...(stars && { stars: rating }) },
+        said: `${t('BREW_DATA_RATING')} ${spoken}`,
+      };
+}
+
+function partsOf(sentence: Sentence): readonly SentencePart[] {
+  return typeof sentence === 'string' ? [sentence] : sentence;
+}
+
+/** A day leads its line, so it begins as a sentence does. */
+function begun(sentence: Sentence, language: string): readonly SentencePart[] {
+  const [first, ...rest] = partsOf(sentence);
+  if (typeof first !== 'string') {
+    return [first, ...rest];
+  }
+  const capital = first.charAt(0).toLocaleUpperCase(languageTag(language));
+  return [capital + first.slice(1), ...rest];
+}
+
+/** Where the day stands in the sentence on the origin, until its own parts take that place. */
+const WHEN: SentencePart = { strong: '' };
+
+function originOf(
+  set: string,
+  { bean, at }: GrindHistoryFacts['takenFrom'],
+  { field, day }: HistoryWords,
+): Sentence {
+  const grind = sentenceText(grindOf(set, field));
+  const parts = { grind, bean, when: WHEN };
+  return partsOf(sentenceOf(field.t, 'BREW_GRIND_HISTORY.FROM', parts)).flatMap(
+    (part) => (part === WHEN ? partsOf(whenSentence(at, day)) : [part]),
+  );
+}
+
+function groundRow(
+  brew: GroundBrew,
+  set: string,
+  words: HistoryWords,
+): GroundRow {
+  const { field, day } = words;
+  const { t } = field;
+  const grind = grindOf(brew.grind, field);
+  const isSet = set !== '' && sameGrind(brew.grind, set, field.grindScale);
+  const result = resultOf(brew, field);
+  const rating = ratingOf(brew.rating, words.rating, field);
+  const setText = isSet ? t('BREW_GRIND_HISTORY.SET') : '';
+  return {
+    brew: brew.brew,
+    stored: brew.grind,
+    grind,
+    isInWords: typeof grind === 'string',
+    ...(result && { result: result.shown }),
+    when: [
+      ...begun(whenSentence(brew.at, day), day.language),
+      ...(isSet ? [` · ${setText}`] : []),
+    ],
+    ...(rating && { rating: rating.shown }),
+    isBest: brew.best,
+    isSet,
+    name: [
+      t('BREW_GRIND.TAKE', { grind: saidGrind(brew.grind, field) }),
+      result?.said,
+      rating?.said,
+      whenText(brew.at, day),
+      brew.best ? t('POPOVER_BEST_BREW') : '',
+      setText,
+    ]
+      .filter(Boolean)
+      .join(', '),
+  };
+}
+
+export function grindHistoryView(
+  { names, brews, set, takenFrom }: GrindHistoryFacts,
+  words: HistoryWords,
+): GrindHistoryView {
+  return {
+    of: names.filter(Boolean),
+    rows: brews.map((brew) => groundRow(brew, set, words)),
+    ...(takenFrom && { from: originOf(set, takenFrom, words) }),
+  };
+}

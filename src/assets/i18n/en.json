@@ -1679,6 +1679,15 @@
         "SEE_ALL": "See the grind sizes with this bean",
         "TAKE": "Take grind size {{grind}}"
     },
+    "BREW_GRIND_HISTORY": {
+        "TITLE": "Grind sizes with this bean",
+        "RESULT": "{{amount}} in {{time}}",
+        "SET": "set",
+        "BEST": "Best",
+        "NONE": "No brew yet with this bean, grinder and method.",
+        "FROM": "{{grind}} comes from {{bean}}, {{when}}.",
+        "OLDER": "See {{count}} older"
+    },
     "BREW_FORM": {
         "EDIT": "Edit brew",
         "ADJUST_FIELDS": "Adjust fields",

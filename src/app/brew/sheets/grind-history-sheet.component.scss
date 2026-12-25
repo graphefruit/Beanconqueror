@@ -1,0 +1,152 @@
+@use '../../../theme/row-key';
+
+// The rows reach a little beyond the edge of the title, with the ground of a press.
+$reach: var(--bq-space-2);
+
+.of,
+p {
+  margin: 0 var(--bq-gutter) var(--bq-space-3);
+  font-size: var(--bq-type-group);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// While there is none. Only a long word is hyphenated, as in the title above.
+p {
+  margin-block-end: 0;
+  padding-block: var(--bq-space-2);
+  font-size: inherit;
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
+}
+
+ion-content::part(scroll) {
+  padding-block-end: calc(var(--bq-space-6) + var(--bq-sheet-inset));
+}
+
+ul {
+  container-type: inline-size;
+  margin: 0 calc(var(--bq-gutter) - $reach);
+  padding: 0;
+  list-style: none;
+}
+
+li + li::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin-inline: $reach;
+  background: var(--bq-card-line);
+}
+
+button {
+  border-radius: var(--bq-radius-tile);
+  @include row-key.look;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(5.2rem, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(var(--bq-space-1) / 2) var(--bq-space-3);
+  width: 100%;
+  min-height: calc(var(--bq-space-1) * 16);
+  padding: $reach;
+}
+
+.grind {
+  --bq-sentence-figure: 1em;
+  font-size: 2rem;
+  line-height: 1.05;
+}
+
+// A sentence has the row to itself.
+.words {
+  grid-column: 1 / -1;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.3;
+  hyphens: manual;
+  overflow-wrap: break-word;
+
+  ~ .brought {
+    grid-column: 1 / 3;
+  }
+}
+
+.result {
+  --bq-sentence-figure: 1.2em;
+  --bq-figure-unit: currentColor;
+  display: block;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.when {
+  --bq-sentence-figure: 1.05em;
+  --bq-sentence-figure-weight: 500;
+  display: block;
+  font-size: var(--bq-type-label);
+  line-height: 1.35;
+  color: var(--bq-text-secondary);
+}
+
+.rated {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--bq-space-1) * 0.75);
+}
+
+.rating,
+.best {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 1.25);
+}
+
+.best {
+  gap: var(--bq-space-1);
+  font-size: var(--bq-type-label);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+
+  ion-icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--bq-best);
+  }
+}
+
+.older {
+  display: block;
+  min-height: var(--bq-touch-target);
+  margin-inline: calc(var(--bq-gutter) - $reach);
+  padding: $reach;
+  font-weight: 600;
+}
+
+// Phones of 320, and large text on others: what it has brought goes below.
+@container (width < 20em) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .row .brought {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+}
+
+// Large text: one below the other.
+@container (width < 13em) {
+  .row.row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row.row > * {
+    grid-area: auto;
+    align-items: flex-start;
+  }
+}
