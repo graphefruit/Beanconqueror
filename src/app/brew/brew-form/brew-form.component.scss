@@ -1,3 +1,5 @@
+@use '../../../theme/paper-card';
+
 /* A box of its own would lie between the page and its three rows. Each part names its row, or it
    would move out of the way of the live view. */
 :host {
@@ -44,6 +46,12 @@ ion-content {
     var(--bq-gutter),
     calc((100% - var(--bq-brew-column)) / 2)
   );
+}
+
+/* What the last choice has changed is a card of its own. */
+app-note-line {
+  @include paper-card.surface;
+  padding-inline: var(--bq-card-pad);
 }
 
 /* Over the title, which Ionic lays at 10, and the paper. The bar below them is that of both. */
