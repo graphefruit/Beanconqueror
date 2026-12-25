@@ -11,6 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { IonApp, ModalController, provideIonicAngular } from '@ionic/angular';
 
 import { OverlayStackA11yService } from '../../../../services/a11y/overlay-stack-a11y.service';
+import { nextModal } from '../../../../test-utils/next-modal';
 import { openSheet, SheetResult } from '../open-sheet';
 
 @Component({
@@ -57,36 +58,38 @@ const frame = () => new Promise((next) => requestAnimationFrame(next));
 
 describe('a sheet above what stays in use', () => {
   let fixture: ComponentFixture<BrewComponent>;
+  let modal: HTMLIonModalElement | undefined;
   let closed: Promise<SheetResult<unknown>>;
 
   function find(selector: string): HTMLElement {
-    return document.querySelector(selector);
-  }
-
-  function modal(): HTMLIonModalElement {
-    return document.querySelector('ion-modal');
+    return (fixture.nativeElement as HTMLElement).querySelector(selector);
   }
 
   /** The upper and the lower edge of a part in the shadow root of the modal. */
   function edges(selector: string): number[] {
-    const { top, bottom } = modal()
-      .shadowRoot.querySelector(selector)
+    const { top, bottom } = modal.shadowRoot
+      .querySelector(selector)
       .getBoundingClientRect();
     return [Math.round(top), Math.round(bottom)];
   }
 
+  /** What a tap at this point reaches, whatever another spec has left in the document. */
+  function under(x: number, y: number): Element | undefined {
+    return document
+      .elementsFromPoint(x, y)
+      .find((element) => (fixture.nativeElement as Element).contains(element));
+  }
+
   /** Opens it as a phone does, or as a dialog in the middle of a tablet. */
   async function open(tablet = false): Promise<void> {
+    const shown = nextModal();
     closed = openSheet(TestBed.inject(ModalController), {
       component: SheetComponent,
       props: {},
       tablet,
       above: fixture.componentInstance.bar().nativeElement,
     });
-    const presented = new Promise((resolve) =>
-      document.addEventListener('ionModalDidPresent', resolve, { once: true }),
-    );
-    await presented;
+    modal = await shown;
     // Ionic sets up how the sheet is dragged right after it.
     await frame();
   }
@@ -109,7 +112,8 @@ describe('a sheet above what stays in use', () => {
   });
 
   afterEach(async () => {
-    await modal()?.dismiss();
+    await modal?.dismiss();
+    modal = undefined;
     (fixture.nativeElement as HTMLElement).remove();
   });
 
@@ -127,7 +131,7 @@ describe('a sheet above what stays in use', () => {
     try {
       await open();
       const { backgroundColor, opacity } = getComputedStyle(
-        modal().shadowRoot.querySelector('ion-backdrop'),
+        modal.shadowRoot.querySelector('ion-backdrop'),
       );
 
       expect([backgroundColor, opacity]).toEqual(['rgb(33, 25, 20)', '0.45']);
@@ -179,20 +183,18 @@ describe('a sheet above what stays in use', () => {
     const [top] = edges('.modal-wrapper');
     const done = find('.done').getBoundingClientRect();
 
-    expect(document.elementFromPoint(done.x + 2, done.y + 2)).toBe(
-      find('.done'),
-    );
-    expect(document.elementFromPoint(20, 10)).toBe(modal());
-    expect(document.elementFromPoint(20, top - 5)).toBe(modal());
+    expect(under(done.x + 2, done.y + 2)).toBe(find('.done'));
+    expect(under(20, 10)).toBe(modal);
+    expect(under(20, top - 5)).toBe(modal);
   });
 
   it('closes with a tap beside it, as every sheet, and with none on it', async () => {
     await open();
-    modal().shadowRoot.querySelector<HTMLElement>('.modal-wrapper').click();
+    modal.shadowRoot.querySelector<HTMLElement>('.modal-wrapper').click();
     find('.close').click();
     expect(find('.close')).not.toBeNull();
 
-    (document.elementFromPoint(20, 10) as HTMLElement).click();
+    (under(20, 10) as HTMLElement).click();
 
     expect(await closed).toEqual({ data: undefined, role: 'backdrop' });
   });
@@ -200,7 +202,7 @@ describe('a sheet above what stays in use', () => {
   describe('for a keyboard', () => {
     function guards(): HTMLElement[] {
       return [
-        ...document.querySelectorAll<HTMLElement>(
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
           'ion-app > [tabindex="0"][aria-hidden="true"]',
         ),
       ];

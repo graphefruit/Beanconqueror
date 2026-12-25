@@ -21,6 +21,7 @@ import {
 
 import { provideTranslateService } from '@ngx-translate/core';
 
+import { nextModal } from '../../../../test-utils/next-modal';
 import { SheetHeadComponent } from '../../sheet-head/sheet-head.component';
 import { openSheet } from '../open-sheet';
 
@@ -97,17 +98,14 @@ const EDGE = 'rgb(138, 116, 100)';
 
 describe('a flat sheet', () => {
   let fixture: ComponentFixture<PhoneComponent>;
-
-  function modal(): HTMLIonModalElement {
-    return document.querySelector('ion-modal');
-  }
+  let modal: HTMLIonModalElement | undefined;
 
   /** Where a part begins and ends in the sheet: from its sides and its upper edge. */
   function place(selector: string): Record<string, number> {
-    const sheet = modal()
-      .shadowRoot.querySelector('.modal-wrapper')
+    const sheet = modal.shadowRoot
+      .querySelector('.modal-wrapper')
       .getBoundingClientRect();
-    const part = modal().querySelector(selector).getBoundingClientRect();
+    const part = modal.querySelector(selector).getBoundingClientRect();
     return {
       start: Math.round(part.left - sheet.left),
       end: Math.round(sheet.right - part.right),
@@ -118,7 +116,7 @@ describe('a flat sheet', () => {
 
   /** A part in the shadow root of an Ionic element. */
   function inside(selector: string, part: string): Element {
-    return modal().querySelector(selector).shadowRoot.querySelector(part);
+    return modal.querySelector(selector).shadowRoot.querySelector(part);
   }
 
   function drawn(selector: string, part: string): CSSStyleDeclaration {
@@ -135,17 +133,15 @@ describe('a flat sheet', () => {
     props = {},
     component: Type<unknown> = SheetComponent,
   ): Promise<void> {
-    const shown = new Promise((resolve) =>
-      document.addEventListener('ionModalDidPresent', resolve, { once: true }),
-    );
+    const shown = nextModal();
     void openSheet(TestBed.inject(ModalController), {
       component,
       props,
       tablet: false,
       flat,
     });
-    await shown;
-    while (modal().querySelector('ion-item:not(.hydrated)')) {
+    modal = await shown;
+    while (modal.querySelector('ion-item:not(.hydrated)')) {
       await new Promise((next) => requestAnimationFrame(next));
     }
   }
@@ -169,23 +165,24 @@ describe('a flat sheet', () => {
 
   afterEach(async () => {
     document.documentElement.style.fontSize = '';
-    await modal()?.dismiss();
+    await modal?.dismiss();
+    modal = undefined;
     (fixture.nativeElement as HTMLElement).remove();
   });
 
   it('is as light as a card and has no grip', async () => {
     await open(true);
-    const wrapper = modal().shadowRoot.querySelector('.modal-wrapper');
+    const wrapper = modal.shadowRoot.querySelector('.modal-wrapper');
 
     expect(getComputedStyle(wrapper).backgroundColor).toBe(WHITE);
-    expect(modal().shadowRoot.querySelector('.modal-handle')).toBeNull();
+    expect(modal.shadowRoot.querySelector('.modal-handle')).toBeNull();
   });
 
   it('begins with its title in a row of 44, closer to its edge on a low screen', async () => {
     const top = matchMedia('(max-height: 600px)').matches ? 8 : 12;
 
     await open(true);
-    const title = getComputedStyle(modal().querySelector('h1'));
+    const title = getComputedStyle(modal.querySelector('h1'));
 
     expect(place('app-sheet-head')).toEqual({
       start: 0,
@@ -225,7 +222,7 @@ describe('a flat sheet', () => {
 
   it('has its rows on itself and in no card, the words at the edge of the title', async () => {
     await open(true);
-    const rows = getComputedStyle(modal().querySelector('ion-list'));
+    const rows = getComputedStyle(modal.querySelector('ion-list'));
 
     expect([rows.boxShadow, rows.borderTopWidth]).toEqual(['none', '0px']);
     expect(place('ion-item')).toEqual(
@@ -233,7 +230,7 @@ describe('a flat sheet', () => {
     );
     expect(place('.name').start).toBe(16);
     // A rounded row would bend the line below it.
-    const between = modal().querySelector('ion-item:nth-child(2)').shadowRoot;
+    const between = modal.querySelector('ion-item:nth-child(2)').shadowRoot;
     expect(
       getComputedStyle(between.querySelector('.item-native')).borderRadius,
     ).toBe('0px');
@@ -294,7 +291,7 @@ describe('a flat sheet', () => {
   it('leads a row with its name, the line below it quiet', async () => {
     await open(true, {}, MarksComponent);
     const letters = (selector: string) => {
-      const style = getComputedStyle(modal().querySelector(selector));
+      const style = getComputedStyle(modal.querySelector(selector));
       return [style.fontSize, style.fontWeight];
     };
 
@@ -305,7 +302,7 @@ describe('a flat sheet', () => {
 
   it('has one ring around a row that a key has reached, and a ground below a pressed one', async () => {
     await open(true, {}, MarksComponent);
-    const [reached, pressed] = modal().querySelectorAll('ion-item');
+    const [reached, pressed] = modal.querySelectorAll('ion-item');
     // As Ionic marks them.
     reached.classList.add('ion-focused');
     reached.querySelector('ion-radio').classList.add('ion-focused');
@@ -340,11 +337,11 @@ describe('a flat sheet', () => {
 
   it('leaves every other sheet as it is', async () => {
     await open(false);
-    const wrapper = modal().shadowRoot.querySelector('.modal-wrapper');
+    const wrapper = modal.shadowRoot.querySelector('.modal-wrapper');
 
     expect(getComputedStyle(wrapper).backgroundColor).not.toBe(WHITE);
-    expect(modal().shadowRoot.querySelector('.modal-handle')).not.toBeNull();
-    expect(getComputedStyle(modal().querySelector('h1')).fontSize).toBe('17px');
+    expect(modal.shadowRoot.querySelector('.modal-handle')).not.toBeNull();
+    expect(getComputedStyle(modal.querySelector('h1')).fontSize).toBe('17px');
     expect(place('ion-item').start).toBe(17);
   });
 });

@@ -18,6 +18,7 @@ import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { VesselStore } from '../../stores/vessels/vessel.store';
+import { nextModal } from '../../test-utils/next-modal';
 import { Announcer } from '../a11y/announcer.service';
 import { ChooserInputs, ChooserKind, EntityChooser } from '../entity-chooser';
 import { UIMillHelper } from '../uiMillHelper';
@@ -61,20 +62,17 @@ const frame = () => new Promise((next) => requestAnimationFrame(next));
 
 describe('the sheet of a chooser with a search', () => {
   let phone: ComponentFixture<PhoneComponent>;
-
-  function modal(): HTMLIonModalElement {
-    return document.querySelector('ion-modal');
-  }
+  let modal: HTMLIonModalElement | undefined;
 
   function upperEdge(): number {
-    const { top } = modal()
-      .shadowRoot.querySelector('.modal-wrapper')
+    const { top } = modal.shadowRoot
+      .querySelector('.modal-wrapper')
       .getBoundingClientRect();
     return Math.round(top);
   }
 
   function shownNames(): string[] {
-    return [...modal().querySelectorAll('ion-radio')]
+    return [...modal.querySelectorAll('ion-radio')]
       .map((radio) => radio.textContent)
       .flatMap((text) => NAMES.filter((name) => text.includes(name)));
   }
@@ -83,18 +81,16 @@ describe('the sheet of a chooser with a search', () => {
     kind: K,
     inputs: ChooserInputs[K],
   ): Promise<void> {
-    const shown = new Promise((resolve) =>
-      document.addEventListener('ionModalDidPresent', resolve, { once: true }),
-    );
+    const shown = nextModal();
     void TestBed.inject(EntityChooser).choose(kind, inputs);
-    await shown;
-    while (modal().querySelector('ion-item:not(.hydrated)')) {
+    modal = await shown;
+    while (modal.querySelector('ion-item:not(.hydrated)')) {
       await frame();
     }
   }
 
   async function search(text: string): Promise<void> {
-    const field = modal().querySelector('ion-searchbar');
+    const field = modal.querySelector('ion-searchbar');
     field.value = text;
     field.dispatchEvent(
       new CustomEvent('ionInput', { detail: { value: text } }),
@@ -143,7 +139,8 @@ describe('the sheet of a chooser with a search', () => {
   });
 
   afterEach(async () => {
-    await modal()?.dismiss();
+    await modal?.dismiss();
+    modal = undefined;
     (phone.nativeElement as HTMLElement).remove();
   });
 
