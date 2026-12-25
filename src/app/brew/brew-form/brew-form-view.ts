@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
+import { stopGrams } from '../../../stores/brews/brew-target-rules';
 import {
   cellsNamedBy,
   readingCells,
@@ -13,7 +14,6 @@ import {
   fieldView,
 } from '../../../stores/brews/field-view-rules';
 import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
-import { machineStop } from '../../../stores/brews/machine-choice-rules';
 import type { MachineFacts } from '../machines/machine-face';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
@@ -93,20 +93,16 @@ export class BrewFormView {
   );
 
   public readonly recipe = this.shown(() => {
-    const { machine, webhookGrams } = this.brew.entry();
-    const target = this.brew.target();
     const { sources } = this.facts.now();
     return recipeView({
       views: this.fields(),
       phase: this.phase(),
-      target,
-      stop:
-        target === 'machine'
-          ? (machineStop(machine, MACHINE_FACES)?.now?.weight ?? 0)
-          : (webhookGrams ??
-            this.stored.settings().brew_by_weight_webhook
-              ?.defaultTargetWeight ??
-            0),
+      target: this.brew.target(),
+      stop: stopGrams(this.brew.entry(), {
+        style: this.brew.style(),
+        faces: MACHINE_FACES,
+        webhook: this.stored.settings().brew_by_weight_webhook,
+      }),
       isWeighed: sources.weight !== null,
       isFirstBrew: this.stored.choice().index().newest === undefined,
       words: this.facts.words(),

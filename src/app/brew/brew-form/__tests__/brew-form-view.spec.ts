@@ -122,6 +122,20 @@ describe('what the parts of the form are given', () => {
     expect(view.recipe().target?.text).toBe('40');
   });
 
+  it('is that weight also where an older version has stored it as text', async () => {
+    const view = await opened('espresso', {
+      settings: settings(true, {
+        brew_by_weight_webhook: {
+          active: true,
+          url: 'http://plug.local',
+          defaultTargetWeight: '36,5',
+        },
+      } as object),
+    });
+
+    expect(view.recipe().target?.text).toBe('36,5');
+  });
+
   it('is no grinder where the brew has no field for one', async () => {
     const { manage_parameters } = settings(true);
     const view = await opened('espresso', {
