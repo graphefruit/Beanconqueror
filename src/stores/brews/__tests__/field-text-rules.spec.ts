@@ -10,13 +10,16 @@ import {
 import type { ShownFrom, ShownValues } from '../brew-entry-rules';
 import { BREW_FIELDS } from '../brew-fields';
 import {
+  fieldKeyboard,
   fieldNumber,
   fieldText,
   FieldWriting,
+  isTypedField,
   readField,
   TypedField,
   typedTime,
 } from '../field-text-rules';
+import { KEYS } from './field-facts';
 
 const NICHE: IGrindScale = { kind: 'number', step: 0.5, min: 0, max: 50 };
 const COMANDANTE: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -556,6 +559,53 @@ describe('the number that stands in a field of a brew', () => {
     expect(numberOf('grind_size', '14')).toBeUndefined();
     expect(numberOf('brew_time', 28)).toBeUndefined();
     expect(numberOf('coffee_type', '3')).toBeUndefined();
+  });
+});
+
+describe('the keyboard that a field of a brew is typed on', () => {
+  const keyboards = (writing: Partial<FieldWriting> = {}) => {
+    const on = (keyboard: string) =>
+      KEYS.filter(isTypedField).filter(
+        (field) => fieldKeyboard(field, { ...GERMAN, ...writing }) === keyboard,
+      );
+    return { digits: on('numeric'), numbers: on('decimal'), words: on('text') };
+  };
+  const TEXTS: TypedField[] = [
+    'pressure_profile',
+    'note',
+    'coffee_type',
+    'coffee_concentration',
+  ];
+
+  it('is that of digits for a time, that of words for a text, and else that of numbers', () => {
+    const { digits, numbers, words } = keyboards();
+
+    expect([...digits].sort()).toEqual([...TIMES].sort());
+    expect(words).toEqual(['grind_size', ...TEXTS]);
+    expect(numbers).toEqual([
+      'grind_weight',
+      'brew_quantity',
+      'brew_temperature',
+      'bean_weight_in',
+      'mill_speed',
+      'brew_beverage_quantity',
+      'tds',
+      'rating',
+    ]);
+  });
+
+  it('has a comma for the milliseconds of a time, where those are shown', () => {
+    const { digits, numbers } = keyboards({ msDigits: 1 });
+
+    expect(digits).toEqual([]);
+    expect(numbers).toEqual(jasmine.arrayContaining([...TIMES]));
+  });
+
+  it('is that of numbers for a grind size where somebody has set that', () => {
+    const { numbers, words } = keyboards({ grindAsNumber: true });
+
+    expect(numbers).toContain('grind_size');
+    expect(words).toEqual(TEXTS);
   });
 });
 
