@@ -107,14 +107,18 @@ export function withMachine(
   });
 }
 
-/** The same for what an undo goes by, or it would take the answer for something entered since. */
+/**
+ * The same for what an undo goes by, or it would take the answer for something entered since.
+ * A shot that comes back with it was made with what stands there.
+ */
 export function stepWithMachine(
   step: UndoStep,
   sources: MachineSources,
 ): UndoStep {
+  const isOver = sources.isOver || step.shot !== undefined;
   return {
     ...step,
-    before: withMachine(step.before, sources),
+    before: withMachine(step.before, { ...sources, isOver }),
     after: withMachine(step.after, sources),
   };
 }

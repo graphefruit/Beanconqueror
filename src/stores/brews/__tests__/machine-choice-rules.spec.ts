@@ -10,12 +10,14 @@ import type { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparati
 import { freezeInDev } from '../../core/read-only';
 import { storedBrew } from '../../preparations/__tests__/preparation-fixtures';
 import { asOpened, isBegun } from '../brew-entry-rules';
+import { thrownAway } from '../brew-entry-undo-rules';
 import {
   machineChoice,
   machineOf,
   stepWithMachine,
 } from '../machine-choice-rules';
 import { Kitchen, MachineForm } from './machine-form';
+import { shotWith } from './played-brew';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE, NONE } =
   PreparationDeviceType;
@@ -678,6 +680,22 @@ describe('once the shot of a new brew is over', () => {
 
     expect(form.entry.machine).toEqual(machine);
     expect(form.isGone).toBeFalse();
+  });
+
+  it('a machine that answers after a reset leaves the shot alone that can be had back', () => {
+    const late = new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens('xenia')
+      .starts()
+      .stops();
+    const step = thrownAway(late.entry, shotWith({}));
+
+    const { before, after } = stepWithMachine(
+      step,
+      late.resumes().answers(EVERYTHING).sources(),
+    );
+
+    expect(before.machine).toBeUndefined();
+    expect(after.machine.params).toEqual(CHOSEN[XENIA](36, 30));
   });
 
   it('the choice is made anew for the next shot, with "Reset" and with "Resume"', () => {
