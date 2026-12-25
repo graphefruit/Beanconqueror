@@ -417,6 +417,44 @@ describe('a choice in the form of a brew', () => {
     expect(brew.state.entry().machine?.type).toBe(MOVE2);
   });
 
+  it('is not made from the tap on "Start" to the end of the shot, whatever chooser is still open', () => {
+    const methods = [
+      espresso({ connectedPreparationDevice: { type: SANREMO_YOU } } as object),
+      v60({ connectedPreparationDevice: { type: MOVE2 } } as object),
+    ];
+    const brew = new HeldBrew(
+      { by: 'method', method: 'espresso' },
+      kitchen({ methods }),
+    );
+    brew.editor.chooseBean('brazil');
+    const chooses = () => [
+      brew.editor.chooseBean('kenya'),
+      brew.editor.chooseMethod('v60'),
+      brew.editor.chooseMill('comandante'),
+      brew.editor.chooseSource(BREWS[2]),
+      brew.editor.addBean('kenya'),
+      brew.editor.removeBean(0),
+      brew.editor.undoChoice(),
+    ];
+    const now = () => [brew.state.entry(), brew.state.plan()];
+
+    const before = now();
+    brew.session.state.set({ phase: 'starting' });
+    expect(chooses()).not.toContain(true);
+    brew.session.state.set({ phase: 'waiting', for: 'machine' });
+    expect(chooses()).not.toContain(true);
+    expect(now()).toEqual(before);
+
+    brew.session.start('scaleButton');
+    const started = now();
+    expect(chooses()).not.toContain(true);
+    expect(now()).toEqual(started);
+
+    brew.session.stop();
+    expect(brew.editor.chooseMethod('v60')).toBeTrue();
+    expect(brew.state.method()).toBe('v60');
+  });
+
   describe('of a method without a field for the brew time', () => {
     const WITHOUT = {
       use_custom_parameters: true,

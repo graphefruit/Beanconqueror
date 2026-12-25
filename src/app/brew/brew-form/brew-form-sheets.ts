@@ -9,6 +9,7 @@ import {
 
 import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
+import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
 import { BREW_SESSION } from './brew-form-session';
 import type { BrewSheet } from './told';
@@ -101,9 +102,8 @@ export class BrewFormSheets {
 
   /** The bar that has to stay in reach: that of a brew which is under way. */
   private barInUse(): HTMLElement | null {
-    const { phase } = this.session.state();
-    return phase === 'before' || phase === 'done'
-      ? null
-      : this.page.querySelector<HTMLElement>('app-form-foot');
+    return isUnderWay(this.session.state())
+      ? this.page.querySelector<HTMLElement>('app-form-foot')
+      : null;
   }
 }
