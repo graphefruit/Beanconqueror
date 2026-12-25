@@ -1289,6 +1289,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The same with a question of the form itself, which can keep the input   | `DiscardGuard` with a function as `question`, and `kept`               | `src/services/discardGuard/discard-guard.ts`                  |
 | Lead from the form of a brew to a page, which would open below it       | `BrewDuties.leaveFor()`                                                | `src/app/brew/brew-form/brew-duties.ts`                       |
 | Put a brew that is left aside as the draft, or give it up               | `BrewDrafts`                                                           | `src/app/brew/brew-form/brew-drafts.ts`                       |
+| A message with a key of its own; one in the place of the one before     | `UIToast.showActionToast()`, `showUndoToast()`, both with `key`        | `src/services/uiToast.ts`                                     |
 | Close a full-screen view with Android back                              | `dismissOnHardwareBack()`                                              | `src/services/discardGuard/`                                  |
 | Equipment form in a modal or beside the list                            | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | Sheet title and hiding the drag handle from screen readers              | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
