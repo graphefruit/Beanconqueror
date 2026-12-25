@@ -267,10 +267,24 @@ function hintOf(
     return beans.length === 1 ? beans[0].tooMuch : undefined;
   }
   return key === 'grind_size' && grindFor && text !== ''
-    ? t(from === 'own' ? 'BREW_FIELD.OWN_GRIND_FOR' : 'BREW_FIELD.GRIND_FOR', {
-        mill: grindFor.name,
-      })
+    ? otherGrinderText(grindFor.name, from === 'own', t)
     : undefined;
+}
+
+/** Nobody knows the name of a grinder that was deleted. */
+function otherGrinderText(
+  mill: string | undefined,
+  isOwn: boolean,
+  t: AppText,
+): string {
+  if (!mill) {
+    return t(
+      isOwn ? 'BREW_FIELD.OWN_GRIND_FOR_OTHER' : 'BREW_FIELD.GRIND_FOR_OTHER',
+    );
+  }
+  return t(isOwn ? 'BREW_FIELD.OWN_GRIND_FOR' : 'BREW_FIELD.GRIND_FOR', {
+    mill,
+  });
 }
 
 export function fieldView(

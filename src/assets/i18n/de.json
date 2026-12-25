@@ -1672,6 +1672,8 @@
         "SCALE_GONE": "Waage fehlt",
         "GRIND_FOR": "für {{mill}}",
         "OWN_GRIND_FOR": "von dir · für {{mill}}",
+        "GRIND_FOR_OTHER": "für eine andere Mühle",
+        "OWN_GRIND_FOR_OTHER": "von dir · für eine andere Mühle",
         "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
         "LOCKED": "während der Brühung gesperrt",
         "NOTHING_TO_CHOOSE": "noch keins angelegt"
