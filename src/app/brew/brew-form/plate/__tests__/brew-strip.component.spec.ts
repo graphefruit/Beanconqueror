@@ -137,6 +137,13 @@ describe('BrewStripComponent', () => {
       for (const picture of pictures()) {
         expect(picture.tabIndex).toBe(-1);
         expect(widthOf(picture)).toBeGreaterThanOrEqual(44);
+        // A screen reader knows nothing of it, so it takes no focus with the tap.
+        const press = new MouseEvent('mousedown', {
+          bubbles: true,
+          cancelable: true,
+        });
+        picture.dispatchEvent(press);
+        expect(press.defaultPrevented).toBeTrue();
         picture.click();
       }
       expect(page.find('.pictures').ariaHidden).toBe('true');

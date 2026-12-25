@@ -1,5 +1,5 @@
 <div class="strip" [class.long]="isLong()" [class.locked]="locked()">
-  <div class="pictures" aria-hidden="true">
+  <div class="pictures" aria-hidden="true" (mousedown)="$event.preventDefault()">
     <div class="beans">
       @for (bean of beans(); track $index) {
         <button type="button" tabindex="-1" (click)="open('bean', $index)">
