@@ -460,13 +460,16 @@ describe('The end of a brew by what is measured', () => {
         expect(ends).toEqual([]);
       });
 
-      it('does not come where the brew is over by then, or another one listens', async () => {
-        for (const since of [undefined, {}]) {
+      for (const { what, since } of [
+        { what: 'the brew is over', since: undefined },
+        { what: 'another one listens', since: {} },
+      ]) {
+        it(`does not come where ${what} by then`, async () => {
           listening = since;
           await answer(false);
           expect(ends).toEqual([]);
-        }
-      });
+        });
+      }
 
       it('comes without a question while the machine still presses, or is left', () => {
         listening = undefined;
