@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { EntityChooser } from '../../../../services/entity-chooser';
 import { ScreenLoader } from '../../../../services/screenLoader/screen-loader.service';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import type { SheetModule } from '../../sheets/sheet-opener';
 import { AutomaticSave } from '../automatic-save';
 import { BrewDuties } from '../brew-duties';
 import { BrewEntryEditor } from '../brew-entry-editor';
@@ -151,19 +152,13 @@ describe('the sheets of the form', () => {
 
   it('load by their names, each with something that opens it', async () => {
     const loader = form.get(ScreenLoader);
-    const loaded: object[] = [];
-    spyOn(loader, 'load').and.callFake(async (load) => {
-      const file = await load();
-      loaded.push(file as object);
-      return file;
-    });
-    // A sheet of its own is closed at once.
-    const create = form.questions.create.bind(form.questions);
-    spyOn(form.questions, 'create').and.callFake(async (options) => {
-      const sheet = await create(options);
-      void form.questions.close();
-      return sheet;
-    });
+    const loaded: SheetModule[] = [];
+    const load = async (file: () => Promise<SheetModule>) => {
+      loaded.push(await file());
+      // Each has its own cases for what it does then.
+      return { open: () => undefined };
+    };
+    spyOn(loader, 'load').and.callFake(load as never);
     const names = [
       'bean anotherBean method mill water vessel tools change sources',
       'grindHistory grinderSetup fields machine import webhook mark timeOfDay',
@@ -177,6 +172,9 @@ describe('the sheets of the form', () => {
     }
 
     expect(new Set(loaded).size).toBe(names.length);
+    for (const { open } of loaded) {
+      expect(open).toEqual(jasmine.any(Function));
+    }
   });
 
   it('are told what was tapped, and in a shot which bar has to stay in reach', async () => {
@@ -239,24 +237,11 @@ describe('the sheets of the form', () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
-  it('open nothing any more where the form closes while they load', async () => {
-    let arrive: (sheet: object) => void;
-    const loading = new Promise<object>((resolve) => (arrive = resolve));
-    spyOn(form.get(ScreenLoader), 'load').and.returnValue(loading);
-    const open = jasmine.createSpy('open');
-
-    const opening = form.get(BrewFormSheets).open('bean');
-    form.close();
-    arrive({ open });
-    await opening;
-
-    expect(open).not.toHaveBeenCalled();
-  });
-
   describe('go with the brew that has opened them', () => {
     /** On top of the form, as Ionic has it, until it is closed; it holds one field. */
     let sheet: HTMLIonModalElement | undefined;
     let typed: string[];
+    let load: jasmine.Spy;
 
     beforeEach(async () => {
       await form.filled();
@@ -278,7 +263,7 @@ describe('the sheets of the form', () => {
           field.value = '0:07';
           field.focus();
         });
-      spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
+      load = spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
       spyOn(form.questions, 'getTop').and.callFake(() =>
         Promise.resolve(sheet),
       );
@@ -298,6 +283,16 @@ describe('the sheets of the form', () => {
       form.session.stop({ stoppedBy: 'weightReached' });
       expect(typed).toEqual(['0:07']);
 
+      await form.drawn();
+      expect(sheet).toBeUndefined();
+    });
+
+    it('as it ends, also the first where one has led to another', async () => {
+      await opened();
+      load.and.resolveTo({ open: () => undefined });
+      await form.get(BrewFormSheets).open('reference');
+
+      form.session.stop();
       await form.drawn();
       expect(sheet).toBeUndefined();
     });
@@ -339,5 +334,16 @@ describe('the sheets of the form', () => {
 
     await sheets.open('mill');
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('do not open any more where the form has closed while they loaded', async () => {
+    await form.drawn();
+    const open = jasmine.createSpy('open');
+    spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
+    const opening = form.get(BrewFormSheets).open('mill');
+    form.close();
+
+    await opening;
+    expect(open).not.toHaveBeenCalled();
   });
 });

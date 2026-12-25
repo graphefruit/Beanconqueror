@@ -67,7 +67,8 @@ export class BrewFormSheets {
 
   /** It loads: a second tap opens no second one. */
   private isLoading = false;
-  private isOpen = false;
+  /** How many are open: one can lead to another. */
+  private openSheets = 0;
 
   constructor() {
     this.session.events$
@@ -86,16 +87,15 @@ export class BrewFormSheets {
     this.isLoading = true;
     const loaded = await this.loader.load(SHEETS[sheet]);
     this.isLoading = false;
-    // The form can have closed meanwhile.
     if (!loaded || this.destroyRef.destroyed) {
       return;
     }
     const above = this.barInUse();
-    this.isOpen = true;
+    this.openSheets++;
     const isLedElsewhere = await runInInjectionContext(this.injector, () =>
       loaded.open({ ...asked, ...(above && { above }) }),
     );
-    this.isOpen = false;
+    this.openSheets--;
     // With a key of the bar, which stays in reach below a sheet, somebody has gone there.
     if (!isLedElsewhere && !this.focus.isIn('app-form-foot')) {
       this.focus.backTo(opener);
@@ -105,7 +105,7 @@ export class BrewFormSheets {
   private async follow(event: BrewEvent): Promise<void> {
     const isOver =
       event.kind === 'stopped' || (event.kind === 'reset' && event.shot);
-    if (!isOver || !this.isOpen) {
+    if (!isOver || this.openSheets === 0) {
       return;
     }
     if (!this.page.contains(document.activeElement)) {
