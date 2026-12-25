@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+// A row of a sheet as those in it: its words stand at the edge of the title, its line and its
+// ground reach 10 beyond them.
+h2 {
+  margin: 0 calc(var(--bq-gutter) - var(--bq-space-1) * 2.5);
+  border-block-start: 1px solid var(--bq-card-line);
+  font-size: var(--bq-type-body);
+}
+
+button {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 2.5);
+  width: 100%;
+  min-height: 52px;
+  padding: calc(var(--bq-space-1) * 1.75) calc(var(--bq-space-1) * 2.5);
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  text-align: start;
+  cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+ion-icon {
+  flex: none;
+  font-size: 1.375rem;
+  color: var(--bq-brass);
+
+  &.frozen {
+    color: var(--bq-ice);
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.count {
+  color: var(--bq-text-secondary);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.arrow {
+  font-size: 1.25rem;
+  color: var(--bq-text-secondary);
+  transition: transform var(--motion-fast) var(--motion-ease);
+
+  &.up {
+    transform: rotate(180deg);
+  }
+}

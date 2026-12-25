@@ -1317,16 +1317,37 @@ $bq-page: ':where(.bq-page):is(html *)';
     --bq-toggle-handle-size: 22px;
     --bq-toggle-border-width: 2px;
 
-    // With a search it is as high from the start as it gets, so the field stays
-    // under the finger while the list below it gets shorter.
-    &:has(ion-searchbar) {
+    // With a search or a folded part it is as high from the start as it gets, so
+    // the field stays under the finger while the list below it gets shorter, and
+    // what is on top stays where it is while a part unfolds.
+    &:has(ion-searchbar, app-fold-section) {
       --height: 100%;
     }
 
-    &:not(.bq-sheet--tall, :has(ion-searchbar)) {
+    &:not(.bq-sheet--tall, :has(ion-searchbar, app-fold-section)) {
       --max-height: calc(
         100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
       );
+    }
+
+    // A search has the edge of a field and no ground of its own, and it reaches
+    // from the edge of the title to that of the ✕.
+    ion-searchbar.bq-search {
+      --background: transparent;
+      width: auto;
+      margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
+      padding: 0;
+
+      .searchbar-input {
+        min-height: var(--bq-touch-target);
+        border-color: var(--bq-border-field);
+      }
+    }
+
+    // A slider keeps its knobs within the edges of the words, at both ends alike,
+    // in a row or without one.
+    ion-range {
+      padding-inline: calc(var(--knob-size) / 2);
     }
 
     // Chosen or switched on is red here, in every row. The marks keep their size
@@ -1959,4 +1980,58 @@ $bq-page: ':where(.bq-page):is(html *)';
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+// In reach (UIToast): the words stand quietly beside their key, which shows by the line below it
+// that it is one, and each key is as large as any other of the app. Its edge can be told from the
+// dark head of a form as well, which it may lie over with large text; in dark mode it is light.
+:root ion-toast.bq-toast-in-reach {
+  --background: var(--bq-selected-fill);
+  --color: var(--bq-selected-text);
+  --button-color: var(--bq-selected-text);
+  --border-color: var(--bq-head-border);
+  --min-height: 0;
+  --max-width: calc(26.25rem - 2px);
+  --start: var(--bq-gutter);
+  --end: var(--bq-gutter);
+  font-size: var(--bq-type-group);
+  font-weight: 400;
+  letter-spacing: normal;
+
+  &::part(content) {
+    padding-block: calc(var(--bq-space-1) * 2.75);
+  }
+
+  // The key keeps the distance to the words itself.
+  &:not(.bq-toast-stacked)::part(content) {
+    padding-inline-end: 0;
+  }
+
+  &::part(message) {
+    line-height: 1.35;
+  }
+
+  &::part(button) {
+    min-width: var(--bq-touch-target);
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-2);
+    border-radius: var(--bq-radius-tile);
+    font-size: inherit;
+    font-weight: 600;
+    letter-spacing: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.27em;
+  }
+
+  // So its sign stands as far from the edge as the words do.
+  &::part(button cancel) {
+    margin-inline-end: calc(var(--bq-space-2) * -1);
+    color: inherit;
+  }
+
+  &::part(button):focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-selected-text);
+    outline-offset: calc(var(--bq-focus-ring-width) * -1);
+  }
 }

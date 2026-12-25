@@ -1644,6 +1644,15 @@
         "SCALE_ON_CHANGE": "Die Waage ist verbunden, sendet das Gewicht aber erst, wenn es sich ändert. Leg etwas auf die Waage.",
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
+    "BEAN_CHOICE": {
+        "ROASTED": "geröstet {{date}}",
+        "ALL_IN_BREW": "Alle deine Bohnen sind schon in dieser Brühung.",
+        "NONE_IN_STOCK": "Keine weitere Bohne vorrätig.",
+        "NEW": "Neue Bohne anlegen",
+        "ANOTHER": "Weitere Bohne",
+        "REMOVE": "Entfernen",
+        "CHOOSE_NTH": "Bohne {{number}} wählen"
+    },
     "BREW_BEAN_LINE": {
         "LEFT": "noch {{grams}}",
         "ONLY_LEFT": "nur noch {{grams}}",
@@ -1702,6 +1711,26 @@
         "DELETED_BEANS": "gelöschte Bohnen",
         "DELETED_METHOD": "eine gelöschte Zubereitung",
         "DELETED_GRINDER": "eine gelöschte Mühle"
+    },
+    "BREW_LEAVE": {
+        "DRAFT_TITLE": "Als Entwurf behalten?",
+        "DRAFT_TEXT": "Deine nächste neue Brühung beginnt damit. Beendest du die App, geht er verloren.",
+        "DRAFT_REPLACES": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}}.",
+        "DRAFT_REPLACES_NAMED": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}} ({{beans}}).",
+        "KEEP": "Behalten",
+        "DISCARD": "Verwerfen",
+        "BACK": "Zurück zur Brühung",
+        "RECORDING_TITLE": "Aufnahme läuft",
+        "RECORDING_TEXT": "Die Brühung ist noch nicht gespeichert.",
+        "RECORDING_ANEW_TEXT": "Die neue Aufnahme geht sonst verloren. Die gespeicherte Brühung bleibt, wie sie war.",
+        "GO_ON": "Weiter aufnehmen",
+        "SHOT_TITLE": "Noch nicht gespeichert",
+        "SHOT_TEXT": "Die aufgezeichnete Brühung geht sonst verloren.",
+        "CHANGES_TITLE": "Änderungen nicht gespeichert",
+        "CHANGES_TEXT": "Was du an dieser Brühung geändert hast, geht sonst verloren.",
+        "DRAFT_KEPT": "Entwurf behalten",
+        "DRAFT_DISCARDED": "Entwurf verworfen",
+        "DRAFT_BACK": "Entwurf wieder da"
     },
     "BREW_FIELD": {
         "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",

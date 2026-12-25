@@ -2,10 +2,11 @@
 
 // The label over the quick buttons or the date, both at the text edge as in
 // the cells: every date row looks the same, whatever the length of its label
-// and the width of the screen.
+// and the width of the screen. A sheet sets --date-row-edge to its own.
 :host {
   display: block;
-  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4) 0;
+  padding: calc(var(--bq-space-1) * 1.5) var(--date-row-edge, var(--bq-space-4))
+    0;
 }
 
 .label {

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, ModalOptions } from '@ionic/angular';
 
+import { BeanChooserComponent } from '../../app/beans/bean-chooser/bean-chooser.component';
 import { BeanModalSelectComponent } from '../../app/beans/bean-modal-select/bean-modal-select.component';
 import { MillModalSelectComponent } from '../../app/mill/mill-modal-select/mill-modal-select.component';
 import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
@@ -55,7 +56,7 @@ describe('EntityChooser', () => {
   });
 
   const KINDS: [ChooserKind, Type<unknown>][] = [
-    ['bean', BeanModalSelectComponent],
+    ['bean', BeanChooserComponent],
     ['mill', MillModalSelectComponent],
     ['water', WaterModalSelectComponent],
     ['preparation', PreparationModalSelectComponent],
@@ -105,7 +106,7 @@ describe('EntityChooser', () => {
 
     expect(opened[0].cssClass).toContain('bq-sheet');
     expect(opened[0].breakpoints).toBeUndefined();
-    // The chooser of vessels has no id of its own, so Ionic gives it one.
+    // This one closes itself without an id, so Ionic gives it one.
     expect('id' in opened[0]).toBeFalse();
   });
 
@@ -120,6 +121,15 @@ describe('EntityChooser', () => {
     expect(await chooser.choose('mill', { selectedValues: [] })).toEqual({
       uuids: ['df64'],
       burr: 'ssp',
+    });
+  });
+
+  it('gives back what a chooser of its own kind answers, and its key that was pressed', async () => {
+    answer = { uuids: ['kiambu'], pressed: 'another' };
+
+    expect(await chooser.choose('bean', { selectedValues: [] })).toEqual({
+      uuids: ['kiambu'],
+      pressed: 'another',
     });
   });
 

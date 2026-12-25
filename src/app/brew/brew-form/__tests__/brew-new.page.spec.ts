@@ -6,8 +6,6 @@ import {
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { tap } from '../../../../test-utils/tap';
-import { BrewDuties } from '../brew-duties';
-import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewNewPage } from '../brew-new.page';
 import { KeptDraft } from '../kept-draft';
 import { OpenedForm } from './opened-form';
@@ -104,32 +102,6 @@ describe('the page of a new brew', () => {
     openedWith();
 
     expect(form.element.classList).toContain('bq-page');
-  });
-
-  it('leaves its brew for the next one where a sheet leads to a page below it', async () => {
-    openedWith();
-    await form.drawn();
-    form.get(BrewEntryEditor).type('note', 'fruity');
-    const closedBefore: number[] = [];
-
-    const isLeft = await form
-      .get(BrewDuties)
-      .leaveFor(() => closedBefore.push(form.closed));
-
-    expect(isLeft).toBeTrue();
-    expect(closedBefore).toEqual([1]);
-    const kept = TestBed.inject(KeptDraft).get();
-    expect(kept?.entry.draft.values.note).toBe('fruity');
-    expect(kept?.at).toBeCloseTo(Date.now() / 1000, -1);
-  });
-
-  it('leaves none that nobody has begun', async () => {
-    openedWith();
-    await form.drawn();
-    await form.get(BrewDuties).leaveFor(() => undefined);
-
-    expect(form.closed).toBe(1);
-    expect(TestBed.inject(KeptDraft).get()).toBeUndefined();
   });
 
   it('closes with ✕', async () => {

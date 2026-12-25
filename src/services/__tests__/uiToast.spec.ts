@@ -31,6 +31,7 @@ import {
 } from '../a11y/screen-reader-state.service';
 import {
   coveredBy,
+  IN_REACH_CLASS,
   INFO_TOAST_DURATION_MS,
   INFO_TOAST_DURATION_SCREEN_READER_MS,
   isStacked,
@@ -50,6 +51,8 @@ const TRANSLATIONS: Record<string, string> = {
   TOAST_UNDO_BUTTON: 'Undo',
   TOAST_UNDONE_A11Y: 'Undone',
   RESET_DONE: 'Reset: {{name}}',
+  LINK_KEPT: 'Link kept',
+  FORGET: 'Forget',
 };
 
 class FakeLiveRegion implements LiveRegion {
@@ -77,6 +80,7 @@ interface FakeToast extends HTMLElement {
   positionAnchor?: HTMLElement;
   layout?: string;
   cssClass?: string;
+  isInReach?: boolean;
 }
 
 function createToast(withShadowRoot = true): FakeToast {
@@ -687,6 +691,190 @@ describe('UIToast', () => {
 
       await uiToast.showInfoToast('Late', false, undefined, { until });
       expect(toasts[1].present).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a message with a button of its own', () => {
+    it('says the button with it and tells whether that was chosen', async () => {
+      const uiToast = createService();
+
+      const chosen = uiToast.showActionToast('LINK_KEPT', 'FORGET');
+      const passed = uiToast.showActionToast('LINK_KEPT', 'FORGET');
+      await drainMicrotasks();
+
+      const [first, second] = toasts;
+      expect(first.message).toBe('Link kept');
+      expect(first.duration).toBe(UNDO_TOAST_MS);
+      expect(first.buttons?.map(({ text }) => text)).toEqual([
+        'Forget',
+        undefined,
+      ]);
+      expect(liveRegion.heard[0].message).toBe('Link kept, Forget');
+
+      first.close(first.buttons[0].role);
+      second.close('timeout');
+      expect(await chosen).toBeTrue();
+      expect(await passed).toBeFalse();
+    });
+
+    it('gives way to the next one with the same key, also to one with Undo', async () => {
+      const uiToast = createService();
+
+      const kept = uiToast.showActionToast('LINK_KEPT', 'FORGET', {
+        key: 'link',
+      });
+      await drainMicrotasks();
+      const reset = uiToast.showUndoToast('RESET_DONE', {}, { key: 'link' });
+      await drainMicrotasks();
+      expect(await kept).toBeFalse();
+
+      void uiToast.showInfoToast('LINK_KEPT', true, undefined, { key: 'link' });
+      await drainMicrotasks();
+      expect(await reset).toBeFalse();
+
+      const another = uiToast.showUndoToast('RESET_DONE', {}, { key: 'scale' });
+      await drainMicrotasks();
+      toasts.at(-1).close('undo');
+      expect(await another).toBeTrue();
+    });
+
+    it('closes by its key once what it is about is over', async () => {
+      const uiToast = createService();
+      const kept = uiToast.showActionToast('LINK_KEPT', 'FORGET', {
+        key: 'link',
+      });
+      await drainMicrotasks();
+
+      uiToast.closeToast('scale');
+      uiToast.closeToast('link');
+
+      expect(await kept).toBeFalse();
+      expect(() => uiToast.closeToast('link')).not.toThrow();
+    });
+  });
+
+  describe('a message whose keys are in reach', () => {
+    let form: HTMLElement;
+    let field: HTMLInputElement;
+
+    beforeEach(() => {
+      form = document.createElement('div');
+      form.innerHTML = '<input /><footer></footer>';
+      document.body.append(form);
+      field = form.querySelector('input');
+    });
+
+    afterEach(() => {
+      form.remove();
+      toasts.forEach((toast) => toast.remove());
+    });
+
+    const above = () => form.querySelector('footer');
+
+    /** Ionic puts it into the page and gives it its buttons. */
+    const shown = async () => {
+      await drainMicrotasks();
+      const toast = toasts.at(-1);
+      const button = document.createElement('button');
+      toast.shadowRoot.append(button);
+      document.body.append(toast);
+      return { toast, button };
+    };
+    const closes = (toast: FakeToast, role: string) => {
+      toast.dispatchEvent(new CustomEvent('ionToastWillDismiss'));
+      toast.close(role);
+      return drainMicrotasks();
+    };
+
+    it('says so to whoever keeps the focus in a dialog, and looks like it', async () => {
+      const uiToast = createService();
+
+      void uiToast.showUndoToast('RESET_DONE', {}, { inReach: true });
+      void uiToast.showActionToast('LINK_KEPT', 'FORGET', { inReach: true });
+      void uiToast.showInfoToastBottom('LINK_KEPT', { inReach: true });
+      void uiToast.showUndoToast('RESET_DONE');
+      void uiToast.showActionToast('LINK_KEPT', 'FORGET');
+      void uiToast.showInfoToastBottom('LINK_KEPT');
+      await drainMicrotasks();
+
+      expect(toasts.map(({ isInReach }) => isInReach === true)).toEqual([
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+      ]);
+      expect(toasts.map(({ cssClass }) => cssClass)).toEqual([
+        IN_REACH_CLASS,
+        IN_REACH_CLASS,
+        IN_REACH_CLASS,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it('gives the focus back as it closes, to what had it before', async () => {
+      const uiToast = createService();
+      field.focus();
+      void uiToast.showUndoToast('RESET_DONE', {}, { inReach: true });
+      const { toast, button } = await shown();
+
+      button.focus();
+      expect(document.activeElement).toBe(toast);
+      await closes(toast, 'undo');
+
+      expect(document.activeElement).toBe(field);
+    });
+
+    it('gives it back past the guard through which it has left a dialog', async () => {
+      const uiToast = createService();
+      field.focus();
+      void uiToast.showUndoToast('RESET_DONE', {}, { inReach: true });
+      const { toast, button } = await shown();
+      const guard = document.createElement('div');
+      guard.tabIndex = 0;
+      guard.setAttribute('aria-hidden', 'true');
+      form.append(guard);
+
+      guard.focus();
+      button.focus();
+      await closes(toast, 'cancel');
+
+      expect(document.activeElement).toBe(field);
+    });
+
+    it('leaves the focus where somebody has gone with it meanwhile', async () => {
+      const uiToast = createService();
+      const other = document.createElement('input');
+      form.append(other);
+      field.focus();
+      void uiToast.showUndoToast('RESET_DONE', {}, { inReach: true });
+      const { toast, button } = await shown();
+
+      button.focus();
+      other.focus();
+      await closes(toast, 'timeout');
+
+      expect(document.activeElement).toBe(other);
+    });
+
+    it('answers in the same place that the one before it had', async () => {
+      const uiToast = createService();
+      const options = { above: above(), key: 'link', inReach: true } as const;
+      const reset = uiToast.showUndoToast('RESET_DONE', {}, options);
+      await drainMicrotasks();
+
+      void uiToast.showInfoToastBottom('LINK_KEPT', options);
+      await drainMicrotasks();
+
+      expect(await reset).toBeFalse();
+      expect(toasts.map(({ positionAnchor }) => positionAnchor)).toEqual([
+        above(),
+        above(),
+      ]);
+      expect(toasts[1].duration).toBe(INFO_TOAST_DURATION_MS);
     });
   });
 

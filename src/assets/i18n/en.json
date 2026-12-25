@@ -1644,6 +1644,15 @@
         "SCALE_ON_CHANGE": "The scale is connected but sends the weight only once it changes. Put something on the scale.",
         "PRESSURE": "The pressure sensor is connected but sends no values. Turn the sensor off and on again, BeanConqueror then reconnects by itself."
     },
+    "BEAN_CHOICE": {
+        "ROASTED": "roasted {{date}}",
+        "ALL_IN_BREW": "All your beans are in this brew already.",
+        "NONE_IN_STOCK": "No other bean in stock.",
+        "NEW": "Create a new bean",
+        "ANOTHER": "Another bean",
+        "REMOVE": "Remove",
+        "CHOOSE_NTH": "Choose bean {{number}}"
+    },
     "BREW_BEAN_LINE": {
         "LEFT": "{{grams}} left",
         "ONLY_LEFT": "only {{grams}} left",
@@ -1702,6 +1711,26 @@
         "DELETED_BEANS": "deleted beans",
         "DELETED_METHOD": "a deleted preparation",
         "DELETED_GRINDER": "a deleted grinder"
+    },
+    "BREW_LEAVE": {
+        "DRAFT_TITLE": "Keep as draft?",
+        "DRAFT_TEXT": "You can continue it with your next new brew. It is lost if you close the app completely.",
+        "DRAFT_REPLACES": "You can continue it with your next new brew. It replaces the draft from {{when}}.",
+        "DRAFT_REPLACES_NAMED": "You can continue it with your next new brew. It replaces the draft from {{when}} ({{beans}}).",
+        "KEEP": "Keep",
+        "DISCARD": "Discard",
+        "BACK": "Back to the brew",
+        "RECORDING_TITLE": "Recording",
+        "RECORDING_TEXT": "The brew is not saved yet.",
+        "RECORDING_ANEW_TEXT": "If you leave now, the new recording is lost. The saved brew stays as it was.",
+        "GO_ON": "Keep recording",
+        "SHOT_TITLE": "Not saved yet",
+        "SHOT_TEXT": "If you leave now, the recorded brew is lost.",
+        "CHANGES_TITLE": "Changes not saved",
+        "CHANGES_TEXT": "If you leave now, your changes to this brew are lost.",
+        "DRAFT_KEPT": "Draft kept",
+        "DRAFT_DISCARDED": "Draft discarded",
+        "DRAFT_BACK": "Draft is back"
     },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",

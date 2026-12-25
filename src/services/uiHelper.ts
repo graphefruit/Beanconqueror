@@ -213,12 +213,23 @@ export class UIHelper {
     return this.appReady;
   }
 
-  // Both reject where the screen cannot be kept on, e.g. in a browser before the first tap.
-  public deviceKeepAwake() {
+  /** Who wants the screen on now. */
+  private readonly wantScreenOn = new Set<object>();
+
+  /**
+   * Keeps the screen on until nobody wants that any more. `by` is whoever
+   * asks, as one form can lie over another; all that leave it out are one.
+   */
+  public deviceKeepAwake(by: object = this) {
+    this.wantScreenOn.add(by);
+    // Rejects where the screen cannot be kept on, e.g. in a browser before the first tap.
     KeepAwake.keepAwake().catch(() => undefined);
   }
-  public deviceAllowSleepAgain() {
-    KeepAwake.allowSleep().catch(() => undefined);
+  public deviceAllowSleepAgain(by: object = this) {
+    this.wantScreenOn.delete(by);
+    if (this.wantScreenOn.size === 0) {
+      KeepAwake.allowSleep().catch(() => undefined);
+    }
   }
 
   public openExternalWebpage(_url: string) {
