@@ -4908,6 +4908,8 @@
         "WATER": "Wasser",
         "COFFEE": "Kaffee",
         "COFFEE_FLOW": "Kaffeefluss",
+        "OF_TARGET": "von {{target}}",
+        "NO_VALUE": "kein Wert",
         "GRAMS_PER_SECOND": "Gramm pro Sekunde",
         "IGNORED": "ignoriert",
         "WAITING": "wartet auf {{weight}} g",

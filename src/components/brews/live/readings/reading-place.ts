@@ -1,0 +1,49 @@
+import type { Sentence } from '../../../../interfaces/i18n/sentence';
+import type {
+  LivePlateValue,
+  LiveValueFacts,
+} from '../../../../stores/brews/live-view-rules';
+
+/**
+ * What stands around a number that changes many times a second, as plain data. The number is
+ * no part of it: that goes straight into the page, see ReadingComponent.
+ */
+export interface ReadingPlace {
+  /** Whose number it is. The time of a brew comes from its clock and not with a reading. */
+  readonly value: LivePlateValue | 'time';
+  /** '' for none. */
+  readonly unit: string;
+  /** Below the number: what it is, which device sends it, or where it is to lead; '' for none. */
+  readonly name: Sentence;
+  /** How that device stands. Only a place that stands alone has room for it. */
+  readonly state?: string;
+  /** Of its line in the chart, which has no names of its own. */
+  readonly color?: string;
+  /** What a screen reader says before the number, "Weight", and after it, "grams, from …". */
+  readonly said: { readonly before: string; readonly after: string };
+  /** Nobody sends it now: a dash stands there, never the last number. */
+  readonly isAway: boolean;
+  /** Its number says nothing of this moment, as the weight is ignored or gone. */
+  readonly isQuiet: boolean;
+  /** What a tap on it is for; without it the place is only to read. */
+  readonly tap?: 'devices' | 'zeroPressure';
+}
+
+/** What the numbers follow from besides the readings. */
+export type ReadingFacts = Omit<LiveValueFacts, 'language'>;
+
+/** What is written into the page for a number at one moment. */
+export interface FigureText {
+  readonly text: string;
+  /** Smaller behind it, as the milliseconds of a time. */
+  readonly rest?: string;
+  /** For a screen reader, where that cannot say it as it stands there. */
+  readonly said?: string;
+}
+
+/** What a screen reader says one after the other; what is empty is left out. */
+export function saidTogether(
+  ...parts: readonly (string | false | undefined)[]
+): string {
+  return parts.filter((part) => !!part).join(', ');
+}
