@@ -30,8 +30,10 @@ export class BrewWithSensors {
   public readonly links: SensorLinks;
   private readonly told: unknown[] = [];
 
+  /** With `isShown` a view shows what they measure before the brew. */
   public constructor(
     pressureSensor: () => PressureDevice | null = () => this.sensor,
+    { isShown = false } = {},
   ) {
     this.links = new SensorLinks(
       {
@@ -49,6 +51,14 @@ export class BrewWithSensors {
       {
         pressure: (reading) => this.told.push(['pressure', reading]),
         temperature: (reading) => this.told.push(['temperature', reading]),
+        standing: isShown
+          ? {
+              pressure: ({ actual }) =>
+                this.told.push(['pressure stands at', actual]),
+              temperature: ({ actual }) =>
+                this.told.push(['temperature stands at', actual]),
+            }
+          : undefined,
         reached: (sensor) => this.told.push([sensor, 'reached']),
         silent: (hint, name) =>
           this.told.push([hint, name, this.links.silenceHint()]),

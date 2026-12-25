@@ -1375,6 +1375,12 @@ without a start script can start a brew that does not record it.
 - After a reset only a sensor that starts brews is listened to. The thermometer
   starts the next one only after it was cooler than that once, or the water that is
   still hot would start it at once.
+- A view that shows what the sensors measure before the brew hears them as well then
+  (`standing` of the listener): each reading of one that will measure the brew, from the
+  opening to the start, also in the wait for the first weight, and again from the reset
+  on. Nothing of it is recorded, and no sensor is told anything for it. A pressure sensor
+  that sends nothing is told of then also where its pressure starts no brew. The form of
+  today asks for none of this.
 - A brew can begin before its form is ready and before a reset is through, as both
   set the scale back first. It has its sensors from its start on, and keeps them when
   the rest is done: the pressure sensor is set to zero with that start and no more.

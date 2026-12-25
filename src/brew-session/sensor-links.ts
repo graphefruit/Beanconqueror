@@ -64,6 +64,11 @@ export interface SensorListener {
   /** A reading while the clock runs. */
   pressure(reading: SensorReading): void;
   temperature(reading: SensorReading): void;
+  /**
+   * Gets what they measure before the brew begins: a view shows that, and nothing of it is
+   * recorded. Without it a sensor is heard before the start only where it can bring that about.
+   */
+  readonly standing?: StandingListener;
   /** While the clock stands, a sensor reached the value from which on it starts the brew. */
   reached(sensor: Sensor): void;
   /** The pressure sensor is connected but sends nothing. `hint` is the key of what to say. */
@@ -71,6 +76,9 @@ export interface SensorListener {
   /** For the log: the pressure sensor did not take a command. The brew goes on all the same. */
   failed(message: string, error: unknown): void;
 }
+
+/** Hears a sensor that will measure the brew, before that begins. */
+export type StandingListener = Pick<SensorListener, Sensor>;
 
 /**
  * The pressure sensor and the thermometer of an open brew. This is the one place
@@ -214,8 +222,8 @@ export class SensorLinks {
   }
 
   /**
-   * The brew is before its start again: only what starts it is listened to, and
-   * the pressure sensor goes on sending. The next one can run by then, as it
+   * The brew is before its start again, where only what starts it or is shown is
+   * listened to; the pressure sensor goes on sending. The next one can run by then, as it
    * takes a while to set a scale back, and hears its sensors on.
    */
   public reset(): void {
@@ -356,11 +364,18 @@ export class SensorLinks {
     }
   }
 
-  /** While the clock runs it has to measure the brew, and before that to start it. */
+  /** While the clock runs it has to measure the brew, and before that to start it or to be shown. */
   private counts(sensor: Sensor): boolean {
     return this.options.running()
       ? this.options.isSource(sensor)
-      : this.starts(sensor);
+      : this.starts(sensor) || this.isShown(sensor);
+  }
+
+  /** A view shows what it measures before the brew. */
+  private isShown(sensor: Sensor): boolean {
+    return (
+      this.listener.standing !== undefined && this.options.isSource(sensor)
+    );
   }
 
   /** Joins it where that has changed. In a pause nobody is heard. */
@@ -419,6 +434,9 @@ export class SensorLinks {
           this.listener[sensor](reading);
         }
         return;
+      }
+      if (this.isShown(sensor) && !this.begun) {
+        this.listener.standing[sensor](reading);
       }
       const startsAt = this.options.startsAt()[sensor];
       if (startsAt === undefined || reached) {
