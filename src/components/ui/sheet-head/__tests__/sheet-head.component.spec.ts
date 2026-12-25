@@ -74,6 +74,26 @@ describe('SheetHeadComponent', () => {
     expect(acted).toHaveBeenCalledTimes(1);
   });
 
+  it('shows a count on that symbol only above 0; its name says it', () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(SheetHeadComponent);
+    fixture.componentRef.setInput('title', 'Bohne wählen');
+    fixture.componentRef.setInput('actionIcon', 'options-outline');
+    fixture.componentRef.setInput(
+      'actionName',
+      'Sortieren und filtern, 2 Filter aktiv',
+    );
+    fixture.detectChanges();
+    const count = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.action .badge');
+    expect(count()).toBeNull();
+
+    fixture.componentRef.setInput('actionCount', 2);
+    fixture.detectChanges();
+    expect(count()?.textContent).toBe('2');
+    expect(count()?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('takes the handle of a sheet out of the reading tree', () => {
     const modal = document.createElement('div');
     const handle = document.createElement('button');

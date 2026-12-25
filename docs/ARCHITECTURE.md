@@ -904,6 +904,14 @@ new code ◀─signal── CollectionStore      entries
   A form without such controls asks `choose(kind, …)` of the same service: the
   chooser comes as a sheet, its code with the tap, and answers the chosen
   uuids and the burrs of a grinder.
+  For beans that is a chooser of its own (`src/app/beans/bean-chooser/`): those
+  in stock first, the frozen ones and, for a stored brew, the archive folded
+  below them (`src/stores/beans/bean-choice-rules.ts`). A tap chooses and
+  closes; keys at its foot come from whoever opens it, and the answer names the
+  one that was pressed. One sort and one filter hold for all groups, stored as
+  `bean_sort_selection.OPEN` and `bean_filter_selection.OPEN` and set in the
+  sheet of the bean list (`bean-filter-sheet-rules.ts`), with the roast as a
+  range. The chooser with tabs (`bean-modal-select`) serves the older form.
 - `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
   grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
   details read it. The page sorts a copy by name in the order of the language

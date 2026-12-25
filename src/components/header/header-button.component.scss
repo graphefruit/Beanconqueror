@@ -1,0 +1,12 @@
+@use '../../theme/count-badge';
+
+// As high as its button, so the count sits on the button's corner and not above it where the bar
+// is taller (largest text).
+:host {
+  position: relative;
+  display: inline-flex;
+}
+
+.badge {
+  @include count-badge.count-badge;
+}

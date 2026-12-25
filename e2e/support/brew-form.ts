@@ -59,6 +59,30 @@ export function vesselField(page: Page): Locator {
   return page.getByRole('button', { name: /^Vessel, / });
 }
 
+/** The bean of the brew, which opens its chooser. */
+export function brewBean(page: Page): Locator {
+  const { place, key } = FORM_NAMES.bean;
+  return page.locator(place).getByRole('button', { name: key }).first();
+}
+
+/** The chooser of the bean by its markup, for the page itself. */
+export const BEAN_CHOOSER = FORM_NAMES.bean.chooser;
+
+/** The name of the bean in a row of that chooser. */
+export async function beanOfRow(row: Locator): Promise<string> {
+  return (await row.locator(FORM_NAMES.bean.name).textContent())!.trim();
+}
+
+/** Chooses the bean of a row that has been tapped, where the tap alone does not. */
+export async function takeTappedBean(row: Locator): Promise<void> {
+  const { then } = FORM_NAMES.bean;
+  if (then) {
+    await expect(row.getByRole('radio')).toBeChecked();
+    await row.page().getByRole('button', { name: then, exact: true }).click();
+  }
+  await expect(row.page().locator(BEAN_CHOOSER)).toHaveCount(0);
+}
+
 /** "Amount of water" carries the live brew ratio in its accessible name. */
 export const WATER = /^Amount of water/;
 /** For espresso methods the ratio moves to "Beverage quantity". */

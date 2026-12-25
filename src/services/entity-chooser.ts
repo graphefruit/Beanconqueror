@@ -3,6 +3,7 @@ import { inject, Service, Type } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { SelectResult } from '../app/equipment/selection-state';
+import type { SheetKey } from '../components/ui/sheet-keys/sheet-keys.component';
 import { openSheet } from '../components/ui/sheet/open-sheet';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
@@ -22,6 +23,10 @@ export interface ChooserInputs {
   readonly bean: Choosing & {
     /** Those that are not on offer, such as the other beans of a blend. */
     readonly excluded?: readonly string[];
+    /** Its heading; none for "Choose bean". */
+    readonly title?: string;
+    /** What else can be done, at the foot of the sheet. */
+    readonly keys?: readonly SheetKey[];
   };
   readonly mill: Choosing & {
     /** A grinder with two active burrs or more has a row for each of them. */
@@ -54,12 +59,18 @@ export interface EntityChoice {
   readonly uuids: readonly string[];
   /** The burrs of the row, where a grinder has a choice of them. */
   readonly burr?: string;
+  /** The key at the foot that was pressed; the chosen ones are as they were. */
+  readonly pressed?: string;
 }
 
-/** The chooser of vessels closes with a uuid alone, '' for none. */
-type Answer = string | (SelectResult & { readonly selected_burr?: string });
+/**
+ * The chooser of beans closes with the choice, that of vessels with a uuid alone, '' for none, and
+ * those from before with their own names.
+ */
+type Answer =
+  string | EntityChoice | (SelectResult & { readonly selected_burr?: string });
 
-/** Closes itself by this id, as all of them do but the chooser of vessels. */
+/** Closes itself by this id, as those from before do. */
 interface ClosesById {
   readonly COMPONENT_ID: string;
 }
@@ -70,8 +81,8 @@ const CHOOSERS: Record<
   () => Promise<Type<unknown> & Partial<ClosesById>>
 > = {
   bean: () =>
-    import('../app/beans/bean-modal-select/bean-modal-select.component').then(
-      (file) => file.BeanModalSelectComponent,
+    import('../app/beans/bean-chooser/bean-chooser.component').then(
+      (file) => file.BeanChooserComponent,
     ),
   mill: () =>
     import('../app/mill/mill-modal-select/mill-modal-select.component').then(
@@ -99,9 +110,12 @@ function choiceOf(answer?: Answer): EntityChoice | undefined {
   if (typeof answer === 'string') {
     return { uuids: answer ? [answer] : [] };
   }
-  return (
-    answer && { uuids: answer.selected_values, burr: answer.selected_burr }
-  );
+  if (!answer) {
+    return undefined;
+  }
+  return 'selected_values' in answer
+    ? { uuids: answer.selected_values, burr: answer.selected_burr }
+    : answer;
 }
 
 /** Lets the user choose a bean, a method, a grinder … from its list. */

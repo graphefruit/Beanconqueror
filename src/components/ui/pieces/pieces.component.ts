@@ -45,6 +45,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       color: var(--bq-text-secondary);
     }
 
+    .piece.accent {
+      font-weight: 600;
+      color: var(--bq-text-accent);
+    }
+
     .piece {
       display: inline-block;
       max-width: calc(100% - 0.6em);
@@ -55,7 +60,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   `,
   template: `
     <!-- prettier-ignore -->
-    <span class="lines">@if (lead()) {<span class="item"><span class="dot" aria-hidden="true">·</span><span class="piece lead">{{ lead() }}</span></span>&ngsp;}@for (piece of pieces(); track $index) {<span class="item" [class.quiet]="$index >= quietFrom()"><span class="dot" aria-hidden="true">·</span>@if ($index > 0 || lead()) {<span class="visually-hidden">, </span>}<span class="piece">{{ piece }}</span></span>&ngsp;}</span>
+    <span class="lines">@if (lead()) {<span class="item"><span class="dot" aria-hidden="true">·</span><span class="piece lead">{{ lead() }}</span></span>&ngsp;}@for (piece of pieces(); track $index) {<span class="item" [class.quiet]="$index >= quietFrom()"><span class="dot" aria-hidden="true">·</span>@if ($index > 0 || lead()) {<span class="visually-hidden">, </span>}<span class="piece" [class.accent]="$index === accentAt()">{{ piece }}</span></span>&ngsp;}</span>
   `,
 })
 export class PiecesComponent {
@@ -64,4 +69,6 @@ export class PiecesComponent {
   public readonly pieces = input.required<readonly string[]>();
   /** The pieces from this one on are quieter, e.g. the machine after the weights. */
   public readonly quietFrom = input(Infinity);
+  /** The piece at this place stands out, e.g. "almost empty". */
+  public readonly accentAt = input(-1);
 }

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   input,
@@ -10,6 +11,7 @@ import {
 import { IonContent, IonFooter, ModalController } from '@ionic/angular';
 
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { SheetKeysComponent } from '../sheet-keys/sheet-keys.component';
 import { closeSheet, openSheet } from '../sheet/open-sheet';
 
 export interface QuestionAnswer<T extends string = string> {
@@ -48,7 +50,7 @@ let sheets = 0;
   selector: 'app-question-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [IonContent, IonFooter, SheetHeadComponent],
+  imports: [IonContent, IonFooter, SheetHeadComponent, SheetKeysComponent],
   styleUrl: './question-sheet.component.scss',
   template: `
     <app-sheet-head [title]="question().title" (closed)="close($event)" />
@@ -56,19 +58,12 @@ let sheets = 0;
       <p class="text" [id]="textId">{{ question().text }}</p>
     </ion-content>
     <ion-footer class="ion-no-border">
-      <div #answers class="answers">
-        @for (one of question().answers; track one.answer) {
-          <button
-            type="button"
-            [class.main]="one.isMain"
-            [attr.data-sr-focus]="$first ? '' : null"
-            [attr.aria-describedby]="$first ? textId : null"
-            (click)="close($event.currentTarget, one.answer)"
-          >
-            {{ one.text }}
-          </button>
-        }
-      </div>
+      <app-sheet-keys
+        #keys
+        [keys]="answers()"
+        [answers]="textId"
+        (pressed)="answer($event)"
+      />
     </ion-footer>
   `,
 })
@@ -77,13 +72,22 @@ export class QuestionSheetComponent {
   public readonly end = input<AskOptions['end']>();
 
   protected readonly textId = `question-sheet-${++sheets}`;
-  private readonly answers =
-    viewChild.required<ElementRef<HTMLElement>>('answers');
+  protected readonly answers = computed(() =>
+    this.question().answers.map(({ answer, text, isMain }) => ({
+      press: answer,
+      text,
+      isMain,
+      isAlone: isMain,
+    })),
+  );
+  private readonly keys = viewChild.required('keys', {
+    read: ElementRef<HTMLElement>,
+  });
 
   constructor() {
     effect((onCleanup) => {
       const end = this.end();
-      const close = () => void this.close(this.answers().nativeElement);
+      const close = () => void this.close(this.keys().nativeElement);
       if (end?.aborted) {
         close();
       }
@@ -111,7 +115,11 @@ export class QuestionSheetComponent {
     return role === ANSWERED ? data : undefined;
   }
 
-  protected close(from: EventTarget | null, answer?: string): Promise<void> {
-    return closeSheet(from, answer, answer ? ANSWERED : 'cancel');
+  protected answer(answer: string): Promise<void> {
+    return closeSheet(this.keys().nativeElement, answer, ANSWERED);
+  }
+
+  protected close(from: EventTarget | null): Promise<void> {
+    return closeSheet(from, undefined, 'cancel');
   }
 }

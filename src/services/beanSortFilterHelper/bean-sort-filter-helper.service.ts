@@ -6,18 +6,26 @@ import moment from 'moment/moment';
 
 import { BeanFilterComponent } from '../../app/beans/bean-filter/bean-filter.component';
 import { BeanSortComponent } from '../../app/beans/bean-sort/bean-sort.component';
-import { Bean } from '../../classes/bean/bean';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
+import type { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { beanSearchTexts } from '../../stores/beans/bean-list-rules';
-import { beanAgeInDays, isSelfRoasted } from '../../stores/beans/bean-rules';
+import {
+  beanAgeInDays,
+  isFrozen,
+  isSelfRoasted,
+} from '../../stores/beans/bean-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
+import type { DeepReadonly } from '../../stores/core/read-only';
 import { asText } from '../../stores/core/stored-entry-fields';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIHelper } from '../uiHelper';
 import { foldSearchText } from './fold-search-text';
+
+/** A bean as it is stored, or built from that for older code. */
+type StoredBean = DeepReadonly<IBean>;
 
 @Service()
 export class BeanSortFilterHelperService {
@@ -74,15 +82,15 @@ export class BeanSortFilterHelperService {
    * The beans given that pass, sorted, as a new list of the same beans: the
    * filters and sorts only read them, so the stored beans need no copy.
    */
-  public initializeBeansView(
+  public initializeBeansView<T extends StoredBean>(
     _type: string,
-    _beans: readonly Bean[],
+    _beans: readonly T[],
     _searchText: string,
     _sort: IBeanPageSort,
     _filter: IBeanPageFilter,
     maxRating?: number,
-  ) {
-    let filterBeans: Array<Bean> = this.manageFilterBeans(_type, [..._beans]);
+  ): T[] {
+    let filterBeans = this.manageFilterBeans(_type, [..._beans]);
 
     filterBeans = this.manageFavourites(_filter, filterBeans);
 
@@ -107,21 +115,23 @@ export class BeanSortFilterHelperService {
 
     return filterBeans;
   }
-  private manageFilterBeans(_type: string, beansCopy: Bean[]): Bean[] {
+  private manageFilterBeans<T extends StoredBean>(
+    _type: string,
+    beansCopy: T[],
+  ): T[] {
     if (_type === 'open') {
-      return beansCopy.filter(
-        (bean) => !bean.finished && bean.isFrozen() === false,
-      );
+      return beansCopy.filter((bean) => !bean.finished && !isFrozen(bean));
     } else if (_type === 'archive') {
       return beansCopy.filter((bean) => bean.finished);
     } else if (_type === 'frozen') {
-      return beansCopy.filter(
-        (bean) => !bean.finished && bean.isFrozen() === true,
-      );
+      return beansCopy.filter((bean) => !bean.finished && isFrozen(bean));
     }
     return beansCopy;
   }
-  private manageSearchText(searchText: string, filterBeans: Bean[]) {
+  private manageSearchText<T extends StoredBean>(
+    searchText: string,
+    filterBeans: T[],
+  ): T[] {
     if (searchText) {
       const splittingSearch = foldSearchText(searchText).split(',');
       filterBeans = filterBeans.filter((e) => {
@@ -136,7 +146,10 @@ export class BeanSortFilterHelperService {
     return filterBeans;
   }
 
-  private manageSort(sort: IBeanPageSort, filterBeans: Bean[]): Bean[] {
+  private manageSort<T extends StoredBean>(
+    sort: IBeanPageSort,
+    filterBeans: T[],
+  ): T[] {
     if (
       sort.sort_order !== BEAN_SORT_ORDER.UNKOWN &&
       sort.sort_after !== BEAN_SORT_AFTER.UNKOWN
@@ -295,7 +308,10 @@ export class BeanSortFilterHelperService {
    * Sorts ascending by the upper-case text, compared by character code. Old
    * backups hold some texts as null or a number, which counts as its text.
    */
-  private sortByText(beans: Bean[], textOf: (bean: Bean) => unknown): Bean[] {
+  private sortByText<T extends StoredBean>(
+    beans: T[],
+    textOf: (bean: T) => unknown,
+  ): T[] {
     const texts = new Map(
       beans.map((bean) => [bean, asText(textOf(bean)).toUpperCase()]),
     );
@@ -310,17 +326,23 @@ export class BeanSortFilterHelperService {
    * Sorts ascending by a number worked out once per bean instead of in every
    * comparison; beans with the same number keep their order.
    */
-  private sortByNumber(beans: Bean[], numberOf: (bean: Bean) => number) {
+  private sortByNumber<T extends StoredBean>(
+    beans: T[],
+    numberOf: (bean: T) => number,
+  ): T[] {
     const numbers = new Map(beans.map((bean) => [bean, numberOf(bean)]));
     return beans.sort((a, b) => numbers.get(a) - numbers.get(b));
   }
 
-  private manageRoastingDateEnd(filter: IBeanPageFilter, filterBeans: Bean[]) {
+  private manageRoastingDateEnd<T extends StoredBean>(
+    filter: IBeanPageFilter,
+    filterBeans: T[],
+  ): T[] {
     if (filter.roastingDateEnd) {
       const roastingDateEnd = moment(filter.roastingDateEnd)
         .startOf('day')
         .toDate();
-      filterBeans = filterBeans.filter((e: Bean) => {
+      filterBeans = filterBeans.filter((e) => {
         if (e.roastingDate === undefined || e.roastingDate === '') {
           return false;
         }
@@ -332,15 +354,15 @@ export class BeanSortFilterHelperService {
     return filterBeans;
   }
 
-  private manageRoastingDateStart(
+  private manageRoastingDateStart<T extends StoredBean>(
     filter: IBeanPageFilter,
-    filterBeans: Bean[],
-  ): Bean[] {
+    filterBeans: T[],
+  ): T[] {
     if (filter.roastingDateStart) {
       const roastingStart = moment(filter.roastingDateStart)
         .startOf('day')
         .toDate();
-      filterBeans = filterBeans.filter((e: Bean) => {
+      filterBeans = filterBeans.filter((e) => {
         if (e.roastingDate === undefined || e.roastingDate === '') {
           return false;
         }
@@ -352,44 +374,47 @@ export class BeanSortFilterHelperService {
     return filterBeans;
   }
 
-  private manageRoaster(filter: IBeanPageFilter, filterBeans: Bean[]) {
+  private manageRoaster<T extends StoredBean>(
+    filter: IBeanPageFilter,
+    filterBeans: T[],
+  ): T[] {
     if (filter.bean_roaster) {
       filterBeans = filterBeans.filter(
-        (e: Bean) => filter.bean_roaster.includes(e.roaster) === true,
+        (e) => filter.bean_roaster.includes(e.roaster) === true,
       );
     }
     return filterBeans;
   }
 
-  private manageRoastRange(
-    filterBeans: Bean[],
+  private manageRoastRange<T extends StoredBean>(
+    filterBeans: T[],
     filter: IBeanPageFilter,
-  ): Bean[] {
+  ): T[] {
     return filterBeans.filter(
-      (e: Bean) =>
+      (e) =>
         e.roast_range >= filter.roast_range.lower &&
         e.roast_range <= filter.roast_range.upper,
     );
   }
 
-  private manageRoastingType(
+  private manageRoastingType<T extends StoredBean>(
     filter: IBeanPageFilter,
-    filterBeans: Bean[],
-  ): Bean[] {
+    filterBeans: T[],
+  ): T[] {
     if (filter.bean_roasting_type.length > 0) {
       return filterBeans.filter(
-        (e: Bean) =>
+        (e) =>
           filter.bean_roasting_type.includes(e.bean_roasting_type) === true,
       );
     }
     return filterBeans;
   }
 
-  private manageRating(
-    filterBeans: Bean[],
+  private manageRating<T extends StoredBean>(
+    filterBeans: T[],
     filter: IBeanPageFilter,
     maxRating?: number,
-  ): Bean[] {
+  ): T[] {
     if (!filter.rating) {
       return filterBeans;
     }
@@ -402,25 +427,24 @@ export class BeanSortFilterHelperService {
       return filterBeans;
     }
     return filterBeans.filter(
-      (e: Bean) =>
-        e.rating >= filter.rating.lower && e.rating <= filter.rating.upper,
+      (e) => e.rating >= filter.rating.lower && e.rating <= filter.rating.upper,
     );
   }
 
-  private manageFavourites(
+  private manageFavourites<T extends StoredBean>(
     filter: IBeanPageFilter,
-    filterBeans: Bean[],
-  ): Bean[] {
+    filterBeans: T[],
+  ): T[] {
     if (filter.favourite) {
       return filterBeans.filter((e) => e.favourite === true);
     }
     return filterBeans;
   }
 
-  private manageSelfRoasted(
+  private manageSelfRoasted<T extends StoredBean>(
     filter: IBeanPageFilter,
-    filterBeans: Bean[],
-  ): Bean[] {
+    filterBeans: T[],
+  ): T[] {
     return filter.self_roasted
       ? filterBeans.filter((bean) => isSelfRoasted(bean))
       : filterBeans;

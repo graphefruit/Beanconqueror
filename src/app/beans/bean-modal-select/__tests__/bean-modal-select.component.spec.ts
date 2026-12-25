@@ -15,6 +15,7 @@ import { IBeanPageFilter } from '../../../../interfaces/bean/iBeanPageFilter';
 import { BeanSortFilterHelperService } from '../../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { isFrozen } from '../../../../stores/beans/bean-rules';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -40,12 +41,16 @@ function bean(
 }
 
 /** The beans of a tab, narrowed by the search text, as the helper gives them. */
-function beansOfTab(type: string, beans: Bean[], searchText: string): Bean[] {
+function beansOfTab<T extends DeepReadonly<IBean>>(
+  type: string,
+  beans: readonly T[],
+  searchText: string,
+): T[] {
   return beans.filter(
     (e) =>
       (type === 'archive'
         ? e.finished
-        : !e.finished && e.isFrozen() === (type === 'frozen')) &&
+        : !e.finished && isFrozen(e) === (type === 'frozen')) &&
       e.name.toLowerCase().includes(searchText),
   );
 }
