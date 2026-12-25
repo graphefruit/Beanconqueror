@@ -1663,7 +1663,12 @@
         "FINER": "feiner",
         "COARSER": "gröber",
         "FINER_TO": "Feiner, auf {{grind}}",
-        "COARSER_TO": "Gröber, auf {{grind}}"
+        "COARSER_TO": "Gröber, auf {{grind}}",
+        "LAST": "zuletzt",
+        "OF_OTHER_BEAN": "von anderer Bohne",
+        "OF_OTHER_BEAN_SHORT": "andere Bohne",
+        "SEE_ALL": "Mahlgrade mit dieser Bohne ansehen",
+        "TAKE": "Mahlgrad {{grind}} übernehmen"
     },
     "BREW_FORM": {
         "EDIT": "Brühung bearbeiten",

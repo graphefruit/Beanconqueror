@@ -1663,7 +1663,12 @@
         "FINER": "finer",
         "COARSER": "coarser",
         "FINER_TO": "Finer, to {{grind}}",
-        "COARSER_TO": "Coarser, to {{grind}}"
+        "COARSER_TO": "Coarser, to {{grind}}",
+        "LAST": "last",
+        "OF_OTHER_BEAN": "from another bean",
+        "OF_OTHER_BEAN_SHORT": "another bean",
+        "SEE_ALL": "See the grind sizes with this bean",
+        "TAKE": "Take grind size {{grind}}"
     },
     "BREW_FORM": {
         "EDIT": "Edit brew",

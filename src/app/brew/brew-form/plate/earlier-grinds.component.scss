@@ -1,0 +1,208 @@
+// Each key touches the next one, and the dot between two numbers stands where they meet. So each
+// has 44 by 44 while the numbers stand as close to each other as in a line of text. How low they
+// stand in it says the row (`--low`).
+:host {
+  --half: calc(var(--bq-space-1) * 2.75);
+  --before: var(--bq-space-3);
+  --after: calc(var(--bq-space-1) * 1.5);
+  --below: var(--low, calc(var(--bq-space-1) * 1.25));
+  display: flex;
+  min-width: 0;
+  height: max(var(--bq-touch-target), 2.75rem);
+  white-space: nowrap;
+}
+
+button {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0 0 var(--below);
+  border: 0;
+  border-radius: var(--bq-radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--bq-focus-ring);
+    outline-offset: -2px;
+  }
+
+  &:active .text {
+    opacity: 0.6;
+  }
+}
+
+.word {
+  margin-inline-start: calc(var(--bq-space-1) * -2);
+  padding-block-end: calc(var(--below) + var(--bq-space-1) / 4);
+  padding-inline-start: var(--bq-space-2);
+  font-size: var(--bq-type-label);
+  line-height: 1.2;
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    width: 0.95em;
+    height: 0.95em;
+    margin-inline-start: calc(var(--bq-space-1) / 4);
+    margin-block-end: 0.12em;
+    color: inherit;
+  }
+}
+
+.brief,
+:host(.short) .whole {
+  display: none;
+}
+
+:host(.short) .brief {
+  display: inline;
+}
+
+.earlier {
+  min-width: var(--bq-touch-target);
+  padding-inline: var(--half);
+
+  // Around the number alone, or it would lie on the dot beside it.
+  &:focus-visible {
+    outline: none;
+
+    .text {
+      border-radius: var(--bq-radius-control);
+      outline: 2px solid var(--bq-focus-ring);
+      outline-offset: calc(var(--bq-space-1) * 0.75);
+    }
+  }
+
+  .text {
+    font-size: var(--bq-type-subhead);
+    line-height: 1.2;
+    text-decoration: underline var(--bq-border-field) 1px;
+    text-underline-offset: 4px;
+  }
+
+  // What the first one lacks for its 44 it takes from the way to the word.
+  &:nth-of-type(2) {
+    justify-content: flex-end;
+    padding-inline-start: var(--before);
+  }
+
+  &:last-of-type {
+    justify-content: flex-start;
+    padding-inline-end: var(--after);
+  }
+
+  + .earlier::before {
+    content: '·';
+    position: absolute;
+    inset-block-end: var(--below);
+    inset-inline-start: -0.5em;
+    width: 1em;
+    font-size: var(--bq-type-subhead);
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--bq-text-secondary);
+    pointer-events: none;
+  }
+}
+
+:host(.two) .earlier:nth-of-type(n + 4),
+:host(.one) .earlier:nth-of-type(n + 3),
+:host(.none) .earlier {
+  display: none;
+}
+
+// The word is underlined where no arrow behind it says that it leads on.
+@mixin without-arrow {
+  .word ion-icon {
+    display: none;
+  }
+
+  .word .text {
+    text-decoration: underline var(--bq-border-field) 1px;
+    text-underline-offset: 4px;
+  }
+}
+
+// That would take the room of the second number.
+@container (width < 22.3em) {
+  :host {
+    --before: calc(var(--bq-space-1) * 3.5);
+  }
+
+  @include without-arrow;
+}
+
+// Phones under 360.
+@container (width < 20.45em) {
+  :host {
+    --before: calc(var(--bq-space-1) * 2.5);
+  }
+}
+
+// Large text: a row of their own.
+@container (width < 15.5em) {
+  :host {
+    --half: 0.5rem;
+    --before: var(--bq-space-3);
+    height: max(var(--bq-touch-target), 1.9rem);
+  }
+
+  button {
+    align-items: center;
+  }
+
+  .word ion-icon {
+    display: block;
+  }
+
+  .word .text {
+    text-decoration: none;
+  }
+
+  .earlier + .earlier::before {
+    inset-block-end: auto;
+  }
+}
+
+// Below a sentence on its card: texts of one size, one behind the other, as many lines as they take.
+:host(.in-words) {
+  --half: calc(var(--bq-space-1) * 1.5);
+  --before: var(--bq-space-1);
+  --after: var(--bq-space-1);
+  flex-wrap: wrap;
+  height: auto;
+  white-space: normal;
+  @include without-arrow;
+
+  button {
+    align-items: flex-start;
+    max-width: 100%;
+    min-height: var(--bq-touch-target);
+    padding-block: calc(var(--bq-space-1) * 0.75) 0;
+    font-size: var(--bq-type-label);
+    line-height: 1.7;
+  }
+
+  .word,
+  .earlier {
+    color: var(--bq-text-primary);
+    font-weight: 600;
+  }
+
+  .earlier .text {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .earlier + .earlier::before {
+    inset-block: calc(var(--bq-space-1) * 0.75) auto;
+    font-size: inherit;
+    line-height: inherit;
+  }
+}
