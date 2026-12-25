@@ -801,6 +801,9 @@ new code ◀─signal── CollectionStore      entries
   gives the next one, and beside it what has to go into the brew session, where
   the time and the shot lie. `follow()` takes in what the session tells, and
   `BrewEntryEditor` has a method for each thing that somebody can do with a brew.
+  As long as one is under way (`isUnderWay()`) the rules take no other bean,
+  method or grinder, and the method says false: a chooser can still be open that
+  was there before the scale has begun the brew.
   What the machine of the method has told is laid over the entry as that is read,
   so a profile that is gone is gone in the same turn in which the machine answers.
   The page of a new brew and that of a stored one provide the same classes

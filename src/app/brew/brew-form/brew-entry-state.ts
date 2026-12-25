@@ -51,7 +51,7 @@ import { BrewFormSources } from './brew-form-sources';
 import { FormClocks } from './form-clocks';
 import { toldBy, type MachineOfBrew } from './form-machine';
 
-/** A rule for a brew that is held; undefined where there is nothing to do. */
+/** A rule for a brew that is held; undefined where there is nothing to do, or not now. */
 type Rule = (held: HeldEntry, sources: HeldSources) => NextHeld | undefined;
 
 const NO_SHOT: Measured = { time: { seconds: 0, milliseconds: 0 } };
@@ -182,7 +182,7 @@ export class BrewEntryState {
       : NO_SHOT;
   }
 
-  /** Runs a rule on the brew. False where that leaves it as it is, as the session refuses. */
+  /** Runs a rule on the brew. False where it does not hold now, or the session refuses. */
   public change(rule: Rule): boolean {
     return untracked(() => {
       const next = rule(this.now(), this.sources());
