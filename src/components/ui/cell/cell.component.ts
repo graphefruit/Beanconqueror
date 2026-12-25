@@ -94,6 +94,8 @@ export class CellComponent {
   public readonly multiline = input(false);
   /** A value typed as it is, e.g. a web address or a code: no capitals, corrections or spelling marks. */
   public readonly literal = input(false);
+  /** Names and terms: a sentence with its capitals, but the phone neither corrects nor marks a word. */
+  public readonly terms = input(false);
   /** What the empty field shows, where "–" does not say enough. */
   public readonly placeholder = input(NO_VALUE);
   /** Shown after a value, e.g. "g". */
@@ -188,6 +190,12 @@ export class CellComponent {
     const kind = this.kind();
     return kind === 'text' || kind === 'figure' ? null : kind;
   });
+  protected readonly capitals = computed(() =>
+    this.literal() ? 'none' : this.terms() ? 'sentences' : null,
+  );
+  protected readonly corrected = computed(
+    () => !this.literal() && !this.terms(),
+  );
   /**
    * A line break stored by an older version shows as a space in a field of
    * one line, which would drop it; the stored value stays until it is typed in.

@@ -17,6 +17,7 @@ import { CellComponent } from '../cell.component';
     [kind]="kind()"
     [multiline]="multiline()"
     [literal]="literal()"
+    [terms]="terms()"
     [unit]="unit()"
     [unitSaid]="unitSaid()"
     [labelSaid]="labelSaid()"
@@ -40,6 +41,7 @@ class HostComponent {
   public readonly kind = signal<'decimal' | 'text' | 'url'>('decimal');
   public readonly multiline = signal(false);
   public readonly literal = signal(false);
+  public readonly terms = signal(false);
   public readonly unit = signal('g');
   public readonly unitSaid = signal('');
   public readonly labelSaid = signal('');
@@ -261,6 +263,18 @@ describe('CellComponent', () => {
       ),
     ).toEqual(['none', 'off', 'false']);
     expect(getComputedStyle(field()).fontWeight).toBe('400');
+  });
+
+  it('begins names and terms with a capital, but lets the phone correct none of them', async () => {
+    host.kind.set('text');
+    host.terms.set(true);
+    await render();
+
+    expect(
+      ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
+        field().getAttribute(name),
+      ),
+    ).toEqual(['sentences', 'off', 'false']);
   });
 
   it('shows a stored line break as a space and keeps it until the text is typed in', async () => {
