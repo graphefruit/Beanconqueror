@@ -4,6 +4,7 @@ import {
   FilterState,
 } from '../../../../components/ui/filter-sheet/filter-sheet.component';
 import { BEAN_SORT_AFTER } from '../../../../enums/beans/beanSortAfter';
+import { noBeanFilter } from '../../../../stores/beans/bean-sheet-rules';
 import {
   ARCHIVED,
   FROZEN,
@@ -277,6 +278,23 @@ describe('BeanChooserComponent', () => {
       // The list of the beans has its own.
       expect(stored.bean_filter.OPEN.bean_roaster).toBeUndefined();
     });
+
+    for (const [what, filter] of Object.entries({
+      'a filter whose last roaster was unticked': {
+        ...noBeanFilter(5),
+        bean_roaster: [],
+      },
+      'a filter with less in it than one has today': { favourite: false },
+    })) {
+      it(`leaves no bean out for ${what}`, async () => {
+        chooser = new OpenedBeanChooser(...SOME);
+        chooser.storeFilter(filter);
+        await chooser.open();
+
+        expect(chooser.names()).toEqual(['Daterra', 'Kiambu']);
+        expect(chooser.element.querySelector('app-active-chips')).toBeNull();
+      });
+    }
 
     it('takes a filter back by its chip', async () => {
       choosing({ picked: ['roaster:Nord'] });

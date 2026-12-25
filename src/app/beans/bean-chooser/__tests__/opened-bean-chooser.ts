@@ -11,6 +11,7 @@ import german from '../../../../assets/i18n/de.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
 import type { IBean } from '../../../../interfaces/bean/iBean';
+import type { IBeanPageFilter } from '../../../../interfaces/bean/iBeanPageFilter';
 import type { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import {
@@ -104,6 +105,17 @@ export class OpenedBeanChooser {
         return Promise.resolve(true);
       },
     });
+  }
+
+  /** A filter that an app of whatever age has stored for the chooser. */
+  public storeFilter(filter: Partial<IBeanPageFilter>): void {
+    this.settings.update((settings) => ({
+      ...settings,
+      bean_filter_selection: {
+        ...settings.bean_filter_selection,
+        OPEN: filter as IBeanPageFilter,
+      },
+    }));
   }
 
   public async open(inputs: Record<string, unknown> = {}): Promise<this> {

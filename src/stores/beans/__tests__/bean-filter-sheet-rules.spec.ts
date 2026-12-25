@@ -1,3 +1,4 @@
+import { omit } from 'lodash';
 import moment from 'moment';
 
 import de from '../../../assets/i18n/de.json';
@@ -20,6 +21,7 @@ import {
   roastOf,
   roastText,
   roastValues,
+  storedBeanFilter,
 } from '../bean-filter-sheet-rules';
 import { beanFilterValues, START_STATES } from '../bean-list-rules';
 import { MAIN_BEAN_SORTS, noBeanFilter } from '../bean-sheet-rules';
@@ -120,6 +122,29 @@ describe('sort and filter of the beans in their sheet', () => {
     const old = { favourite: true } as IBeanPageFilter;
 
     expect(beanFilterState({ ...UNSORTED, filter: old }).picked).toEqual([]);
+  });
+
+  describe('as they were stored', () => {
+    it('are none where nothing is stored', () => {
+      expect(storedBeanFilter(undefined, NONE)).toEqual(NONE);
+      expect(storedBeanFilter(FILTERED.filter, NONE)).toEqual(FILTERED.filter);
+    });
+
+    it('name no roaster where the last one was unticked, which no bean would pass', () => {
+      const read = storedBeanFilter(
+        { ...FILTERED.filter, bean_roaster: [] },
+        NONE,
+      );
+
+      expect('bean_roaster' in read).toBeFalse();
+      expect(read).toEqual(omit(FILTERED.filter, 'bean_roaster') as never);
+    });
+
+    it('leave nothing out by what an older app did not store', () => {
+      const old = { favourite: true } as IBeanPageFilter;
+
+      expect(storedBeanFilter(old, NONE)).toEqual({ ...NONE, favourite: true });
+    });
   });
 
   it('offer the roasting types, and the roasters of the beans once each', () => {

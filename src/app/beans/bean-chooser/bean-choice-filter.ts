@@ -13,7 +13,6 @@ import {
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import type { IBean } from '../../../interfaces/bean/iBean';
-import type { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -32,6 +31,7 @@ import {
   roastOf,
   roastText,
   roastValues,
+  storedBeanFilter,
 } from '../../../stores/beans/bean-filter-sheet-rules';
 import {
   BEAN_STATES,
@@ -98,7 +98,7 @@ export class BeanChoiceFilter {
     const { bean_filter_selection: filter, bean_sort_selection: sort } =
       this.settings();
     return {
-      filter: (filter?.OPEN as IBeanPageFilter | undefined) ?? this.none(),
+      filter: storedBeanFilter(filter?.OPEN, this.none()),
       sort: sort?.OPEN ?? {
         sort_after: BEAN_SORT_AFTER.UNKOWN,
         sort_order: BEAN_SORT_ORDER.UNKOWN,

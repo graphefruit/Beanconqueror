@@ -7,6 +7,7 @@ import type { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import type { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { countKey } from '../core/count-key';
 import { FilterValue, ratingRangeText } from '../core/filter-value';
+import type { DeepReadonly } from '../core/read-only';
 import { SELF_ROASTED_KEY } from './bean-card-rules';
 import {
   BEAN_STATE_NAMES,
@@ -70,6 +71,21 @@ const sortedAfter = (sort: IBeanPageSort): BEAN_SORT_AFTER =>
 
 const isReversed = (sort: IBeanPageSort): boolean =>
   sort.sort_order === BEAN_SORT_ORDER.DESCENDING;
+
+/**
+ * A stored filter, whatever app has stored it: what it lacks leaves nothing out. Nor does an empty
+ * list of roasters. The sheet of before kept one where the last of them was unticked, and no bean
+ * would pass it.
+ */
+export function storedBeanFilter(
+  stored: DeepReadonly<Partial<IBeanPageFilter>> | undefined,
+  none: IBeanPageFilter,
+): IBeanPageFilter {
+  const filter = { ...none, ...stored } as IBeanPageFilter;
+  return filter.bean_roaster?.length
+    ? filter
+    : (omit(filter, 'bean_roaster') as IBeanPageFilter);
+}
 
 export function beanFilterState({
   filter,
