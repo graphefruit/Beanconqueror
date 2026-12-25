@@ -5,9 +5,7 @@ import {
   type ClockTime,
 } from '../../../brew-session/rules/timer-status';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
-import { reconcileFormBeans } from '../brew-bean-form-rules';
 import {
   BrewDraft,
   DRAFT_KEYS,
@@ -28,11 +26,10 @@ import {
   ShownFrom,
   shownValues,
   started,
-  storedLayers,
 } from '../brew-entry-rules';
 import { thrownAway, undone } from '../brew-entry-undo-rules';
-import { machineOf } from '../machine-choice-rules';
 import type { ShotImport } from '../shot-import-rules';
+import { open } from './kitchen-to-brew-in';
 
 /** Taken over from an earlier brew. */
 export const TAKEN: Origin = {
@@ -85,22 +82,6 @@ export function shotWith(measured: Measured): Shot {
   };
 }
 
-/** The curve that a stored brew names, of which nothing else is known here. */
-function referenceIn(stored: IBrew): BrewEntry['reference'] {
-  const { type, uuid } = stored.reference_flow_profile ?? {};
-  const unknown = { uuid, name: '', at: 0, seconds: 0, grams: 0 };
-  switch (type) {
-    case REFERENCE_GRAPH_TYPE.BREW:
-      return { kind: 'brew', ...unknown };
-    case REFERENCE_GRAPH_TYPE.GRAPH:
-      return { kind: 'graph', ...unknown };
-    case REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH:
-      return { kind: 'imported' };
-    default:
-      return undefined;
-  }
-}
-
 const CLOCK_AT_0: ClockTime = { seconds: 0, milliseconds: 0 };
 
 /**
@@ -129,25 +110,8 @@ export class PlayedBrew {
     stored: IBrew,
     fields: Partial<BrewEntry> = {},
   ): PlayedBrew {
-    const { values, corrected, measured } = storedLayers(stored);
-    reconcileFormBeans(values);
-    const { uuid, unix_timestamp: at } = stored.config;
-    const machine = machineOf(stored);
-    const entry = entryWith({
-      uuid,
-      draft: { entry: 'edit', values, origins: {} },
-      corrected,
-      ...(machine && { machine, stopFrom: 'form' as const }),
-      at,
-      photos: {
-        config: { uuid },
-        attachments: [...(stored.attachments ?? [])],
-      },
-      reference: referenceIn(stored),
-      stored,
-      ...fields,
-    });
-    return PlayedBrew.of(entry, measured);
+    const { entry, measured } = open({ by: 'edit', brew: stored });
+    return PlayedBrew.of({ ...entry, ...fields }, measured);
   }
 
   public types(field: DraftField, content: FieldContent): this {
