@@ -24,86 +24,8 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
   selector: 'app-star-rating',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
-  template: `
-    <div
-      class="stars"
-      role="radiogroup"
-      [attr.aria-label]="label()"
-      [attr.aria-describedby]="describedBy()"
-    >
-      @for (star of stars; track star) {
-        <button
-          #star
-          type="button"
-          role="radio"
-          [class.on]="star <= value()"
-          [attr.aria-checked]="star === value()"
-          [attr.aria-label]="
-            'A11Y.RANGE_VALUE_OF_MAX' | translate: { value: star, max: 5 }
-          "
-          [tabIndex]="star === focusable() ? 0 : -1"
-          (click)="choose(star, $event)"
-          (keydown)="move($event, $index)"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path
-              d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"
-            />
-          </svg>
-        </button>
-      }
-    </div>
-  `,
-  styles: `
-    /* The stars grow with the text. Below its label the first star lines
-       up with the text edge, its target reaching over it. */
-    :host {
-      display: inline-flex;
-      margin-inline-start: calc(var(--bq-space-1) * -2.5);
-    }
-
-    .stars {
-      display: flex;
-      flex-wrap: wrap;
-    }
-
-    button {
-      display: grid;
-      place-items: center;
-      width: max(var(--bq-touch-target), calc(0.6em + 34px));
-      height: max(var(--bq-touch-target), calc(0.6em + 34px));
-      padding: 0;
-      border: 0;
-      border-radius: var(--bq-radius-pill);
-      background: none;
-      color: var(--bq-border-strong);
-      /* A button keeps the browser's small text unless told: the stars grow with the row. */
-      font: inherit;
-      cursor: pointer;
-    }
-
-    button.on {
-      color: var(--bq-text-accent);
-    }
-
-    button:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: calc(-1 * var(--bq-focus-ring-width));
-    }
-
-    svg {
-      width: calc(0.6em + 18px);
-      height: calc(0.6em + 18px);
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.6;
-      stroke-linejoin: round;
-    }
-
-    button.on svg {
-      fill: currentColor;
-    }
-  `,
+  templateUrl: './star-rating.component.html',
+  styleUrl: './star-rating.component.scss',
 })
 export class StarRatingComponent {
   /** The name of the group, already translated, e.g. "Rating". */

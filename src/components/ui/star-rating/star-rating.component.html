@@ -1,0 +1,28 @@
+<div
+  class="stars"
+  role="radiogroup"
+  [attr.aria-label]="label()"
+  [attr.aria-describedby]="describedBy()"
+>
+  @for (star of stars; track star) {
+    <button
+      #star
+      type="button"
+      role="radio"
+      [class.on]="star <= value()"
+      [attr.aria-checked]="star === value()"
+      [attr.aria-label]="
+        'A11Y.RANGE_VALUE_OF_MAX' | translate: { value: star, max: 5 }
+      "
+      [tabIndex]="star === focusable() ? 0 : -1"
+      (click)="choose(star, $event)"
+      (keydown)="move($event, $index)"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path
+          d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"
+        />
+      </svg>
+    </button>
+  }
+</div>
