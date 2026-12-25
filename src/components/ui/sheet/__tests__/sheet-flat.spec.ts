@@ -291,6 +291,18 @@ describe('a flat sheet', () => {
     expect(size('ion-toggle', '.toggle-inner')).toEqual([22, 22]);
   });
 
+  it('leads a row with its name, the line below it quiet', async () => {
+    await open(true, {}, MarksComponent);
+    const letters = (selector: string) => {
+      const style = getComputedStyle(modal().querySelector(selector));
+      return [style.fontSize, style.fontWeight];
+    };
+
+    expect(letters('.label')).toEqual(['16px', '600']);
+    expect(letters('.hint')).toEqual(['14px', '400']);
+    expect(drawn('ion-toggle', '.label-text-wrapper').fontWeight).toBe('600');
+  });
+
   it('leaves the marks of every other sheet in ink', async () => {
     await open(false, {}, MarksComponent);
 

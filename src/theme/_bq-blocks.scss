@@ -1362,6 +1362,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       margin-inline: calc(var(--bq-gutter) - var(--row-reach));
       border: 0;
       box-shadow: none;
+      // A short word of a name goes to the next line whole.
+      hyphenate-limit-chars: 11 4 4;
+      -webkit-hyphenate-limit-before: 4;
+      -webkit-hyphenate-limit-after: 4;
 
       ion-item {
         --padding-start: var(--row-reach);
@@ -1371,6 +1375,21 @@ $bq-page: ':where(.bq-page):is(html *)';
       ion-item:not(.item-lines-none, :last-of-type) {
         --border-width: 0 0 1px;
         --inner-border-width: 0;
+      }
+
+      // The name leads its row; what stands below it is quiet.
+      :is(.name, .label, .choice-label),
+      :is(ion-toggle, ion-checkbox)::part(label) {
+        font-weight: 600;
+      }
+
+      &.bq-choice-rows .label {
+        font-size: var(--bq-type-body);
+      }
+
+      .radio-label-placement-end::part(label),
+      .checkbox-label-placement-end::part(label) {
+        margin-inline-start: var(--bq-space-3);
       }
 
       // Not at rest: a rounded row bends the line below it.
