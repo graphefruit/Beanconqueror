@@ -23,19 +23,9 @@ import { cutOutline, downloadOutline, trophy } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-import {
-  BrewDetailGroupId,
-  brewDetailGroups,
-  BrewDetailKey,
-} from '../../../brew-session/rules/brewDetailGroups';
-import {
-  BREW_DETAIL_FIELDS,
-  brewFieldLayout,
-} from '../../../brew-session/rules/brewFieldLayout';
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
@@ -79,8 +69,15 @@ import {
   brewCardLabel,
 } from '../../../stores/brews/brew-card-rules';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
+import {
+  BrewDetailGroupId,
+  brewDetailGroups,
+  BrewDetailKey,
+} from '../../../stores/brews/brew-detail-rules';
+import { shownFields } from '../../../stores/brews/brew-field-rules';
 import { BrewListStore } from '../../../stores/brews/brew-list.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
+import { managedBrewParameters } from '../../../stores/brews/brew-visibility-rules';
 import {
   applyFlowCut,
   FlowCutSave,
@@ -125,13 +122,6 @@ import {
 import { BrewMenu } from '../brew-menu';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
-
-/**
- * Lays out a brew whose preparation method is gone, as `getPreparation()`
- * does. Made on first use: the class of a method reaches this file through
- * its helpers, so it may not be defined yet while this file loads.
- */
-let noPreparation: Preparation | undefined;
 
 /** The values of the recipe the card of the brew writes, by its field. */
 const CARD_FIELDS: Partial<Record<BrewDetailKey, BrewCardField>> = {
@@ -302,20 +292,20 @@ export class BrewDetailComponent {
     },
   );
   /**
-   * The fields switched on, by the settings or the preparation of the brew.
-   * They follow changes of settings and preparation while the details are
-   * open, e.g. when the brew is edited from here.
+   * The fields of the brew, by the switches of the settings or of its method.
+   * They follow changes of both while the details are open, e.g. when the brew
+   * is edited from here.
    */
-  private readonly layout = computed(() => {
-    const uuid = this.data().method_of_preparation;
-    const preparation =
-      this.preparations().find((entry) => entry.config.uuid === uuid) ??
-      (noPreparation ??= new Preparation());
-    return brewFieldLayout(
-      BREW_DETAIL_FIELDS,
-      this.fieldSettings(),
-      preparation,
-    );
+  private readonly fields = computed(() =>
+    shownFields(this.fieldSettings(), this.storedMethod(), this.shownMill()),
+  );
+  private readonly methodSwitchedOn = computed(() => {
+    const settings = this.fieldSettings();
+    const method = this.storedMethod() ?? {
+      ...settings,
+      use_custom_parameters: false,
+    };
+    return managedBrewParameters(method, settings).method_of_preparation;
   });
   private readonly machineShown = computed(
     () =>
@@ -377,7 +367,7 @@ export class BrewDetailComponent {
   /** "★ 4" in the head, where the rating is switched on and given. */
   protected readonly rating = computed((): CardRating | undefined => {
     const brew = this.data();
-    if (!this.layout().includes('rating') || !(brew.rating > 0)) {
+    if (!this.fields().includes('rating') || !(brew.rating > 0)) {
       return undefined;
     }
     const words = this.words();
@@ -445,9 +435,10 @@ export class BrewDetailComponent {
   /** The groups with their values; a group without one is gone. */
   protected readonly groups = computed((): ShownGroup[] => {
     const brew = this.data();
-    const groups = brewDetailGroups(this.layout(), {
+    const groups = brewDetailGroups(this.fields(), {
       machine: this.machineShown(),
       graph: !!brew.flow_profile,
+      method: this.methodSwitchedOn(),
       has: (key) => {
         switch (key) {
           case 'machine':
@@ -566,6 +557,11 @@ export class BrewDetailComponent {
   private readonly recipeOf = (key: BrewDetailKey) => () => this.recipe([key]);
   private readonly cardOf = (key: BrewDetailKey, field: BrewCardField) => () =>
     this.cardCell(key, field);
+  /** The method of the brew as it is stored now; none once it was deleted. */
+  private storedMethod() {
+    const uuid = this.data().method_of_preparation;
+    return this.preparations().find((entry) => entry.config.uuid === uuid);
+  }
   /** The mill of the brew; none without one. */
   private shownMill() {
     return this.data().mill ? this.mill() : undefined;
@@ -611,19 +607,13 @@ export class BrewDetailComponent {
       this.cell('burr', 'BREW_DATA_MILL_BURR', {
         shown: shownBurrName(this.shownMill(), this.data()),
       }),
-    // A grinder without speed or timer has no such value.
     mill_speed: () =>
-      this.shownMill()?.has_adjustable_speed === false
-        ? []
-        : this.cell(
-            'mill_speed',
-            'MILL_SPEED',
-            millSpeedText(this.data().mill_speed, this.language(), this.t),
-          ),
-    mill_timer: () =>
-      this.shownMill()?.has_timer === false
-        ? []
-        : this.cardCell('mill_timer', 'mill_timer'),
+      this.cell(
+        'mill_speed',
+        'MILL_SPEED',
+        millSpeedText(this.data().mill_speed, this.language(), this.t),
+      ),
+    mill_timer: this.cardOf('mill_timer', 'mill_timer'),
     calculated_extraction_yield: () =>
       this.cardCell('calculated_extraction_yield', 'ey', { link: true }),
     mill: () =>

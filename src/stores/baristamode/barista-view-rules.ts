@@ -28,7 +28,7 @@ export interface ShotRow {
   readonly seconds: number;
 }
 
-/** How the last shot of a program hit the target that it had. */
+/** How the last shot that its weight has stopped hit the target that it had. */
 export interface LastHit {
   readonly miss: number;
   /** Unix seconds. */
@@ -40,7 +40,7 @@ export interface LastHit {
 export interface MachineShots {
   /** Those of today, the newest first. */
   readonly today: readonly ShotRow[];
-  /** By program, of the last shot that had a target and was weighed, whoever has stopped it. */
+  /** By program. One that somebody has ended by hand says nothing about how well it hits. */
   readonly lastHits: ReadonlyMap<string, LastHit>;
   /** What all of them tell about the lags of the programs. */
   readonly lagShots: readonly LagShot[];
@@ -114,14 +114,13 @@ export function machineShots(
     if (isOfToday) {
       ofToday.push(shot);
     }
-    const miss = missOf(shot);
-    const newest = lastHits.get(shot.pressure_profile)?.at ?? 0;
-    if (miss !== undefined && at > newest) {
-      lastHits.set(shot.pressure_profile, { miss, at, isOfToday });
-    }
     const lagShot = lagShotOf(shot);
     if (lagShot) {
       lagShots.push(lagShot);
+      const { program, miss } = lagShot;
+      if (at > (lastHits.get(program)?.at ?? 0)) {
+        lastHits.set(program, { miss, at, isOfToday });
+      }
     }
   }
   return { today: shotsNewestFirst(ofToday).map(shotRow), lastHits, lagShots };

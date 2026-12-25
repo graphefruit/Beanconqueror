@@ -95,6 +95,7 @@ describe('the parts of a brew that are built anew', () => {
     'components/brews/graph/line-chips',
     'components/brews/live/live-chart',
     'components/brews/note-line',
+    'components/parameter/brew-form-preview',
   ];
   const DRIVERS = [
     importOf('../../services/coffeeBluetoothDevices/coffee-bluetooth-devices'),

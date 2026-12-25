@@ -247,13 +247,22 @@ describe('The programs of a machine', () => {
       expect(lastHit([a, b])?.miss).toBe(0.4);
     });
 
-    it('how it hit also where no weight has stopped it, as its row does', () => {
+    it('nothing of one that somebody has ended by hand, whose row does', () => {
       const byHand = stored('a', at(9), {
         brew_beverage_quantity: 24,
         stopped_by_weight: false,
       });
-      expect(lastHit([stored('b', at(8)), byHand])?.miss).toBe(-12);
+      expect(lastHit([stored('b', at(8)), byHand])).toEqual({
+        miss: 0.4,
+        at: at(8),
+        isOfToday: true,
+      });
       expect(shotRow(byHand).miss).toBe(-12);
+    });
+
+    it('nothing of one whose end an older version has not noted', () => {
+      const older = stored('a', at(9), { stopped_by_weight: undefined });
+      expect(lastHit([older])).toBeUndefined();
     });
 
     it('nothing of one that nobody has weighed, nor of one without a target', () => {

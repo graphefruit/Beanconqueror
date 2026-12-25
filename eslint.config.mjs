@@ -105,6 +105,7 @@ const BREW_PARTS = [
   'src/components/brews/graph/line-chips',
   'src/components/brews/live',
   'src/components/brews/note-line',
+  'src/components/parameter/brew-form-preview',
 ];
 const inBrewParts = (files) => BREW_PARTS.map((folder) => `${folder}/${files}`);
 

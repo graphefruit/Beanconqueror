@@ -402,6 +402,35 @@ describe('BrewDetailComponent', () => {
     expect(labelsOf('recipe')).not.toContain('BREW_DATA_BREW_TEMPERATURE');
   });
 
+  it('leaves out speed and time of a grinder that has neither', async () => {
+    mill.has_adjustable_speed = false;
+    mill.has_timer = false;
+    await show(fullBrew());
+
+    expect(labelsOf('grind')).toEqual([
+      'BREW_DATA_MILL',
+      'BREW_DATA_GRIND_SIZE',
+    ]);
+  });
+
+  it('leaves out the method that an older version has switched off', async () => {
+    settings.manage_parameters.method_of_preparation = false;
+    storedSettings.set(settings);
+    await show(fullBrew());
+    expect(headings()).not.toContain('BREW_DETAIL_GROUP_EQUIPMENT');
+
+    // A preparation with parameters of its own has a switch of its own.
+    Object.assign(preparation.manage_parameters, settings.manage_parameters, {
+      method_of_preparation: true,
+    });
+    preparation.use_custom_parameters = true;
+    (
+      TestBed.inject(PreparationStore).entries as WritableSignal<Preparation[]>
+    ).set([preparation]);
+    await fixture.whenStable();
+    expect(labelsOf('equipment')).toEqual(['BREW_DATA_PREPARATION_METHOD']);
+  });
+
   it('follows a preparation with parameters of its own while it is open', async () => {
     await show(fullBrew());
     preparation.use_custom_parameters = true;

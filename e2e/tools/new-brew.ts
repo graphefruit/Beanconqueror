@@ -29,6 +29,7 @@ export const PARTS = {
     'components/brews/brew-scale-row/',
     'components/brews/brew-unused-devices/',
     'components/brews/graph/graph-mark-button/',
+    'components/parameter/brew-field-preview/',
     'components/suggestion-list/',
     'components/timer/',
     'popover/datetime-popover/',
@@ -41,6 +42,7 @@ export const PARTS = {
     'app/brew/sheets/',
     'components/brews/devices-sheet/',
     'components/brews/live/',
+    'components/parameter/brew-form-preview/',
     'test-utils/',
   ],
 } as const;
