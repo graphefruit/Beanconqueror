@@ -2,8 +2,14 @@ import { TestBed } from '@angular/core/testing';
 
 import { pick } from 'lodash';
 
+import { newBrewPage } from '../../../app/brew/brew-screens';
+import {
+  answerAt,
+  jsonResponse,
+} from '../../../brew-session/__tests__/fake-network';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
+import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -17,6 +23,7 @@ import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHel
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import {
   BrewFormHarness,
   StoredForBrewing,
@@ -163,8 +170,11 @@ function sourcesOfApp(): OpenSources {
   };
 }
 
+const SHARED_SHOT = 'https://beanconqueror.com?visualizerShare=ABCD';
+
 /** The way that the form of today is opened, as the new rules are told of it. */
-function wayOf({ preparation, bean: uuid, repeat, edit }: WayIn): BrewWay {
+function wayOf(way: WayIn): BrewWay {
+  const { preparation, bean: uuid, repeat, edit, link } = way;
   const stored = (brew: string) =>
     TestBed.inject(UIBrewStorage).getByUUID(brew) as IBrew;
   if (repeat) {
@@ -175,6 +185,9 @@ function wayOf({ preparation, bean: uuid, repeat, edit }: WayIn): BrewWay {
   }
   if (preparation) {
     return { by: 'method', method: preparation };
+  }
+  if (link === SHARED_SHOT) {
+    return { by: 'new', curve: new BrewFlow() };
   }
   return uuid ? { by: 'bean', bean: uuid } : { by: 'new' };
 }
@@ -188,6 +201,9 @@ function wayOf({ preparation, bean: uuid, repeat, edit }: WayIn): BrewWay {
  */
 describe('a brew that is opened in the form of today and by the new rules', () => {
   let form: BrewFormHarness;
+
+  // Loaded in real time, which no case waits for behind the sheet of a tag.
+  beforeAll(() => newBrewPage());
 
   beforeEach(() => {
     form = new BrewFormHarness();
@@ -236,7 +252,13 @@ describe('a brew that is opened in the form of today and by the new rules', () =
   }
 
   async function compare(stored: StoredForBrewing, ways: readonly WayIn[]) {
-    await form.store(stored);
+    await form.store(stored, [
+      { provide: VisualizerService, useClass: VisualizerService },
+    ]);
+    const shot = { application: 'BEANCONQUEROR', brewFlow: new BrewFlow() };
+    answerAt('https://visualizer.coffee', () =>
+      Promise.resolve(jsonResponse({ brewdata: shot })),
+    );
     for (const wayIn of ways) {
       const brew = await form.open(wayIn);
       const way = wayOf(wayIn);
@@ -250,6 +272,7 @@ describe('a brew that is opened in the form of today and by the new rules', () =
     ...['v60', 'espresso'].map((preparation) => ({ preparation })),
     ...['brazil', 'kenya'].map((uuid) => ({ bean: uuid })),
     ...FULL.map((_brew, i) => ({ repeat: `at ${(i + 1) * 10}` })),
+    { link: SHARED_SHOT },
   ];
   const TWO_WAYS: readonly WayIn[] = [{}, { repeat: 'at 40' }];
   const ASKS_FOR_THE_METHOD =
@@ -281,6 +304,25 @@ describe('a brew that is opened in the form of today and by the new rules', () =
     it(`begins with the same from every way with prefilling on ${prefills}`, async () => {
       await compare(storedIn(stored), ALL_WAYS);
     });
+
+    for (const method of ['espresso', 'v60']) {
+      it(`begins with the same from a tag that asks for the method, ${method}, with prefilling on ${prefills}`, async () => {
+        const tagged = storedIn(stored);
+        tagged.beans[1].internal_share_code = '3E95E1';
+        await form.store(tagged);
+
+        await form.open({ link: ASKS_FOR_THE_METHOD });
+        const preparation =
+          TestBed.inject(UIPreparationStorage).getByUUID(method);
+        await form.chooseInSheet({ preparation });
+        await form.wait(1000);
+
+        const way = { by: 'method', method, bean: 'kenya' } as const;
+        // Asked before it is saved, as the next one would begin with it then.
+        const now = begunWith(way);
+        expectSame(await form.save(), way, now);
+      });
+    }
   }
 
   for (const field of DRAFT_FIELDS) {
@@ -293,25 +335,6 @@ describe('a brew that is opened in the form of today and by the new rules', () =
       });
 
       await compare(storedIn(stored), TWO_WAYS);
-    });
-  }
-
-  for (const method of ['espresso', 'v60']) {
-    it(`begins with the same from a tag of a bean that asks for the method first: ${method}`, async () => {
-      const stored = storedIn(full());
-      stored.beans[1].internal_share_code = '3E95E1';
-      await form.store(stored);
-
-      await form.open({ link: ASKS_FOR_THE_METHOD });
-      const preparation =
-        TestBed.inject(UIPreparationStorage).getByUUID(method);
-      await form.chooseInSheet({ preparation });
-      await form.wait(1000);
-
-      const way = { by: 'method', method, bean: 'kenya' } as const;
-      // Asked before it is saved, as the next one would begin with it then.
-      const now = begunWith(way);
-      expectSame(await form.save(), way, now);
     });
   }
 
