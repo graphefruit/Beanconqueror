@@ -96,6 +96,25 @@ describe('The readings of a brew', () => {
     expect(weight).toBe(17.8);
   });
 
+  it('have nothing of a brew that was reset, which sets its scale back', async () => {
+    await startEspresso({ scale, pressure: new RecordedPressure() });
+    await pour(
+      0,
+      5000,
+      pressed(60, () => 9),
+    );
+    await driver.press('finish');
+    await driver.press('reset');
+
+    expect(driver.reading()).toEqual({
+      seconds: 0,
+      weight: 0,
+      flow: 0,
+      averageFlow: 0,
+      onScale: 0,
+    });
+  });
+
   it('come no more once the brew is left, whatever the devices send', async () => {
     await startEspresso({ scale });
     await pour(0, 3000);

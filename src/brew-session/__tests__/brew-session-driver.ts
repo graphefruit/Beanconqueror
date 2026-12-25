@@ -63,6 +63,8 @@ export interface BrewSetup {
   readonly before?: Partial<IBrew>;
   /** What differs from the brew that mode 'edit' opens: one of yesterday, made without a machine. */
   readonly stored?: Partial<IBrew>;
+  /** The graph of that brew, which has none otherwise. */
+  readonly storedGraph?: BrewFlow;
   /** A graph to compare with, as a link to a shot on Visualizer brings it. */
   readonly compareWith?: BrewFlow;
   /** What differs from the settings of a new installation. */

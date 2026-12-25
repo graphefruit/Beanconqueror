@@ -56,6 +56,7 @@ import {
   METHOD,
   OTHER_METHOD,
   PAGE_BEFORE,
+  STORED_GRAPH,
   storedData,
 } from './brew-surroundings';
 import { findElement } from './find-element';
@@ -533,6 +534,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     });
     this.around.phone.speaksFor = setup.speaksFor ?? 0;
     await this.around.setUp(storedData(setup));
+    if (setup.storedGraph) {
+      this.around.disk.files.set(
+        STORED_GRAPH,
+        JSON.stringify(setup.storedGraph),
+      );
+    }
     if (setup.voiceOver) {
       this.around.speakEnglish();
     }
