@@ -256,4 +256,17 @@ describe('the answers of a question', () => {
     expect([discard.from, discard.width]).toEqual([16, 288]);
     expect(discard.top).toBeGreaterThanOrEqual(stay.top + stay.height);
   });
+
+  it('keep clear of the edge below, less where the home bar of the phone does that', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const roomBelow = (inset: string) => {
+      root.style.setProperty('--bq-sheet-inset', inset);
+      const answers = root.querySelector('.answers');
+      return getComputedStyle(answers).paddingBottom;
+    };
+
+    // As in a sheet that ends above the bar of a brew that runs.
+    expect(roomBelow('0px')).toBe('24px');
+    expect(roomBelow('34px')).toBe('6px');
+  });
 });

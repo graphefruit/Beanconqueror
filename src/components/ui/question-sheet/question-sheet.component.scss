@@ -19,7 +19,7 @@
   padding: var(--bq-space-3) var(--bq-gutter)
     max(
       calc(var(--bq-space-1) * 1.5),
-      calc(var(--bq-space-6) - env(safe-area-inset-bottom))
+      calc(var(--bq-space-6) - var(--bq-sheet-inset))
     );
 }
 
