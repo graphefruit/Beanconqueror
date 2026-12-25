@@ -17,6 +17,7 @@ const AGAIN: NoteAction = {
   said: 'Erneut versuchen, Drucksensor',
 };
 const SAVE: NoteAction = { press: 'save', text: 'Save' };
+const UNDO: NoteAction = { press: 'undo', text: 'Rückgängig' };
 const CHANGES: NoteAction = {
   press: 'changes',
   text: 'Änderungen',
@@ -277,6 +278,34 @@ describe('NoteLineComponent', () => {
     // The word ends at the edge; what can be tapped reaches a little beyond it.
     const { right } = keys()[0].getBoundingClientRect();
     expect(right - box('app-note-line').right).toBeCloseTo(8, 0);
+  });
+
+  it('has two keys beside each other, neither over the other', async () => {
+    host.text.set('Saved');
+    host.actions.set([UNDO, CHANGES]);
+    await render();
+
+    const [undo, changes] = keys().map((key) => key.getBoundingClientRect());
+    expect(undo.top).toBe(changes.top);
+    expect(undo.right).toBeLessThanOrEqual(changes.left);
+  });
+
+  it('ends each of two keys at the edge where one goes below the other', async () => {
+    document.documentElement.style.fontSize = '200%';
+    host.width.set(272);
+    host.actions.set([UNDO, CHANGES]);
+    await render();
+
+    const [undo, changes] = keys().map((key) => key.getBoundingClientRect());
+    expect(changes.top).toBeGreaterThanOrEqual(undo.bottom);
+    expect(undo.right).toBe(changes.right);
+    expect(undo.right - box('app-note-line').right).toBeCloseTo(8, 0);
+
+    host.text.set('');
+    await render();
+    const [first, second] = keys().map((key) => key.getBoundingClientRect());
+    expect(first.left).toBe(second.left);
+    expect(box('app-note-line').left - first.left).toBeCloseTo(8, 0);
   });
 
   it('keeps its sign beside the words at twice the text size, and nothing is wider than the line', async () => {

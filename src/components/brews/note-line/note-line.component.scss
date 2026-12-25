@@ -109,10 +109,13 @@ button.words .text {
   vertical-align: -0.14em;
 }
 
+// Every line of keys ends at the edge.
 .keys {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  column-gap: var(--bq-space-4);
   max-width: 100%;
   margin-inline-start: auto;
 }
@@ -123,10 +126,6 @@ button.words .text {
   padding-inline: var(--bq-space-2);
   font-size: var(--bq-type-caption);
   line-height: 1.3;
-
-  &:not(:last-child) {
-    margin-inline-end: 0;
-  }
 }
 
 .bq-outline-pill {
@@ -139,7 +138,7 @@ button.words .text {
   place-items: center;
   width: var(--bq-touch-target);
   height: var(--bq-touch-target);
-  margin-inline-end: calc(var(--bq-space-3) * -1);
+  margin-inline: calc(var(--bq-space-2) * -1) calc(var(--bq-space-3) * -1);
   padding: 0;
   border: 0;
   border-radius: var(--bq-radius-pill);
@@ -165,5 +164,6 @@ button.words .text {
 
 // Without words the keys begin the line.
 .keys:first-child {
+  justify-content: flex-start;
   margin-inline-start: 0;
 }
