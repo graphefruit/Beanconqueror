@@ -1335,7 +1335,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-searchbar.bq-search {
       --background: transparent;
       width: auto;
-      margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-1);
+      margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
       padding: 0;
 
       .searchbar-input {

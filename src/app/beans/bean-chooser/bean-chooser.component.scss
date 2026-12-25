@@ -2,6 +2,11 @@ ion-searchbar {
   flex: none;
 }
 
+// The chips can be touched 6 beyond what is drawn of them, but not above the content.
+app-active-chips {
+  padding-block-start: calc(var(--bq-space-1) * 1.5);
+}
+
 // Closer together than in a list, which leaves room for its add button; a short word goes to the
 // next line whole.
 app-empty-state {
