@@ -58,7 +58,7 @@ test('the grind size is set by a step, a key that is held and a tap on the last 
   // It stands still then, and only that one is said in the end.
   const held = await grindSize(page).inputValue();
   await expect(
-    page.getByText(`Grind size ${held}`, { exact: true }),
+    page.getByText(`Grind setting ${held}`, { exact: true }),
   ).toBeAttached();
   await expect(grindSize(page)).toHaveValue(held);
 
