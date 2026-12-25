@@ -1176,6 +1176,10 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     await this.uiAlert.hideLoadingSpinner();
+    if (this.isGivenBack(connectedDevice)) {
+      // While the message closed.
+      return;
+    }
 
     if (connected) {
       this.take(connectedDevice);

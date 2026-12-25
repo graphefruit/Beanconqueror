@@ -449,6 +449,40 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     expect(showInfoToast).not.toHaveBeenCalled();
   });
 
+  describe('let go while the message about the search still closes', () => {
+    /** Another method is chosen once the machine has answered, or did not. */
+    const chooseAnother = async () => {
+      let isGone!: () => void;
+      alert.hideLoadingSpinner.and.returnValue(
+        new Promise<void>((resolve) => (isGone = resolve)),
+      );
+      void component.instancePreparationDevice();
+      await pass(NO_ANSWER_MS);
+      expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+
+      preparation = method('filter', PreparationDeviceType.NONE);
+      await component.instancePreparationDevice();
+      isGone();
+      await pass();
+    };
+
+    it('is no machine of the next method', async () => {
+      const told = jasmine.createSpy('moments');
+      component.moments.subscribe(told);
+      await chooseAnother();
+
+      expect(component.preparationDevice).toBeUndefined();
+      expect(told).toHaveBeenCalledOnceWith({ kind: 'goes' });
+    });
+
+    it('is not said to be away any more', async () => {
+      ble.inReach = false;
+      await chooseAnother();
+
+      expect(alert.showMessage).not.toHaveBeenCalled();
+    });
+  });
+
   describe('left while the message about the search still opens', () => {
     beforeEach(async () => {
       let isUp!: () => void;
