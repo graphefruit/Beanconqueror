@@ -852,7 +852,7 @@ export class BrewBrewingPreparationDeviceComponent
     } else if (connectedDevice instanceof SanremoYOUDevice) {
       await this.instanceSanremoYOUPreparationDevice(search, _brew);
     } else if (connectedDevice instanceof GaggiuinoDevice) {
-      await this.instanceGaggiuinoPreparationDevice(search, connectedDevice);
+      await this.instanceGaggiuinoPreparationDevice(search);
     } else if (connectedDevice instanceof Move2Device) {
       await this.instanceMove2PreparationDevice(search, connectedDevice, _brew);
     } else if (connectedDevice instanceof GaggimateDevice) {
@@ -866,6 +866,27 @@ export class BrewBrewingPreparationDeviceComponent
       void this.uiAlert.showMessage(message, 'CARE', 'OK', true);
     }
   }
+
+  /** A message covers the form until the machine has answered. Resolves whether the brew has it then. */
+  private async findBelowMessage(
+    search: MachineSearch,
+    message?: string,
+  ): Promise<boolean> {
+    await this.uiAlert.showLoadingSpinner(message);
+    const isThere = await search.find();
+    await this.uiAlert.hideLoadingSpinner();
+    if (search.isGivenBack) {
+      // The form was left, or another method chosen, before the machine answered.
+      return false;
+    }
+    if (isThere) {
+      search.take();
+    } else {
+      this.reportNotConnected();
+    }
+    return isThere;
+  }
+
   private async instanceXeniaPreparationDevice(
     search: MachineSearch,
     xenia: XeniaDevice,
@@ -1357,10 +1378,7 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  private async instanceGaggiuinoPreparationDevice(
-    search: MachineSearch,
-    connectedDevice: GaggiuinoDevice,
-  ) {
+  private async instanceGaggiuinoPreparationDevice(search: MachineSearch) {
     if (
       this.data.preparationDeviceBrew.type !==
         PreparationDeviceType.GAGGIUINO ||
@@ -1370,28 +1388,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.data.preparationDeviceBrew.params = new GaggiuinoParams();
     }
 
-    await this.uiAlert.showLoadingSpinner();
-    await connectedDevice.deviceConnected().then(
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        if (!search.isGivenBack) {
-          search.take();
-        }
-      },
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        if (search.isGivenBack) {
-          return;
-        }
-        //Not connected
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_GAGGIUINO.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-          'CARE',
-          'OK',
-          true,
-        );
-      },
-    );
+    await this.findBelowMessage(search);
   }
 
   private async instanceSanremoYOUPreparationDevice(

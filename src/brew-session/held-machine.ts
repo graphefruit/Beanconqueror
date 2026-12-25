@@ -40,6 +40,11 @@ export class MachineSearch {
     return this.access.driver;
   }
 
+  /** Resolves whether it answers. By then it can have been given back. */
+  public find(): Promise<boolean> {
+    return this.access.find();
+  }
+
   /** It has answered, so the brew asks it from now on. */
   public take(): void {
     this.tell({ kind: 'comes', type: this.wanted.type });

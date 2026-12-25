@@ -22,11 +22,20 @@ export interface SharedMachines {
 export interface MachineAccess {
   /** The one to use: another screen can have a connection to the machine already. */
   readonly driver: PreparationDevice;
+  /** Resolves whether it answers. */
+  readonly find?: () => Promise<boolean>;
   /** Lets go of it, whether it has answered or not. */
   readonly leave?: () => void;
 }
 
-/** The only place that knows how a machine of each kind is let go. */
+/** A driver that is asked over HTTP rejects where nobody is there; what else it says of the answer is for itself. */
+const answers = (request: Promise<unknown>): Promise<boolean> =>
+  request.then(
+    () => true,
+    () => false,
+  );
+
+/** The only place that knows how a machine of each kind is found and let go. */
 export function accessTo(
   { type, driver, method }: WantedMachine,
   { sanremo }: SharedMachines,
@@ -46,6 +55,8 @@ export function accessTo(
       const move2 = driver as Move2Device;
       return { driver, leave: () => move2.destroy() };
     }
+    case PreparationDeviceType.GAGGIUINO:
+      return { driver, find: () => answers(driver.deviceConnected()) };
     default:
       return { driver };
   }
