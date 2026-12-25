@@ -1,10 +1,15 @@
+import { TestBed } from '@angular/core/testing';
+
 import type { BrewState } from '../../../../brew-session/brew-session';
 import {
   kitchen,
   settings,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { FakeScale } from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { useScreen } from '../../../../test-utils/screen-size';
+import { sourcesWith } from '../../../../test-utils/sources-with';
 import { shotOf } from '../../../../test-utils/stand-in-session';
 import { tap } from '../../../../test-utils/tap';
 import { BrewFormActions } from '../brew-form-actions';
@@ -143,6 +148,72 @@ describe('the live view over the form', () => {
 
     await ask();
     expect(isOpen()).toBeTrue();
+  });
+
+  describe('and the form below it', () => {
+    /** What is written into the title and onto the paper, by what it is written into. */
+    let written: string[];
+    let watch: MutationObserver;
+
+    const note = (changes: readonly MutationRecord[]) =>
+      changes.forEach(({ type, target, attributeName }) =>
+        written.push(
+          `${type} ${attributeName ?? ''} ${target.nodeName} ${target.parentElement?.tagName}`,
+        ),
+      );
+    const drawn = async () => {
+      await form.drawn();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      note(watch.takeRecords());
+    };
+
+    beforeEach(async () => {
+      await open();
+      TestBed.inject(DeviceState).setScale(new FakeScale('mine'));
+      form.session.sources.set(sourcesWith({ scale: true }));
+      await form.drawn();
+      written = [];
+      watch = new MutationObserver(note);
+      for (const part of ['app-form-head', '.paper']) {
+        watch.observe(form.find(part), {
+          attributes: true,
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      }
+    });
+
+    afterEach(() => {
+      watch.disconnect();
+      TestBed.inject(DeviceState).setScale(null);
+    });
+
+    it('gets nothing from the tap on "Start" to the end of the brew, and all of it then', async () => {
+      form.session.state.set({ phase: 'starting' });
+      await drawn();
+      form.session.wait('scale');
+      await drawn();
+      form.session.start();
+      for (let grams = 0; grams < 40; grams++) {
+        form.session.send({ weight: grams, flow: 2 });
+      }
+      form.session.mark('firstDrip', 'scale');
+      form.session.clock.set({ seconds: 12, milliseconds: 0 });
+      form.session.ignoreWeight(true);
+      TestBed.inject(DeviceState).setScale(null);
+      form.session.sources.set(sourcesWith({ scale: true }, { scale: false }));
+      await drawn();
+      expect(written).toEqual([]);
+
+      form.session.stop({ measured: { water: 39 } });
+      await drawn();
+      expect(
+        form
+          .all<HTMLInputElement>('app-result-plate input')
+          .map(({ value }) => value),
+      ).toContain('39,0');
+    });
   });
 
   describe('after the end of the brew', () => {

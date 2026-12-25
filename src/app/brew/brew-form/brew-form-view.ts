@@ -91,6 +91,10 @@ export class BrewFormView {
   public readonly isLocked = computed(() =>
     isUnderWay({ phase: this.phase() }),
   );
+  /** The same for the plate itself, which is covered then where the live view opens. */
+  public readonly plateLocked = this.shown(() => this.isLocked());
+  /** "Save" stands in the title until the brew begins; then the bar has it. */
+  public readonly saves = this.shown(() => this.phase() === 'before');
 
   public readonly beans = this.shown((): BeanOfBlend[] => {
     const now = this.facts.now();

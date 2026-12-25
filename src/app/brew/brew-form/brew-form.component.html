@@ -2,7 +2,7 @@
   <app-form-head
     [title]="title | translate"
     [line]="view.line()"
-    [saves]="phase() === 'before'"
+    [saves]="view.saves()"
     (told)="run($event)"
   />
 </ion-header>
@@ -27,7 +27,7 @@
         [mill]="view.mill()"
         [grind]="view.grind()"
         [recipe]="view.recipe()"
-        [locked]="view.isLocked()"
+        [locked]="view.plateLocked()"
         (told)="run($event)"
       />
     }
