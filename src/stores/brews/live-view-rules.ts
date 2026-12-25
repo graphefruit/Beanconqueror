@@ -20,6 +20,7 @@ import {
   type Suppliers,
 } from '../../brew-session/rules/measure-sources';
 import type { ClockTime } from '../../brew-session/rules/timer-status';
+import { storedNumber } from '../../classes/storedFields';
 import type { BrewBarPhase } from '../../interfaces/brew/brew-bar';
 import type { AppText } from '../../interfaces/i18n/appText';
 import { clockText } from '../core/clock-text';
@@ -31,6 +32,7 @@ import {
 } from '../core/number-text';
 import { ratioNumber, ratioShown } from '../core/ratio-text';
 import { roundedNumber } from '../core/rounded-number';
+import type { ShownValues } from './brew-entry-rules';
 
 /** A value that the devices send. */
 export type MeasuredValue = 'weight' | 'flow' | 'pressure' | 'temperature';
@@ -555,6 +557,21 @@ export function readingOfShot(
   grams: number | undefined,
 ): BrewReading {
   return { ...reading, weight: grams, counted: grams };
+}
+
+/**
+ * The grams that have come of a shot, as weighed or as put right afterwards: what came out of an
+ * espresso, and the water of any other brew. Undefined where nobody has weighed it, as an
+ * amount that was only set says nothing of the shot.
+ */
+export function gramsOfShot(
+  { values, from }: ShownValues,
+  { espresso }: Pick<BrewKind, 'espresso'>,
+): number | undefined {
+  const field = espresso ? 'brew_beverage_quantity' : 'brew_quantity';
+  return from[field] === 'measured' || from[field] === 'corrected'
+    ? storedNumber(values[field])
+    : undefined;
 }
 
 /** How much of its way the brew has gone, 0 to 1. */

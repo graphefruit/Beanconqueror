@@ -15,9 +15,11 @@ import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { sourcesWith } from '../../../test-utils/sources-with';
 import { fileTranslator } from '../../../test-utils/translator';
 import { clockText } from '../../core/clock-text';
+import type { ShownFrom, ShownValues } from '../brew-entry-rules';
 import {
   brewTarget,
   chartSuppliers,
+  gramsOfShot,
   isWeightIgnored,
   liveBarShare,
   livePlate,
@@ -817,6 +819,31 @@ describe('the number plate of a brew', () => {
       expect(
         brewTarget(sourcesWith(FILTER), { stopsAt: null, water: 250 }),
       ).toBeNull();
+    });
+  });
+
+  describe('gramsOfShot', () => {
+    const shown = (from: ShownFrom) =>
+      ({
+        values: { brew_quantity: 250, brew_beverage_quantity: 36.4 },
+        from: { brew_quantity: from, brew_beverage_quantity: from },
+      }) as ShownValues;
+
+    it('are what came out of an espresso, and the water of any other brew', () => {
+      expect(gramsOfShot(shown('measured'), { espresso: true })).toBe(36.4);
+      expect(gramsOfShot(shown('measured'), FILTER)).toBe(250);
+    });
+
+    it('are those that somebody has put right', () => {
+      expect(gramsOfShot(shown('corrected'), FILTER)).toBe(250);
+    });
+
+    it('are none where nobody has weighed the shot, whatever was planned', () => {
+      for (const from of ['empty', 'own', 'prefilled'] as ShownFrom[]) {
+        expect(gramsOfShot(shown(from), FILTER))
+          .withContext(from)
+          .toBeUndefined();
+      }
     });
   });
 
