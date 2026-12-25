@@ -109,6 +109,7 @@ import {
   START_STATES,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
+import { dateShown } from '../../stores/beans/bean-page-rules';
 import {
   reportedCode,
   scanButtonLabel,
@@ -118,7 +119,7 @@ import {
   MAIN_BEAN_SORTS,
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
-import { BeanStore, readOnlyLegacyBean } from '../../stores/beans/bean.store';
+import { BeanStore } from '../../stores/beans/bean.store';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { stateHeadWords } from '../../stores/core/list-states';
@@ -297,10 +298,7 @@ export class BeansPage {
     ];
   });
 
-  /** The beans by name as the sort helper reads them, built once per change of the beans. */
-  private readonly legacyBeans = computed(() =>
-    beansByName(this.entries()).map(readOnlyLegacyBean),
-  );
+  private readonly named = computed(() => beansByName(this.entries()));
 
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
@@ -355,7 +353,7 @@ export class BeansPage {
       {
         t: (key, params) => this.t(key, params),
         number: (value) => numberText(value, this.language(), { max: 2 }),
-        day: (stored) => moment(stored).format(dates),
+        day: (stored) => dateShown(stored, dates),
         maxRating,
       },
     );
@@ -615,19 +613,15 @@ export class BeansPage {
     sort: IBeanPageSort,
     states: readonly BeanSegment[],
   ) {
-    const byUuid = this.beanStore.byUuid();
     const query = this.query();
-    const passed = this.beanSortFilterHelper
-      .initializeBeansView(
-        'all',
-        this.legacyBeans(),
-        query.toLowerCase(),
-        sort,
-        filter,
-        this.settings().bean_rating,
-      )
-      .map((bean) => byUuid.get(bean.config.uuid))
-      .filter((bean): bean is BeanEntry => bean !== undefined);
+    const passed = this.beanSortFilterHelper.initializeBeansView(
+      'all',
+      this.named(),
+      query.toLowerCase(),
+      sort,
+      filter,
+      this.settings().bean_rating,
+    );
     return beanListRows(passed, { query, states });
   }
 

@@ -2,8 +2,6 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import moment from 'moment';
-
 import { storedOrReported } from '../../../classes/storedOrReported';
 import {
   FilterSheetComponent,
@@ -40,6 +38,7 @@ import {
   START_STATES,
   withoutBeanFilterValue,
 } from '../../../stores/beans/bean-list-rules';
+import { dateShown } from '../../../stores/beans/bean-page-rules';
 import {
   extendedBeanSorts,
   filterRatingMax,
@@ -85,7 +84,7 @@ export class BeanChoiceFilter {
     return {
       t: this.t,
       number: (value) => numberText(value, language, { max: 2 }),
-      day: (stored) => moment(stored).format(format),
+      day: (stored) => dateShown(stored, format),
       maxRating,
     };
   });

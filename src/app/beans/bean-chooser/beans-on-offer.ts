@@ -7,10 +7,7 @@ import {
   signal,
 } from '@angular/core';
 
-import moment from 'moment';
-
 import { SEARCH_FROM } from '../../../data/search';
-import type { IBean } from '../../../interfaces/bean/iBean';
 import { listStatusAnnouncer } from '../../../services/a11y/list-status';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
@@ -24,17 +21,13 @@ import {
 } from '../../../stores/beans/bean-choice-rules';
 import type { BeanListing } from '../../../stores/beans/bean-filter-sheet-rules';
 import { beansByName } from '../../../stores/beans/bean-list-rules';
-import {
-  BeanStore,
-  readOnlyLegacyBean,
-} from '../../../stores/beans/bean.store';
+import { dateShown } from '../../../stores/beans/bean-page-rules';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
-import type { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BeanChoiceFilter } from './bean-choice-filter';
 
-type BeanEntry = DeepReadonly<IBean>;
 /** What the chooser is told; whether the app keeps frozen beans apart is a setting. */
 type Offer = Omit<BeanOffer, 'withFrozen'>;
 
@@ -75,10 +68,7 @@ export class BeansOnOffer {
       withFrozen: this.settings().freeze_coffee_beans,
     }),
   );
-  /** Built once per change of the beans, as what sorts and filters them reads them. */
-  private readonly sortable = computed(() =>
-    beansByName(this.all()).map(readOnlyLegacyBean),
-  );
+  private readonly named = computed(() => beansByName(this.all()));
   private readonly found = computed(() => this.passing(this.filter.listing()));
   private readonly groups = computed(() =>
     beanChoices(this.found(), this.offer().chosen),
@@ -150,7 +140,7 @@ export class BeansOnOffer {
       at: this.clock.today(),
       t: this.t,
       language: this.language(),
-      day: (stored) => moment(stored).format(format),
+      day: (stored) => dateShown(stored, format),
     };
   });
 
@@ -166,19 +156,15 @@ export class BeansOnOffer {
   public readonly countOf = (listing: BeanListing): number =>
     this.passing(listing).length;
 
-  private passing({ filter, sort }: BeanListing): BeanEntry[] {
-    const byUuid = this.beanStore.byUuid();
-    return this.beanSort
-      .initializeBeansView(
-        'all',
-        this.sortable(),
-        this.query().toLowerCase(),
-        sort,
-        filter,
-        this.settings().bean_rating,
-      )
-      .map((bean) => byUuid.get(bean.config.uuid))
-      .filter((bean): bean is BeanEntry => bean !== undefined);
+  private passing({ filter, sort }: BeanListing) {
+    return this.beanSort.initializeBeansView(
+      'all',
+      this.named(),
+      this.query().toLowerCase(),
+      sort,
+      filter,
+      this.settings().bean_rating,
+    );
   }
 
   private counted(count: number): string {
