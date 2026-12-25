@@ -45,6 +45,11 @@ export class FormClocks {
     }
   }
 
+  /** All of them stand at 0, as for another brew. */
+  public reset(): void {
+    this.entries().forEach(([, clock]) => clock.reset());
+  }
+
   public dispose(): void {
     this.entries().forEach(([, clock]) => clock.dispose());
   }

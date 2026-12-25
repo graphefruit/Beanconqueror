@@ -10,6 +10,7 @@ import {
   readingCells,
 } from '../../../stores/brews/device-line-rules';
 import { deviceWarnings } from '../../../stores/brews/device-warning-rules';
+import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import {
   beanWeightView,
   fieldView,
@@ -72,8 +73,8 @@ export class BrewFormView {
 
   public readonly isOver = computed(() => this.phase() === 'done');
   /** Bean, method and grinder cannot be chosen from the tap on "Start" to the end of the shot. */
-  public readonly isLocked = computed(
-    () => this.phase() !== 'before' && !this.isOver(),
+  public readonly isLocked = computed(() =>
+    isUnderWay({ phase: this.phase() }),
   );
 
   public readonly beans = this.shown((): BeanOfBlend[] => {
@@ -143,7 +144,8 @@ export class BrewFormView {
     headLine(
       {
         entry: this.brew.entry(),
-        phase: this.phase(),
+        state: this.facts.now().state,
+        fields: this.brew.fields(),
         isLiveOpen: this.live.isOpen(),
         keptAt: this.brew.keptAt(),
       },
@@ -186,7 +188,7 @@ export class BrewFormView {
           : []),
         ...(this.cells().length > 0 ? (['measuring'] as const) : []),
         ...(this.facts.hasCurve() ? (['graph'] as const) : []),
-        'adjust' as const,
+        ...(this.isLocked() ? [] : (['adjust'] as const)),
       ]),
     });
   });

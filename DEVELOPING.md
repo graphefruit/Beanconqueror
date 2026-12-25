@@ -271,7 +271,15 @@ has no switch, and nothing of the swap is left once the form of today goes (R6).
 | put it on a phone or measure it                         | `pnpm run build:new-brew:release`, which writes into `www`, too |
 
 As long as no brew session runs a brew, these builds play a recorded espresso or pour over to their
-screens (`src/test-utils/played-brew/`), so there is something to look at.
+screens (`src/test-utils/played-brew/`), so there is something to look at. The devices that they
+play count as connected.
+
+A new part of the form is a component with data as its inputs and `told` as its output, the rule
+that makes this data in a file beside it, one line in `BrewFormView` and its place in
+`brew-form.component.html`. A new sheet is a name in `BrewSheet`, a file in `src/app/brew/sheets/`
+that exports `open`, and one line in `brew-form-sheets.ts`. A spec has the whole form on a stand-in
+for its session with `OpenedForm`, and its brew alone with `HeldBrew`
+(`src/app/brew/brew-form/__tests__/`).
 
 The unit tests of whole brews and of the form, and the browser tests, hold for both forms.
 `WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
@@ -1347,14 +1355,17 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Focus an element Ionic has not rendered or shown yet                    | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                         | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
 | Whether the page around a component can be seen by the user             | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
+| Take what is still typed in a field before a key does something         | `leaveField()`                                                         | `src/services/a11y/leave-field.ts`                            |
 | The name of a Bluetooth device that has connected, not its address      | `connectedTitle()`, `scaleTitle()`                                     | `known-device-rules.ts`, `scale-role-rules.ts`                |
 | A sentence under or above a button, said with the button                | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 | A fixed foot that ends the content at large text or when it is too tall | `footFlowsOf()`, `footFlows()`, `.foot.flow` (`_start-page.scss`)      | `src/components/ui/page-foot/`                                |
+| A line that does with fewer words before it wraps, by what fits into it | `fitLine()`, again with `refitOnResize()`                              | `src/components/ui/brew-bar/`, `src/classes/angular/`         |
 | Suggestions while typing in a field, or with its focus (combobox)       | `app-typeahead` (`onFocus`), `combobox.ts`; in a cell `suggestOnFocus` | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                  | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
 | Count values across entries, without blanks                             | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
+| Data for the parts of a screen of which only what has changed is new    | `keptView()`, `keptParts()`                                            | `src/classes/angular/kept-view.ts`                            |
 | Whether a brew is recorded right now, in whichever form                 | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
 | The graph of a brew from before its start until after its end           | `app-live-chart` with `liveMarks()`, `liveViewport()`                  | `src/components/brews/live/live-chart/`                       |
 | The numbers of a brew before, in and after the shot, none rendered anew | `app-live-plate`, `app-readings`: `write()`, `writeTime()`             | `src/components/brews/live/`                                  |

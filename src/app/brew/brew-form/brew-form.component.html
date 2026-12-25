@@ -7,99 +7,98 @@
   />
 </ion-header>
 <ion-content [inert]="live.covers()" [attr.aria-busy]="isFilled() ? null : 'true'">
-  @if (view.isOver()) {
-    <app-result-plate
-      [beans]="view.beans()"
-      [method]="view.method()"
-      [mill]="view.mill()"
-      [recipe]="view.recipe()"
-      [time]="view.time()"
-      (told)="run($event)"
-    />
-  } @else {
-    <app-brew-plate
-      [beans]="view.beans()"
-      [method]="view.method()"
-      [mill]="view.mill()"
-      [grind]="view.grind()"
-      [recipe]="view.recipe()"
-      [locked]="view.isLocked()"
-      (told)="run($event)"
-    />
-  }
-  <div class="cards">
-    @for (card of cards(); track card.card) {
-      @switch (card.card) {
-        @case ('changed') {
-          <app-note-line
-            opens="sheet"
-            [text]="view.changed()?.text ?? ''"
-            [actions]="undo()"
-            (opened)="run({ do: 'open', sheet: 'change' })"
-            (acted)="run({ do: 'undo' })"
-          />
-        }
-        @case ('beans') {
-          <app-beans-card [beans]="view.beans()" (told)="run($event)" />
-        }
-        @case ('brewing') {
-          <app-brewing-card
-            [machine]="view.machine().line"
-            [webhook]="view.webhook()"
-            [profile]="view.profile()"
-            (told)="run($event)"
-          />
-        }
-        @case ('measuring') {
-          <app-measuring-card
-            [cells]="view.cells()"
-            [names]="view.names()"
-            [readings]="session.readings"
-            [warnings]="view.warnings()"
-            [reference]="reference()"
-            (told)="run($event)"
-          />
-        }
-        @case ('graph') {
-          <app-graph-card
-            [buffer]="chart.buffer"
-            [reference]="chart.reference()"
-            [marks]="chart.marks()"
-            [views]="card.views"
-            (told)="run($event)"
-          />
-        }
-        @case ('rating') {
-          <app-rating-card
-            [views]="card.views"
-            [scale]="ratingScale()"
-            [photos]="photos()"
-            (told)="run($event)"
-          />
-        }
-        @case ('adjust') {
-          <button
-            type="button"
-            class="adjust"
-            (click)="run({ do: 'open', sheet: 'fields' })"
-          >
-            {{ 'BREW_FORM.ADJUST_FIELDS' | translate }}
-          </button>
-        }
-        @default {
-          <app-fields-card
-            [title]="card.title"
-            [icon]="card.icon"
-            [views]="card.views"
-            (told)="run($event)"
-          />
+  <div class="paper">
+    <div class="below-title bq-on-head">
+      <app-form-line below [line]="view.line()" (told)="run($event)" />
+    </div>
+    @if (view.isOver()) {
+      <app-result-plate
+        [beans]="view.beans()"
+        [method]="view.method()"
+        [mill]="view.mill()"
+        [recipe]="view.recipe()"
+        [time]="view.time()"
+        (told)="run($event)"
+      />
+    } @else {
+      <app-brew-plate
+        [beans]="view.beans()"
+        [method]="view.method()"
+        [mill]="view.mill()"
+        [grind]="view.grind()"
+        [recipe]="view.recipe()"
+        [locked]="view.isLocked()"
+        (told)="run($event)"
+      />
+    }
+    <div class="cards">
+      @for (card of cards(); track card.card) {
+        @switch (card.card) {
+          @case ('changed') {
+            <app-note-line
+              opens="sheet"
+              [text]="view.changed()?.text ?? ''"
+              [actions]="undo()"
+              (opened)="run({ do: 'open', sheet: 'change' })"
+              (acted)="run({ do: 'undo' })"
+            />
+          }
+          @case ('beans') {
+            <app-beans-card [beans]="view.beans()" (told)="run($event)" />
+          }
+          @case ('brewing') {
+            <app-brewing-card
+              [machine]="view.machine().line"
+              [webhook]="view.webhook()"
+              [profile]="view.profile()"
+              (told)="run($event)"
+            />
+          }
+          @case ('measuring') {
+            <app-measuring-card
+              [cells]="view.cells()"
+              [names]="view.names()"
+              [readings]="session.readings"
+              [warnings]="view.warnings()"
+              [reference]="reference()"
+              (told)="run($event)"
+            />
+          }
+          @case ('graph') {
+            <app-graph-card
+              [buffer]="chart.buffer"
+              [reference]="chart.reference()"
+              [marks]="chart.marks()"
+              [views]="card.views"
+              (told)="run($event)"
+            />
+          }
+          @case ('rating') {
+            <app-rating-card
+              [views]="card.views"
+              [scale]="ratingScale()"
+              [photos]="photos()"
+              (told)="run($event)"
+            />
+          }
+          @case ('adjust') {
+            <app-adjust-line (told)="run($event)" />
+          }
+          @default {
+            <app-fields-card
+              [title]="card.title"
+              [icon]="card.icon"
+              [views]="card.views"
+              (told)="run($event)"
+            />
+          }
         }
       }
+    </div>
+    @if (footFlows()) {
+      <ng-container [ngTemplateOutlet]="foot" />
     }
   </div>
-  @if (footFlows()) {
-    <ng-container [ngTemplateOutlet]="foot" />
-  }
 </ion-content>
 @defer (when isFilled()) {
   <app-live-view

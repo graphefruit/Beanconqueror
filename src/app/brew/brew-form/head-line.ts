@@ -1,45 +1,56 @@
 import type { BrewState } from '../../../brew-session/brew-session';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
+import { savedTime } from '../../../stores/brews/brew-entry-save-rules';
 import {
   sourceLine,
   whenText,
   type SourceLine,
   type SourceWords,
 } from '../../../stores/brews/brew-entry-source-rules';
+import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import type { Told } from './told';
 
 /** The line below the title of the form. */
 export interface HeadLine extends SourceLine {
   /** What a tap on it tells; without it the line leads nowhere. */
   readonly leadsTo?: Told;
-  /** The brew is recorded and its live view is closed: its time stands in the line. */
+  /** The brew is recorded while its live view is closed. */
   readonly isRecording?: boolean;
 }
 
 export interface HeadLineFacts {
   readonly entry: BrewEntry;
-  readonly phase: BrewState['phase'];
+  readonly state: BrewState;
+  /** Those that the brew has, see `shownFields()`. */
+  readonly fields: readonly BrewFieldKey[];
   readonly isLiveOpen: boolean;
   /** When the brew was put aside as a draft, in unix seconds. */
   readonly keptAt?: number;
 }
 
+/** The keys of the text, and of the one where there is little room. */
+type Doing = readonly [text: string, short: string];
+
+/** What goes on with a brew that is under way, by its phase or by what it waits for. */
+const DOING: Readonly<
+  Partial<Record<BrewState['phase'] | 'scale' | 'machine', Doing>>
+> = {
+  starting: ['BREW_FORM.STARTS', 'BREW_FORM.STARTS'],
+  scale: ['BREW_FORM.WAITS_FOR_SCALE', 'BREW_FORM.WAITS'],
+  machine: ['BREW_FORM.WAITS_FOR_MACHINE', 'BREW_FORM.WAITS'],
+  running: ['LIVE.RECORDING', 'BREW_FORM.RECORDS'],
+};
+
 /**
- * Where the values come from before the shot, that the brew is recorded in it, and of a stored one
- * when it was made. Empty where there is nothing to say.
+ * Before the brew where the values come from; as long as it is under way what goes on, and the way
+ * into its live view; and afterwards when it was made, which can be put right for a stored one.
+ * Empty where there is nothing to say.
  */
-export function headLine(
-  { entry, phase, isLiveOpen, keptAt }: HeadLineFacts,
-  words: SourceWords,
-): HeadLine {
-  if (phase === 'running' || phase === 'waiting') {
-    return isLiveOpen
-      ? {}
-      : {
-          text: words.t('LIVE.RECORDING'),
-          leadsTo: { do: 'live' },
-          isRecording: true,
-        };
+export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
+  const { entry, state, isLiveOpen, keptAt } = facts;
+  const doing = DOING[state.phase === 'waiting' ? state.for : state.phase];
+  if (doing) {
+    return isLiveOpen ? {} : liveLine(doing, state.phase === 'running', words);
   }
   if (entry.stored) {
     return {
@@ -47,11 +58,26 @@ export function headLine(
       leadsTo: { do: 'open', sheet: 'timeOfDay' },
     };
   }
-  if (phase !== 'before') {
-    return {};
+  if (state.phase === 'done') {
+    const madeAt = savedTime(entry, state.shot, facts.fields);
+    return madeAt ? { text: whenText(madeAt, words) } : {};
   }
   const line = sourceLine(entry, words, keptAt);
   return line.text || line.without
     ? { ...line, leadsTo: { do: 'open', sheet: 'sources' } }
     : {};
+}
+
+function liveLine(
+  [text, short]: Doing,
+  isRecording: boolean,
+  { t }: SourceWords,
+): HeadLine {
+  const live = t('LIVE.OPEN');
+  return {
+    text: `${t(text)} · ${live}`,
+    short: `${t(short)} · ${live}`,
+    leadsTo: { do: 'live' },
+    ...(isRecording && { isRecording }),
+  };
 }

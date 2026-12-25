@@ -34,6 +34,7 @@ import { provideBrewForm } from './provide-brew-form';
   providers: [provideBrewForm(NEW_BREW)],
   template: `<app-brew-form />`,
   styleUrl: './brew-page.scss',
+  host: { class: 'bq-page' },
 })
 export class BrewNewPage implements OnInit {
   public static readonly COMPONENT_ID = 'brew-add';

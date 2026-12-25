@@ -7,13 +7,13 @@ import {
 
 import { IonButton } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { closeOutline, ellipsisHorizontal } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { HeadLineComponent } from '../../../components/header/head-line.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { FormLineComponent } from './form-line.component';
 import type { HeadLine } from './head-line';
 import type { Told } from './told';
 
@@ -22,9 +22,9 @@ import type { Told } from './told';
   selector: 'app-form-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FormLineComponent,
     HeaderButtonComponent,
     HeaderComponent,
-    HeadLineComponent,
     IonButton,
     TranslatePipe,
   ],
@@ -43,14 +43,7 @@ import type { Told } from './told';
         [ariaLabel]="'CLOSE' | translate"
         (clicked)="told.emit({ do: 'close' })"
       />
-      @if (line().leadsTo; as leadsTo) {
-        <app-head-line
-          header-line
-          [opens]="leadsTo.do === 'open'"
-          (pressed)="told.emit(leadsTo)"
-          >{{ line().text }} {{ line().without }}</app-head-line
-        >
-      }
+      <app-form-line header-line [line]="line()" (told)="told.emit($event)" />
       @if (saves()) {
         <ion-button
           header-slot="end"
@@ -62,7 +55,7 @@ import type { Told } from './told';
       }
       <app-header-button
         header-slot="end"
-        icon="beanconqueror-dots"
+        icon="ellipsis-horizontal"
         buttonClass=""
         hasPopup="dialog"
         [ariaLabel]="'A11Y.BREW_OPTIONS' | translate"
@@ -81,6 +74,6 @@ export class FormHeadComponent {
   public readonly told = output<Told>();
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ closeOutline, ellipsisHorizontal });
   }
 }
