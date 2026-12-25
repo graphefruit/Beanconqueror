@@ -1,5 +1,6 @@
 import {
   computed,
+  effect,
   ElementRef,
   inject,
   Injectable,
@@ -21,12 +22,13 @@ import { BrewEntryState } from './brew-entry-state';
 import { BREW_FORM_MODE } from './brew-form-mode';
 import { BREW_SESSION } from './brew-form-session';
 import { logReaderOf, MACHINE_OF_BREW } from './form-machine';
+import { SAVE_WAITS, type SaveWait } from './head-line';
 
 /** A moment longer than the tick takes to come (--motion-base), so that somebody sees it. */
 const TICK_MS = 280;
 
-/** A machine that takes no longer for its log needs no word about it. */
-const SOON_MS = 500;
+/** What takes no longer needs no word. All brews are written at once, which can be thousands. */
+const SOON_MS: Readonly<Record<SaveWait, number>> = { log: 500, storage: 1000 };
 
 /** "Save", in the title row before the brew and in the bar after it. */
 const SAVE_KEY = '.head-save, [data-action="save"]';
@@ -47,7 +49,7 @@ export class BrewFormSave {
   private readonly brew = inject(BrewEntryState);
   private readonly saving = signal(false);
   private readonly stored = signal(false);
-  private readonly readsLog = signal(false);
+  private readonly waits = signal<readonly SaveWait[]>([]);
   /** The form goes: what is to become of its brew is settled. */
   private isLeft = false;
 
@@ -58,10 +60,19 @@ export class BrewFormSave {
     const running = this.saving() ? 'runs' : undefined;
     return this.stored() ? 'done' : running;
   });
-  /** The brew waits for the log of its machine, which can take some seconds. */
-  public readonly isReadingLog = this.readsLog.asReadonly();
+  /** What it waits for, once that takes so long that the form has to say it. */
+  public readonly waitsFor = computed(() => {
+    const [first] = this.waits();
+    return this.waits().includes('log') ? 'log' : first;
+  });
 
   constructor() {
+    effect(() => {
+      const what = this.waitsFor();
+      if (what) {
+        this.announcer.announce(this.text(SAVE_WAITS[what]));
+      }
+    });
     inject(IonModalToken, { optional: true })?.addEventListener(
       'ionModalWillDismiss',
       () => (this.isLeft = true),
@@ -79,7 +90,7 @@ export class BrewFormSave {
       way: this.mode.session.stored ? 'edit' : way,
       saving: this.saving,
       closesFirst: true,
-      store: () => this.store(),
+      store: () => this.sayWhile('storage', () => this.store()),
       close: () => this.close(),
     });
     if (!this.saving()) {
@@ -99,20 +110,20 @@ export class BrewFormSave {
     const readLog = logReaderOf(this.machine, madeAt);
     return this.runner.add({
       ...brew,
-      ...(readLog && { readMachineLog: () => this.tellWhile(readLog) }),
+      ...(readLog && { readMachineLog: () => this.sayWhile('log', readLog) }),
     });
   }
 
-  private async tellWhile(readLog: () => Promise<unknown>): Promise<unknown> {
-    const soon = setTimeout(() => {
-      this.readsLog.set(true);
-      this.announcer.announce(this.text('BREW_SAVE.READS_LOG'));
-    }, SOON_MS);
+  private async sayWhile<T>(what: SaveWait, run: () => Promise<T>): Promise<T> {
+    const soon = setTimeout(
+      () => this.waits.update((now) => [...now, what]),
+      SOON_MS[what],
+    );
     try {
-      return await readLog();
+      return await run();
     } finally {
       clearTimeout(soon);
-      this.readsLog.set(false);
+      this.waits.update((now) => now.filter((one) => one !== what));
     }
   }
 

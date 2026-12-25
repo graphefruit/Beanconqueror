@@ -1730,7 +1730,9 @@
         "COUNTDOWN_SAID_OTHER": "Brühung wird in {{count}} Sekunden gespeichert",
         "NOT_YET": "Noch nicht",
         "NOT_YET_SAID": "Noch nicht speichern",
-        "READS_LOG": "Maschinen-Logs werden gelesen\u00a0…"
+        "READS_LOG": "Maschinen-Logs werden gelesen\u00a0…",
+        "READS_LOGS": "Liest Logs\u00a0…",
+        "RUNS": "Wird gespeichert\u00a0…"
     },
     "EMPTY_BAG": {
         "PLACE": "{{at}} von {{of}}",

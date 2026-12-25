@@ -812,8 +812,8 @@ new code ◀─signal── CollectionStore      entries
   The page of a new brew and that of a stored one provide the same classes
   (`provideBrewForm`) and differ in one record, `BrewFormMode`.
 - From the tap on "Save" the new form cannot be used (`inert`), but nothing covers
-  the app; where the log of a machine takes longer, the line below its title says
-  so. A save that fails gives the form back, and the focus to the key. The photos
+  the app; where the log of a machine or the storage takes longer, the line below its
+  title says so. A save that fails gives the form back, and the focus to the key. The photos
   of an entry are an object of their own (`entry.photos`), which goes with a stored
   brew to the step that deletes the files of those that were taken off (`photos` of
   `SavedBrew`). `BrewFormSave` hands over the brew, and `AutomaticSave` counts down

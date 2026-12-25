@@ -27,7 +27,6 @@ describe('the line below the title of a brew', () => {
         state: { phase: 'before' },
         fields: ['set_custom_brew_time'],
         isLiveOpen: false,
-        isReadingLog: false,
         ...changes,
       },
       WORDS,
@@ -68,8 +67,12 @@ describe('the line below the title of a brew', () => {
       { phase: 'done', shot: shotOf() },
     ];
     for (const state of states) {
-      expect(line({ state, isReadingLog: true })).toEqual({
+      expect(line({ state, waitsFor: 'log' })).toEqual({
         text: 'Reading the machine logs\u00a0…',
+        short: 'Reading logs\u00a0…',
+      });
+      expect(line({ state, waitsFor: 'storage' })).toEqual({
+        text: 'Saving\u00a0…',
       });
     }
   });

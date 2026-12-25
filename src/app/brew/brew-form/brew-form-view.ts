@@ -190,7 +190,7 @@ export class BrewFormView {
         state: this.facts.now().state,
         fields: this.brew.fields(),
         isLiveOpen: this.live.isOpen(),
-        isReadingLog: this.saving.isReadingLog(),
+        waitsFor: this.saving.waitsFor(),
         keptAt: this.brew.keptAt(),
       },
       this.facts.dayWords(),

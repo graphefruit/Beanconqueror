@@ -1730,7 +1730,9 @@
         "COUNTDOWN_SAID_OTHER": "The brew is saved in {{count}} seconds",
         "NOT_YET": "Not yet",
         "NOT_YET_SAID": "Not yet, keep the brew open",
-        "READS_LOG": "Reading the machine logs\u00a0…"
+        "READS_LOG": "Reading the machine logs\u00a0…",
+        "READS_LOGS": "Reading logs\u00a0…",
+        "RUNS": "Saving\u00a0…"
     },
     "EMPTY_BAG": {
         "PLACE": "{{at}} of {{of}}",

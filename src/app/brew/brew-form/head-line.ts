@@ -18,14 +18,22 @@ export interface HeadLine extends SourceLine {
   readonly isRecording?: boolean;
 }
 
+/** What a form waits for as it saves its brew: the log of the machine, or the storage. */
+export type SaveWait = 'log' | 'storage';
+
+export const SAVE_WAITS: Readonly<Record<SaveWait, string>> = {
+  log: 'BREW_SAVE.READS_LOG',
+  storage: 'BREW_SAVE.RUNS',
+};
+
 export interface HeadLineFacts {
   readonly entry: BrewEntry;
   readonly state: BrewState;
   /** Those that the brew has, see `shownFields()`. */
   readonly fields: readonly BrewFieldKey[];
   readonly isLiveOpen: boolean;
-  /** It is being saved, and waits for the log of its machine. */
-  readonly isReadingLog: boolean;
+  /** What it waits for as it is saved, once that takes some time. */
+  readonly waitsFor?: SaveWait;
   /** When the brew was put aside as a draft, in unix seconds. */
   readonly keptAt?: number;
 }
@@ -49,9 +57,12 @@ const DOING: Readonly<
  * it is saved what that waits for. Empty where there is nothing to say.
  */
 export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
-  const { entry, state, isLiveOpen, isReadingLog, keptAt } = facts;
-  if (isReadingLog) {
-    return { text: words.t('BREW_SAVE.READS_LOG') };
+  const { entry, state, isLiveOpen, waitsFor, keptAt } = facts;
+  if (waitsFor) {
+    return {
+      text: words.t(SAVE_WAITS[waitsFor]),
+      ...(waitsFor === 'log' && { short: words.t('BREW_SAVE.READS_LOGS') }),
+    };
   }
   const doing = DOING[state.phase === 'waiting' ? state.for : state.phase];
   if (doing) {

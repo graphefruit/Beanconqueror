@@ -5,6 +5,7 @@ import { XeniaDevice } from '../../../../classes/preparationDevice/xenia/xeniaDe
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { PHOTO_REFERENCES } from '../../../../services/attachmentManifest/photo-references';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIImage } from '../../../../services/uiImage';
@@ -87,6 +88,11 @@ describe('"Save" in the form of a brew', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await form.drawn();
   };
+  /** What the form says that it waits for, below its title. */
+  const waitsFor = () =>
+    ['Reading the machine logs\u00a0…', 'Saving\u00a0…'].find((text) =>
+      form.find('app-form-head app-form-line').textContent.includes(text),
+    );
   /** The tick stands there for a moment before the form goes. */
   const gone = async () => {
     for (let i = 0; i < 100 && form.closed === 0; i++) {
@@ -214,6 +220,23 @@ describe('"Save" in the form of a brew', () => {
     expect(form.closed).toBe(1);
   });
 
+  it('says below the title that it is stored where that takes a while', async () => {
+    await open();
+    installFakeClock();
+    let store: (isStored: boolean) => void;
+    form.stores.writes = () => new Promise((resolve) => (store = resolve));
+
+    form.find(SAVE_IN_HEAD).click();
+    await advance(999);
+    expect(waitsFor()).toBeUndefined();
+    await advance(1);
+    expect(waitsFor()).toBe('Saving\u00a0…');
+
+    store(false);
+    await advance();
+    expect(waitsFor()).toBeUndefined();
+  });
+
   describe('where the brew cannot be stored', () => {
     it('gives the form back with all that was entered, and the focus to its key', async () => {
       await open();
@@ -317,6 +340,7 @@ describe('"Save" in the form of a brew', () => {
       type: PreparationDeviceType,
       driver: XeniaDevice | undefined,
       madeAt = type,
+      isStored = Promise.resolve(true),
     ) => {
       const machine = new StandInMachine();
       machine.answers(type);
@@ -324,8 +348,10 @@ describe('"Save" in the form of a brew', () => {
       TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
       const connected = { connectedPreparationDevice: { type: madeAt } };
       await open(BrewNewPage, {}, [espresso(connected as object)]);
+      form.stores.writes = () => isStored;
+      installFakeClock();
       form.find(SAVE_IN_HEAD).click();
-      await heard();
+      await advance();
       return handed().readMachineLog;
     };
 
@@ -347,24 +373,32 @@ describe('"Save" in the form of a brew', () => {
       });
     }
 
-    it('and says so below the title once that takes some time', async () => {
-      const readLog = await saveAt(XENIA, xenia(true));
-      const line = () => form.find('app-form-head app-form-line').textContent;
-      const isSaid = () => line().includes('Reading the machine logs');
-      installFakeClock();
+    it('and says so below the title once that takes some time, and then that it is stored', async () => {
+      const never = new Promise<boolean>(() => undefined);
+      const readLog = await saveAt(XENIA, xenia(true), XENIA, never);
+      const said: string[] = [];
+      spyOn(form.get(Announcer), 'announce').and.callFake(
+        (text) => said.push(text) > 0,
+      );
       let tell: (log: unknown) => void;
       answer = new Promise((resolve) => (tell = resolve));
 
       const reading = readLog();
       await advance(499);
-      expect(isSaid()).toBeFalse();
+      expect(waitsFor()).toBeUndefined();
       await advance(1);
-      expect(isSaid()).toBeTrue();
+      expect(waitsFor()).toBe('Reading the machine logs\u00a0…');
+      await advance(3000);
+      expect(waitsFor()).toBe('Reading the machine logs\u00a0…');
 
       tell(LOG);
       expect(await settle(reading)).toBe(LOG);
       await advance();
-      expect(isSaid()).toBeFalse();
+      expect(waitsFor()).toBe('Saving\u00a0…');
+      expect(said).toEqual([
+        'Reading the machine logs\u00a0…',
+        'Saving\u00a0…',
+      ]);
     });
   });
 
