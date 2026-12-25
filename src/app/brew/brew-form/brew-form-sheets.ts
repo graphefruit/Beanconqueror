@@ -1,4 +1,5 @@
 import {
+  DestroyRef,
   ElementRef,
   inject,
   Injectable,
@@ -51,6 +52,7 @@ const SHEETS: Readonly<Record<BrewSheet, () => Promise<SheetModule>>> = {
 export class BrewFormSheets {
   private readonly loader = inject(ScreenLoader);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(BREW_SESSION);
   private readonly focus = inject(FormFocus);
   private readonly page =
@@ -70,7 +72,8 @@ export class BrewFormSheets {
     this.isLoading = true;
     const loaded = await this.loader.load(SHEETS[sheet]);
     this.isLoading = false;
-    if (!loaded) {
+    // The form can have closed meanwhile.
+    if (!loaded || this.destroyRef.destroyed) {
       return;
     }
     const above = this.barInUse();

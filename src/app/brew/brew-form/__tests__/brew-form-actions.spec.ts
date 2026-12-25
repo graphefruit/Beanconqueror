@@ -232,6 +232,20 @@ describe('the sheets of the form', () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
+  it('open nothing any more where the form closes while they load', async () => {
+    let arrive: (sheet: object) => void;
+    const loading = new Promise<object>((resolve) => (arrive = resolve));
+    spyOn(form.get(ScreenLoader), 'load').and.returnValue(loading);
+    const open = jasmine.createSpy('open');
+
+    const opening = form.get(BrewFormSheets).open('bean');
+    form.close();
+    arrive({ open });
+    await opening;
+
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('open once, also where somebody taps twice while they load', async () => {
     const load = spyOn(form.get(ScreenLoader), 'load').and.resolveTo(undefined);
     const sheets = form.get(BrewFormSheets);
