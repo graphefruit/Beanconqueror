@@ -92,6 +92,8 @@ export class SanremoStub implements MachineStub {
   public unreachable = false;
   /** Milliseconds until it answers over HTTP. */
   public answersAfter = 0;
+  /** It is switched off, while its module in the network goes on. */
+  public isOff = false;
   /** Takes a socket, but reports nothing over it. */
   public silent = false;
   /** How often a socket was opened. */
@@ -214,7 +216,11 @@ export class SanremoStub implements MachineStub {
         this.end(SANREMO_STOP_MS);
       }
     }
-    return jsonResponse({ status: 1, result: true, doses: this.doses() });
+    return jsonResponse({
+      status: this.isOff ? 0 : 1,
+      result: true,
+      doses: this.doses(),
+    });
   }
 
   protected teaDose(): number {
@@ -324,7 +330,7 @@ export class SanremoStub implements MachineStub {
     this.volume += (flow * SANREMO_FRAME_MS) / 1000;
     const status = JSON.stringify({
       wifiSignal: this.wifiSignal,
-      status: 1,
+      status: this.isOff ? 0 : 1,
       groupStatus: shot?.program ?? 0,
       statusPhase: shot ? 1 : 0,
       counterVol: Math.round(this.volume),

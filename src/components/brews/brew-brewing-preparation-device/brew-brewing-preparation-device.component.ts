@@ -476,11 +476,8 @@ export class BrewBrewingPreparationDeviceComponent
   );
 
   /** Reachable but switched off; only the Sanremo YOU tells this. */
-  private readonly sanremoTurnedOff = computed(
-    () => this.sanremoYOU()?.isTurnedOff() ?? false,
-  );
   public get uiPreparationDeviceTurnedOff(): boolean {
-    return this.sanremoTurnedOff();
+    return this.machine.isOff();
   }
 
   /**

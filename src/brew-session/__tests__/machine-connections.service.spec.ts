@@ -457,6 +457,24 @@ describe('The machine of the method of a screen', () => {
     expect(screen.stands()).toBe('SANREMO_YOU there with driver');
   });
 
+  it('tells that it is switched off, as long as its method is chosen', async () => {
+    const machine = Object.assign(new SanremoStub(), { isOff: true });
+    await screen.open(machine);
+    expect(screen.machine.isOff()).toBeFalse();
+    await advance(1000);
+    expect(screen.stands()).toBe('SANREMO_YOU there with driver');
+    expect(screen.machine.isOff()).toBeTrue();
+
+    screen.chooseOther();
+    expect(screen.machine.isOff()).toBeFalse();
+    screen.chooseOther();
+    machine.isOff = false;
+    screen.machine.connectAgain();
+    await advance(1000);
+    expect(screen.stands()).toBe('SANREMO_YOU there with driver');
+    expect(screen.machine.isOff()).toBeFalse();
+  });
+
   it('is that of another screen where that has one open, and goes on for it', async () => {
     await screen.open(new SanremoStub());
     const leave = screen.around.shareMachine();

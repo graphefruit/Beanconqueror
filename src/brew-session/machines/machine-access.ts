@@ -49,6 +49,8 @@ export interface MachineAccess {
   readonly read?: () => Promise<void>;
   /** What it has told of that by now, see MachineOfMethod. Read from signals, but for what read() asks. */
   readonly names?: () => MachineNames | undefined;
+  /** Of one that answers also where it is switched off. Read from signals. */
+  readonly isOff?: () => boolean;
   /** Of one whose driver goes on by itself after a search in vain. */
   readonly stopTrying?: () => void;
   /** Lets go of it, whether it has answered or not. */
@@ -103,6 +105,7 @@ function accessToSanremo(
       hasPlaces ||= device.isYoumodDetected();
       return hasPlaces ? places(method.config.uuid) : undefined;
     },
+    isOff: () => device.isTurnedOff(),
     leave: release,
   };
 }

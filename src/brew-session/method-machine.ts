@@ -70,6 +70,9 @@ export class MethodMachine implements MachineOfMethod {
   public readonly names = computed(() =>
     this.isFollowed() ? this.held.names() : undefined,
   );
+  public readonly isOff = computed(
+    () => this.isFollowed() && this.held.isOff(),
+  );
   public readonly isLookedFor = computed(() => {
     const connection = this.connection();
     return (

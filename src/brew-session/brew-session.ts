@@ -465,6 +465,11 @@ export interface MachineOfMethod extends MachineAtHand {
    * left out, though it can be chosen.
    */
   readonly names: Signal<MachineNames | undefined>;
+  /**
+   * It answers, but is switched off. Only a Sanremo YOU tells that, whose module in the
+   * network stays on.
+   */
+  readonly isOff: Signal<boolean>;
   /** Also again; only once that is over does `connection` say how it went. */
   readonly isLookedFor: Signal<boolean>;
   /**

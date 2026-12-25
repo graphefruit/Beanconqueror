@@ -61,6 +61,10 @@ export class MachineSearch {
   public readonly names = computed(() =>
     this.reached() === undefined ? undefined : this.access.names?.(),
   );
+  /** The brew has it, but it is switched off. */
+  public readonly isOff = computed(
+    () => this.taken() !== undefined && (this.access.isOff?.() ?? false),
+  );
   private isOver = false;
   private readonly over = new Subject<void>();
   private readonly access: MachineAccess;
@@ -184,6 +188,7 @@ export class HeldMachine {
   );
   /** What can be chosen at it, as far as its driver knows that now. */
   public readonly names = computed(() => this.search()?.names());
+  public readonly isOff = computed(() => this.search()?.isOff() ?? false);
 
   constructor(private readonly shared: SharedMachines) {}
 
