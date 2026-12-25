@@ -9,15 +9,15 @@ import type {
   ShotRow,
 } from '../../../../stores/baristamode/barista-view-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
-import { BaristaWords, programTexts, shotTexts } from '../barista-texts';
+import { programTexts, ProgramWords, shotTexts } from '../barista-texts';
 import { CELLS, ROWS, TODAY } from './example-day';
 
-const DE: BaristaWords = {
+const DE: ProgramWords = {
   t: fileTranslator(german),
   language: 'de',
   today: TODAY,
 };
-const EN: BaristaWords = {
+const EN: ProgramWords = {
   t: fileTranslator(english),
   language: 'en',
   today: TODAY,

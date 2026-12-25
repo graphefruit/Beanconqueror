@@ -27,6 +27,10 @@ import {
 export interface BaristaWords {
   readonly t: AppText;
   readonly language: string;
+}
+
+/** A last shot that is not of today has its date. */
+export interface ProgramWords extends BaristaWords {
   /** The start of the day in milliseconds, as AppClock says it. */
   readonly today: number;
 }
@@ -90,7 +94,7 @@ function missSaid(miss: number, words: BaristaWords): string {
 }
 
 /** What a last shot shows, with what is said of it. */
-function lastTexts({ miss, at, isOfToday }: LastHit, words: BaristaWords) {
+function lastTexts({ miss, at, isOfToday }: LastHit, words: ProgramWords) {
   const { t, today } = words;
   const shown = missText(miss, words);
   const said = missSaid(miss, words);
@@ -115,7 +119,7 @@ function lastTexts({ miss, at, isOfToday }: LastHit, words: BaristaWords) {
 export function programTexts(
   { stop, lastHit }: ProgramCell,
   weighs: boolean,
-  words: BaristaWords,
+  words: ProgramWords,
 ): ProgramTexts {
   const { t, language } = words;
   const { program: name, weight, lag } = stop;

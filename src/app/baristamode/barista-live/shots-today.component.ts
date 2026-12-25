@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
   input,
   output,
 } from '@angular/core';
@@ -15,7 +14,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import type { ShotRow } from '../../../stores/baristamode/barista-view-rules';
-import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { NO_VALUE } from '../../../stores/core/number-text';
 import { shotTexts } from './barista-texts';
@@ -66,7 +64,6 @@ let nextId = 0;
 export class ShotsTodayComponent {
   private readonly t = appText();
   private readonly language = appLanguage();
-  private readonly today = inject(AppClock).today;
 
   /** See machineShots(). */
   public readonly shots = input.required<readonly ShotRow[]>();
@@ -88,11 +85,7 @@ export class ShotsTodayComponent {
     return this.t(key, params);
   });
   protected readonly rows = computed(() => {
-    const words = {
-      t: this.t,
-      language: this.language(),
-      today: this.today(),
-    };
+    const words = { t: this.t, language: this.language() };
     return this.shots().map((shot) => ({
       ...shotTexts(shot, words),
       uuid: shot.uuid,
