@@ -7,6 +7,7 @@ import type { MachineFrame } from '../machines/brew-machine';
 import type { ConnectedForBrew } from '../rules/measure-sources';
 import { SensorLinks, type Sensor } from '../sensor-links';
 import { StandingReadings } from '../standing-readings';
+import { howMachineStands } from './how-machine-stands';
 import { MACHINE_KINDS } from './machine-kinds';
 import type { MachineStub } from './machine-stubs';
 import { PathByHand } from './path-by-hand';
@@ -22,8 +23,9 @@ describe('What is measured before a brew', () => {
     let hand: PathByHand;
     /** What the driver of the machine holds; undefined while that is away. */
     let held: MachineFrame | undefined;
+    /** One for each machine. */
+    let part: { standing(): MachineFrame | undefined };
     let looks: number;
-    let machineAnswered: () => void;
     let isToBegin: boolean;
     let standing: StandingReadings;
 
@@ -33,23 +35,23 @@ describe('What is measured before a brew', () => {
       hand = new PathByHand();
       held = undefined;
       looks = 0;
-      machineAnswered = () => undefined;
+      part = aPart();
       isToBegin = true;
       standing = new StandingReadings(
-        {
-          machine: () => ({
-            standing: () => {
-              looks++;
-              return held;
-            },
-          }),
-          isToBegin: () => isToBegin,
-        },
+        { machine: () => part, isToBegin: () => isToBegin },
         {
           show: (from, reading) => hand.path.show(from, reading),
-          machineAnswered: () => machineAnswered(),
+          machineAnswered: () => hand.sources.machineAnswered(),
+          machineLost: () => hand.sources.machineLost(),
         },
       );
+    });
+
+    const aPart = () => ({
+      standing: () => {
+        looks++;
+        return held;
+      },
     });
 
     // The fake clock fails a test that leaves a timer behind.
@@ -57,6 +59,7 @@ describe('What is measured before a brew', () => {
 
     const connect = (devices: Partial<ConnectedForBrew>) =>
       hand.connect(devices);
+    const machineIs = () => howMachineStands(hand.sources.current());
 
     it('of a machine as the brew opens, and once a second from then on', async () => {
       connect({ machine: SANREMO_YOU });
@@ -115,8 +118,8 @@ describe('What is measured before a brew', () => {
     });
 
     it('also of a machine that was lost between two shots: that it answers again is said first', async () => {
-      connect({ machine: SANREMO_YOU, machineAway: true });
-      machineAnswered = () => connect({ machine: SANREMO_YOU });
+      connect({ machine: SANREMO_YOU });
+      hand.sources.machineLost();
       standing.open();
       await advance(2000);
       expect(hand.told).toEqual([]);
@@ -139,7 +142,67 @@ describe('What is measured before a brew', () => {
 
       expect(hand.told.length).toBe(length);
       expect(hand.path.latest().pressure).toBe(9);
-      expect(looks).toBe(1);
+      expect(machineIs())
+        .withContext('the brew hears that itself')
+        .toBe('there');
+    });
+
+    for (const machineAway of [false, true]) {
+      it(`by what stands beside a machine that has gone, until that is back (${machineAway ? 'looked for in vain before' : 'connected'})`, async () => {
+        connect({ machine: METICULOUS, machineAway, scale: true });
+        hand.path.showScale();
+        hand.scale.weigh(18);
+        const isShown = () => [hand.path.latest().weight, machineIs()];
+        const { sources } = hand;
+        const there: MachineFrame = { pressure: 3, weight: steady(84) };
+        held = there;
+        standing.open();
+        await advance();
+        expect(isShown()).toEqual([84, 'there']);
+        expect(sources.current().unused).toEqual([
+          { device: 'scale', why: 'machineMeasures' },
+        ]);
+
+        held = undefined;
+        await advance(1000);
+        expect(isShown()).toEqual([18, 'missing']);
+        expect(sources.current().unused).toEqual([]);
+
+        held = there;
+        await advance(1000);
+        expect(isShown()).toEqual([84, 'there']);
+      });
+    }
+
+    it('of no machine that the brew before has lost, which goes on to count as away', async () => {
+      connect({ machine: SANREMO_YOU, thermometer: true });
+      isToBegin = false;
+      standing.open();
+      held = { pressure: 9, temperature: 92 };
+      await advance(2000);
+      held = undefined;
+      await advance(2000);
+      hand.sources.release();
+      isToBegin = true;
+      await advance(1000);
+
+      expect(machineIs()).toBe('missing');
+      expect(hand.sources.current().temperature).toBe('thermometer');
+    });
+
+    it('and takes no machine for gone whose connection nobody has opened yet, nor that of another method', async () => {
+      connect({ machine: SANREMO_YOU });
+      standing.open();
+      await advance(2000);
+      expect(machineIs()).toBe('there');
+
+      held = { pressure: 0, temperature: 93 };
+      await advance(1000);
+      part = aPart();
+      held = undefined;
+      await advance(1000);
+      expect(machineIs()).toBe('there');
+      expect(hand.path.latest()).toEqual({ seconds: 0 });
     });
 
     it('by whoever will measure the brew alone', async () => {
@@ -248,7 +311,8 @@ describe('What is measured before a brew', () => {
         { machine: () => link.part(), isToBegin: () => true },
         {
           show: (from, reading) => hand.path.show(from, reading),
-          machineAnswered: () => undefined,
+          machineAnswered: () => hand.sources.machineAnswered(),
+          machineLost: () => hand.sources.machineLost(),
         },
       );
       screen.sent();

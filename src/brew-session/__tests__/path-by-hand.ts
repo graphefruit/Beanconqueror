@@ -2,8 +2,9 @@ import { signal } from '@angular/core';
 
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { BrewReading } from '../brew-session';
+import { BrewSources } from '../brew-sources';
 import { ReadingPath } from '../reading-path';
-import { sourcesOf, type ConnectedForBrew } from '../rules/measure-sources';
+import type { ConnectedForBrew } from '../rules/measure-sources';
 import { linkScale, SayingScale } from './linked-scale';
 import { RecorderByHand } from './recorder-by-hand';
 
@@ -60,6 +61,8 @@ export class PathByHand {
   };
   public readonly path: ReadingPath;
   private readonly connected = signal(NO_DEVICES);
+  /** By what is connected; nothing is held. */
+  public readonly sources = new BrewSources(this.connected);
 
   constructor(cells: { twoCells?: boolean } = {}) {
     this.scale = new SayingScale('scale', cells);
@@ -106,7 +109,7 @@ export class PathByHand {
     return new ReadingPath(
       {
         seconds: () => brew.seconds,
-        sources: () => sourcesOf(this.connected()),
+        sources: () => this.sources.current(),
         runs: () => is.runs,
         records: () => is.records,
         awaitsShot: () => is.awaitsShot,

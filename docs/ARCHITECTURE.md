@@ -2348,10 +2348,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   it, what sensors and machine measure by then. `StandingReadings`
   (`src/brew-session/standing-readings.ts`) hands both to the path (`show()`), which
   records nothing of it: each reading of a sensor, and once a second what the driver of the
-  [machine](#preparation-devices-machines) holds, until the brew or its shot begins. A
-  machine that was lost between two shots counts as answering again with that, as nothing
-  else tells of it before its next shot. Its timer ends with the brew. `counted` stays empty
-  until the brew has taken a weight. The form of today does without it.
+  [machine](#preparation-devices-machines) holds, until the brew or its shot begins. Each look
+  at the machine also says how it stands, as nothing else does before a shot: one that was
+  lost between two shots answers again, and one that has shown something but does not any more
+  is away, so what stands beside it is shown in its place. The timer for that ends with the
+  brew. `counted` stays empty until the brew has taken a weight. The form of today does
+  without it.
 - What devices have measured of the whole brew is a `Measured`: the amounts of water
   and beverage, the temperature that the machine is set to and the name of its
   profile. `MeasuredValues` (`src/brew-session/measured-values.ts`) is the only place

@@ -29,14 +29,20 @@ export interface StandingReadingsListener {
    * says before the next one that it is back.
    */
   machineAnswered(): void;
+  /**
+   * It has shown something before, but does not any more. Before a brew nobody else says that
+   * either: the connection knows how the last search for it went, and what listens begins with
+   * the brew.
+   */
+  machineLost(): void;
 }
 
-/** As a view gets it in the shot as well. */
+/** As a view gets it in the shot as well; nothing of a machine that shows nothing. */
 function readingOf({
   pressure,
   temperature,
   weight,
-}: MachineFrame): DeviceReading {
+}: MachineFrame = {}): DeviceReading {
   return {
     ...(pressure !== undefined && { pressure: roundedNumber(pressure, 2) }),
     ...(temperature !== undefined && {
@@ -53,8 +59,10 @@ function readingOf({
  * sends nothing to it. What lies on the scale is told in any case, see ReadingPath.
  */
 export class StandingReadings implements StandingListener {
+  /** The last one that has shown something. Of any other nobody may have opened the connection yet. */
+  private known: Pick<BrewMachine, 'standing'> | undefined;
   /** A view has something of the machine that stands. */
-  private hasMachine = false;
+  private isShown = false;
   private readonly life = new Subscription();
 
   constructor(
@@ -81,18 +89,24 @@ export class StandingReadings implements StandingListener {
   }
 
   private look(): void {
-    const { isToBegin, machine } = this.options;
+    const { isToBegin, machine: atHand } = this.options;
+    const machine = atHand();
+    const frame = machine?.standing?.();
+    if (frame) {
+      this.known = machine;
+    }
     if (!isToBegin()) {
-      this.hasMachine = false;
+      this.isShown = false;
       return;
     }
-    const frame = machine()?.standing?.();
     if (frame) {
       this.brew.machineAnswered();
-      this.brew.show('machine', readingOf(frame));
-    } else if (this.hasMachine) {
-      this.brew.show('machine', {});
+    } else if (machine && machine === this.known) {
+      this.brew.machineLost();
     }
-    this.hasMachine = frame !== undefined;
+    if (frame || this.isShown) {
+      this.brew.show('machine', readingOf(frame));
+    }
+    this.isShown = frame !== undefined;
   }
 }
