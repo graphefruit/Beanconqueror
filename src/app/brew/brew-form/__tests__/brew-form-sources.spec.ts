@@ -119,6 +119,10 @@ describe('what the rules of a brew ask in its form', () => {
     expect(sources.beanUsageOf('kenya')?.grams).toBe(180);
   });
 
+  it('is no curve to brew against yet', () => {
+    expect(sources.curveOf('brew:1')).toBeUndefined();
+  });
+
   it('follows the settings for times and for the keyboard of the grind size', () => {
     expect(sources.writing()).toEqual({
       language: 'de',
