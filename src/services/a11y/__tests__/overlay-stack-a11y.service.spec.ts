@@ -968,6 +968,18 @@ describe('OverlayStackA11yService', () => {
       expect(state(head)).toEqual(UNTOUCHED);
     });
 
+    it('takes out of use what comes to the form while the sheet is open', async () => {
+      const sheet = await presentAbove(bar);
+      const warning = doc.createElement('p');
+
+      paper.after(warning);
+      await mutationsDelivered();
+      expect(state(warning)).toEqual(CONCEALED);
+
+      await dismiss(sheet);
+      expect(state(warning)).toEqual(UNTOUCHED);
+    });
+
     it('does so in a page that is no dialog', async () => {
       await dismiss(form);
       page.innerHTML = '<main></main><footer></footer>';

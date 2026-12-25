@@ -369,6 +369,7 @@ export class OverlayStackA11yService {
         (overlay) => !this.leaving.has(overlay) && blocksWhatIsBehind(overlay),
       );
     const inUse = top?.endsAbove;
+    this.observeAround(inUse, root);
     const conceal = new Set(top ? this.whatIsBehind(top, stack, root) : []);
     // A closing overlay above the top one stays as it is until it is gone.
     const unchanged: Element[] = stack.filter(
@@ -523,6 +524,15 @@ export class OverlayStackA11yService {
     if (this.observedRoot !== root) {
       this.observedRoot = root;
       this.observer?.observe(root, { childList: true });
+    }
+  }
+
+  /** What comes to the page around `inUse` meanwhile lies behind the sheet, too. */
+  private observeAround(inUse: Element | undefined, root: Element): void {
+    let holder = inUse?.parentElement;
+    while (holder && holder !== root) {
+      this.observer?.observe(holder, { childList: true });
+      holder = holder.parentElement;
     }
   }
 
