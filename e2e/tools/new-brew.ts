@@ -114,7 +114,10 @@ export const WAITING_SPECS: readonly string[] = [
   'src/brew-session/__tests__/brew-end-reason.spec.ts',
   'src/brew-session/__tests__/brew-end.spec.ts',
   'src/brew-session/__tests__/brew-feedback.characterization.spec.ts',
+  'src/brew-session/__tests__/brew-in-browser.characterization.spec.ts',
   'src/brew-session/__tests__/brew-leaving.characterization.spec.ts',
+  'src/brew-session/__tests__/brew-measured.characterization.spec.ts',
+  'src/brew-session/__tests__/brew-readings.characterization.spec.ts',
   'src/brew-session/__tests__/brew-reset.characterization.spec.ts',
   'src/brew-session/__tests__/brew-resume.characterization.spec.ts',
   'src/brew-session/__tests__/brew-screen-reader.characterization.spec.ts',
@@ -155,6 +158,8 @@ export const WAITING_SPECS: readonly string[] = [
 
   // These read the views of today by their markup, or compare with them, and go with them.
   'src/brew-session/__tests__/rendered-brew-driver.spec.ts',
+  'src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-live-tiles.spec.ts',
+  'src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-reads-the-brew.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-live-view.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-shown-devices.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-value-sources.spec.ts',
