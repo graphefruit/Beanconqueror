@@ -73,6 +73,7 @@ describe('a field that is typed in as the shot ends by itself', () => {
     ['v60', TDS, 'tds', '1,35', 1.35],
     ['v60', 'Beverage quantity', 'brew_beverage_quantity', '212', 212],
     ['espresso', 'Brew Temperature', 'brew_temperature', '92,5', 92.5],
+    ['espresso', 'Brew profile', 'pressure_profile', 'Lever', 'Lever'],
   ] as const) {
     it(`keeps its place, the focus and its text until it is left: ${name}`, async () => {
       await runs(method);

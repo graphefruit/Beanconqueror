@@ -135,6 +135,38 @@ describe('ProfileFieldComponent', () => {
     ]);
   });
 
+  it('ends with the key of the keyboard like any other field, unless that takes a suggestion', async () => {
+    const press = async (key: string) => {
+      field().dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      await page.drawn();
+    };
+    expect(field().enterKeyHint).toBe('done');
+    await type('tur');
+
+    await press('ArrowDown');
+    await press('Enter');
+    expect(field().value).toBe('Turbo');
+    expect(document.activeElement).toBe(field());
+
+    await press('Enter');
+    expect(document.activeElement).not.toBe(field());
+    expect(page.host.told).toEqual([
+      { do: 'enter', field: 'pressure_profile', text: 'Turbo' },
+    ]);
+  });
+
+  it('says that its text is new since the last choice', async () => {
+    page.host.view.set(profile({ fresh: true }));
+    await page.drawn();
+
+    const said = document.getElementById(
+      field().getAttribute('aria-describedby') ?? '',
+    );
+    expect(said?.textContent.trim()).toBe('neu nach dem Wechsel');
+  });
+
   it('has a key to the page where it is an address', async () => {
     expect(buttonsIn(page.find('.page'))).toEqual([]);
 

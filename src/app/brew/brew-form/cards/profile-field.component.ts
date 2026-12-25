@@ -3,36 +3,26 @@ import {
   Component,
   computed,
   input,
-  linkedSignal,
   output,
 } from '@angular/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { CellComponent } from '../../../../components/ui/cell/cell.component';
 import type { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
-import { suggestionCountAnnouncer } from '../../../../services/a11y/suggestion-count';
 import type { FieldView } from '../../../../stores/brews/field-view';
+import { FieldCellComponent } from '../fields/field-cell.component';
 import type { Told } from '../told';
 
 /** The profile of a brew in words of one's own, or the address of a page about it. */
 @Component({
   selector: 'app-profile-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CellComponent, TranslatePipe],
+  imports: [FieldCellComponent, TranslatePipe],
   template: `
-    <app-cell
-      box
-      kind="text"
-      [terms]="true"
-      [label]="view().label"
-      [placeholder]="'BREW_PROFILE.PLACEHOLDER' | translate"
-      [(value)]="typed"
-      [fresh]="view().fresh"
+    <app-field-cell
+      [view]="view()"
       [suggest]="suggest()"
-      [suggestOnFocus]="true"
-      (suggestionCount)="announceCount($event)"
-      (left)="leave()"
+      (told)="told.emit($event)"
     />
     @if (isAddress()) {
       <button
@@ -52,16 +42,7 @@ export class ProfileFieldComponent {
   public readonly suggest = input<Suggest>();
   public readonly told = output<Told>();
 
-  protected readonly announceCount = suggestionCountAnnouncer();
-  protected readonly typed = linkedSignal(() => this.view().text);
   protected readonly isAddress = computed(() =>
     this.view().tools.includes('link'),
   );
-
-  protected leave(): void {
-    const text = this.typed();
-    if (text !== this.view().text) {
-      this.told.emit({ do: 'enter', field: 'pressure_profile', text });
-    }
-  }
 }
