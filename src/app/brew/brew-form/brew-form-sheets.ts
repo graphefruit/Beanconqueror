@@ -12,6 +12,7 @@ import { ScreenLoader } from '../../../services/screenLoader/screen-loader.servi
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
 import { BREW_SESSION } from './brew-form-session';
+import { formFoot } from './form-foot';
 import type { BrewSheet } from './told';
 
 /** Each sheet loads with its first tap and none with the form. */
@@ -102,8 +103,6 @@ export class BrewFormSheets {
 
   /** What a sheet has to end above, see `openSheet()`: the bar of a brew that is under way. */
   public barInUse(): HTMLElement | undefined {
-    return isUnderWay(this.session.state())
-      ? (this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined)
-      : undefined;
+    return isUnderWay(this.session.state()) ? formFoot(this.page) : undefined;
   }
 }

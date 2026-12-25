@@ -15,6 +15,7 @@ import { BrewDrafts } from './brew-drafts';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BREW_SESSION } from './brew-form-session';
+import { formFoot } from './form-foot';
 import { KeptDraft } from './kept-draft';
 
 /**
@@ -51,7 +52,7 @@ export class BrewAnew {
     this.draft.drop(brew.entry.uuid);
     const isWanted = await this.drafts.tellDiscarded({
       until: this.destroyRef,
-      above: this.foot(),
+      above: formFoot(this.page),
     });
     if (isWanted) {
       if (!this.takeBack(draft)) {
@@ -83,11 +84,7 @@ export class BrewAnew {
     if (draft && this.isOpen(draft)) {
       this.draft.keep(draft);
     }
-    this.drafts.tellBack({ above: this.foot() });
+    this.drafts.tellBack({ above: formFoot(this.page) });
     return true;
-  }
-
-  private foot(): HTMLElement | undefined {
-    return this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined;
   }
 }
