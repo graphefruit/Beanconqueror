@@ -5,7 +5,7 @@ import type { SanremoShotReference } from '../../classes/preparationDevice/sanre
 import type { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import type { ReportedShot } from './brew-machine';
+import type { MachineFrame, ReportedShot } from './brew-machine';
 import type { MachineListening } from './machine-listening';
 
 /** A status comes about three times a second; the driver keeps the last one and tells nobody. */
@@ -48,6 +48,15 @@ export function reportedShot(driver: SanremoStatusSource): ReportedShot {
   const shot = shotNow(driver);
   return {
     program: shot.kind === 'program' ? programOf(shot.program) : undefined,
+  };
+}
+
+/** What the machine measures with a status. */
+export function frameOf(status: SanremoShotData): MachineFrame {
+  return {
+    pressure: status.pumpPress,
+    temperature: status.tempBoilerCoffe,
+    water: { volume: status.counterVol, flow: status.realtimeFlow },
   };
 }
 
@@ -132,11 +141,7 @@ export class SanremoReader {
     }
     this.noteShot(status.statusPhase !== 0);
     if (this.shotSeen) {
-      this.listening.current?.frame({
-        pressure: status.pumpPress,
-        temperature: status.tempBoilerCoffe,
-        water: { volume: status.counterVol, flow: status.realtimeFlow },
-      });
+      this.listening.current?.frame(frameOf(status));
     }
   }
 

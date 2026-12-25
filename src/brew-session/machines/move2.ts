@@ -12,6 +12,7 @@ import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   LateMachineOptions,
+  MachineFrame,
   MachineListener,
   MachineStopResult,
 } from './brew-machine';
@@ -33,6 +34,17 @@ export type Move2Driver = Pick<
 export interface Move2Options extends LateMachineOptions<Move2Params> {
   /** Out of reach, the driver keeps the values from before. */
   readonly inReach: () => boolean;
+}
+
+/** Before its first report it counts as 0 bar. */
+function frameOf(
+  pressure: number | undefined,
+  temperature: number | undefined,
+): MachineFrame {
+  return {
+    pressure: roundedNumber(pressure, 2),
+    ...(temperature !== undefined && { temperature }),
+  };
 }
 
 /**
@@ -111,13 +123,7 @@ export class Move2BrewMachine implements BrewMachine {
       return;
     }
     this.startTemperature ??= this.driver.getTemperature();
-    listener.frame({
-      // Before its first report it counts as 0 bar.
-      pressure: roundedNumber(this.driver.getPressure(), 2),
-      ...(this.startTemperature !== undefined && {
-        temperature: this.startTemperature,
-      }),
-    });
+    listener.frame(frameOf(this.driver.getPressure(), this.startTemperature));
   }
 
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
