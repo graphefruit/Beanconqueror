@@ -77,11 +77,11 @@ export class StandingReadings implements StandingListener {
   }
 
   public pressure({ actual }: SensorReading): void {
-    this.brew.show('pressureSensor', { pressure: roundedNumber(actual, 2) });
+    this.brew.show('pressureSensor', readingOf({ pressure: actual }));
   }
 
   public temperature({ actual }: SensorReading): void {
-    this.brew.show('thermometer', { temperature: roundedNumber(actual, 2) });
+    this.brew.show('thermometer', readingOf({ temperature: actual }));
   }
 
   /** The brew is left. */
