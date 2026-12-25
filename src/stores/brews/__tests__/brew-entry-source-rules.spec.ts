@@ -14,6 +14,8 @@ import {
   sourceLine,
   SourceLine,
   SourceWords,
+  whenSentence,
+  whenText,
   withoutPrefilled,
 } from '../brew-entry-source-rules';
 import { undone, undoneChange, withChoice } from '../brew-entry-undo-rules';
@@ -127,6 +129,18 @@ describe('the brew that the values of another one come from', () => {
     };
 
     expect(filledFrom({ origins })).toBeUndefined();
+  });
+});
+
+describe('the day of an earlier brew', () => {
+  it('has a time as long as that is of use, in the digits of values', () => {
+    expect(whenSentence(at('2026-12-24T07:42'), GERMAN)).toEqual([
+      'heute',
+      ', ',
+      { number: '07:42', unit: '' },
+    ]);
+    expect(whenSentence(at('2026-12-22T07:42'), GERMAN)).toBe('22.12.');
+    expect(whenText(at('2026-12-23T15:20'), GERMAN)).toBe('gestern, 15:20');
   });
 });
 

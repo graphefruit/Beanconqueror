@@ -2,6 +2,11 @@ import { omit } from 'lodash';
 import type moment from 'moment';
 
 import type { AppText } from '../../interfaces/i18n/appText';
+import {
+  sentenceOf,
+  sentenceText,
+  type Sentence,
+} from '../../interfaces/i18n/sentence';
 import { listText } from '../core/list-text';
 import { timeText } from '../core/value-text';
 import {
@@ -108,15 +113,19 @@ export function keptWhen(at: number, words: SourceWords): string {
 
 /** "today, 07:42", "yesterday, 15:20", and before that the day alone. */
 export function whenText(at: number, words: SourceWords): string {
+  return sentenceText(whenSentence(at, words));
+}
+
+/** The same with its time in the digits of values. */
+export function whenSentence(at: number, words: SourceWords): Sentence {
   const { t, language, formats, now } = words;
   if (at <= 0) {
     return t('BREW_SOURCE.EARLIER_BREW');
   }
   const day = preparationLastUsed(at, t, formats, now);
   const isRecent = at >= now.clone().subtract(1, 'day').startOf('day').unix();
-  return isRecent
-    ? t('BREW_SOURCE.WHEN', { day, time: timeText(at, language) })
-    : day;
+  const time = { number: timeText(at, language), unit: '' };
+  return isRecent ? sentenceOf(t, 'BREW_SOURCE.WHEN', { day, time }) : day;
 }
 
 const DELETED: Readonly<Record<LeftOut['of'], string>> = {
