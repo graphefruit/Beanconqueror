@@ -114,38 +114,41 @@ export class EntityChooser {
   private readonly loader = inject(ScreenLoader);
   private readonly tablet = inject(TabletLayoutService).tablet;
 
-  private isLoading = false;
+  private isChoosing = false;
 
   /**
    * In the form of a brew: as a sheet, whose code comes with the first tap. `above` is the bar of
    * a brew that runs, which stays in use. Gives what was chosen; undefined when the sheet was
-   * closed without a choice, or could not be loaded, which the user is told. A second tap while
-   * it loads opens no second one.
+   * closed without a choice, or could not be loaded, which the user is told. A second tap before
+   * the sheet covers what was tapped opens no second one.
    */
   public async choose<K extends ChooserKind>(
     kind: K,
     inputs: ChooserInputs[K],
     above?: HTMLElement,
   ): Promise<EntityChoice | undefined> {
-    if (this.isLoading) {
+    if (this.isChoosing) {
       return undefined;
     }
-    this.isLoading = true;
-    const chooser = await this.loader.load(CHOOSERS[kind]);
-    this.isLoading = false;
-    if (!chooser) {
-      return undefined;
+    this.isChoosing = true;
+    try {
+      const chooser = await this.loader.load(CHOOSERS[kind]);
+      if (!chooser) {
+        return undefined;
+      }
+      const { data } = await openSheet<Answer>(this.modalController, {
+        component: chooser,
+        props: { ...inputs },
+        id: chooser.COMPONENT_ID,
+        tablet: this.tablet(),
+        flat: true,
+        tall: SEARCHED.includes(kind),
+        above,
+      });
+      return choiceOf(data);
+    } finally {
+      this.isChoosing = false;
     }
-    const { data } = await openSheet<Answer>(this.modalController, {
-      component: chooser,
-      props: { ...inputs },
-      id: chooser.COMPONENT_ID,
-      tablet: this.tablet(),
-      flat: true,
-      tall: SEARCHED.includes(kind),
-      above,
-    });
-    return choiceOf(data);
   }
 
   /** Elsewhere: as a page of its own, with a chooser that is there already. */

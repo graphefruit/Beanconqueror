@@ -15,6 +15,8 @@ import { TabletLayoutService } from '../tabletLayout/tablet-layout.service';
 
 describe('EntityChooser', () => {
   let opened: ModalOptions[];
+  /** What passes until Ionic has made the sheet. */
+  let making: () => Promise<void>;
   let answer: unknown;
   let loads: jasmine.Spy<ScreenLoader['load']>;
   let chooser: EntityChooser;
@@ -22,6 +24,7 @@ describe('EntityChooser', () => {
 
   beforeEach(() => {
     opened = [];
+    making = () => Promise.resolve();
     answer = { selected_values: ['b'], selected_text: 'Niche' };
     loads = jasmine
       .createSpy<ScreenLoader['load']>('load')
@@ -32,16 +35,15 @@ describe('EntityChooser', () => {
         {
           provide: ModalController,
           useValue: {
-            create: (options: ModalOptions) => {
+            create: async (options: ModalOptions) => {
               opened.push(options);
+              await making();
               const modal = document.createElement('div');
               document.createElement('div').append(modal);
-              return Promise.resolve(
-                Object.assign(modal, {
-                  present: () => Promise.resolve(),
-                  onWillDismiss: () => Promise.resolve({ data: answer }),
-                }),
-              );
+              return Object.assign(modal, {
+                present: () => Promise.resolve(),
+                onWillDismiss: () => Promise.resolve({ data: answer }),
+              });
             },
           },
         },
@@ -163,6 +165,23 @@ describe('EntityChooser', () => {
     expect(opened.length).toBe(1);
   });
 
+  it('opens one chooser for two taps until its sheet covers what was tapped', async () => {
+    let finish: () => void;
+    const made = new Promise<void>((resolve) => (finish = resolve));
+    making = () => made;
+
+    const first = chooser.choose('bean', { selectedValues: [] });
+    await loads.calls.mostRecent().returnValue;
+    expect(opened.length).withContext('its code is there').toBe(1);
+    const second = chooser.choose('bean', { selectedValues: [] });
+    await loads.calls.mostRecent().returnValue;
+    finish();
+
+    expect(await second).toBeUndefined();
+    expect(await first).toBeDefined();
+    expect(opened.length).toBe(1);
+  });
+
   it('can be asked again after one that could not be loaded', async () => {
     loads.and.resolveTo(undefined);
     expect(
@@ -171,6 +190,16 @@ describe('EntityChooser', () => {
     expect(opened).toEqual([]);
 
     loads.and.callFake((load) => load());
+    expect(await chooser.choose('bean', { selectedValues: [] })).toBeDefined();
+  });
+
+  it('can be asked again after one whose sheet could not be opened', async () => {
+    making = () => Promise.reject(new Error('no overlay'));
+    await expectAsync(
+      chooser.choose('bean', { selectedValues: [] }),
+    ).toBeRejectedWithError('no overlay');
+
+    making = () => Promise.resolve();
     expect(await chooser.choose('bean', { selectedValues: [] })).toBeDefined();
   });
 
