@@ -38,9 +38,13 @@ export async function expectScreenContract(
     }),
   );
   const facts: ScreenFacts = {
-    h1: (await page.getByRole('heading', { level: 1 }).allInnerTexts()).map(
-      (name) => name.trim(),
-    ),
+    h1: await page
+      .getByRole('heading', { level: 1 })
+      .evaluateAll((headings) =>
+        headings
+          .filter((heading) => !heading.closest('[inert]'))
+          .map((heading) => (heading as HTMLElement).innerText.trim()),
+      ),
     items,
     ...(await page.evaluate(() => {
       const shown = (element: Element) =>
