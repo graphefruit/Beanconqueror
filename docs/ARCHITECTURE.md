@@ -807,6 +807,16 @@ new code ◀─signal── CollectionStore      entries
   as well and show the fields in groups of their own (`brew-detail-rules.ts`).
   The form of today still has a table of its own (`brewFieldLayout.ts`); a spec
   holds that it has the same fields.
+- What becomes of a brew whose form is left without saving it is one rule,
+  `leavingOf()` (`src/stores/brews/brew-leave-rules.ts`). An untouched brew
+  closes at once, one that was begun can wait as the draft for the next "+", and
+  what was recorded or changed is asked for before it is lost. `DiscardGuard`
+  leads "✕", back and Escape to one place, and `BrewLeaving`
+  (`src/app/brew/brew-form/`) asks there; `leaveFor()` is the same for a page
+  that would open below the form. There is one draft at most, and it lives in
+  memory alone (`KeptDraft`). `BrewDrafts` outlives the form, as the messages do
+  that can take its answer back: the files of the photos are deleted only once
+  nothing can bring their brew back.
 - The page of the fields previews the form that the app has:
   `src/components/parameter/form-preview.ts` names the preview, and the build
   with the new form takes `form-preview.new.ts` in its place. That preview
