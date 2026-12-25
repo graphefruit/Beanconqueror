@@ -103,16 +103,23 @@
     }
   </div>
 </ion-content>
-@defer (when isFilled()) {
+@defer (when isLiveDue(); prefetch when isFilled()) {
   <app-live-view
     [session]="session"
     [title]="chart.title()"
+    [parts]="liveView.parts()"
+    [method]="liveView.method()"
     [target]="chart.target()"
     [dose]="chart.dose()"
+    [result]="liveView.result()"
+    [names]="liveView.names()"
+    [warnings]="liveView.warnings()"
     [buffer]="chart.buffer"
     [reference]="chart.reference()"
     [marks]="chart.marks()"
+    [(switched)]="chart.switched"
     [open]="live.isOpen()"
+    [rests]="live.rests()"
     (closed)="live.close()"
     (told)="run($event)"
   />
@@ -123,6 +130,7 @@
 <ng-template #foot>
   @if (isFootShown()) {
     <app-form-foot
+      [class.beside-chart]="live.isOpen() && liveView.parts() === 'both'"
       [bar]="bar.buttons()"
       [clock]="bar.clock()"
       [countdown]="countdown()"

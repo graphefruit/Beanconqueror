@@ -35,6 +35,7 @@ import { BrewEntryState } from './brew-entry-state';
 import { BrewFormActions } from './brew-form-actions';
 import { BrewFormBar } from './brew-form-bar';
 import { BrewFormChart } from './brew-form-chart';
+import { BrewFormLive } from './brew-form-live';
 import { BREW_FORM_MODE } from './brew-form-mode';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
@@ -104,6 +105,7 @@ export class BrewFormComponent {
   protected readonly bar = inject(BrewFormBar);
   protected readonly chart = inject(BrewFormChart);
   protected readonly live = inject(LiveLayer);
+  protected readonly liveView = inject(BrewFormLive);
   protected readonly countdown = inject(AutomaticSave).secondsLeft;
   protected readonly isSaving = inject(BrewFormSave).isSaving;
 
@@ -119,6 +121,12 @@ export class BrewFormComponent {
   );
   protected readonly cards = computed(() =>
     this.view.cards().slice(0, this.standing()),
+  );
+
+  private readonly isQuiet = signal(false);
+  /** It is built once the form is quiet, or at once where somebody is quicker. */
+  protected readonly isLiveDue = computed(
+    () => this.live.isOpen() || (this.isQuiet() && this.phase() === 'before'),
   );
 
   private readonly plate = viewChild(BrewPlateComponent);
@@ -181,6 +189,7 @@ export class BrewFormComponent {
       this.standing.update((cards) => cards + 1);
       if (this.isFilled()) {
         this.standing.set(Number.POSITIVE_INFINITY);
+        afterFrame(() => this.isQuiet.set(true), this.destroyRef);
       } else {
         this.placeNextCard();
       }

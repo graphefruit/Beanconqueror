@@ -1,9 +1,12 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedNumber } from '../../../classes/storedFields';
 import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
-import { liveMarks } from '../../../components/brews/live/live-chart/live-chart-rules';
+import {
+  liveMarks,
+  type SwitchedLines,
+} from '../../../components/brews/live/live-chart/live-chart-rules';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewTarget } from '../../../stores/brews/live-view-rules';
 import { BrewEntryState } from './brew-entry-state';
@@ -25,6 +28,9 @@ export class BrewFormChart {
   public readonly buffer = inject(FlowSeriesBuffer);
   /** The curve to brew against; its file is read once somebody has chosen it. */
   public readonly reference = computed<FlowSeriesBuffer | null>(() => null);
+
+  /** The lines that somebody has switched on or off: all graphs of the brew show the same. */
+  public readonly switched = signal<SwitchedLines>(new Map());
 
   public readonly marks = keptView(() =>
     liveMarks(

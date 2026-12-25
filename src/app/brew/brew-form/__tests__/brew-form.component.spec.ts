@@ -58,7 +58,7 @@ describe('the form of a brew', () => {
 
     tap(form.find('app-measuring-card'), 'Live');
     await form.drawn();
-    expect(form.find('app-live-view').hidden).toBeFalse();
+    expect(form.find('app-live-view').inert).toBeFalse();
     devices.setScale(null);
   });
 
@@ -115,7 +115,7 @@ describe('the form of a brew', () => {
       expect(changes).toBe(0);
       watch.disconnect();
 
-      tap(form.find('app-live-view'), '‹');
+      tap(form.find('app-live-view'), 'Back to the brew');
       await framed();
       expect(card().textContent).toContain('99.0');
     });
@@ -212,14 +212,14 @@ describe('the form of a brew', () => {
 
     form.get(BrewFormActions).run({ do: 'live' });
     await form.drawn();
-    expect(form.find('app-live-view').hidden).toBeFalse();
+    expect(form.find('app-live-view').inert).toBeFalse();
     expect(form.find('ion-content').inert).toBeTrue();
     expect(form.find('ion-header').inert).toBeTrue();
     expect(form.find('app-form-foot').closest('[inert]')).toBeNull();
 
-    tap(form.find('app-live-view'), '‹');
+    tap(form.find('app-live-view'), 'Back to the brew');
     await form.drawn();
-    expect(form.find('app-live-view').hidden).toBeTrue();
+    expect(form.find('app-live-view').inert).toBeTrue();
     expect(form.find('ion-content').inert).toBeFalse();
   });
 
@@ -286,7 +286,7 @@ describe('the form of a brew', () => {
     form.session.send({ weight: 195 });
     expect(share()).toBe('0.5');
 
-    tap(form.find('app-live-view'), '‹');
+    tap(form.find('app-live-view'), 'Back to the brew');
     await form.drawn();
     expect(share()).toBe('0.75');
   });

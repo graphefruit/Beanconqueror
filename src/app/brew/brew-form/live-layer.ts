@@ -1,35 +1,146 @@
-import { inject, Injectable, signal } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  Injectable,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import type { BrewEvent } from '../../../brew-session/brew-session';
 import { BREW_SESSION } from './brew-form-session';
+import { BrewFormSources } from './brew-form-sources';
+import { FormFocus } from './form-focus';
 
-/** The live view over the form: whether it is open, and what lies below it then. */
+/** What lies below the live view, and that view itself. */
+const FORM = 'ion-header, ion-content';
+const LIVE_VIEW = 'app-live-view';
+
+/**
+ * The live view over the form: whether it is open, what lies below it then, and where the focus
+ * goes as it comes and goes. Somebody opens it before the brew or in it, and the start does so
+ * where the settings ask for that. It closes with the end of the brew, whoever has ended it.
+ */
 @Injectable()
 export class LiveLayer {
-  private readonly opened = signal(false);
+  private readonly session = inject(BREW_SESSION);
+  private readonly settings = inject(BrewFormSources).settings;
+  private readonly focus = inject(FormFocus);
 
-  public readonly isOpen = this.opened.asReadonly();
+  /** Somebody has opened it, or the brew that runs has. */
+  private readonly stays = signal(false);
+  /** Until the brew begins it is there with its start alone, and goes if that is taken back. */
+  private readonly comesWithStart = computed(() => {
+    const { phase } = this.session.state();
+    return (phase === 'starting' || phase === 'waiting') && this.opensItself();
+  });
+
+  public readonly isOpen = computed(
+    () => this.stays() || this.comesWithStart(),
+  );
   /**
    * Nobody sees the form below it, so nothing is drawn there: what is measured comes into it as
    * the live view closes.
    */
-  public readonly covers = this.opened.asReadonly();
+  public readonly covers = this.isOpen;
+  /** Closed it is kept ready for a start. In a brew that is followed in the form it rests. */
+  public readonly rests = computed(
+    () => !this.isOpen() && this.session.state().phase !== 'before',
+  );
+
+  /** Not somebody but a device has ended the brew. If that goes on, so does the live view. */
+  private isToReturn = false;
+  /** The key that somebody has opened it with. */
+  private opener: HTMLElement | null = null;
+  /** What somebody has asked for, that it opens or closes, until it does. */
+  private asked: boolean | undefined;
 
   constructor() {
-    inject(BREW_SESSION)
-      .events$.pipe(takeUntilDestroyed())
-      .subscribe(({ kind }) => {
-        if (kind === 'stopped' || kind === 'reset') {
-          this.close();
-        }
-      });
+    this.session.events$
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => this.follow(event));
+    // Runs before the page is drawn, so that what goes out of reach still has the focus.
+    effect(() => {
+      const isOpen = this.isOpen();
+      untracked(() => this.leadFocus(isOpen));
+    });
   }
 
   public open(): void {
-    this.opened.set(true);
+    this.opener = this.focus.opener();
+    this.asked = true;
+    this.stays.set(true);
   }
 
+  /**
+   * "‹", back and Escape. A brew that runs goes on, but nothing waits or begins unseen: a start
+   * that is still under way is taken back.
+   */
   public close(): void {
-    this.opened.set(false);
+    this.asked = false;
+    this.stays.set(false);
+    if (this.session.offers().has('stopWaiting')) {
+      this.session.press('stopWaiting');
+    }
+  }
+
+  private follow(event: BrewEvent): void {
+    switch (event.kind) {
+      case 'started':
+        if (this.opensItself()) {
+          this.stays.set(true);
+        }
+        return;
+      case 'resumed':
+        if (this.isToReturn) {
+          this.stays.set(true);
+        }
+        return;
+      case 'stopped':
+        this.isToReturn = this.stays() && event.shot.stoppedBy !== 'button';
+        this.stays.set(false);
+        return;
+      case 'reset':
+        // Without a shot it is a wait that begins or ends, and the live view stays for the next.
+        if (event.shot) {
+          this.isToReturn = false;
+          this.stays.set(false);
+        }
+    }
+  }
+
+  private opensItself(): boolean {
+    return this.settings().bluetooth_scale_maximize_on_start_timer;
+  }
+
+  /**
+   * To "‹", and back to where somebody came from. A brew that opens or closes it leaves the focus
+   * alone, unless that would go with what is covered or gone.
+   */
+  private leadFocus(isOpen: boolean): void {
+    const isAsked = this.asked === isOpen;
+    this.asked = undefined;
+    if (isOpen && !isAsked) {
+      this.opener = null;
+    }
+    if (isAsked) {
+      this.focus.leadTo(() => (isOpen ? this.wayBack() : this.origin()));
+    } else if (this.focus.isIn(isOpen ? FORM : LIVE_VIEW)) {
+      this.focus.leadTo(() =>
+        isOpen ? this.focus.find('app-form-foot .main') : this.focus.title(),
+      );
+    }
+  }
+
+  private wayBack(): HTMLElement | null {
+    return this.focus.find(`${LIVE_VIEW} app-header-button ion-button`);
+  }
+
+  /** In a shot the line below the title leads there again, before it the card of the devices. */
+  private origin(): HTMLElement | null {
+    return this.focus.isInReach(this.opener)
+      ? this.opener
+      : (this.focus.find('app-form-line .live button') ?? this.focus.title());
   }
 }

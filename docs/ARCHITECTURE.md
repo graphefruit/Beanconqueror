@@ -2325,6 +2325,15 @@ flowchart LR
   there in such a brew (`longestText()`), worked out with `figureWidth()` and not measured
   in the page. The number ends in it at its unit, and one that is longer all the same is
   drawn smaller. What says that the scale is gone lies over the bar and moves nothing either.
+- The live view of that form is a layer of its page and no modal (`LiveViewComponent`,
+  `src/app/brew/live/`): the bar of the form is that of the live view as well, stays where it
+  is as the brew begins, and keeps the focus. It is built once the form is quiet and lies ready
+  below it, laid out and drawn, so the start has only to show it; no reading waits for a view.
+  `LiveLayer` (`src/app/brew/brew-form/`) alone says whether it is open. What opens it with a
+  start that is still under way is worked out from the state of the session, as nothing tells
+  of a start that is taken back. While it is open the parts of the form get nothing new, and a
+  spec holds that not one node of the form changes in a shot; closed in a brew it rests itself.
+  Back and Escape come to it through `BrewLeaving`, before anybody is asked about the brew.
 
 ### Zoneless change detection
 

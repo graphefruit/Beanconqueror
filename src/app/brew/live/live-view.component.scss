@@ -1,0 +1,162 @@
+@use '../../../theme/leads-on';
+
+// Title, numbers, chart, one below the other. Where the text is so large that the chart has no
+// room left, the numbers and the chart scroll below the title.
+:host {
+  display: grid;
+  grid-template: auto auto minmax(auto, 1fr) / minmax(0, 1fr);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  background: var(--bq-surface-page);
+}
+
+// Ready below the form, laid out and drawn, so that the start has only to show it. Nothing in it
+// has a part in the layout of the page.
+:host([inert]) {
+  visibility: hidden;
+  contain: strict;
+}
+
+// An element of its own, so that it can come and go without what stands on it.
+.ground {
+  grid-area: 1 / 1 / 3 / 2;
+  background: var(--bq-head);
+  border-block-end: 2px solid var(--bq-head-line);
+}
+
+app-header {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  grid-area: 1 / 1;
+  padding-block-start: var(--ion-safe-area-top, 0);
+  background: var(--bq-head);
+}
+
+// The ground has its line in the last two of the twelve below the numbers.
+.panel {
+  grid-area: 2 / 1;
+  display: grid;
+  min-width: 0;
+  padding: var(--bq-space-3) var(--bq-gutter);
+  background: none;
+}
+
+.graph {
+  position: relative;
+  grid-area: 3 / 1;
+  min-width: 0;
+  padding-block-start: var(--bq-space-2);
+  container-type: inline-size;
+}
+
+app-live-chart {
+  height: 100%;
+}
+
+// In the middle of the plot, which is empty until the brew begins.
+.reference {
+  position: absolute;
+  inset-block-start: 46%;
+  inset-inline: 0;
+  width: max-content;
+  max-width: calc(100% - var(--bq-space-12) * 2);
+  min-height: var(--bq-button-height);
+  margin-inline: auto;
+  padding: var(--bq-space-1) var(--bq-space-4);
+  border-color: var(--bq-border-field);
+  border-radius: calc(var(--bq-button-height) / 2);
+  background: var(--bq-surface-card);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  translate: 0 -50%;
+
+  span {
+    @include leads-on.text;
+  }
+
+  ion-icon {
+    @include leads-on.arrow;
+  }
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+}
+
+// Nothing measures the brew: the clock has all the room.
+:host(.clock) {
+  grid-template-rows: auto minmax(auto, 1fr);
+}
+
+@container (max-width: 22.45em) {
+  .panel,
+  .graph {
+    --bq-gutter: var(--bq-space-3);
+  }
+}
+
+@container (max-width: 20.3em) {
+  .reference {
+    padding-inline: calc(var(--bq-space-1) * 3.5);
+    font-size: var(--bq-type-caption);
+  }
+}
+
+@container (max-width: 15.4em) {
+  .panel {
+    padding-block-start: var(--bq-space-1);
+  }
+
+  .graph {
+    min-height: 40vh;
+  }
+
+  // Beside the numbers of the left axis, and not larger than those of the plate.
+  .reference {
+    --beside-axis: calc(var(--bq-space-1) * 17);
+    --most: 22px;
+    inset-block-start: 60%;
+    inset-inline-start: var(--beside-axis);
+    max-width: calc(100% - var(--bq-space-6) * 5);
+    font-size: min(var(--bq-type-body), var(--most));
+  }
+
+  :host-context([dir='rtl']) .reference {
+    inset-inline: 0 var(--beside-axis);
+  }
+}
+
+@media (max-height: 600px) {
+  .panel {
+    padding-block: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 2.25);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  :host {
+    --bq-gutter: var(--bq-space-6);
+    --bq-brew-column: 100%;
+  }
+}
+
+// A phone that lies on its side: the chart stands beside title, numbers and bar, over the whole
+// height. The rows are those of the page, so the numbers end where its bar begins.
+@media (orientation: landscape) and (max-height: 500px) {
+  :host(.both) {
+    grid-template: subgrid / var(--live-column) minmax(0, 1fr);
+    overflow: visible;
+    container-type: normal;
+    contain: none;
+  }
+
+  :host(.both) .panel {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .graph {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+}

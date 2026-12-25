@@ -58,5 +58,21 @@ app-note-line {
 app-live-view {
   grid-area: 1 / 1 / 3 / 2;
   z-index: 11;
-  background: var(--bq-surface-page);
+}
+
+/* On a phone that lies on its side the live view has its chart over the whole height, and the bar
+   ends beside it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :host {
+    --live-column: clamp(328px, 46%, 360px);
+  }
+
+  app-live-view.both {
+    grid-row-end: 4;
+  }
+
+  app-form-foot.beside-chart {
+    justify-self: start;
+    inline-size: var(--live-column);
+  }
 }
