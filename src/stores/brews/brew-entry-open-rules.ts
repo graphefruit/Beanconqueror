@@ -13,6 +13,7 @@ import {
   firstChoice,
   KeptSources,
   leftOut,
+  millNow,
   openOne,
   storedOne,
   withBean,
@@ -108,9 +109,11 @@ export function openEntry(way: BrewWay, sources: OpenSources): OpenedEntry {
 function openNew(way: NewWay, sources: OpenSources): OpenedEntry {
   const { uuid } = sources;
   const kind = way.by === 'repeat' ? 'repeat' : 'new';
+  const first = firstChoice(sources);
   const values: DraftValues = {
     ...EMPTY_VALUES,
-    ...firstChoice(sources),
+    ...first,
+    ...millNow(first.mill, sources),
     ...(way.by === 'method' && { method_of_preparation: way.method }),
   };
   const from = earlierBrew(way, values, sources);

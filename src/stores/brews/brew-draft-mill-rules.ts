@@ -105,9 +105,18 @@ export function otherGrinder(
   sources: MillSources,
 ): MillValues | undefined {
   const grindOf = origins.grind_size?.grindOf;
-  return grindOf && onOtherBurrs(values, grindOf, sources)
+  return grindOf &&
+    !isNamedLike(values, grindOf) &&
+    onOtherBurrs(values, grindOf, sources)
     ? { mill: grindOf.mill, mill_burr: grindOf.mill_burr }
     : undefined;
+}
+
+/** The burrs of one brew are the same ones at any time, also where it does not say which. */
+function isNamedLike(one: MillValues, other: MillValues): boolean {
+  return (
+    one.mill === other.mill && (one.mill_burr || '') === (other.mill_burr || '')
+  );
 }
 
 /** The key of what a grind setting goes by; speed and timer stay with another method. */

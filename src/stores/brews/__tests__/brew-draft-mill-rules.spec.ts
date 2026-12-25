@@ -169,6 +169,12 @@ describe('otherGrinder', () => {
     });
   });
 
+  it('is none where neither names its burrs, whichever are in the grinder', () => {
+    const grindOf = { ...ON_NICHE, mill: 'df64' };
+
+    expect(markOf({ kind: 'own', grindOf }, '')).toBeUndefined();
+  });
+
   it('is none for one that was taken over, which follows its grinder', () => {
     expect(markOf(undefined)).toBeUndefined();
     expect(markOf({ kind: 'measured' })).toBeUndefined();
