@@ -6,6 +6,12 @@
   box-shadow: 0 -1px 0 var(--bq-border-subtle);
 }
 
+// As wide as the bar and as high as its text, but it takes no room.
+.room {
+  height: 1rem;
+  margin-bottom: -1rem;
+}
+
 .line {
   display: flex;
   align-items: center;

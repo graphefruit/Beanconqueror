@@ -1,0 +1,132 @@
+/* ion-title cuts a long title off with an ellipsis; it wraps instead. */
+.wrap {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.count {
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+/* On a dark head: 52 high, of which 4 lie above the row. On a wide screen the row keeps to
+   the column of what is below it. A symbol stands in line with the edge of that, so its
+   target reaches 10 beyond it. */
+:host(.bq-on-head) {
+  display: block;
+  container: bq-dark-header / inline-size;
+}
+
+:host(.bq-on-head) ion-toolbar {
+  --background: transparent;
+  --min-height: 52px;
+  --padding-top: var(--bq-space-1);
+  --padding-start: calc(
+    max(var(--bq-gutter), (100% - var(--bq-brew-column)) / 2) -
+      (var(--bq-touch-target) - var(--bq-space-6)) / 2
+  );
+  --padding-end: var(--padding-start);
+
+  &::part(container) {
+    gap: calc(var(--bq-space-1) / 2);
+  }
+}
+
+/* Narrow, or the text is large: the edge comes nearer, and then the lines of a title that
+   wraps. */
+@container bq-dark-header (max-width: 22.45em) {
+  ion-toolbar {
+    --bq-gutter: var(--bq-space-3);
+  }
+}
+
+@container bq-dark-header (max-width: 16.6em) {
+  .titles {
+    --bq-leading-heading: 1.1;
+  }
+}
+
+:host(.bq-on-head) ion-buttons {
+  margin: 0;
+}
+
+/* A title in the middle stays there where one side has no button. */
+:host(.bq-on-head:not(.at-start)) ion-buttons {
+  min-width: var(--bq-touch-target);
+}
+
+.titles {
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+  text-align: center;
+
+  > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    transition: opacity var(--motion-fast);
+  }
+}
+
+:host(.at-start) .titles {
+  text-align: start;
+}
+
+h1 {
+  margin: 0;
+  outline: none;
+  font-size: var(--bq-type-head-title);
+  font-weight: 600;
+  line-height: var(--bq-leading-heading);
+  overflow-wrap: break-word;
+}
+
+.line {
+  font-size: var(--bq-type-head-subtitle);
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-secondary);
+}
+
+/* In the middle it may use the room that a symbol leaves in its target. */
+:host(:not(.at-start)) .line {
+  margin-inline: calc(-1.5 * var(--bq-space-1));
+}
+
+.running {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.2;
+  text-align: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:host(.at-start) .running {
+  justify-items: start;
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--bq-type-head-title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+/* One of the two is seen. With the keyboard on a key below the title that is the title, so
+   nobody loses where they are. */
+.titles:not(.rolled) .running,
+.titles:has(.line :focus-visible) .running,
+.rolled .shown:not(:has(.line :focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -773,6 +773,18 @@ new code ◀─signal── CollectionStore      entries
   as long as nobody has sorted the fields. The form of today and the brew
   details still have tables of their own (`brewFieldLayout.ts`); a spec holds
   that they have the same fields.
+- What the new form shows of a field is one plain record, `FieldView`
+  (`src/stores/brews/field-view.ts`): its text and unit, where the value comes
+  from, whether it can be changed now, what there is to say of it and which of
+  its tools help. The parts of the form get nothing else of it. `fieldView()`
+  (`field-view-rules.ts`) works it out from the brew, the state of the session
+  and the names of what is chosen; `field-use-rules.ts` says what can be done
+  with a field, in one table for all tools.
+  `field-text-rules.ts` has a pair of functions for each kind of field, one
+  that writes what is stored and one that reads what is typed, in the language
+  of the app and also where an older version has stored it in another way. An
+  empty field is not a 0: that only stands there where somebody has entered it
+  or a device has measured it.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -2045,6 +2057,10 @@ widths. From a 900 px wide viewport the navigation rail takes
 `--bq-nav-rail-width` at the start edge and the column is centred in the page
 beside it. Covered by `e2e/tablet.spec.ts` and `e2e/nav-rail.spec.ts`.
 
+The new brew form has a column of its own, `--bq-brew-column`, also on a phone on
+its side: dark title row and bar keep to it. A page that takes the whole width there,
+as the live view does on a wide tablet, sets the property to `100%`.
+
 ### System bars and ThemeService
 
 `ThemeService` reads `--bq-system-bar-light` / `--bq-system-bar-dark` from the
@@ -2054,6 +2070,15 @@ tokens and applies the colour to the `theme-color` meta tags, the status bar
 through `THEME_PLUGINS` (`src/services/theme/theme-plugins.ts`) so the service
 is unit-testable. `src/index.html` and the Android resources repeat the bar
 colours because they cannot read CSS. Covered by `e2e/system-bars.spec.ts`.
+
+A screen with a dark head (`bq-on-head`) calls
+`ThemeService.darkenStatusBar(destroyRef)`: in both modes the status bar takes
+the colour of that head (`--bq-head`) and light signs, and it goes back to the
+page with the screen. A page that stays alive behind others, as one of the tabs
+does, also hands over an observable that tells whether it is in front. The
+navigation bar keeps the colour of the page. The app begins below the notch of
+an iPhone (`ion-app` in `src/app/app.scss`), so the strip above it is drawn by
+`_bq-blocks.scss` as long as `<html>` has the class `bq-dark-status-bar`.
 
 ### i18n
 
