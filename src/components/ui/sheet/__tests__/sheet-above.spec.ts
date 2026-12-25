@@ -8,8 +8,14 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { IonApp, ModalController, provideIonicAngular } from '@ionic/angular';
+import {
+  IonApp,
+  ModalController,
+  provideIonicAngular,
+  ToastController,
+} from '@ionic/angular';
 
+import type { MessageHost } from '../../../../interfaces/overlay/message-host';
 import { OverlayStackA11yService } from '../../../../services/a11y/overlay-stack-a11y.service';
 import { nextModal } from '../../../../test-utils/next-modal';
 import { openSheet, SheetResult } from '../open-sheet';
@@ -225,6 +231,30 @@ describe('a sheet above what stays in use', () => {
     it('goes back from the sheet to the bar and round to the sheet', () => {
       expect(leave('.close', 1)).toBe('done');
       expect(leave('.tare', 0)).toBe('reference');
+    });
+
+    it('takes in a message whose key stays in reach, both ways round', async () => {
+      const message = await TestBed.inject(ToastController).create({
+        buttons: ['Undo'],
+      });
+      (message as MessageHost).isInReach = true;
+      await message.present();
+      const leaveMessage = (guard: number) => {
+        message.shadowRoot.querySelector('button').focus();
+        guards()[guard].focus();
+        return document.activeElement.className;
+      };
+
+      leave('.reference', 2);
+      expect(document.activeElement).toBe(message);
+      expect(leaveMessage(3)).toBe('tare');
+      expect(leave('.done', 1)).toBe('close');
+
+      expect(leaveMessage(2)).toBe('reference');
+      expect(leave('.close', 1)).toBe('done');
+      leave('.tare', 0);
+      expect(document.activeElement).toBe(message);
+      await message.dismiss();
     });
 
     it('begins at the bar for who comes from outside', () => {
