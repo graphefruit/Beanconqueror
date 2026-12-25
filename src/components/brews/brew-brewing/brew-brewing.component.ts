@@ -1965,8 +1965,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.brewBrewingGraphEl.timerStarted(_cause);
+    const { progress } = this.session();
+    // Whoever has heard of the start can have thrown the brew away by now.
+    if (!progress.records()) {
+      return;
+    }
     this.scaleRecording.set(true);
-    if (!this.brewBrewingGraphEl.awaitsShot()) {
+    if (!progress.awaitsShot()) {
       this.feelStart();
     }
   }
@@ -2152,7 +2157,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.checkChanges();
 
     await this.timerStarted(_cause);
-    // Whoever has heard of the start can have thrown the brew away by now.
     if (progress.records()) {
       this.timer.startTimer();
     }

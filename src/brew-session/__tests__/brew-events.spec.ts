@@ -1,12 +1,14 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { BrewEvent, Shot } from '../brew-session';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { aMeticulous, SanremoStub, START_P1 } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import filter from './recordings/filter.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { twoScales } from './two-scales';
 import { useBrewSession } from './use-brew-session';
 
 const STARTS_BY_WEIGHT = {
@@ -343,6 +345,25 @@ describe('What a brew tells', () => {
       expect(kinds()).toEqual(['started', 'reset']);
       expect(driver.state()).toEqual({ phase: 'before' });
       expect(driver.result().brew.brew_time).toBe(0);
+    });
+
+    it('with a reset, after which the form has no brew either: no start is felt, and the scale follows the method', async () => {
+      await openEspresso({
+        scale: new RecordedScale('espresso'),
+        otherMethod: { style: PREPARATION_STYLE_TYPE.POUR_OVER },
+        settings: {
+          ...twoScales({ espresso: 'espresso', filter: 'filter' }),
+          haptic_feedback_active: true,
+          haptic_feedback_brew_started: true,
+        },
+      });
+      driver.askAt('started', 'reset');
+      await driver.press('start');
+      await driver.wait(1000);
+      await driver.changeMethod();
+
+      expect(driver.result().vibrations).toBe(0);
+      expect(driver.result().scalesLookedFor).toContain('filter');
     });
   });
 });

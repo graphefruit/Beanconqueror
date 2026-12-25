@@ -47,6 +47,7 @@ describe('BrewBrewingComponent timer events', () => {
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     scaleRecording = signal(false);
     const { run } = new SessionByHand();
+    graph.timerStarted.and.callFake(() => run.progress.begins());
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       session: () => run,
       timer,
