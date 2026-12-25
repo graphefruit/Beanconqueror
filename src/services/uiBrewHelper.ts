@@ -35,7 +35,6 @@ import {
   takenMachine,
   writeValues,
 } from '../stores/brews/brew-draft-rules';
-import { shownFields } from '../stores/brews/brew-field-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import { prefillIndex } from '../stores/brews/brew-prefill-index';
 import { BrewRecordings } from '../stores/brews/brew-recordings';
@@ -248,7 +247,7 @@ export class UIBrewHelper {
    * takes over is up to the switches for repeating and to the fields of its
    * form, as if it had been opened there.
    */
-  public copyBrewToRepeat(_brewToCopy: Brew): Brew | undefined {
+  public async copyBrewToRepeat(_brewToCopy: Brew): Promise<Brew | undefined> {
     const brewPreparation: IPreparation = this.uiPreparationStorage.getByUUID(
       _brewToCopy.method_of_preparation,
     );
@@ -261,6 +260,8 @@ export class UIBrewHelper {
       return undefined;
     }
 
+    // The list of all the fields belongs to the form, which the start bundle leaves out.
+    const { shownFields } = await import('../stores/brews/brew-field-rules');
     const repeatBrew: Brew = new Brew();
     const preparation = _brewToCopy.getPreparation();
     const settings = this.uiSettingsStorage.getSettings();
