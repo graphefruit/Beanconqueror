@@ -7,7 +7,7 @@ import type {
 } from '../../../../interfaces/i18n/sentence';
 import { SentenceComponent } from '../sentence.component';
 
-/** In a quiet line of 13, with the tokens and shared classes of the app. */
+/** In a quiet line of 13, as low as in a row, with the tokens and shared classes of the app. */
 @Component({
   imports: [SentenceComponent],
   encapsulation: ViewEncapsulation.None,
@@ -18,7 +18,7 @@ import { SentenceComponent } from '../sentence.component';
   // The class of the app (app.scss), which tests do not load.
   styles: '.visually-hidden { position: absolute; }',
   template: `<p
-    style="margin: 0; color: rgb(74, 56, 44); font-size: 13px"
+    style="margin: 0; color: rgb(74, 56, 44); font: 13px/1.3 var(--bq-font-family-brand)"
     [dir]="dir()"
     [style.width]="width()"
   >
@@ -127,6 +127,14 @@ describe('SentenceComponent', () => {
       expect(
         getComputedStyle(element().querySelector('.bq-dot')).backgroundImage,
       ).toContain('radial-gradient');
+    });
+
+    it('makes no line higher for a dot', async () => {
+      await show('Control');
+      const { height } = box('p');
+      await show('Control · Slot 12');
+
+      expect(box('p').height).toBe(height);
     });
 
     it('breaks the line between two parts and leaves no dot there', async () => {
