@@ -35,6 +35,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/a11y-bean-chooser.new.spec.ts': ['@a11y', '@bean', '@brew'],
   'e2e/a11y-bean-filter.spec.ts': ['@a11y', '@bean', '@date'],
   'e2e/a11y-brew-form.spec.ts': ['@a11y', '@brew'],
+  'e2e/a11y-brew-grind-sizes.new.spec.ts': ['@a11y', '@brew'],
   'e2e/a11y-brew-leaving.new.spec.ts': ['@a11y', '@brew'],
   'e2e/a11y-brew-screens.new.spec.ts': ['@a11y', '@barista', '@brew'],
   'e2e/a11y-forms.spec.ts': ['@a11y', '@bean', '@brew', '@date'],
