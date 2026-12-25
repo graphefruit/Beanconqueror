@@ -303,6 +303,32 @@ describe('a flat sheet', () => {
     expect(drawn('ion-toggle', '.label-text-wrapper').fontWeight).toBe('600');
   });
 
+  it('has one ring around a row that a key has reached, and a ground below a pressed one', async () => {
+    await open(true, {}, MarksComponent);
+    const [reached, pressed] = modal().querySelectorAll('ion-item');
+    // As Ionic marks them.
+    reached.classList.add('ion-focused');
+    reached.querySelector('ion-radio').classList.add('ion-focused');
+    pressed.classList.add('ion-activated');
+    await Promise.all(
+      [reached, pressed]
+        .flatMap((row) => row.shadowRoot.getAnimations())
+        .map((fade) => fade.finished),
+    );
+
+    const ground = (row: Element) =>
+      getComputedStyle(row.shadowRoot.querySelector('.item-native'), '::after');
+    expect(drawn('ion-item', '.item-native').outlineStyle).toBe('solid');
+    expect(
+      getComputedStyle(reached.querySelector('ion-radio')).outlineStyle,
+    ).toBe('none');
+    expect(ground(reached).opacity).toBe('0');
+    expect([ground(pressed).opacity, ground(pressed).backgroundColor]).toEqual([
+      '1',
+      'rgb(247, 240, 231)',
+    ]);
+  });
+
   it('leaves the marks of every other sheet in ink', async () => {
     await open(false, {}, MarksComponent);
 

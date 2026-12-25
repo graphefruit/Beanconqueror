@@ -1370,11 +1370,20 @@ $bq-page: ':where(.bq-page):is(html *)';
       ion-item {
         --padding-start: var(--row-reach);
         --inner-padding-end: var(--row-reach);
+        --background-activated: var(--bq-surface-fill);
+        --background-activated-opacity: 1;
+        --background-focused-opacity: 0;
       }
 
       ion-item:not(.item-lines-none, :last-of-type) {
         --border-width: 0 0 1px;
         --inner-border-width: 0;
+      }
+
+      // The ring goes round the row, not round the mark in it as well.
+      ion-item.ion-focused
+        > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+        outline: none;
       }
 
       // The name leads its row; what stands below it is quiet.
