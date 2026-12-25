@@ -976,6 +976,7 @@ describe('what is set beside the fields', () => {
       kitchen({ mills: [mill('comandante'), niche] }),
     );
 
+    expect(brew.state.steps()).toEqual({ finer: '13.5', coarser: '14.5' });
     brew.editor.step(1);
     brew.editor.step(1);
     expect(brew.text('grind_size')).toBe('15');

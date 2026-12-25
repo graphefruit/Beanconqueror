@@ -21,7 +21,11 @@ import { withClocks } from './brew-entry-save-rules';
 import type { FieldOfKind } from './brew-fields';
 import { targetOf } from './brew-target-rules';
 import { FieldWriting, readField, TypedField } from './field-text-rules';
-import { GrindStep, steppedInBrew } from './grind-step-rules';
+import {
+  steppedInBrew,
+  type CountedGrind,
+  type GrindStep,
+} from './grind-step-rules';
 import type { BrewTarget } from './live-view-rules';
 import {
   withMachineParams,
@@ -121,23 +125,32 @@ export function clocked(
   );
 }
 
+/** Where a step finer or coarser leads; undefined where there is none. */
+export function stepOf(
+  { entry, counted }: HeldEntry,
+  by: GrindStep,
+  sources: AskedSources,
+): CountedGrind | undefined {
+  const { index, mills } = sources.choice;
+  return steppedInBrew(
+    entry.draft,
+    by,
+    {
+      index,
+      openMill: (uuid) => openOne(mills, uuid),
+      scale: writingOf({ entry }, sources).grindScale,
+    },
+    counted,
+  );
+}
+
 /** One step finer or coarser; nothing where there is none. */
 export function stepped(
   held: HeldEntry,
   by: GrindStep,
   sources: HeldSources,
 ): NextHeld {
-  const { index, mills } = sources.choice;
-  const counted = steppedInBrew(
-    held.entry.draft,
-    by,
-    {
-      index,
-      openMill: (uuid) => openOne(mills, uuid),
-      scale: writingOf(held, sources).grindScale,
-    },
-    held.counted,
-  );
+  const counted = stepOf(held, by, sources);
   return counted
     ? entered(
         { ...held, counted },

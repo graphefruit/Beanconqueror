@@ -69,7 +69,11 @@ export function opened(
   uuid: string,
   sources: AskedSources,
 ): NextHeld {
-  return heldFrom(openedEntry(way, uuid, sources));
+  const { held, ...next } = heldFrom(openedEntry(way, uuid, sources));
+  return {
+    ...next,
+    held: way.by === 'kept' ? { ...held, keptAt: way.kept.at } : held,
+  };
 }
 
 function openedEntry(

@@ -31,6 +31,8 @@ export interface HeldEntry extends Pick<
   OpenedEntry,
   'entry' | 'opened' | 'from' | 'fromArchive'
 > {
+  /** When it was put aside as a draft, in unix seconds. */
+  readonly keptAt?: number;
   readonly undos: Undos;
   /** The shot is over, until it is thrown away or goes on. */
   readonly isOver: boolean;

@@ -5,6 +5,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import type { IBean } from '../../../../interfaces/bean/iBean';
 import { BeanSortFilterHelperService } from '../../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
+import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import {
   bean,
@@ -20,6 +21,7 @@ import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
+import { WaterStore } from '../../../../stores/waters/water.store';
 import { BrewFormSources } from '../brew-form-sources';
 
 const WITH_JUG = [
@@ -32,6 +34,8 @@ const JUG = {
   finished: false,
   config: { uuid: 'jug' },
 };
+
+const WATER = { name: 'Volvic', finished: false, config: { uuid: 'volvic' } };
 
 describe('what the rules of a brew ask in its form', () => {
   const inUse = signal({
@@ -62,6 +66,15 @@ describe('what the rules of a brew ask in its form', () => {
         { provide: PreparationStore, useValue: entries(methods) },
         { provide: MillStore, useValue: entries(mills) },
         { provide: VesselStore, useValue: entries([JUG]) },
+        { provide: WaterStore, useValue: entries([WATER]) },
+        {
+          provide: BeanUsageStore,
+          useValue: {
+            usage: signal(
+              new Map([['kenya', { brews: 10, grams: 180, lastBrewAt: 0 }]]),
+            ),
+          },
+        },
         {
           provide: BrewUsageStore,
           useValue: {
@@ -96,11 +109,14 @@ describe('what the rules of a brew ask in its form', () => {
     );
   });
 
-  it('is the vessel used last with a method, and what an empty one weighs', () => {
+  it('is the vessel used last with a method, and all that a brew is made with besides', () => {
     expect(sources.choice().vesselOf('v60')).toBe('jug');
-    expect(sources.vesselGrams('jug')).toBe(96.5);
-    expect(sources.vesselGrams('unknown')).toBe(0);
+    expect(sources.equipment()).toEqual({
+      waters: [WATER],
+      vessels: [JUG],
+    } as never);
     expect(sources.brewsOf('v60')).toEqual(WITH_JUG);
+    expect(sources.beanUsageOf('kenya')?.grams).toBe(180);
   });
 
   it('follows the settings for times and for the keyboard of the grind size', () => {

@@ -36,7 +36,8 @@ export function formSources(
     curveOf,
     brewsOf: (method) =>
       stored.brews.filter((brew) => brew.method_of_preparation === method),
-    vesselGrams: () => 0,
+    equipment: signal({ waters: [], vessels: [] }),
+    beanUsageOf: () => undefined,
     writing: signal({ language: 'de', msDigits: 1, grindAsNumber: false }),
     pace: signal({ tickMs: 1000, withMilliseconds: false }),
   };

@@ -5,14 +5,16 @@ import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHel
 import { appLanguage } from '../../../services/i18n/app-language';
 import { noBeanFilter } from '../../../stores/beans/bean-sheet-rules';
 import {
+  BeanUsageStore,
+  type BeanUsage,
+} from '../../../stores/beans/bean-usage.store';
+import {
   BeanStore,
   readOnlyLegacyBean,
 } from '../../../stores/beans/bean.store';
-import {
-  storedOne,
-  type ChoiceSources,
-} from '../../../stores/brews/brew-choice-rules';
+import type { ChoiceSources } from '../../../stores/brews/brew-choice-rules';
 import type { OpenSources } from '../../../stores/brews/brew-entry-open-rules';
+import type { EquipmentSources } from '../../../stores/brews/brew-equipment-rules';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import type { FieldWriting } from '../../../stores/brews/field-text-rules';
@@ -24,8 +26,8 @@ import {
   recentVesselUuids,
   vesselOfMethod,
 } from '../../../stores/vessels/vessel-choice-rules';
-import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
+import { WaterStore } from '../../../stores/waters/water.store';
 import { storedReferenceOf } from './reference-curve';
 
 /** What the rules of a brew ask of all that is stored. */
@@ -35,8 +37,8 @@ export interface FormSources {
   readonly curveOf: OpenSources['curveOf'];
   /** The stored brews of a method. */
   readonly brewsOf: (method: string) => readonly unknown[];
-  /** Grams of an empty vessel; 0 where nobody has weighed it. */
-  readonly vesselGrams: (uuid: string) => number;
+  readonly equipment: Signal<Pick<EquipmentSources, 'waters' | 'vessels'>>;
+  readonly beanUsageOf: (uuid: string) => BeanUsage | undefined;
   readonly writing: Signal<Omit<FieldWriting, 'grindScale'>>;
   readonly pace: Signal<ClockPace>;
 }
@@ -48,7 +50,9 @@ export class BrewFormSources implements FormSources {
   private readonly methods = inject(PreparationStore);
   private readonly mills = inject(MillStore);
   private readonly vessels = inject(VesselStore);
+  private readonly waters = inject(WaterStore);
   private readonly usage = inject(BrewUsageStore);
+  private readonly beanUsage = inject(BeanUsageStore);
   private readonly prefill = inject(BrewPrefillStore);
   private readonly beanSort = inject(BeanSortFilterHelperService);
   private readonly language = appLanguage();
@@ -87,8 +91,13 @@ export class BrewFormSources implements FormSources {
   public readonly brewsOf = (method: string) =>
     this.usage.storedBrewsOf('method_of_preparation', method);
 
-  public readonly vesselGrams = (uuid: string) =>
-    vesselGrams(storedOne(this.vessels.entries(), uuid));
+  public readonly equipment = computed(() => ({
+    waters: this.waters.entries(),
+    vessels: this.vessels.entries(),
+  }));
+
+  public readonly beanUsageOf = (uuid: string) =>
+    this.beanUsage.usage().get(uuid);
 
   /** In the sort of the list of open beans, whatever is filtered there. */
   private asListed(

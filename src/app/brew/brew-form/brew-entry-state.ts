@@ -29,6 +29,7 @@ import {
   withAnswer,
 } from '../../../stores/brews/brew-entry-held-rules';
 import {
+  stepOf,
   targetOfHeld,
   writingOf,
 } from '../../../stores/brews/brew-entry-held-value-rules';
@@ -80,6 +81,7 @@ export class BrewEntryState {
   private readonly storedMethod = computed(() =>
     storedOne(this.stored.choice().methods, this.method()),
   );
+  public readonly style = computed(() => this.storedMethod()?.style_type);
   private readonly told = toldBy(
     computed(() => this.at().machine),
     computed(() => this.storedMethod()?.connectedPreparationDevice?.type),
@@ -101,6 +103,8 @@ export class BrewEntryState {
 
   public readonly entry = computed(() => this.now().entry);
   public readonly undos = computed(() => this.now().undos);
+  /** When it was put aside as a draft, in unix seconds. */
+  public readonly keptAt = computed(() => this.now().keptAt);
   /** What the brew was to begin with at its machine is not there any more. */
   public readonly isChoiceGone = computed(() => this.now().isChoiceGone);
   /** What a brew with this method and grinder is asked for, see `shownFields()`. */
@@ -124,6 +128,11 @@ export class BrewEntryState {
   public readonly target = computed(() =>
     targetOfHeld(this.now(), this.asked()),
   );
+  /** The grind sizes that the keys for finer and coarser lead to, as they are stored. */
+  public readonly steps = computed(() => ({
+    finer: stepOf(this.now(), -1, this.asked())?.grind,
+    coarser: stepOf(this.now(), 1, this.asked())?.grind,
+  }));
   /** What would be stored now. */
   public readonly asBrew = computed(() =>
     toLegacyBrew(
@@ -184,7 +193,7 @@ export class BrewEntryState {
   /** For the brew session, which asks whenever it needs it. */
   public plan(): BrewPlan {
     return planOf(this.entry(), {
-      style: this.storedMethod()?.style_type,
+      style: this.style(),
       fields: this.fields(),
     });
   }
