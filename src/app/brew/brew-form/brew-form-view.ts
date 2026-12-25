@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
@@ -25,12 +25,18 @@ import type { BeanOfBlend } from './cards/bean-of-blend';
 import { cardViews } from './cards/card-views';
 import { changedView } from './cards/changed-view';
 import { webhookLine } from './cards/webhook-line';
+import { FormTyping } from './form-typing';
 import { headLine } from './head-line';
 import { LiveLayer } from './live-layer';
 import { machineView } from './machine-view';
 import { methodView, millView } from './plate/chosen-view-rules';
 import { grindView } from './plate/grind-view-rules';
-import { isStopFresh, recipeView } from './plate/recipe-view-rules';
+import {
+  asksForAll,
+  isStopFresh,
+  recipeView,
+  type RecipeFacts,
+} from './plate/recipe-view-rules';
 import { ValueTakes } from './value-takes';
 
 /**
@@ -45,6 +51,7 @@ export class BrewFormView {
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
   private readonly takes = inject(ValueTakes);
+  private readonly typing = inject(FormTyping);
 
   private readonly values = computed(() => this.brew.entry().draft.values);
   private readonly change = computed(() => this.brew.entry().draft.change);
@@ -95,10 +102,10 @@ export class BrewFormView {
       : undefined,
   );
 
-  public readonly recipe = this.shown(() => {
+  private readonly recipeFacts = computed<RecipeFacts>(() => {
     const entry = this.brew.entry();
     const { sources } = this.facts.now();
-    return recipeView({
+    return {
       views: this.fields(),
       phase: this.phase(),
       target: this.brew.target(),
@@ -107,9 +114,18 @@ export class BrewFormView {
       isWeighed: sources.weight !== null,
       scaleAnswer: this.takes.scaleAnswer(),
       isFirstBrew: this.stored.choice().index().newest === undefined,
+      isTyping: this.typing.isTyping(),
       words: this.facts.words(),
-    });
+    };
   });
+  /** The three boxes of the first brew stand there. */
+  private readonly isAsked = linkedSignal<RecipeFacts, boolean>({
+    source: () => this.recipeFacts(),
+    computation: (facts, before) => asksForAll(facts, before?.value),
+  });
+  public readonly recipe = this.shown(() =>
+    recipeView(this.recipeFacts(), this.isAsked()),
+  );
   public readonly grind = this.shown(() => {
     const size = this.fields().get('grind_size');
     const isElsewhere =

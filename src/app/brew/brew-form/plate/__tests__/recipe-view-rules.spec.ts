@@ -2,6 +2,7 @@ import type { BrewEntry } from '../../../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../../../stores/brews/field-view';
 import {
+  asksForAll,
   isStopFresh,
   recipeView,
   type RecipeFacts,
@@ -185,32 +186,53 @@ describe('the recipe on the plate', () => {
     expect([dose, beside]).toEqual([undefined, undefined]);
   });
 
-  it('asks for the first recipe of all side by side, until it has all three numbers', () => {
-    const first = { isFirstBrew: true, target: 'water', stop: 0 } as const;
-    const empty = new Map([
+  describe('of the first brew of all', () => {
+    const FIRST = { isFirstBrew: true, target: 'water', stop: 0 } as const;
+    const EMPTY = new Map([
       ...FILTER,
       view('grind_weight', ''),
       view('grind_size', ''),
       view('brew_quantity', ''),
     ]);
+    const FULL = new Map(FILTER);
+    /** The row with these numbers, after `wasAsked` for them or not. */
+    const row = (changes: Partial<RecipeFacts>, wasAsked = false) => {
+      const now = facts({ ...FIRST, ...changes });
+      return recipeView(now, asksForAll(now, wasAsked));
+    };
 
-    const { grind, dose, beside } = recipeView(
-      facts({ ...first, views: empty }),
-    );
-    expect(grind).toEqual(
-      jasmine.objectContaining({
-        field: 'grind_size',
-        text: '',
-        inWords: true,
-      }),
-    );
-    expect(dose?.text).toBe('');
-    // It has a place of its own in the card of the recipe then.
-    expect(beside).toBeUndefined();
+    it('asks for grind size, dose and target side by side', () => {
+      const { grind, dose, beside } = row({ views: EMPTY });
+      expect(grind).toEqual(
+        jasmine.objectContaining({
+          field: 'grind_size',
+          text: '',
+          inWords: true,
+        }),
+      );
+      expect(dose?.text).toBe('');
+      // It has a place of its own in the card of the recipe then.
+      expect(beside).toBeUndefined();
+    });
 
-    const filled = recipeView(facts({ ...first, views: new Map(FILTER) }));
-    expect(filled.grind).toBeUndefined();
-    expect(filled.beside).toBeDefined();
+    it('does so until it has all of them, and longer where somebody goes on typing', () => {
+      const isAsked = (changes: Partial<RecipeFacts>, wasAsked: boolean) =>
+        row({ views: FULL, ...changes }, wasAsked).grind !== undefined;
+
+      expect(isAsked({}, true)).toBeFalse();
+      expect(isAsked({ isTyping: true }, true)).toBeTrue();
+      // Not for somebody who corrects a number of the usual row.
+      expect(isAsked({ isTyping: true }, false)).toBeFalse();
+      expect(isAsked({ isTyping: true, phase: 'starting' }, true)).toBeFalse();
+      expect(row({ views: FULL }).beside).toBeDefined();
+    });
+
+    it('does not where the brew has no field for a grind size, nor once there is another brew', () => {
+      const views = new Map(EMPTY);
+      views.delete('grind_size');
+      expect(row({ views }).grind).toBeUndefined();
+      expect(row({ views: EMPTY, isFirstBrew: false }).grind).toBeUndefined();
+    });
   });
 
   it('asks a brew that is missing something beside earlier ones where each number stands', () => {

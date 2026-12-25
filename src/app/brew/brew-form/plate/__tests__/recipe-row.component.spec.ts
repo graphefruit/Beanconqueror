@@ -355,6 +355,27 @@ describe('RecipeRowComponent', () => {
       expect(fields().map(({ value }) => value)).toEqual(['22', '18', '']);
     });
 
+    it('becomes the usual row around dose and target, which stay the same fields', async () => {
+      const [, dose, water] = fields();
+      dose.focus();
+      await show({ ...FILTER, grind: undefined });
+
+      expect(boxes()).toEqual([]);
+      expect(fields().slice(0, 2)).toEqual([dose, water]);
+      expect(document.activeElement).toBe(dose);
+      expect(page.all('.way').length).toBe(1);
+    });
+
+    it('is one group with a name, like every recipe', async () => {
+      const group = () => {
+        const [first, ...others] = page.all('[role="group"]');
+        return [first?.ariaLabel, others.length, first?.contains(fields()[0])];
+      };
+      expect(group()).toEqual(['Rezept', 0, true]);
+      await show(ESPRESSO);
+      expect(group()).toEqual(['Rezept', 0, true]);
+    });
+
     it('is two where nothing leads anywhere', async () => {
       await show({ ...FIRST, target: undefined });
       const [grind, dose] = boxes().map((box) => page.place(box));

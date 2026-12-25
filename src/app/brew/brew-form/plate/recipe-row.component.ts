@@ -44,8 +44,8 @@ export class RecipeRowComponent {
   protected readonly targetId = `recipe-target-${nextId++}`;
   private readonly bar = viewChild(RestBarComponent, { read: ElementRef });
   protected readonly hasWay = computed(() => {
-    const { target } = this.recipe();
-    return target !== undefined && !isMissing(target);
+    const { grind, target } = this.recipe();
+    return !grind && target !== undefined && !isMissing(target);
   });
 
   /** "112.8" instead of "36.4". */
