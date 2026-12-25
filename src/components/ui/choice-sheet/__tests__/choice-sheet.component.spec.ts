@@ -146,6 +146,34 @@ describe('ChoiceSheetComponent', () => {
     expect(element().querySelectorAll('ion-radio-group').length).toBe(1);
   });
 
+  it('says first what there is to know, and only where there is something', () => {
+    expect(element().querySelector('.intro')).toBeNull();
+
+    fixture.componentRef.setInput('intro', 'HINT_KEY');
+    fixture.detectChanges();
+
+    expect(element().querySelector('.intro')?.textContent.trim()).toBe(
+      'Easy on the eyes',
+    );
+  });
+
+  it('leads a value with its number, in the digits of values', () => {
+    fixture.componentRef.setInput('options', [
+      { ...OPTIONS[1], mark: '12' },
+      OPTIONS[0],
+    ]);
+    fixture.detectChanges();
+
+    const [marked, plain] = element().querySelectorAll('ion-radio');
+    expect(
+      [...marked.querySelectorAll('span')].map(
+        ({ textContent }) => textContent,
+      ),
+    ).toEqual(['12', 'Dark', 'Easy on the eyes']);
+    expect(marked.querySelector('.bq-figure')?.textContent).toBe('12');
+    expect(plain.querySelector('.mark')).toBeNull();
+  });
+
   it('shows no row below the values without a link', () => {
     expect(element().querySelectorAll('ion-list').length).toBe(1);
   });

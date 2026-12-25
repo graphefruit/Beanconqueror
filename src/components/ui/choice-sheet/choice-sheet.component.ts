@@ -24,12 +24,14 @@ import { closeSheet, openSheet } from '../sheet/open-sheet';
 /**
  * One value of a choice; `label` and `hint` are translated text keys or text.
  * `head` starts a group of values in a card of its own below that heading.
+ * `mark` is a number that a value goes by, large before its label.
  */
 export interface ChoiceOption<T> {
   readonly value: T;
   readonly label: string;
   readonly hint?: string;
   readonly head?: string;
+  readonly mark?: string;
 }
 
 /** Values of a choice in one card, below a heading or not. */
@@ -134,6 +136,9 @@ export async function openChosen<T>(
       (closed)="close($event, undefined, 'cancel')"
     />
     <ion-content>
+      @if (intro()) {
+        <p class="intro">{{ intro() | translate }}</p>
+      }
       <ion-radio-group
         [value]="value()"
         [attr.aria-label]="title()"
@@ -158,7 +163,11 @@ export async function openChosen<T>(
                     [value]="option.value"
                     justify="start"
                     labelPlacement="end"
+                    [class.marked]="option.mark"
                   >
+                    @if (option.mark) {
+                      <span class="mark bq-figure">{{ option.mark }}</span>
+                    }
                     <span class="label">{{ option.label | translate }}</span>
                     @if (option.hint) {
                       <span class="hint">{{ option.hint | translate }}</span>
@@ -202,6 +211,63 @@ export async function openChosen<T>(
       display: block;
     }
 
+    .intro {
+      margin: 0;
+      padding: var(--bq-space-2) var(--bq-gutter);
+      line-height: var(--bq-leading-caption);
+      hyphens: manual;
+      color: var(--bq-text-secondary);
+    }
+
+    /* On a sheet of a brew the rows follow their head, and that the rows before. */
+    :host-context(ion-modal.bq-sheet--flat) {
+      ion-radio-group > div {
+        container-type: inline-size;
+      }
+
+      .bq-section-title {
+        padding-block: var(--bq-space-3) calc(1.5 * var(--bq-space-1));
+        font-size: var(--bq-type-label);
+        font-weight: 400;
+      }
+
+      ion-radio-group > div:first-child > .bq-section-title + div > ion-list {
+        margin-top: 0;
+      }
+    }
+
+    /* The numbers end below each other, 12 before the words. */
+    .marked::part(label) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: var(--bq-space-3);
+    }
+
+    .marked > :not(.mark) {
+      grid-column: 2;
+    }
+
+    .mark {
+      grid-row: 1 / span 2;
+      align-self: center;
+      box-sizing: border-box;
+      min-width: 2.1rem;
+      font-size: var(--bq-type-card-value);
+      text-align: end;
+    }
+
+    /* At large text above them, or a long word would have no line to itself. */
+    @container (max-width: 12em) {
+      .marked::part(label),
+      .mark {
+        display: block;
+      }
+
+      .mark {
+        min-width: 0;
+      }
+    }
+
     /* A sheet keeps its rows 12 below its head, a page 16. */
     ion-radio-group > div:first-child > ion-list.bq-rows {
       margin-top: var(--bq-space-3);
@@ -231,6 +297,8 @@ export class ChoiceSheetComponent<T> {
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** The chosen value. */
   public readonly value = input<T>();
+  /** What there is to know before one chooses; a text key or text. */
+  public readonly intro = input('');
   /** A row below the values that closes the sheet with `LINK_ROLE`. */
   public readonly link = input<ChoiceLink>();
 

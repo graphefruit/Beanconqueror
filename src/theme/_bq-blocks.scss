@@ -1394,8 +1394,27 @@ $bq-page: ':where(.bq-page):is(html *)';
         font-weight: 600;
       }
 
-      &.bq-choice-rows .label {
-        font-size: var(--bq-type-body);
+      &.bq-choice-rows {
+        --choice-height: 60px;
+
+        .label {
+          font-size: var(--bq-type-body);
+        }
+
+        // With the 4 above and below the words, and the line above the row.
+        ion-item {
+          --min-height: calc(var(--choice-height) - 2 * var(--bq-space-1));
+        }
+
+        ion-item + ion-item {
+          --min-height: calc(
+            var(--choice-height) - 2 * var(--bq-space-1) - 1px
+          );
+        }
+
+        @media (max-height: 600px) {
+          --choice-height: 48px;
+        }
       }
 
       .radio-label-placement-end::part(label),

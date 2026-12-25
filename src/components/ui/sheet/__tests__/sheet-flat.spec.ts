@@ -300,6 +300,18 @@ describe('a flat sheet', () => {
     expect(drawn('ion-toggle', '.label-text-wrapper').fontWeight).toBe('600');
   });
 
+  it('gives each of the rows to choose from the same height, the line between them included', async () => {
+    await open(true, {}, MarksComponent);
+    const rows = [...modal.querySelectorAll('.bq-choice-rows ion-item')];
+    const heights = rows.map((row) =>
+      Math.round(row.getBoundingClientRect().height),
+    );
+
+    // On a low screen two lines need all there is.
+    const isLow = matchMedia('(max-height: 600px)').matches;
+    expect(heights).toEqual(isLow ? [50, 51] : [60, 60]);
+  });
+
   it('has one ring around a row that a key has reached, and a ground below a pressed one', async () => {
     await open(true, {}, MarksComponent);
     const [reached, pressed] = modal.querySelectorAll('ion-item');
