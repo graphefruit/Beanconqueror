@@ -7,7 +7,15 @@ import type { ValueText } from '../../../../stores/core/value-text';
 /** A number on the plate: a field of the brew, or the weight that ends the shot, which is none. */
 export interface PlateNumber extends Pick<
   FieldView,
-  'label' | 'text' | 'number' | 'unit' | 'unitSaid' | 'state' | 'fresh'
+  | 'label'
+  | 'text'
+  | 'number'
+  | 'unit'
+  | 'unitSaid'
+  | 'state'
+  | 'fresh'
+  | 'scaleShows'
+  | 'taken'
 > {
   /** Without one, what is typed is where the brew is to lead to. */
   readonly field?: TypedField;
@@ -15,10 +23,6 @@ export interface PlateNumber extends Pick<
   readonly short?: string;
   /** The key of the name of the button that takes it from the scale; none without one. */
   readonly fromScale?: string;
-  /** For a moment after a tap on that button that had nothing to take: "0 g", or "–". */
-  readonly scaleShows?: string;
-  /** Another count with each weight that this button has taken, also with the same one again. */
-  readonly taken?: number;
   /** Typed on the keyboard of words, as a grind size can be "2.4.7". */
   readonly inWords?: boolean;
 }

@@ -9,7 +9,7 @@ import type {
 import type { BrewTarget } from '../../../../stores/brews/live-view-rules';
 import { typedNumberText } from '../../../../stores/core/number-text';
 import { ratioText } from '../../../../stores/core/value-text';
-import type { ScaleAnswer } from '../value-takes';
+import { scaleSign } from '../scale-sign';
 import { isMissing } from './plate-number-rules';
 import type { PlateNumber, RecipeView } from './recipe-view';
 
@@ -26,8 +26,6 @@ export interface RecipeFacts {
   readonly isStopFresh?: boolean;
   /** Somebody weighs the brew, so the bar gets filled. */
   readonly isWeighed: boolean;
-  /** To the last tap on the sign of the scale at one of the numbers. */
-  readonly scaleAnswer?: ScaleAnswer;
   /** Nobody has brewed anything yet, so nothing says what to begin with. */
   readonly isFirstBrew: boolean;
   /** Somebody types into a field of the form. */
@@ -39,27 +37,19 @@ const SHORT: Readonly<Partial<Record<TypedField, string>>> = {
   brew_quantity: 'BREW_PLATE.WATER',
   brew_temperature: 'BREW_PLATE.TEMPERATURE',
 };
-/** Those that ValueTakes takes: a sign that does nothing is none. */
-const FROM_SCALE: Readonly<Partial<Record<TypedField, string>>> = {
-  grind_weight: 'A11Y.SET_GRIND_DOSE_FROM_SCALE',
-  brew_quantity: 'A11Y.SET_BREW_WATER_QUANTITY_FROM_SCALE',
-};
-
-const NO_ANSWER: Omit<ScaleAnswer, 'field'> = {};
 
 function plateNumber(
   field: TypedField,
-  { views, scaleAnswer }: RecipeFacts,
+  { views }: RecipeFacts,
 ): PlateNumber | undefined {
   const view = views.get(field);
   if (!view) {
     return undefined;
   }
-  const { label, text, number, unit, unitSaid, state, fresh, tools } = view;
+  const { label, text, number, unit, unitSaid, state, fresh } = view;
+  const { scaleShows, taken } = view;
   const short = SHORT[field];
-  const fromScale = tools.includes('scale') ? FROM_SCALE[field] : undefined;
-  const { shows, taken } =
-    scaleAnswer?.field === field ? scaleAnswer : NO_ANSWER;
+  const fromScale = scaleSign(view);
   return {
     field,
     label,
@@ -71,7 +61,7 @@ function plateNumber(
     fresh,
     ...(short && { short }),
     ...(fromScale && { fromScale }),
-    ...(shows && { scaleShows: shows }),
+    ...(scaleShows && { scaleShows }),
     ...(taken && { taken }),
   };
 }

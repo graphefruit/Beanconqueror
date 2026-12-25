@@ -28,17 +28,13 @@ import {
 import type { FieldView } from '../../../../stores/brews/field-view';
 import { isGrindInWords } from '../../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../../stores/core/number-text';
+import { scaleSign } from '../scale-sign';
 import type { Told } from '../told';
 
 /** What an empty field for words says of itself, as "–" would not say enough. */
 const ASKS_FOR: Readonly<Partial<Record<BrewFieldKey, string>>> = {
   grind_size: 'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE',
   note: 'BREW.PLACE_HOLDER.BREW_DATA_NOTES',
-};
-
-/** The names of the keys that take a weight from the scale. */
-const FROM_SCALE: Readonly<Partial<Record<BrewFieldKey, string>>> = {
-  bean_weight_in: 'A11Y.SET_BEAN_WEIGHT_IN_FROM_SCALE',
 };
 
 /** Whether a field holds words, also those that stand in the place of a number, "running". */
@@ -98,10 +94,7 @@ export class FieldCellComponent {
   protected readonly asksFor = computed(() =>
     this.inWords() ? ASKS_FOR[this.view().key] : undefined,
   );
-  protected readonly fromScale = computed(() => {
-    const { key, tools } = this.view();
-    return (tools.includes('scale') && FROM_SCALE[key]) || '';
-  });
+  protected readonly fromScale = computed(() => scaleSign(this.view()) ?? '');
   protected readonly format = computed(() => {
     const { kind } = BREW_FIELDS[this.view().key];
     return kind === 'time' || kind === 'clock' ? this.asTime : null;

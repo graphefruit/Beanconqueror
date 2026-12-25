@@ -1719,6 +1719,9 @@
         "LOCKED": "während der Brühung gesperrt",
         "NOTHING_TO_CHOOSE": "keins zur Auswahl"
     },
+    "BREW_AMOUNT": {
+        "NO_ANSWER": "Refraktometer antwortet nicht"
+    },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "Gewicht ignoriert",
