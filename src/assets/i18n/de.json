@@ -78,7 +78,8 @@
         "FIRST_DRIP_SHORT": "Tropfen",
         "SET_FIRST_DRIP": "Erster Tropfen, Zeit jetzt setzen",
         "SET_PREINFUSION": "Preinfusion, Zeit jetzt setzen",
-        "MARK_SET": "{{mark}} {{time}}, Zeit ändern"
+        "MARK_SET": "{{mark}} {{time}}, Zeit ändern",
+        "SET_BLOOM": "Blooming, Zeit jetzt setzen"
     },
     "SHOT_IMPORT": {
         "TITLE": "Brühung importieren",

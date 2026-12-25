@@ -221,7 +221,7 @@ describe('BrewBarComponent, the round bar', () => {
       [
         'in a pour over without a scale',
         [
-          'Blooming-Zeit setzen',
+          'Blooming, Zeit jetzt setzen',
           'Erster Tropfen, Zeit jetzt setzen',
           'Fertig 0:24',
         ],

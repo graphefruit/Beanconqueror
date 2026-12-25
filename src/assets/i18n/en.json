@@ -78,7 +78,8 @@
         "FIRST_DRIP_SHORT": "Drip",
         "SET_FIRST_DRIP": "Set first drip time",
         "SET_PREINFUSION": "Set pre-infusion time",
-        "MARK_SET": "{{mark}} {{time}}, change time"
+        "MARK_SET": "{{mark}} {{time}}, change time",
+        "SET_BLOOM": "Set bloom time"
     },
     "SHOT_IMPORT": {
         "TITLE": "Import brew",

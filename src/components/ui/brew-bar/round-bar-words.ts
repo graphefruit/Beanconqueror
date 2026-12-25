@@ -32,7 +32,7 @@ export const ROUND_SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
   bloom: {
     icon: 'beanconqueror-nodo-stopwatch',
     word: 'GRAPH_MARK_BLOOM_SHORT',
-    name: 'A11Y.SET_BLOOM_TIME',
+    name: 'BREW_BAR.SET_BLOOM',
   },
   drip: {
     icon: 'beanconqueror-nodo-droplet',
