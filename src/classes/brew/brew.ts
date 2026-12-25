@@ -31,6 +31,10 @@ import {
   beanUuidsOfBrew,
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
+import {
+  extractionYield,
+  gramsPerLiter,
+} from '../../stores/brews/brew-extraction-rules';
 import { isArchived } from '../../stores/core/archive-rules';
 import { NO_VALUE, numberText } from '../../stores/core/number-text';
 import { ratioShown } from '../../stores/core/ratio-text';
@@ -456,23 +460,8 @@ export class Brew implements IBrew {
   }
 
   public getExtractionYield(): string {
-    const grindWeight: number = this.grind_weight;
-    const brewQuantity: number = this.brew_quantity;
-    const brewBeverageQuantity: number = this.brew_beverage_quantity;
-    const tds: number = this.tds;
-
-    if (
-      this.getPreparation().style_type ===
-        PREPARATION_STYLE_TYPE.FULL_IMMERSION &&
-      brewQuantity > 0
-    ) {
-      // #262
-      // ey=(tds*total water)/dose
-      return roundedNumber((brewQuantity * tds) / grindWeight, 2).toString();
-    }
-
     return roundedNumber(
-      (brewBeverageQuantity * tds) / grindWeight,
+      extractionYield(this, this.getPreparation().style_type),
       2,
     ).toString();
   }
@@ -488,28 +477,10 @@ export class Brew implements IBrew {
 
   /** "60 g/l" in `language`, the app language where it is shown. */
   public getGramsPerLiter(language = 'en') {
-    const grindWeight: number = this.grind_weight;
-    let brewQuantity: number;
-
-    if (this.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
-      brewQuantity = this.brew_quantity;
-    } else {
-      brewQuantity = this.brew_beverage_quantity;
-    }
-
-    let ratio: string;
-
-    if (brewQuantity > 0 && grindWeight > 0) {
-      ratio =
-        numberText((grindWeight * 1000) / brewQuantity, language, {
-          max: 2,
-          grouping: false,
-        }) + ' g/l';
-    } else {
-      ratio = '? g/l';
-    }
-
-    return ratio;
+    const grams = gramsPerLiter(this, this.getPreparation().style_type);
+    return grams === undefined
+      ? '? g/l'
+      : numberText(grams, language, { max: 2, grouping: false }) + ' g/l';
   }
 
   public getPreparationToolName(_uuid: string): string {
