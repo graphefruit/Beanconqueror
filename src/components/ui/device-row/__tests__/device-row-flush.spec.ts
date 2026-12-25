@@ -50,8 +50,9 @@ class HostComponent {
   public readonly state = signal('connected');
   public readonly isOn = signal<boolean | undefined>(true);
   public readonly warn = signal(false);
-  public readonly battery = signal('');
-  public readonly note = signal('');
+  // Whoever lists the devices leaves out what one does not tell.
+  public readonly battery = signal<string | undefined>(undefined);
+  public readonly note = signal<string | undefined>(undefined);
   public readonly reads = signal('0.0');
   public readonly action = signal('Tare');
 }
@@ -127,6 +128,12 @@ describe('DeviceRowComponent flush with its sheet', () => {
     host.isOn.set(undefined);
     await render();
     expect(element().querySelector('.lamp')).toBeNull();
+  });
+
+  it('says nothing of what it is not told', () => {
+    expect(find('.visually-hidden').textContent).toBe(
+      'Bookoo Themis, Scale, connected',
+    );
   });
 
   it('says all of it as one text and hides its parts', async () => {

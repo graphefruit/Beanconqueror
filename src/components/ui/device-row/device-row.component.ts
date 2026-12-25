@@ -112,7 +112,7 @@ export class DeviceRowComponent {
 
   protected readonly said = computed(() =>
     [this.name(), this.role(), this.state(), this.battery(), this.note()]
-      .filter((text) => text !== '')
+      .filter((text) => !!text)
       .join(', '),
   );
 
