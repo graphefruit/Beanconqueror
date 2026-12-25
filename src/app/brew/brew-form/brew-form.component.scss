@@ -1,6 +1,21 @@
-/* A box of its own would lie between the page and its three rows. */
+/* A box of its own would lie between the page and its three rows. Each part names its row, or it
+   would move out of the way of the live view. */
 :host {
   display: contents;
+}
+
+ion-header {
+  grid-area: 1 / 1;
+}
+
+ion-content {
+  grid-area: 2 / 1;
+}
+
+/* The line at its upper edge lies over whatever is above it, the live view as well. */
+app-form-foot {
+  grid-area: 3 / 1;
+  z-index: 12;
 }
 
 /* Pulled down past its end, the paper shows more of the dark plate above it, and more of itself
@@ -27,8 +42,9 @@ ion-content {
   );
 }
 
-/* Over the title and the paper. The bar below them is that of both. */
+/* Over the title, which Ionic lays at 10, and the paper. The bar below them is that of both. */
 app-live-view {
   grid-area: 1 / 1 / 3 / 2;
-  z-index: 1;
+  z-index: 11;
+  background: var(--bq-surface-page);
 }

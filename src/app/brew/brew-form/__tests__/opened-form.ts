@@ -91,6 +91,16 @@ export class OpenedForm<P> {
     return this.page.nativeElement as HTMLElement;
   }
 
+  /** Gives the page the window of a phone, where a case measures. */
+  public resize(width: number, height: number): void {
+    Object.assign(this.element.style, {
+      position: 'fixed',
+      inset: '0 auto auto 0',
+      width: `${width}px`,
+      height: `${height}px`,
+    });
+  }
+
   /** Waits until the form is there with all its cards. */
   public async filled(): Promise<void> {
     await this.drawn();

@@ -21,10 +21,8 @@ import type { Told } from './told';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BrewBarComponent],
   styles: `
-    /* The line above it lies over the paper. */
     :host {
       position: relative;
-      z-index: 1;
       display: block;
       background: var(--bq-surface-page);
     }

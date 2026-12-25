@@ -127,6 +127,26 @@ describe('the form of a brew', () => {
     expect(form.find('ion-content').inert).toBeFalse();
   });
 
+  it('leaves title, paper and bar where they are while the live view lies over the first two', async () => {
+    form.resize(390, 700);
+    await form.filled();
+    const boxOf = (part: string) => form.find(part).getBoundingClientRect();
+    const boxes = () =>
+      ['ion-header', 'ion-content', 'app-form-foot'].map((part) => {
+        const { top, bottom } = boxOf(part);
+        return [top, bottom];
+      });
+    const before = boxes();
+    expect(before[2][1]).toBe(700);
+
+    form.get(BrewFormActions).run({ do: 'live' });
+    await form.drawn();
+
+    expect(boxes()).toEqual(before);
+    const { top, bottom } = boxOf('app-live-view');
+    expect([top, bottom]).toEqual([0, before[2][0]]);
+  });
+
   it('gives a part below the live view nothing new until that closes', async () => {
     await form.filled();
     form.session.start();
