@@ -10,6 +10,7 @@ import type { CellValue } from '../../../../stores/brews/device-standing-rules';
 import type { DeviceWarning } from '../../../../stores/brews/device-warning-rules';
 import {
   gramsText,
+  isWeightIgnored,
   liveTargetRatio,
   liveTimeText,
   liveValueName,
@@ -82,10 +83,6 @@ export function lineColor(
   return (LINES[value] ?? [])
     .map((id) => curves.find(({ key, visible }) => visible && key === id))
     .find((curve) => curve !== undefined)?.color;
-}
-
-export function isWeightIgnored(state: BrewState): boolean {
-  return state.phase === 'running' && state.weightIgnored;
 }
 
 /** The one or two large numbers, the leading one first. */

@@ -11,10 +11,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../../assets/i18n/de.json';
-import type {
-  BrewReading,
-  BrewState,
-} from '../../../../../brew-session/brew-session';
+import type { BrewReading } from '../../../../../brew-session/brew-session';
 import type { ConnectedForBrew } from '../../../../../brew-session/rules/measure-sources';
 import { PreparationDeviceType } from '../../../../../enums/preparationDevice/preparationDeviceType';
 import type { ChosenReference } from '../../../../../stores/brews/brew-entry';
@@ -109,7 +106,7 @@ function factsOf(
       [readings]="session().readings"
       [warnings]="warnings()"
       [reference]="reference()"
-      [phase]="phase()"
+      [state]="session().state()"
       [importsCurve]="importsCurve()"
       [covered]="covered()"
       (told)="told.push($event)"
@@ -127,9 +124,6 @@ class HostComponent {
   public readonly told: Told[] = [];
   public readonly card = viewChild.required(MeasuringCardComponent);
 
-  protected readonly phase = computed<BrewState['phase']>(
-    () => this.session().state().phase,
-  );
   private readonly facts = computed(() =>
     factsOf(this.setup(), this.session()),
   );
@@ -306,17 +300,31 @@ describe('MeasuringCardComponent', () => {
     });
   });
 
-  it('has the values alone in the shot', async () => {
-    host.session().start();
-    await show(
-      { devices: ALL },
-      { weight: 31.7, pressure: 7, temperature: 93 },
-    );
-    expect(card()).toEqual([
-      '31,7 g Gewicht',
-      '7,0 bar Druck',
-      '93,0 °C Temperatur',
-    ]);
+  describe('in the shot', () => {
+    beforeEach(() => host.session().start());
+
+    it('has the values alone', async () => {
+      await show(
+        { devices: ALL },
+        { weight: 31.7, pressure: 7, temperature: 93 },
+      );
+      expect(card()).toEqual([
+        '31,7 g Gewicht',
+        '7,0 bar Druck',
+        '93,0 °C Temperatur',
+      ]);
+    });
+
+    it('holds the last weight of the brew while the user ignores the scale, as the plate does', async () => {
+      await show({ devices: { ...FILTER, ...SCALE } }, { weight: 24.4 });
+      host.session().ignoreWeight(true);
+      await settle();
+      measure({ weight: 462 });
+      expect(card()).toEqual(['24,4 g Bookoo Themis Gewicht ignoriert']);
+      host.session().ignoreWeight(false);
+      await settle();
+      expect(card()).toEqual(['462,0 g Bookoo Themis verbunden']);
+    });
   });
 
   describe('its keys', () => {

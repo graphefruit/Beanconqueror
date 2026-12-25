@@ -1,5 +1,5 @@
 <section [attr.aria-label]="title | translate">
-  @if (waitsForImport()) {
+  @if (importsCurve()) {
     <p class="import">
       <ion-icon name="analytics-outline" aria-hidden="true" />
       {{ 'LIVE.CURVE_WITH_IMPORT' | translate }}
@@ -7,6 +7,7 @@
   } @else {
     <app-readings
       [places]="places()"
+      [facts]="facts()"
       (tapped)="told.emit({ do: 'open', sheet: 'devices' })"
     />
     @for (line of lines(); track line.text) {

@@ -5,6 +5,7 @@ import {
 } from '../../../../interfaces/i18n/sentence';
 import type { DeviceWarning } from '../../../../stores/brews/device-warning-rules';
 import {
+  isWeightIgnored,
   liveTargetText,
   liveValueName,
   type LiveBar,
@@ -12,7 +13,6 @@ import {
 import { numberText } from '../../../../stores/core/number-text';
 import type { ReadingPlace } from '../readings/reading-place';
 import {
-  isWeightIgnored,
   largePlaces,
   lineColor,
   smallPlaces,

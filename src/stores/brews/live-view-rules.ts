@@ -418,6 +418,11 @@ export interface LiveValueFacts {
   readonly weightIgnored?: boolean;
 }
 
+/** Whether the scale is left out for a while: the brew goes on with the last weight it took. */
+export function isWeightIgnored(state: BrewState): boolean {
+  return state.phase === 'running' && state.weightIgnored;
+}
+
 const WHOLE: Digits = { max: 0, grouping: false };
 const ONE_DECIMAL: Digits = { max: 1, min: 1, grouping: false };
 const TWO_DECIMALS: Digits = { max: 2, min: 2, grouping: false };

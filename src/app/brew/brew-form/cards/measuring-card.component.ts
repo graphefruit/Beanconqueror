@@ -32,6 +32,7 @@ import { CARD_HEADS } from '../../../../stores/brews/brew-card-heads';
 import type { ChosenReference } from '../../../../stores/brews/brew-entry';
 import type { ReadingCell } from '../../../../stores/brews/device-line-rules';
 import type { DeviceWarning } from '../../../../stores/brews/device-warning-rules';
+import { isWeightIgnored } from '../../../../stores/brews/live-view-rules';
 import type { Told } from '../told';
 import { warningLine, type WarningLine } from './warning-lines';
 
@@ -57,8 +58,8 @@ export class MeasuringCardComponent {
   /** A silent scale and a sensor that is missing can come together. */
   public readonly warnings = input<readonly DeviceWarning[]>([]);
   public readonly reference = input<ChosenReference>();
-  public readonly phase = input<BrewState['phase']>('before');
-  /** The app does not follow the shots of the machine, it takes them over afterwards. */
+  public readonly state = input<BrewState>({ phase: 'before' });
+  /** The machine sends nothing in the shot to come, its curve is taken over afterwards. */
   public readonly importsCurve = input(false, { transform: booleanAttribute });
   /** The live view lies over the form: nobody sees what is written here. */
   public readonly covered = input(false, { transform: booleanAttribute });
@@ -75,15 +76,17 @@ export class MeasuringCardComponent {
       this.text,
     ),
   );
+  /** While the scale is ignored the last weight taken stands here, as on the plate. */
+  protected readonly facts = computed(() => ({
+    weightIgnored: isWeightIgnored(this.state()),
+  }));
   protected readonly lines = computed(() => this.warnings().map(warningLine));
-  protected readonly waitsForImport = computed(
-    () => this.importsCurve() && this.phase() === 'before',
-  );
   /** A live view of devices that are all away would be empty. */
   protected readonly leadsOn = computed(
     () =>
-      this.waitsForImport() ||
-      (this.phase() === 'before' && this.cells().some(({ away }) => !away)),
+      this.importsCurve() ||
+      (this.state().phase === 'before' &&
+        this.cells().some(({ away }) => !away)),
   );
   protected readonly referenceText = computed(() => {
     const reference = this.reference();

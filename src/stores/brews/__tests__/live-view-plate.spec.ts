@@ -18,6 +18,7 @@ import { clockText } from '../../core/clock-text';
 import {
   brewTarget,
   chartSuppliers,
+  isWeightIgnored,
   liveBarShare,
   livePlate,
   liveSuppliers,
@@ -938,6 +939,15 @@ describe('the number plate of a brew', () => {
       expect(ofBoth('temperature')).toEqual(['00,0', '00,0']);
       expect(digits('secondWeight', false)).toBe('000,0');
       expect(digits('secondFlow', false)).toBe('0,0');
+    });
+  });
+
+  describe('isWeightIgnored', () => {
+    it('is asked of a brew that runs, which alone can be told so', () => {
+      const running = { phase: 'running', startedBy: 'button' } as const;
+      expect(isWeightIgnored({ ...running, weightIgnored: true })).toBeTrue();
+      expect(isWeightIgnored({ ...running, weightIgnored: false })).toBeFalse();
+      expect(isWeightIgnored({ phase: 'before' })).toBeFalse();
     });
   });
 

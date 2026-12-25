@@ -23,6 +23,7 @@ import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import type { SenderNames } from '../../../../stores/brews/device-line-rules';
 import type { DeviceWarning } from '../../../../stores/brews/device-warning-rules';
 import {
+  isWeightIgnored,
   liveBarShare,
   liveTimeText,
   readingOfShot,
@@ -35,7 +36,7 @@ import { NoteLineComponent } from '../../note-line/note-line.component';
 import { oncePerFrame } from '../readings/frame-writer';
 import { ReadingComponent } from '../readings/reading.component';
 import { ReadingsComponent } from '../readings/readings.component';
-import { isWeightIgnored, type ShownCurve } from './plate-places';
+import type { ShownCurve } from './plate-places';
 import { plateView } from './plate-view';
 import { TargetBarComponent } from './target-bar.component';
 
