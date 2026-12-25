@@ -4,37 +4,35 @@
   </h2>
   @if (rating(); as rating) {
     @let name = rating.label | translate;
-    <div class="given">
-      @if (isInStars()) {
-        <app-star-rating
-          brass
-          [half]="scale().step === 0.5"
-          [label]="name"
-          [value]="points().value"
-          [describedBy]="isLeftOut() ? leftOutId : null"
-          (valueChange)="rate($event)"
-          (announce)="say($event)"
-        />
-      } @else {
-        <app-stepper
-          framed
-          clears
-          [label]="name"
-          [unit]="'BREW_RATING.OF' | translate: { max: scale().max }"
-          [min]="scale().step"
-          [max]="points().max"
-          [step]="scale().step"
-          [start]="middle()"
-          [value]="points().value"
-          [unset]="!points().isGiven"
-          (valueChange)="rate($event)"
-          (announce)="say($event)"
-        />
-      }
-      @if (isLeftOut()) {
-        <p class="left-out" [id]="leftOutId">{{ rating.text }}</p>
-      }
-    </div>
+    @if (isInStars()) {
+      <app-star-rating
+        brass
+        [half]="scale().step === 0.5"
+        [label]="name"
+        [value]="points().value"
+        [describedBy]="isLeftOut() ? leftOutId : null"
+        (valueChange)="rate($event)"
+        (announce)="say($event)"
+      />
+    } @else {
+      <app-stepper
+        framed
+        clears
+        [label]="name"
+        [unit]="'BREW_RATING.OF' | translate: { max: scale().max }"
+        [min]="scale().step"
+        [max]="points().max"
+        [step]="scale().step"
+        [start]="middle()"
+        [value]="points().value"
+        [unset]="!points().isGiven"
+        (valueChange)="rate($event)"
+        (announce)="say($event)"
+      />
+    }
+    @if (isLeftOut()) {
+      <p class="left-out" [id]="leftOutId">{{ rating.text }}</p>
+    }
   }
 </div>
 @if (others().length > 0) {

@@ -41,7 +41,7 @@ const KINDS: Readonly<Record<string, (box: HTMLElement) => Box>> = {
     key: box as HTMLButtonElement,
     isLocked: box.ariaDisabled === 'true',
   }),
-  'app-rating-card .given': (box) => ({
+  'app-rating-card .rated': (box) => ({
     name: 'Rating',
     shown: String(ratingIn(box) || '–'),
     isLocked: false,
@@ -219,7 +219,7 @@ export class NewBrewFields implements BrewFormFields {
   private ratingBox(): HTMLElement {
     const box = this.around
       .form()
-      .querySelector<HTMLElement>('app-rating-card .given');
+      .querySelector<HTMLElement>('app-rating-card .rated');
     if (!box) {
       throw new Error('The form asks for no rating');
     }

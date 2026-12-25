@@ -23,18 +23,13 @@ h2 {
   }
 }
 
-.given {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  max-width: 100%;
-}
-
 app-stepper {
   margin-block-end: calc(var(--bq-space-1) * 0.5);
 }
 
+// In a line of its own, so that it moves neither of the two.
 .left-out {
+  flex: 1 0 100%;
   margin: 0;
   font-size: var(--bq-type-label);
   line-height: 1.35;
