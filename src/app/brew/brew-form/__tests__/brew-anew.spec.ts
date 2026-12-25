@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { UIImage } from '../../../../services/uiImage';
 import type { KeptEntry } from '../../../../stores/brews/brew-entry-open-rules';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { shotOf } from '../../../../test-utils/stand-in-session';
 import { tap } from '../../../../test-utils/tap';
 import { BrewDuties } from '../brew-duties';
 import { BrewEntryEditor } from '../brew-entry-editor';
@@ -188,6 +189,19 @@ describe('a brew that is begun anew in its form', () => {
       expect(kept.get()?.entry.uuid).toBe(uuid);
       expect(messages.texts).toEqual(['BREW_LEAVE.DRAFT_BACK']);
       expect(files.deleted).toEqual([]);
+    });
+
+    it('can still come back with its shot, too', async () => {
+      form.session.load(shotOf({ measured: { beverage: 36.2 } }));
+      const { messages } = form;
+      const kept = TestBed.inject(KeptDraft);
+      await beginAnew();
+
+      await closeForm();
+      await destroyForm();
+      await messages.tap(UNDO);
+
+      expect(kept.get()?.undo?.shot?.measured.beverage).toBe(36.2);
     });
 
     it('makes room for the draft that is kept then', async () => {

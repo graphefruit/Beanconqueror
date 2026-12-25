@@ -117,12 +117,22 @@ function heldFrom({
   };
 }
 
-/** A brew that is put aside; of its clock only a time that somebody typed goes along. */
+/**
+ * A brew that is put aside; of its clock only a time that somebody typed goes along. A shot cannot
+ * wait: it goes along as one that was reset, which an undo can have back.
+ */
 export function keptAt(
-  { entry, opened: first, from, fromArchive, undos: { reset } }: HeldEntry,
+  held: HeldEntry,
   at: number,
-  time: ClockTime,
+  { time, shot }: Pick<UndoStep, 'time' | 'shot'>,
 ): KeptEntry {
+  const {
+    entry,
+    opened: first,
+    from,
+    fromArchive,
+    undos: { reset },
+  } = shot ? afterReset(held, shot) : held;
   return {
     entry,
     opened: first,
