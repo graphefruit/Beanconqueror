@@ -856,7 +856,7 @@ export class BrewBrewingPreparationDeviceComponent
     } else if (connectedDevice instanceof Move2Device) {
       await this.instanceMove2PreparationDevice(search, connectedDevice, _brew);
     } else if (connectedDevice instanceof GaggimateDevice) {
-      await this.instanceGaggimatePreparationDevice(search, connectedDevice);
+      await this.instanceGaggimatePreparationDevice(search);
     }
   }
 
@@ -1504,10 +1504,7 @@ export class BrewBrewingPreparationDeviceComponent
         );**/
   }
 
-  private async instanceGaggimatePreparationDevice(
-    search: MachineSearch,
-    connectedDevice: GaggimateDevice,
-  ) {
+  private async instanceGaggimatePreparationDevice(search: MachineSearch) {
     if (
       this.data.preparationDeviceBrew.type !==
         PreparationDeviceType.GAGGIMATE ||
@@ -1517,28 +1514,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.data.preparationDeviceBrew.params = new GaggimateParams();
     }
 
-    await this.uiAlert.showLoadingSpinner();
-    await connectedDevice.deviceConnected().then(
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        if (!search.isGivenBack) {
-          search.take();
-        }
-      },
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        if (search.isGivenBack) {
-          return;
-        }
-        //Not connected
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-          'CARE',
-          'OK',
-          true,
-        );
-      },
-    );
+    await this.findBelowMessage(search);
   }
 
   /** The bar offers to import a shot as its main button. */

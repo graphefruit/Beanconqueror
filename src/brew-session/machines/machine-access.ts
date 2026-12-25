@@ -56,6 +56,7 @@ export function accessTo(
       return { driver, leave: () => move2.destroy() };
     }
     case PreparationDeviceType.GAGGIUINO:
+    case PreparationDeviceType.GAGGIMATE:
       return { driver, find: () => answers(driver.deviceConnected()) };
     default:
       return { driver };
