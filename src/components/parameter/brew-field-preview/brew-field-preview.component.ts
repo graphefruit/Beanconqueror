@@ -19,65 +19,11 @@ import {
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { AppText } from '../../../interfaces/i18n/appText';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
-import {
-  BrewOrderField,
-  isBrewOrderField,
-} from '../../../stores/brews/brew-field-order-rules';
-import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
+import { isBrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
-import { numberText } from '../../../stores/core/number-text';
-import { pluralKey } from '../../../stores/core/plural-key';
-import {
-  asShown,
-  figureText,
-  ValueText,
-} from '../../../stores/core/value-text';
+import { exampleSaid, fieldExample, presetText } from '../brew-field-examples';
 import { CustomParameters } from '../custom-parameter-editor';
-
-/**
- * Example values of preset fields, as the concept shows them; the others are
- * empty, as in a new brew. A key in capitals is translated, `{{value}}` too.
- */
-const EXAMPLES: Readonly<
-  Record<
-    Exclude<
-      BrewOrderField,
-      'method_of_preparation' | 'set_custom_brew_time' | 'attachments'
-    >,
-    string | Example
-  >
-> = {
-  bean_type: 'Kiambu AA',
-  bean_weight_in: '15 g',
-  mill: 'Comandante C40',
-  grind_size: { key: 'MILL_GRIND_SAY_CLICKS', value: 24 },
-  mill_timer: '12 s',
-  mill_speed: { value: 800, unit: 'MILL_SPEED_UNIT' },
-  method_of_preparation_tool: 'Cafec Abaca 02',
-  pressure_profile: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_PROFILE' },
-  grind_weight: '15 g',
-  brew_quantity: '250 g',
-  brew_temperature: '94 °C',
-  water: 'Volvic',
-  vessel: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_VESSEL' },
-  coffee_type: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_COFFEE_TYPE' },
-  coffee_concentration: '1:16',
-  brew_time: '2:30',
-  coffee_blooming_time: '0:30',
-  coffee_first_drip_time: '0:08',
-  brew_temperature_time: '0:45',
-  brew_beverage_quantity: '230 g',
-  tds: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_TDS' },
-  rating: '4',
-  note: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE' },
-};
-
-/** A translated example, or a value with a translated unit. */
-type Example =
-  | { readonly key: string; readonly value?: number }
-  | { readonly value: number; readonly unit: string };
 
 const LABELS = new OrderBrewParameter();
 
@@ -87,9 +33,6 @@ const CALCULATED: Partial<Record<BrewFieldKey, string>> = {
   calculated_extraction_yield: 'BREW_DATA_CALCULATED_EXTRACTION_YIELD',
   brew_ratio: 'BREW_INFORMATION_BREW_RATIO',
 };
-
-/** The brew ratio of the example ground coffee and water (15 g, 250 g). */
-const EXAMPLE_RATIO = 250 / 15;
 
 interface PreviewField {
   readonly key: BrewFieldKey;
@@ -174,90 +117,21 @@ export class BrewFieldPreviewComponent {
     const count = [...this.fields().before, ...this.fields().after]
       .flatMap((card) => card.fields)
       .filter((field) => field.prefilled).length;
-    return count === 0
-      ? ''
-      : this.t(
-          pluralKey(
-            'PREPARATION_FIELDS_PREVIEW_SOURCE',
-            count,
-            this.language(),
-          ),
-          { count },
-        );
+    return presetText(count, this.language(), this.t);
   });
 
   private field(key: BrewFieldKey, data: CustomParameters): PreviewField {
-    const prefilled = isBrewOrderField(key) && brewFieldPrefilled(data, key);
+    const example = fieldExample(key, data, this.language(), this.t);
     const label = this.t(
       isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
     );
-    const value =
-      key === 'method_of_preparation'
-        ? data instanceof Preparation
-          ? data.name
-          : ''
-        : key === 'brew_ratio'
-          ? this.exampleRatio(data)
-          : prefilled
-            ? this.example(key)
-            : '';
     return {
       key,
       label,
-      value: value || '–',
-      empty: !value,
-      prefilled,
-      say: `${label}: ${
-        value
-          ? [
-              value,
-              ...(prefilled ? [this.t('PREPARATION_FIELDS_PREFILLED')] : []),
-            ].join(', ')
-          : this.t('PREPARATION_FIELDS_PREVIEW_EMPTY')
-      }`,
+      value: example.value || '–',
+      empty: !example.value,
+      prefilled: example.isPreset,
+      say: exampleSaid(label, example, this.t),
     };
   }
-
-  /** "1:16,7" when the examples of ground coffee and water are preset. */
-  private exampleRatio(data: CustomParameters): string {
-    if (
-      !brewFieldPrefilled(data, 'grind_weight') ||
-      !brewFieldPrefilled(data, 'brew_quantity')
-    ) {
-      return '';
-    }
-    const ratio = numberText(EXAMPLE_RATIO, this.language(), { max: 1 });
-    return `1:${ratio}`;
-  }
-
-  private example(key: BrewOrderField): string {
-    return exampleText(key, this.t);
-  }
-}
-
-/** The example value of a field as a value of a card: a number with its unit as such. */
-export function exampleValue(
-  key: BrewOrderField,
-  t: AppText,
-): ValueText | undefined {
-  const example: string | Example | undefined =
-    EXAMPLES[key as keyof typeof EXAMPLES];
-  return typeof example === 'object' && 'unit' in example
-    ? figureText(String(example.value), t(example.unit))
-    : asShown(exampleText(key, t));
-}
-
-/** The example value of a field, as the previews show it; '' for none. */
-export function exampleText(key: BrewOrderField, t: AppText): string {
-  const example: string | Example | undefined =
-    EXAMPLES[key as keyof typeof EXAMPLES];
-  if (example === undefined) {
-    return '';
-  }
-  if (typeof example === 'string') {
-    return example;
-  }
-  return 'unit' in example
-    ? `${example.value} ${t(example.unit)}`
-    : t(example.key, { value: example.value });
 }
