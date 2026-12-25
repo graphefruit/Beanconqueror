@@ -1718,6 +1718,7 @@
         "INSTEAD": "statt {{name}}",
         "OFFERED_LIKE": "Vorgeschlagen wie {{when}}",
         "LAST_WITH_BEAN": "{{names}} zuletzt mit dieser Bohne",
+        "LAST_WITH_NAMED_BEAN": "{{names}} zuletzt mit {{bean}}",
         "LAST_WITH_GRINDER": "{{names}} zuletzt mit dieser Mühle",
         "LAST_WITH_BURRS": "{{names}} zuletzt mit dieser Mahlscheibe",
         "LAST_VESSEL": "Gefäß zuletzt mit dieser Zubereitung",

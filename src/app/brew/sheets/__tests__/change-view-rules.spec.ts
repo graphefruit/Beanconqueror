@@ -205,6 +205,13 @@ describe('the sheet for the last choice', () => {
     expect(from(gone)).toBe('');
   });
 
+  it('names the bean that is left where the sheet shows the one that has gone', () => {
+    const gone = told((brew) => brew.adds('brazil').takesOut(0));
+
+    expect(head(gone.view)).toBe('Bohne entfernt: kenya');
+    expect(from(gone)).toBe('Mahlgrad zuletzt mit brazil');
+  });
+
   it('shows the roast of the bean that has come, and tells two of one name apart', () => {
     const beans = [
       { ...bean('kenya'), roast_range: 2 },

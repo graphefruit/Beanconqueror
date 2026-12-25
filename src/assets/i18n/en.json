@@ -1718,6 +1718,7 @@
         "INSTEAD": "instead of {{name}}",
         "OFFERED_LIKE": "Suggested like {{when}}",
         "LAST_WITH_BEAN": "{{names}} last with this bean",
+        "LAST_WITH_NAMED_BEAN": "{{names}} last with {{bean}}",
         "LAST_WITH_GRINDER": "{{names}} last with this grinder",
         "LAST_WITH_BURRS": "{{names}} last with these burrs",
         "LAST_VESSEL": "Vessel last with this preparation",

@@ -5,6 +5,8 @@ import {
   sentenceText,
   type Sentence,
 } from '../../../interfaces/i18n/sentence';
+import { titleText } from '../../../stores/brews/brew-bean-names';
+import { beanPartsOfBrew } from '../../../stores/brews/brew-bean-rules';
 import {
   whenSentence,
   type SourceWords,
@@ -56,6 +58,8 @@ interface MadeWith {
   readonly method: string;
   /** Its grinder has several burrs, so what was ground with it goes by them. */
   readonly hasBurrs: boolean;
+  /** The name of its bean where the sheet shows another one, which has gone. */
+  readonly bean?: string;
 }
 
 const TITLES: Readonly<Record<ChosenKind, string>> = {
@@ -76,7 +80,7 @@ const STARTS = {
 
 function originText(
   origin: ChangeOrigin,
-  { method, hasBurrs }: MadeWith,
+  { method, hasBurrs, bean }: MadeWith,
   words: SourceWords,
 ): Sentence {
   const { t, language } = words;
@@ -92,8 +96,10 @@ function originText(
         : 'BREW_SOURCE.FILLED_LIKE';
       return sentenceOf(t, like, { when: whenSentence(origin.at, words) });
     }
-    case 'bean':
-      return t('BREW_CHANGE.LAST_WITH_BEAN', { names: namesOf(origin.fields) });
+    case 'bean': {
+      const last = bean ? 'LAST_WITH_NAMED_BEAN' : 'LAST_WITH_BEAN';
+      return t(`BREW_CHANGE.${last}`, { names: namesOf(origin.fields), bean });
+    }
     case 'mill': {
       const last = hasBurrs ? 'LAST_WITH_BURRS' : 'LAST_WITH_GRINDER';
       return t(`BREW_CHANGE.${last}`, { names: namesOf(origin.fields) });
@@ -252,15 +258,17 @@ export function toldChange(
   if (!seen) {
     return undefined;
   }
-  const { words, millOf } = sources;
+  const { words, millOf, titlesOf } = sources;
   const { t } = words;
   const { entry, chosen } = facts.now.facts;
   const { change, values } = entry.draft;
   const kind = chosenKind(change, values);
   const tiles = changeTiles(entry.draft, seen.bringsMill, sources);
+  const [lead] = titlesOf(beanPartsOfBrew(values));
   const madeWith = {
     method: chosen.method_of_preparation ?? '',
     hasBurrs: shownBurrName(millOf(values.mill), values) !== '',
+    ...(kind === 'beanGone' && { bean: titleText(lead) }),
   };
   const from = changeOrigins(facts, seen, sources).map((origin) =>
     originText(origin, madeWith, words),
