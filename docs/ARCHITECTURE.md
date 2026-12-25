@@ -1789,10 +1789,11 @@ The connection of a machine only says how the last search for it went. A brew he
 that it answers no more (`machineLost()`), which counts as away until it sends something
 again, and that it sends something although it was looked for in vain (`machineAnswered()`).
 A Move 2 is the exception, as its connection tells a loss itself: that then says as well
-when the machine is back. And what was heard of a machine ends as it is let go
-(`machineGoes()`), because another method is chosen or it is looked for again. Nobody calls
-the first and the last of these for the form of today: what that offers, says and shows
-would change with a loss.
+when the machine is back. A machine that sends something by the start measures the brew,
+however it was looked for before, so who measures does not change with the tap. And what
+was heard of a machine ends as it is let go (`machineGoes()`), because another method is
+chosen or it is looked for again. Nobody calls the first and the last of these for the form
+of today: what that offers, says and shows would change with a loss.
 
 An attempt to connect can take seconds to fail, and the coffee is in the cup by
 then. So a Meticulous whose connection has broken since the form opened, as its

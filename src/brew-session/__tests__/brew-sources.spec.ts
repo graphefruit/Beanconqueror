@@ -260,7 +260,27 @@ describe('BrewSources', () => {
       it('take nothing of that into the next brew, which it has to answer as well', () => {
         sources.hold();
         sources.machineAnswered();
+        sources.release();
         sources.hold();
+        expect(machineIs()).toBe('missing');
+      });
+
+      it('begin with who a view has shown before, where it sends something by then', () => {
+        connect({ machine: METICULOUS, scale: true });
+        sources.machineAnswered();
+        const { weight } = sources.current();
+        expect(weight).toBe('machine');
+
+        sources.hold();
+        expect(sources.current().weight).toBe(weight);
+        expect(machineIs()).toBe('there');
+      });
+
+      it('begin without it where its driver has lost it since it has sent something', () => {
+        connect({ machine: METICULOUS, scale: true });
+        sources.machineAnswered();
+        sources.hold(true);
+        expect(sources.current().weight).toBe('scale');
         expect(machineIs()).toBe('missing');
       });
     });
