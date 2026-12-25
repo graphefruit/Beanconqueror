@@ -184,7 +184,7 @@ describe('What devices have measured of a brew', () => {
     });
   });
 
-  it('is nothing of a brew that an imported shot takes the place of', async () => {
+  it('is that of an imported shot alone once that takes the place of the brew', async () => {
     await openEspresso({ machine: importedMachineStub('GAGGIMATE') });
     await driver.press('timer');
     await driver.play(weighed(8, (second) => 2 * second));
@@ -193,7 +193,10 @@ describe('What devices have measured of a brew', () => {
 
     await importShot(driver, { ms: 31_000, beverageQuantity: 36.2 });
     expect(driver.result().brew.brew_beverage_quantity).toBe(36.2);
-    expect(driver.measured()).toEqual({});
+    expect(driver.measured()).toEqual({
+      beverage: 36.2,
+      time: { seconds: 31, milliseconds: 0 },
+    });
   });
 
   test('is whole once the brew is over, and nothing after its reset', async () => {

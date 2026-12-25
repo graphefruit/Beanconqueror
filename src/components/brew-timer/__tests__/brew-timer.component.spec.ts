@@ -530,26 +530,6 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
-  itKnownWrong(
-    'goes on from a time the form has set after a pause',
-    'it goes on from its own count, while the graph starts at the time set',
-    async () => {
-      await open(false);
-      const timer = fixture.componentInstance;
-      timer.startTimer();
-      await settle(3);
-      timer.pauseTimer('button');
-      timer.setTime(28, 500);
-
-      // The bar offers no "Resume" after an import, the button of the scale still resumes.
-      hand.run.resume('scaleButton');
-      await settle(1);
-
-      expect(timer.getSeconds()).toBe(29);
-      await stop();
-    },
-  );
-
   it('lets nothing run on once its form is closed', async () => {
     await open(false);
     const timer = fixture.componentInstance;

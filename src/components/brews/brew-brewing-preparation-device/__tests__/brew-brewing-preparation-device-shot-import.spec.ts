@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate/gaggimateDevice';
@@ -37,7 +38,8 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
   let choice: unknown;
   let sheetProps: Record<string, unknown> | undefined;
   let timer: jasmine.SpyObj<{ setTime: unknown; changeEvent: unknown }>;
-  let showShot: jasmine.Spy;
+  let hand: SessionByHand;
+  let loadShot: jasmine.Spy;
   let addAndConfirm: jasmine.Spy;
   let checkChanges: jasmine.Spy;
 
@@ -49,12 +51,18 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     formBrew.bean = 'A';
     formBrew.preparationDeviceBrew.params = { ...params } as never;
     timer = jasmine.createSpyObj('timer', ['setTime', 'changeEvent']);
-    showShot = jasmine.createSpy('showShot');
+    hand?.run.dispose();
+    hand = new SessionByHand();
+    loadShot = jasmine
+      .createSpy('loadShot')
+      .and.callFake((shot) => hand.run.load(shot));
     checkChanges = jasmine.createSpy('checkChanges');
     // The rules of the form are its own; it is made without its constructor.
     form = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data: formBrew,
+      session: () => hand.run,
       measured: new Map(),
+      takenOver: {},
       shotImport: signal(undefined),
       creationDate: signal(''),
       uiLog: { log: () => undefined },
@@ -72,8 +80,8 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       beverageInput: () => undefined,
       scaleRecording: signal(false),
       brewBrewingGraphEl: {
-        showShot,
-        flow_profile_raw: new BrewFlow(),
+        loadShot,
+        session: () => hand.run,
         awaitsShot: () => false,
         timerReset: () => Promise.resolve(),
       },
@@ -183,7 +191,13 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(formBrew.rating).toBe(4);
     expect(form.customCreationDate).toBe('2026-12-06T07:12:00.000Z');
     expect(timer.setTime).toHaveBeenCalledWith(31, 250);
-    expect(showShot).toHaveBeenCalledWith(SHOT.flow);
+    expect(loadShot).toHaveBeenCalledOnceWith({
+      measured: {
+        time: { seconds: 31, milliseconds: 250 },
+        beverage: 36.2,
+      },
+      flow: SHOT.flow,
+    });
     // Kept on saving, also when their fields are off.
     expect([...form.measured.keys()]).toEqual([
       'brew_time',
@@ -270,6 +284,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(form.measured.size).toBe(0);
     expect(form.shotImport()).toBeUndefined();
     expect(timer.setTime).toHaveBeenCalledWith(0, 0);
+    expect(hand.run.state()).toEqual({ phase: 'before' });
   });
 
   it('keeps nothing of the first shot that the second does not give', async () => {

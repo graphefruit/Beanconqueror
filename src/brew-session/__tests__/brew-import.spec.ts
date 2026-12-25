@@ -1,4 +1,5 @@
-import { weighed } from './brew-in-numbers';
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, SAVES_ITSELF } from './brew-session-driver';
 import { aMeticulous } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
@@ -19,6 +20,177 @@ describe('A shot that is imported', () => {
     const { brew_time, brew_beverage_quantity } = driver.result().brew;
     return [brew_time, brew_beverage_quantity];
   };
+
+  const coffee = weighed(12, (second) => 2 * second);
+  const undo = async () => {
+    document.querySelector<HTMLElement>('.import-undo').click();
+    await driver.wait(200);
+  };
+
+  it('is over, and what a view is given to bring back with the reset', async () => {
+    const scale = new RecordedScale();
+    await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
+
+    await importShot(driver, SHOT);
+    const measured = {
+      time: { seconds: 31, milliseconds: 0 },
+      beverage: 36.2,
+    };
+    expect(driver.measured()).toEqual(measured);
+    const state = driver.state();
+    const shot = state.phase === 'done' ? state.shot : undefined;
+    expect(shot?.stoppedBy).toBeNull();
+
+    scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+    await driver.wait(2000);
+    expect(driver.events().at(-1)).toEqual({ kind: 'reset', shot });
+  });
+
+  it('is none that the button of a scale goes on with, as it did with the brew from before', async () => {
+    const scale = new RecordedScale();
+    await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
+    await driver.press('timer');
+    await driver.play(coffee, { to: 8000 });
+    await driver.press('finish');
+    await importShot(driver, SHOT);
+
+    scale.pressButton(SCALE_TIMER_COMMAND.START);
+    await driver.play(coffee, { from: 8000 });
+
+    expect(phase()).toBe('done');
+    expect(brewed()).toEqual([31, 36.2]);
+    expect(driver.events().at(-1)).toEqual({
+      kind: 'startRefused',
+      why: 'lockedByDevice',
+    });
+  });
+
+  it('lets the voice say again what lies on the scale, as before a brew', async () => {
+    const scale = new RecordedScale();
+    await openEspresso({
+      machine: importedMachineStub('GAGGIMATE'),
+      scale,
+      settings: {
+        text_to_speech_active: true,
+        text_to_speech_weight: true,
+        text_to_speech_brew_time: false,
+        text_to_speech_brew_start_end: false,
+        text_to_speech_interval_rate: 1000,
+      },
+    });
+    const spoken = () => driver.result().spoken;
+    await driver.press('timer');
+    await driver.play(coffee, { to: 4000 });
+    await driver.press('finish');
+    const { length } = spoken();
+    await driver.wait(3000);
+    expect(spoken().length).withContext('in a pause').toBe(length);
+
+    await importShot(driver, SHOT);
+    scale.put({ vessel: 18.3, brew: 0 });
+    await driver.wait(2000);
+    expect(spoken().at(-1)).toBe('18.3');
+  });
+
+  describe('is taken back', () => {
+    it('for the brew of before: what was measured, its curve, and that it can go on', async () => {
+      await openEspresso({
+        machine: importedMachineStub('GAGGIMATE'),
+        settings: {},
+      });
+      await driver.press('timer');
+      await driver.play(coffee, { to: 8000 });
+      await driver.press('finish');
+      const [before, amounts, measured, bar] = [
+        driver.result(),
+        brewed(),
+        driver.measured(),
+        driver.buttons(),
+      ];
+
+      await importShot(driver, SHOT);
+      expect(inNumbers(driver.result().flow)).toEqual({});
+      await driver.wait(3000);
+      await undo();
+
+      expect(brewed()).toEqual(amounts);
+      expect(driver.measured()).toEqual(measured);
+      expect(driver.result().flow).toEqual(before.flow);
+      expect(driver.result().stoppedBy).toBe('button');
+      expect(driver.buttons()).toEqual(bar);
+
+      await driver.press('resume');
+      await driver.play(coffee, { from: 8000 });
+      const { flow, brew } = driver.result();
+      // From the whole second that it showed.
+      expect([before.brew.brew_time, brew.brew_time]).toEqual([8, 11]);
+      expect(brew.brew_beverage_quantity).toBeGreaterThan(20);
+      expect(flow.pauses).toEqual([
+        // As long as the other one lay there, and that was chosen.
+        { start: 7.999, duration: jasmine.any(Number) as unknown as number },
+      ]);
+      expect(flow.pauses[0].duration).toBeGreaterThan(3);
+    });
+
+    it('for the time that somebody had entered over the one of the clock, from which it goes on', async () => {
+      await openEspresso({
+        machine: importedMachineStub('GAGGIMATE'),
+        scale: undefined,
+      });
+      await driver.press('timer');
+      await driver.wait(8000);
+      await driver.press('finish');
+      await driver.enterTime('time', 25);
+
+      await importShot(driver, SHOT);
+      await undo();
+      expect(await driver.shown('time')).toBe('0:25');
+
+      await driver.press('resume');
+      await driver.wait(2000);
+      expect(driver.result().brew.brew_time).toBe(27);
+    });
+
+    it('also from under a brew that the scale has begun since, which is over with it', async () => {
+      const scale = new RecordedScale();
+      await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
+      await importShot(driver, SHOT);
+      scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+      await driver.wait(2000);
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.play(coffee, { to: 3000 });
+      expect(phase()).toBe('running');
+
+      await undo();
+      await driver.play(coffee, { from: 3000, to: 6000 });
+
+      expect(driver.state()).toEqual({ phase: 'before' });
+      expect(brewed()).toEqual([0, 0]);
+      expect(inNumbers(driver.result().flow)).toEqual({});
+    });
+
+    it('for nothing where the form was empty, not even its milliseconds, and the scale hears of neither', async () => {
+      const scale = new RecordedScale();
+      await openEspresso({
+        machine: importedMachineStub('GAGGIMATE'),
+        scale,
+        settings: { brew_milliseconds: true },
+      });
+      const told = scale.commands.length;
+
+      await importShot(driver, { ...SHOT, ms: 31_340 });
+      await undo();
+
+      expect(brewed()).toEqual([0, 0]);
+      expect(driver.result().brew.brew_time_milliseconds).toBe(0);
+      expect(driver.state()).toEqual({ phase: 'before' });
+      expect(driver.measured()).toEqual({});
+      expect(scale.commands.length).toBe(told);
+      scale.put({ brew: 12 });
+      await driver.wait(300);
+      expect(driver.reading().onScale).toBe(12);
+    });
+  });
 
   describe('ends what is still under way', () => {
     it('a brew that runs: its clock stands, and nothing is recorded any more', async () => {

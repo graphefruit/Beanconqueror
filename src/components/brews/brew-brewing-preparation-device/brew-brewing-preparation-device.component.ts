@@ -54,13 +54,13 @@ import {
 import type {
   MachineConnection,
   MachineMoment,
+  Shot,
 } from '../../../brew-session/brew-session';
 import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
-import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
@@ -232,7 +232,8 @@ interface BeforeShotImport {
   readonly custom: string;
   readonly params: Readonly<Record<string, unknown>>;
   readonly measured: ReadonlyMap<MeasuredBrewField, number>;
-  readonly flow: BrewFlow | undefined;
+  /** What was brewed or stored by then; undefined for an empty form. */
+  readonly shot: Shot | undefined;
 }
 
 /** What the form shows of the machine, taken when it has been connected. */
@@ -1675,7 +1676,7 @@ export class BrewBrewingPreparationDeviceComponent
         custom: form.customCreationDate,
         params: { ...params },
         measured: new Map(form.measured),
-        flow: form.brewBrewingGraphEl?.flow_profile_raw,
+        shot: form.brewBrewingGraphEl?.session().shotSoFar(),
       };
     }
     const taken = new Set<string>(['brew_time']);
@@ -1742,9 +1743,19 @@ export class BrewBrewingPreparationDeviceComponent
       },
       _shot.firstDripMs !== undefined,
     );
-    form.timer?.setTime(Math.floor(_shot.ms / 1000), _shot.ms % 1000);
+    const time = {
+      seconds: Math.floor(_shot.ms / 1000),
+      milliseconds: _shot.ms % 1000,
+    };
+    form.brewBrewingGraphEl?.loadShot({
+      measured: {
+        time,
+        ...(_shot.beverageQuantity > 0 && { beverage: _shot.beverageQuantity }),
+      },
+      flow: _shot.flow,
+    });
+    form.timer?.setTime(time.seconds, time.milliseconds);
     form.timer?.changeEvent();
-    form.brewBrewingGraphEl?.showShot(_shot.flow);
 
     // The Meticulous starts its own profile; its history names another.
     if (_shot.source !== 'METICULOUS') {
@@ -1792,8 +1803,12 @@ export class BrewBrewingPreparationDeviceComponent
       return;
     }
     this.beforeImport = undefined;
+    // Another brew can have begun since.
+    form.endForImport();
+    // First: what somebody has changed since that shot goes over what was measured of it.
+    form.brewBrewingGraphEl?.loadShot(before.shot);
+    form.takeMeasured();
     this.restoreBeforeImport(before);
-    form.brewBrewingGraphEl?.showShot(before.flow ?? new BrewFlow());
     form.shotImport.set(undefined);
     form.checkChanges();
   }
