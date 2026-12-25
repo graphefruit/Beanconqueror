@@ -43,6 +43,9 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('a brew that was begun', () => {
   const dose = (page: Page) => page.getByRole('textbox', { name: /^Dose\b/ });
+  /** The line under the title, which leads to where the values come from. */
+  const draftLine = (page: Page) =>
+    page.getByRole('button', { name: /^Draft from / });
 
   for (const [way, leave] of Object.entries(WAYS)) {
     test(`waits as the draft after ${way}, and "New brew" goes on with it`, async ({
@@ -61,7 +64,7 @@ test.describe('a brew that was begun', () => {
 
       await expect(toast(page, 'Draft kept')).toHaveCount(0);
       await expect(dose(page)).toHaveValue('19');
-      await expect(page.getByText(/^Draft from /)).toBeVisible();
+      await expect(draftLine(page)).toBeVisible();
     });
   }
 
@@ -78,6 +81,45 @@ test.describe('a brew that was begun', () => {
 
     await openAddBrew(page);
     await expect(dose(page)).toHaveValue('19');
+  });
+
+  test('is spoken of in one place, whose keys give the focus back', async ({
+    page,
+  }) => {
+    const newBrew = page.getByRole('button', { name: 'New brew' });
+    const topOf = async (message: string) =>
+      (await toast(page, message).boundingBox())?.y;
+    await dose(page).fill('19');
+    await leaveBrewForm(page);
+    await answer(page, 'Keep').click();
+    await expect(newBrew).toBeFocused();
+    const top = await topOf('Draft kept');
+
+    await toastButton(page, 'Draft kept', 'Discard').press('Enter');
+    await expect(newBrew).toBeFocused();
+    expect(await topOf('Draft discarded')).toBe(top);
+
+    await toastButton(page, 'Draft discarded', 'Undo').press('Enter');
+    await expect(newBrew).toBeFocused();
+    expect(await topOf('Draft is back')).toBe(top);
+  });
+
+  test('waits no more once all of it was taken out again', async ({ page }) => {
+    const before = await dose(page).inputValue();
+    await dose(page).fill('19');
+    await leaveBrewForm(page);
+    await answer(page, 'Keep').click();
+    await openAddBrew(page);
+    await expect(draftLine(page)).toBeVisible();
+
+    await dose(page).fill(before);
+    await leaveBrewForm(page);
+    await expect(forms(page)).toHaveCount(0);
+    await expect(toast(page, 'Draft kept')).toHaveCount(0);
+
+    await openAddBrew(page);
+    await expect(dose(page)).toHaveValue(before);
+    await expect(draftLine(page)).toHaveCount(0);
   });
 });
 
