@@ -11,6 +11,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { drainMicrotasks } from '../../../test-utils/fake-clock';
 import { BeanCommands } from '../../beans/bean-commands';
 import { SettingsStore } from '../../settings/settings.store';
 import { afterSaving, BrewFollowUps, SaveWay } from '../brew-follow-ups';
@@ -111,6 +112,47 @@ describe('BrewFollowUps', () => {
 
   const followUp = (brew: Brew, way: SaveWay) =>
     TestBed.inject(BrewFollowUps).run({ brew, flowProfileLost: false }, way);
+
+  it('runs its steps at once and tells the user only once the form is gone', async () => {
+    let close: () => void;
+    const closed = new Promise<void>((resolve) => (close = resolve));
+
+    const done = TestBed.inject(BrewFollowUps).run(
+      { brew: new Brew(), flowProfileLost: false },
+      'edit',
+      closed,
+    );
+    await drainMicrotasks();
+    expect(services.trackBrew).toHaveBeenCalledTimes(1);
+    expect(services.showInfoToast).not.toHaveBeenCalled();
+
+    close();
+    await done;
+
+    expect(services.showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_BREW_EDITED_SUCCESSFULLY',
+    );
+  });
+
+  describe('deletes the files of the photos that were taken off', () => {
+    const brew = new Brew();
+    const photos = { config: { uuid: 'a' }, attachments: [] };
+
+    it('of the brew itself, which its form has changed', async () => {
+      await followUp(brew, 'edit');
+
+      expect(services.deleteRemovedPhotos).toHaveBeenCalledOnceWith(brew);
+    });
+
+    it('of whoever has had the photos in the form', async () => {
+      await TestBed.inject(BrewFollowUps).run(
+        { brew, flowProfileLost: false, photos },
+        'edit',
+      );
+
+      expect(services.deleteRemovedPhotos).toHaveBeenCalledOnceWith(photos);
+    });
+  });
 
   describe('goes on though every step after the save fails, and says that the brew is saved', () => {
     const afterANewBrew = [

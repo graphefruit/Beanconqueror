@@ -14,6 +14,7 @@ import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { BeanCommands } from '../beans/bean-commands';
+import type { PhotoOwner } from '../photo-rules';
 import { SettingsStore } from '../settings/settings.store';
 import { addedBrewEvents, editedBrewEvents } from './brew-save-events';
 
@@ -27,6 +28,8 @@ export interface SavedBrew {
   readonly machineLogLost?: boolean;
   /** Who has measured a new one, where it comes from its form. */
   readonly suppliers?: Suppliers;
+  /** Whose photos the form of an edited one has changed, where that is not `brew` itself. */
+  readonly photos?: PhotoOwner;
 }
 
 /** How a brew came to be stored. */
@@ -142,8 +145,8 @@ export class BrewFollowUps {
   private readonly steps: Readonly<
     Record<FollowUp, (saved: SavedBrew) => unknown>
   > = {
-    'deleting the removed photos': ({ brew }) =>
-      this.uiImage.deleteRemovedPhotos(brew),
+    'deleting the removed photos': ({ brew, photos = brew }) =>
+      this.uiImage.deleteRemovedPhotos(photos),
     'telling the machine': ({ brew }) =>
       this.uiPreparationHelper.doMachineSpecificSyncs(brew),
     'uploading to Visualizer': (saved) => this.upload(saved),
@@ -163,9 +166,14 @@ export class BrewFollowUps {
 
   /**
    * Each step runs whether or not another failed: first what needs no user,
-   * then what the user is told and asked.
+   * then what the user is told and asked, which waits until a form that closes
+   * first is gone, `closed`.
    */
-  public async run(saved: SavedBrew, way: SaveWay): Promise<void> {
+  public async run(
+    saved: SavedBrew,
+    way: SaveWay,
+    closed?: Promise<unknown>,
+  ): Promise<void> {
     const { steps, toast, asksAboutPackages } = FOLLOW_UPS[way];
     for (const name of steps) {
       const step = this.step(name, () => this.steps[name](saved));
@@ -173,6 +181,7 @@ export class BrewFollowUps {
         await step;
       }
     }
+    await closed;
     void this.uiToast.showInfoToast(toast);
     if (saved.machineLogLost) {
       void this.uiToast.showInfoToast(

@@ -13,7 +13,12 @@ import { UILog } from '../../services/uiLog';
 import { SettingsStore } from '../settings/settings.store';
 import { writeBeansToSave } from './brew-bean-form-rules';
 import { BrewCommands } from './brew-commands';
-import { BrewFollowUps, SavedBrew, SaveWay } from './brew-follow-ups';
+import {
+  afterSaving,
+  BrewFollowUps,
+  SavedBrew,
+  SaveWay,
+} from './brew-follow-ups';
 import { flowPoints } from './brew-form-rules';
 import { managedBrewParameters } from './brew-visibility-rules';
 import { FlowFiles } from './flow-files';
@@ -47,7 +52,7 @@ export interface NewBrew extends BrewToSave {
 }
 
 /** An edited brew that is to be stored in its place. */
-export interface EditedBrew extends BrewToSave {
+export interface EditedBrew extends BrewToSave, Pick<SavedBrew, 'photos'> {
   /** The file of the graph the brew had when editing began. */
   readonly formerGraph?: string;
 }
@@ -59,7 +64,12 @@ export interface BrewFormSave {
   readonly saving: WritableSignal<boolean>;
   /** Resolves undefined when the brew was not stored, which the user knows then. */
   readonly store: () => Promise<SavedBrew | undefined>;
-  readonly close: () => void;
+  readonly close: () => unknown;
+  /**
+   * It closes as soon as the brew is stored, so what the user is told and asked then
+   * stands over the list behind it.
+   */
+  readonly closesFirst?: boolean;
 }
 
 /**
@@ -79,7 +89,8 @@ export class BrewSaveRunner {
 
   /**
    * Saves the brew of a form. The form stays open with what was entered until
-   * the brew is stored, and then closes whatever follows.
+   * the brew is stored, and then closes whatever follows: at once if it closes
+   * first, else after all of that.
    */
   public async saveForm(form: BrewFormSave): Promise<void> {
     if (form.saving()) {
@@ -99,6 +110,13 @@ export class BrewSaveRunner {
       form.saving.set(saved !== undefined);
     }
     if (!saved) {
+      return;
+    }
+    if (form.closesFirst) {
+      const closed = afterSaving(this.uiLog, 'closing its form', () =>
+        form.close(),
+      );
+      await this.followUps.run(saved, form.way, closed);
       return;
     }
     try {
@@ -148,7 +166,7 @@ export class BrewSaveRunner {
    * the new graph cannot be kept, the brew is stored with its former one.
    */
   public async edit(edited: EditedBrew): Promise<SavedBrew | undefined> {
-    const { brew, flow, formerGraph } = edited;
+    const { brew, flow, formerGraph, photos } = edited;
     const note = this.noteOf(edited);
     // Editing empties nothing: a value stays when its field is off by now.
     writeBeansToSave(brew);
@@ -171,7 +189,8 @@ export class BrewSaveRunner {
     if (graph === 'none' && formerGraph !== brew.flow_profile) {
       await this.flowFiles.delete(formerGraph);
     }
-    return { brew, flowProfileLost: graph !== 'none' && graph !== 'replaced' };
+    const flowProfileLost = graph !== 'none' && graph !== 'replaced';
+    return { brew, flowProfileLost, photos };
   }
 
   /**
