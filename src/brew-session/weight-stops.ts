@@ -117,11 +117,9 @@ export class WeightStops {
         return { grams: forMachine.grams, by: 'machine' };
       }
       const forWebhook = this.isHeld()
-        ? this.webhookGrams()
+        ? this.heldForWebhook()
         : this.webhookAsSet();
-      return forWebhook > 0 && !this.machineEndsShot()
-        ? { grams: forWebhook, by: 'webhook' }
-        : null;
+      return forWebhook > 0 ? { grams: forWebhook, by: 'webhook' } : null;
     },
     { equal: (a, b) => a?.grams === b?.grams && a?.by === b?.by },
   );
@@ -282,6 +280,11 @@ export class WeightStops {
   private stillHeld(): ShotTarget | undefined {
     const held = this.held();
     return held && this.stillStops(held) ? held : undefined;
+  }
+
+  /** Not asked of machineEndsShot(): once the shot is over that goes by what is set for the next one. */
+  private heldForWebhook(): number {
+    return endsItself(this.options.chosen()) ? 0 : this.webhookGrams();
   }
 
   /**

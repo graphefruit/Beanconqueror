@@ -550,6 +550,16 @@ describe('The weight that ends a shot', () => {
       expect(stops.stopsAt()).toBeNull();
     });
 
+    it('as before once the shot is over, whatever is chosen for the next one', () => {
+      webhook = WEBHOOK;
+      set.set({ at: { type: MOVE2, stop: null }, beverage: 38 });
+      stops.start();
+      records = false;
+      set.set({ at: stoppedAt(40), beverage: 37.6 });
+
+      expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+    });
+
     it('as that of its program for a barista shot, once the machine has named that', () => {
       Object.assign(mode, BARISTA_SERIES);
       webhook = WEBHOOK;
