@@ -4,6 +4,7 @@ import type {
   BrewSession,
   BrewSessionOptions,
 } from '../../brew-session/brew-session';
+import { DeviceState } from '../../stores/devices/device-state';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { PlayedSession } from './played-session';
 
@@ -16,6 +17,7 @@ import { PlayedSession } from './played-session';
 @Service()
 export class BrewSessions {
   private readonly settings = inject(SettingsStore).settings;
+  private readonly devices = inject(DeviceState);
 
   /** To be called in an injection context: the session ends with the screen. */
   public open(options: BrewSessionOptions): BrewSession {
@@ -23,7 +25,16 @@ export class BrewSessions {
     session.pace = this.settings().brew_milliseconds
       ? { tickMs: 10, withMilliseconds: true }
       : { tickMs: 1000, withMilliseconds: false };
-    inject(DestroyRef).onDestroy(() => session.dispose());
+    // The app shows them as connected, as it does with real ones.
+    session.scale.device_name = 'Bookoo Themis';
+    session.sensor.device_name = 'Bookoo EM';
+    this.devices.setScale(session.scale);
+    this.devices.setPressureDevice(session.sensor);
+    inject(DestroyRef).onDestroy(() => {
+      session.dispose();
+      this.devices.setScale(null);
+      this.devices.setPressureDevice(null);
+    });
     return session;
   }
 }

@@ -24,6 +24,7 @@ export type DeviceSettings = DeepReadonly<ISettings>;
 
 /** What a connected device tells of itself. */
 interface Connected {
+  readonly device_name?: string;
   /** Percent, where it tells that. */
   readonly battery?: number;
 }
@@ -91,7 +92,8 @@ function scaleOfBrew(
 ): Pick<DevicesOfBrew, 'scaleSearch' | 'otherScale'> & { readonly id: string } {
   const setups = readSetups(settings);
   if (!differentRoles(setups)) {
-    return { id: setups[0]?.id ?? '' };
+    // The settings know one that has just connected a moment later.
+    return { id: setups[0]?.id ?? scale?.device_id ?? '' };
   }
   const own =
     setupOf(setups, scale?.device_id ?? '') ??
@@ -114,9 +116,13 @@ export function devicesOfBrew(
 ): DevicesOfBrew {
   const { id, ...ofTwo } = scaleOfBrew(settings, style, connected);
   const beside = KINDS.map(
-    ([device, kind]) => [device, activeDeviceName(settings, kind)] as const,
+    ([device, kind]) =>
+      [
+        device,
+        activeDeviceName(settings, kind) || connected[device]?.device_name,
+      ] as const,
   )
-    .filter(([, name]) => name !== '')
+    .filter(([, name]) => !!name)
     .map(([device, name]) => [device, knownDevice(name, connected[device])]);
   const { scale } = connected;
   return {

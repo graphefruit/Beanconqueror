@@ -9,6 +9,7 @@ import { TestBed } from '@angular/core/testing';
 import { BREW_FORM } from '../../brew-session/brew-modes';
 import type { BrewPlan, BrewSession } from '../../brew-session/brew-session';
 import type { BrewSessions } from '../../brew-session/brew-sessions.service';
+import { DeviceState } from '../../stores/devices/device-state';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { advance, pendingTimers, useFakeClock } from '../fake-clock';
 import { BrewSessions as PlayedBrewSessions } from '../played-brew/brew-sessions.service';
@@ -54,6 +55,18 @@ describe('BrewSessions that play a recorded brew', () => {
       screen.destroy();
     });
   }
+
+  it('have a scale and a pressure sensor, which the app shows as connected', () => {
+    open(false);
+    const devices = TestBed.inject(DeviceState);
+    expect([
+      devices.scale()?.device_name,
+      devices.pressureDevice()?.device_name,
+    ]).toEqual(['Bookoo Themis', 'Bookoo EM']);
+
+    screen.destroy();
+    expect([devices.scale(), devices.pressureDevice()]).toEqual([null, null]);
+  });
 
   it('end with the screen that has opened them', async () => {
     const session = open(false);

@@ -36,6 +36,8 @@ export class BrewFormDevices {
   private readonly beside = computed(() => {
     const scale = this.connected.scale();
     const pressure = this.connected.pressureDevice();
+    const thermometer = this.connected.temperatureDevice();
+    const refractometer = this.connected.refractometerDevice();
     return devicesOfBrew(this.settings(), this.brew.style(), {
       scale: scale && {
         device_id: scale.device_id,
@@ -43,9 +45,14 @@ export class BrewFormDevices {
         supportsTaring: scale.supportsTaring,
         battery: scale.battery(),
       },
-      pressureSensor: pressure && { battery: pressure.battery() },
-      thermometer: this.connected.temperatureDevice() && {},
-      refractometer: this.connected.refractometerDevice() && {},
+      pressureSensor: pressure && {
+        device_name: pressure.device_name,
+        battery: pressure.battery(),
+      },
+      thermometer: thermometer && { device_name: thermometer.device_name },
+      refractometer: refractometer && {
+        device_name: refractometer.device_name,
+      },
       search: this.connected.scaleSearch(),
     });
   });
