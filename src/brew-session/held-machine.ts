@@ -1,0 +1,101 @@
+import { computed, signal } from '@angular/core';
+
+import { Subject } from 'rxjs';
+
+import type { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
+import type { MachineMoment } from './brew-session';
+import {
+  accessTo,
+  type MachineAccess,
+  type SharedMachines,
+  type WantedMachine,
+} from './machines/machine-access';
+
+/**
+ * One search for a machine, and the machine that it has found. Another method can be chosen,
+ * or the screen left, while it goes on: the machine was given back then, and an answer that
+ * comes after that counts for nobody.
+ */
+export class MachineSearch {
+  private readonly taken = signal<PreparationDevice | undefined>(undefined);
+  /** Undefined until the brew has the machine. */
+  public readonly driver = this.taken.asReadonly();
+  private isOver = false;
+
+  constructor(
+    private readonly wanted: WantedMachine,
+    private readonly access: MachineAccess,
+    private readonly tell: (moment: MachineMoment) => void,
+  ) {}
+
+  public get isGivenBack(): boolean {
+    return this.isOver;
+  }
+
+  /** The one that is looked for. */
+  public get device(): PreparationDevice {
+    return this.access.driver;
+  }
+
+  /** It has answered, so the brew asks it from now on. */
+  public take(): void {
+    this.tell({ kind: 'comes', type: this.wanted.type });
+    this.use();
+  }
+
+  /** The brew asks it from now on, whether it has answered or not. */
+  public use(): void {
+    this.taken.set(this.access.driver);
+  }
+
+  /** The brew does not ask it any more, as it has failed in the middle of the search. */
+  public drop(): void {
+    this.taken.set(undefined);
+  }
+
+  public giveBack(): void {
+    this.tell({ kind: 'goes' });
+    this.isOver = true;
+    this.access.leave?.();
+    this.taken.set(undefined);
+  }
+}
+
+/** The machine of an open brew, from the search for it on until it is given back; one at a time. */
+export class HeldMachine {
+  private readonly search = signal<MachineSearch | undefined>(undefined);
+  private readonly moments = new Subject<MachineMoment>();
+  /** See MachineAtHand. */
+  public readonly moments$ = this.moments.asObservable();
+  public readonly driver = computed(() => this.search()?.driver());
+
+  constructor(private readonly shared: SharedMachines) {}
+
+  /** Holds the machine of another method in place of the one before. Nothing is asked of it yet. */
+  public look(wanted: WantedMachine): MachineSearch {
+    this.giveBack();
+    const search = new MachineSearch(
+      wanted,
+      accessTo(wanted, this.shared),
+      (moment) => this.moments.next(moment),
+    );
+    this.search.set(search);
+    return search;
+  }
+
+  /**
+   * "Connect again": the brew has the new driver at once, as one that starts meanwhile asks it
+   * for the shot and tells when that did not get through.
+   */
+  public lookAgain(wanted: WantedMachine): MachineSearch {
+    const search = this.look(wanted);
+    search.use();
+    return search;
+  }
+
+  /** Also one that has never answered. */
+  public giveBack(): void {
+    this.search()?.giveBack();
+    this.search.set(undefined);
+  }
+}

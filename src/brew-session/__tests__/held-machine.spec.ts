@@ -1,0 +1,144 @@
+import { Preparation } from '../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
+import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
+import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
+import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
+import { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
+import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
+import { driverDouble } from '../../test-utils/driver-double';
+import { HeldMachine } from '../held-machine';
+
+const { XENIA, METICULOUS, SANREMO_YOU, MOVE2, GAGGIUINO, GAGGIMATE } =
+  PreparationDeviceType;
+
+/** What happens to a machine from the search for it to its end, whatever it is asked. */
+describe('A held machine', () => {
+  /** What was told and done, in its order, with whether the brew has the machine then. */
+  let log: string[];
+  let held: HeldMachine;
+  /** The connection that another screen has open, where one does. */
+  let shared: SanremoYOUDevice | undefined;
+  const method = new Preparation();
+
+  const note = (what: string) =>
+    log.push(`${what}, ${held.driver() ? 'held' : 'not held'}`);
+  const leaves = (what: string) => () => {
+    note(what);
+  };
+  const DRIVERS: Readonly<Record<string, () => PreparationDevice>> = {
+    [XENIA]: () => driverDouble(XeniaDevice, {}),
+    [METICULOUS]: () =>
+      driverDouble(MeticulousDevice, {
+        disconnectSocket: leaves('its socket is closed'),
+      }),
+    [SANREMO_YOU]: () => driverDouble(SanremoYOUDevice, {}),
+    [MOVE2]: () =>
+      driverDouble(Move2Device, { destroy: leaves('it is disconnected') }),
+    [GAGGIUINO]: () => driverDouble(GaggiuinoDevice, {}),
+    [GAGGIMATE]: () => driverDouble(GaggimateDevice, {}),
+  };
+  const look = (type: PreparationDeviceType, driver = DRIVERS[type]()) =>
+    held.look({ type, driver, method });
+
+  beforeEach(() => {
+    log = [];
+    shared = undefined;
+    held = new HeldMachine({
+      sanremo: () => ({
+        hold: (device) => ({
+          device: shared ?? device,
+          release: leaves('it is given back to the other screens'),
+        }),
+      }),
+    });
+    held.moments$.subscribe((moment) =>
+      note(moment.kind === 'comes' ? `comes ${moment.type}` : moment.kind),
+    );
+  });
+
+  for (const [type, letGo] of [
+    [XENIA, []],
+    [METICULOUS, ['its socket is closed, held']],
+    [SANREMO_YOU, ['it is given back to the other screens, held']],
+    [MOVE2, ['it is disconnected, held']],
+    [GAGGIUINO, []],
+    [GAGGIMATE, []],
+  ] as const) {
+    it(`is told of before it is there, and let go after that was told: ${type}`, () => {
+      const search = look(type);
+      expect(log).toEqual([]);
+      expect(held.driver()).toBeUndefined();
+
+      search.take();
+      expect(held.driver()).toBe(search.device);
+      expect(search.isGivenBack).toBeFalse();
+
+      held.giveBack();
+      expect(log).toEqual([`comes ${type}, not held`, 'goes, held', ...letGo]);
+      expect(held.driver()).toBeUndefined();
+      expect(search.isGivenBack).toBeTrue();
+    });
+  }
+
+  it('is let go as well where it has never answered', () => {
+    look(MOVE2);
+    held.giveBack();
+
+    expect(log).toEqual(['goes, not held', 'it is disconnected, not held']);
+  });
+
+  it('is let go once, however often that is asked for', () => {
+    look(MOVE2).take();
+    held.giveBack();
+    held.giveBack();
+
+    expect(log.filter((line) => line.startsWith('goes'))).toHaveSize(1);
+    expect(log).toHaveSize(3);
+  });
+
+  it('makes way for the next one, and an answer that comes after that is none of it', () => {
+    const before = look(METICULOUS);
+    const now = look(XENIA);
+
+    expect(before.isGivenBack).toBeTrue();
+    expect(now.isGivenBack).toBeFalse();
+    expect(log).toEqual(['goes, not held', 'its socket is closed, not held']);
+
+    now.take();
+    expect(held.driver()).toBe(now.device);
+  });
+
+  it('is there from the first moment on where it is looked for again, without being told of', () => {
+    look(MOVE2).take();
+    log = [];
+
+    const driver = DRIVERS[MOVE2]();
+    const search = held.lookAgain({ type: MOVE2, driver, method });
+
+    expect(held.driver()).toBe(driver);
+    expect(search.isGivenBack).toBeFalse();
+    expect(log).toEqual(['goes, held', 'it is disconnected, held']);
+  });
+
+  it('is asked by the brew no more once its search has failed, and still let go in the end', () => {
+    const search = look(MOVE2);
+    search.take();
+    search.drop();
+    expect(held.driver()).toBeUndefined();
+
+    log = [];
+    held.giveBack();
+    expect(log).toEqual(['goes, not held', 'it is disconnected, not held']);
+  });
+
+  it('is the connection of another screen where that has one open, with the method of the brew', () => {
+    shared = driverDouble(SanremoYOUDevice, {});
+
+    look(SANREMO_YOU).take();
+
+    expect(held.driver()).toBe(shared);
+    expect(shared.getPreparation()).toBe(method);
+  });
+});

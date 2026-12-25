@@ -96,8 +96,8 @@ const REDESIGN_SYNTAX = [
   },
 ];
 
-/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4). */
-const SESSION_IMPORTS = [
+/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4), its services as well. */
+const SESSION_SERVICE_IMPORTS = [
   ...REDESIGN_IMPORTS,
   {
     group: [
@@ -120,6 +120,11 @@ const SESSION_IMPORTS = [
     message:
       'The brew session runs without Ionic, plugins and a DOM; its packages are rxjs and moment.',
   },
+];
+
+/** All but its services inject nothing: what they need comes in as a parameter. */
+const SESSION_IMPORTS = [
+  ...SESSION_SERVICE_IMPORTS,
   {
     regex: '^@angular/',
     allowImportNames: ['computed', 'signal', 'untracked'],
@@ -489,6 +494,14 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': ['error', { patterns: SESSION_IMPORTS }],
       'no-restricted-syntax': ['error', ...SESSION_SYNTAX],
+    },
+  },
+  {
+    // They give a screen its session and its machine and end both with it, so they alone inject.
+    files: ['src/brew-session/*.service.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_SERVICE_IMPORTS }],
     },
   },
   {

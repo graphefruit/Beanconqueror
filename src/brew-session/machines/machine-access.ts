@@ -1,0 +1,52 @@
+import type { Preparation } from '../../classes/preparation/preparation';
+import type { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
+import type { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
+import type { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
+import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import type { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
+
+/** The machine that a method has, with a driver that nobody has used yet. */
+export interface WantedMachine {
+  readonly type: PreparationDeviceType;
+  readonly driver: PreparationDevice;
+  readonly method: Preparation;
+}
+
+/** What several parts of the app share of the machines, asked for only where one needs it. */
+export interface SharedMachines {
+  readonly sanremo: () => Pick<SanremoMachines, 'hold'>;
+}
+
+/** What a brew needs to use a machine, by its kind. */
+export interface MachineAccess {
+  /** The one to use: another screen can have a connection to the machine already. */
+  readonly driver: PreparationDevice;
+  /** Lets go of it, whether it has answered or not. */
+  readonly leave?: () => void;
+}
+
+/** The only place that knows how a machine of each kind is let go. */
+export function accessTo(
+  { type, driver, method }: WantedMachine,
+  { sanremo }: SharedMachines,
+): MachineAccess {
+  switch (type) {
+    case PreparationDeviceType.SANREMO_YOU: {
+      // It accepts one socket client: the brew joins one that a screen holds open.
+      const { device, release } = sanremo().hold(driver as SanremoYOUDevice);
+      device.usePreparation(method);
+      return { driver: device, leave: release };
+    }
+    case PreparationDeviceType.METICULOUS: {
+      const meticulous = driver as MeticulousDevice;
+      return { driver, leave: () => meticulous.disconnectSocket() };
+    }
+    case PreparationDeviceType.MOVE2: {
+      const move2 = driver as Move2Device;
+      return { driver, leave: () => move2.destroy() };
+    }
+    default:
+      return { driver };
+  }
+}

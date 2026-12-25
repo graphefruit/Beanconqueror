@@ -174,6 +174,22 @@ describe('the brew session', () => {
     );
   });
 
+  test('injects in its services alone, which know no screen and no plugin either', async () => {
+    const injects =
+      "import { DestroyRef, effect, inject } from '@angular/core';";
+    const lines = [
+      injects,
+      importOf('../app/it'),
+      importOf('@ionic/angular'),
+      importOf('../services/uiBrewStorage'),
+    ];
+    assert.deepEqual(
+      await allowedIn('src/brew-session/probe.service.ts', lines),
+      [injects],
+    );
+    assert.deepEqual(await allowedIn(SESSION, lines), []);
+  });
+
   test('knows no screen and no plugin of the app', async () => {
     const folders = [
       'app',

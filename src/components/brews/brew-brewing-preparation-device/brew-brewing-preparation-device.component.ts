@@ -14,6 +14,7 @@ import {
   Type,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -55,6 +56,8 @@ import type {
   MachineConnection,
   MachineMoment,
 } from '../../../brew-session/brew-session';
+import type { MachineSearch } from '../../../brew-session/held-machine';
+import { MachineConnections } from '../../../brew-session/machine-connections.service';
 import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
@@ -64,7 +67,6 @@ import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { BluetoothPreparationDevice } from '../../../classes/preparationDevice/bluetoothPreparationDevice';
 import {
   GaggimateDevice,
   GaggimateParams,
@@ -156,7 +158,6 @@ import {
   stopWeightParam,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
-import { SanremoMachines } from '../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
 import {
   machineSlots,
@@ -344,9 +345,7 @@ export class BrewBrewingPreparationDeviceComponent
   /** See MachineAtHand. */
   public readonly moments = output<MachineMoment>();
 
-  private readonly device = signal<ConnectedMachine | undefined>(undefined);
-  /** Gives the Sanremo YOU lent to the profile screens back. */
-  private giveBackSanremo: (() => void) | undefined;
+  private readonly machine = inject(MachineConnections).open();
   private readonly shownMachine = signal<ShownMachine>({
     connected: undefined,
     type: undefined,
@@ -373,12 +372,12 @@ export class BrewBrewingPreparationDeviceComponent
    * stays here while it is out of reach, `connection()` tells that.
    */
   public get preparationDevice(): ConnectedMachine | undefined {
-    return this.device();
+    return this.machine.driver() as ConnectedMachine | undefined;
   }
   /** The machine of the method; undefined for one that has none. */
   public readonly connection = computed<MachineConnection | undefined>(() => {
     const { connected, type, deviceSet } = this.shownMachine();
-    const driver = this.device();
+    const driver = this.machine.driver();
     return deviceSet
       ? {
           type,
@@ -400,8 +399,6 @@ export class BrewBrewingPreparationDeviceComponent
   protected readonly gaggiuino = computed(() => this.deviceOf(GaggiuinoDevice));
   protected readonly gaggimate = computed(() => this.deviceOf(GaggimateDevice));
   protected readonly move2 = computed(() => this.deviceOf(Move2Device));
-
-  public activeConnectingDevice: PreparationDevice = undefined;
 
   public preparation: Preparation = undefined;
   public settings: Settings = undefined;
@@ -534,6 +531,9 @@ export class BrewBrewingPreparationDeviceComponent
 
   constructor() {
     addIcons({ downloadOutline, informationCircleOutline });
+    this.machine.moments$
+      .pipe(takeUntilDestroyed())
+      .subscribe((moment) => this.moments.emit(moment));
   }
 
   /** Keeps the weight typed for a program in the barista mode, once its field is left. */
@@ -606,7 +606,7 @@ export class BrewBrewingPreparationDeviceComponent
   /** The next shot is stopped with the lag stored now, also by the machine page. */
   private takeStoredPreparation(): void {
     this.preparation = this.data.getPreparation() ?? this.preparation;
-    this.device()?.usePreparation(this.preparation);
+    this.machine.driver()?.usePreparation(this.preparation);
   }
 
   protected publishTargets(): void {
@@ -625,7 +625,7 @@ export class BrewBrewingPreparationDeviceComponent
   private deviceOf<T extends ConnectedMachine>(
     kind: new (...args: never[]) => T,
   ): T | undefined {
-    const device = this.device();
+    const device = this.machine.driver();
     return device instanceof kind ? device : undefined;
   }
 
@@ -798,12 +798,16 @@ export class BrewBrewingPreparationDeviceComponent
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
     if (connectedDevice) {
-      this.activeConnectingDevice = connectedDevice;
+      const search = this.machine.look({
+        type: this.getDataPreparationDeviceType(),
+        driver: connectedDevice,
+        method: this.preparation,
+      });
       try {
-        await this.instanceConnectedDevice(connectedDevice, _brew);
+        await this.instanceConnectedDevice(search, connectedDevice, _brew);
       } catch (error) {
         this.uiLog.error('Preparation device could not be connected', error);
-        this.device.set(undefined);
+        search.drop();
         await this.uiAlert.hideLoadingSpinner();
         this.reportNotConnected();
       }
@@ -822,21 +826,26 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceConnectedDevice(
+    search: MachineSearch,
     connectedDevice: PreparationDevice,
     _brew: Brew,
   ): Promise<void> {
     if (connectedDevice instanceof XeniaDevice) {
-      await this.instanceXeniaPreparationDevice(connectedDevice, _brew);
+      await this.instanceXeniaPreparationDevice(search, connectedDevice, _brew);
     } else if (connectedDevice instanceof MeticulousDevice) {
-      await this.instanceMeticulousPreparationDevice(connectedDevice, _brew);
+      await this.instanceMeticulousPreparationDevice(
+        search,
+        connectedDevice,
+        _brew,
+      );
     } else if (connectedDevice instanceof SanremoYOUDevice) {
-      await this.instanceSanremoYOUPreparationDevice(connectedDevice, _brew);
+      await this.instanceSanremoYOUPreparationDevice(search, _brew);
     } else if (connectedDevice instanceof GaggiuinoDevice) {
-      await this.instanceGaggiuinoPreparationDevice(connectedDevice, _brew);
+      await this.instanceGaggiuinoPreparationDevice(search, connectedDevice);
     } else if (connectedDevice instanceof Move2Device) {
-      await this.instanceMove2PreparationDevice(connectedDevice, _brew);
+      await this.instanceMove2PreparationDevice(search, connectedDevice, _brew);
     } else if (connectedDevice instanceof GaggimateDevice) {
-      await this.instanceGaggimatePreparationDevice(connectedDevice, _brew);
+      await this.instanceGaggimatePreparationDevice(search, connectedDevice);
     }
   }
 
@@ -847,7 +856,8 @@ export class BrewBrewingPreparationDeviceComponent
     }
   }
   private async instanceXeniaPreparationDevice(
-    connectedDevice: PreparationDevice,
+    search: MachineSearch,
+    xenia: XeniaDevice,
     _brew: Brew = null,
   ) {
     let preparationDeviceNotConnected = false;
@@ -855,13 +865,13 @@ export class BrewBrewingPreparationDeviceComponent
       await this.uiAlert.showLoadingSpinner(
         'PREPARATION_DEVICE.TYPE_XENIA.CHECKING_CONNECTION_TO_PORTAFILTER',
       );
-      await connectedDevice.deviceConnected().then(
+      await xenia.deviceConnected().then(
         () => {
           // No popup needed
         },
         () => {
           preparationDeviceNotConnected = true;
-          if (!this.isGivenBack(connectedDevice)) {
+          if (!search.isGivenBack) {
             this.uiAlert.showMessage(
               'PREPARATION_DEVICE.TYPE_XENIA.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
               'ERROR_OCCURED',
@@ -874,22 +884,21 @@ export class BrewBrewingPreparationDeviceComponent
     } catch (ex) {
       this.uiLog.warn('Xenia - connection check failed', ex);
     }
-    if (preparationDeviceNotConnected || this.isGivenBack(connectedDevice)) {
+    if (preparationDeviceNotConnected || search.isGivenBack) {
       await this.uiAlert.hideLoadingSpinner();
       return;
     }
 
-    const xenia = connectedDevice as XeniaDevice;
-    this.take(xenia);
+    search.take();
     await this.uiAlert.setLoadingSpinnerMessage(
       'PREPARATION_DEVICE.TYPE_XENIA.GRABING_SCRIPTS',
       true,
     );
-    const areScriptsKnown = await this.loadScripts(xenia);
+    const areScriptsKnown = await this.loadScripts(search, xenia);
     try {
       // We didn't set any data yet
       if (
-        !this.isGivenBack(xenia) &&
+        !search.isGivenBack &&
         this.data.preparationDeviceBrew.type === PreparationDeviceType.NONE
       ) {
         if (!this.isEdit) {
@@ -937,7 +946,7 @@ export class BrewBrewingPreparationDeviceComponent
           this.startStop();
         }
       }
-      if (!areScriptsKnown && !this.isGivenBack(xenia)) {
+      if (!areScriptsKnown && !search.isGivenBack) {
         this.nameScriptsByNumber(xenia);
       }
     } catch (ex) {
@@ -948,13 +957,16 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   /** Resolves whether the machine has told which scripts it has. */
-  private async loadScripts(xenia: XeniaDevice): Promise<boolean> {
+  private async loadScripts(
+    search: MachineSearch,
+    xenia: XeniaDevice,
+  ): Promise<boolean> {
     try {
       xenia.mapScriptsAndSaveTemp(await xenia.getScripts());
       return true;
     } catch (ex) {
       this.uiLog.warn('Xenia - could not load scripts', ex);
-      if (!this.isGivenBack(xenia)) {
+      if (!search.isGivenBack) {
         void this.uiToast.showInfoToast(
           'PREPARATION_DEVICE.TYPE_XENIA.SCRIPTS_COULD_NOT_BE_LOADED',
         );
@@ -1073,40 +1085,14 @@ export class BrewBrewingPreparationDeviceComponent
     }
   }
 
-  /** It has answered, so the brew asks it from now on. */
-  private take(machine: ConnectedMachine): void {
-    const type = this.getDataPreparationDeviceType();
-    this.moments.emit({ kind: 'comes', type });
-    this.device.set(machine);
+  /** Resolves in a turn of its own: the form goes on with what it has begun before the next machine is named. */
+  private disconnectCurrentDevice(): Promise<void> {
+    this.machine.giveBack();
+    return Promise.resolve();
   }
 
-  /**
-   * The form was left, or another method chosen, while the machine was asked. Its
-   * answer comes too late then: it is no machine of this brew, and nobody is told.
-   */
-  private isGivenBack(machine: PreparationDevice): boolean {
-    return this.activeConnectingDevice !== machine;
-  }
-
-  private async disconnectCurrentDevice() {
-    const device = this.device() || this.activeConnectingDevice;
-    if (device) {
-      this.moments.emit({ kind: 'goes' });
-    }
-    // The Sanremo YOU closes with the last of the brew and the profile screens.
-    this.giveBackSanremo?.();
-    this.giveBackSanremo = undefined;
-    if (device instanceof BluetoothPreparationDevice) {
-      device.destroy();
-    } else if (device instanceof MeticulousDevice) {
-      device.disconnectSocket();
-    }
-    this.device.set(undefined);
-    this.activeConnectingDevice = undefined;
-  }
-
-  public async ngOnDestroy() {
-    await this.disconnectCurrentDevice();
+  public ngOnDestroy(): Promise<void> {
+    return this.disconnectCurrentDevice();
   }
 
   /**
@@ -1127,6 +1113,7 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceMove2PreparationDevice(
+    search: MachineSearch,
     connectedDevice: Move2Device,
     _brew: Brew = null,
   ) {
@@ -1165,7 +1152,7 @@ export class BrewBrewingPreparationDeviceComponent
     );
 
     const connected = await this.connectMove2(connectedDevice);
-    if (this.isGivenBack(connectedDevice)) {
+    if (search.isGivenBack) {
       await this.uiAlert.hideLoadingSpinner();
       return;
     }
@@ -1176,13 +1163,13 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     await this.uiAlert.hideLoadingSpinner();
-    if (this.isGivenBack(connectedDevice)) {
+    if (search.isGivenBack) {
       // While the message closed.
       return;
     }
 
     if (connected) {
-      this.take(connectedDevice);
+      search.take();
     } else {
       this.uiAlert.showMessage(
         'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
@@ -1257,10 +1244,13 @@ export class BrewBrewingPreparationDeviceComponent
     }
     this.connectingAgain.set(true);
     this.sayAway('PREPARATION_MACHINE_STATE_CHECKING');
-    await this.disconnectCurrentDevice();
-    this.device.set(machine);
+    const search = this.machine.lookAgain({
+      type: PreparationDeviceType.MOVE2,
+      driver: machine,
+      method: this.preparation,
+    });
     const connected = await this.connectMove2(machine);
-    if (this.device() !== machine) {
+    if (search.isGivenBack) {
       // Another method was chosen meanwhile, or the form was left.
       return;
     }
@@ -1288,6 +1278,7 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceMeticulousPreparationDevice(
+    search: MachineSearch,
     connectedDevice: MeticulousDevice,
     _brew: Brew = null,
   ) {
@@ -1325,9 +1316,9 @@ export class BrewBrewingPreparationDeviceComponent
     await connectedDevice.connectToSocket().then(
       async (_connected) => {
         if (_connected) {
-          this.take(connectedDevice);
+          search.take();
           await connectedDevice.loadProfiles();
-          if (this.isGivenBack(connectedDevice)) {
+          if (search.isGivenBack) {
             return;
           }
 
@@ -1355,8 +1346,8 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceGaggiuinoPreparationDevice(
+    search: MachineSearch,
     connectedDevice: GaggiuinoDevice,
-    _brew: Brew = null,
   ) {
     if (
       this.data.preparationDeviceBrew.type !==
@@ -1371,13 +1362,13 @@ export class BrewBrewingPreparationDeviceComponent
     await connectedDevice.deviceConnected().then(
       async () => {
         await this.uiAlert.hideLoadingSpinner();
-        if (!this.isGivenBack(connectedDevice)) {
-          this.take(connectedDevice);
+        if (!search.isGivenBack) {
+          search.take();
         }
       },
       async () => {
         await this.uiAlert.hideLoadingSpinner();
-        if (this.isGivenBack(connectedDevice)) {
+        if (search.isGivenBack) {
           return;
         }
         //Not connected
@@ -1392,15 +1383,9 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceSanremoYOUPreparationDevice(
-    ownDevice: SanremoYOUDevice,
+    search: MachineSearch,
     _brew: Brew = null,
   ) {
-    // The machine accepts one socket client: the brew joins one a screen holds open.
-    const held = this.injector.get(SanremoMachines).hold(ownDevice);
-    this.giveBackSanremo = held.release;
-    const connectedDevice = held.device;
-    connectedDevice.usePreparation(this.preparation);
-    this.activeConnectingDevice = connectedDevice;
     if (
       this.data.preparationDeviceBrew.type !==
         PreparationDeviceType.SANREMO_YOU ||
@@ -1433,12 +1418,12 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     await this.uiAlert.showLoadingSpinner();
-    const answers = await connectedDevice.deviceConnected().then(
+    const answers = await search.device.deviceConnected().then(
       () => true,
       () => false,
     );
     await this.uiAlert.hideLoadingSpinner();
-    if (this.giveBackSanremo !== held.release) {
+    if (search.isGivenBack) {
       // It was left, or another method was chosen, before the machine answered.
       return;
     }
@@ -1451,7 +1436,7 @@ export class BrewBrewingPreparationDeviceComponent
       );
       return;
     }
-    this.take(connectedDevice);
+    search.take();
     if (this.baristamode === true) {
       this.data.preparationDeviceBrew.params.selectedMode =
         SanremoYOUMode.LISTENING_AND_CONTROLLING;
@@ -1511,8 +1496,8 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceGaggimatePreparationDevice(
+    search: MachineSearch,
     connectedDevice: GaggimateDevice,
-    _brew: Brew = null,
   ) {
     if (
       this.data.preparationDeviceBrew.type !==
@@ -1527,13 +1512,13 @@ export class BrewBrewingPreparationDeviceComponent
     await connectedDevice.deviceConnected().then(
       async () => {
         await this.uiAlert.hideLoadingSpinner();
-        if (!this.isGivenBack(connectedDevice)) {
-          this.take(connectedDevice);
+        if (!search.isGivenBack) {
+          search.take();
         }
       },
       async () => {
         await this.uiAlert.hideLoadingSpinner();
-        if (this.isGivenBack(connectedDevice)) {
+        if (search.isGivenBack) {
           return;
         }
         //Not connected
