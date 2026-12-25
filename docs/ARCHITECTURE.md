@@ -2232,6 +2232,16 @@ flowchart LR
   `brewDetailGroups()`, both with `@for`, so the reading order of screen readers
   and the Tab key matches the screen; the CSS `order` property is no longer used
   for it.
+- The views of a brew that are built anew have one chart for all of it, from before
+  the start until after the end: `LiveChartComponent`
+  (`src/components/brews/live/live-chart/`). It draws from the buffer that the brew is
+  recorded into, with the same renderer as every graph. What it draws in another way
+  than the graph of the form stands together in `LIVE_CHART_LOOK`, as options that are
+  off by default: the labels stand around the plot, a line is open where its device was
+  away, the axes hold a reference that is shown, and that has the colours of its lines.
+  Without this look both draw the same picture, pixel by pixel
+  (`live-chart-same-picture.spec.ts`). Whoever fills a `FlowSeriesBuffer` tells it with
+  `gap()` that the device of a line is away; the stored graph knows no gaps.
 
 ### Zoneless change detection
 

@@ -2,6 +2,7 @@ import type { ChartAnnotation } from '../../brew-chart-port';
 import { valueBoxes } from '../../inset-axes';
 import {
   BrewMarksPlugin,
+  placeLines,
   placeMarks,
   shortMarks,
   type PlotArea,
@@ -229,6 +230,29 @@ describe('brew marks plugin', () => {
       const [mark] = placeMarks([vline(5)], PLOT, toX, toY, width, 2);
       expect(mark.label).toEqual({ x: 72, y: 4, w: 64, h: 30 });
     });
+  });
+
+  it('places the lines alone where they lie with their labels', () => {
+    const marks: ChartAnnotation[] = [
+      vline(5),
+      vline(30, 'After the plot'),
+      { id: 'bloom', kind: 'range', t: 0, t2: 6, label: 'Pre-infusion' },
+      { id: 'bloom', kind: 'range', t: 15, t2: 25, label: 'Past its end' },
+      { id: 'target', kind: 'hline', y: 36, axisId: 'weight', label: 'Stop' },
+      { id: 'target', kind: 'hline', y: 60, axisId: 'weight', label: 'Above' },
+      { id: 'target', kind: 'hline', y: -5, axisId: 'weight', label: 'Below' },
+    ];
+    const labelled = placeMarks(marks, PLOT, toX, toY, width);
+    expect(labelled.length).toBe(4);
+    expect(placeLines(marks, PLOT, toX, toY)).toEqual(
+      labelled.map(({ mark, x, x2, y, line }) => ({
+        mark,
+        x,
+        x2,
+        y,
+        ...(line !== undefined && { line }),
+      })),
+    );
   });
 
   it('takes the short forms at a large text size, a symbol without text', () => {

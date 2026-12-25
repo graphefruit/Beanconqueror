@@ -4088,6 +4088,7 @@
     "GRAPH_MARK_STOP_SHORT": "Stop {{weight}} g",
     "GRAPH_MARK_BLOOM_SHORT": "Bloom",
     "GRAPH_MARK_PREINFUSION_SHORT": "Pre-infusion",
+    "GRAPH_MARK_STOP": "Stop",
     "GRAPH_CANNOT_BE_SHOWN": "This graph cannot be shown: its file is missing or damaged.",
     "GRAPH_REFERENCE_CANNOT_BE_SHOWN": "The reference curve cannot be shown: it has been deleted or its file is damaged.",
     "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION": "Brew by Weight Webhook",
