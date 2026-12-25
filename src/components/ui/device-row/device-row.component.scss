@@ -72,6 +72,7 @@
 // so whatever moves below the words begins there, too.
 :host(.flush) {
   --sign-room: calc(var(--bq-space-6) + var(--bq-space-2));
+  container-type: inline-size;
   gap: var(--bq-space-2) calc(var(--bq-space-1) * 2.5);
   min-height: calc(var(--bq-space-12) + var(--bq-space-3));
   padding-inline: var(--sign-room) 0;
@@ -111,6 +112,29 @@
   .reading {
     flex: none;
     font-size: var(--bq-type-subhead);
+  }
+
+  // With room for "1234.5 g" whatever it shows, or the words would break anew and the key
+  // move away from the finger while something is weighed.
+  .reading:not(:empty) {
+    min-width: 3.5em;
+    text-align: end;
+  }
+
+  // So a short key still fits beside both on a phone of 360.
+  .text:has(+ .reading:not(:empty)) {
+    flex-basis: min(8.75em, 100%);
+  }
+}
+
+// Large text: the value goes below the words and begins at their edge.
+@container (max-width: 14em) {
+  :host(.flush) .text:has(+ .reading:not(:empty)) {
+    flex-basis: 100%;
+  }
+
+  :host(.flush) .reading:not(:empty) {
+    text-align: start;
   }
 }
 

@@ -98,6 +98,9 @@ describe('DeviceRowComponent flush with its sheet', () => {
     host = fixture.componentInstance;
     document.body.append(element());
     await render();
+    // As wide as in the app, where the fonts of a value and its unit are there.
+    await document.fonts.load('600 1em "BQ Digits"');
+    await document.fonts.load('500 1em Inter');
   });
 
   afterEach(() => {
@@ -187,6 +190,51 @@ describe('DeviceRowComponent flush with its sheet', () => {
     expect(inRow('.act').top).toBeGreaterThan(inRow('.text').bottom);
     expect(inRow('.bq-figure').right).toBe(0);
     expect(inRow('.reading').middle).toBeCloseTo(inRow('.text').middle, 0);
+  });
+
+  // Between the sides of a sheet on phones of 320, 360, 390 and 412.
+  for (const width of [288, 328, 358, 380]) {
+    for (const text of ['100%', '150%', '200%']) {
+      it(`keeps its height and the place of its key while its value runs, ${width} wide, text at ${text}`, async () => {
+        document.documentElement.style.fontSize = text;
+        host.width.set(width);
+        host.battery.set('Battery 80%');
+        await render();
+
+        const seen = ['0.0', '18.0', '118.0', '1234.5', '-350.5'].map(
+          (value) => {
+            find('.bq-figure').firstChild.textContent = value;
+            const { height } = find('app-device-row').getBoundingClientRect();
+            const { left, top } = inRow('.act');
+            return { height, left, top };
+          },
+        );
+        expect(seen).toEqual(seen.map(() => seen[0]));
+      });
+    }
+  }
+
+  it('has the value and a short key beside the words from a phone of 360 on', async () => {
+    host.width.set(328);
+    await render();
+
+    expect(inRow('.act').right).toBe(0);
+    expect(inRow('.act').middle).toBeCloseTo(inRow('.text').middle, 0);
+    const value = find('.bq-figure').getBoundingClientRect();
+    expect(find('.act').getBoundingClientRect().left - value.right).toBeCloseTo(
+      10,
+      0,
+    );
+  });
+
+  it('begins the value below the words at their edge where it has no room beside them', async () => {
+    document.documentElement.style.fontSize = '200%';
+    host.width.set(288);
+    await render();
+
+    expect(inRow('.bq-figure').top).toBeGreaterThan(inRow('.text').bottom);
+    expect(inRow('.bq-figure').left).toBe(inRow('.name').left);
+    expect(inRow('.act').middle).toBeCloseTo(inRow('.reading').middle, 0);
   });
 
   it('marks what the brew lacks with a sign beside its colour, in the place of the dot', async () => {
