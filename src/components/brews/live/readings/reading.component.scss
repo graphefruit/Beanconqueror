@@ -4,8 +4,8 @@
 //                  --name-color where the name is more than a label
 //   --inset-block, --inset-inline   the room that is part of its key
 //   --place        with `fit`, how wide the place of the number is
-//   --layout       `grid` puts the name beside the number, with --between, which keeps them
-//                  apart
+//   --layout       `grid` puts the name beside the number; with --rows `center`, --align and
+//                  --between, which keeps them apart
 :host {
   position: relative;
   display: block;
@@ -18,7 +18,8 @@
 .value {
   display: var(--layout, block);
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: var(--align, center);
+  align-content: var(--rows, normal);
+  align-items: var(--align, start);
   column-gap: var(--between, 0);
   inline-size: 100%;
   block-size: 100%;

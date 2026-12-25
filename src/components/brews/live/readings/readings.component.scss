@@ -55,6 +55,7 @@ ion-icon {
 // The device is what such a card is about, so its name is strong. It stands beside the number.
 :host(.one:not(.large)) ul {
   --layout: grid;
+  --rows: center;
   --between: calc(var(--bq-space-1) * 3.5);
   --name-size: var(--bq-type-group);
   --name-weight: 600;
@@ -88,6 +89,7 @@ ion-icon {
     ul {
       --least: var(--bq-space-12);
       --layout: grid;
+      --rows: center;
       --align: baseline;
       --between: calc(var(--bq-space-1) * 2.5);
       grid-template-columns: minmax(0, 1fr);

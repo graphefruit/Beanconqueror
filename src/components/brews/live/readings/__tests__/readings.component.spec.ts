@@ -500,6 +500,20 @@ describe('ReadingsComponent', () => {
         left('small') + 14,
       );
       expect(page().querySelector('.state').textContent).toBe('verbunden');
+      const [number] = page().querySelectorAll('.digits > span');
+      const [key] = page().querySelectorAll('button');
+      const { top, bottom } = key.getBoundingClientRect();
+      expect(
+        Math.abs(
+          number.getBoundingClientRect().top - name.getBoundingClientRect().top,
+        ),
+      )
+        .withContext('both begin at the same height')
+        .toBeLessThan(3);
+      const state = page().querySelector('.state').getBoundingClientRect();
+      expect(name.getBoundingClientRect().top - top)
+        .withContext('in the middle of the row')
+        .toBeCloseTo(bottom - state.bottom, 0);
     });
 
     it('move neither their unit nor the name beside them, whatever lies on the scale', async () => {
