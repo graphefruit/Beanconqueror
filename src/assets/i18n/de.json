@@ -1657,7 +1657,12 @@
     },
     "BREW_FORM": {
         "EDIT": "Brühung bearbeiten",
-        "ADJUST_FIELDS": "Felder anpassen"
+        "ADJUST_FIELDS": "Felder anpassen",
+        "STARTS": "Startet",
+        "WAITS_FOR_SCALE": "Wartet auf die Waage",
+        "WAITS_FOR_MACHINE": "Wartet auf die Maschine",
+        "WAITS": "Wartet",
+        "RECORDS": "Läuft"
     },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Ausgefüllt wie {{when}}",

@@ -64,15 +64,31 @@ describe('the line below the title of a brew', () => {
   it('leads in the shot to the live view, as long as that is closed', () => {
     expect(line({ state: running })).toEqual({
       text: 'Recording · Live',
+      short: 'Recording · Live',
       leadsTo: { do: 'live' },
       isRecording: true,
     });
     expect(line({ state: running, isLiveOpen: true })).toEqual({});
   });
 
-  it('is not there while the brew is about to begin', () => {
-    expect(line({ state: { phase: 'starting' } })).toEqual({});
-    expect(line({ state: { phase: 'waiting', for: 'scale' } })).toEqual({});
+  it('leads there also while the brew is about to begin, and says what it waits for', () => {
+    const LINES: readonly [BrewState, string, string][] = [
+      [{ phase: 'starting' }, 'Starting · Live', 'Starting · Live'],
+      [
+        { phase: 'waiting', for: 'scale' },
+        'Waiting for the scale · Live',
+        'Waiting · Live',
+      ],
+      [
+        { phase: 'waiting', for: 'machine' },
+        'Waiting for the machine · Live',
+        'Waiting · Live',
+      ],
+    ];
+    for (const [state, text, short] of LINES) {
+      expect(line({ state })).toEqual({ text, short, leadsTo: { do: 'live' } });
+      expect(line({ state, isLiveOpen: true })).toEqual({});
+    }
   });
 
   it('says after the shot when that began, or the time that somebody has set, and leads nowhere', () => {

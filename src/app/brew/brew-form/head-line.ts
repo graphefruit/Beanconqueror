@@ -28,15 +28,29 @@ export interface HeadLineFacts {
   readonly keptAt?: number;
 }
 
+/** The keys of the text, and of the one where there is little room. */
+type Doing = readonly [text: string, short: string];
+
+/** What goes on with a brew that is under way, by its phase or by what it waits for. */
+const DOING: Readonly<
+  Partial<Record<BrewState['phase'] | 'scale' | 'machine', Doing>>
+> = {
+  starting: ['BREW_FORM.STARTS', 'BREW_FORM.STARTS'],
+  scale: ['BREW_FORM.WAITS_FOR_SCALE', 'BREW_FORM.WAITS'],
+  machine: ['BREW_FORM.WAITS_FOR_MACHINE', 'BREW_FORM.WAITS'],
+  running: ['LIVE.RECORDING', 'BREW_FORM.RECORDS'],
+};
+
 /**
- * Before the shot where the values come from, in it that the brew is recorded, and afterwards
- * when it was made; that of a stored one can be put right there. Empty where there is nothing to
- * say.
+ * Before the brew where the values come from; as long as it is under way what goes on, and the way
+ * into its live view; and afterwards when it was made, which can be put right for a stored one.
+ * Empty where there is nothing to say.
  */
 export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
   const { entry, state, isLiveOpen, keptAt } = facts;
-  if (state.phase === 'running') {
-    return isLiveOpen ? {} : recordingLine(words);
+  const doing = DOING[state.phase === 'waiting' ? state.for : state.phase];
+  if (doing) {
+    return isLiveOpen ? {} : liveLine(doing, state.phase === 'running', words);
   }
   if (entry.stored) {
     return {
@@ -48,16 +62,22 @@ export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
     const madeAt = savedTime(entry, state.shot, facts.fields);
     return madeAt ? { text: whenText(madeAt, words) } : {};
   }
-  const line = state.phase === 'before' ? sourceLine(entry, words, keptAt) : {};
+  const line = sourceLine(entry, words, keptAt);
   return line.text || line.without
     ? { ...line, leadsTo: { do: 'open', sheet: 'sources' } }
     : {};
 }
 
-function recordingLine({ t }: SourceWords): HeadLine {
+function liveLine(
+  [text, short]: Doing,
+  isRecording: boolean,
+  { t }: SourceWords,
+): HeadLine {
+  const live = t('LIVE.OPEN');
   return {
-    text: `${t('LIVE.RECORDING')} · ${t('LIVE.OPEN')}`,
+    text: `${t(text)} · ${live}`,
+    short: `${t(short)} · ${live}`,
     leadsTo: { do: 'live' },
-    isRecording: true,
+    ...(isRecording && { isRecording }),
   };
 }
