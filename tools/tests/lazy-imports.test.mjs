@@ -87,6 +87,29 @@ test('the helpers load the bean form and detail only on demand', () => {
   );
 });
 
+// EntityChooser loads the chooser of beans, grinders … by the tap on its field. Only the fields of
+// the older brew form bring theirs along.
+test('only the older brew form imports a chooser', () => {
+  const choosers = [
+    'bean-modal-select',
+    'mill-modal-select',
+    'preparation-modal-select',
+    'preparation-tool-modal-select',
+    'vessel-chooser',
+    'water-modal-select',
+  ];
+  assert.deepEqual(
+    staticImporters(files, `[^'"]*\\/(?:${choosers.join('|')})\\.component`),
+    [
+      join('src', 'app', 'vessel', 'vessel-field', 'vessel-field.component.ts'),
+      ...['brew-bean-parts', 'brew-brewing'].map((part) =>
+        join('src', 'components', 'brews', part, `${part}.component.ts`),
+      ),
+      join('src', 'directive', 'entity-picker.directive.ts'),
+    ],
+  );
+});
+
 // The list of all the fields of a brew belongs to its form. The quick repeat asks it as well, and
 // the start bundle holds that.
 test('the helpers load the fields of a brew only on demand', () => {

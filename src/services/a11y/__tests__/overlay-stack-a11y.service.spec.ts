@@ -9,6 +9,7 @@ interface FakeOverlay extends HTMLElement {
   showBackdrop?: boolean;
   backdropBreakpoint?: number;
   focusTrap?: boolean;
+  endsAbove?: HTMLElement;
 }
 
 type Phase = 'WillPresent' | 'DidPresent' | 'WillDismiss' | 'DidDismiss';
@@ -881,6 +882,205 @@ describe('OverlayStackA11yService', () => {
       page.append(views);
       await dismiss(await present());
       expect(views.hasAttribute('aria-hidden')).toBeFalse();
+    });
+  });
+
+  describe('with a sheet that ends above what stays in use', () => {
+    const NO_TRAP = 'ion-disable-focus-trap';
+    let form: FakeOverlay;
+    let head: HTMLElement;
+    let paper: HTMLElement;
+    let bar: HTMLElement;
+
+    /** As Ionic renders each modal: a wrapper that calls itself a modal dialog. */
+    async function presentDialog(
+      properties: Partial<FakeOverlay> = {},
+    ): Promise<FakeOverlay> {
+      const overlay = create('ion-modal', properties);
+      const dialog = doc.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      overlay.shadowRoot.append(dialog);
+      startPresenting(overlay);
+      finishPresenting(overlay);
+      await mutationsDelivered();
+      return overlay;
+    }
+
+    /** `openSheet` with `above`: Ionic does not hold the focus in it. */
+    function presentAbove(endsAbove: HTMLElement): Promise<FakeOverlay> {
+      return presentDialog({ endsAbove, focusTrap: false });
+    }
+
+    function isModal(overlay: FakeOverlay): boolean {
+      return (
+        overlay.shadowRoot
+          .querySelector('[role="dialog"]')
+          .getAttribute('aria-modal') === 'true'
+      );
+    }
+
+    beforeEach(async () => {
+      form = await presentDialog();
+      form.innerHTML =
+        '<div class="ion-page"><header></header><main></main><footer></footer></div>';
+      head = form.querySelector('header');
+      paper = form.querySelector('main');
+      bar = form.querySelector('footer');
+    });
+
+    it('leaves that alone in use of all that lies behind the sheet', async () => {
+      const sheet = await presentAbove(bar);
+
+      expect([head, paper, page].map(state)).toEqual([
+        CONCEALED,
+        CONCEALED,
+        CONCEALED,
+      ]);
+      expect([form, form.firstElementChild, bar, sheet].map(state)).toEqual([
+        UNTOUCHED,
+        UNTOUCHED,
+        UNTOUCHED,
+        UNTOUCHED,
+      ]);
+
+      fire(sheet, 'WillDismiss');
+      expect([head, paper].map(state))
+        .withContext('back as soon as the sheet starts to close')
+        .toEqual([UNTOUCHED, UNTOUCHED]);
+      finishDismissing(sheet);
+      await mutationsDelivered();
+      expect([head, paper, form].map(state)).toEqual([
+        UNTOUCHED,
+        UNTOUCHED,
+        UNTOUCHED,
+      ]);
+      expect(state(page)).toEqual(CONCEALED);
+    });
+
+    it('keeps out of use what the form itself has taken out of it meanwhile', async () => {
+      const sheet = await presentAbove(bar);
+      // The brew ends, and the form covers its live view again.
+      paper.inert = true;
+      await dismiss(sheet);
+
+      expect(state(paper)).toEqual({ ariaHidden: null, inert: '' });
+      expect(state(head)).toEqual(UNTOUCHED);
+    });
+
+    it('takes out of use what comes to the form while the sheet is open', async () => {
+      const sheet = await presentAbove(bar);
+      const warning = doc.createElement('p');
+
+      paper.after(warning);
+      await mutationsDelivered();
+      expect(state(warning)).toEqual(CONCEALED);
+
+      await dismiss(sheet);
+      expect(state(warning)).toEqual(UNTOUCHED);
+    });
+
+    it('does so in a page that is no dialog', async () => {
+      await dismiss(form);
+      page.innerHTML = '<main></main><footer></footer>';
+      const [content, foot] = page.children;
+
+      const sheet = await presentAbove(foot as HTMLElement);
+      expect([page, content, foot].map(state)).toEqual([
+        UNTOUCHED,
+        CONCEALED,
+        UNTOUCHED,
+      ]);
+
+      await dismiss(sheet);
+      expect(state(content)).toEqual(UNTOUCHED);
+    });
+
+    it('takes no more notice of that page once the sheet has closed', async () => {
+      await dismiss(form);
+      page.innerHTML = '<main></main><footer></footer>';
+      await dismiss(await presentAbove(page.querySelector('footer')));
+      const looks = spyOn(doc, 'querySelector').and.callThrough();
+
+      page.append(doc.createElement('p'));
+      await mutationsDelivered();
+
+      expect(looks).not.toHaveBeenCalled();
+    });
+
+    it('hides both below a question and gives them back after it', async () => {
+      const sheet = await presentAbove(bar);
+      const question = await present('ion-alert');
+      expect([form, sheet, page].map(state)).toEqual([
+        CONCEALED,
+        CONCEALED,
+        CONCEALED,
+      ]);
+
+      await dismiss(question);
+      expect([form, bar, sheet].map(state)).toEqual([
+        UNTOUCHED,
+        UNTOUCHED,
+        UNTOUCHED,
+      ]);
+      expect(state(paper)).toEqual(CONCEALED);
+    });
+
+    it('leaves the first sheet out of use below a second one', async () => {
+      const devices = await presentAbove(bar);
+      const connect = await presentAbove(bar);
+
+      expect([devices, paper].map(state)).toEqual([CONCEALED, CONCEALED]);
+      expect([connect, bar].map(state)).toEqual([UNTOUCHED, UNTOUCHED]);
+
+      await dismiss(connect);
+      expect([devices, bar].map(state)).toEqual([UNTOUCHED, UNTOUCHED]);
+    });
+
+    // A web view that takes the word of a modal dialog hides all beside it.
+    it('says of neither that it is the only thing in use', async () => {
+      expect(isModal(form)).toBeTrue();
+
+      const sheet = await presentAbove(bar);
+      expect([form, sheet].map(isModal)).toEqual([false, false]);
+
+      await dismiss(sheet);
+      expect(isModal(form)).toBeTrue();
+    });
+
+    it('lets the focus out of the form as long as the sheet is open', async () => {
+      const sheet = await presentAbove(bar);
+      expect(form.classList).toContain(NO_TRAP);
+
+      await dismiss(sheet);
+      expect(form.classList).not.toContain(NO_TRAP);
+    });
+
+    it('does not call the focus back into a form that closes with the sheet', async () => {
+      const sheet = await presentAbove(bar);
+      fire(form, 'WillDismiss');
+      fire(sheet, 'WillDismiss');
+      expect(form.classList).toContain(NO_TRAP);
+
+      finishDismissing(sheet);
+      expect(form.classList).toContain(NO_TRAP);
+      finishDismissing(form);
+      await mutationsDelivered();
+      expect(state(page)).toEqual(UNTOUCHED);
+    });
+
+    it('has a focus guard before the form, between both and after the sheet', async () => {
+      const sheet = await presentAbove(bar);
+      const [before, between, after] = focusGuards();
+
+      expect(focusGuards().length).toBe(3);
+      expect(form.previousElementSibling).toBe(before);
+      expect(form.nextElementSibling).toBe(between);
+      expect(sheet.previousElementSibling).toBe(between);
+      expect(sheet.nextElementSibling).toBe(after);
+
+      await dismiss(sheet);
+      expect(guarded(form)).toBeTrue();
     });
   });
 

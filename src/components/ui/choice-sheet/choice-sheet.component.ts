@@ -195,9 +195,7 @@ export async function openChosen<T>(
   styles: `
     /* Room at the end of the sheet, above the home bar. */
     ion-content {
-      --padding-bottom: calc(
-        var(--bq-space-4) + env(safe-area-inset-bottom, 0px)
-      );
+      --padding-bottom: calc(var(--bq-space-4) + var(--bq-sheet-inset));
     }
 
     ion-radio-group {

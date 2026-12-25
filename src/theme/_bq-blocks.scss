@@ -1270,6 +1270,147 @@ $bq-page: ':where(.bq-page):is(html *)';
     --height: 100%;
   }
 
+  // A sheet that ends above what stays in use below it, the bar of a brew that
+  // runs (`above` of openSheet). Its host has the rest of the screen, so the
+  // dimming ends there, too, and nothing in it keeps clear of the home bar.
+  ion-modal.bq-sheet.bq-sheet--above {
+    --bq-sheet-inset: 0px;
+    --ion-backdrop-color: var(--bq-brew-scrim-color);
+    --ion-backdrop-opacity: var(--bq-brew-scrim-opacity);
+    bottom: var(--bq-sheet-above);
+
+    // Takes the taps beside the sheet, which its backdrop lets through.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: auto;
+    }
+
+    .ion-page {
+      --ion-safe-area-bottom: 0px;
+      padding-bottom: 0;
+    }
+  }
+
+  // A sheet in the form of a brew (`flat` of openSheet): as light as a card, at
+  // most 600 wide on a phone in landscape as well, and as high as the screen
+  // lets it be. Its rows stand on it without a card, their words at the edge of
+  // the title; the pressed ground, the ring and the line of a row reach beyond
+  // them.
+  ion-modal.bq-sheet.bq-sheet--flat {
+    --bq-surface-sheet: var(--bq-surface-card);
+    --width: min(100%, var(--bq-sheet-max-width));
+
+    // One line between two rows, whether Ionic draws it or the block of a choice.
+    --bq-border-subtle: var(--bq-card-line);
+    --ion-item-border-color: var(--bq-card-line);
+
+    // What can be chosen or switched on has the edge of a field; off, a switch
+    // is empty but for a small knob of ink.
+    --bq-control-border: var(--bq-border-field);
+    --bq-control-toggle-off: var(--bq-surface-card);
+    --bq-control-toggle-off-border: var(--bq-border-field);
+    --bq-control-handle: var(--bq-text-secondary);
+    --bq-toggle-width: 46px;
+    --bq-toggle-height: 28px;
+    --bq-toggle-handle-size: 22px;
+    --bq-toggle-border-width: 2px;
+
+    // With a search it is as high from the start as it gets, so the field stays
+    // under the finger while the list below it gets shorter.
+    &:has(ion-searchbar) {
+      --height: 100%;
+    }
+
+    &:not(.bq-sheet--tall, :has(ion-searchbar)) {
+      --max-height: calc(
+        100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
+      );
+    }
+
+    // Chosen or switched on is red here, in every row. The marks keep their size
+    // at large text, so the names get the room.
+    ion-radio {
+      --border-width: var(--bq-control-border-width);
+      --color-checked: var(--bq-action-primary);
+
+      &::part(container) {
+        width: 22px;
+        height: 22px;
+      }
+    }
+
+    ion-checkbox {
+      --size: 26px;
+      --checkbox-background-checked: var(--bq-action-primary);
+      --border-color-checked: var(--bq-action-primary);
+      --checkmark-color: var(--bq-action-primary-contrast);
+    }
+
+    ion-toggle {
+      --track-background-checked: var(--bq-action-primary);
+      --handle-background-checked: var(--bq-action-primary-contrast);
+      --handle-box-shadow: none;
+
+      &:not(.toggle-checked)::part(handle) {
+        transform: scale(0.73);
+      }
+    }
+
+    ion-list.bq-rows {
+      --row-reach: calc(var(--bq-space-1) * 2.5);
+      --bq-radius-card: var(--bq-radius-tile);
+      margin-inline: calc(var(--bq-gutter) - var(--row-reach));
+      border: 0;
+      box-shadow: none;
+      // A short word of a name goes to the next line whole.
+      hyphenate-limit-chars: 11 4 4;
+      -webkit-hyphenate-limit-before: 4;
+      -webkit-hyphenate-limit-after: 4;
+
+      ion-item {
+        --padding-start: var(--row-reach);
+        --inner-padding-end: var(--row-reach);
+        --background-activated: var(--bq-surface-fill);
+        --background-activated-opacity: 1;
+        --background-focused-opacity: 0;
+      }
+
+      ion-item:not(.item-lines-none, :last-of-type) {
+        --border-width: 0 0 1px;
+        --inner-border-width: 0;
+      }
+
+      // The ring goes round the row, not round the mark in it as well.
+      ion-item.ion-focused
+        > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+        outline: none;
+      }
+
+      // The name leads its row; what stands below it is quiet.
+      :is(.name, .label, .choice-label),
+      :is(ion-toggle, ion-checkbox)::part(label) {
+        font-weight: 600;
+      }
+
+      &.bq-choice-rows .label {
+        font-size: var(--bq-type-body);
+      }
+
+      .radio-label-placement-end::part(label),
+      .checkbox-label-placement-end::part(label) {
+        margin-inline-start: var(--bq-space-3);
+      }
+
+      // Not at rest: a rounded row bends the line below it.
+      ion-item:is(.ion-focused, .ion-activated)::part(native),
+      ion-item > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+        border-radius: var(--bq-radius-tile);
+      }
+    }
+  }
+
   // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
   // entries scroll within.
   ion-modal.bq-action-sheet {
@@ -1302,6 +1443,16 @@ $bq-page: ':where(.bq-page):is(html *)';
     // !important), so the dialog is rounded on its part.
     &::part(content) {
       border-radius: var(--bq-radius-card);
+    }
+  }
+
+  // A sheet in the form of a brew has a wider edge as a dialog.
+  &.bq-tablet ion-modal.bq-sheet.bq-sheet--flat:not(.modal-sheet) {
+    --width: min(520px, calc(100% - 2 * var(--bq-space-8)));
+    --max-height: calc(100% - 2 * var(--bq-space-6));
+
+    .ion-page {
+      --bq-gutter: var(--bq-space-6);
     }
   }
 

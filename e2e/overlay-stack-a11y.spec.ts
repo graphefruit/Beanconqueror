@@ -5,6 +5,7 @@ import { openFirstBeanCard } from './support/beans';
 import {
   BREW_TEST_START,
   brewAction,
+  brewBar,
   brewField,
   openAddBrew,
 } from './support/brew-form';
@@ -388,6 +389,66 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
   const box = (await back.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(connectPressure).toHaveCount(0);
+  await expect(groundCoffee).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+test('a sheet that ends above the bar of a brew leaves that alone in reach', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BREW_TEST_START });
+  await startWithFirstBrew(page, BREW_TEST_START);
+  await openAddBrew(page);
+  const keys = brewBar(page).getByRole('button');
+  const groundCoffee = brewField(page, 'Dose (g)');
+  await expect(groundCoffee).toBeVisible();
+
+  // No screen has such a sheet yet. One that is opened with the same properties
+  // stands in for it.
+  await page.evaluate(() => {
+    const sheet = Object.assign(document.createElement('ion-modal'), {
+      breakpoints: [0, 1],
+      initialBreakpoint: 1,
+      handleBehavior: 'none',
+      focusTrap: false,
+      endsAbove: document.querySelector('ion-modal app-brew-bar'),
+      isOpen: true,
+    });
+    for (const name of ['Close view', 'Set now']) {
+      const button = document.createElement('button');
+      button.textContent = name;
+      sheet.append(button);
+    }
+    document.querySelector('ion-app')?.append(sheet);
+  });
+  const close = page.getByRole('button', { name: 'Close view' });
+  const set = page.getByRole('button', { name: 'Set now' });
+  await waitUntilOpen(close);
+
+  // The form is still a dialog in the tree, with nothing in it but its bar.
+  await expect(page.getByRole('dialog')).toHaveCount(2);
+  await expect(keys.last()).toBeVisible();
+  await expect(groundCoffee).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Brew options' })).toHaveCount(
+    0,
+  );
+
+  // From the end of the sheet Tab goes on to the bar, and from there to the
+  // sheet; Shift+Tab goes the same way back.
+  await set.focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(keys.first()).toBeFocused();
+  await keys.last().focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(close).toBeFocused();
+  await page.keyboard.press(tabKey(page, true));
+  await expect(keys.last()).toBeFocused();
+  await keys.first().focus();
+  await page.keyboard.press(tabKey(page, true));
+  await expect(set).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(close).toHaveCount(0);
   await expect(groundCoffee).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });
