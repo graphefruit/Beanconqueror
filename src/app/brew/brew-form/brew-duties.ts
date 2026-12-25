@@ -2,16 +2,18 @@ import { inject, Injectable } from '@angular/core';
 
 import { IonModalToken } from '@ionic/angular';
 
+import { injectScreenOn } from '../screen-on';
 import { BrewAnew } from './brew-anew';
 import { BrewEntryState } from './brew-entry-state';
 import { BREW_FORM_MODE } from './brew-form-mode';
+import { BrewFormSources } from './brew-form-sources';
 import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
 import { KeptDraft } from './kept-draft';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
- * on leaving, and the place.
+ * on leaving, the place and the screen that stays on.
  */
 @Injectable()
 export class BrewDuties {
@@ -22,6 +24,11 @@ export class BrewDuties {
   private readonly place = inject(BrewPlace);
   private readonly leaving = new BrewLeaving();
   private readonly anew = new BrewAnew();
+
+  constructor() {
+    const { settings } = inject(BrewFormSources);
+    injectScreenOn(() => settings().wake_lock);
+  }
 
   /** The page is open and its brew is there. */
   public begin(): void {
