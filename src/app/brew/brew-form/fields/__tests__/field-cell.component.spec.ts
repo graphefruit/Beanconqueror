@@ -292,6 +292,25 @@ describe('FieldCellComponent', () => {
       ]);
     });
 
+    it('keeps those that stand there, also of a time that was typed before', async () => {
+      const last = async () => {
+        field().focus();
+        await page.drawn();
+        const { length } = field().value;
+        field().setSelectionRange(length, length);
+        document.execCommand('delete');
+        return field().value;
+      };
+      expect(await last()).toBe('0:2');
+      field().blur();
+
+      await type('245');
+      field().blur();
+      await show({ ...BREW_TIME, text: '2:45' });
+
+      expect(await last()).toBe('2:4');
+    });
+
     it('gets them anew the next time, whatever was typed before', async () => {
       await type('2:4');
       field().blur();
