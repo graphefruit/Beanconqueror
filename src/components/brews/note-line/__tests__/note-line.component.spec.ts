@@ -5,7 +5,11 @@ import { addIcons } from 'ionicons';
 import { analyticsOutline, closeOutline } from 'ionicons/icons';
 
 import type { Sentence } from '../../../../interfaces/i18n/sentence';
-import { NoteAction, NoteLineComponent } from '../note-line.component';
+import {
+  NoteAction,
+  NoteDestination,
+  NoteLineComponent,
+} from '../note-line.component';
 
 const AGAIN: NoteAction = {
   press: 'again',
@@ -13,6 +17,11 @@ const AGAIN: NoteAction = {
   said: 'Erneut versuchen, Drucksensor',
 };
 const SAVE: NoteAction = { press: 'save', text: 'Save' };
+const CHANGES: NoteAction = {
+  press: 'changes',
+  text: 'Änderungen',
+  opens: 'sheet',
+};
 const DISCARD: NoteAction = {
   press: 'discard',
   text: 'Discard P1, 37 grams',
@@ -58,7 +67,7 @@ class HostComponent {
   public readonly tone = signal<'strong' | 'plain' | 'quiet'>('strong');
   public readonly warn = signal(false);
   public readonly icon = signal('');
-  public readonly opens = signal(false);
+  public readonly opens = signal<NoteDestination | undefined>(undefined);
   public readonly actions = signal<readonly NoteAction[]>([]);
   public readonly pressed: string[] = [];
   public opened = 0;
@@ -204,7 +213,7 @@ describe('NoteLineComponent', () => {
 
   it('opens something by its sentence where that leads on', async () => {
     host.text.set('Method → V60: 3 values new');
-    host.opens.set(true);
+    host.opens.set('sheet');
     host.actions.set([{ press: 'undo', text: 'Undo' }]);
     await render();
 
@@ -217,10 +226,37 @@ describe('NoteLineComponent', () => {
     expect([host.opened, host.pressed]).toEqual([1, []]);
   });
 
+  it('leads on with an arrow, and says so of a sheet, but not of a page', async () => {
+    host.text.set('On Visualizer');
+    host.actions.set([
+      CHANGES,
+      {
+        press: 'view',
+        text: 'View',
+        said: 'View on Visualizer, opens the browser',
+        opens: 'page',
+      },
+    ]);
+    host.opens.set('page');
+    await render();
+
+    const [changes, view] = keys();
+    const words = find('button.words');
+    for (const key of [changes, view, words]) {
+      expect(key.querySelector('.leads')).not.toBeNull();
+    }
+    expect(changes.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(view.hasAttribute('aria-haspopup')).toBe(false);
+    expect(words.hasAttribute('aria-haspopup')).toBe(false);
+    expect(view.getAttribute('aria-label')).toBe(
+      'View on Visualizer, opens the browser',
+    );
+  });
+
   it('says what it means also where its words are a key', async () => {
     host.text.set('Method → V60: 3 values new');
     host.more.set('Grind size, dose and water');
-    host.opens.set(true);
+    host.opens.set('sheet');
     await render();
 
     const words = find('button.words');

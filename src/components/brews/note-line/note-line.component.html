@@ -6,7 +6,7 @@
     <button
       type="button"
       class="words"
-      aria-haspopup="dialog"
+      [attr.aria-haspopup]="opens() === 'sheet' ? 'dialog' : null"
       (click)="opened.emit()"
     >
       <ng-container [ngTemplateOutlet]="words" />
@@ -22,7 +22,7 @@
         type="button"
         [class]="action.look"
         [attr.aria-label]="action.said ?? (action.icon ? action.text : null)"
-        [attr.aria-haspopup]="action.opens ? 'dialog' : null"
+        [attr.aria-haspopup]="action.opens === 'sheet' ? 'dialog' : null"
         [attr.aria-disabled]="action.isBlocked || null"
         (click)="act(action)"
       >

@@ -14,6 +14,13 @@ import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
 import type { Sentence } from '../../../interfaces/i18n/sentence';
 import { SentenceComponent } from '../../ui/sentence/sentence.component';
 
+/**
+ * Where a key with › leads: to a sheet over the page, which a screen reader is told, or to
+ * another page. One outside the app is named in what the key is `said` as: "View on
+ * Visualizer, opens the browser".
+ */
+export type NoteDestination = 'sheet' | 'page';
+
 /** What can be done about a line, a key at its end. */
 export interface NoteAction<P extends string = string> {
   /** Told by `acted`. */
@@ -25,8 +32,7 @@ export interface NoteAction<P extends string = string> {
   readonly icon?: string;
   /** What the line is there for, e.g. "Take over": a pill instead of a word. */
   readonly isMain?: boolean;
-  /** It leads on: › behind it. */
-  readonly opens?: boolean;
+  readonly opens?: NoteDestination;
   /** Not now, e.g. while it is tried. It keeps its place and its focus. */
   readonly isBlocked?: boolean;
 }
@@ -72,7 +78,7 @@ export class NoteLineComponent<P extends string = string> {
   /** Another sign before it; none when empty. */
   public readonly icon = input('');
   /** The words lead on, e.g. to what has changed: they are a key themselves, with ›. */
-  public readonly opens = input(false);
+  public readonly opens = input<NoteDestination>();
   public readonly actions = input<readonly NoteAction<P>[]>([]);
   /** A key at the end was pressed. */
   public readonly acted = output<P>();
