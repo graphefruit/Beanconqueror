@@ -3,4 +3,6 @@
 :host {
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  /* The bar has some room below it already, which counts for the edge of an iPhone. */
+  padding-bottom: calc(env(safe-area-inset-bottom) - var(--bq-space-3));
 }

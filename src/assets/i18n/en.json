@@ -56,6 +56,7 @@
         "RESET": "Reset",
         "RESUME": "Resume",
         "START": "Start",
+        "START_NAME": "Start timer",
         "START_NOW": "Start now",
         "WAIT_FOR_MACHINE": "Wait for the machine",
         "WAIT_FOR_MACHINE_SPOKEN": "Wait for the machine, {{machine}}",
@@ -1660,7 +1661,12 @@
     },
     "BREW_FORM": {
         "EDIT": "Edit brew",
-        "ADJUST_FIELDS": "Adjust fields"
+        "ADJUST_FIELDS": "Adjust fields",
+        "STARTS": "Starting",
+        "WAITS_FOR_SCALE": "Waiting for the scale",
+        "WAITS_FOR_MACHINE": "Waiting for the machine",
+        "WAITS": "Waiting",
+        "RECORDS": "Recording"
     },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Filled in like {{when}}",

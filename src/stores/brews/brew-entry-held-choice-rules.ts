@@ -27,12 +27,14 @@ import type { HeldEntry, HeldSources, NextHeld } from './brew-entry-held';
 import { askedFor, clockAfter, isTimeDropped } from './brew-entry-held-rules';
 import { withoutChange } from './brew-entry-rules';
 import { undoneChange, withChoice } from './brew-entry-undo-rules';
+import { isUnderWay } from './field-use-rules';
 import { machineChoice } from './machine-choice-rules';
 
 /**
  * Another bean, method, grinder or source for a brew in its form, as pure functions: what
  * follows in the draft (`brew-choice-rules.ts`), at the machine and in the clock, and the undo
- * of the last one.
+ * of the last one. Undefined while the brew is under way: what it is made with cannot be chosen
+ * then, though a chooser can still be open that was there before the scale has begun it.
  */
 
 /** The bean in a place of the brew, the first one unless there are several. */
@@ -41,7 +43,7 @@ export function chosenBean(
   bean: string,
   at: number,
   sources: HeldSources,
-): NextHeld {
+): NextHeld | undefined {
   const { draft } = held.entry;
   const chooseFirst = firstBeanOf(draft, sources);
   return withOther(held, withBeanAt(draft, at, bean, chooseFirst), sources);
@@ -52,7 +54,7 @@ export function addedBean(
   held: HeldEntry,
   bean: string,
   sources: HeldSources,
-): NextHeld {
+): NextHeld | undefined {
   const { draft } = held.entry;
   const shown = fieldsWith(draft.values, sources.choice);
   const next = withAnotherBean(draft, bean, shown.includes('bean_weight_in'));
@@ -63,7 +65,7 @@ export function removedBean(
   held: HeldEntry,
   at: number,
   sources: HeldSources,
-): NextHeld {
+): NextHeld | undefined {
   const { draft } = held.entry;
   const chooseFirst = firstBeanOf(draft, sources);
   return withOther(held, withoutBean(draft, at, chooseFirst), sources);
@@ -77,7 +79,7 @@ export function chosenMethod(
   held: HeldEntry,
   uuid: string,
   sources: HeldSources,
-): NextHeld {
+): NextHeld | undefined {
   const draft = choosePreparation(held.entry.draft, uuid, sources.choice);
   // Of its machine nobody has heard yet.
   const unheard = { ...sources, told: { connected: undefined } };
@@ -89,7 +91,7 @@ export function chosenMill(
   held: HeldEntry,
   mill: Pick<DraftValues, 'mill' | 'mill_burr'>,
   sources: HeldSources,
-): NextHeld {
+): NextHeld | undefined {
   const draft = chooseMill(held.entry.draft, mill, sources.choice);
   return withOther(held, draft, sources);
 }
@@ -99,7 +101,7 @@ export function chosenSource(
   held: HeldEntry,
   brew: object,
   sources: HeldSources,
-): NextHeld {
+): NextHeld | undefined {
   const draft = chooseSource(held.entry.draft, brew, sources.choice);
   return withOther(held, draft, sources);
 }
@@ -112,8 +114,11 @@ function withOther(
   held: HeldEntry,
   draft: BrewDraft,
   sources: HeldSources,
-): NextHeld {
+): NextHeld | undefined {
   const { entry } = held;
+  if (isUnderWay(sources.now)) {
+    return undefined;
+  }
   if (isEqual(draft.values, entry.draft.values)) {
     return { held };
   }
@@ -165,13 +170,19 @@ function withTimeNamed(draft: BrewDraft, time: ClockTime): BrewDraft {
   return { ...draft, change: { ...change, fields } };
 }
 
-/** The undo of the last choice; what the form does not show then goes with it. */
+/**
+ * The undo of the last choice; what the form does not show then goes with it. The time that lies
+ * in a stored shot is that of the shot, whatever fields there are.
+ */
 export function withoutChoice(
   held: HeldEntry,
-  { choice }: HeldSources,
-): NextHeld {
+  { choice, now }: HeldSources,
+): NextHeld | undefined {
   const { entry } = held;
   const { change } = entry.draft;
+  if (isUnderWay(now)) {
+    return undefined;
+  }
   if (!change) {
     return { held };
   }
@@ -179,6 +190,7 @@ export function withoutChoice(
   const after = undoneChange(entry, (field) => shown.includes(field));
   return {
     held: { ...held, entry: after },
-    ...clockAfter(entry, after, entry.changed?.time),
+    ...(now.phase === 'before' &&
+      clockAfter(entry, after, entry.changed?.time)),
   };
 }
