@@ -32,26 +32,16 @@ import {
   StopValues,
 } from '../../../stores/preparations/machine-rules';
 import {
-  StopOff,
   stopOffKind,
+  SWITCHED_ON_GRAMS,
   volumeTooSmall,
 } from '../../../stores/preparations/stop-weight-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { closeMachineSheet } from './machine-sheet';
-import { LagTexts } from './machine-texts';
+import { LagTexts, STOP_OFF_KEYS } from './machine-texts';
 
 /** What the sheet closes with; `reset`: the learned lag was set back. */
 export type StopAnswer = StopValues & { readonly reset?: boolean };
-
-const OFF_KEYS: Record<StopOff, string> = {
-  hand: 'PREPARATION_MACHINE_STOP_OFF_HAND',
-  program: 'PREPARATION_MACHINE_STOP_OFF_PROGRAM',
-  volume: 'PREPARATION_MACHINE_STOP_OFF_VOLUME',
-  script: 'PREPARATION_MACHINE_STOP_OFF_SCRIPT',
-};
-
-/** Where the stepper starts when "Stop at weight" is switched on: a double espresso. */
-const START_GRAMS = 36;
 
 /**
  * One program in one mode: "Stop at weight" with its weight,
@@ -244,7 +234,7 @@ export class MachineStopSheetComponent {
 
   protected readonly on = linkedSignal(() => this.entry().weight > 0);
   protected readonly weight = linkedSignal(() =>
-    this.entry().weight > 0 ? this.entry().weight : START_GRAMS,
+    this.entry().weight > 0 ? this.entry().weight : SWITCHED_ON_GRAMS,
   );
   protected readonly lag = linkedSignal(() => this.entry().lag.seconds);
   protected readonly brewByWeight = linkedSignal(
@@ -254,7 +244,9 @@ export class MachineStopSheetComponent {
   /** What happens to the shot without the stop. */
   protected readonly offKey = computed(
     () =>
-      OFF_KEYS[stopOffKind(this.type(), this.entry().program, this.volume())],
+      STOP_OFF_KEYS[
+        stopOffKind(this.type(), this.entry().program, this.volume())
+      ],
   );
   /** A lag acts only while the weight stops, a Xenia's while counted in. */
   protected readonly setsLag = computed(

@@ -12,6 +12,7 @@ import {
   StopEntry,
 } from '../../../stores/preparations/machine-rules';
 import {
+  StopOff,
   StopProgram,
   volumeTooSmall,
 } from '../../../stores/preparations/stop-weight-rules';
@@ -61,6 +62,14 @@ const LABEL_KEYS: Record<StopProgram, string> = {
   P3: 'PREPARATION_MACHINE_PROGRAM_P3',
   M: 'PREPARATION_MACHINE_PROGRAM_M',
   single: 'PREPARATION_MACHINE_STOP_WEIGHT',
+};
+
+/** What a shot does without "Stop at weight", with `program` and `ml` in the text. */
+export const STOP_OFF_KEYS: Readonly<Record<StopOff, string>> = {
+  hand: 'PREPARATION_MACHINE_STOP_OFF_HAND',
+  program: 'PREPARATION_MACHINE_STOP_OFF_PROGRAM',
+  volume: 'PREPARATION_MACHINE_STOP_OFF_VOLUME',
+  script: 'PREPARATION_MACHINE_STOP_OFF_SCRIPT',
 };
 
 /** "Program 1", or "Manual"; a shot that a place has started is stored without one. */
