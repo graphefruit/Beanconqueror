@@ -160,6 +160,20 @@ describe('a brew that is begun anew in its form', () => {
     }
   });
 
+  it('waits as the draft where the new one begins as somebody wants it back', async () => {
+    enterNote('for guests');
+    addPhoto('photos/1.jpg');
+    const { uuid } = form.brew.entry();
+    await beginAnew();
+
+    form.session.start('scaleWeight');
+    await form.messages.tap(UNDO);
+
+    expect(form.brew.entry().uuid).not.toBe(uuid);
+    expect(waiting()?.entry.uuid).toBe(uuid);
+    expect(form.files.deleted).toEqual([]);
+  });
+
   it('is gone for good once the next one is given up, too', async () => {
     addPhoto('photos/1.jpg');
     await beginAnew();

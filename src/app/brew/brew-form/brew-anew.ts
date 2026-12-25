@@ -54,7 +54,10 @@ export class BrewAnew {
       above: this.foot(),
     });
     if (isWanted) {
-      this.takeBack(draft);
+      if (!this.takeBack(draft)) {
+        // A scale has begun the new one in this very moment, so it waits for the next "+".
+        this.drafts.keep(brew);
+      }
     } else if (this.destroyRef.destroyed) {
       void this.drafts.discard(brew);
     } else if (!this.isOpen(brew)) {
@@ -67,11 +70,11 @@ export class BrewAnew {
   }
 
   /** With the photos that the new brew has got; `draft` is what waited for "+" before. */
-  private takeBack(draft: KeptEntry | undefined): void {
+  private takeBack(draft: KeptEntry | undefined): boolean {
     const { anew } = this.brew.undos();
     const added = anew ? photosSince(this.brew.entry(), anew) : [];
     if (!this.editor.takeBack('anew')) {
-      return;
+      return false;
     }
     const { photos } = this.brew.entry();
     photos.attachments = [...photos.attachments, ...added];
@@ -81,6 +84,7 @@ export class BrewAnew {
       this.draft.keep(draft);
     }
     this.drafts.tellBack({ above: this.foot() });
+    return true;
   }
 
   private foot(): HTMLElement | undefined {
