@@ -36,6 +36,7 @@ function keepWithRecorder(): void {
             milliseconds: brew.brew_time_milliseconds,
           },
           beverage: shotWeight,
+          temperature: brew.brew_temperature,
         },
         flow: flowProfile,
         averageFlow: avgFlow,

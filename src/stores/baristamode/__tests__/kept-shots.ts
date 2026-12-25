@@ -361,8 +361,10 @@ function entryOf(
   return {
     ...values,
     brew_time_milliseconds: values.brew_time_milliseconds ?? 0,
-    // The barista mode takes nothing of these.
+    // Known wrong, as the machine tells what it brews with: 'is stored with the temperature the
+    // machine brewed with' in barista-shot-end.characterization.spec.ts.
     brew_temperature: 0,
+    // The barista mode takes nothing of these.
     coffee_first_drip_time: 0,
     coffee_first_drip_time_milliseconds: 0,
     coffee_blooming_time: 0,
