@@ -166,7 +166,7 @@ export function askedFor(
 export function withAnswer(held: HeldEntry, sources: AskedSources): HeldEntry {
   const { entry, undos } = held;
   const asked = askedFor(held, entry.draft, sources);
-  const { reset, imported, emptied } = undos;
+  const { reset, imported, emptied, anew } = undos;
   return {
     ...held,
     entry: withMachine(entry, asked),
@@ -176,9 +176,25 @@ export function withAnswer(held: HeldEntry, sources: AskedSources): HeldEntry {
       ...(reset && { reset: { ...reset, ...stepWithMachine(reset, asked) } }),
       ...(imported && { imported: stepWithMachine(imported, asked) }),
       ...(emptied && { emptied: stepWithMachine(emptied, asked) }),
+      ...(anew && {
+        anew: {
+          ...anew,
+          ...givenUpWithAnswer(anew.held, sources),
+          after: withMachine(anew.after, asked),
+        },
+      }),
     },
     isChoiceGone: held.isChoiceGone || isChoiceGone(entry, asked),
   };
+}
+
+/** It is asked for itself: it began with a brew of its own, and its shot can be over. */
+function givenUpWithAnswer(
+  givenUp: HeldEntry,
+  sources: AskedSources,
+): Pick<Undos['anew'], 'held' | 'before'> {
+  const held = withAnswer(givenUp, sources);
+  return { held, before: held.entry };
 }
 
 /** What a brew becomes with what its session tells. */
