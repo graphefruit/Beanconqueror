@@ -40,6 +40,7 @@ import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
+import { brewSuggestions } from './brew-suggestions';
 import { AdjustLineComponent } from './cards/adjust-line.component';
 import { BeansCardComponent } from './cards/beans-card.component';
 import { BrewingCardComponent } from './cards/brewing-card.component';
@@ -106,6 +107,7 @@ export class BrewFormComponent {
   protected readonly live = inject(LiveLayer);
   protected readonly countdown = inject(AutomaticSave).secondsLeft;
   protected readonly isSaving = inject(BrewFormSave).isSaving;
+  protected readonly suggestions = brewSuggestions();
 
   protected readonly phase = computed(() => this.session.state().phase);
 

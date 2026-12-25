@@ -22,11 +22,13 @@ import {
   STEPPER_VALUE_KEY,
   StepperComponent,
 } from '../../../../components/ui/stepper/stepper.component';
+import type { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { appLanguage } from '../../../../services/i18n/app-language';
 import type { FieldView } from '../../../../stores/brews/field-view';
 import type { PhotoOwner } from '../../../../stores/photo-rules';
 import { BrewFieldComponent } from '../fields/brew-field.component';
+import { FieldCellComponent } from '../fields/field-cell.component';
 import { formFoot } from '../form-foot';
 import type { Told } from '../told';
 import {
@@ -51,6 +53,7 @@ interface RatedBrew {
   imports: [
     BrewFieldComponent,
     CellGridComponent,
+    FieldCellComponent,
     IonIcon,
     PhotoAddComponent,
     StarRatingComponent,
@@ -76,6 +79,8 @@ export class RatingCardComponent {
   public readonly photos = input.required<PhotoOwner>();
   /** Of the bean, which titles a photo that is opened. */
   public readonly name = input('');
+  /** What earlier brews were. */
+  public readonly suggestCoffeeType = input<Suggest>();
   public readonly told = output<Told>();
 
   protected readonly leftOutId = 'brew-rating-left-out';

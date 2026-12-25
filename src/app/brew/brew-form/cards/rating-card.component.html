@@ -49,6 +49,12 @@
             (click)="told.emit({ do: 'notYet' })"
           />
         }
+      } @else if (view.key === 'coffee_type') {
+        <app-field-cell
+          [view]="view"
+          [suggest]="suggestCoffeeType()"
+          (told)="told.emit($event)"
+        />
       } @else {
         <app-brew-field [view]="view" (told)="told.emit($event)" />
       }
