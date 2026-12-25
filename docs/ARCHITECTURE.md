@@ -1967,7 +1967,7 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2950 lines]
+    Form[BrewBrewingComponent<br/>brew form, 3000 lines]
     Graph[BrewBrewingGraphComponent<br/>graph, start of a brew, 1900 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
