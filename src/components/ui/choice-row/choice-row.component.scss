@@ -116,3 +116,126 @@ svg {
 :host-context([dir='rtl']) svg {
   transform: scaleX(-1);
 }
+
+// Led by its name: what it is about in two lines, how it stands small at the end. State
+// and arrow stay together and move below where they leave the lines too little room.
+:host(.strong) {
+  --bq-figure-unit: currentColor;
+  container-type: inline-size;
+
+  .choice {
+    flex-wrap: wrap;
+    gap: var(--bq-space-1) calc(var(--bq-space-1) * 2.25);
+    min-height: var(--bq-field-height);
+    padding-block: calc(var(--bq-space-1) * 1.5);
+    padding-inline: var(--bq-space-3) calc(var(--bq-space-1) * 2.5);
+    border-radius: var(--bq-radius-tile);
+
+    &::after {
+      content: none;
+    }
+
+    &:active {
+      background: var(--bq-surface-fill);
+    }
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  }
+
+  .sign {
+    flex: none;
+    width: var(--bq-space-6);
+    height: var(--bq-space-6);
+    color: var(--bq-text-secondary);
+  }
+
+  .words {
+    display: flex;
+    flex: 1 1 5.75em;
+    flex-direction: column;
+    min-width: 0;
+    font-size: var(--bq-type-group);
+  }
+
+  .label {
+    font-weight: 600;
+    line-height: var(--bq-leading-subhead);
+  }
+
+  .description {
+    margin: 0;
+    padding: 0;
+    overflow-wrap: break-word;
+  }
+
+  .description,
+  .value {
+    font-size: var(--bq-type-label);
+    line-height: 1.35;
+  }
+
+  .label,
+  .description {
+    flex: none;
+  }
+
+  .label,
+  .description,
+  .value {
+    hyphens: manual;
+  }
+
+  .end {
+    display: flex;
+    align-items: center;
+    column-gap: inherit;
+    margin-inline-start: auto;
+  }
+
+  svg {
+    width: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
+    height: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
+    stroke-width: 2.25;
+  }
+}
+
+:host(.strong.warn) :is(.sign, .value) {
+  color: var(--bq-warn);
+  font-weight: 600;
+}
+
+// The card of a narrow phone.
+@container (max-width: 22em) {
+  :host(.strong) .choice {
+    column-gap: calc(var(--bq-space-1) * 1.5);
+    padding-inline-start: var(--bq-space-2);
+  }
+
+  :host(.strong) .words {
+    font-size: var(--bq-type-caption);
+  }
+}
+
+// Large text: the state stays beside the words only while they have most of the row.
+@container (max-width: 16.6em) {
+  :host(.strong) .words {
+    flex-basis: 65%;
+  }
+}
+
+@container (max-width: 10em) {
+  :host(.strong) :is(.label, .description, .value) {
+    hyphens: auto;
+  }
+}
+
+// The ground of the pressed row and its ring reach a little beyond the words.
+:host(.strong.flush) .choice {
+  width: calc(100% + 2 * var(--bq-space-2));
+  min-height: calc(var(--bq-space-12) + var(--bq-space-1));
+  margin-inline: calc(-1 * var(--bq-space-2));
+  padding-inline: var(--bq-space-2);
+}

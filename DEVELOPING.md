@@ -1268,6 +1268,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                 | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")      | `app-choice-row` (`action`, `actionName`, `act`)                       | `src/components/ui/choice-row/`                               |
+| Such a row led by its name, with a line below and how it stands         | `app-choice-row strong`, below a title `flush`; `icon`, `warn`         | `src/components/ui/choice-row/`                               |
 | Pick a bean, grinder, preparation … in a form                           | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
 | Ticks, chosen row and result of an equipment chooser                    | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
 | Rows, chips, empty state, list head, split view                         | the building blocks                                                    | `src/components/ui/`                                          |
