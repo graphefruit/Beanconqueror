@@ -1,0 +1,107 @@
+import { Provider, Type, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import german from '../assets/i18n/de.json';
+import english from '../assets/i18n/en.json';
+
+/** A component that has the part in a `.page` as wide as this, drawn with `drawn-part.scss`. */
+export interface PageOfPart {
+  readonly width: WritableSignal<number>;
+}
+
+/** A box in tenths of a pixel, counted from the top and from the start of the line. */
+export interface Place {
+  readonly from: number;
+  readonly to: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** A part of a screen as it is drawn, with the words and the fonts of the app. */
+export class DrawnPart<H extends PageOfPart> {
+  private fixture: ComponentFixture<H>;
+
+  /** In German, whose words are the longest. */
+  public async open(
+    host: Type<H>,
+    providers: readonly Provider[] = [],
+  ): Promise<void> {
+    TestBed.configureTestingModule({
+      imports: [host],
+      providers: [provideTranslateService(), ...providers],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', german);
+    translate.setTranslation('en', english);
+    this.fixture = TestBed.createComponent(host);
+    document.body.append(this.element);
+    // The faces of the tokens, or the widths would be those of another font.
+    for (const font of ['1rem Inter', '600 1rem "BQ Digits"']) {
+      await document.fonts.load(font);
+    }
+    await this.speak('de');
+  }
+
+  public close(): void {
+    this.element.remove();
+    document.documentElement.style.fontSize = '';
+  }
+
+  public get host(): H {
+    return this.fixture.componentInstance;
+  }
+
+  private get element(): HTMLElement {
+    return this.fixture.nativeElement as HTMLElement;
+  }
+
+  public find<E extends HTMLElement = HTMLElement>(selector: string): E {
+    const found = this.element.querySelector<E>(selector);
+    if (!found) {
+      throw new Error(`There is no ${selector}`);
+    }
+    return found;
+  }
+
+  public all<E extends HTMLElement = HTMLElement>(selector: string): E[] {
+    return [...this.element.querySelectorAll<E>(selector)];
+  }
+
+  public async drawn(): Promise<void> {
+    await this.fixture.whenStable();
+  }
+
+  public async speak(language: 'de' | 'en'): Promise<void> {
+    TestBed.inject(TranslateService).use(language);
+    await this.drawn();
+  }
+
+  /** @param textSize that of the phone, in percent */
+  public async resize(width: number, textSize = 100): Promise<void> {
+    document.documentElement.style.fontSize = `${textSize}%`;
+    this.host.width.set(width);
+    await this.drawn();
+  }
+
+  public place(part: Element | string): Place {
+    const element = typeof part === 'string' ? this.find(part) : part;
+    const page = this.find('.page').getBoundingClientRect();
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const isMirrored = this.find('.page').dir === 'rtl';
+    const tenths = (length: number) => Math.round(length * 10) / 10;
+    return {
+      from: tenths(isMirrored ? page.right - right : left - page.left),
+      to: tenths(isMirrored ? page.right - left : right - page.left),
+      top: tenths(top - page.top),
+      bottom: tenths(bottom - page.top),
+    };
+  }
+
+  /** What lies on top in the middle of a place of the page. */
+  public at(from: number, top: number): Element {
+    const page = this.find('.page').getBoundingClientRect();
+    return document.elementFromPoint(page.left + from, page.top + top);
+  }
+}

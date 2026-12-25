@@ -1649,6 +1649,12 @@
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
         "BAG_EMPTY": "the bag is empty"
     },
+    "BREW_PLATE": {
+        "FRESH": "new after the change",
+        "STOP": "Stop",
+        "WATER": "Water",
+        "TEMPERATURE": "Temperature"
+    },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Filled in like {{when}}",
         "FILLED_LIKE_SHORT": "like {{when}}",

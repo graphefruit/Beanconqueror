@@ -1,0 +1,75 @@
+@let name = view().label | translate;
+@let unitSaid = view().unitSaid ?? view().unit;
+<div class="value" [class.fresh]="view().fresh">
+  @if (isOpen()) {
+    <label
+      class="number bq-figure"
+      [class.taken]="isTaken()"
+      [attr.for]="id()"
+      (animationend)="isTaken.set(false)"
+    >
+      <span class="typed" [attr.data-text]="shown() || none">
+        <app-digit-roll [step]="step()" />
+        <input
+          #field
+          type="text"
+          appSelectOnFocus
+          autocomplete="off"
+          enterkeyhint="done"
+          [id]="id()"
+          [attr.inputmode]="view().inWords ? null : 'decimal'"
+          [placeholder]="none"
+          [attr.aria-label]="unitSaid ? name + ', ' + unitSaid : name"
+          [attr.aria-describedby]="view().fresh ? noteId : null"
+          (input)="typed.set(field.value)"
+          (keydown.enter)="field.blur()"
+          (blur)="leave()"
+        />
+      </span>
+      @if (unit()) {
+        <small aria-hidden="true">{{ unit() }}</small>
+      }
+    </label>
+  } @else {
+    <span class="visually-hidden">{{
+      'A11Y.CELL_VALUE'
+        | translate
+          : {
+              label: name,
+              value: shown()
+                ? shown() + ' ' + (unitSaid ?? '')
+                : ('A11Y.CELL_EMPTY' | translate),
+            }
+    }}</span>
+    <span class="number bq-figure" aria-hidden="true"
+      >{{ shown() || none }}
+      @if (unit()) {
+        <small>{{ unit() }}</small>
+      }
+    </span>
+  }
+  <span class="name">
+    <!-- The field says its whole name itself. -->
+    <label aria-hidden="true" [attr.for]="id()" [attr.data-name]="name">
+      <span class="whole">{{ name }}</span>
+      @if (view().short; as short) {
+        <span class="short">{{ short | translate }}</span>
+      }
+    </label>
+    @if (isOpen() && view().fromScale; as take) {
+      <button
+        type="button"
+        class="scale"
+        [attr.aria-label]="take | translate"
+        (click)="this.take()"
+      >
+        <ion-icon name="beanconqueror-nodo-kitchen-scale" aria-hidden="true" />
+      </button>
+    }
+  </span>
+  @if (view().fresh) {
+    <span class="visually-hidden" [id]="noteId">{{
+      'BREW_PLATE.FRESH' | translate
+    }}</span>
+  }
+</div>

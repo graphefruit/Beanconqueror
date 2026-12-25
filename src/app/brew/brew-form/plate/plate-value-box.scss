@@ -1,0 +1,78 @@
+@use '../../../../theme/field-box';
+
+// The box of a number that is missing, like those of the cards: name on top, the number at the
+// lower edge, the sign of the scale at its end. It fills the place that its row gives it.
+:host(.box) {
+  justify-items: stretch;
+
+  .value {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    @include field-box.box;
+    padding-inline: var(--bq-plate-box-pad, calc(var(--bq-space-1) * 2.5));
+
+    &:has(input:focus-visible) {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      @include field-box.focus;
+    }
+  }
+
+  // All of it is touched.
+  .number {
+    position: static;
+    align-self: start;
+    font-size: var(--bq-type-subhead);
+    line-height: 1.5rem;
+
+    &::after {
+      inset: 0;
+    }
+  }
+
+  .typed::before {
+    content: none;
+  }
+
+  input::placeholder {
+    @include field-box.no-value;
+  }
+
+  .name {
+    display: block;
+    order: -1;
+  }
+
+  .name label {
+    @include field-box.label-breaks;
+  }
+
+  // It gives way to the number.
+  .scale {
+    --sign: clamp(var(--bq-space-6), 1.5rem, 36px);
+    position: absolute;
+    inset-block-end: calc(var(--bq-space-1) + 0.75rem - var(--sign) / 2);
+    inset-inline-end: calc(
+      var(--bq-plate-box-pad, calc(var(--bq-space-1) * 2.5)) - var(
+          --bq-space-1
+        ) /
+        4
+    );
+    width: var(--sign);
+    height: var(--sign);
+
+    ion-icon {
+      width: 100%;
+      height: 100%;
+    }
+
+    &::after {
+      inset: calc(var(--bq-space-1) * -2.5);
+    }
+  }
+
+  .value:has(input:not(:placeholder-shown)) .scale {
+    display: none;
+  }
+}
