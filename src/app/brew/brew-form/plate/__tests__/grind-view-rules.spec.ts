@@ -104,6 +104,23 @@ describe('the grind size on the plate', () => {
     expect(typedGrind('22', undefined)).toBe('22');
   });
 
+  it('leaves a unit behind that means nothing on its grinder, as a step does', () => {
+    const typedOver = (scale: IGrindScale, given?: Given) => {
+      const { size, ownUnit } = grindView(
+        facts('20 Klicks', scale, { origin: OWN, given }),
+      );
+      return [size.text, size.unit, typedGrind('15', ownUnit)];
+    };
+
+    // It has got a scale since then.
+    expect(typedOver(NUMBER)).toEqual(['20', 'Klicks', '15']);
+    // Written for another grinder, which had none.
+    const grindFor = { name: 'Alte Mühle', scale: TEXT_SCALE };
+    for (const scale of [NUMBER, TEXT_SCALE]) {
+      expect(typedOver(scale, { grindFor })).toEqual(['20', 'Klicks', '15']);
+    }
+  });
+
   it('is typed on the keyboard of words, unless the user wants that for numbers', () => {
     const inWords = (grindAsNumber: boolean) =>
       grindView(facts('24', CLICKS, { words: { grindAsNumber } })).size.inWords;

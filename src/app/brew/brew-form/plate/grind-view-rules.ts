@@ -74,8 +74,10 @@ function numberOf({
 }: EarlierGrindFacts): Pick<GrindView, 'size' | 'ownUnit'> {
   const { label, text, state, fresh, hint } = size;
   const written = size.unit ? undefined : writtenGrind(text);
-  const ownUnit = written?.unit;
-  const unit = size.unit ?? ownUnit?.trim();
+  const unit = size.unit ?? written?.unit.trim();
+  // One of another grinder, or from before this one got its scale, means nothing here.
+  const goesAlong = words.grindScale.kind === 'text' && !hint;
+  const ownUnit = goesAlong ? written?.unit : '';
   // That of another grinder does not count in the scale of this one.
   const number = hint ? NaN : numberIn(text, words.grindScale);
   return {
