@@ -314,12 +314,18 @@ describe('The machine of a brew', () => {
       expect(driver.isCovered()).toBeTrue();
     });
 
+    it('is looked for until the search is over that was begun last', async () => {
+      await driver.wait(1200);
+      expect(driver.machineIs()).toBe('looked for');
+      await driver.wait(1500);
+      expect(driver.machineIs()).toBe('looked for');
+    });
+
     itKnownWrong(
-      'is looked for until the search is over that was begun last',
-      'the end of the one before says that it is away, and takes the message off the form',
+      'is looked for below its message until then',
+      'the end of the search before takes that off the form',
       async () => {
         await driver.wait(1200);
-        expect(driver.machineIs()).toBe('looked for');
         expect(driver.isCovered()).toBeTrue();
       },
     );

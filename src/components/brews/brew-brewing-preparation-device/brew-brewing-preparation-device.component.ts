@@ -811,6 +811,10 @@ export class BrewBrewingPreparationDeviceComponent
         await this.uiAlert.hideLoadingSpinner();
         this.reportNotConnected();
       }
+      if (search.isGivenBack) {
+        // The form was left, or another search has begun and says itself how that goes.
+        return;
+      }
     }
     const { type, params } = this.data.preparationDeviceBrew;
     if (
