@@ -215,6 +215,28 @@ describe('A brew session that throws its brew away', () => {
     expect(hand.run.parts.recorder.flow.weight.length).toBe(1);
   });
 
+  it('sets its scale back to the end where such a brew is gone by then as well, or its clock would count on', async () => {
+    await brew(3000);
+    const { length } = scale.commands;
+    const isReady = hand.run.reset();
+    hand.run.progress.begins('button');
+    hand.run.parts.scaleLink.holdForRecording();
+    hand.run.clock.start();
+    hand.run.stop('button');
+    expect(hand.run.load(undefined)).toBeTrue();
+
+    await advance(SET_BACK.length * DELAY);
+    await isReady;
+
+    const [tare, ...clock] = SET_BACK;
+    const stopOfTheBrew = SCALE_TIMER_COMMAND.STOP;
+    expect(scale.commands.slice(length)).toEqual([
+      tare,
+      stopOfTheBrew,
+      ...clock,
+    ]);
+  });
+
   it('counts the weight of its scale again that was ignored', async () => {
     hand.run.ignoreWeight(true);
     await brew(3000);
