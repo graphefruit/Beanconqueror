@@ -46,8 +46,8 @@ interface Kept {
 /** A whole shot of the barista mode, with what has to be left of it. */
 export interface KeptShot extends Kept {
   readonly title: string;
-  /** What the page of today does instead, where it does not keep the shot so. */
-  readonly today?: string;
+  /** Where the page of today keeps other values of the shot: what it does, and which they are. */
+  readonly today?: Pick<Kept, 'values'> & { readonly instead: string };
   /** What is different from a page that stops P1 at 36 g. */
   readonly setup?: BaristaSetup;
   /** From the button at the machine until all of it is kept. */
@@ -267,8 +267,11 @@ export const KEPT_SHOTS: readonly KeptShot[] = [
     ...STOPPED_BY_APP,
     title:
       'keeps a shot also when it is left right after its end, while the phone still stores its lag',
-    today:
-      'it is stored only after the lag, and by then nobody takes it any more',
+    today: {
+      instead:
+        'it is stored only after the lag, and by then nobody takes it any more',
+      values: undefined,
+    },
     act: async ({ driver, machine }) => {
       driver.storeSlowly(1500);
       machine.pressProgram(1);
@@ -281,7 +284,10 @@ export const KEPT_SHOTS: readonly KeptShot[] = [
     ...STOPPED_BY_APP,
     title:
       'keeps a shot also while nobody has closed the message that its lag could not be stored',
-    today: 'it is stored only once somebody has closed the message',
+    today: {
+      instead: 'it is stored only once somebody has closed the message',
+      values: undefined,
+    },
     act: async ({ pull }) => {
       spyOn(
         TestBed.inject(PreparationCommands),
@@ -298,7 +304,10 @@ export const KEPT_SHOTS: readonly KeptShot[] = [
     ...STOPPED_BY_APP,
     title:
       'keeps the weight that was to stop a shot, not the one typed meanwhile for the next',
-    today: 'it counts as one that has missed the new weight',
+    today: {
+      instead: 'it counts as one that has missed the new weight',
+      values: { ...STOPPED_BY_APP.values, desired_beverage_quantity: 40 },
+    },
     act: async ({ driver, machine }) => {
       machine.pressProgram(1);
       await driver.play(fastShot, { to: 5000 });
