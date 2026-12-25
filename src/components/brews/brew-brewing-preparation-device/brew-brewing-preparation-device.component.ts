@@ -84,7 +84,6 @@ import {
   Move2Params,
 } from '../../../classes/preparationDevice/move2/move2Device';
 import { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
-import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import {
   SanremoYOUDevice,
   SanremoYOUParams,
@@ -141,7 +140,7 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 import {
-  sanremoBrewLag,
+  sanremoLag,
   withLearnedLag,
   withParams,
 } from '../../../stores/preparations/machine-rules';
@@ -389,8 +388,18 @@ export class BrewBrewingPreparationDeviceComponent
           type,
           connected: this.connected(),
           driver,
-          lag: (program) =>
-            this.sanremoLag(driver as SanremoYOUDevice, program),
+          lag: (program) => {
+            // What is set on the page of the machine counts in the barista mode once that is
+            // closed, the lag as the weights: see baristaWeightsFromMachine().
+            const { connectedPreparationDevice } = (
+              this.baristamode ? driver : this.data
+            ).getPreparation();
+            return sanremoLag(
+              connectedPreparationDevice.customParams ?? {},
+              program,
+              this.baristamode,
+            );
+          },
         }
       : undefined;
   });
@@ -552,21 +561,6 @@ export class BrewBrewingPreparationDeviceComponent
     await this.changeStoredMachine((device) =>
       withParams(device, { [param]: weight }),
     );
-  }
-
-  /**
-   * Seconds the coffee runs on after a stop: for a new brew those set for the
-   * program on the page of the machine, in the barista mode those it learned.
-   */
-  private sanremoLag(driver: SanremoYOUDevice, program: StopProgram): number {
-    const learned = this.baristamode ? sanremoProgramNamed(program) : undefined;
-    return learned
-      ? driver.getResidualLagTimeByProgram(learned.number)
-      : sanremoBrewLag(
-          this.data.getPreparation().connectedPreparationDevice.customParams ??
-            {},
-          program,
-        );
   }
 
   /** Keeps the lag a barista shot taught its program. */
