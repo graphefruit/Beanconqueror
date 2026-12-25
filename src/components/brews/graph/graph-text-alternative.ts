@@ -86,7 +86,7 @@ export function describeMarks(
         return t('A11Y.GRAPH_MARK_RANGE', {
           name: mark.label,
           from: formatSeconds(mark.t ?? 0),
-          to: formatSeconds(mark.t2 ?? 0),
+          to: mark.figure ?? formatSeconds(mark.t2 ?? 0),
         });
       case 'hline':
         return t('A11Y.GRAPH_MARK_STOP_AT_WEIGHT', {
@@ -95,7 +95,7 @@ export function describeMarks(
       default:
         return t('A11Y.GRAPH_MARK_AT', {
           name: mark.label,
-          time: formatSeconds(mark.t ?? 0),
+          time: mark.figure ?? formatSeconds(mark.t ?? 0),
         });
     }
   });

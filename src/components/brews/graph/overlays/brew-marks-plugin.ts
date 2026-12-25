@@ -276,6 +276,29 @@ export function placeMarks(
   return placed;
 }
 
+/** The places of the marks alone, for a graph that has their labels around its plot. */
+export function placeLines(
+  marks: readonly ChartAnnotation[],
+  plot: PlotArea,
+  toX: (t: number) => number,
+  toY: (mark: ChartAnnotation) => number | null,
+): PlacedMark[] {
+  const right = plot.left + plot.width;
+  const bottom = plot.top + plot.height;
+  const levels = marks
+    .filter(({ kind }) => kind === 'hline')
+    .map((mark) => ({ mark, x: plot.left, x2: right, y: toY(mark) }))
+    .filter(({ y }) => y !== null && y >= plot.top && y <= bottom);
+  const moments = verticals(marks, plot, toX).map(({ mark, from, to }) => ({
+    mark,
+    x: Math.max(plot.left, from),
+    x2: Math.min(right, to),
+    y: plot.top,
+    ...(to >= plot.left && to <= right && { line: to }),
+  }));
+  return [...levels, ...moments];
+}
+
 /** A label grown to at least TAP_SIZE around its middle. */
 export function tapBox(label: LabelBox): LabelBox {
   const w = Math.max(TAP_SIZE, label.w);
@@ -317,6 +340,22 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
     }
     const ratio = pixelRatio(u);
     const { left, top, width, height } = u.bbox;
+    const plot: PlotArea = {
+      left: left / ratio,
+      top: top / ratio,
+      width: width / ratio,
+      height: height / ratio,
+    };
+    const toX = (t: number): number => u.valToPos(t, 'x', true) / ratio;
+    const toY = (mark: ChartAnnotation): number | null => {
+      const scale = state.scaleOf(mark.axisId ?? 'weight');
+      return scale && typeof u.scales[scale]?.min === 'number'
+        ? u.valToPos(mark.y ?? 0, scale, true) / ratio
+        : null;
+    };
+    if (state.labelsOutside) {
+      return placeLines(state.annotations, plot, toX, toY);
+    }
     const k = state.k ?? 1;
     const size = (k * graphFontPx(state.textScale)) / FONT_PX;
     const weight = u.axes.find((axis) => axis.scale === 'weight');
@@ -333,20 +372,9 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
         : 0;
     return placeMarks(
       this.shown(state),
-      {
-        left: left / ratio,
-        top: top / ratio,
-        width: width / ratio,
-        height: height / ratio,
-        inset,
-      },
-      (t) => u.valToPos(t, 'x', true) / ratio,
-      (mark) => {
-        const scale = state.scaleOf(mark.axisId ?? 'weight');
-        return scale && typeof u.scales[scale]?.min === 'number'
-          ? u.valToPos(mark.y ?? 0, scale, true) / ratio
-          : null;
-      },
+      { ...plot, inset },
+      toX,
+      toY,
       (text, bold) =>
         text ? this.textWidth(u.ctx, text, bold, ratio) : FONT_PX,
       size,
@@ -422,6 +450,11 @@ interface Look {
   grounded: boolean;
 }
 
+/** Width of the line of a moment in canvas px, `k` as the size factor of a picture. */
+export function markLineWidth(ratio: number, k = 1): number {
+  return Math.max(1, Math.round(1.5 * k * ratio));
+}
+
 /**
  * Ranges as one path, moments and range ends as rectangles, the stop weight
  * dashed.
@@ -439,7 +472,7 @@ function drawLines(u: uPlot, placed: readonly PlacedMark[], look: Look): void {
     ctx.fill();
   }
   ctx.fillStyle = colours.line;
-  const line = Math.max(1, Math.round(1.5 * k * r));
+  const line = markLineWidth(r, k);
   for (const { line: x } of placed) {
     if (x !== undefined) {
       ctx.fillRect(Math.round(x * r - line / 2), bbox.top, line, bbox.height);
@@ -485,33 +518,28 @@ function drawLabels(
   // uPlot leaves the alignment of the last axis it drew on the context.
   ctx.textAlign = 'left';
   for (const { mark, label } of labelled) {
+    const y = (label.y + label.h / 2) * r;
     ctx.fillStyle = mark.tappable ? colours.accent : colours.line;
     if (!mark.label && mark.symbol) {
-      drawDrop(ctx, label, look);
+      drawDrop(ctx, (label.x + label.w / 2) * r, y, FONT_PX * k * r);
       continue;
     }
     ctx.font = font(!!mark.tappable, k * r);
-    ctx.fillText(
-      mark.label,
-      (label.x + PAD_X * k) * r,
-      (label.y + label.h / 2) * r,
-    );
+    ctx.fillText(mark.label, (label.x + PAD_X * k) * r, y);
   }
 }
 
-/** The drop, as high as the text, in the middle of its label, in the fill colour set. */
-function drawDrop(
+/** The drop with its middle at x and y, `height` canvas px high, in the fill colour set. */
+export function drawDrop(
   ctx: CanvasRenderingContext2D,
-  box: LabelBox,
-  { text, r }: Look,
+  x: number,
+  y: number,
+  height: number,
 ): void {
   dropPath ??= new Path2D(DROP_PATH);
-  const s = (FONT_PX * text * r) / 17;
+  const s = height / 17;
   ctx.save();
-  ctx.translate(
-    (box.x + box.w / 2) * r - 10.5 * s,
-    (box.y + box.h / 2) * r - 9.6 * s,
-  );
+  ctx.translate(x - 10.5 * s, y - 9.6 * s);
   ctx.scale(s, s);
   ctx.fill(dropPath);
   ctx.restore();

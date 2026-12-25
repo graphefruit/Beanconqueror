@@ -1432,7 +1432,8 @@ connected or went, from the start of the form on.
   to `secondWeight()` of the recorder.
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista
-  page, the recording, then the view, which shows the flow of this very reading.
+  page, then the brew (`ReadingPath`), which records it and shows the flow of this
+  very reading, then who waits for the first weight.
 - Where two scales are set up, only that of the recording is read until the reset.
   Another one that connects meanwhile is neither read nor told anything, and is
   left as it is by the reset. For what a Sanremo YOU is told, for the end of a
@@ -1825,8 +1826,10 @@ Where one weighs it, the last drips belong to the brew: it goes on until they ar
 also below the dose and where the settings do not end an espresso by its flow, or until
 the cup or the scale is gone. A scale that reports only what changes says nothing any
 more by then, so five seconds without a weight count as well (`isOverWithMachine()`).
-The brew asks for that itself, with each weight and each tick of its clock, as a
-Meticulous is not read any more once its shot is over. A machine that is done is told
+`MeasuredEnd` (`src/brew-session/measured-end.ts`) asks for that itself, with each weight
+and each tick of the clock, as a Meticulous is not read any more once its shot is over.
+The fall of the pressure and a coffee that is dry end a brew there as well, each with the
+reading that shows it, once that is recorded. A machine that is done is told
 nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
 begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
 ends with the next one. The end that comes from "Done" may show only after a quick
@@ -1979,8 +1982,11 @@ only through a driver, so they stay when the screen is built anew
 The browser build runs as Capacitor's `web` platform, so every
 `platform.is('capacitor')` branch is skipped. The brew graph
 (`src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts`)
-then pretends a scale is connected, generates readings on a timer when the
-brew timer starts and reads bundled sample flow profiles
+then pretends that a scale is connected, and `MadeUpReadings`
+(`src/brew-session/made-up-readings.ts`) sends a weight, a pressure and a
+temperature every 100 ms from the start of a brew to its stop. The brew takes them
+as those of devices, so not what a machine measures. The graph of a stored brew is
+one of the bundled sample flow profiles
 (`src/assets/BeanconquerorFlowTestData*.json`). Real Bluetooth, NFC, camera,
 file system and machine connections need a device; `DEVELOPING.md` describes
 what the Playwright native boundary (`e2e/support/native.ts`) can and cannot
@@ -2170,9 +2176,9 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 2900 lines]
-    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
+    Form[BrewBrewingComponent<br/>brew form, 2800 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 2800 lines]
+    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
     Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
@@ -2188,14 +2194,17 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 34 lines of the graph component: nearly half of them go on
+- `brewComponent` stands in 32 lines of the graph component: nearly half of them go on
   to the timer. The machine comes to it as an input. The machine part has it in 6 lines and
-  reads the form in 28 more through a variable (2026-12-24,
+  reads the form in 28 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
-- All of them change the same `Brew`, a plain object: no part is told when
-  another one changed it. Timer, scale events, machine shots and the form data
-  therefore change together.
+- All of them have the same `Brew`, a plain object: no part is told when another one
+  changed it. What devices measure only the form writes into it (`takeMeasured()`), as
+  it knows what stood there before and gives that back with a reset. The graph
+  component hands it on and reads the brew; besides that it still chooses the
+  reference graph (`brew-brewing-graph-reads-the-brew.spec.ts`). The machine part
+  writes what was chosen at the machine, and an imported shot.
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
 - The two full-screen views know neither the form nor its parts. The live view
@@ -2237,6 +2246,16 @@ flowchart LR
   them in that order, the details in the groups of `brewDetailGroups()`, both
   with `@for`, so the reading order of screen readers and the Tab key matches
   the screen; the CSS `order` property is no longer used for it.
+- The views of a brew that are built anew have one chart for all of it, from before
+  the start until after the end: `LiveChartComponent`
+  (`src/components/brews/live/live-chart/`). It draws from the buffer that the brew is
+  recorded into, with the same renderer as every graph. What it draws in another way
+  than the graph of the form stands together in `LIVE_CHART_LOOK`, as options that are
+  off by default: the labels stand around the plot, a line is open where its device was
+  away, the axes hold a reference that is shown, and that has the colours of its lines.
+  Without this look both draw the same picture, pixel by pixel
+  (`live-chart-same-picture.spec.ts`). Whoever fills a `FlowSeriesBuffer` tells it with
+  `gap()` that the device of a line is away; the stored graph knows no gaps.
 
 ### Zoneless change detection
 
@@ -2423,7 +2442,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   [scale](#scale-of-a-brew), to
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
   and to the [machine](#preparation-devices-machines), the weights at which a shot
-  ends, from which device [each value](#one-supplier-per-value) comes, and rules.
+  ends, from which device [each value](#one-supplier-per-value) comes, what becomes of
+  a reading and when a brew is over with it, what is measured at this moment and what
+  was so far, and rules.
   Those of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
@@ -2448,9 +2469,46 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   came together with the next one: the scale was held up with it, so it is older
   than its time. When no more weights come, `lastAmount()` says what the
   running second has added to the amount of the brew. A reset empties the recorder
-  (`clear()`), so nothing of a brew reaches the next one. The graph component hands
+  (`clear()`), so nothing of a brew reaches the next one. The `ReadingPath` hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there
   as `flow_profile_raw`; nobody else writes into it.
+- `ReadingPath` (`src/brew-session/reading-path.ts`) is the one way of a reading through a
+  brew: of both cells of the scale, of the sensors, and of all that a machine tells at one
+  moment (`frame()`), from which the brew takes the values that
+  [it has from its machine](#one-supplier-per-value). A weight of the scale is judged first
+  (`weight-filter.ts`), unless the user has the brew ignore it. The stops at a weight look
+  ahead from what comes out, also after the stop, as the lag is learned from that. Then the
+  reading is recorded. What follows from it is told to whoever runs the brew, in this order:
+  the amount, the first drip, and that the brew is over with it (`MeasuredEnd`). A view hears
+  of it last. The one that has ended the brew stays in view, as nobody reads the scale after
+  it. So a view gets it only where the brew is stored with it, and keeps the one before where
+  the cup was lifted, the scale tared or something put on it. None of this goes through the
+  whole graph again: what the end has to know of it, the most that the cup has held and how
+  the pressure ran, is followed with each reading. That the scale sends nothing is noticed
+  here as well (`silenceHint`).
+- All that is measured at one moment is one plain object, a `BrewReading`
+  (`src/brew-session/brew-session.ts`). `LastReadings` (`last-readings.ts` beside it), which
+  the path fills, makes it with each reading of a device, once that is recorded, and with
+  each full second: `changes$` tells it, and `latest()` is for a view that opens in the
+  middle. Neither is a signal, so a reading renders nothing: a view writes it into its
+  elements itself. A value that nobody sends now
+  is left out: that of a device that is away, of a machine that answers no more, and
+  of one that is back and has not told anything yet. `weight` is what whoever weighs
+  the brew shows, and the flow beside it is the one that was worked out with that
+  weight. `counted` is the last weight that the brew has taken, which stays while
+  the user ignores the scale or a lifted cup is refused, and `onScale` what lies on
+  the scale, also beside a machine that weighs.
+- What devices have measured of the whole brew is a `Measured`: the amounts of water
+  and beverage, the temperature that the machine is set to and the name of its
+  profile. `MeasuredValues` (`src/brew-session/measured-values.ts`) is the only place
+  that writes it. It goes with the recording: it is empty after a reset, once a stored
+  or an imported shot takes its place, and where a machine that was away at the start
+  measures the brew after all. For a view it is the signal `measured`, which changes
+  once a second at most while the clock runs and is whole once the brew has stopped.
+  Whoever owns the brew is told each value at once (`taken()`) and lays it over what
+  somebody has typed. An amount counts from 0 g again once the scale is tared with its
+  own button (`tared()`). The times of a brew are measured by its clock, and the form
+  still takes them itself.
 - The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
   began to run last. A tick that comes late, as in the background, moves none of
   those after it. When the clock stops it shows its true time, and tells it with a

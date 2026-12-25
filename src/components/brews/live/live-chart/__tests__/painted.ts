@@ -1,8 +1,11 @@
 /** One frame of a chart. */
 export interface PaintedFrame {
   readonly canvas: HTMLCanvasElement;
-  /** A number with a point, in whatever language the browser of the test writes it. */
-  readonly texts: string[];
+  readonly texts: {
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+  }[];
   /** Its lines, those of the axes too, each in its colour. */
   readonly lines: { readonly colour: string; readonly dashed: boolean }[];
 }
@@ -12,7 +15,7 @@ type Context = CanvasRenderingContext2D;
 /** Tells of each call of a canvas, which paints all the same. */
 function listenTo(
   method: 'clearRect' | 'fillText' | 'stroke',
-  tell: (context: Context, first: unknown) => void,
+  tell: (context: Context, args: readonly unknown[]) => void,
 ): void {
   const { prototype } = CanvasRenderingContext2D;
   const paint = Object.getOwnPropertyDescriptor(prototype, method).value as (
@@ -22,7 +25,7 @@ function listenTo(
     this: Context,
     ...args: unknown[]
   ) {
-    tell(this, args[0]);
+    tell(this, args);
     paint.apply(this, args);
   });
 }
@@ -38,9 +41,10 @@ export function watchPainting(): PaintedFrame[] {
   listenTo('clearRect', ({ canvas }) =>
     frames.push({ canvas, texts: [], lines: [] }),
   );
-  listenTo('fillText', (_context, text) =>
-    frames.at(-1)?.texts.push((text as string).replace(/^(\d+),(\d)/, '$1.$2')),
-  );
+  listenTo('fillText', (_context, args) => {
+    const [text, x, y] = args as [string, number, number];
+    frames.at(-1)?.texts.push({ text, x, y });
+  });
   listenTo('stroke', (context) =>
     frames.at(-1)?.lines.push({
       colour: context.strokeStyle as string,
@@ -48,4 +52,17 @@ export function watchPainting(): PaintedFrame[] {
     }),
   );
   return frames;
+}
+
+/** What stands beside the plot, the left column first, each from its unit down. */
+export function columnsOf({ texts }: PaintedFrame): string[][] {
+  const places = [...new Set(texts.map(({ x }) => x))].sort((a, b) => a - b);
+  return places
+    .map((place) =>
+      texts
+        .filter(({ x }) => x === place)
+        .sort((a, b) => a.y - b.y)
+        .map(({ text }) => text),
+    )
+    .filter(({ length }) => length > 1);
 }

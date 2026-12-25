@@ -35,7 +35,10 @@ export function importedMachineStub(
   };
 }
 
-/** Taps "Import brew" and chooses a shot of that length and weight from the list of a GaggiMate. */
+/**
+ * Taps "Import brew" and chooses a shot of that length and weight from the list of a GaggiMate.
+ * The bar offers it before a brew, the row of the machine also after one.
+ */
 export async function importShot(
   driver: BrewSessionDriver,
   {
@@ -54,7 +57,12 @@ export async function importShot(
     ms,
     beverageQuantity,
   };
-  await driver.press('import');
+  if (driver.buttons().main === 'import') {
+    await driver.press('import');
+  } else {
+    document.querySelector<HTMLElement>('.import-row').click();
+    await driver.wait(200);
+  }
   await TestBed.inject(ModalController).dismiss({ shot }, CHOSEN_ROLE);
   await driver.wait(200);
 }

@@ -9,13 +9,11 @@ import type { SeriesId } from '../../graph/series-def';
 /**
  * What a graph records with, for a spec that makes one without Angular. It is
  * spread into its fields before `flow_profile_raw`, which the recorder takes.
- *
- * @param seconds what the clock of the brew shows
  */
-export function recorderWith(flow = new BrewFlow(), seconds = () => 0) {
+export function recorderWith(flow = new BrewFlow()) {
   const liveBuffer = new FlowSeriesBuffer();
   const recorder = new FlowRecorder(
-    { seconds, now: () => Date.now() },
+    { seconds: () => 0, now: () => Date.now() },
     liveBuffer,
   );
   recorder.load(flow);

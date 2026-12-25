@@ -4107,6 +4107,7 @@
     "GRAPH_MARK_STOP_SHORT": "Stopp {{weight}} g",
     "GRAPH_MARK_BLOOM_SHORT": "Blooming",
     "GRAPH_MARK_PREINFUSION_SHORT": "Preinfusion",
+    "GRAPH_MARK_STOP": "Stopp",
     "GRAPH_CANNOT_BE_SHOWN": "Dieser Graph lässt sich nicht anzeigen: Die Datei fehlt oder ist beschädigt.",
     "GRAPH_REFERENCE_CANNOT_BE_SHOWN": "Die Referenzkurve lässt sich nicht anzeigen: Sie wurde gelöscht oder die Datei ist beschädigt.",
     "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION": "Webhook für Brew by Weight",
