@@ -170,6 +170,18 @@ describe('The preview of the form that is built anew', () => {
     ]);
   });
 
+  it('brings along where a long name breaks, or it would do so in the middle of a word', async () => {
+    await show(method());
+
+    const broken = all('.name')
+      .map((name) => name.dataset.name)
+      .filter((name) => name.includes('\u00ad'));
+    expect(broken).toEqual([
+      'Mühlen\u00adgeschwindigkeit',
+      'Kaffee\u00adbezugszeit',
+    ]);
+  });
+
   it('shows a number in digits with its unit beside it, and words as such', async () => {
     await show(method());
 

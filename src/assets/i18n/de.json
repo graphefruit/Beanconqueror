@@ -1664,6 +1664,7 @@
     },
     "BREW_FIELD": {
         "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
+        "COFFEE_BREW_TIME": "Kaffee\u00adbezugszeit",
         "CLICKS": "Klicks",
         "MILLILITRES_SAID": "Milliliter",
         "GRAMS_PER_LITRE_SAID": "Gramm pro Liter",

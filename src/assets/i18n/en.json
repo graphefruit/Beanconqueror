@@ -1664,6 +1664,7 @@
     },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",
+        "COFFEE_BREW_TIME": "Coffee brew time",
         "CLICKS": "clicks",
         "MILLILITRES_SAID": "millilitres",
         "GRAMS_PER_LITRE_SAID": "grams per litre",
