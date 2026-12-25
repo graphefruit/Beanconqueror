@@ -44,10 +44,14 @@ export class BrewSources {
   /** @param connected what is connected and chosen now, read from signals */
   constructor(private readonly connected: () => ConnectedForBrew) {}
 
-  /** A recording begins with what is connected now, whatever the one before held. */
-  public hold(): void {
-    if (untracked(this.machineNews) === 'sends') {
-      // That was in the recording before.
+  /**
+   * A recording begins with what is connected now, whatever the one before held.
+   *
+   * @param machineIsAway as its driver says, see BrewMachine. One that was out of reach at the
+   *   tap can be back by the start: then its connection counts again, and it measures all of it
+   */
+  public hold(machineIsAway = false): void {
+    if (!machineIsAway || untracked(this.machineNews) === 'sends') {
       this.machineNews.set(undefined);
     }
     this.holdAnew();

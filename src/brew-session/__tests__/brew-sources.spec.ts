@@ -131,8 +131,15 @@ describe('BrewSources', () => {
     expect(pressure()).withContext('nothing is held yet').toBe('machine');
 
     connect({ pressureSensor: true });
-    sources.hold();
+    sources.hold(true);
     expect(pressure()).toBe('pressureSensor');
+  });
+
+  it('take all of it from a machine that was out of reach at the tap, but is back by the start', () => {
+    connect({ machine: SANREMO_YOU, pressureSensor: true });
+    sources.machineUnreachable();
+    sources.hold(false);
+    expect(pressure()).toBe('machine');
   });
 
   describe('of a machine', () => {
@@ -242,7 +249,7 @@ describe('BrewSources', () => {
       it('begin with all of it where it answers before its shot', () => {
         connect({ machine: METICULOUS, scale: true });
         sources.machineUnreachable();
-        sources.hold();
+        sources.hold(true);
         expect(sources.current().weight).toBe('scale');
 
         sources.machineReachable();
