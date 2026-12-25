@@ -105,15 +105,8 @@ app-digit-roll.rolling + input {
   color: transparent;
 }
 
-// Handed over by the scale.
 .taken {
-  animation: comes var(--motion-base) var(--motion-ease);
-}
-
-@keyframes comes {
-  from {
-    opacity: 0.3;
-  }
+  @include field-box.flash;
 }
 
 // Up to its unit.
@@ -159,17 +152,9 @@ app-digit-roll.rolling + input {
   display: var(--bq-name-short, none);
 }
 
-// What the scale shows while nothing lies on it, for a moment and in the place of the name, so
-// that nothing moves.
+// In the place of the name, so that nothing moves.
 .reading {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: calc(100% + var(--bq-space-1));
-  transform: translateY(-50%);
-  color: var(--bq-warn);
-  font-weight: 600;
-  white-space: nowrap;
-  @include field-box.label-size;
+  @include field-box.scale-reading;
 }
 
 .noted label {

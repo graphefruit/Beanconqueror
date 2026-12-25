@@ -19,6 +19,7 @@ import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { flashWithCount } from '../../../classes/angular/flash-with-count';
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { CELL_TRACKS, CellPlace } from '../cell-grid/cell-grid-layout';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
@@ -103,6 +104,10 @@ export class CellComponent {
   public readonly unitSaid = input('');
   /** Translation key of the name of the scale button; none without. */
   public readonly scaleLabel = input('');
+  /** For a moment beside that button in a box: what the scale shows that is nothing to take, "0 g". */
+  public readonly scaleShows = input('');
+  /** Another count with each value that a device has handed over, for the number of a box to flash. */
+  public readonly taken = input<number>();
   /** A short line below the value, e.g. "from the scale". */
   public readonly source = input('');
   /** What to look at, e.g. "only 9 g left in the bag"; it holds nothing up. Replaces the source. */
@@ -174,6 +179,7 @@ export class CellComponent {
     () => this.kind() === 'text' || this.kind() === 'url',
   );
   protected readonly inDigits = computed(() => this.box() && !this.words());
+  protected readonly flashes = flashWithCount(this.taken);
   /** A text with suggestions is a line: a combobox cannot be a text area. */
   protected readonly isArea = computed(
     () => this.multiline() && !this.suggest(),

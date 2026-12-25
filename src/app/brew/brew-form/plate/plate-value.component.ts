@@ -16,6 +16,7 @@ import { IonIcon } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { flashWithCount } from '../../../../classes/angular/flash-with-count';
 import {
   DigitRollComponent,
   type DigitStep,
@@ -84,11 +85,10 @@ export class PlateValueComponent {
     computation: (now, previous) =>
       this.rolls() ? stepBetween(previous?.source, now) : null,
   });
-  /** The scale has just handed it over, so it flashes; one that stood there first has done so. */
-  protected readonly isTaken = linkedSignal<number | undefined, boolean>({
-    source: () => this.view().taken,
-    computation: (taken, before) => before !== undefined && taken !== undefined,
-  });
+  /** The scale has just handed it over. */
+  protected readonly isTaken = flashWithCount(
+    computed(() => this.view().taken),
+  );
   private readonly timesLeft = signal(0);
 
   public constructor() {

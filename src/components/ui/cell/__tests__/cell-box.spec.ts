@@ -37,6 +37,8 @@ import { CellComponent } from '../cell.component';
       [freshSaid]="freshSaid()"
       [readonly]="readonly()"
       [scaleLabel]="scaleLabel()"
+      [scaleShows]="scaleShows()"
+      [taken]="taken()"
       [suggest]="suggest()"
       [format]="format()"
       [enterKeyHint]="enterKeyHint()"
@@ -63,6 +65,8 @@ class HostComponent {
   public readonly freshSaid = signal('');
   public readonly readonly = signal(false);
   public readonly scaleLabel = signal('');
+  public readonly scaleShows = signal('');
+  public readonly taken = signal<number | undefined>(undefined);
   public readonly suggest = signal<Suggest | undefined>(undefined);
   public readonly format = signal<((typed: string) => string) | null>(null);
   public readonly enterKeyHint = signal<'done' | null>(null);
@@ -278,6 +282,70 @@ describe('CellComponent as a box', () => {
     expect(getComputedStyle(find('.figure')).backgroundImage).not.toBe('none');
     expect(inBox('.value')).toEqual(before);
     expect(height()).toBe(56);
+  });
+
+  describe('beside the sign of the scale', () => {
+    beforeEach(async () => {
+      host.value.set('1234,5');
+      host.scaleLabel.set('FROM_SCALE');
+      await render();
+    });
+
+    it('flashes with each value that comes, also the same again, and not with the one it is drawn with', async () => {
+      const figure = find('.figure');
+      const comes = async (taken: number) => {
+        host.taken.set(taken);
+        await render();
+      };
+      const movement = (event: 'animationstart' | 'animationend') =>
+        new Promise((resolve) =>
+          figure.addEventListener(event, resolve, { once: true }),
+        );
+      expect(figure.getAnimations()).toEqual([]);
+
+      for (const taken of [3, 4]) {
+        const isThere = movement('animationstart');
+        const isOver = movement('animationend');
+        await comes(taken);
+        await isThere;
+        await isOver;
+        await render();
+        expect(figure.getAnimations()).toEqual([]);
+      }
+
+      // Drawn anew, such as in another card.
+      host.readonly.set(true);
+      await render();
+      host.readonly.set(false);
+      await render();
+      expect(element().querySelector('.taken')).toBeNull();
+    });
+
+    for (const dir of ['ltr', 'rtl'] as const) {
+      it(`says for a moment what that shows, and moves nothing (${dir})`, async () => {
+        host.dir.set(dir);
+        await render();
+        const parts = ['.value', '.unit', '.scale', '.label'];
+        const before = parts.map(inBox);
+
+        host.scaleShows.set('-84\u00a0g');
+        await render();
+
+        const reading = find('.reading');
+        expect(reading.textContent).toBe('-84\u00a0g');
+        expect(reading.ariaHidden).toBe('true');
+        expect(parts.map(inBox)).toEqual(before);
+        // Between the number and the sign, over the unit where there is no more room.
+        const place = inBox('.reading');
+        const [start, end] =
+          dir === 'ltr' ? [place.left, place.right] : [place.right, place.left];
+        expect(start).toBeGreaterThan(11);
+        expect(end).toBeGreaterThan(24);
+        expect(getComputedStyle(reading).backgroundColor).toBe(
+          getComputedStyle(find('app-cell')).backgroundColor,
+        );
+      });
+    }
   });
 
   it('says that a value is new, beside a hint, only while it is', async () => {

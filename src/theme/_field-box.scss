@@ -71,6 +71,29 @@
   margin-inline-end: calc(var(--bq-space-1) / -2);
 }
 
+// A number that a device has just handed over.
+@mixin flash {
+  animation: field-box-flash var(--motion-base) var(--motion-ease);
+
+  @keyframes field-box-flash {
+    from {
+      opacity: 0.3;
+    }
+  }
+}
+
+// What the scale shows while nothing lies on it, for a moment right before its sign.
+@mixin scale-reading {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + var(--bq-space-1));
+  transform: translateY(-50%);
+  color: var(--bq-warn);
+  font-weight: 600;
+  white-space: nowrap;
+  @include label-size;
+}
+
 // An empty value is the same dash in every box.
 @mixin no-value {
   font: 500 var(--bq-type-subhead) / 1.2 var(--bq-font-family-digits);

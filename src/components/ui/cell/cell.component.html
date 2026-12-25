@@ -42,7 +42,9 @@
       <span
         class="figure"
         [class.bq-figure]="inDigits()"
+        [class.taken]="flashes()"
         [attr.data-text]="typedText()"
+        (animationend)="flashes.set(false)"
       >
         @if (suggest(); as suggest) {
           <app-typeahead
@@ -70,6 +72,11 @@
           [attr.aria-label]="scaleLabel() | translate"
           (click)="scalePressed.emit()"
         >
+          @if (scaleShows(); as reading) {
+            <span class="reading" aria-hidden="true"
+              ><bdi>{{ reading }}</bdi></span
+            >
+          }
           <ion-icon
             [name]="
               box()

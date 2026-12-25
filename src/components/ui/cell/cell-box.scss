@@ -116,6 +116,17 @@
     }
   }
 
+  // Moves nothing: where a number is long it lies over its unit.
+  .reading {
+    @include field-box.scale-reading;
+    padding-inline-start: var(--bq-space-1);
+    background: var(--bq-surface-card);
+  }
+
+  .taken {
+    @include field-box.flash;
+  }
+
   .note {
     @include field-box.label-size;
   }
