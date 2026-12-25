@@ -516,7 +516,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.shownMachine().type === PreparationDeviceType.MOVE2 &&
       !this.brewRunning(),
   );
-  protected readonly connectingAgain = this.machine.isLookedFor;
+  protected readonly isLookedFor = this.machine.isLookedFor;
   private readonly awayGroup = viewChild<ElementRef<HTMLElement>>('awayGroup');
   private readonly move2Title =
     viewChild<ElementRef<HTMLElement>>('move2Title');
@@ -1221,7 +1221,7 @@ export class BrewBrewingPreparationDeviceComponent
    * asks it for the shot and tells when that did not start.
    */
   protected async connectAgain(): Promise<void> {
-    if (this.connectingAgain()) {
+    if (this.isLookedFor()) {
       return;
     }
     const machine = this.uiPreparationHelper.getConnectedDevice(
