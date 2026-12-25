@@ -255,7 +255,7 @@ describe('What is measured of a brew', () => {
     connect({ scale: true, pressureSensor: true });
     last.take('pressureSensor', { pressure: 8.5 });
     weigh(12.4);
-    brew.recorder.clear();
+    brew.throwAway();
     last.forget();
 
     expect(last.latest()).toEqual({ seconds: 0, weight: 12.4 });

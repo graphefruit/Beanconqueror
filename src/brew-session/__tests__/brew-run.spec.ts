@@ -316,7 +316,7 @@ describe('A brew session', () => {
       recorder.flow.pressureFlow.map(({ actual_pressure }) => actual_pressure),
     ).toEqual([2, 9]);
     expect(hand.run.hasData()).toBeTrue();
-    recorder.clear();
+    hand.run.parts.replaceRecording();
     expect(hand.run.hasData()).toBeFalse();
   });
 

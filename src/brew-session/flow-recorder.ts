@@ -134,7 +134,7 @@ export class FlowRecorder {
     private readonly chart: ChartSink,
   ) {}
 
-  /** The graph so far, in the format of its file; another object after load() and clear(). */
+  /** The graph so far, in the format of its file; another object after load(). */
   public get flow(): BrewFlow {
     return this.recording;
   }
@@ -343,7 +343,7 @@ export class FlowRecorder {
   }
 
   /**
-   * Takes a stored or imported graph in place of its own. The next sample is
+   * Takes a stored or imported graph in place of its own, or an empty one. The next sample is
    * added to it and is the first of another brew: nothing counts on from the
    * one before.
    */
@@ -371,12 +371,6 @@ export class FlowRecorder {
     this.amountTaken = 0;
     this.paused = 0;
     this.openedPause = undefined;
-  }
-
-  /** Forgets all that was recorded and drawn. */
-  public clear(): void {
-    this.load(new BrewFlow());
-    this.redraw();
   }
 
   /** Has the whole graph drawn anew; load() leaves that to its caller. */

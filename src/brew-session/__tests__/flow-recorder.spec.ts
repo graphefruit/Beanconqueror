@@ -195,7 +195,7 @@ describe('FlowRecorder', () => {
       pauseFor(1000, 1);
       recorder.openPause(2);
 
-      recorder.clear();
+      brew.throwAway();
       recorder.closePause();
 
       expect('pauses' in recorder.flow).toBeFalse();
@@ -314,7 +314,7 @@ describe('FlowRecorder', () => {
       const first = record();
       const drawn = drawnFrom(brew.chart);
 
-      recorder.clear();
+      brew.throwAway();
       expectNothingRecorded();
       expect(brew.chart.seriesIds()).toEqual([]);
       recorder.closePause();
@@ -328,7 +328,7 @@ describe('FlowRecorder', () => {
       // The cup is put on the scale in the wait.
       brew.weigh(0, [0, 200]);
       brew.at(5000);
-      recorder.clear();
+      brew.throwAway();
 
       brew.weigh(5000, [0, 1, 2]);
       expect(
@@ -340,7 +340,7 @@ describe('FlowRecorder', () => {
       record();
       const before = recorder.flow;
       const kept = structuredClone(before);
-      recorder.clear();
+      brew.throwAway();
       record();
       expect(structuredClone(before)).toEqual(kept);
     });
@@ -356,7 +356,7 @@ describe('FlowRecorder', () => {
         expect(recorder.hasData()).toBeFalse();
         add();
         expect(recorder.hasData()).toBeTrue();
-        recorder.clear();
+        brew.throwAway();
       }
     });
 
@@ -373,7 +373,7 @@ describe('FlowRecorder', () => {
 
       recorder.pressure(always(9), true);
       const { flow } = recorder;
-      recorder.clear();
+      brew.throwAway();
       recorder.load(flow);
       expect(recorder.hasData()).toBeTrue();
     });

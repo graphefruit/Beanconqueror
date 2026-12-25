@@ -1266,7 +1266,7 @@ describe('BrewBrewingComponent field order', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(download()).not.toBeNull();
 
-    recorder.clear();
+    recorder.load(new BrewFlow());
     fixture.detectChanges();
     expect(download()).toBeNull();
   });
