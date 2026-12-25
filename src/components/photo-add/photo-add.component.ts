@@ -39,6 +39,9 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
 
 const NO_PHOTOS: readonly string[] = [];
 
+/** The message in the form of a brew that offers a photo back; closed by this key it is gone for good. */
+export const PHOTO_REMOVED = 'photo-removed';
+
 /**
  * The photos of a form: a small picture per photo, which opens it in full
  * ("Make cover photo", "Delete photo"), and a tile to add one.
@@ -77,6 +80,11 @@ export class PhotoAddComponent<
   public readonly name = input<string>();
   /** In a card beside the boxes of values, which gives it the room around. */
   public readonly box = input(false, { transform: booleanAttribute });
+  /**
+   * What the message with "Undo" stands above, asked as it comes; the footer of its page
+   * by default.
+   */
+  public readonly foot = input(() => this.footOfPage());
   /**
    * The photos after each change made here, "Undo" too, for a form that does not
    * look at their owner itself.
@@ -123,8 +131,14 @@ export class PhotoAddComponent<
   }
 
   public async addImage(): Promise<void> {
+    const entry = this.data();
     const paths = await this.uiImage.pickPhotos();
-    if (paths.length > 0) {
+    if (this.destroyRef.destroyed) {
+      // Nobody would see them any more.
+      for (const path of paths) {
+        await this.uiImage.deletePhoto(entry, path);
+      }
+    } else if (paths.length > 0) {
       this.add(paths);
     }
   }
@@ -180,10 +194,8 @@ export class PhotoAddComponent<
       undefined,
       {
         until: this.destroyRef,
-        above:
-          this.host.nativeElement
-            .closest('.ion-page')
-            ?.querySelector<HTMLElement>('ion-footer') ?? undefined,
+        above: this.foot()(),
+        ...(this.box() && { key: PHOTO_REMOVED, inReach: true }),
       },
     );
     if (undone && this.data() === entry) {
@@ -194,6 +206,14 @@ export class PhotoAddComponent<
     if (onlyHere && !entry.attachments.includes(path)) {
       await this.uiImage.deletePhoto(entry, path);
     }
+  }
+
+  private footOfPage(): HTMLElement | undefined {
+    return (
+      this.host.nativeElement
+        .closest('.ion-page')
+        ?.querySelector<HTMLElement>('ion-footer') ?? undefined
+    );
   }
 
   private add(paths: string[]): void {

@@ -24,7 +24,7 @@ import { UIToast } from '../../../services/uiToast';
 import type { PhotoOwner } from '../../../stores/photo-rules';
 import { drainMicrotasks } from '../../../test-utils';
 import { AsyncImageComponent } from '../../async-image/async-image.component';
-import { PhotoAddComponent } from '../photo-add.component';
+import { PHOTO_REMOVED, PhotoAddComponent } from '../photo-add.component';
 
 /** A form with OnPush that binds the field both ways, as the edit forms do. */
 @Component({
@@ -46,6 +46,7 @@ class OnPushFormComponent {
       box
       [data]="owner"
       [name]="name"
+      [foot]="foot"
       (changed)="photos.set($event)"
     />
     <output>{{ shown() }}</output>
@@ -59,6 +60,8 @@ class OnPushFormComponent {
 class RatingCardComponent {
   public owner: PhotoOwner = { config: { uuid: '' }, attachments: [] };
   public name = '';
+  public readonly bar = document.createElement('footer');
+  public readonly foot = () => this.bar;
   public readonly photos = signal<readonly string[]>([]);
   protected readonly shown = computed(() => this.photos().join(', '));
 }
@@ -602,6 +605,22 @@ describe('PhotoAddComponent', () => {
       ]);
     });
 
+    it('offers Undo above the bar that its form names, with keys that a dialog lets Tab come to', async () => {
+      show(['a.jpg', 'b.jpg']);
+      await tapPhoto(0, 'delete');
+
+      expect(uiToast.showUndoToast).toHaveBeenCalledOnceWith(
+        'PHOTO_REMOVED_UNDO',
+        undefined,
+        {
+          until: jasmine.any(Object),
+          above: card.componentInstance.bar,
+          key: PHOTO_REMOVED,
+          inReach: true,
+        },
+      );
+    });
+
     it('tells nothing while nothing has changed', async () => {
       show(['a.jpg']);
       await pick([]);
@@ -665,6 +684,25 @@ describe('PhotoAddComponent', () => {
       ]);
       expect(shown()).toEqual(component.data().attachments);
       expect(group().getAttribute('aria-label')).toBe('Photos, 3');
+    });
+
+    it('leaves no file behind of a photo that comes once its form has closed', async () => {
+      open(['a.jpg']);
+      let comes: (paths: string[]) => void;
+      uiImage.pickPhotos.and.returnValue(
+        new Promise<string[]>((resolve) => (comes = resolve)),
+      );
+      addButton().click();
+      const entry = component.data();
+      fixture.destroy();
+
+      comes(['late.jpg']);
+      await drainMicrotasks();
+
+      expect(entry.attachments).toEqual(['a.jpg']);
+      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
+        'late.jpg',
+      );
     });
 
     it('changes nothing when no photo was picked', async () => {
