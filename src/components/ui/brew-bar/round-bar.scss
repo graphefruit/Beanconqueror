@@ -151,6 +151,10 @@
 
     .side {
       min-width: 66px;
+    }
+
+    // The words come close to the round edge then, so only in a line that is too short.
+    .close-words .side {
       padding-inline: calc(1.5 * var(--bq-space-1));
     }
 

@@ -35,6 +35,7 @@ const STEPS = ['no-words', 'short-main'] as const;
 /** A round bar keeps its words. With the last step its main button is below the others. */
 const ROUND_STEPS = [
   'short-words',
+  'close-words',
   'no-clock',
   'short-main',
   'no-sign',

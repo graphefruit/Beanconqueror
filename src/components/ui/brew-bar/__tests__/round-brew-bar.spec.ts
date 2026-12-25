@@ -443,6 +443,19 @@ describe('BrewBarComponent, the round bar', () => {
       });
     }
 
+    it('with its words clear of the round edge, and close to it before the time on "Done" goes', async () => {
+      const room = () => getComputedStyle(buttons()[1]).paddingInlineStart;
+      await resize(375, 17);
+      await show(caseOf('after the brew').bar, 'de');
+      expect(room()).toBe('9px');
+
+      await resize(320);
+      expect(room()).toBe('9px');
+      await show(caseOf('in a pour over, both times').bar, 'de');
+      expect(shown()).toBe('Tara · Blooming | Fertig · 0:24');
+      expect(room()).toBe('6px');
+    });
+
     it('with the main button below the others where nothing else helps', async () => {
       await show(caseOf(BOTH_MARKS).bar, 'de');
       expect((await narrowed(450, 200)).at(-1)).toBe(
