@@ -1,63 +1,40 @@
-import { computed, signal } from '@angular/core';
+import { computed } from '@angular/core';
 
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { BrewReading } from '../brew-session';
-import { ReadingPath } from '../reading-path';
-import type { Suppliers } from '../rules/measure-sources';
-import { ESPRESSO, RecorderByHand, steady } from './recorder-by-hand';
+import type { ReadingPath } from '../reading-path';
+import type { ConnectedForBrew } from '../rules/measure-sources';
+import { PathByHand } from './path-by-hand';
+import { ESPRESSO, steady, type RecorderByHand } from './recorder-by-hand';
 
-const NOBODY: Suppliers = {
-  weight: null,
-  secondWeight: null,
-  pressure: null,
-  temperature: null,
-  water: null,
-};
+const { SANREMO_YOU, METICULOUS } = PreparationDeviceType;
 
 /** What whole brews tell, and when, is in brew-readings.characterization.spec.ts. */
 describe('What is measured of a brew', () => {
+  let hand: PathByHand;
   let brew: RecorderByHand;
-  /** Who measures now and is in reach. */
-  let suppliers: ReturnType<typeof signal<Suppliers>>;
-  let scale: { weighs: boolean; grams: number };
-  let isToCome: boolean;
   let path: ReadingPath;
   let told: BrewReading[];
 
   beforeEach(() => {
-    brew = new RecorderByHand();
-    suppliers = signal(NOBODY);
-    scale = { weighs: false, grams: 0 };
-    isToCome = false;
-    path = new ReadingPath({
-      seconds: () => brew.seconds,
-      suppliers,
-      shotIsToCome: () => isToCome,
-      scale: { weighs: () => scale.weighs, weight: () => scale.grams },
-      recorder: brew.recorder,
-    });
-    told = [];
-    path.changes$.subscribe((reading) => told.push(reading));
+    hand = new PathByHand();
+    ({ brew, path, told } = hand);
   });
 
-  const measuredBy = (devices: Partial<Suppliers>) =>
-    suppliers.set({ ...NOBODY, ...devices });
-  /** The brew takes a weight, and the scale shows another one. */
-  const weigh = (taken: number, shown = taken) => {
-    brew.recorder.weight(steady(taken), ESPRESSO, shown);
-    path.take('scale', { weight: shown });
-  };
+  const connect = (devices: Partial<ConnectedForBrew>) => hand.connect(devices);
+  const weigh = (taken: number, shown?: number) => hand.weigh(taken, shown);
 
   it('is nothing but the time before a device has told something', () => {
-    measuredBy({ weight: 'scale', pressure: 'pressureSensor' });
+    connect({ scale: true, pressureSensor: true });
     expect(path.latest()).toEqual({ seconds: 0 });
   });
 
   it('is told once for each reading of a device, with all that the others have told before', () => {
-    measuredBy({ pressure: 'pressureSensor', temperature: 'thermometer' });
+    connect({ pressureSensor: true, thermometer: true });
     brew.at(4200);
-    path.take('pressureSensor', { pressure: 8.5 });
-    path.take('thermometer', { temperature: 92.1 });
-    path.take('pressureSensor', { pressure: 8.6 });
+    hand.press(8.5);
+    hand.heat(92.1);
+    hand.press(8.6);
 
     expect(told).toEqual([
       { seconds: 4, pressure: 8.5 },
@@ -68,8 +45,8 @@ describe('What is measured of a brew', () => {
   });
 
   it('is told once also where a machine tells several values', () => {
-    measuredBy({ pressure: 'machine', temperature: 'machine' });
-    path.take('machine', { pressure: 9, temperature: 93 });
+    connect({ machine: SANREMO_YOU });
+    path.frame(SANREMO_YOU, { pressure: 9, temperature: 93 });
 
     expect(told).toEqual([{ seconds: 0, pressure: 9, temperature: 93 }]);
   });
@@ -84,17 +61,112 @@ describe('What is measured of a brew', () => {
   });
 
   it('is told no second a second time that a reading has told already', () => {
-    measuredBy({ pressure: 'machine' });
+    connect({ machine: SANREMO_YOU });
     brew.at(1000);
-    path.take('machine', { pressure: 9 });
+    path.frame(SANREMO_YOU, { pressure: 9 });
     path.ticked();
 
     expect(told.length).toBe(1);
   });
 
+  describe('by a sensor or a machine', () => {
+    it('is recorded to two decimals, as it is told then', () => {
+      connect({ pressureSensor: true, thermometer: true });
+      hand.press(8.567, 8.444);
+      hand.heat(92.126, 92);
+
+      const { pressureFlow, temperatureFlow } = brew.recorder.flow;
+      expect(pressureFlow).toEqual([
+        jasmine.objectContaining({ actual_pressure: 8.57, old_pressure: 8.44 }),
+      ]);
+      expect(temperatureFlow).toEqual([
+        jasmine.objectContaining({
+          actual_temperature: 92.13,
+          old_temperature: 92,
+        }),
+      ]);
+      expect(told.at(-1)).toEqual({
+        seconds: 0,
+        pressure: 8.57,
+        temperature: 92.13,
+      });
+    });
+
+    for (const { how, scale, times } of [
+      {
+        how: 'counts the seconds itself while no weight comes',
+        scale: false,
+        times: ['0.0', '0.1', '0.2', '1.1'],
+      },
+      {
+        how: 'leaves it to the weights to count them where a scale weighs',
+        scale: true,
+        times: ['0.0', '0.0', '0.0', '0.0'],
+      },
+    ]) {
+      it(how, () => {
+        connect({ scale, pressureSensor: true });
+        for (const ms of [100, 200, 1100, 1200]) {
+          brew.at(ms);
+          hand.press(9);
+        }
+        expect(
+          brew.recorder.flow.pressureFlow.map(({ brew_time }) => brew_time),
+        ).toEqual(times);
+      });
+    }
+
+    it('can end the brew with a pressure, of which that hears before a view is told', () => {
+      connect({ pressureSensor: true });
+      let toldBefore: number;
+      spyOn(hand.heard, 'push').and.callFake(() => (toldBefore = told.length));
+      hand.press(0.3);
+
+      expect(toldBefore).toBe(0);
+      expect(told.length).toBe(1);
+    });
+
+    it('is all of a machine that the brew takes from it, and lacks what that does not send', () => {
+      connect({ machine: SANREMO_YOU, pressureSensor: true });
+      brew.at(3000);
+      path.frame(SANREMO_YOU, {
+        pressure: 9,
+        water: { volume: 12.345, flow: 2 },
+        weight: steady(5),
+      });
+
+      const { flow } = brew.recorder;
+      expect(flow.pressureFlow.length).toBe(1);
+      expect(flow.waterDispensed.map(({ actual }) => actual)).toEqual([12.35]);
+      expect(flow.waterDispensedFlowSecond.length).toBe(1);
+      expect(flow.temperatureFlow).toEqual([]);
+      expect(told).toEqual([{ seconds: 3, pressure: 9 }]);
+      expect(hand.heard).toEqual([['pressed', 9]]);
+    });
+
+    it('is nothing of a machine that a device beside it supplies', () => {
+      connect({ machine: METICULOUS, thermometer: true });
+      path.frame(METICULOUS, { pressure: 9, temperature: 93 });
+      hand.heat(88);
+
+      const { temperatureFlow } = brew.recorder.flow;
+      expect(
+        temperatureFlow.map(({ actual_temperature }) => actual_temperature),
+      ).toEqual([88]);
+    });
+
+    it('is nothing of a machine that came to the brew after its start', () => {
+      connect({ pressureSensor: true });
+      path.frame(SANREMO_YOU, { pressure: 9, temperature: 93 });
+
+      expect(told).toEqual([]);
+      expect(brew.recorder.hasData()).toBeFalse();
+    });
+  });
+
   describe('by whoever weighs it', () => {
     it('has the flow with the last weight and that of all of them, to two decimals', () => {
-      measuredBy({ weight: 'scale' });
+      connect({ scale: true });
       brew.pour(0, 3, 0.1734);
       path.take('scale', { weight: 5 });
 
@@ -106,7 +178,7 @@ describe('What is measured of a brew', () => {
     });
 
     it('flows with 0 g/s before the first weight is recorded, also with the file of a first graph', () => {
-      measuredBy({ weight: 'scale' });
+      connect({ scale: true });
       path.take('scale', { weight: 18 });
       expect(path.latest()).toEqual({
         seconds: 0,
@@ -121,7 +193,7 @@ describe('What is measured of a brew', () => {
     });
 
     it('keeps the flow that its weight came with until there is another one', () => {
-      measuredBy({ weight: 'scale' });
+      connect({ scale: true });
       brew.pour(0, 2, 0.2);
       path.take('scale', { weight: 3.8 });
       const { flow } = path.latest();
@@ -134,18 +206,18 @@ describe('What is measured of a brew', () => {
     });
 
     it('is the weight of the machine where that weighs, whatever stands on the scale', () => {
-      measuredBy({ weight: 'machine' });
-      Object.assign(scale, { weighs: true, grams: 18.04 });
+      connect({ machine: METICULOUS, scale: true });
+      Object.assign(hand.scale, { weighs: true, grams: 18.04 });
       path.take('scale', { weight: 18 });
       expect(path.latest()).toEqual({ seconds: 0, onScale: 18 });
 
-      path.take('machine', { weight: 21.37 });
+      path.frame(METICULOUS, { weight: steady(21.37) });
       const { weight, onScale } = path.latest();
       expect({ weight, onScale }).toEqual({ weight: 21.37, onScale: 18 });
     });
 
     it('has the second cell of a scale beside the first one', () => {
-      measuredBy({ weight: 'scale', secondWeight: 'scale' });
+      connect({ scale: true, twoWeights: true, espresso: false });
       brew.recorder.secondWeight(steady(0));
       brew.at(1000);
       brew.recorder.secondWeight(steady(4));
@@ -160,7 +232,7 @@ describe('What is measured of a brew', () => {
   });
 
   describe('as the brew counts it', () => {
-    beforeEach(() => measuredBy({ weight: 'scale' }));
+    beforeEach(() => connect({ scale: true }));
 
     it('is the last weight that the brew has taken', () => {
       weigh(12.1);
@@ -183,49 +255,49 @@ describe('What is measured of a brew', () => {
     });
 
     it('is nothing while the shot is still to come', () => {
-      isToCome = true;
+      hand.isToCome = true;
       weigh(84);
       expect('counted' in path.latest()).toBeFalse();
 
-      isToCome = false;
+      hand.isToCome = false;
       expect(path.latest().counted).toBe(84);
     });
 
     it('is nothing while nobody weighs, and goes on once somebody does again', () => {
       weigh(12.4);
-      measuredBy({});
+      connect({});
       expect(path.latest()).toEqual({ seconds: 0 });
 
-      measuredBy({ weight: 'scale' });
+      connect({ scale: true });
       expect(path.latest().counted).toBe(12.4);
     });
 
     it('is that of the machine where that weighs', () => {
-      measuredBy({ weight: 'machine' });
+      connect({ machine: METICULOUS });
       brew.recorder.weight(steady(20.37), ESPRESSO);
       expect(path.latest().counted).toBe(20.4);
     });
   });
 
   it('lacks what a machine has told that answers no more, though it is connected', () => {
-    measuredBy({ pressure: 'machine', temperature: 'machine' });
-    path.take('machine', { pressure: 9, temperature: 93 });
+    connect({ machine: SANREMO_YOU });
+    path.frame(SANREMO_YOU, { pressure: 9, temperature: 93 });
     path.lose('machine');
     expect(path.latest()).toEqual({ seconds: 0 });
 
-    path.take('machine', { pressure: 8 });
+    path.frame(SANREMO_YOU, { pressure: 8 });
     expect(path.latest()).toEqual({ seconds: 0, pressure: 8 });
   });
 
   describe('of a device that is gone', () => {
     beforeEach(() => {
-      measuredBy({ weight: 'scale', pressure: 'pressureSensor' });
-      path.take('pressureSensor', { pressure: 8.5 });
+      connect({ scale: true, pressureSensor: true });
+      hand.press(8.5);
       weigh(12.4);
     });
 
     it('is left out at once', () => {
-      measuredBy({ weight: 'scale' });
+      connect({ scale: true });
       const { pressure, weight } = path.latest();
       expect({ pressure, weight }).toEqual({
         pressure: undefined,
@@ -244,20 +316,20 @@ describe('What is measured of a brew', () => {
       },
     ]) {
       it(`is none any more when that is back, but only its next reading, once ${when}`, () => {
-        measuredBy({ weight: 'scale' });
+        connect({ scale: true });
         notice();
-        measuredBy({ weight: 'scale', pressure: 'pressureSensor' });
+        connect({ scale: true, pressureSensor: true });
         expect(path.latest().pressure).toBeUndefined();
 
-        path.take('pressureSensor', { pressure: 3 });
+        hand.press(3);
         expect(path.latest().pressure).toBe(3);
       });
     }
   });
 
   it('goes with its recording, but for what lies on the scale', () => {
-    measuredBy({ weight: 'scale', pressure: 'pressureSensor' });
-    path.take('pressureSensor', { pressure: 8.5 });
+    connect({ scale: true, pressureSensor: true });
+    hand.press(8.5);
     weigh(12.4);
     brew.recorder.clear();
     path.forget();
@@ -276,15 +348,15 @@ describe('What is measured of a brew', () => {
   });
 
   it('is no signal: whoever has asked for it once is not told again', () => {
-    measuredBy({ pressure: 'machine' });
+    connect({ machine: SANREMO_YOU });
     let asked = 0;
     const view = computed(() => {
       asked++;
       return path.latest().pressure;
     });
     view();
-    measuredBy({});
-    path.take('machine', { pressure: 9 });
+    connect({});
+    hand.press(9);
     view();
 
     expect(asked).toBe(1);

@@ -4,11 +4,8 @@ import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import type { MachineLink } from '../../../../brew-session/machine-link';
-import type {
-  BrewMachine,
-  MachineFrame,
-} from '../../../../brew-session/machines/brew-machine';
 import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
+import type { ReadingPath } from '../../../../brew-session/reading-path';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
@@ -82,10 +79,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       liveBuffer: FlowSeriesBuffer;
       flow_profile_raw: BrewFlow;
       machineLink: MachineLink;
-      takeMachineFrame(
-        machine: Pick<BrewMachine, 'type'>,
-        frame: MachineFrame,
-      ): void;
+      readingPath: ReadingPath;
     };
 
   beforeEach(() => {
@@ -209,7 +203,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   function press(...bars: number[]): void {
     for (const pressure of bars) {
       nextTick();
-      internals().takeMachineFrame({ type: machineType }, { pressure });
+      internals().readingPath.frame(machineType, { pressure });
     }
   }
 

@@ -2245,12 +2245,16 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   (`clear()`), so nothing of a brew reaches the next one. The graph component hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there
   as `flow_profile_raw`; nobody else writes into it.
+- `ReadingPath` (`src/brew-session/reading-path.ts`) has the readings of a brew recorded
+  and tells them to a view then: pressure and temperature of the sensors, and all that a
+  machine tells at one moment (`frame()`), of which the brew takes the values that
+  [it has from its machine](#one-supplier-per-value). The weights are still recorded by
+  the graph component.
 - All that is measured at one moment is one plain object, a `BrewReading`
-  (`src/brew-session/brew-session.ts`). `ReadingPath`
-  (`src/brew-session/reading-path.ts`) makes it with each reading of a device, once
-  that is recorded, and with each full second: `changes$` tells it, and `latest()`
-  is for a view that opens in the middle. Neither is a signal, so a reading renders
-  nothing: a view writes it into its elements itself. A value that nobody sends now
+  (`src/brew-session/brew-session.ts`). `ReadingPath` makes it with each reading of a
+  device, once that is recorded, and with each full second: `changes$` tells it, and
+  `latest()` is for a view that opens in the middle. Neither is a signal, so a reading
+  renders nothing: a view writes it into its elements itself. A value that nobody sends now
   is left out: that of a device that is away, of a machine that answers no more, and
   of one that is back and has not told anything yet. `weight` is what whoever weighs
   the brew shows, and the flow beside it is the one that was worked out with that
