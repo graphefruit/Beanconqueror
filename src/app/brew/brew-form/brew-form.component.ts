@@ -29,6 +29,7 @@ import { BrewFormActions } from './brew-form-actions';
 import { BrewFormBar } from './brew-form-bar';
 import { BrewFormChart } from './brew-form-chart';
 import { BREW_FORM_MODE } from './brew-form-mode';
+import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
@@ -76,6 +77,8 @@ import type { Told } from './told';
   ],
   templateUrl: './brew-form.component.html',
   styleUrl: './brew-form.component.scss',
+  // Whatever is still changed would not be stored any more.
+  host: { '[inert]': 'isSaving()' },
 })
 export class BrewFormComponent {
   private readonly actions = inject(BrewFormActions);
@@ -90,6 +93,7 @@ export class BrewFormComponent {
   protected readonly chart = inject(BrewFormChart);
   protected readonly live = inject(LiveLayer);
   protected readonly countdown = inject(AutomaticSave).secondsLeft;
+  protected readonly isSaving = inject(BrewFormSave).isSaving;
 
   protected readonly phase = computed(() => this.session.state().phase);
 
