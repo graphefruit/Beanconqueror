@@ -5,7 +5,8 @@
     <h2>{{ amount.label | translate }}</h2>
     <app-segment
       filled
-      [label]="amount.label"
+      label="A11Y.UNIT_OF"
+      [labelParams]="{ field: amount.label | translate }"
       [options]="units"
       [value]="amount.unit"
       (valueChange)="choose()(amount.field, $event)"

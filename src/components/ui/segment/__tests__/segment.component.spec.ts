@@ -63,6 +63,23 @@ describe('SegmentComponent', () => {
     expect(options().map((option) => option.tabIndex)).toEqual([0, -1, -1]);
   });
 
+  it('has a name that says what is chosen for, where that differs', async () => {
+    TestBed.inject(TranslateService).setTranslation(
+      'en',
+      { UNIT_OF: 'Unit of {{field}}' },
+      true,
+    );
+    fixture.componentRef.setInput('label', 'UNIT_OF');
+    fixture.componentRef.setInput('labelParams', { field: 'water' });
+    await render();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[role="radiogroup"]',
+      ).ariaLabel,
+    ).toBe('Unit of water');
+  });
+
   it('chooses with a tap and keeps the choice on a second tap', async () => {
     options()[1].click();
     await render();

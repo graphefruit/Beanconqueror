@@ -78,14 +78,14 @@ describe('what works something out for a brew', () => {
     it('counts each amount in what is chosen, at once and without another number', async () => {
       await open(openAmounts);
       expect(units()).toEqual([
-        ['Amount of water', 'Grams (g)'],
-        ['Beverage quantity', 'Grams (g)'],
+        ['Unit of Amount of water', 'Grams (g)'],
+        ['Unit of Beverage quantity', 'Grams (g)'],
       ]);
 
       sheets.top.tap('Millilitres (ml)');
       await settled();
 
-      expect(units()[0]).toEqual(['Amount of water', 'Millilitres (ml)']);
+      expect(units()[0][1]).toBe('Millilitres (ml)');
       expect(units()[1][1]).toBe('Grams (g)');
       expect(values().brew_quantity).toBe(260);
       expect(values().brew_quantity_type as string).toBe('ML');
@@ -141,7 +141,9 @@ describe('what works something out for a brew', () => {
     it('has only the amounts that the brew has', async () => {
       form.get(BrewEntryEditor).chooseMethod('espresso');
       await open(openAmounts);
-      expect(units().map(([name]) => name)).toEqual(['Beverage quantity']);
+      expect(units().map(([name]) => name)).toEqual([
+        'Unit of Beverage quantity',
+      ]);
       expect(sheets.top.options.cssClass).toContain('bq-sheet--flat');
     });
   });

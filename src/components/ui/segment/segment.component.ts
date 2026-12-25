@@ -52,7 +52,7 @@ function isCut(track: HTMLElement): boolean {
       #track
       class="track"
       role="radiogroup"
-      [attr.aria-label]="label() | translate"
+      [attr.aria-label]="label() | translate: labelParams()"
     >
       @for (option of options(); track option.value) {
         <button
@@ -80,6 +80,8 @@ function isCut(track: HTMLElement): boolean {
 export class SegmentComponent<T> {
   /** Translation key of the name of the group, e.g. "Roast category". */
   public readonly label = input.required<string>();
+  /** What that text asks for, e.g. the field whose unit is chosen. */
+  public readonly labelParams = input<Readonly<Record<string, string>>>({});
   /** Labels and hints are translation keys. */
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** null for no choice. */
