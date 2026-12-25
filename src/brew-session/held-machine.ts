@@ -63,8 +63,8 @@ export class MachineSearch {
    * Asks the machine for what can be chosen at it: its scripts or profiles, which a start depends
    * on. Rejects where it does not tell them.
    */
-  public read(): Promise<void> {
-    return this.access.read();
+  public async read(): Promise<void> {
+    await this.access.read?.();
   }
 
   /** It has answered, so the brew asks it from now on. */
@@ -158,5 +158,12 @@ export class HeldMachine {
   public giveBack(): void {
     this.search()?.giveBack();
     this.search.set(undefined);
+  }
+
+  /** Gives it back, and nobody is told of any other after that. */
+  public dispose(): void {
+    this.giveBack();
+    this.moments.complete();
+    this.reach.complete();
   }
 }

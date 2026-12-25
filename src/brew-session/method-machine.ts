@@ -1,0 +1,138 @@
+import { computed, signal, untracked } from '@angular/core';
+
+import type { Preparation } from '../classes/preparation/preparation';
+import type { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
+import { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
+import type { IPreparation } from '../interfaces/preparation/iPreparation';
+import type { DeepReadonly } from '../stores/core/read-only';
+import { sanremoLag } from '../stores/preparations/machine-rules';
+import type { MachineAtHand, MachineConnection } from './brew-session';
+import { HeldMachine, type MachineSearch } from './held-machine';
+import type { SharedMachines } from './machines/machine-access';
+
+type StoredMethod = DeepReadonly<IPreparation>;
+
+/** What the machine of a method asks the app. */
+export interface MethodMachineOptions {
+  /** As it is stored now; undefined while none is chosen. Read from signals. */
+  readonly method: () => StoredMethod | undefined;
+  /** Its shots follow each other, so a program is stopped with the lag that it has learned. */
+  readonly isSeries: boolean;
+  /** The method with a driver for its machine; null where that has no address yet. */
+  readonly driverOf: (method: Preparation) => PreparationDevice | null;
+  /** The method as the drivers know it. */
+  readonly toLegacy: (method: StoredMethod) => Preparation;
+  readonly shared: SharedMachines;
+  readonly log: (message: string, error: unknown) => void;
+}
+
+/** The same method with the same kind of machine. Another address counts from the next search on. */
+function hasSameMachine(
+  one: StoredMethod | undefined,
+  other: StoredMethod | undefined,
+): boolean {
+  return (
+    one?.config.uuid === other?.config.uuid &&
+    one?.connectedPreparationDevice.type ===
+      other?.connectedPreparationDevice.type
+  );
+}
+
+/**
+ * The machine of the method that a screen shows. It is looked for once the method is chosen,
+ * without a word to the user, held until another one is or the screen ends, and let go then.
+ */
+export class MethodMachine implements MachineAtHand {
+  private readonly held: HeldMachine;
+  /** The method whose machine is looked for or held: for a moment that of before. */
+  private readonly followed = signal<StoredMethod | undefined>(undefined);
+
+  public readonly moments$: MachineAtHand['moments$'];
+  public readonly connection = computed<MachineConnection | undefined>(() => {
+    const method = this.options.method();
+    const { type, customParams } = method?.connectedPreparationDevice ?? {};
+    if (!type || type === PreparationDeviceType.NONE) {
+      return undefined;
+    }
+    const isFollowed = hasSameMachine(this.followed(), method);
+    return {
+      type,
+      connected: isFollowed ? this.held.connected() : undefined,
+      driver: isFollowed ? this.held.driver() : undefined,
+      lag: (program) =>
+        sanremoLag(customParams ?? {}, program, this.options.isSeries),
+    };
+  });
+
+  constructor(private readonly options: MethodMachineOptions) {
+    this.held = new HeldMachine(options.shared);
+    this.moments$ = this.held.moments$;
+  }
+
+  /** To be called each time that the method is another one or was stored anew. */
+  public follow(): void {
+    const method = this.options.method();
+    untracked(() => {
+      const isSame = hasSameMachine(this.followed(), method);
+      if (!isSame) {
+        // Before the next one is named, or `connection` would show it with this driver for a moment.
+        this.held.giveBack();
+      }
+      this.followed.set(method);
+      if (!isSame) {
+        void this.look(method);
+      } else if (method) {
+        // Its driver reads the lag there, which can be another one by now.
+        this.held.driver()?.usePreparation(this.options.toLegacy(method));
+      }
+    });
+  }
+
+  /** The screen ends: nothing is asked or held any more. */
+  public dispose(): void {
+    this.held.dispose();
+  }
+
+  private async look(stored: StoredMethod | undefined): Promise<void> {
+    const method = stored && this.options.toLegacy(stored);
+    const driver = method && this.options.driverOf(method);
+    if (!driver) {
+      this.held.giveBack();
+      return;
+    }
+    const { type } = method.connectedPreparationDevice;
+    const search = this.held.look({ type, driver, method });
+    try {
+      await this.run(search);
+    } catch (error) {
+      this.options.log('The machine could not be connected', error);
+      search.drop();
+      search.settle();
+    }
+  }
+
+  /** What a brew needs of the machine is there before it counts as connected. */
+  private async run(search: MachineSearch): Promise<void> {
+    const isThere = await search.find();
+    if (search.isGivenBack) {
+      return;
+    }
+    if (isThere) {
+      search.take();
+      await search
+        .read()
+        .catch((error) =>
+          this.options.log('The machine does not tell what it has', error),
+        );
+      if (search.isGivenBack) {
+        return;
+      }
+    } else {
+      search.giveUp();
+    }
+    search.settle();
+    if (isThere) {
+      this.held.tellReady();
+    }
+  }
+}

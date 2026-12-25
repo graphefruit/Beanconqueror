@@ -403,14 +403,15 @@ export interface BrewPlan {
 export interface MachineConnection {
   readonly type: PreparationDeviceType;
   /**
-   * Undefined until the first search is over, with all that a start depends on, as the
-   * profiles of a Meticulous. False while it is out of reach, also while it is looked for
-   * again.
+   * Undefined from the turn in which its method is chosen until the first search is over,
+   * with all that a start depends on, as the profiles of a Meticulous. False while it is out
+   * of reach, also while it is looked for again.
    */
   readonly connected: boolean | undefined;
   /**
-   * There from the first answer on, also while `connected` is false. A start then goes to
-   * it and tells when it fails. Undefined during the first search and after one in vain.
+   * There from the first answer on, or from "Connect again", also while `connected` is false.
+   * A start then goes to it and tells when it fails. Undefined during the first search and
+   * after one in vain.
    */
   readonly driver: PreparationDevice | undefined;
   /**
@@ -429,8 +430,9 @@ export type MachineMoment =
    */
   | { readonly kind: 'comes'; readonly type: PreparationDeviceType }
   /**
-   * A series of shots can listen to it: told once it is set up for one, and when another mode
-   * is chosen. A single brew never gets it for a machine that comes: it waits for `connected`.
+   * A series of shots can listen to it: told each time that a search has found it, once
+   * `connected` says so. A single brew goes by `connected` alone: the form of before tells
+   * this only for the barista mode and when another mode is chosen.
    */
   | { readonly kind: 'ready' }
   /** Its driver is about to be given back, also one that has never answered. */

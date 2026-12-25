@@ -3,6 +3,7 @@ import {
   SANREMO_LAG,
   SANREMO_PROGRAMS,
   sanremoProgramLag,
+  sanremoProgramNamed,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
@@ -348,6 +349,22 @@ export function sanremoBrewLag(
   return typeof own === 'number'
     ? own
     : orFallback(stored(params, 'residualLagTime'), SANREMO_LAG);
+}
+
+/**
+ * Seconds the coffee of a Sanremo YOU runs on after a stop of this program: as the barista mode
+ * has `learned` it, or as it is set for a new brew. What is brewed from a place has no lag of
+ * its own to learn.
+ */
+export function sanremoLag(
+  params: Params,
+  program: StopProgram,
+  learned: boolean,
+): number {
+  const own = learned ? sanremoProgramNamed(program) : undefined;
+  return own
+    ? sanremoProgramLag(params, own.number)
+    : sanremoBrewLag(params, program);
 }
 
 /**
