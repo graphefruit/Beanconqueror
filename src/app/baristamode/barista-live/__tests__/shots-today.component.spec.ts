@@ -176,6 +176,23 @@ describe('ShotsTodayComponent', () => {
     }
   });
 
+  it('sets the program on the line of the digits beside it, at each text size', async () => {
+    for (const [width, textSize] of [
+      [358, 100],
+      [336, 130],
+      [366, 200],
+      [976, 200],
+    ]) {
+      await page.resize(width, textSize);
+      const [time, ...others] = ['.time', '.program', '.grams', '.miss'].map(
+        (selector) => page.baseline(page.find(selector)),
+      );
+      for (const other of others) {
+        expect(other).withContext(`${width}, ${textSize} %`).toBeCloseTo(time);
+      }
+    }
+  });
+
   it('stands from right to left as from left to right, mirrored', async () => {
     const places = () =>
       ['.time', '.program', '.grams', '.miss', '.duration', 'ion-icon'].map(

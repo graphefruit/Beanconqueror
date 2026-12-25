@@ -109,6 +109,16 @@ export class PartOnPage<H extends Host> {
     };
   }
 
+  /** The height on which the letters of a part stand, in parts of a pixel. */
+  public baseline(part: HTMLElement): number {
+    const mark = document.createElement('span');
+    mark.style.display = 'inline-block';
+    part.append(mark);
+    const { bottom } = mark.getBoundingClientRect();
+    mark.remove();
+    return bottom;
+  }
+
   /** The parts with this selector, line by line from the top; each line from its start. */
   public lines(selector: string): string[] {
     const found = new Map<number, HTMLElement[]>();
