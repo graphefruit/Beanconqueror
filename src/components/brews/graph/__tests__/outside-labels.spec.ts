@@ -260,6 +260,11 @@ describe('OutsideLabels', () => {
       });
     }
 
+    it('have their whole room on the right as well in a place without a gutter', async () => {
+      await open({ text: 1.3, gutter: 0, ids: ['weight', 'flowPerSecond'] });
+      expect(find('1,25').isSqueezed).toBeFalse();
+    });
+
     it('are the highest ones alone at a large text size, that of the right axis with its unit', async () => {
       await open({ text: 2, width: 320, height: 300 });
       expect(written()).toEqual(
