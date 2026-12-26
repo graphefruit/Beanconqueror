@@ -30,6 +30,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIToast } from '../../../services/uiToast';
@@ -73,6 +74,7 @@ export class SettingsVisualizerComponent {
   private readonly visualizerService = inject(VisualizerService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
+  private readonly network = inject(LocalNetworkAccess);
   private readonly translate = inject(TranslateService);
   private readonly openChoice = openChoice();
 
@@ -120,6 +122,10 @@ export class SettingsVisualizerComponent {
   }
 
   protected async checkConnection(): Promise<void> {
+    const url = this.settings().visualizer_url;
+    if (!(await this.network.allowedOrTold(url, 'always'))) {
+      return;
+    }
     if (await this.visualizerService.checkConnection()) {
       void this.uiToast.showInfoToastBottom(
         'VISUALIZER.CONNECTION.SUCCESSFULLY',

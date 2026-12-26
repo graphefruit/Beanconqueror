@@ -6,4 +6,4 @@
 /* Shown in the Apple Health dialog when caffeine tracking is turned on. */
 "NSHealthUpdateUsageDescription" = "BeanConqueror speichert das Koffein deiner Brühungen in Apple Health.";
 /* Shown when the app first searches the Wi-Fi for a machine. */
-"NSLocalNetworkUsageDescription" = "BeanConqueror sucht in deinem WLAN nach deiner Espressomaschine, etwa einer Sanremo YOU, und spricht dort mit ihr. Nichts verlässt dein Netzwerk.";
+"NSLocalNetworkUsageDescription" = "BeanConqueror spricht in deinem WLAN mit Geräten, die du einrichtest, etwa deiner Espressomaschine oder einem smarten Stecker. Nichts davon verlässt dein Netzwerk.";

@@ -17,12 +17,17 @@ import { XeniaDevice } from '../classes/preparationDevice/xenia/xeniaDevice';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { DeepReadonly } from '../stores/core/read-only';
+import { machinePageSections } from '../stores/preparations/machine-rules';
 import {
   MachinePower,
   xeniaPower,
 } from '../stores/preparations/preparation-device-rules';
 import { toLegacyPreparation } from '../stores/preparations/preparation.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import {
+  AskForAccess,
+  LocalNetworkAccess,
+} from './local-network-access.service';
 import { UILog } from './uiLog';
 import { UIPreparationHelper } from './uiPreparationHelper';
 
@@ -30,7 +35,7 @@ import { UIPreparationHelper } from './uiPreparationHelper';
 export const MACHINE_ANSWER_MS = 5000;
 
 /** What a check of a machine found. */
-export type MachineAnswer = 'ok' | 'timeout' | 'failed';
+export type MachineAnswer = 'ok' | 'timeout' | 'failed' | 'blocked';
 
 /** Pressure and temperature a machine reported. */
 export interface MachineValues {
@@ -62,6 +67,7 @@ export class MachineLink {
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
+  private readonly network = inject(LocalNetworkAccess);
 
   /**
    * The device object of the machine of `preparation`, or of the
@@ -85,6 +91,18 @@ export class MachineLink {
       this.uiLog.error('Machine - could not create the device', error);
       return null;
     }
+  }
+
+  /** Whether the phone lets the app talk to the machine; asks the user where needed. */
+  public allowed(
+    preparation: DeepReadonly<IPreparation>,
+    ask: AskForAccess,
+    connection = preparation.connectedPreparationDevice,
+  ): Promise<boolean> {
+    return this.network.allowed(
+      networkUrl({ connectedPreparationDevice: connection }),
+      ask,
+    );
   }
 
   /** Whether the machine answers: over Bluetooth it connects and leaves again. */
@@ -114,6 +132,9 @@ export class MachineLink {
         }
       });
     }
+    if (!(await this.allowed(preparation, 'always', connection))) {
+      return 'blocked';
+    }
     return this.answer(async () => {
       if ((await device.deviceConnected()) === false) {
         throw new Error('Machine answered that it is not ready');
@@ -125,6 +146,9 @@ export class MachineLink {
   public async readPower(
     preparation: DeepReadonly<IPreparation>,
   ): Promise<MachinePower> {
+    if (!(await this.allowed(preparation, 'unasked'))) {
+      return 'offline';
+    }
     const device = this.device(preparation);
     let power: MachinePower = 'offline';
     const answer = await this.answer(async () => {
@@ -145,6 +169,11 @@ export class MachineLink {
     preparation: DeepReadonly<IPreparation>,
     to: 'on' | 'off',
   ): Promise<boolean> {
+    if (
+      !(await this.network.allowedOrTold(networkUrl(preparation), 'always'))
+    ) {
+      return false;
+    }
     const device = this.device(preparation);
     let switched = false;
     await this.answer(async () => {
@@ -305,4 +334,12 @@ export class MachineLink {
       clearTimeout(timer);
     }
   }
+}
+
+/** The address of the machine in the network; none over Bluetooth. */
+function networkUrl({
+  connectedPreparationDevice: { type, url },
+}: Pick<DeepReadonly<IPreparation>, 'connectedPreparationDevice'>):
+  string | undefined {
+  return machinePageSections(type).link === 'bluetooth' ? undefined : url;
 }

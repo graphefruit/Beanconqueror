@@ -25,6 +25,7 @@ import { IConnectedPreparationDevice } from '../../../../interfaces/preparationD
 import { wifiAddress } from '../../../../native/local-network-plugin';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { appText } from '../../../../services/i18n/app-language';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { MachineAddressComponent } from '../machine-address.component';
@@ -35,7 +36,7 @@ interface Found {
   readonly info: SanremoInfo;
 }
 
-type Mode = 'search' | 'nothing' | 'manual';
+type Mode = 'search' | 'nothing' | 'blocked' | 'manual';
 
 /**
  * Step 2 of the wizard for a Sanremo YOU: the Wi-Fi of the phone is searched, the
@@ -127,6 +128,14 @@ type Mode = 'search' | 'nothing' | 'manual';
           (act)="start()"
         />
       }
+      @if (mode() === 'blocked') {
+        <app-machine-problem
+          [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
+          [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
+          [action]="'SCAN_OPEN_SETTINGS' | translate"
+          (act)="openSettings()"
+        />
+      }
       <h2 class="bq-section-title">
         {{ 'SANREMO_MACHINE_BY_HAND' | translate }}
       </h2>
@@ -150,6 +159,7 @@ export class SanremoWifiSearchComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly text = appText();
   private readonly announcer = inject(Announcer);
+  private readonly network = inject(LocalNetworkAccess);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly connection =
@@ -242,6 +252,16 @@ export class SanremoWifiSearchComponent implements OnInit {
     if (search.signal.aborted) {
       return;
     }
+    // Any of them tells: all are in the network of the phone.
+    const allowed = await this.network.allowed(candidates[0] ?? '', 'always');
+    if (search.signal.aborted) {
+      return;
+    }
+    if (!allowed) {
+      this.searching.set(false);
+      this.mode.set('blocked');
+      return;
+    }
     this.total.set(candidates.length);
     const pending: Promise<void>[] = [];
     await scanSanremoSubnet(
@@ -293,6 +313,11 @@ export class SanremoWifiSearchComponent implements OnInit {
         { count: this.found().length },
       ),
     );
+  }
+
+  protected async openSettings(): Promise<void> {
+    await this.network.openSettings();
+    await this.start();
   }
 
   protected stop(): void {

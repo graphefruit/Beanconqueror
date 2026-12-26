@@ -17,6 +17,7 @@ import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { OnDeviceAiCapability } from '../../../services/aiBeanImport/on-device-ai-capability';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
   aiProviderChoices,
@@ -50,6 +51,7 @@ export class SettingsAiComponent {
   private readonly modalCtrl = inject(ModalController);
   private readonly translate = inject(TranslateService);
   private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly network = inject(LocalNetworkAccess);
   private readonly onDeviceAi = inject(OnDeviceAiCapability);
   private readonly openChoice = openChoice();
 
@@ -109,6 +111,11 @@ export class SettingsAiComponent {
 
   protected async chooseModel(): Promise<void> {
     const settings = this.settings();
+    if (
+      !(await this.network.allowedOrTold(settings.cloud_ai_base_url, 'always'))
+    ) {
+      return;
+    }
     const model = await CloudModelPickerComponent.choose(
       this.modalCtrl,
       this.tabletLayout.tablet(),

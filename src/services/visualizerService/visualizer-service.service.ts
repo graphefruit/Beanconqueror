@@ -13,6 +13,7 @@ import { BaristamodeBrewCommands } from '../../stores/baristamode/baristamode-br
 import { BrewCommands } from '../../stores/brews/brew-commands';
 import { shownBurrName } from '../../stores/mills/burr-rules';
 import { BrewBeanNames } from '../brewBeanNames/brew-bean-names';
+import { LocalNetworkAccess } from '../local-network-access.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewHelper } from '../uiBrewHelper';
 import { UIFileHelper } from '../uiFileHelper';
@@ -28,6 +29,7 @@ export class VisualizerService {
   private readonly baristamodeBrewCommands = inject(BaristamodeBrewCommands);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
+  private readonly network = inject(LocalNetworkAccess);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly beanNames = inject(BrewBeanNames);
@@ -148,6 +150,7 @@ export class VisualizerService {
     }
 
     try {
+      await this.assertAllowed(settings.visualizer_url);
       const url = settings.visualizer_url + 'api/shots/upload'; // 'https://visualizer.coffee/api/shots/upload';
       const formData = new FormData();
       const contentJSON = JSON.stringify(vS);
@@ -233,6 +236,7 @@ export class VisualizerService {
     }
 
     try {
+      await this.assertAllowed(settings.visualizer_url);
       const url = settings.visualizer_url + 'api/shots/upload'; // 'https://visualizer.coffee/api/shots/upload';
       const formData = new FormData();
       const contentJSON = JSON.stringify(vS);
@@ -281,6 +285,13 @@ export class VisualizerService {
       }
       // eslint-disable-next-line preserve-caught-error -- the cause quotes the server's answer, which stays out of the log
       throw new Error('Upload visualizer shot failed: ' + summary);
+    }
+  }
+
+  /** An own server can stand in the Wi-Fi, which Android 17 opens only on request. */
+  private async assertAllowed(url: string): Promise<void> {
+    if (!(await this.network.allowed(url, 'unasked'))) {
+      throw new Error('No access to the local network');
     }
   }
 
