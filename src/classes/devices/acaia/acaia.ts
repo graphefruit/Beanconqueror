@@ -39,6 +39,7 @@ export enum EventType {
   TARE,
   SETTINGS,
   BATTERY,
+  CONNECTION_LOST,
 }
 
 const log = (...args: any) => {
