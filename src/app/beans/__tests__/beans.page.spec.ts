@@ -35,6 +35,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import {
   DeepReadonly,
   freezeInDev,
@@ -156,6 +157,7 @@ describe('BeansPage', () => {
         },
         { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
         { provide: Platform, useValue: { is: () => false } },
+        { provide: AppClock, useValue: { today: signal(Date.now()) } },
         {
           provide: TabletLayoutService,
           useValue: { tablet: signal(false), split: signal(false) },

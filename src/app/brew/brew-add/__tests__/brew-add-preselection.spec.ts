@@ -32,6 +32,7 @@ import { VisualizerService } from '../../../../services/visualizerService/visual
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { BrewAddComponent } from '../brew-add.component';
 
@@ -92,6 +93,7 @@ describe('BrewAddComponent preselection of a new brew', () => {
         stub(UISettingsStorage, { getSettings: () => settings }),
         stub(BrewUsageStore, { byPreparation: () => usage }),
         stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
+        stub(AppClock, { today: () => Date.now() }),
         stub(EventQueueService, { on: () => new Subject() }),
         stub(ElementRef, new ElementRef(document.createElement('div'))),
         ...[

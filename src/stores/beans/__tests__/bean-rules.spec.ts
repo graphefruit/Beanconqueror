@@ -15,6 +15,7 @@ import {
   roastShownAs,
   roastWeightLoss,
   showsCostPerKg,
+  storedTime,
 } from '../bean-rules';
 import { ingestBean } from '../bean.store';
 
@@ -32,6 +33,16 @@ function storeBean(bean: Bean): IBean {
 const unix = (iso: string) => Date.parse(iso) / 1000;
 
 describe('bean rules', () => {
+  it('reads a stored date without a time as the start of the local day', () => {
+    expect(storedTime('2026-12-25')).toBe(new Date(2026, 11, 25).getTime());
+    expect(storedTime('2026-12-25T00:00:00-05:00')).toBe(
+      Date.UTC(2026, 11, 25, 5),
+    );
+    expect(storedTime('')).toBeUndefined();
+    expect(storedTime(undefined)).toBeUndefined();
+    expect(storedTime('Invalid date')).toBeUndefined();
+  });
+
   describe('match the methods of Bean', () => {
     const cases: [string, Partial<IBean>][] = [
       ['an empty bean', {}],
