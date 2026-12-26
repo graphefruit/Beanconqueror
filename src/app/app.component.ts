@@ -453,6 +453,10 @@ export class AppComponent implements AfterViewInit, OnInit {
     } catch {
       this.uiLog.info('Attachment manifest could not be started');
     }
+    // Waits for the network, which may not answer for minutes.
+    this.initialDataTrackings().catch((ex: unknown) =>
+      this.uiLog.error('First data could not be tracked', ex),
+    );
   }
 
   /**
@@ -607,8 +611,6 @@ export class AppComponent implements AfterViewInit, OnInit {
       waters: this.uiWaterStorage,
       vessels: this.uiVesselStorage,
     });
-
-    await this.initialDataTrackings();
   }
 
   /** The start connection: a scan for the saved devices first, then their connections. */
@@ -1034,8 +1036,6 @@ export class AppComponent implements AfterViewInit, OnInit {
     ) {
       let tracked = false;
       try {
-        await this.uiAlert.showLoadingSpinner();
-
         const beans: Bean[] = this.uiBeanStorage.getAllEntries();
         const mills: Mill[] = this.uiMillStorage.getAllEntries();
         const preparations: Preparation[] =
@@ -1100,8 +1100,6 @@ export class AppComponent implements AfterViewInit, OnInit {
           )) === true;
       } catch (ex) {
         this.uiLog.error('Error during initial bulk data trackings: ', ex);
-      } finally {
-        await this.uiAlert.hideLoadingSpinner();
       }
       if (tracked) {
         // Not saved, the data is tracked again at the next start.
