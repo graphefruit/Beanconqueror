@@ -1,36 +1,36 @@
-import { inject, InjectionToken } from '@angular/core';
+import { inject, InjectionToken, Injector } from '@angular/core';
 
+import { DatetimePicker } from '@capawesome-team/capacitor-datetime-picker';
 import { TranslateService } from '@ngx-translate/core';
 
-import {
-  CordovaDatePickerAdapter,
-  CordovaDateTimePicker,
-} from './cordova-date-picker-adapter';
+import { ThemeService } from '../theme/theme.service';
+import { CapacitorDatePickerAdapter } from './capacitor-date-picker-adapter';
 import type { PortResult } from './port-result';
 
 /** What the person did in the picker. */
 export type DatePick =
   | { readonly kind: 'chosen'; readonly date: Date }
-  | { readonly kind: 'cleared' }
   | { readonly kind: 'cancelled' };
 
-/** The app's only way to the native date picker; failures arrive as results. */
+/**
+ * The app's only way to the native date picker; failures arrive as results. The picker cannot
+ * clear a date, so a field that may be empty has its own button for that.
+ */
 export interface ValuePickerPort {
   /** Opens the date picker on `start`. */
   pickDate(start: Date): Promise<PortResult<DatePick>>;
 }
 
 /**
- * The stored value of a date field after a pick: an ISO date, '' once cleared, or undefined
- * when the field stays as it is (cancelled or failed).
+ * The stored value of a date field after a pick: an ISO date, or undefined when the field stays
+ * as it is (cancelled or failed).
  */
 export function pickedDateValue(
   pick: PortResult<DatePick>,
 ): string | undefined {
-  if (!pick.ok || pick.value.kind === 'cancelled') {
-    return undefined;
-  }
-  return pick.value.kind === 'chosen' ? pick.value.date.toISOString() : '';
+  return pick.ok && pick.value.kind === 'chosen'
+    ? pick.value.date.toISOString()
+    : undefined;
 }
 
 export const VALUE_PICKER_PORT = new InjectionToken<ValuePickerPort>(
@@ -39,17 +39,11 @@ export const VALUE_PICKER_PORT = new InjectionToken<ValuePickerPort>(
     providedIn: 'root',
     factory: () => {
       const translate = inject(TranslateService);
-      return new CordovaDatePickerAdapter(
-        // The Cordova plugin sets this global on native platforms only.
-        () =>
-          (
-            window as {
-              cordova?: {
-                plugins?: { DateTimePicker?: CordovaDateTimePicker };
-              };
-            }
-          ).cordova?.plugins?.DateTimePicker,
+      const injector = inject(Injector);
+      return new CapacitorDatePickerAdapter(
+        DatetimePicker,
         (key) => translate.instant(key) as string,
+        () => injector.get(ThemeService).dark(),
       );
     },
   },

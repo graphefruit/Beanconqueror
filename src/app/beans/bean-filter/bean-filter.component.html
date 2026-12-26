@@ -36,13 +36,21 @@
     <ion-grid class="ion-no-padding" style="margin-left:0px;margin-top:-5px;">
       <ion-row>
         <ion-col size="5">
-          <ion-input pickerField [attr.aria-label]="'A11Y.ROAST_DATE_FROM' | translate" readonly  choose-date-overlay [(data)]="filter.roastingDateStart"  [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{settings?.date_format}}" />
+          <ion-input #from pickerField [attr.aria-label]="'A11Y.ROAST_DATE_FROM' | translate" readonly  choose-date-overlay [(data)]="filter.roastingDateStart"  [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{settings?.date_format}}" />
+          @if (filter.roastingDateStart) {
+            <button type="button" class="date-remove" [attr.aria-label]="'A11Y.CELL_VALUE' | translate: { label: ('A11Y.ROAST_DATE_FROM' | translate), value: ('DATE_REMOVE' | translate) }"
+                    (click)="removeDate('roastingDateStart', from)">{{ 'DATE_REMOVE' | translate }}</button>
+          }
         </ion-col>
-        <ion-col aria-hidden="true" size="2" style="margin: auto 0;text-align:center">
+        <ion-col aria-hidden="true" size="2" class="date-separator">
           /
         </ion-col>
         <ion-col size="5">
-          <ion-input pickerField [attr.aria-label]="'A11Y.ROAST_DATE_TO' | translate" readonly  choose-date-overlay [(data)]="filter.roastingDateEnd"  [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{settings?.date_format}}" />
+          <ion-input #to pickerField [attr.aria-label]="'A11Y.ROAST_DATE_TO' | translate" readonly  choose-date-overlay [(data)]="filter.roastingDateEnd"  [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{settings?.date_format}}" />
+          @if (filter.roastingDateEnd) {
+            <button type="button" class="date-remove" [attr.aria-label]="'A11Y.CELL_VALUE' | translate: { label: ('A11Y.ROAST_DATE_TO' | translate), value: ('DATE_REMOVE' | translate) }"
+                    (click)="removeDate('roastingDateEnd', to)">{{ 'DATE_REMOVE' | translate }}</button>
+          }
         </ion-col>
       </ion-row>
     </ion-grid>

@@ -103,6 +103,9 @@ importers:
       '@capacitor/status-bar':
         specifier: ^9.0.2
         version: 9.0.2(@capacitor/core@9.1.0)
+      '@capawesome-team/capacitor-datetime-picker':
+        specifier: 9.0.1
+        version: 9.0.1(@capacitor/core@9.1.0)
       '@capawesome/capacitor-android-edge-to-edge-support':
         specifier: ^8.0.8
         version: 8.0.8(@capacitor/core@9.1.0)
@@ -739,6 +742,11 @@ packages:
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
+
+  '@capawesome-team/capacitor-datetime-picker@9.0.1':
+    resolution: {integrity: sha512-E/rmGjcLY6TtSz+iUeHnPMJd4ImOMvnb/Q//sTfmi/J236U39LunZyuNvxiCbu+6tSKT/3llCDZPr8w/wgOqQw==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@capawesome/capacitor-android-edge-to-edge-support@8.0.8':
     resolution: {integrity: sha512-+eKz15uhfOwft5IRZFL1QQZT/FHeeE5scNnlP9CIMrhW0Ctc9cJM13Ec2vOTd9oYGz3mCF3kf39C2spDDuSUVw==}
@@ -5174,6 +5182,10 @@ snapshots:
       '@capacitor/core': 9.1.0
 
   '@capacitor/synapse@1.0.4': {}
+
+  '@capawesome-team/capacitor-datetime-picker@9.0.1(@capacitor/core@9.1.0)':
+    dependencies:
+      '@capacitor/core': 9.1.0
 
   '@capawesome/capacitor-android-edge-to-edge-support@8.0.8(@capacitor/core@9.1.0)':
     dependencies:

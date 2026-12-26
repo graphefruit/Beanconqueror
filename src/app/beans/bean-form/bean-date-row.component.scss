@@ -17,7 +17,8 @@
 
 // The buttons of 44 right below the label, so their focus ring stays off
 // its text; they end with the row.
-.quick {
+.quick,
+.chosen {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--bq-space-3);

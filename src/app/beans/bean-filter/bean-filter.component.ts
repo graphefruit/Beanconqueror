@@ -123,6 +123,15 @@ export class BeanFilterComponent implements OnInit {
     });
   }
 
+  /** The button goes away with its date, so the focus moves to the field. */
+  protected removeDate(
+    field: 'roastingDateStart' | 'roastingDateEnd',
+    input: IonInput,
+  ): void {
+    this.filter[field] = '';
+    void input.setFocus();
+  }
+
   public useFilter() {
     void this.modalController.dismiss({
       bean_filter: { ...this.filter },

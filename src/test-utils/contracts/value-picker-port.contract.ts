@@ -36,7 +36,6 @@ export function valuePickerPortContract(
 
     for (const value of [
       { kind: 'chosen', date: CHOSEN },
-      { kind: 'cleared' },
       { kind: 'cancelled' },
     ] as const) {
       it(`hands over a ${value.kind} date`, async () => {
