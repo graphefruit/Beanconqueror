@@ -22,6 +22,7 @@ import {
   PreparationStore,
   toLegacyPreparation,
 } from '../stores/preparations/preparation.store';
+import { LocalNetworkAccess } from './local-network-access.service';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAnalytics } from './uiAnalytics';
 import { UISettingsStorage } from './uiSettingsStorage';
@@ -263,6 +264,14 @@ export class UIPreparationHelper {
       }
       const device = this.getConnectedDevice(preparation);
       if (!device) {
+        return;
+      }
+      const { bluetoothId, url } = preparation.connectedPreparationDevice;
+      // Refused: the brew form has told so, and trying again would not help.
+      if (
+        !bluetoothId &&
+        !(await this.injector.get(LocalNetworkAccess).allowed(url, 'unasked'))
+      ) {
         return;
       }
       const messageKey = await device.syncBrew(

@@ -9,6 +9,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { lagState } from '../../../../stores/preparations/lag-rules';
 import { StopEntry } from '../../../../stores/preparations/machine-rules';
@@ -44,6 +45,7 @@ describe('machine sheets', () => {
   let dismiss: jasmine.Spy;
   let link: jasmine.SpyObj<MachineLink>;
   let announce: jasmine.Spy;
+  let network: Record<'allowed' | 'openSettings', jasmine.Spy>;
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
@@ -54,12 +56,17 @@ describe('machine sheets', () => {
       'lastShotReadable',
     ]);
     announce = jasmine.createSpy('announce');
+    network = {
+      allowed: jasmine.createSpy('allowed').and.resolveTo(true),
+      openSettings: jasmine.createSpy('openSettings').and.resolveTo(),
+    };
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: IonModalToken, useValue: { dismiss } },
         { provide: MachineLink, useValue: link },
+        { provide: LocalNetworkAccess, useValue: network },
         { provide: Announcer, useValue: { announce } },
       ],
     });
@@ -332,6 +339,19 @@ describe('machine sheets', () => {
       expect(announce).toHaveBeenCalledWith('PREPARATION_MACHINE_TEST_PASSED');
     });
 
+    it('says that the phone keeps the app from the machine', async () => {
+      link.reachable.and.resolveTo('blocked');
+      const fixture = open('values');
+      await fixture.componentInstance.run();
+      fixture.detectChanges();
+
+      expect(stepTexts(fixture.nativeElement as HTMLElement)[0]).toContain(
+        'LOCAL_NETWORK_REFUSED_TITLE',
+      );
+      expect(announce).toHaveBeenCalledWith('LOCAL_NETWORK_REFUSED_TITLE');
+      expect(link.readValues.calls.any()).toBeFalse();
+    });
+
     it('writes the values for an app language with a region, as Traditional Chinese', async () => {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('zh_TW', {
@@ -422,6 +442,27 @@ describe('machine sheets', () => {
       expect(dismiss).toHaveBeenCalledWith('http://192.168.178.40', SHEET_DONE);
     });
 
+    it('leads to the settings without access to the Wi-Fi and checks again', async () => {
+      link.reachable.and.returnValues(
+        Promise.resolve('blocked'),
+        Promise.resolve('ok'),
+      );
+      const { fixture, element } = open();
+      buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+        'LOCAL_NETWORK_REFUSED_TITLE',
+      );
+      expect(dismiss).not.toHaveBeenCalled();
+
+      buttonNamed(element, 'SCAN_OPEN_SETTINGS').click();
+      await fixture.whenStable();
+
+      expect(network.openSettings).toHaveBeenCalledTimes(1);
+      expect(dismiss).toHaveBeenCalledWith('http://10.0.0.2', SHEET_DONE);
+    });
+
     it('tells an incomplete address without asking the machine', async () => {
       const { fixture, element, input } = open();
       type(input, '192.168.');
@@ -478,6 +519,38 @@ describe('machine sheets', () => {
       fixture.detectChanges();
       return { fixture, element: fixture.nativeElement as HTMLElement };
     }
+
+    it('searches only with access to the Wi-Fi, and starts after the settings', async () => {
+      const fetched = spyOn(window, 'fetch').and.rejectWith(
+        new Error('silent'),
+      );
+      network.allowed.and.returnValues(
+        Promise.resolve(false),
+        Promise.resolve(true),
+      );
+      const { fixture, element } = open();
+      for (
+        let i = 0;
+        i < 50 && !element.querySelector('app-machine-problem');
+        i++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+      }
+      expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+        'LOCAL_NETWORK_REFUSED_TITLE',
+      );
+      expect(fetched).not.toHaveBeenCalled();
+      // The address can still be typed.
+      expect(element.querySelector('app-machine-address')).not.toBeNull();
+
+      buttonNamed(element, 'SCAN_OPEN_SETTINGS').click();
+      for (let i = 0; i < 50 && !fetched.calls.any(); i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      expect(fetched).toHaveBeenCalled();
+      fixture.destroy();
+    });
 
     it('answers the address of the Sanremo YOU it found in the Wi-Fi', async () => {
       // Only 192.168.1.40 answers, now as "Küche".

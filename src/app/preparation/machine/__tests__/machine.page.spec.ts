@@ -11,6 +11,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -78,7 +79,9 @@ describe('MachinePage', () => {
       'readPower',
       'switchPower',
       'profileCount',
+      'allowed',
     ]);
+    link.allowed.and.resolveTo(true);
     link.readPower.and.resolveTo('off');
     link.switchPower.and.resolveTo(true);
     link.profileCount.and.resolveTo(40);
@@ -183,6 +186,33 @@ describe('MachinePage', () => {
       '/home/profile/preparations',
       'm1',
     ]);
+  });
+
+  it('keeps from the machine without access to the Wi-Fi, and goes on after the settings', async () => {
+    const network = { needed: true, openSettings: () => Promise.resolve() };
+    const openSettings = spyOn(network, 'openSettings').and.callThrough();
+    const { fixture, element } = setup(method(PreparationDeviceType.XENIA), [
+      { provide: LocalNetworkAccess, useValue: network },
+    ]);
+    // While the question is open, no section may talk to the machine.
+    expect(element.querySelector('app-machine-xenia-section')).toBeNull();
+    link.allowed.and.resolveTo(false);
+    await fixture.componentInstance['readPower']();
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+      'LOCAL_NETWORK_REFUSED_TITLE',
+    );
+    expect(element.querySelector('app-machine-xenia-section')).toBeNull();
+
+    link.allowed.and.resolveTo(true);
+    buttonNamed(element, 'SCAN_OPEN_SETTINGS').click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(element.querySelector('app-machine-xenia-section')).not.toBeNull();
   });
 
   it('leads back to the list when the method is not there', async () => {

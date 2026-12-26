@@ -13,6 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import {
   MachineAnswer,
   MachineLink,
@@ -72,6 +73,14 @@ type Status = 'idle' | 'checking' | 'incomplete' | Exclude<MachineAnswer, 'ok'>;
           (act)="check()"
         />
       }
+      @case ('blocked') {
+        <app-machine-problem
+          [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
+          [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
+          [action]="'SCAN_OPEN_SETTINGS' | translate"
+          (act)="openSettings()"
+        />
+      }
       @case ('failed') {
         <app-machine-problem
           [title]="'PREPARATION_MACHINE_ERROR_FAILED_TITLE' | translate"
@@ -92,6 +101,7 @@ type Status = 'idle' | 'checking' | 'incomplete' | Exclude<MachineAnswer, 'ok'>;
 })
 export class MachineAddressComponent {
   private readonly link = inject(MachineLink);
+  private readonly network = inject(LocalNetworkAccess);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** The connection to check, without its address. */
@@ -108,7 +118,10 @@ export class MachineAddressComponent {
     normalizeDeviceUrl(this.url()),
   );
   protected readonly unanswered = computed(
-    () => this.status() === 'timeout' || this.status() === 'failed',
+    () =>
+      this.status() === 'timeout' ||
+      this.status() === 'failed' ||
+      this.status() === 'blocked',
   );
   public readonly checking = computed(() => this.status() === 'checking');
 
@@ -118,6 +131,11 @@ export class MachineAddressComponent {
     if (!this.checking()) {
       this.status.set('idle');
     }
+  }
+
+  protected async openSettings(): Promise<void> {
+    await this.network.openSettings();
+    await this.check();
   }
 
   /** Asks the machine at the address; on an answer, the address is taken. */

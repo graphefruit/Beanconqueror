@@ -9,6 +9,7 @@ import {
   GEMINI_NANO,
   GeminiNano,
 } from '../../../../services/aiBeanImport/gemini-nano';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import {
   nameOf,
@@ -333,6 +334,19 @@ describe('SettingsAiComponent', () => {
         }),
       ]);
       expect(harness.stored().cloud_ai_model).toBe('claude-new');
+    });
+
+    it('asks an own server for its models only with access to it', async () => {
+      harness.given({ cloud_ai_base_url: 'http://10.0.0.9/v1' });
+      await harness.render();
+      const told = spyOn(
+        TestBed.inject(LocalNetworkAccess),
+        'allowedOrTold',
+      ).and.resolveTo(false);
+      await harness.call('chooseModel');
+
+      expect(told).toHaveBeenCalledOnceWith('http://10.0.0.9/v1', 'always');
+      expect(harness.modalCtrl.create).not.toHaveBeenCalled();
     });
 
     it('keeps the model when its sheet is closed', async () => {

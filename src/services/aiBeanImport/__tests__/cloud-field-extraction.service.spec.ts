@@ -15,6 +15,7 @@ describe('CloudFieldExtractionService', () => {
   let mockConfig: CloudLLMConfig;
   let mockLogger: { log: jasmine.Spy };
   let fetchSpy: jasmine.Spy;
+  let allowed: jasmine.Spy;
 
   const defaultConfig: CloudLLMConfig = {
     provider: AI_PROVIDER_ENUM.OPENAI,
@@ -61,7 +62,11 @@ describe('CloudFieldExtractionService', () => {
     // Create the service without calling the constructor because inject()
     // requires Angular's injection context (TestBed). This test intentionally
     // avoids TestBed for speed. Config and logger are passed explicitly.
-    service = Object.create(CloudFieldExtractionService.prototype);
+    allowed = jasmine.createSpy('allowed').and.resolveTo(true);
+    service = Object.assign(
+      Object.create(CloudFieldExtractionService.prototype),
+      { network: { allowedOrTold: allowed } },
+    );
   });
 
   // ── Successful extraction ──────────────────────────────────────────
@@ -326,6 +331,21 @@ describe('CloudFieldExtractionService', () => {
       expect(logged.join('\n')).not.toContain(
         'Prioritize explicit farm names.',
       );
+    });
+
+    it('asks no own server the phone keeps the app away from', async () => {
+      allowed.and.resolveTo(false);
+
+      await expectAsync(
+        service.extractAllFields(
+          'text',
+          { ...mockConfig, baseUrl: 'http://10.0.0.9/v1' },
+          mockLogger,
+        ),
+      ).toBeRejected();
+
+      expect(allowed).toHaveBeenCalledOnceWith('http://10.0.0.9/v1', 'always');
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('should log token usage when available', async () => {

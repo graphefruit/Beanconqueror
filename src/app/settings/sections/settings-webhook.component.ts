@@ -33,6 +33,7 @@ import { LagCardComponent } from '../../../components/ui/lag-card/lag-card.compo
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
@@ -98,6 +99,7 @@ export class SettingsWebhookComponent {
   private readonly translate = inject(TranslateService);
   private readonly openChoice = openChoice();
   private readonly uiLog = inject(UILog);
+  private readonly network = inject(LocalNetworkAccess);
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
@@ -188,6 +190,9 @@ export class SettingsWebhookComponent {
   protected async testWebhook(): Promise<void> {
     const webhook = this.settings().brew_by_weight_webhook;
     if (!webhook?.url?.trim()) {
+      return;
+    }
+    if (!(await this.network.allowedOrTold(webhook.url, 'always'))) {
       return;
     }
     const result = await testBrewByWeightWebhook(webhook, this.uiLog);

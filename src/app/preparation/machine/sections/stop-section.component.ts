@@ -3,9 +3,9 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
-  OnInit,
   signal,
 } from '@angular/core';
 
@@ -125,7 +125,7 @@ import { MachineStops, ShownStop } from '../machine-stops';
     }
   `,
 })
-export class MachineStopSectionComponent implements OnInit {
+export class MachineStopSectionComponent {
   private readonly stops = inject(MachineStops);
   private readonly machines = inject(SanremoMachines);
   private readonly navController = inject(NavController);
@@ -133,6 +133,9 @@ export class MachineStopSectionComponent implements OnInit {
   private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /** False while the phone keeps the app from the machine. */
+  public readonly reachable = input(true);
+  private asked = false;
 
   private readonly sanremo = computed(
     () =>
@@ -154,12 +157,15 @@ export class MachineStopSectionComponent implements OnInit {
 
   public constructor() {
     addIcons({ chevronForwardOutline, warningOutline });
+    effect(() => this.askMachine());
   }
 
-  public ngOnInit(): void {
-    if (!this.sanremo()) {
+  /** Once: a machine that is away does not answer sooner when asked again. */
+  private askMachine(): void {
+    if (this.asked || !this.sanremo() || !this.reachable()) {
       return;
     }
+    this.asked = true;
     const machine = this.machines.use(
       this.preparation().config.uuid,
       this.destroyRef,
