@@ -715,6 +715,96 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
     );
   });
 
+  describe('scale without the characteristics its driver needs', () => {
+    const unusable = { id: NEW_ID, name: 'ACAIA', characteristics: [] };
+
+    it('is reported as failed at once and disconnected', async () => {
+      const picked = service.connectPickedDevice(
+        BluetoothTypes.SCALE,
+        ScaleType.LUNAR,
+        NEW_ID,
+      );
+      await drainMicrotasks();
+      connections.get(NEW_ID).connected(unusable);
+
+      expect(await picked).toBe('failed');
+      expect(service.getScale()).toBeNull();
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledOnceWith(
+        NEW_ID,
+      );
+      expect(events).not.toContain(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
+      expect(logs.some((log) => log.includes('cannot be used'))).toBeTrue();
+    });
+
+    it(
+      'is not connected again when the plugin reports the disconnect',
+      withMockClock(async () => {
+        service.useScale(NEW_ID, true);
+        void service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+        await drainMicrotasks();
+        const { connected, lost } = connections.get(NEW_ID);
+        connected(unusable);
+        lost();
+
+        await advance(20_000);
+
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+      }),
+    );
+  });
+
+  describe('scale that goes silent', () => {
+    async function connectScale() {
+      service.useScale(NEW_ID, true);
+      service.scale = new FakeScale(NEW_ID);
+      const scale = service.scale;
+      void service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+      await drainMicrotasks();
+      const callbacks = connections.get(NEW_ID);
+      callbacks.connected({ id: NEW_ID });
+      events.length = 0;
+      return { scale, callbacks };
+    }
+
+    it(
+      'is disconnected and connected again, once, also when the plugin reports the disconnect',
+      withMockClock(async () => {
+        const { scale, callbacks } = await connectScale();
+
+        scale.connectionLost.emit();
+        callbacks.lost();
+        await drainMicrotasks();
+
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+        expect(service.getScale()).toBeNull();
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        ]);
+
+        await advance(20_000);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+      }),
+    );
+
+    it(
+      'stays left when another scale is in use by now',
+      withMockClock(async () => {
+        const { scale } = await connectScale();
+        const other = new FakeScale(OLD_ID);
+        service.scale = other;
+
+        scale.connectionLost.emit();
+        await advance(20_000);
+
+        expect(service.getScale()).toBe(other);
+        expect(globalScope.ble.withPromises.disconnect).not.toHaveBeenCalled();
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+      }),
+    );
+  });
+
   describe('callbacks of a device no longer in use', () => {
     async function connectEach() {
       await service.autoConnectScale(ScaleType.LUNAR, OLD_ID);

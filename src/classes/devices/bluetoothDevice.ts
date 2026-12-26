@@ -54,6 +54,8 @@ export class BluetoothScale {
 
   public timerEvent: EventEmitter<TimerEvent | null> = new EventEmitter();
   public tareEvent: EventEmitter<TareEvent> = new EventEmitter();
+  /** The scale still counts as connected but sends nothing any more. */
+  public readonly connectionLost = new EventEmitter<void>();
   public supportsTaring: boolean;
   public supportsTwoWeights: boolean;
   protected weight: Weight;

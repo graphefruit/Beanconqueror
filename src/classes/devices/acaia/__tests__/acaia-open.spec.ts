@@ -289,6 +289,55 @@ describe('Acaia Open Protocol scale', () => {
         ]);
       });
 
+      const lost = () =>
+        events.filter(([type]) => type === EventType.CONNECTION_LOST).length;
+
+      it('reports the connection as lost once after 5 s without a valid frame', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(10, 1)));
+
+        await settle(4500);
+        expect(lost()).toBe(0);
+
+        await settle(1500);
+        expect(lost()).toBe(1);
+
+        await settle(20000);
+        expect(lost()).toBe(1);
+      });
+
+      it('counts the silence anew after every valid frame', async () => {
+        await connect('ACAIAS-P1A2B');
+        for (let i = 0; i < 4; i++) {
+          await receive(event(weightOf(10, 1)));
+          await settle(3500);
+        }
+
+        expect(lost()).toBe(0);
+      });
+
+      it('takes no scale as lost that has not sent anything yet', async () => {
+        await connect('ACAIAS-P1A2B');
+
+        await settle(20000);
+
+        expect(lost()).toBe(0);
+      });
+
+      it('takes no scale as lost because the app was asleep', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(10, 1)));
+
+        // The clock went on while no timer ran.
+        jasmine.clock().mockDate(new Date(Date.now() + 60_000));
+        await settle(1200);
+        expect(lost()).toBe(0);
+
+        await receive(event(weightOf(10, 1)));
+        await settle(3500);
+        expect(lost()).toBe(0);
+      });
+
       it('sends no heartbeat to a Pyxis2', async () => {
         start('ACAIAS-P1A2B');
         await settle(5000);

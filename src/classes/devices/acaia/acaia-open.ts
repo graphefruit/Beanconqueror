@@ -88,6 +88,8 @@ const SUBSCRIBE_DELAY_MS = 150;
 const HEARTBEAT_MS = 2000;
 const NOTIFICATION_REQUEST_DELAY_MS = 150;
 const SILENCE_MS = 1000;
+// Section 4: without a valid frame for 5 s the connection is lost.
+const LOST_AFTER_SILENT_CHECKS = 5;
 // The new Pyxis showed no battery from what it sends unasked; the status answer carries it.
 const STATUS_REQUEST_MS = 20000;
 const TIMER_SPACING_MS = 250;
@@ -210,6 +212,7 @@ export class AcaiaOpenScale {
   private lastTimerWriteAt = -Infinity;
   private lastFrameAt = -Infinity;
   private lastIdentifyAt = -Infinity;
+  private silentChecks = 0;
   private lastTimerEvent = { type: EventType.WEIGHT, at: -Infinity };
   private statusUnit: AcaiaUnit = 'g';
   private battery: number | null = null;
@@ -342,9 +345,8 @@ export class AcaiaOpenScale {
   }
 
   /**
-   * Section 4, steps 3 to 5. Unlike section 4 the scale is never disconnected after 5 s of
-   * silence: identifying again revives a silent scale, and the reconnect after a lost
-   * connection stays with the Bluetooth service.
+   * Section 4, steps 3 to 5. Disconnecting and connecting again after a lost connection stays
+   * with the Bluetooth service.
    */
   private identify(): void {
     this.lastIdentifyAt = Date.now();
@@ -364,6 +366,18 @@ export class AcaiaOpenScale {
   private checkSilence(): void {
     const silent = Date.now() - Math.max(this.lastFrameAt, this.lastIdentifyAt);
     if (silent >= SILENCE_MS) {
+      // Checks are counted, not time: while the app sleeps the clock goes on without them. A
+      // scale that never sent anything is not lost, connecting again would not end.
+      this.silentChecks++;
+      if (
+        this.silentChecks >= LOST_AFTER_SILENT_CHECKS &&
+        this.lastFrameAt > -Infinity
+      ) {
+        this.logger.info('No message for 5 seconds, the connection is lost');
+        this.disconnect();
+        this.callback(EventType.CONNECTION_LOST);
+        return;
+      }
       this.logger.info('No message for a second, identifying again');
       this.identify();
     } else {
@@ -454,6 +468,7 @@ export class AcaiaOpenScale {
       for (const result of this.assembler.push(bytes)) {
         if ('frame' in result) {
           this.lastFrameAt = Date.now();
+          this.silentChecks = 0;
           this.onFrame(result.frame);
         } else {
           this.logger.debug('Rejected a frame', result.error, [...bytes]);
