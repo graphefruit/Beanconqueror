@@ -20,3 +20,10 @@ export const PYXIS_STM_RX_CHARACTERISTIC_UUID =
 
 export const MAGIC1 = 0xef;
 export const MAGIC2 = 0xdd;
+
+// Command 0x33 (51) frames have no length byte: byte 3 is already the low
+// byte of the weight. Observed on the Pyxis (ST module) as a fixed 14-byte
+// frame sent together with every weight event, e.g.
+// ef dd 33 ef 03 00 00 02 0c 01 05 00 f2 14
+export const CMD_NO_LENGTH_BYTE = 0x33;
+export const CMD_NO_LENGTH_BYTE_FRAME_LENGTH = 14;

@@ -10,7 +10,12 @@ import {
   Settings,
   Units,
 } from './common';
-import { MAGIC1, MAGIC2 } from './constants';
+import {
+  CMD_NO_LENGTH_BYTE,
+  CMD_NO_LENGTH_BYTE_FRAME_LENGTH,
+  MAGIC1,
+  MAGIC2,
+} from './constants';
 
 export class Decoder {
   private readonly log: Logger;
@@ -76,14 +81,20 @@ export class Decoder {
     if (messageStart < 0 || bytes.length - messageStart < 6) {
       return [null, bytes];
     }
-    const messageEnd = messageStart + bytes[messageStart + 3] + 5;
+    const cmd = bytes[messageStart + 2];
+    // Reading byte 3 as a length for a cmd 0x33 frame turns the weight into
+    // a bogus length (up to 260 bytes), and the weight events behind it get
+    // discarded with it whenever there is weight on the scale.
+    const messageEnd =
+      cmd === CMD_NO_LENGTH_BYTE
+        ? messageStart + CMD_NO_LENGTH_BYTE_FRAME_LENGTH
+        : messageStart + bytes[messageStart + 3] + 5;
     if (messageEnd > bytes.length) {
       return [null, bytes];
     }
     if (messageStart > 0) {
       this.log.log('Ignoring ' + messageStart + ' bytes before header');
     }
-    const cmd = bytes[messageStart + 2];
     if (cmd === 12) {
       msgType = bytes[messageStart + 4];
       payloadIn = bytes.slice(messageStart + 5, messageEnd);
