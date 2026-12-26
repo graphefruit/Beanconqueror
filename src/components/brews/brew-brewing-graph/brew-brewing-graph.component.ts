@@ -54,6 +54,11 @@ import {
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { shotStart } from '../../../brew-session/rules/start-rules';
+import {
+  firstAfterJump,
+  judgeJump,
+  WatchedJump,
+} from '../../../brew-session/rules/weight-jump';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
@@ -341,6 +346,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private flowProfileArrObjs = [];
   private flowProfileArrCalculated = [];
   private flowProfileTempAll = [];
+  /** When the scale last sent a weight that was recorded as it came. */
+  private weightRecordedAt: number | undefined;
+  private watchedJump: WatchedJump | undefined;
   private flowProfileSecondTempAll = [];
 
   private flowTime: number = undefined;
@@ -2978,6 +2986,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       _scaleChange.actual,
       1,
     );
+    const reading = weight;
     let oldWeight: number = this.uiHelper.toFixedIfNecessary(
       _scaleChange.old,
       1,
@@ -2998,6 +3007,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.baristamode && this.brewComponent.getTime() <= 6) {
       /**Maybe the barista put on a new cup, which means the weight was before -XXX grams, and it may jump to like 5 grams then
        * this means we would regarding the rising factor never work correctly, so we ignore the first 6 seconds in barista mode and then we start**/
+      this.weightRecordedAt = Date.now();
 
       return {
         actual: weight,
@@ -3080,20 +3090,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
            * So we won't get jump from like 1 to 10 gram, then to like 40 grams
            * Update 26.08.24 - We change from 5 to 10, because we had one shot where the value jumped from 0 to 5,5 and we didn't track anymore
            */
-          let plausibleEspressoWeightIncreaseBound = 10;
-          if (this.baristamode) {
-            /**
-             * When we're in barista mode with the sanremo you, we don't support turbo shots actually, so having an increase of 3grams is plausible for each step
-             * specially when using high precisioning scales and no poor scales
-             */
-            plausibleEspressoWeightIncreaseBound = 5;
-          }
-          const risingFactorOK =
-            entryBeforeVal + plausibleEspressoWeightIncreaseBound >= weight;
+          const bound = this.plausibleWeightIncrease();
+          const now = Date.now();
+          const jump =
+            entryBeforeVal + bound >= weight
+              ? 'taken'
+              : judgeJump(
+                  { weight: entryBeforeVal, at: this.weightRecordedAt ?? now },
+                  this.watchedJump,
+                  weight,
+                  now,
+                  bound,
+                );
 
-          if (risingFactorOK) {
-            //All good factor is matched
+          if (jump === 'taken') {
+            this.watchedJump = undefined;
           } else {
+            this.watchedJump = jump;
             //Nothing good, somehow we got spikes.
             weight = entryBeforeVal;
             //Reset old weight.
@@ -3104,6 +3117,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           }
         }
       }
+    }
+
+    if (weight === reading) {
+      this.weightRecordedAt = Date.now();
     }
 
     if (isEspresso && _scale && weight <= 0) {
@@ -3119,6 +3136,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       oldSmoothed: oldSmoothedWeight,
       notMutatedWeight: notMutatedWeight,
     };
+  }
+
+  /** How many grams an espresso may gain from one reading to the next. */
+  private plausibleWeightIncrease(): number {
+    /**
+     * When we're in barista mode with the sanremo you, we don't support turbo shots actually, so having an increase of 3grams is plausible for each step
+     * specially when using high precisioning scales and no poor scales
+     */
+    return this.baristamode ? 5 : 10;
   }
 
   private calculateBrewByWeight(
@@ -3167,7 +3193,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const weightFlowCalc: IBrewWeightFlow[] =
         this.flow_profile_raw.weight.slice(-(n - 1));
 
-      for (let i = 0; i < weightFlowCalc.length; i++) {
+      const start = firstAfterJump(
+        [...weightFlowCalc.map((entry) => entry.actual_weight), weight],
+        this.plausibleWeightIncrease(),
+      );
+      for (let i = start; i < weightFlowCalc.length; i++) {
         if (weightFlowCalc[i] && weightFlowCalc[i].actual_weight) {
           const linearArrayEntry = [i, weightFlowCalc[i].actual_weight];
           linearArray.push(linearArrayEntry);

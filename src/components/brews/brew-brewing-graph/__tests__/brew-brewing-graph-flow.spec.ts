@@ -431,6 +431,25 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
       expect(stops(32, 0.5, false)).toBeTrue();
     });
 
+    it('takes no jump of the weight for a flow', () => {
+      raw().weight = [
+        { actual_weight: 12 },
+        { actual_weight: 12 },
+        { actual_weight: 31 },
+      ] as never;
+
+      // 32 g + 3 g/s × (1/3 s + 0.5 s) = 34.49 g
+      expect(stops(34.4, 0.5, true)).toBeTrue();
+      expect(stops(34.5, 0.5, true)).toBeFalse();
+    });
+
+    it('goes by the weight alone right after a jump', () => {
+      raw().weight = [{ actual_weight: 12 }, { actual_weight: 12 }] as never;
+
+      expect(stops(32.1, 0.5, true)).toBeFalse();
+      expect(stops(32, 0.5, true)).toBeTrue();
+    });
+
     it('does not stop before there is any flow', () => {
       raw().realtimeFlow = [];
 
