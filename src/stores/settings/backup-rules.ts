@@ -156,7 +156,7 @@ export function hasMachine(
 
 /**
  * The brews with a graph that were made on a machine of the kind and
- * stopped by weight; of more than `max`, the `max` newest, newest first.
+ * stopped by weight, the first `max` of them: the brews come newest first.
  */
 export function brewsStoppedByWeight<B extends MachineBrew>(
   machine: BrewByWeightMachine,
@@ -178,7 +178,7 @@ export function brewsStoppedByWeight<B extends MachineBrew>(
     );
   });
   // The Excel file grows too large with more.
-  return stopped.length > max ? stopped.reverse().slice(0, max) : stopped;
+  return stopped.slice(0, max);
 }
 
 /** What a chosen file holds, as its type tells: a zip, a JSON or an Excel file. */
