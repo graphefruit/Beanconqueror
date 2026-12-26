@@ -3082,17 +3082,6 @@
       "count": 1
     }
   },
-  "src/pipes/setting/settingFunction.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
   "src/pipes/toFixed.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -3130,11 +3119,6 @@
     },
     "no-empty": {
       "count": 3
-    }
-  },
-  "src/popover/meticulous-help-popover/meticulous-help-popover.component.html": {
-    "@angular-eslint/template/alt-text": {
-      "count": 1
     }
   },
   "src/popover/welcome-popover/welcome-popover.component.ts": {
