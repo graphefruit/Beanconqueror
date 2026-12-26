@@ -310,6 +310,36 @@ describe('cloud-llm-communication.service', () => {
       expect(result.usage).toBeUndefined();
     });
 
+    it('reads the answer of a Mistral model that thinks first', async () => {
+      const config = createConfig({
+        provider: AI_PROVIDER_ENUM.MISTRAL,
+        model: 'mistral-5-0-nano',
+      });
+      fetchSpy.and.resolveTo(
+        mockFetchResponse({
+          choices: [
+            {
+              message: {
+                content: [
+                  {
+                    type: 'thinking',
+                    thinking: [{ type: 'text', text: 'The label says {…}' }],
+                  },
+                  { type: 'text', text: '{"name":' },
+                  { type: 'text', text: '"Kiamabara"}' },
+                ],
+              },
+            },
+          ],
+          model: 'mistral-5-0-nano',
+        }),
+      );
+
+      const result = await sendCloudLLMPrompt(config, messages);
+
+      expect(result.content).toBe('{"name":"Kiamabara"}');
+    });
+
     it('should parse Anthropic response format', async () => {
       // WHY: Anthropic uses content[].text instead of choices[].message.content,
       // and input_tokens/output_tokens instead of prompt_tokens/completion_tokens.
@@ -559,6 +589,42 @@ describe('cloud-llm-communication.service', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2);
       expect(firstBody.temperature).toBe(0.1);
       expect(secondBody.temperature).toBeUndefined();
+    });
+
+    it('retries without temperature when a Mistral model controls it by its reasoning effort', async () => {
+      const config = createConfig({
+        provider: AI_PROVIDER_ENUM.MISTRAL,
+        model: 'mistral-5-0-nano',
+      });
+      fetchSpy.and.returnValues(
+        Promise.resolve(
+          mockFetchResponse(
+            {
+              type: 'invalid_request_invalid_args',
+              code: '3051',
+              message:
+                'temperature is controlled by reasoning_effort for this model; omit it or use 1.0.',
+              raw_status_code: 400,
+              object: 'error',
+              param: null,
+            },
+            400,
+          ),
+        ),
+        Promise.resolve(
+          mockFetchResponse({
+            choices: [{ message: { content: 'Retried response' } }],
+            model: 'mistral-5-0-nano',
+          }),
+        ),
+      );
+
+      const result = await sendCloudLLMPrompt(config, messages);
+
+      expect(result.content).toBe('Retried response');
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(requestBodyForCall(0).temperature).toBe(0.1);
+      expect(requestBodyForCall(1).temperature).toBeUndefined();
     });
 
     it('should not retry when a bad request only mentions temperature', async () => {
