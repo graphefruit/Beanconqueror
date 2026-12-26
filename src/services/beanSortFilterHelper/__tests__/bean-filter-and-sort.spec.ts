@@ -351,6 +351,26 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
   });
 
   describe('sort', () => {
+    for (const [field, after] of [
+      ['roastingDate', BEAN_SORT_AFTER.ROASTING_DATE],
+      ['buyDate', BEAN_SORT_AFTER.BUY_DATE],
+      ['openDate', BEAN_SORT_AFTER.OPEN_DATE],
+      ['bestDate', BEAN_SORT_AFTER.BEST_DATE],
+    ] as const) {
+      it(`sorts ${field} by time, however it was stored, and beans without a date first`, () => {
+        const beans = [
+          bean('Later', { [field]: '2026-12-25T00:00:00-05:00' }),
+          bean('Unreadable', { [field]: 'Invalid date' }),
+          bean('Earlier', { [field]: '2026-12-25T01:00:00.000Z' }),
+          bean('Without', { [field]: '' }),
+        ];
+
+        expect(
+          shown(beans, {}, { after, order: BEAN_SORT_ORDER.ASCENDING }),
+        ).toEqual(['Unreadable', 'Without', 'Earlier', 'Later']);
+      });
+    }
+
     function sorted(
       beans: Bean[],
       after: BEAN_SORT_AFTER,

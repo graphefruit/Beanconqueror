@@ -3583,9 +3583,10 @@ describe('DataBackupComponent files of an export and an import', () => {
     });
 
     it('takes the 200 newest of more brews, newest first', async () => {
-      const brews = Array.from({ length: 201 }, (_, i) =>
-        brew(`b${i}`, 'sanremo', { stopAtWeight: 36 }),
-      );
+      const brews = Array.from({ length: 201 }, (_, i) => ({
+        ...brew(`b${i}`, 'sanremo', { stopAtWeight: 36 }),
+        config: { uuid: `b${i}`, unix_timestamp: 1000 + i },
+      }));
       await open(brews);
       for (let i = 0; i < 201; i++) {
         await write(`brews/b${i}_flow_profile.json`, '{}', Directory.Data);

@@ -24,7 +24,6 @@ async function initApp(
     __checkPleaseActivateAnalyticsPage: stub(),
     __attachOnDevicePause: stub(),
     __attachOnDeviceResume: stub(),
-    initialDataTrackings: stub(),
     ..._pages,
   }) as {
     __initApp: (_signal: DataUpdateSignal | undefined) => Promise<void>;
@@ -52,6 +51,14 @@ describe('AppComponent data update tracking at the start', () => {
     expect(await initApp('open:UPDATE_17')).toEqual([
       ['STARTUP', 'DATA_UPDATE', 'open:UPDATE_17'],
     ]);
+  });
+
+  it('leaves the first data for after the start, which would wait for the network', async () => {
+    const initialDataTrackings = jasmine.createSpy().and.resolveTo();
+
+    await initApp(undefined, { initialDataTrackings });
+
+    expect(initialDataTrackings).not.toHaveBeenCalled();
   });
 
   it('sends nothing when no update was open', async () => {

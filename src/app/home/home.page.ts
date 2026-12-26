@@ -40,9 +40,7 @@ import { homeNavItems, HomeTab } from './home-nav';
   selector: 'app-home',
   templateUrl: 'home.page.html',
   styleUrls: ['home.page.scss'],
-  // The tab pages render inside this view through the tabs' router outlet;
-  // OnPush here would stop change detection reaching the pages not yet moved.
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonTabs,

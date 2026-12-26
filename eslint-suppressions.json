@@ -628,11 +628,6 @@
       "count": 2
     }
   },
-  "src/app/home/home.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/info/about/about.component.ts": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
