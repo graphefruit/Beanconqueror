@@ -28,7 +28,7 @@ export interface IHandoffFlow {
   t: number[];
   /** Decigrams since the previous sample; importer accumulates to grams. */
   waterDispensed: number[];
-  /** Decigrams since the previous sample; importer accumulates to grams. */
+  /** Of the cup. Decigrams since the previous sample; importer accumulates to grams. */
   weight: number[];
   /** Absolute Celsius per sample. */
   temperature?: number[];
