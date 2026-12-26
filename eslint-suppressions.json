@@ -2287,7 +2287,7 @@
   },
   "src/services/aiBeanImport/cloud-llm-communication.service.ts": {
     "@typescript-eslint/no-base-to-string": {
-      "count": 4
+      "count": 3
     },
     "eqeqeq": {
       "count": 1
