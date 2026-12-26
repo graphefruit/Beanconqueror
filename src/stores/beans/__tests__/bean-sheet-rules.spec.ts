@@ -72,6 +72,21 @@ describe('bean sheet rules', () => {
       // The beans handed in keep their order.
       expect(beans.map((bean) => bean.name)).toEqual(['Zeta', 'Alpha']);
     });
+
+    it('avoids sorting all beans by name when roasters have distinct uppercase names', () => {
+      const compareSpy = spyOn(
+        String.prototype,
+        'localeCompare',
+      ).and.callThrough();
+      const beans = [
+        { name: 'Zeta', roaster: 'Süd' },
+        { name: 'Beta', roaster: 'Nord' },
+        { name: 'Alpha', roaster: 'Ost' },
+      ];
+
+      expect(filterRoasters(beans)).toEqual(['Nord', 'Ost', 'Süd']);
+      expect(compareSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('filterRatingMax', () => {
