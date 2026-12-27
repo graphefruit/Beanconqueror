@@ -7,3 +7,7 @@ ios/
 
 # Ignore HTML files for now. The changes in those would be massive.
 *.html
+
+# Acaia test vectors, copied byte for byte from acaia/AcaiaSDK, and a captured pour
+src/classes/devices/acaia/open-protocol/__tests__/vectors/
+src/classes/devices/acaia/open-protocol/__tests__/pyxis2-pour.json

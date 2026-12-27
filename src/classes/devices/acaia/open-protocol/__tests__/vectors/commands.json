@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "description": "Application-to-scale commands and their complete frames.",
+  "cases": [
+    {
+      "name": "heartbeat",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "type": "00",
+      "payload": "02 00",
+      "frame": "EF DD 00 02 00 02 00"
+    },
+    {
+      "name": "identify",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "type": "0B",
+      "payload": "30 31 32 33 34 35 36 37 38 39 30 31 32 33 34",
+      "frame": "EF DD 0B 30 31 32 33 34 35 36 37 38 39 30 31 32 33 34 9A 6D"
+    },
+    {
+      "name": "notification_request",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "type": "0C",
+      "payload": "09 00 01 01 02 02 05 03 04",
+      "frame": "EF DD 0C 09 00 01 01 02 02 05 03 04 15 06"
+    },
+    {
+      "name": "notification_request_weight_0_5_s",
+      "source": "derived",
+      "type": "0C",
+      "payload": "09 00 05 01 02 02 05 03 04",
+      "frame": "EF DD 0C 09 00 05 01 02 02 05 03 04 19 06"
+    },
+    {
+      "name": "notification_request_timer_0_2_s",
+      "source": "derived",
+      "type": "0C",
+      "payload": "09 00 01 01 02 02 02 03 04",
+      "frame": "EF DD 0C 09 00 01 01 02 02 02 03 04 12 06"
+    },
+    {
+      "name": "notification_request_battery_60_s",
+      "source": "derived",
+      "type": "0C",
+      "payload": "09 00 01 01 06 02 05 03 04",
+      "frame": "EF DD 0C 09 00 01 01 06 02 05 03 04 19 06"
+    },
+    {
+      "name": "tare",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "type": "04",
+      "payload": "00",
+      "frame": "EF DD 04 00 00 00"
+    },
+    {
+      "name": "timer_start",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "type": "0D",
+      "payload": "00 00",
+      "frame": "EF DD 0D 00 00 00 00"
+    },
+    {
+      "name": "timer_reset",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "type": "0D",
+      "payload": "00 01",
+      "frame": "EF DD 0D 00 01 00 01"
+    },
+    {
+      "name": "timer_stop",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "type": "0D",
+      "payload": "00 02",
+      "frame": "EF DD 0D 00 02 00 02"
+    },
+    {
+      "name": "timer_stop_counter_05",
+      "source": "derived",
+      "type": "0D",
+      "payload": "05 02",
+      "frame": "EF DD 0D 05 02 05 02"
+    },
+    {
+      "name": "timer_reset_counter_06",
+      "source": "derived",
+      "type": "0D",
+      "payload": "06 01",
+      "frame": "EF DD 0D 06 01 06 01"
+    },
+    {
+      "name": "timer_start_counter_ff",
+      "source": "derived",
+      "type": "0D",
+      "payload": "FF 00",
+      "frame": "EF DD 0D FF 00 FF 00"
+    },
+    {
+      "name": "status_request",
+      "source": "legacy-sdk",
+      "type": "06",
+      "payload": "00",
+      "frame": "EF DD 06 00 00 00"
+    }
+  ]
+}

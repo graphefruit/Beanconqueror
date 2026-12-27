@@ -1,0 +1,497 @@
+{
+  "schema": 1,
+  "description": "Event message payloads (type 0C) to the items they contain.",
+  "cases": [
+    {
+      "name": "stable_weight_timer_ready",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "2.6",
+          "raw": 26,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 0,
+          "tenths": 0,
+          "state": "ready"
+        }
+      ]
+    },
+    {
+      "name": "zero_weight",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 00 00 00 00 01 0C 07 00 00 00 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "0.0",
+          "raw": 0,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 0,
+          "tenths": 0,
+          "state": "ready"
+        }
+      ]
+    },
+    {
+      "name": "unstable_weight_timer_running",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 1B 00 00 00 01 0D 07 00 00 02 01",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "2.7",
+          "raw": 27,
+          "decimals": 1,
+          "unit": "g",
+          "stable": false,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 0,
+          "tenths": 2,
+          "state": "running"
+        }
+      ]
+    },
+    {
+      "name": "negative_weight",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 01 00 00 00 01 0E 07 00 00 00 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "-0.1",
+          "raw": 1,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": true
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 0,
+          "tenths": 0,
+          "state": "ready"
+        }
+      ]
+    },
+    {
+      "name": "negative_unstable_weight",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 03 00 00 00 01 0F 07 00 00 00 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "-0.3",
+          "raw": 3,
+          "decimals": 1,
+          "unit": "g",
+          "stable": false,
+          "negative": true
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 0,
+          "tenths": 0,
+          "state": "ready"
+        }
+      ]
+    },
+    {
+      "name": "two_byte_weight_value",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 EF 04 00 00 01 0D 07 00 00 00 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "126.3",
+          "raw": 1263,
+          "decimals": 1,
+          "unit": "g",
+          "stable": false,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 0,
+          "tenths": 0,
+          "state": "ready"
+        }
+      ]
+    },
+    {
+      "name": "timer_running_one_second",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 1E 00 00 00 01 0C 07 00 01 00 01",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "3.0",
+          "raw": 30,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 1,
+          "tenths": 0,
+          "state": "running"
+        }
+      ]
+    },
+    {
+      "name": "timer_stopped",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 02 00 00 00 01 0C 07 00 02 09 02",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "0.2",
+          "raw": 2,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 2,
+          "tenths": 9,
+          "state": "stopped"
+        }
+      ]
+    },
+    {
+      "name": "weight_item_of_section_6_7",
+      "source": "derived",
+      "payload": "08 05 D2 04 00 00 01 00",
+      "timer_length": 3,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "123.4",
+          "raw": 1234,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "weight_two_decimals",
+      "source": "derived",
+      "payload": "08 05 D2 04 00 00 02 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "12.34",
+          "raw": 1234,
+          "decimals": 2,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "weight_three_decimals_is_ounces",
+      "source": "legacy-sdk",
+      "payload": "08 05 D2 04 00 00 03 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "1.234",
+          "raw": 1234,
+          "decimals": 3,
+          "unit": "oz",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "weight_value_uses_four_bytes",
+      "source": "derived",
+      "payload": "08 05 A0 86 01 00 01 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "10000.0",
+          "raw": 100000,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "weight_five_decimals",
+      "source": "derived",
+      "payload": "08 05 E7 03 00 00 05 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "0.00999",
+          "raw": 999,
+          "decimals": 5,
+          "unit": "oz",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "weight_six_decimals_is_not_valid",
+      "source": "derived",
+      "payload": "08 05 E7 03 00 00 06 00",
+      "timer_length": 4,
+      "items": []
+    },
+    {
+      "name": "weight_not_valid_after_battery",
+      "source": "derived",
+      "payload": "0A 06 55 05 E7 03 00 00 FF 00",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "battery",
+          "percent": 85
+        }
+      ]
+    },
+    {
+      "name": "battery_item",
+      "source": "legacy-sdk",
+      "payload": "03 06 55",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "battery",
+          "percent": 85
+        }
+      ]
+    },
+    {
+      "name": "weight_and_battery",
+      "source": "legacy-sdk",
+      "payload": "0A 05 1A 00 00 00 01 00 06 55",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "2.6",
+          "raw": 26,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        },
+        {
+          "kind": "battery",
+          "percent": 85
+        }
+      ]
+    },
+    {
+      "name": "three_byte_timer",
+      "source": "legacy-sdk",
+      "payload": "0C 05 1A 00 00 00 01 00 07 01 02 03",
+      "timer_length": 3,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "2.6",
+          "raw": 26,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 1,
+          "seconds": 2,
+          "tenths": 3,
+          "state": null
+        }
+      ]
+    },
+    {
+      "name": "unlisted_item_stops_processing",
+      "source": "derived",
+      "payload": "04 7E 01 02",
+      "timer_length": 4,
+      "items": []
+    },
+    {
+      "name": "unlisted_item_after_weight",
+      "source": "derived",
+      "payload": "0A 05 1A 00 00 00 01 00 7E 01",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "2.6",
+          "raw": 26,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "truncated_item_is_ignored",
+      "source": "derived",
+      "payload": "06 05 1A 00 00 00",
+      "timer_length": 4,
+      "items": []
+    },
+    {
+      "name": "length_only",
+      "source": "derived",
+      "payload": "01",
+      "timer_length": 4,
+      "items": []
+    },
+    {
+      "name": "key_item_then_timer_and_weight",
+      "source": "derived",
+      "payload": "0E 08 0A 07 00 08 05 05 1A 00 00 00 01 00",
+      "timer_length": 3,
+      "items": [
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 8,
+          "tenths": 5
+        },
+        {
+          "kind": "weight",
+          "value": "2.6",
+          "raw": 26,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "acknowledgement_item_then_timer",
+      "source": "derived",
+      "payload": "08 0B 00 00 07 00 08 05",
+      "timer_length": 3,
+      "items": [
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 8,
+          "tenths": 5
+        }
+      ]
+    },
+    {
+      "name": "acknowledgement_item_then_weight",
+      "source": "derived",
+      "payload": "0B 0B 00 00 05 1A 00 00 00 01 00",
+      "timer_length": 3,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "2.6",
+          "raw": 26,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        }
+      ]
+    },
+    {
+      "name": "weight_then_key_item_then_timer_with_state",
+      "source": "derived",
+      "payload": "0F 05 1A 00 00 00 01 00 08 08 07 00 00 01 01",
+      "timer_length": 4,
+      "items": [
+        {
+          "kind": "weight",
+          "value": "2.6",
+          "raw": 26,
+          "decimals": 1,
+          "unit": "g",
+          "stable": true,
+          "negative": false
+        },
+        {
+          "kind": "timer",
+          "minutes": 0,
+          "seconds": 0,
+          "tenths": 1,
+          "state": "running"
+        }
+      ]
+    },
+    {
+      "name": "key_item_alone",
+      "source": "derived",
+      "payload": "03 08 00",
+      "timer_length": 3,
+      "items": []
+    },
+    {
+      "name": "acknowledgement_item_cut_short",
+      "source": "derived",
+      "payload": "03 0B 00",
+      "timer_length": 3,
+      "items": []
+    }
+  ]
+}

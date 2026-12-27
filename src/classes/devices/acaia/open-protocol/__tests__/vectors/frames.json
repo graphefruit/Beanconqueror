@@ -1,0 +1,428 @@
+{
+  "schema": 1,
+  "description": "Notification chunks, in order, to the frames and errors a receiver reports.",
+  "cases": [
+    {
+      "name": "one_frame_one_chunk",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "chunks": [
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "status_frame_split_at_20_bytes",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "note": "Captured frame; the split point is synthetic.",
+      "chunks": [
+        "EF DD 08 17 64 01 04 01 01 00 00 01 00 05 01 01 01 01 01 01",
+        "01 01 01 00 03 01 24 71"
+      ],
+      "results": [
+        {
+          "type": "08",
+          "payload": "17 64 01 04 01 01 00 00 01 00 05 01 01 01 01 01 01 01 01 01 00 03 01"
+        }
+      ]
+    },
+    {
+      "name": "two_frames_one_chunk",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "note": "Captured frames; the grouping is synthetic.",
+      "chunks": [
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11 EF DD 0C 0D 05 1E 00 00 00 01 0C 07 00 01 00 01 35 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1E 00 00 00 01 0C 07 00 01 00 01"
+        }
+      ]
+    },
+    {
+      "name": "one_byte_per_chunk",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "note": "Captured frame; the chunking is synthetic.",
+      "chunks": [
+        "EF",
+        "DD",
+        "0C",
+        "0D",
+        "05",
+        "1A",
+        "00",
+        "00",
+        "00",
+        "01",
+        "0C",
+        "07",
+        "00",
+        "00",
+        "00",
+        "00",
+        "2F",
+        "11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "header_split_across_chunks",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "note": "Captured frame; the split point is synthetic.",
+      "chunks": [
+        "EF",
+        "DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "data_byte_ef",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "note": "A 0xEF data byte followed by a byte other than 0x00.",
+      "chunks": [
+        "EF DD 0C 0D 05 EF 04 00 00 01 0D 07 00 00 00 00 04 16"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 EF 04 00 00 01 0D 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "bytes_before_header_are_skipped",
+      "source": "derived",
+      "chunks": [
+        "00 FF EF 01 EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "checksum_error_then_valid_frame",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0C 0D 05 1B 00 00 00 01 0C 07 00 00 00 00 2F 11 EF DD 0C 0D 05 1E 00 00 00 01 0C 07 00 01 00 01 35 11"
+      ],
+      "results": [
+        {
+          "error": "checksum"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1E 00 00 00 01 0C 07 00 01 00 01"
+        }
+      ]
+    },
+    {
+      "name": "length_byte_too_small_then_valid_frame",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0C 0C 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11 EF DD 0C 0D 05 1E 00 00 00 01 0C 07 00 01 00 01 35 11"
+      ],
+      "results": [
+        {
+          "error": "checksum"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1E 00 00 00 01 0C 07 00 01 00 01"
+        }
+      ]
+    },
+    {
+      "name": "zero_length_then_valid_frame",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0C 00 00 00 EF DD 0C 0D 05 1E 00 00 00 01 0C 07 00 01 00 01 35 11"
+      ],
+      "results": [
+        {
+          "error": "length"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1E 00 00 00 01 0C 07 00 01 00 01"
+        }
+      ]
+    },
+    {
+      "name": "unlisted_type_is_skipped",
+      "source": "derived",
+      "chunks": [
+        "EF DD 7F 03 01 02 04 02 EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "incomplete_frame_yields_nothing",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0C 0D 05 1A 00 00 00 01"
+      ],
+      "results": []
+    },
+    {
+      "name": "status_checksum_error_then_valid_frame",
+      "source": "derived",
+      "chunks": [
+        "EF DD 08 17 65 01 04 01 01 00 00 01 00 05 01 01 01 01 01 01 01 01 01 00 03 01 24 71 EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "error": "checksum"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "extra_ef_before_header",
+      "source": "derived",
+      "chunks": [
+        "EF EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "ef_at_chunk_end_not_followed_by_dd",
+      "source": "derived",
+      "chunks": [
+        "00 EF",
+        "01 EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "status_split_then_event_in_same_chunk",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "note": "Captured frames; the chunking is synthetic.",
+      "chunks": [
+        "EF DD 08 17 64 01 04 01 01 00",
+        "00 01 00 05 01 01 01 01 01 01 01 01 01 00 03 01 24 71 EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "08",
+          "payload": "17 64 01 04 01 01 00 00 01 00 05 01 01 01 01 01 01 01 01 01 00 03 01"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "false_header_with_largest_length_recovers",
+      "source": "derived",
+      "note": "The receiver waits for 260 bytes, rejects the false frame, and then finds every real frame.",
+      "chunks": [
+        "EF DD 0C FF",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11",
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "error": "checksum"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "length_one_event_message",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0C 01 01 00"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "01"
+        }
+      ]
+    },
+    {
+      "name": "timer_message",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0D 00 02 00 02"
+      ],
+      "results": [
+        {
+          "type": "0D",
+          "payload": "00 02"
+        }
+      ]
+    },
+    {
+      "name": "timer_message_between_event_messages",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11 EF DD 0D 07 00 07 00 EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        },
+        {
+          "type": "0D",
+          "payload": "07 00"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "timer_message_split_across_chunks",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0D 00",
+        "01 00 01"
+      ],
+      "results": [
+        {
+          "type": "0D",
+          "payload": "00 01"
+        }
+      ]
+    },
+    {
+      "name": "timer_message_checksum_error_then_valid_frame",
+      "source": "derived",
+      "chunks": [
+        "EF DD 0D 00 02 00 03 EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
+      "results": [
+        {
+          "error": "checksum"
+        },
+        {
+          "type": "0C",
+          "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00"
+        }
+      ]
+    }
+  ]
+}
