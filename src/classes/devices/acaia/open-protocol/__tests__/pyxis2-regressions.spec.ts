@@ -22,7 +22,7 @@ import {
 import { hex } from './hex';
 import pour from './pyxis2-pour.json';
 
-// Pairs captured from the Pyxis2 while water was poured (also in decoder.spec.ts).
+// Pairs captured from the Pyxis2 while water was poured.
 // Byte 3 of each cmd 0x33 frame is the weight's low byte, not a length.
 const POUR_NOTIFICATIONS = [
   'ef dd 33 ef 03 00 00 02 0c 01 05 00 f2 14',

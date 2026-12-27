@@ -7,9 +7,15 @@ import { Subscription } from 'rxjs';
 import {
   PressureType,
   RefractometerType,
+  SCALE_TIMER_COMMAND,
   ScaleType,
   TemperatureType,
 } from '../../classes/devices';
+import { weightFrame } from '../../classes/devices/acaia/__tests__/acaia-test-kit';
+import {
+  TimerAction,
+  timerCommand,
+} from '../../classes/devices/acaia/open-protocol';
 import { Logger } from '../../classes/devices/common/logger';
 import { BluetoothTypes } from '../../classes/devices/types';
 import {
@@ -793,6 +799,101 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       expect(failed).not.toHaveBeenCalled();
       expect(service.getScale()).toBeNull();
     });
+  });
+
+  describe('a scale connected without a name', () => {
+    // An Acaia scale whose advertised name the plugin did not report.
+    const unnamed = {
+      id: NEW_ID,
+      characteristics: [
+        {
+          service: '00001820-0000-1000-8000-00805f9b34fb',
+          characteristic: '00002a80-0000-1000-8000-00805f9b34fb',
+          properties: ['Notify', 'WriteWithoutResponse'],
+        },
+      ],
+    };
+    const written = () =>
+      (
+        globalScope.ble as unknown as { writeWithoutResponse: jasmine.Spy }
+      ).writeWithoutResponse.calls
+        .all()
+        .map((call) => Array.from(new Uint8Array(call.args[3] as ArrayBuffer)));
+
+    beforeEach(() => {
+      Object.assign(globalScope.ble, {
+        startNotification: jasmine.createSpy('startNotification'),
+        writeWithoutResponse: jasmine.createSpy('writeWithoutResponse'),
+      });
+    });
+
+    /**
+     * Sends the driver a valid frame, then asks it to start the timer: the
+     * fallback rules for a scale without a name write the start.
+     */
+    async function startTimer() {
+      const onData = (
+        globalScope.ble as unknown as { startNotification: jasmine.Spy }
+      ).startNotification.calls.mostRecent().args[3] as (
+        data: ArrayBuffer,
+      ) => void;
+      onData(weightFrame(0).slice().buffer);
+      await advance(200);
+      await service.getScale().setTimer(SCALE_TIMER_COMMAND.START);
+      await advance(300);
+    }
+    const timerStart = Array.from(timerCommand(TimerAction.START, 0));
+
+    async function connectUnnamed(savedName: string) {
+      settings = {
+        scale_id: NEW_ID,
+        known_bluetooth_devices: [
+          {
+            kind: BluetoothTypes.SCALE,
+            type: ScaleType.LUNAR,
+            id: NEW_ID.toLowerCase(),
+            name: savedName,
+            label: '',
+            last_connected: 0,
+            platform: 'ios',
+          },
+        ],
+      };
+      spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
+      await service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+      connections.get(NEW_ID).connected(unnamed);
+      await advance(0);
+    }
+
+    it(
+      'gets the name saved with the known scale, so its driver uses that model',
+      withMockClock(async () => {
+        // Act
+        await connectUnnamed('UMBRA-1A2B');
+        await startTimer();
+
+        // Assert: an Umbra has no timer; without a name it would get the start.
+        expect(service.getScale().device_name).toBe('UMBRA-1A2B');
+        expect(written()).not.toContain(timerStart);
+        service.getScale().disconnectTriggered();
+        discardPendingTimers();
+      }),
+    );
+
+    it(
+      'stays without a name when none was saved',
+      withMockClock(async () => {
+        // Act
+        await connectUnnamed('');
+        await startTimer();
+
+        // Assert: the fallback rules, which have a timer.
+        expect(service.getScale().device_name).toBeUndefined();
+        expect(written()).toContain(timerStart);
+        service.getScale().disconnectTriggered();
+        discardPendingTimers();
+      }),
+    );
   });
 
   describe('a scale that stops sending', () => {

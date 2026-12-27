@@ -2,7 +2,7 @@
 
 A TypeScript implementation of Acaia's published [Open Protocol v1.0](https://github.com/acaia/AcaiaSDK/blob/0078229745e62d36adbc32174f65abb1811af2a3/protocol/acaia-open-protocol.md) (spec pinned at commit `0078229`). It covers the bytes only: no Bluetooth, no Angular, no app state. The app's Bluetooth layer moves the bytes, and this module says what they mean and what to send.
 
-**Status: not used by the app yet.** The driver (`../acaia.ts`, `../decoder.ts`) is unchanged and keeps the Pyxis2 fixes of the commits before this one. The module's tests fail if the `0x33` or silent-scale bugs come back in it, and pin the ST service UUIDs a driver must use. Writing without response (section 2.2) is up to the driver, since the module writes nothing.
+**Status: in use.** The Acaia driver, `../acaia.ts`, is built on this module: every byte it writes comes from the builders in `commands.ts`, every byte it reads goes through `ScaleDecoder`, and it takes its timings from `connection.ts`. The old `decoder.ts` is gone. The module's tests fail if the `0x33` or silent-scale bugs come back in it, and pin the ST service UUIDs. What only a driver does, writing without response (section 2.2), the connection sequence, the timer queue and the stall check, is covered by the driver's specs in `../__tests__/`.
 
 ## What's in it
 

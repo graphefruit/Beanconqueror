@@ -67,6 +67,7 @@ import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { DeviceState } from '../../stores/devices/device-state';
+import { sameDevice } from '../../stores/settings/known-device-rules';
 import { messageOf } from '../ports/port-result';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
@@ -1697,11 +1698,27 @@ export class CoffeeBluetoothDevicesService {
   private connectCallback(deviceType: ScaleType, data: PeripheralData) {
     // wait for full data
     if (!this.scale || 'characteristics' in data) {
-      this.scale = makeDevice(deviceType, data);
+      this.scale = makeDevice(deviceType, this.withSavedScaleName(data));
       this.logger.log('Connected successfully');
       // this.uiToast.showInfoToast('SCALE.CONNECTED_SUCCESSFULLY');
       this.__sendEvent(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
     }
+  }
+
+  /**
+   * The connect data with the name saved for this scale when the plugin reports
+   * none: the Acaia driver picks its model rules (timer, status unit) by name.
+   */
+  private withSavedScaleName(data: PeripheralData): PeripheralData {
+    if (data.name) {
+      return data;
+    }
+    const known = (
+      this.uiStettingsStorage.getSettings()?.known_bluetooth_devices ?? []
+    ).find((device) =>
+      sameDevice(device, { kind: BluetoothTypes.SCALE, id: data.id }),
+    );
+    return known?.name ? { ...data, name: known.name } : data;
   }
 
   private disconnectCallback() {
