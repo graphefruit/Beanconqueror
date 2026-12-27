@@ -1,11 +1,11 @@
 /**
- * Regression tests for the bugs found with a Pyxis2 (ACAIAS-P, ST module) on
- * PR #1231, so that this module does not bring any of them back:
- * - 0c9dc63: Pyxis2 offers the FE40 service, FE42 notify / FE41 write.
- * - 82fc480: FE41 only accepts Write Without Response. The module builds bytes and writes
+ * Regression tests for the bugs found with a Pyxis2 (ACAIAS-P, ST module), so
+ * that this module does not bring any of them back:
+ * - Pyxis2 offers the FE40 service, FE42 notify / FE41 write.
+ * - FE41 only accepts Write Without Response. The module builds bytes and writes
  *   none, so this is covered by the driver's specs (acaia-st-module.spec.ts).
- * - f641725: cmd 0x33 frames have no length byte; reading one dropped most weights.
- * - 667704c: the scale can go silent while the link stays up; detect it and reconnect.
+ * - cmd 0x33 frames have no length byte; reading one dropped most weights.
+ * - The scale can go silent while the link stays up; detect it and reconnect.
  */
 import {
   CONNECTION_TIMEOUT_MS,
@@ -70,8 +70,8 @@ function weights(readings: ScaleReading[]): WeightReading[] {
   );
 }
 
-describe('Acaia Open Protocol: Pyxis2 regressions (PR #1231)', () => {
-  describe('model and service (0c9dc63, 82fc480)', () => {
+describe('Acaia Open Protocol: Pyxis2 regressions', () => {
+  describe('model and service', () => {
     it('identifies ACAIAS-P as Pyxis2, not Umbra, so timer commands are allowed', () => {
       const rules = rulesForName(PYXIS2_NAME);
 
@@ -93,7 +93,7 @@ describe('Acaia Open Protocol: Pyxis2 regressions (PR #1231)', () => {
     });
   });
 
-  describe('cmd 0x33 frames (f641725)', () => {
+  describe('cmd 0x33 frames', () => {
     it('keeps every weight that follows a cmd 0x33 frame', () => {
       const { readings } = decodeAll(POUR_NOTIFICATIONS);
 
@@ -169,7 +169,7 @@ describe('Acaia Open Protocol: Pyxis2 regressions (PR #1231)', () => {
     });
   });
 
-  describe('silent scale (667704c)', () => {
+  describe('silent scale', () => {
     const startedAt = 100_000;
     const lastFrameAt = 103_000;
 

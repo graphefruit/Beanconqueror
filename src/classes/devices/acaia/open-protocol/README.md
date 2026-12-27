@@ -83,7 +83,7 @@ ng test --browsers=ChromeHeadless --watch=false --include 'src/classes/devices/a
 
 - `__tests__/vectors.spec.ts` runs every case of Acaia's official test vectors: checksums, every command frame, frame reception including split, garbage and bad-checksum input, event items, status messages, and model names.
 - `__tests__/scale-decoder.spec.ts` and `__tests__/commands-and-rules.spec.ts` cover what the vectors do not reach: decimals from the status unit, the timer after a reset, timer messages, the timer counter, interval rounding, timings, model rules and UUID matching.
-- `__tests__/pyxis2-regressions.spec.ts` covers the bugs found on a real Pyxis2 in PR #1231:
+- `__tests__/pyxis2-regressions.spec.ts` covers the bugs found on a real Pyxis2:
   - the ST service UUIDs;
   - `0x33` frames (including one split across notifications);
   - a full captured pour (`pyxis2-pour.json`, 1386 notifications), checked weight by weight against Acaia's reference Python implementation and ending at 45.92 g (scale display 45.89 g);
