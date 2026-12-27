@@ -17,6 +17,9 @@ export class LunarScale extends BluetoothScale {
     super(data, type);
 
     this.scale = new AcaiaScale(data.id, data.characteristics);
+    this.scale.setStallHandler(() => {
+      this.connectionStalled.emit();
+    });
 
     this.connect();
   }

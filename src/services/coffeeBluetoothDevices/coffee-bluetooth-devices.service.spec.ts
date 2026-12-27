@@ -21,6 +21,7 @@ import {
 import { DeviceState } from '../../stores/devices/device-state';
 import {
   advance,
+  discardPendingTimers,
   drainMicrotasks,
   withMockClock,
 } from '../../test-utils/fake-clock';
@@ -763,6 +764,240 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
         expect(
           globalScope.ble.withPromises.disconnect,
         ).toHaveBeenCalledOnceWith(NEW_ID);
+      }),
+    );
+  });
+
+  describe('a saved scale type that no driver knows', () => {
+    it('neither throws nor watches for stalls when it replaces a scale', async () => {
+      // Arrange: a scale is in use, and the saved type makes no driver.
+      service.scale = new FakeScale(OLD_ID);
+      const connected = jasmine.createSpy('successCallback');
+      const failed = jasmine.createSpy('errorCallback');
+      await service.autoConnectScale(
+        'NOT_A_SCALE_TYPE' as ScaleType,
+        NEW_ID,
+        false,
+        connected,
+        failed,
+      );
+
+      // Act
+      const connect = () =>
+        connections.get(NEW_ID).connected({ id: NEW_ID, characteristics: [] });
+
+      // Assert
+      expect(connect).not.toThrow();
+      await drainMicrotasks();
+      expect(connected).toHaveBeenCalledTimes(1);
+      expect(failed).not.toHaveBeenCalled();
+      expect(service.getScale()).toBeNull();
+    });
+  });
+
+  describe('a scale that stops sending', () => {
+    // A Pyxis with an ST BLE module, which the Acaia driver can use.
+    const pyxis = {
+      id: NEW_ID,
+      name: 'ACAIAS-P 0A1B2C',
+      characteristics: [
+        {
+          service: '0000fe40-cc7a-482a-984a-7f2ed5b3e58f',
+          characteristic: '0000fe42-8e22-4541-9d4c-21edae82ed19',
+          properties: ['Notify'],
+        },
+        {
+          service: '0000fe40-cc7a-482a-984a-7f2ed5b3e58f',
+          characteristic: '0000fe41-8e22-4541-9d4c-21edae82ed19',
+          properties: ['WriteWithoutResponse'],
+        },
+      ],
+    };
+    let failed: jasmine.Spy;
+
+    beforeEach(() => {
+      // The Acaia driver subscribes and writes once it is built.
+      Object.assign(globalScope.ble, {
+        startNotification: jasmine.createSpy('startNotification'),
+        write: jasmine.createSpy('write'),
+        writeWithoutResponse: jasmine.createSpy('writeWithoutResponse'),
+      });
+      settings = { scale_id: NEW_ID };
+      failed = jasmine.createSpy('errorCallback');
+    });
+
+    async function connectPyxis() {
+      await service.autoConnectScale(
+        ScaleType.LUNAR,
+        NEW_ID,
+        false,
+        () => undefined,
+        failed,
+      );
+      const callbacks = connections.get(NEW_ID);
+      callbacks.connected(pyxis);
+      await advance(200);
+      return { scale: service.getScale(), callbacks };
+    }
+
+    /** Ends a spec: drops the scale the service holds and its timers. */
+    function dropScale() {
+      service.getScale()?.disconnectTriggered();
+      discardPendingTimers();
+    }
+
+    it(
+      'drops the link and connects again right away',
+      withMockClock(async () => {
+        // Arrange
+        const { scale } = await connectPyxis();
+
+        // Act
+        scale.connectionStalled.emit();
+        await advance(0);
+
+        // Assert
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+        expect(service.getScale()).toBeNull();
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        ]);
+        await advance(2_000);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'reconnects once when the link also reports its disconnect',
+      withMockClock(async () => {
+        // Arrange
+        const { scale, callbacks } = await connectPyxis();
+
+        // Act
+        scale.connectionStalled.emit();
+        callbacks.lost();
+        await advance(10_000);
+
+        // Assert
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'handles a stall reported twice once',
+      withMockClock(async () => {
+        // Arrange
+        const { scale } = await connectPyxis();
+
+        // Act
+        scale.connectionStalled.emit();
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert
+        expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledTimes(
+          1,
+        );
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'watches a scale once when its connect callback comes again',
+      withMockClock(async () => {
+        // Arrange: the second callback carries no characteristics, so the
+        // service keeps the scale it built.
+        const { scale, callbacks } = await connectPyxis();
+        callbacks.connected({ id: NEW_ID });
+
+        // Act
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert
+        expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledTimes(
+          1,
+        );
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'ignores a stall of a scale that another device replaced',
+      withMockClock(async () => {
+        // Arrange
+        const { scale } = await connectPyxis();
+        scale.disconnectTriggered();
+        const current = new FakeScale(OLD_ID);
+        service.scale = current;
+
+        // Act
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert
+        expect(globalScope.ble.withPromises.disconnect).not.toHaveBeenCalled();
+        expect(service.getScale()).toBe(current);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        discardPendingTimers();
+      }),
+    );
+
+    it(
+      'with "stay connected" off, drops the link in the background and connects again on resume',
+      withMockClock(async () => {
+        // Arrange
+        settings = { scale_id: NEW_ID, bluetooth_scale_stay_connected: false };
+        const app = TestBed.inject(UIHelper);
+        const active = spyOn(app, 'isActualAppStateActive').and.returnValue(
+          false,
+        );
+        const { scale } = await connectPyxis();
+
+        // Act: the scale stalls while the app is in the background.
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert: the link is dropped, nothing reconnects in the background.
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        expect(failed).not.toHaveBeenCalled();
+
+        // Act: the app resumes and connects the saved scale, as
+        // AppComponent does on resume with "stay connected" off.
+        active.and.returnValue(true);
+        const resumed = jasmine.createSpy('successCallback');
+        await service.autoConnectScale(ScaleType.LUNAR, NEW_ID, false, resumed);
+        connections.get(NEW_ID).connected(pyxis);
+        await advance(200);
+
+        // Assert: a new scale is in use, and its stalls are watched too.
+        const again = service.getScale();
+        expect(resumed).toHaveBeenCalledTimes(1);
+        expect(again).not.toBeNull();
+        expect(again).not.toBe(scale);
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+        ]);
+        again.connectionStalled.emit();
+        await advance(0);
+        expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledTimes(
+          2,
+        );
+        await advance(10_000);
+        dropScale();
       }),
     );
   });

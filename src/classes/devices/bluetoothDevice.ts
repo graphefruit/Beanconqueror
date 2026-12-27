@@ -47,6 +47,9 @@ export class BluetoothScale {
 
   public timerEvent: EventEmitter<TimerEvent | null> = new EventEmitter();
   public tareEvent: EventEmitter<TareEvent> = new EventEmitter();
+  // Emitted when the scale still looks connected but has stopped sending
+  // data, so the link can be dropped and re-established.
+  public connectionStalled = new EventEmitter<void>();
   public supportsTaring: boolean;
   public supportsTwoWeights: boolean;
   protected weight: Weight;
