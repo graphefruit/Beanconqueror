@@ -225,41 +225,6 @@
         </ion-range>
       </ion-item>
 
-
-      <ion-item lines="none">
-        <ion-label>
-          <div class="field-label">{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE" | translate }}</div>
-          <p>{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION" | translate }}</p>
-        </ion-label>
-      </ion-item>
-      @if (isIos) {
-      <ion-item>
-        <ion-select [ngModel]="settings().bluetooth_scale_acaia_connection_mode" (ngModelChange)="editor.change({ bluetooth_scale_acaia_connection_mode: $event })"
-          cancelText="{{'CANCEL'| translate }}" cancelText="{{'CANCEL'| translate }}"
-          okText="{{'CHOOSE'| translate }}" okText="{{'CHOOSE'| translate }}">
-          <ion-select-option value="V2">{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_V2" | translate }}
-          </ion-select-option>
-          <ion-select-option value="V1">{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_V1" | translate }}
-          </ion-select-option>
-        </ion-select>
-      </ion-item>
-      }
-      <ion-item lines="none">
-        <ion-label>
-          <div class="field-label">{{ "SMART_SCALE_ACAIA_HEARTBEAT_TIMER" | translate }}</div>
-        </ion-label>
-        <ion-icon name="information-outline" slot="end"
-          tooltip='{{"SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP" | translate}}'
-          [tooltipTopic]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" />
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" rangeUnit="ms" [disabled]="scrolling()"
-          style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="200" snaps="true"
-          max="1000" step="1" [ngModel]="settings().acaia_heartbeat_command_delay" (ngModelChange)="editor.change({ acaia_heartbeat_command_delay: $event })">
-          <div class='ion-label' slot="end">{{ settings().acaia_heartbeat_command_delay }} ms</div>
-        </ion-range>
-      </ion-item>
-
       <ion-item>
         <ion-checkbox label-placement='start' [ngModel]="settings().scale_log" (ngModelChange)="devices.changeLog({ scale_log: $event })">
           <div class="ion-label" style="white-space: normal;">
