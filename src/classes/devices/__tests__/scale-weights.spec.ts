@@ -1,8 +1,24 @@
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
-import { Button, DecoderResultType, Message } from '../acaia/common';
-import { Decoder } from '../acaia/decoder';
+import {
+  advance,
+  discardPendingTimers,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../test-utils/fake-clock';
+import {
+  characteristicsOf,
+  eventFrame,
+  KEY,
+  keyItem,
+  LEGACY_SERVICE,
+  NAMES,
+  peripheral,
+  weightFrame,
+  weightItem,
+} from '../acaia/__tests__/acaia-test-kit';
 import { WeightChangeEvent } from '../bluetoothDevice';
 import { DecentScale } from '../decentScale';
+import { LunarScale } from '../lunarScale';
 import { ScaleType } from '../types';
 
 describe('Scale weights', () => {
@@ -109,74 +125,94 @@ describe('Scale weights', () => {
   });
 
   describe('of an Acaia scale', () => {
-    let decoder: Decoder;
+    let ble: FakeBle;
+    let scale: LunarScale;
+    let weights: WeightChangeEvent[];
+    let reports: string[];
 
-    beforeEach(() => (decoder = new Decoder()));
-
-    /** A weight message: value low byte first, unit = decimals, sign flag. */
-    function weightMessage(value: number, unit: number, negative = false) {
-      return [
-        0xef,
-        0xdd,
-        12,
-        6,
-        5,
-        value & 0xff,
-        value >> 8,
-        0,
-        0,
-        unit,
-        negative ? 2 : 0,
-      ];
-    }
-    const weightsOf = (...packets: number[][]) =>
-      packets.flatMap((packet) => {
-        const result = decoder.process(new Uint8Array(packet).buffer);
-        return result?.type === DecoderResultType.DECODE_RESULT
-          ? result.data.map((message) => (message as Message).weight)
-          : [];
+    beforeEach(async () => {
+      installFakeClock();
+      ble = new FakeBle();
+      ble.install();
+      weights = [];
+      reports = [];
+      scale = new LunarScale(
+        peripheral(NAMES.LUNAR, characteristicsOf(LEGACY_SERVICE)),
+        ScaleType.LUNAR,
+      );
+      scale.weightChange.subscribe((event) => {
+        weights.push(event);
+        reports.push(`weight ${event.actual}`);
       });
+      scale.tareEvent.subscribe(() => reports.push('tare'));
+      await advance(0);
+    });
 
-    it('reads the weight with as many decimals as the scale reports', () => {
+    afterEach(() => {
+      scale.disconnectTriggered();
+      discardPendingTimers();
+      uninstallFakeClock();
+      ble.uninstall();
+    });
+
+    /** Sends notifications and returns the weights they report. */
+    async function weightsOf(...notifications: number[][]): Promise<number[]> {
+      for (const notification of notifications) {
+        ble.notify(notification);
+        await advance(0);
+      }
+      return weights.map((event) => event.actual);
+    }
+
+    /** A weight message: the raw value, its decimals, and the sign flag. */
+    const weightMessage = (raw: number, decimals: number, negative = false) =>
+      Array.from(weightFrame(raw, decimals, { negative }));
+
+    it('reads the weight with as many decimals as the scale reports, ounces in grams', async () => {
+      const gramsPerOunce = 28.349523125;
       expect(
-        weightsOf(
+        await weightsOf(
           weightMessage(362, 1),
           weightMessage(3625, 2),
           weightMessage(36250, 3),
           weightMessage(5, 4),
         ),
-      ).toEqual([36.2, 36.25, 36.25, 0.0005]);
+      ).toEqual([36.2, 36.25, 36.25 * gramsPerOunce, 0.0005 * gramsPerOunce]);
     });
 
-    it('reads a weight below zero', () => {
-      expect(weightsOf(weightMessage(25, 1, true))).toEqual([-2.5]);
+    it('reads a weight below zero', async () => {
+      expect(await weightsOf(weightMessage(25, 1, true))).toEqual([-2.5]);
     });
 
-    it('reads a message split over two notifications', () => {
+    it('reads a message split over two notifications', async () => {
       const message = weightMessage(362, 1);
 
-      expect(weightsOf(message.slice(0, 4), message.slice(4))).toEqual([36.2]);
+      expect(await weightsOf(message.slice(0, 4), message.slice(4))).toEqual([
+        36.2,
+      ]);
     });
 
-    it('reads a message split after its header, before the whole weight came', () => {
+    it('reads a message split after its header, before the whole weight came', async () => {
       const message = weightMessage(362, 1);
 
-      expect(weightsOf(message.slice(0, 8), message.slice(8))).toEqual([36.2]);
+      expect(await weightsOf(message.slice(0, 8), message.slice(8))).toEqual([
+        36.2,
+      ]);
     });
 
-    it('skips bytes before the start of a message', () => {
-      expect(weightsOf([0x01, 0x02, ...weightMessage(100, 1)])).toEqual([10]);
+    it('skips bytes before the start of a message', async () => {
+      expect(await weightsOf([0x01, 0x02, ...weightMessage(100, 1)])).toEqual([
+        10,
+      ]);
     });
 
-    it('reads the weight of the tare button', () => {
-      const result = decoder.process(
-        new Uint8Array([0xef, 0xdd, 12, 8, 8, 0, 5, 0x64, 0, 0, 0, 1, 0])
-          .buffer,
+    it('reads the weight of the tare button', async () => {
+      const tareButton = Array.from(
+        eventFrame(keyItem(KEY.TARE), weightItem(100, 1)),
       );
 
-      expect(result.data[0]).toEqual(
-        jasmine.objectContaining({ button: Button.TARE, weight: 10 }),
-      );
+      expect(await weightsOf(tareButton)).toEqual([10]);
+      expect(reports).toEqual(['tare', 'weight 10']);
     });
   });
 });

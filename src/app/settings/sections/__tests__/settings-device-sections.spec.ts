@@ -94,6 +94,21 @@ describe('settings sections of the Bluetooth tabs', () => {
       expect(harness.stored().scale_id).toBe('scale-1');
     });
 
+    it('offers no Acaia connection mode or heartbeat delay, also on iOS', async () => {
+      harness.platforms = ['ios'];
+      const section = await harness.render();
+      // A missing key would show itself, so the keys are matched as well.
+      const text = section.textContent ?? '';
+
+      expect(
+        section.querySelector(
+          'ion-select-option[value="V1"], ion-select-option[value="V2"]',
+        ),
+      ).toBeNull();
+      expect(text).not.toMatch(/heartbeat/i);
+      expect(text).not.toMatch(/connection.mode/i);
+    });
+
     it('writes the device log while a device asks for it', async () => {
       const enable = spyOn(Logger, 'enableLog');
       const disable = spyOn(Logger, 'disableLog');

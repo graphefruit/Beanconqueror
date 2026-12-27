@@ -34,6 +34,12 @@ export interface TimerEvent {
 }
 export type TareEvent = undefined;
 
+/** What a scale reports when it stops sending. */
+export interface ConnectionStall {
+  /** Whether the connection that stalled had sent any valid data at all. */
+  readonly receivedData: boolean;
+}
+
 export class BluetoothScale {
   public device_id: string;
   public device_name: string;
@@ -47,6 +53,11 @@ export class BluetoothScale {
 
   public timerEvent: EventEmitter<TimerEvent | null> = new EventEmitter();
   public tareEvent: EventEmitter<TareEvent> = new EventEmitter();
+  // Emitted when the scale still looks connected but has stopped sending
+  // data, so the link can be dropped and re-established.
+  public connectionStalled = new EventEmitter<ConnectionStall>();
+  // Emitted once per connection, when the scale sends its first valid data.
+  public dataReceived = new EventEmitter<void>();
   public supportsTaring: boolean;
   public supportsTwoWeights: boolean;
   protected weight: Weight;
@@ -109,6 +120,15 @@ export class BluetoothScale {
    * Disconnect is triggered because the scale was turned off, battery shutdown, or something went broken.
    */
   public disconnectTriggered(): void {}
+
+  /**
+   * A new scale object takes over this one's link: stop this one's own timers and
+   * work. Makes no Bluetooth call, as the link now belongs to the new object (on iOS a
+   * stopNotification here could end the new object's notifications).
+   */
+  public release(): void {
+    // Most scales keep no timers of their own.
+  }
 
   protected setWeight(_newWeight: number, _stableWeight: boolean = false) {
     // Allow negative weight

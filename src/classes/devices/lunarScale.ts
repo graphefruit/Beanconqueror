@@ -1,7 +1,19 @@
 import { AcaiaScale, EventType } from './acaia';
+import { rulesForName } from './acaia/open-protocol';
 import { PeripheralData } from './ble.types';
 import { BluetoothScale, SCALE_TIMER_COMMAND, Weight } from './bluetoothDevice';
 import { ScaleType } from './types';
+
+/** The name prefixes the driver accepted before the Open Protocol rules, case-sensitive. */
+const OLD_NAME_PREFIXES = [
+  'ACAIA',
+  'LUNAR',
+  'PYXIS',
+  'PROCH',
+  'PEARL',
+  'CINCO',
+];
+const OLD_PREFIX_LENGTH = 5;
 
 export class LunarScale extends BluetoothScale {
   protected override weight: Weight = {
@@ -16,18 +28,27 @@ export class LunarScale extends BluetoothScale {
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
 
-    this.scale = new AcaiaScale(data.id, data.characteristics);
+    this.scale = new AcaiaScale(data.id, data.characteristics, data.name);
+    this.scale.setStallHandler((receivedData) => {
+      this.connectionStalled.emit({ receivedData });
+    });
+    this.scale.setFirstDataHandler(() => this.dataReceived.emit());
+    this.scale.setBatteryHandler((percent) => {
+      this.batteryLevel = percent;
+    });
 
     this.connect();
   }
 
-  public static test(device: any) {
+  /** Whether the advertised name is an Acaia scale's: known to the protocol, or by an old prefix. */
+  public static test(device: { name?: unknown } | null | undefined): boolean {
+    const name = device?.name;
+    if (typeof name !== 'string') {
+      return false;
+    }
     return (
-      device &&
-      device.name &&
-      ['ACAIA', 'LUNAR', 'PYXIS', 'PROCH', 'PEARL', 'CINCO'].includes(
-        device.name.slice(0, 5),
-      )
+      rulesForName(name) !== null ||
+      OLD_NAME_PREFIXES.includes(name.slice(0, OLD_PREFIX_LENGTH))
     );
   }
 
@@ -35,9 +56,14 @@ export class LunarScale extends BluetoothScale {
     this.scale.disconnectTriggered();
   }
 
+  /** Stops the driver: its timers and writes end; it makes no Bluetooth call. */
+  public override release(): void {
+    this.scale.disconnectTriggered();
+  }
+
   public override async connect() {
-    await this.scale.connect((_eventType: EventType, _data: any) => {
-      this.onEvent(_eventType, _data);
+    await this.scale.connect((eventType: EventType, data?: unknown) => {
+      this.onEvent(eventType, data);
     });
   }
 
@@ -78,7 +104,7 @@ export class LunarScale extends BluetoothScale {
     return this.weight.oldSmoothed;
   }
 
-  private onEvent(eventType: EventType, data: any) {
+  private onEvent(eventType: EventType, data: unknown) {
     this.blueToothParentlogger.debug(
       'OnEvent received' +
         JSON.stringify(eventType) +
@@ -87,8 +113,7 @@ export class LunarScale extends BluetoothScale {
     );
     switch (eventType) {
       case EventType.WEIGHT:
-        const weight = data as number;
-        return this.setWeight(weight);
+        return this.setWeight(data as number);
       case EventType.TARE:
         return this.tareEvent.emit();
       case EventType.TIMER_START:

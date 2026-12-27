@@ -6,7 +6,10 @@ import { Observable, Subject } from 'rxjs';
 
 import { BasicGrillThermometer } from 'src/classes/devices/basicGrillThermometer';
 import { BlackcoffeeScale } from 'src/classes/devices/blackcoffeeScale';
-import { BluetoothScale } from 'src/classes/devices/bluetoothDevice';
+import {
+  BluetoothScale,
+  ConnectionStall,
+} from 'src/classes/devices/bluetoothDevice';
 import { BookooScale } from 'src/classes/devices/bokooScale';
 import { BookooPressure } from 'src/classes/devices/bookooPressure';
 import { Logger } from 'src/classes/devices/common/logger';
@@ -67,6 +70,7 @@ import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { DeviceState } from '../../stores/devices/device-state';
+import { sameDevice } from '../../stores/settings/known-device-rules';
 import { messageOf } from '../ports/port-result';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
@@ -85,6 +89,44 @@ export class BluetoothScanDisplacedError extends Error {
 }
 
 export type PickedDeviceConnection = 'connected' | 'failed' | 'timeout';
+
+/**
+ * Android: the pause between dropping a stalled scale's link and connecting it
+ * again by id. The stack closes the old GATT connection asynchronously, and a
+ * connect issued while it does so tends to fail (status 133); the usual
+ * reconnect waits 500 ms after its scan for the same reason. Kept a little
+ * shorter, as brew-by-weight is blind until the scale is back.
+ */
+const STALL_RECONNECT_PAUSE_MS = 400;
+/**
+ * How long the direct connect after a stall may take before the scan-based
+ * reconnect takes over. A scale in range connects in about 2 s; Android's own
+ * connect timeout is about 30 s.
+ */
+const DIRECT_RECONNECT_TIMEOUT_MS = 5000;
+/** Stalls in a row without any valid data after which a scale is no longer reconnected. */
+const MAX_SILENT_STALLS = 3;
+
+/** One connect of the saved scale, and what its reconnects carry on. */
+interface ScaleConnection {
+  readonly deviceType: ScaleType;
+  readonly deviceId: string;
+  readonly scanForDevices: boolean;
+  readonly successCallback: () => void;
+  readonly errorCallback: () => void;
+  readonly timeout: number;
+  readonly wasConnected: boolean;
+  /** Set on the direct connect after a stall. */
+  readonly direct?: DirectReconnect;
+}
+
+/** The direct connect after a stall, given up when it fails or takes too long. */
+interface DirectReconnect {
+  /** Set once given up: a late link of this connect is dropped. */
+  abandoned: boolean;
+  readonly linked: () => void;
+  readonly failed: () => void;
+}
 
 interface ActiveScan {
   timer: ReturnType<typeof setTimeout> | null;
@@ -148,6 +190,18 @@ export class CoffeeBluetoothDevicesService {
 
   /** The scan that owns the one native scan; a new scan or a stop by anyone else displaces it. */
   private activeScan: ActiveScan | null = null;
+
+  /**
+   * Stalls in a row of the scale on connections that sent no valid data. A
+   * connection that sends valid data ends the row.
+   */
+  private silentScaleStalls = 0;
+
+  /**
+   * Counts the connects of a scale from outside the reconnects. A reconnect
+   * that sees it change while it waits leaves the scale to the newer connect.
+   */
+  private scaleConnectGeneration = 0;
 
   /**
    * Singelton instance
@@ -1101,6 +1155,9 @@ export class CoffeeBluetoothDevicesService {
   ) {
     try {
       await ble.withPromises.disconnect(deviceId);
+      // ble.disconnect does not report the disconnect through the connect's
+      // callbacks: drop the scale here, so its stall cannot end the new connect.
+      this.disconnectCallback();
       setTimeout(() => {
         this.autoConnectScale(
           deviceType,
@@ -1189,21 +1246,198 @@ export class CoffeeBluetoothDevicesService {
     successCallback: any = () => {},
     errorCallback: any = () => {},
     _timeout: number = 60000,
-    _wasConnected: boolean = false,
   ) {
-    if (_scanForDevices) {
+    // A connect from outside the reconnects (the user's, at app start or on
+    // resume) tries a scale that kept going silent again, and takes over from
+    // a reconnect still under way.
+    this.silentScaleStalls = 0;
+    this.scaleConnectGeneration++;
+    await this.connectScale({
+      deviceType,
+      deviceId,
+      scanForDevices: _scanForDevices,
+      successCallback,
+      errorCallback,
+      timeout: _timeout,
+      wasConnected: false,
+    });
+  }
+
+  private async connectScale(connection: ScaleConnection) {
+    const {
+      deviceType,
+      deviceId,
+      scanForDevices,
+      successCallback,
+      errorCallback,
+      timeout,
+      direct,
+    } = connection;
+    let wasConnected = connection.wasConnected;
+    if (scanForDevices) {
       this.logger.log('AutoConnectScale - Scan for device');
       // iOS needs to know the scale, before auto connect can be done
-      await this.findDeviceWithDirectId(deviceId, _timeout);
+      await this.findDeviceWithDirectId(deviceId, timeout);
     }
 
     this.logger.log(
       'AutoConnectScale - We can start to connect to the type ' + deviceType,
     );
+    // Set when the scale connected but its driver can't use it: we drop that
+    // link ourselves and have already reported it.
+    let connectFailed = false;
+    // Set when the scale stopped sending and we dropped the link ourselves:
+    // the reconnect already runs, a late disconnect callback must not start
+    // a second one.
+    let droppedAfterStall = false;
+    // Set once ble.connect reported the link: a later error is a disconnect.
+    let linked = false;
+    /** Whether the settings still name this scale as the saved one. */
+    const isSavedScale = (): boolean => {
+      const settings = this.uiStettingsStorage.getSettings();
+      return !!settings.scale_id && settings.scale_id === deviceId;
+    };
+    /**
+     * Reports the lost link; true when the saved scale is to be connected
+     * again. `afterStall`: we dropped the link ourselves after a stall.
+     */
+    const reportDisconnected = (afterStall: boolean): boolean => {
+      if (connectFailed) {
+        // We dropped this link ourselves because the scale isn't
+        // supported and reported it then: don't report it a second time
+        // or start a reconnect loop for a scale we can't use.
+        return false;
+      }
+      const settings = this.uiStettingsStorage.getSettings();
+      const inBackground = this.keepsScaleDisconnected();
+      if (inBackground && !afterStall) {
+        //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
+        return false;
+      }
+      if (this.isOtherThanCurrent(this.scale, deviceId)) {
+        this.ignoreOtherDisconnect();
+        errorCallback();
+        return false;
+      }
+      if (inBackground) {
+        // The link we dropped after a stall is gone for good: drop its scale
+        // and report it, so nothing goes on reading a dead scale. As for
+        // any disconnect in the background, the app connects the scale
+        // again on resume, so there is no reconnect and no message.
+        this.logger.log(
+          'AutoConnectScale - Scale stopped sending in the background.',
+        );
+        this.disconnectCallback();
+        return false;
+      }
+      this.logger.log('AutoConnectScale - Scale device disconnected.');
+      if (wasConnected === true && settings.scale_id) {
+        if (settings.bluetooth_devices_show_connection_messages === true) {
+          this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
+        }
+        wasConnected = false;
+      }
+
+      this.disconnectCallback();
+      errorCallback();
+      // as long as the scale id is known, and the device id is still the same try to reconnect.
+      return isSavedScale();
+    };
+    /**
+     * Whether a reconnect started at `generation` is still wanted: no connect
+     * from outside came meanwhile, the scale is still the saved one, and the
+     * app does not keep it disconnected in the background.
+     */
+    const reconnectWanted = (generation: number): boolean => {
+      if (this.scaleConnectGeneration !== generation) {
+        this.logScaleConnectedMeanwhile();
+        return false;
+      }
+      if (!isSavedScale()) {
+        this.logger.log(
+          'AutoConnectScale - Scale forgotten or switched meanwhile, reconnect dropped.',
+        );
+        return false;
+      }
+      if (this.keepsScaleDisconnected()) {
+        this.logKeptDisconnected();
+        return false;
+      }
+      return true;
+    };
+    const reconnect = async (generation = this.scaleConnectGeneration) => {
+      if (!reconnectWanted(generation)) {
+        return;
+      }
+      const settings = this.uiStettingsStorage.getSettings();
+      if (Capacitor.getPlatform() === 'android') {
+        await this.findDeviceWithDirectId(deviceId, 6000);
+        // Give it a short delay before reconnect
+
+        await sleep(500);
+      } else if (Capacitor.getPlatform() === 'ios') {
+        if (settings?.scale_type === ScaleType.LUNAR) {
+          await this.enableIOSBluetooth();
+          await this.findDeviceWithDirectId(deviceId, 6000);
+          // Give it a short delay before reconnect
+
+          await sleep(500);
+        }
+      }
+
+      await sleep(2000);
+      if (!reconnectWanted(generation)) {
+        return;
+      }
+
+      void this.connectScale({
+        ...connection,
+        direct: undefined,
+        wasConnected,
+      });
+    };
+    const onDisconnected = async () => {
+      if (reportDisconnected(false)) {
+        await reconnect();
+      }
+    };
+    const onStalled = async (stall: ConnectionStall) => {
+      // Taken before the link is dropped: a connect from outside while
+      // ble.disconnect runs takes over from this reconnect.
+      const generation = this.scaleConnectGeneration;
+      droppedAfterStall = true;
+      // ble.disconnect does not call the connect error callback, so the
+      // disconnect handling is run here.
+      await this.disconnectById(deviceId);
+      if (!reportDisconnected(true) || !this.countStall(stall)) {
+        return;
+      }
+      if (Capacitor.getPlatform() === 'android') {
+        await this.reconnectScaleDirectly(
+          { ...connection, wasConnected },
+          generation,
+          reconnectWanted,
+          () => reconnect(generation),
+        );
+      } else {
+        await reconnect(generation);
+      }
+    };
     try {
       ble.connect(
         deviceId,
         (data: PeripheralData) => {
+          if (direct?.abandoned) {
+            // The scan-based reconnect has taken over: this link must not
+            // make a second scale.
+            this.logger.log(
+              'AutoConnectScale - Late connection of a given up reconnect dropped',
+            );
+            void this.disconnectById(deviceId);
+            return;
+          }
+          linked = true;
+          direct?.linked();
           if (
             this.isLeftDevice(
               this.uiStettingsStorage.getSettings()?.scale_id,
@@ -1214,14 +1448,34 @@ export class CoffeeBluetoothDevicesService {
             return;
           }
           this.logger.log('AutoConnectScale - Scale device connected.');
-          _wasConnected = true;
+          wasConnected = true;
           this.uiAnalytics.trackEvent(
             BLUETOOTH_TRACKING.TITLE,
             BLUETOOTH_TRACKING.ACTIONS.SCALE_USED,
             deviceType,
           );
-          this.connectCallback(deviceType, data);
+          const previous = this.scale;
+          try {
+            this.connectCallback(deviceType, data);
+          } catch (ex) {
+            // The driver can't use this device (e.g. unknown BLE
+            // characteristics). Report it now instead of leaving the caller
+            // waiting for its timeout, and drop the link without reconnecting.
+            this.logger.error(
+              'AutoConnectScale - Scale connected but is not supported: ' +
+                messageOf(ex),
+            );
+            connectFailed = true;
+            // Drop any previous scale instance (e.g. after "reconnect scale").
+            this.disconnectCallback();
+            errorCallback();
+            void this.disconnectById(deviceId);
+            return;
+          }
           successCallback();
+          if (this.scale && this.scale !== previous) {
+            this.reconnectScaleWhenStalled(onStalled);
+          }
 
           try {
             const settings = this.uiStettingsStorage.getSettings();
@@ -1238,64 +1492,161 @@ export class CoffeeBluetoothDevicesService {
           } catch (ex) {}
         },
         async () => {
-          const settings = this.uiStettingsStorage.getSettings();
-          if (
-            this.uiHelper.isActualAppStateActive() === false &&
-            settings.bluetooth_scale_stay_connected === false
-          ) {
-            //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
+          if (direct && !linked) {
+            // The direct connect after a stall failed: the scan-based
+            // reconnect takes over (once, also when it was given up already).
+            direct.failed();
             return;
           }
-          if (this.isOtherThanCurrent(this.scale, deviceId)) {
-            this.ignoreOtherDisconnect();
-            errorCallback();
+          if (droppedAfterStall) {
             return;
           }
-          this.logger.log('AutoConnectScale - Scale device disconnected.');
-          if (_wasConnected === true && settings.scale_id) {
-            if (settings.bluetooth_devices_show_connection_messages === true) {
-              this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
-            }
-            _wasConnected = false;
-          }
-
-          this.disconnectCallback();
-          errorCallback();
-
-          if (settings.scale_id && settings.scale_id === deviceId) {
-            if (Capacitor.getPlatform() === 'android') {
-              await this.findDeviceWithDirectId(deviceId, 6000);
-              // Give it a short delay before reconnect
-
-              await sleep(500);
-            } else if (Capacitor.getPlatform() === 'ios') {
-              if (settings?.scale_type === ScaleType.LUNAR) {
-                await this.enableIOSBluetooth();
-                await this.findDeviceWithDirectId(deviceId, 6000);
-                // Give it a short delay before reconnect
-
-                await sleep(500);
-              }
-            }
-
-            await sleep(2000);
-
-            // as long as the pressure id is known, and the device id is still the same try to reconnect.
-            this.autoConnectScale(
-              deviceType,
-              deviceId,
-              _scanForDevices,
-              successCallback,
-              errorCallback,
-              _timeout,
-              _wasConnected,
-            );
-          }
+          await onDisconnected();
         },
       );
     } catch (ex) {
       this.connectFailed('AutoConnectScale', ex, errorCallback);
     }
+  }
+
+  /**
+   * Counts a stall towards the silent-scale limit. A connection that sent no
+   * valid data at all counts; valid data on a connection, stalled or not,
+   * starts the count again (see reconnectScaleWhenStalled).
+   *
+   * @returns false when the scale stalled MAX_SILENT_STALLS times in a row
+   *   without sending any valid data: it is then left disconnected until the
+   *   app connects it again.
+   */
+  private countStall(stall: ConnectionStall): boolean {
+    this.silentScaleStalls = stall.receivedData
+      ? 0
+      : this.silentScaleStalls + 1;
+    if (this.silentScaleStalls >= MAX_SILENT_STALLS) {
+      this.logger.log(
+        'AutoConnectScale - Scale sent no data on ' +
+          MAX_SILENT_STALLS +
+          ' connections in a row, no more reconnects.',
+      );
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Android, after a stall: the scale is most likely still in range, so connect
+   * by its id after a short pause, without the scan and the 2 s wait of the
+   * usual reconnect. When that brings no link within
+   * DIRECT_RECONNECT_TIMEOUT_MS, or fails, give it up and run `fallback`.
+   *
+   * @param generation scaleConnectGeneration when the stall was reported: a
+   *   connect from outside since then takes over.
+   * @param reconnectWanted checked again after the pause: the scale may have
+   *   been forgotten or switched, or the app sent to the background, meanwhile.
+   */
+  private async reconnectScaleDirectly(
+    connection: ScaleConnection,
+    generation: number,
+    reconnectWanted: (generation: number) => boolean,
+    fallback: () => Promise<void>,
+  ) {
+    await sleep(STALL_RECONNECT_PAUSE_MS);
+    if (!reconnectWanted(generation)) {
+      return;
+    }
+    const attempt: DirectReconnect = {
+      abandoned: false,
+      linked: () => clearTimeout(timer),
+      failed: () => {
+        if (attempt.abandoned) {
+          return;
+        }
+        attempt.abandoned = true;
+        clearTimeout(timer);
+        if (this.scaleConnectGeneration !== generation) {
+          // On Android a newer connect replaced this one's callbacks: the
+          // link may be the newer connect's, so leave it and do not scan.
+          this.logScaleConnectedMeanwhile();
+          return;
+        }
+        this.logger.log(
+          'AutoConnectScale - Direct reconnect failed, scan for the scale.',
+        );
+        void this.disconnectById(connection.deviceId);
+        fallback().catch((error: unknown) =>
+          this.logger.error(
+            'AutoConnectScale - Reconnect failed: ' + messageOf(error),
+          ),
+        );
+      },
+    };
+    const timer = setTimeout(
+      () => attempt.failed(),
+      DIRECT_RECONNECT_TIMEOUT_MS,
+    );
+    this.logger.log('AutoConnectScale - Scale stopped sending, connect by id.');
+    await this.connectScale({
+      ...connection,
+      scanForDevices: false,
+      direct: attempt,
+    });
+  }
+
+  /**
+   * With "stay connected" off, the scale is left disconnected while the app
+   * is in the background: the app connects it again on resume.
+   */
+  private keepsScaleDisconnected(): boolean {
+    return (
+      this.uiHelper.isActualAppStateActive() === false &&
+      this.uiStettingsStorage.getSettings().bluetooth_scale_stay_connected ===
+        false
+    );
+  }
+
+  private logKeptDisconnected() {
+    this.logger.log(
+      'AutoConnectScale - App in the background, reconnect left to the resume.',
+    );
+  }
+
+  private logScaleConnectedMeanwhile() {
+    this.logger.log(
+      'AutoConnectScale - Scale connected again meanwhile, reconnect dropped.',
+    );
+  }
+
+  /**
+   * Some scales go silent while the phone still reports them as connected,
+   * and Android can take close to a minute to notice. When the scale that was
+   * just connected reports a stalled link, drop it and reconnect right away.
+   * Its first valid data ends a row of silent stalls.
+   */
+  private reconnectScaleWhenStalled(
+    reconnect: (stall: ConnectionStall) => Promise<void>,
+  ) {
+    const scale = this.scale;
+    let handled = false;
+    scale.dataReceived.subscribe(() => {
+      // The connection works: a later stall starts a new row.
+      this.silentScaleStalls = 0;
+    });
+    scale.connectionStalled.subscribe((stall?: ConnectionStall) => {
+      // Only for the scale in use: not for one that was dropped or replaced,
+      // e.g. by another device, in the meantime.
+      if (handled || this.scale !== scale) {
+        return;
+      }
+      handled = true;
+      this.logger.log('AutoConnectScale - Scale stopped sending, reconnect.');
+      // A scale whose driver does not say counts as one that sent data, so
+      // it is always reconnected.
+      reconnect(stall ?? { receivedData: true }).catch((error: unknown) =>
+        this.logger.error(
+          'AutoConnectScale - Reconnect failed: ' + messageOf(error),
+        ),
+      );
+    });
   }
 
   public async autoConnectPressureDevice(
@@ -1628,11 +1979,30 @@ export class CoffeeBluetoothDevicesService {
   private connectCallback(deviceType: ScaleType, data: PeripheralData) {
     // wait for full data
     if (!this.scale || 'characteristics' in data) {
-      this.scale = makeDevice(deviceType, data);
+      // A scale built for an earlier callback, and never told of a disconnect,
+      // would otherwise keep its timers and go on writing.
+      this.scale?.release();
+      this.scale = makeDevice(deviceType, this.withSavedScaleName(data));
       this.logger.log('Connected successfully');
       // this.uiToast.showInfoToast('SCALE.CONNECTED_SUCCESSFULLY');
       this.__sendEvent(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
     }
+  }
+
+  /**
+   * The connect data with the name saved for this scale when the plugin reports
+   * none: the Acaia driver picks its model rules (timer, status unit) by name.
+   */
+  private withSavedScaleName(data: PeripheralData): PeripheralData {
+    if (data.name) {
+      return data;
+    }
+    const known = (
+      this.uiStettingsStorage.getSettings()?.known_bluetooth_devices ?? []
+    ).find((device) =>
+      sameDevice(device, { kind: BluetoothTypes.SCALE, id: data.id }),
+    );
+    return known?.name ? { ...data, name: known.name } : data;
   }
 
   private disconnectCallback() {

@@ -7,9 +7,15 @@ import { Subscription } from 'rxjs';
 import {
   PressureType,
   RefractometerType,
+  SCALE_TIMER_COMMAND,
   ScaleType,
   TemperatureType,
 } from '../../classes/devices';
+import { weightFrame } from '../../classes/devices/acaia/__tests__/acaia-test-kit';
+import {
+  TimerAction,
+  timerCommand,
+} from '../../classes/devices/acaia/open-protocol';
 import { Logger } from '../../classes/devices/common/logger';
 import { BluetoothTypes } from '../../classes/devices/types';
 import {
@@ -21,6 +27,7 @@ import {
 import { DeviceState } from '../../stores/devices/device-state';
 import {
   advance,
+  discardPendingTimers,
   drainMicrotasks,
   withMockClock,
 } from '../../test-utils/fake-clock';
@@ -660,6 +667,1060 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
 
         await advance(30_000);
         expect(globalScope.ble.withPromises.disconnect).not.toHaveBeenCalled();
+      }),
+    );
+  });
+
+  describe('a scale that connects but that its driver cannot use', () => {
+    // An Acaia scale without any characteristic the driver knows: the
+    // driver throws while the service builds it.
+    const unusable = { id: NEW_ID, name: 'ACAIA-0A1B2C', characteristics: [] };
+
+    it('reports the failure right away and drops the link', async () => {
+      // Arrange
+      const connected = jasmine.createSpy('successCallback');
+      const failed = jasmine.createSpy('errorCallback');
+      await service.autoConnectScale(
+        ScaleType.LUNAR,
+        NEW_ID,
+        false,
+        connected,
+        failed,
+      );
+
+      // Act
+      connections.get(NEW_ID).connected(unusable);
+      await drainMicrotasks();
+
+      // Assert
+      expect(failed).toHaveBeenCalledTimes(1);
+      expect(connected).not.toHaveBeenCalled();
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledOnceWith(
+        NEW_ID,
+      );
+      expect(service.getScale()).toBeNull();
+      expect(events).toEqual([CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE]);
+      expect(
+        logs.some((log) => log.includes('connected but is not supported')),
+      ).toBeTrue();
+    });
+
+    it('drops the scale it had before, as after a reconnect', async () => {
+      // Arrange
+      const before = new FakeScale(NEW_ID);
+      const disconnectTriggered = spyOn(before, 'disconnectTriggered');
+      service.scale = before;
+      await service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+
+      // Act
+      connections.get(NEW_ID).connected(unusable);
+      await drainMicrotasks();
+
+      // Assert
+      expect(disconnectTriggered).toHaveBeenCalledTimes(1);
+      expect(service.getScale()).toBeNull();
+    });
+
+    it(
+      'neither reports again nor reconnects when the dropped link disconnects',
+      withMockClock(async () => {
+        // Arrange
+        settings = { scale_id: NEW_ID };
+        const failed = jasmine.createSpy('errorCallback');
+        await service.autoConnectScale(
+          ScaleType.LUNAR,
+          NEW_ID,
+          false,
+          () => undefined,
+          failed,
+        );
+        connections.get(NEW_ID).connected(unusable);
+        await drainMicrotasks();
+
+        // Act
+        connections.get(NEW_ID).lost();
+        await advance(10_000);
+
+        // Assert
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        ]);
+      }),
+    );
+
+    it(
+      'lets a picked scale fail at once instead of after the timeout',
+      withMockClock(async () => {
+        // Arrange
+        let result: string | undefined;
+        void service
+          .connectPickedDevice(BluetoothTypes.SCALE, ScaleType.LUNAR, NEW_ID)
+          .then((r) => (result = r));
+        await drainMicrotasks();
+
+        // Act
+        connections.get(NEW_ID).connected(unusable);
+        await drainMicrotasks();
+
+        // Assert
+        expect(result).toBe('failed');
+        await advance(30_000);
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+      }),
+    );
+  });
+
+  describe('a saved scale type that no driver knows', () => {
+    it('neither throws nor watches for stalls when it replaces a scale', async () => {
+      // Arrange: a scale is in use, and the saved type makes no driver.
+      service.scale = new FakeScale(OLD_ID);
+      const connected = jasmine.createSpy('successCallback');
+      const failed = jasmine.createSpy('errorCallback');
+      await service.autoConnectScale(
+        'NOT_A_SCALE_TYPE' as ScaleType,
+        NEW_ID,
+        false,
+        connected,
+        failed,
+      );
+
+      // Act
+      const connect = () =>
+        connections.get(NEW_ID).connected({ id: NEW_ID, characteristics: [] });
+
+      // Assert
+      expect(connect).not.toThrow();
+      await drainMicrotasks();
+      expect(connected).toHaveBeenCalledTimes(1);
+      expect(failed).not.toHaveBeenCalled();
+      expect(service.getScale()).toBeNull();
+    });
+  });
+
+  describe('a scale connected without a name', () => {
+    // An Acaia scale whose advertised name the plugin did not report.
+    const unnamed = {
+      id: NEW_ID,
+      characteristics: [
+        {
+          service: '00001820-0000-1000-8000-00805f9b34fb',
+          characteristic: '00002a80-0000-1000-8000-00805f9b34fb',
+          properties: ['Notify', 'WriteWithoutResponse'],
+        },
+      ],
+    };
+    const written = () =>
+      (
+        globalScope.ble as unknown as { writeWithoutResponse: jasmine.Spy }
+      ).writeWithoutResponse.calls
+        .all()
+        .map((call) => Array.from(new Uint8Array(call.args[3] as ArrayBuffer)));
+
+    beforeEach(() => {
+      Object.assign(globalScope.ble, {
+        startNotification: jasmine.createSpy('startNotification'),
+        writeWithoutResponse: jasmine.createSpy('writeWithoutResponse'),
+      });
+    });
+
+    /**
+     * Sends the driver a valid frame, then asks it to start the timer: the
+     * fallback rules for a scale without a name write the start.
+     */
+    async function startTimer() {
+      const onData = (
+        globalScope.ble as unknown as { startNotification: jasmine.Spy }
+      ).startNotification.calls.mostRecent().args[3] as (
+        data: ArrayBuffer,
+      ) => void;
+      onData(weightFrame(0).slice().buffer);
+      await advance(200);
+      await service.getScale().setTimer(SCALE_TIMER_COMMAND.START);
+      await advance(300);
+    }
+    const timerStart = Array.from(timerCommand(TimerAction.START, 0));
+
+    async function connectUnnamed(savedName: string) {
+      settings = {
+        scale_id: NEW_ID,
+        known_bluetooth_devices: [
+          {
+            kind: BluetoothTypes.SCALE,
+            type: ScaleType.LUNAR,
+            id: NEW_ID.toLowerCase(),
+            name: savedName,
+            label: '',
+            last_connected: 0,
+            platform: 'ios',
+          },
+        ],
+      };
+      spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
+      await service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+      connections.get(NEW_ID).connected(unnamed);
+      await advance(0);
+    }
+
+    it(
+      'gets the name saved with the known scale, so its driver uses that model',
+      withMockClock(async () => {
+        // Act
+        await connectUnnamed('UMBRA-1A2B');
+        await startTimer();
+
+        // Assert: an Umbra has no timer; without a name it would get the start.
+        expect(service.getScale().device_name).toBe('UMBRA-1A2B');
+        expect(written()).not.toContain(timerStart);
+        service.getScale().disconnectTriggered();
+        discardPendingTimers();
+      }),
+    );
+
+    it(
+      'stays without a name when none was saved',
+      withMockClock(async () => {
+        // Act
+        await connectUnnamed('');
+        await startTimer();
+
+        // Assert: the fallback rules, which have a timer.
+        expect(service.getScale().device_name).toBeUndefined();
+        expect(written()).toContain(timerStart);
+        service.getScale().disconnectTriggered();
+        discardPendingTimers();
+      }),
+    );
+  });
+
+  describe('a scale that stops sending', () => {
+    // A Pyxis with an ST BLE module, which the Acaia driver can use.
+    const pyxis = {
+      id: NEW_ID,
+      name: 'ACAIAS-P 0A1B2C',
+      characteristics: [
+        {
+          service: '0000fe40-cc7a-482a-984a-7f2ed5b3e58f',
+          characteristic: '0000fe42-8e22-4541-9d4c-21edae82ed19',
+          properties: ['Notify'],
+        },
+        {
+          service: '0000fe40-cc7a-482a-984a-7f2ed5b3e58f',
+          characteristic: '0000fe41-8e22-4541-9d4c-21edae82ed19',
+          properties: ['WriteWithoutResponse'],
+        },
+      ],
+    };
+    let failed: jasmine.Spy;
+
+    beforeEach(() => {
+      // The Acaia driver subscribes and writes once it is built.
+      Object.assign(globalScope.ble, {
+        startNotification: jasmine.createSpy('startNotification'),
+        write: jasmine.createSpy('write'),
+        writeWithoutResponse: jasmine.createSpy('writeWithoutResponse'),
+      });
+      settings = { scale_id: NEW_ID };
+      failed = jasmine.createSpy('errorCallback');
+    });
+
+    async function connectPyxis() {
+      await service.autoConnectScale(
+        ScaleType.LUNAR,
+        NEW_ID,
+        false,
+        () => undefined,
+        failed,
+      );
+      const callbacks = connections.get(NEW_ID);
+      callbacks.connected(pyxis);
+      await advance(200);
+      return { scale: service.getScale(), callbacks };
+    }
+
+    /** Ends a spec: drops the scale the service holds and its timers. */
+    function dropScale() {
+      service.getScale()?.disconnectTriggered();
+      discardPendingTimers();
+    }
+
+    it(
+      'drops the link and connects again right away',
+      withMockClock(async () => {
+        // Arrange
+        const { scale } = await connectPyxis();
+
+        // Act
+        scale.connectionStalled.emit();
+        await advance(0);
+
+        // Assert
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+        expect(service.getScale()).toBeNull();
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        ]);
+        await advance(2_000);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'stops the scale it replaces when the link reports connected again, without a Bluetooth call of the old scale',
+      withMockClock(async () => {
+        // Arrange: a second connect callback, with no disconnect reported between.
+        const { scale: before, callbacks } = await connectPyxis();
+        const release = spyOn(before, 'release').and.callThrough();
+        const disconnectTriggered = spyOn(before, 'disconnectTriggered');
+
+        // Act
+        callbacks.connected(pyxis);
+        await advance(200);
+
+        // Assert
+        expect(release).toHaveBeenCalledTimes(1);
+        expect(disconnectTriggered).not.toHaveBeenCalled();
+        expect(service.getScale()).not.toBe(before);
+        dropScale();
+      }),
+    );
+
+    it(
+      'drops the scale in use when reconnectScale drops its link, so its stall cannot end the new connect',
+      withMockClock(async () => {
+        // Arrange
+        await connectPyxis();
+
+        // Act: the new connect still looks for the scale when the old scale
+        // would stall.
+        await service.reconnectScale(ScaleType.LUNAR, NEW_ID);
+        await advance(10_000);
+
+        // Assert: the link was dropped once, by reconnectScale only.
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+        expect(service.getScale()).toBeNull();
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        ]);
+        dropScale();
+      }),
+    );
+
+    it(
+      'reconnects once when the link also reports its disconnect',
+      withMockClock(async () => {
+        // Arrange
+        const { scale, callbacks } = await connectPyxis();
+
+        // Act
+        scale.connectionStalled.emit();
+        callbacks.lost();
+        await advance(10_000);
+
+        // Assert
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'handles a stall reported twice once',
+      withMockClock(async () => {
+        // Arrange
+        const { scale } = await connectPyxis();
+
+        // Act
+        scale.connectionStalled.emit();
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert
+        expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledTimes(
+          1,
+        );
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'watches a scale once when its connect callback comes again',
+      withMockClock(async () => {
+        // Arrange: the second callback carries no characteristics, so the
+        // service keeps the scale it built.
+        const { scale, callbacks } = await connectPyxis();
+        callbacks.connected({ id: NEW_ID });
+
+        // Act
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert
+        expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledTimes(
+          1,
+        );
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
+      }),
+    );
+
+    it(
+      'ignores a stall of a scale that another device replaced',
+      withMockClock(async () => {
+        // Arrange
+        const { scale } = await connectPyxis();
+        scale.disconnectTriggered();
+        const current = new FakeScale(OLD_ID);
+        service.scale = current;
+
+        // Act
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert
+        expect(globalScope.ble.withPromises.disconnect).not.toHaveBeenCalled();
+        expect(service.getScale()).toBe(current);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        discardPendingTimers();
+      }),
+    );
+
+    it(
+      'with "stay connected" off, drops the link and the scale in the background and connects again on resume',
+      withMockClock(async () => {
+        // Arrange
+        settings = { scale_id: NEW_ID, bluetooth_scale_stay_connected: false };
+        const app = TestBed.inject(UIHelper);
+        const active = spyOn(app, 'isActualAppStateActive').and.returnValue(
+          false,
+        );
+        const { scale } = await connectPyxis();
+
+        // Act: the scale stalls while the app is in the background.
+        scale.connectionStalled.emit();
+        await advance(10_000);
+
+        // Assert: the link and the scale are dropped and reported, nothing
+        // reconnects in the background.
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+        expect(service.getScale()).toBeNull();
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        ]);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        expect(failed).not.toHaveBeenCalled();
+
+        // Act: the app resumes and connects the saved scale, as
+        // AppComponent does on resume with "stay connected" off.
+        active.and.returnValue(true);
+        const resumed = jasmine.createSpy('successCallback');
+        await service.autoConnectScale(ScaleType.LUNAR, NEW_ID, false, resumed);
+        connections.get(NEW_ID).connected(pyxis);
+        await advance(200);
+
+        // Assert: a new scale is in use, and its stalls are watched too.
+        const again = service.getScale();
+        expect(resumed).toHaveBeenCalledTimes(1);
+        expect(again).not.toBeNull();
+        expect(again).not.toBe(scale);
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+          CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+        ]);
+        again.connectionStalled.emit();
+        await advance(0);
+        expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledTimes(
+          2,
+        );
+        await advance(10_000);
+        dropScale();
+      }),
+    );
+    describe('on Android', () => {
+      const ble = () =>
+        globalScope.ble as unknown as {
+          connect: jasmine.Spy;
+          startScanWithOptions: jasmine.Spy;
+          startNotification: jasmine.Spy;
+          withPromises: { disconnect: jasmine.Spy };
+        };
+
+      beforeEach(() => {
+        spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+        Object.assign(globalScope.ble, {
+          requestMtu: jasmine
+            .createSpy('requestMtu')
+            .and.callFake(
+              (_id: string, mtu: number, ok: (mtu: number) => void) => ok(mtu),
+            ),
+        });
+      });
+
+      /** Sends one valid frame on the notifications the scale started last. */
+      function sendFrame() {
+        const onData = ble().startNotification.calls.mostRecent().args[3] as (
+          data: ArrayBuffer,
+        ) => void;
+        onData(weightFrame(0).slice().buffer);
+      }
+
+      it(
+        'connects nothing by id when the scale is forgotten during the 400 ms pause',
+        withMockClock(async () => {
+          // Arrange: a stalled scale, in the pause before it connects by id.
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(200);
+
+          // Act: the scale is forgotten, then the pause ends. Only a connect
+          // made after the stall is linked.
+          connections.delete(NEW_ID);
+          settings = {};
+          await advance(300);
+          const connectsAfterForget = ble().connect.calls.count();
+          connections.get(NEW_ID)?.connected(pyxis);
+          await advance(200);
+
+          // Assert: no connect by id, and no scale in use.
+          expect(connectsAfterForget).withContext('ble.connect calls').toBe(1);
+          expect(service.getScale()).withContext('scale in use').toBeNull();
+          dropScale();
+        }),
+      );
+
+      it(
+        'connects nothing by id when the scale is switched during the 400 ms pause',
+        withMockClock(async () => {
+          // Arrange: a stalled scale, in the pause before it connects by id.
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(200);
+
+          // Act: another scale is saved, then the pause ends.
+          settings = { scale_id: OLD_ID };
+          await advance(300);
+
+          // Assert: the stalled scale is not connected by id.
+          expect(ble().connect.calls.count())
+            .withContext('ble.connect calls')
+            .toBe(1);
+          dropScale();
+        }),
+      );
+
+      it(
+        'connects again by id 400 ms after a stall, without a scan',
+        withMockClock(async () => {
+          // Arrange
+          const { scale } = await connectPyxis();
+
+          // Act
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(399);
+
+          // Assert
+          expect(ble().withPromises.disconnect).toHaveBeenCalledOnceWith(
+            NEW_ID,
+          );
+          expect(ble().connect).toHaveBeenCalledTimes(1);
+          await advance(1);
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          expect(ble().connect.calls.mostRecent().args[0]).toBe(NEW_ID);
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          dropScale();
+        }),
+      );
+
+      it(
+        'keeps the scale it connected directly, and starts no scan after it',
+        withMockClock(async () => {
+          // Arrange
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(400);
+
+          // Act
+          connections.get(NEW_ID).connected(pyxis);
+          for (let at = 0; at < 8_000; at += 500) {
+            sendFrame();
+            await advance(500);
+          }
+
+          // Assert
+          const again = service.getScale();
+          expect(again).not.toBeNull();
+          expect(again).not.toBe(scale);
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(1);
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          expect(failed).toHaveBeenCalledTimes(1);
+          expect(events).toEqual([
+            CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+            CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+            CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          ]);
+          dropScale();
+        }),
+      );
+
+      it(
+        'scans and connects when the direct connect gives no answer within 5 s, and ignores its late answer',
+        withMockClock(async () => {
+          // Arrange
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(400);
+          const direct = connections.get(NEW_ID);
+
+          // Act & Assert: the direct connect is given up after 5 s.
+          await advance(4_999);
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(1);
+          await advance(1);
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(2);
+
+          // Act & Assert: its late answers make no scale and no second reconnect.
+          direct.lost();
+          direct.connected(pyxis);
+          await advance(0);
+          expect(service.getScale()).toBeNull();
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(3);
+
+          // Act & Assert: the scan-based reconnect connects the scale.
+          await advance(20_000);
+          expect(ble().startScanWithOptions).toHaveBeenCalled();
+          expect(ble().connect).toHaveBeenCalledTimes(3);
+          connections.get(NEW_ID).connected(pyxis);
+          await advance(200);
+          const again = service.getScale();
+          expect(again).not.toBeNull();
+          expect(events).toEqual([
+            CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+            CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+            CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+          ]);
+
+          // Act & Assert: its stalls are watched once.
+          again.connectionStalled.emit({ receivedData: true });
+          await advance(0);
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(4);
+          dropScale();
+        }),
+      );
+
+      it(
+        'scans and connects when the direct connect fails',
+        withMockClock(async () => {
+          // Arrange
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(400);
+
+          // Act
+          connections.get(NEW_ID).lost();
+          await advance(0);
+
+          // Assert
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(2);
+          await advance(20_000);
+          expect(ble().startScanWithOptions).toHaveBeenCalled();
+          expect(ble().connect).toHaveBeenCalledTimes(3);
+          expect(failed).toHaveBeenCalledTimes(1);
+          dropScale();
+        }),
+      );
+
+      it(
+        'still scans before it reconnects a scale whose link dropped',
+        withMockClock(async () => {
+          // Arrange
+          const { callbacks } = await connectPyxis();
+
+          // Act
+          callbacks.lost();
+          await advance(400);
+
+          // Assert
+          expect(ble().connect).toHaveBeenCalledTimes(1);
+          await advance(20_000);
+          expect(ble().startScanWithOptions).toHaveBeenCalled();
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          dropScale();
+        }),
+      );
+
+      it(
+        'stops reconnecting after three stalls in a row without one valid frame',
+        withMockClock(async () => {
+          // Arrange
+          await connectPyxis();
+
+          // Act: the scale never sends a valid frame, and the driver reports it.
+          for (let stall = 1; stall <= 2; stall++) {
+            await advance(5_500);
+            expect(ble().connect)
+              .withContext(`reconnected after stall ${stall}`)
+              .toHaveBeenCalledTimes(stall + 1);
+            connections.get(NEW_ID).connected(pyxis);
+            await advance(0);
+          }
+          await advance(30_000);
+
+          // Assert
+          expect(ble().connect).toHaveBeenCalledTimes(3);
+          expect(service.getScale()).toBeNull();
+          expect(events[events.length - 1]).toBe(
+            CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+          );
+
+          // Act: the app connects the scale again (the user, or on resume).
+          await service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+          connections.get(NEW_ID).connected(pyxis);
+          await advance(5_500);
+
+          // Assert: counted from zero again.
+          expect(ble().connect).toHaveBeenCalledTimes(5);
+          dropScale();
+        }),
+      );
+
+      it(
+        'reconnects every time a scale whose driver does not tell about its data stalls',
+        withMockClock(async () => {
+          // Arrange
+          const { scale } = await connectPyxis();
+          let current = scale;
+
+          // Act & Assert
+          for (let stall = 1; stall <= 4; stall++) {
+            current.connectionStalled.emit();
+            await advance(400);
+            expect(ble().connect)
+              .withContext(`reconnected after stall ${stall}`)
+              .toHaveBeenCalledTimes(stall + 1);
+            connections.get(NEW_ID).connected(pyxis);
+            await advance(0);
+            current = service.getScale();
+          }
+          dropScale();
+        }),
+      );
+
+      it(
+        'reconnects every time a scale that had sent valid frames stalls',
+        withMockClock(async () => {
+          // Arrange
+          await connectPyxis();
+          const sentFrames = [false, false, true, false, false, true];
+
+          // Act & Assert
+          for (const [index, sends] of sentFrames.entries()) {
+            if (sends) {
+              sendFrame();
+            }
+            await advance(5_500);
+            expect(ble().connect)
+              .withContext(`reconnected after stall ${index + 1}`)
+              .toHaveBeenCalledTimes(index + 2);
+            connections.get(NEW_ID).connected(pyxis);
+            await advance(0);
+          }
+          dropScale();
+        }),
+      );
+
+      /** Sends a valid frame every 500 ms for `ms`, as a healthy scale does. */
+      async function sendFramesFor(ms: number) {
+        for (let at = 0; at < ms; at += 500) {
+          sendFrame();
+          await advance(500);
+        }
+      }
+
+      /** A connect of the saved scale from outside the reconnects: on resume, or the user's. */
+      async function connectFromOutside() {
+        await service.autoConnectScale(
+          ScaleType.LUNAR,
+          NEW_ID,
+          false,
+          () => undefined,
+          failed,
+        );
+        connections.get(NEW_ID).connected(pyxis);
+      }
+
+      it(
+        'leaves a connect from outside alone that comes while it connects by id',
+        withMockClock(async () => {
+          // Arrange: the direct connect is pending.
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(400);
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+
+          // Act: a connect from outside replaces the native connect callback,
+          // so the direct connect never hears back.
+          await connectFromOutside();
+          const live = service.getScale();
+          await sendFramesFor(20_000);
+
+          // Assert: the outside link is neither dropped nor joined by a scan.
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(1);
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          expect(ble().connect).toHaveBeenCalledTimes(3);
+          expect(service.getScale()).toBe(live);
+          dropScale();
+        }),
+      );
+
+      it(
+        'connects nothing by id when a connect from outside comes during its pause',
+        withMockClock(async () => {
+          // Arrange
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(200);
+
+          // Act
+          await connectFromOutside();
+          const live = service.getScale();
+          await sendFramesFor(20_000);
+
+          // Assert
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          expect(ble().withPromises.disconnect).toHaveBeenCalledTimes(1);
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          expect(service.getScale()).toBe(live);
+          dropScale();
+        }),
+      );
+
+      it(
+        'drops its scan-based reconnect when a connect from outside comes while it waits',
+        withMockClock(async () => {
+          // Arrange: the link dropped, the reconnect scans and waits.
+          const { callbacks } = await connectPyxis();
+          callbacks.lost();
+          await advance(400);
+
+          // Act
+          await connectFromOutside();
+          const live = service.getScale();
+          await sendFramesFor(20_000);
+
+          // Assert
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          expect(service.getScale()).toBe(live);
+          dropScale();
+        }),
+      );
+
+      it(
+        'leaves a connect from outside alone that comes while it drops the stalled link',
+        withMockClock(async () => {
+          // Arrange: ble.disconnect of the stalled link has not answered yet.
+          const { scale } = await connectPyxis();
+          let disconnected: () => void = () => undefined;
+          ble().withPromises.disconnect.and.callFake(
+            () => new Promise<void>((resolve) => (disconnected = resolve)),
+          );
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(0);
+
+          // Act
+          await service.autoConnectScale(ScaleType.LUNAR, NEW_ID, false);
+          disconnected();
+          await advance(20_000);
+
+          // Assert: no connect by id, no scan after the outside connect.
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          dropScale();
+        }),
+      );
+
+      it(
+        'connects nothing when the scale is forgotten while the scan-based reconnect waits',
+        withMockClock(async () => {
+          // Arrange: the link dropped, the reconnect found the scale.
+          const { callbacks } = await connectPyxis();
+          callbacks.lost();
+          await advance(1_100);
+          scans[scans.length - 1]({ id: NEW_ID });
+          await advance(600);
+
+          // Act: the user forgets the scale during the 2 s wait.
+          settings = {};
+          await advance(20_000);
+
+          // Assert
+          expect(ble().connect).toHaveBeenCalledTimes(1);
+          dropScale();
+        }),
+      );
+
+      it(
+        'with "stay connected" off, starts no scan after a failed direct connect once the app is in the background',
+        withMockClock(async () => {
+          // Arrange: the direct connect after a stall is pending.
+          settings = {
+            scale_id: NEW_ID,
+            bluetooth_scale_stay_connected: false,
+          };
+          const active = spyOn(
+            TestBed.inject(UIHelper),
+            'isActualAppStateActive',
+          ).and.returnValue(true);
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(400);
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+
+          // Act: the app goes to the background, the direct connect fails.
+          active.and.returnValue(false);
+          connections.get(NEW_ID).lost();
+          await advance(20_000);
+
+          // Assert
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          dropScale();
+        }),
+      );
+
+      it(
+        'with "stay connected" off, connects nothing by id once the app went to the background during its pause',
+        withMockClock(async () => {
+          // Arrange
+          settings = {
+            scale_id: NEW_ID,
+            bluetooth_scale_stay_connected: false,
+          };
+          const active = spyOn(
+            TestBed.inject(UIHelper),
+            'isActualAppStateActive',
+          ).and.returnValue(true);
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(200);
+
+          // Act
+          active.and.returnValue(false);
+          await advance(20_000);
+
+          // Assert
+          expect(ble().connect).toHaveBeenCalledTimes(1);
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          dropScale();
+        }),
+      );
+
+      it(
+        'starts no scan when the scale was forgotten while it connected by id',
+        withMockClock(async () => {
+          // Arrange
+          const { scale } = await connectPyxis();
+          scale.connectionStalled.emit({ receivedData: true });
+          await advance(400);
+
+          // Act: the user forgets the scale; the direct connect gives no answer.
+          settings = {};
+          await advance(25_000);
+
+          // Assert
+          expect(ble().startScanWithOptions).not.toHaveBeenCalled();
+          expect(ble().connect).toHaveBeenCalledTimes(2);
+          dropScale();
+        }),
+      );
+
+      it(
+        'counts silent stalls from zero again after a connection that sent valid frames',
+        withMockClock(async () => {
+          // Arrange: two stalls without a valid frame.
+          await connectPyxis();
+          for (let stall = 1; stall <= 2; stall++) {
+            await advance(5_500);
+            connections.get(NEW_ID).connected(pyxis);
+            await advance(0);
+          }
+          const before = ble().connect.calls.count();
+
+          // Arrange: a healthy minute, ended by an ordinary disconnect.
+          await sendFramesFor(60_000);
+          connections.get(NEW_ID).lost();
+          await advance(1_100);
+          scans[scans.length - 1]({ id: NEW_ID });
+          await advance(20_000);
+          expect(ble().connect).toHaveBeenCalledTimes(before + 1);
+          connections.get(NEW_ID).connected(pyxis);
+          await advance(0);
+
+          // Act: one stall without a valid frame on the new connection.
+          await advance(5_500);
+
+          // Assert: it is reconnected.
+          expect(ble().connect).toHaveBeenCalledTimes(before + 2);
+          dropScale();
+        }),
+      );
+    });
+
+    it(
+      'on iOS, with "stay connected" off, connects nothing once the app went to the background during the 2 s wait',
+      withMockClock(async () => {
+        // Arrange
+        spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
+        settings = { scale_id: NEW_ID, bluetooth_scale_stay_connected: false };
+        const active = spyOn(
+          TestBed.inject(UIHelper),
+          'isActualAppStateActive',
+        ).and.returnValue(true);
+        const { scale } = await connectPyxis();
+        scale.connectionStalled.emit({ receivedData: true });
+        await advance(1_000);
+
+        // Act
+        active.and.returnValue(false);
+        await advance(10_000);
+
+        // Assert
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        dropScale();
+      }),
+    );
+
+    it(
+      'on iOS, still waits 2 s before it connects again after a stall',
+      withMockClock(async () => {
+        // Arrange
+        spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
+        const { scale } = await connectPyxis();
+
+        // Act
+        scale.connectionStalled.emit({ receivedData: true });
+        await advance(1_999);
+
+        // Assert
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        await advance(1);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(2);
+        dropScale();
       }),
     );
   });

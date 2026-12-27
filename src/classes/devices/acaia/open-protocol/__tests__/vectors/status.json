@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "description": "Status message payloads (type 08) to the battery percentage and the unit.",
+  "cases": [
+    {
+      "name": "battery_full",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "17 64 01 04 01 01 00 00 01 00 05 01 01 01 01 01 01 01 01 01 00 03 01",
+      "battery": 100
+    },
+    {
+      "name": "bit_7_is_masked",
+      "source": "legacy-sdk",
+      "payload": "02 D5",
+      "battery": 85
+    },
+    {
+      "name": "length_only",
+      "source": "derived",
+      "payload": "01",
+      "battery": null
+    },
+    {
+      "name": "unit_grams",
+      "source": "legacy-sdk",
+      "payload": "03 5A 02",
+      "battery": 90,
+      "unit_offset": 2,
+      "unit": "g"
+    },
+    {
+      "name": "unit_ounces",
+      "source": "legacy-sdk",
+      "payload": "03 5A 05",
+      "battery": 90,
+      "unit_offset": 2,
+      "unit": "oz"
+    },
+    {
+      "name": "unit_value_one_is_ounces",
+      "source": "legacy-sdk",
+      "payload": "03 5A 01",
+      "battery": 90,
+      "unit_offset": 2,
+      "unit": "oz"
+    },
+    {
+      "name": "unit_value_zero_is_grams",
+      "source": "legacy-sdk",
+      "payload": "03 5A 00",
+      "battery": 90,
+      "unit_offset": 2,
+      "unit": "g"
+    },
+    {
+      "name": "unit_other_value_is_grams",
+      "source": "legacy-sdk",
+      "payload": "03 5A 03",
+      "battery": 90,
+      "unit_offset": 2,
+      "unit": "g"
+    },
+    {
+      "name": "unit_bit_7_is_masked",
+      "source": "legacy-sdk",
+      "payload": "03 5A 85",
+      "battery": 90,
+      "unit_offset": 2,
+      "unit": "oz"
+    },
+    {
+      "name": "unit_offset_2_payload_too_short",
+      "source": "derived",
+      "payload": "02 5A",
+      "battery": 90,
+      "unit_offset": 2,
+      "unit": null
+    },
+    {
+      "name": "unit_offset_4_grams",
+      "source": "derived",
+      "payload": "05 5A 00 01 02",
+      "battery": 90,
+      "unit_offset": 4,
+      "unit": "g"
+    },
+    {
+      "name": "unit_offset_4_ounces",
+      "source": "derived",
+      "payload": "05 5A 00 01 05",
+      "battery": 90,
+      "unit_offset": 4,
+      "unit": "oz"
+    },
+    {
+      "name": "unit_offset_4_ignores_byte_2",
+      "source": "derived",
+      "payload": "05 5A 05 01 02",
+      "battery": 90,
+      "unit_offset": 4,
+      "unit": "g"
+    },
+    {
+      "name": "unit_offset_4_payload_too_short",
+      "source": "derived",
+      "payload": "03 5A 05",
+      "battery": 90,
+      "unit_offset": 4,
+      "unit": null
+    }
+  ]
+}

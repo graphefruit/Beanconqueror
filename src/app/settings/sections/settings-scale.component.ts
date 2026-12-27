@@ -17,9 +17,6 @@ import {
   IonLabel,
   IonList,
   IonRange,
-  IonSelect,
-  IonSelectOption,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -33,7 +30,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { BluetoothTypes } from '../../../classes/devices';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
-import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { TooltipDirective } from '../../../directive/tooltip.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UIHelper } from '../../../services/uiHelper';
@@ -56,7 +52,6 @@ import { KnownDevicesComponent } from './known-devices.component';
     TooltipDirective,
     ControlDescriptionDirective,
     RangeNameDirective,
-    SelectLabelDirective,
     IonCard,
     IonCardContent,
     IonCardTitle,
@@ -66,8 +61,6 @@ import { KnownDevicesComponent } from './known-devices.component';
     IonIcon,
     IonCheckbox,
     IonRange,
-    IonSelect,
-    IonSelectOption,
   ],
 })
 export class SettingsScaleComponent {
@@ -79,7 +72,6 @@ export class SettingsScaleComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly devices = new SettingsDevices(this.editor);
   protected readonly settings = this.editor.settings;
-  protected readonly isIos = inject(Platform).is('ios');
   protected readonly pinFormatter = rangePin;
   protected readonly BluetoothTypes = BluetoothTypes;
 
