@@ -5,7 +5,7 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
-import { Characteristic } from '../../ble.types';
+import { Characteristic, Property } from '../../ble.types';
 import { AcaiaScale } from '../acaia';
 
 // The layout of a newer Pyxis with an STMicroelectronics BLE module: service
@@ -14,11 +14,15 @@ const ST_SERVICE = '0000fe40-cc7a-482a-984a-7f2ed5b3e58f';
 const ST_TX = '0000fe41-8e22-4541-9d4c-21edae82ed19';
 const ST_RX = '0000fe42-8e22-4541-9d4c-21edae82ed19';
 
-function stModule(): Characteristic[] {
+function stModule(txProperties: Property[]): Characteristic[] {
   return [
-    { service: ST_SERVICE, characteristic: ST_RX },
-    { service: ST_SERVICE, characteristic: ST_TX },
-  ] as Characteristic[];
+    {
+      service: ST_SERVICE,
+      characteristic: ST_RX,
+      properties: [Property.NOTIFY],
+    },
+    { service: ST_SERVICE, characteristic: ST_TX, properties: txProperties },
+  ];
 }
 
 describe('AcaiaScale on a Pyxis with an ST BLE module', () => {
@@ -51,7 +55,10 @@ describe('AcaiaScale on a Pyxis with an ST BLE module', () => {
     ).and.callThrough();
 
     // Act
-    scale = new AcaiaScale('AA:BB', stModule());
+    scale = new AcaiaScale(
+      'AA:BB',
+      stModule([Property.WRITE_WITHOUT_RESPONSE]),
+    );
     void scale.connect(() => undefined);
     await advance(200);
 
@@ -63,5 +70,66 @@ describe('AcaiaScale on a Pyxis with an ST BLE module', () => {
       jasmine.any(Function),
       jasmine.any(Function),
     );
+  });
+
+  it('writes everything without response when FE41 only allows that', async () => {
+    // Arrange
+    const api = (
+      window as unknown as {
+        ble: {
+          write: (...args: unknown[]) => void;
+          writeWithoutResponse: (...args: unknown[]) => void;
+        };
+      }
+    ).ble;
+    const write = spyOn(api, 'write').and.callThrough();
+    const writeWithoutResponse = spyOn(
+      api,
+      'writeWithoutResponse',
+    ).and.callThrough();
+    scale = new AcaiaScale(
+      'AA:BB',
+      stModule([Property.WRITE_WITHOUT_RESPONSE]),
+    );
+    void scale.connect(() => undefined);
+    await advance(200);
+
+    // Act: a notification makes the driver send its heartbeat.
+    await advance(5_000);
+    ble.notify([0x00]);
+    await advance(10);
+
+    // Assert
+    expect(write).not.toHaveBeenCalled();
+    expect(writeWithoutResponse).toHaveBeenCalledWith(
+      'AA:BB',
+      ST_SERVICE,
+      ST_TX,
+      jasmine.any(ArrayBuffer),
+      jasmine.any(Function),
+      jasmine.any(Function),
+    );
+  });
+
+  it('still writes the heartbeat with response when FE41 allows it', async () => {
+    // Arrange
+    const api = (
+      window as unknown as { ble: { write: (...args: unknown[]) => void } }
+    ).ble;
+    const write = spyOn(api, 'write').and.callThrough();
+    scale = new AcaiaScale(
+      'AA:BB',
+      stModule([Property.WRITE, Property.WRITE_WITHOUT_RESPONSE]),
+    );
+    void scale.connect(() => undefined);
+    await advance(200);
+
+    // Act
+    await advance(5_000);
+    ble.notify([0x00]);
+    await advance(10);
+
+    // Assert
+    expect(write).toHaveBeenCalled();
   });
 });

@@ -38,7 +38,6 @@
   "src/classes/devices/argosThermometer.ts",
   "src/classes/devices/basicGrillThermometer.ts",
   "src/classes/devices/blackcoffeeScale.ts",
-  "src/classes/devices/ble.types.ts",
   "src/classes/devices/bluetoothDevice.ts",
   "src/classes/devices/bokooScale.ts",
   "src/classes/devices/bookooPressure.ts",
