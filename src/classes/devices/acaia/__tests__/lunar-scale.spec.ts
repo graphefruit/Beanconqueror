@@ -120,6 +120,23 @@ describe('LunarScale on the Open Protocol driver', () => {
     expect(writeNames().slice(0, 2)).toEqual(['heartbeat', 'identify']);
   });
 
+  it('stops the driver on release, with no Bluetooth call', async () => {
+    // Arrange
+    const lunar = await connected(NAMES.LUNAR);
+    await send(weightFrame(0));
+    let stalls = 0;
+    lunar.connectionStalled.subscribe(() => stalls++);
+    const callsBefore = ble.calls.length;
+
+    // Act
+    lunar.release();
+    await advance(10_000);
+
+    // Assert: no heartbeat, request or stall after the release.
+    expect(ble.calls.length).toBe(callsBefore);
+    expect(stalls).toBe(0);
+  });
+
   it('throws from its constructor when the scale offers no Acaia service', () => {
     expect(
       () => new LunarScale(peripheral(NAMES.LUNAR, []), ScaleType.LUNAR),

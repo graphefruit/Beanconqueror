@@ -29,9 +29,10 @@ export class LunarScale extends BluetoothScale {
     super(data, type);
 
     this.scale = new AcaiaScale(data.id, data.characteristics, data.name);
-    this.scale.setStallHandler(() => {
-      this.connectionStalled.emit();
+    this.scale.setStallHandler((receivedData) => {
+      this.connectionStalled.emit({ receivedData });
     });
+    this.scale.setFirstDataHandler(() => this.dataReceived.emit());
     this.scale.setBatteryHandler((percent) => {
       this.batteryLevel = percent;
     });
@@ -52,6 +53,11 @@ export class LunarScale extends BluetoothScale {
   }
 
   public override disconnectTriggered(): void {
+    this.scale.disconnectTriggered();
+  }
+
+  /** Stops the driver: its timers and writes end; it makes no Bluetooth call. */
+  public override release(): void {
     this.scale.disconnectTriggered();
   }
 

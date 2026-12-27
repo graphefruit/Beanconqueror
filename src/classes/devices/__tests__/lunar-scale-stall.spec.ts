@@ -13,6 +13,7 @@ import {
   usePlatform,
   weightFrame,
 } from '../acaia/__tests__/acaia-test-kit';
+import { ConnectionStall } from '../bluetoothDevice';
 import { LunarScale } from '../lunarScale';
 import { ScaleType } from '../types';
 
@@ -77,6 +78,49 @@ describe('LunarScale that stops sending', () => {
     // Assert
     expect(before).toBe(0);
     expect(stalls).toBe(1);
+  });
+
+  it('reports whether the connection had sent a valid frame', async () => {
+    // Arrange
+    const stalled: ConnectionStall[] = [];
+    scale.connectionStalled.subscribe((stall) => stalled.push(stall));
+    ble.notify(weightFrame(0));
+
+    // Act
+    await advance(10_000);
+
+    // Assert
+    expect(stalled).toEqual([{ receivedData: true }]);
+  });
+
+  it('reports a connection that never sent a valid frame as such', async () => {
+    // Arrange
+    const stalled: ConnectionStall[] = [];
+    scale.connectionStalled.subscribe((stall) => stalled.push(stall));
+
+    // Act
+    await advance(10_000);
+
+    // Assert
+    expect(stalled).toEqual([{ receivedData: false }]);
+  });
+
+  it('tells once that the connection sent valid data, at its first valid frame', async () => {
+    // Arrange
+    let received = 0;
+    scale.dataReceived.subscribe(() => received++);
+
+    // Act
+    await advance(1_000);
+    const beforeFrame = received;
+    ble.notify(weightFrame(0));
+    await advance(500);
+    ble.notify(weightFrame(0));
+    await advance(500);
+
+    // Assert
+    expect(beforeFrame).toBe(0);
+    expect(received).toBe(1);
   });
 
   it('reports nothing once the link was dropped', async () => {

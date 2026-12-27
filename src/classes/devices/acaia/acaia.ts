@@ -186,6 +186,7 @@ export class AcaiaScale {
   private session: Session;
   private callback: AcaiaEventCallback = () => undefined;
   private onStall: ((receivedData: boolean) => void) | null = null;
+  private onFirstData: (() => void) | null = null;
   private onBattery: ((percent: number) => void) | null = null;
   private connected = false;
 
@@ -227,6 +228,11 @@ export class AcaiaScale {
     handler: ((receivedData: boolean) => void) | null,
   ): void {
     this.onStall = handler;
+  }
+
+  /** Called on the first valid frame of each connection. */
+  public setFirstDataHandler(handler: (() => void) | null): void {
+    this.onFirstData = handler;
   }
 
   /** Called with the battery level in percent whenever the scale reports it. */
@@ -551,6 +557,7 @@ export class AcaiaScale {
     session.identifyRetry = null;
     this.scheduleStatusRequest();
     this.releaseQueuedCommands();
+    this.onFirstData?.();
   }
 
   /**
