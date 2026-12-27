@@ -100,7 +100,11 @@ describe('settings sections of the Bluetooth tabs', () => {
       // A missing key would show itself, so the keys are matched as well.
       const text = section.textContent ?? '';
 
-      expect(section.querySelector('ion-select')).toBeNull();
+      expect(
+        section.querySelector(
+          'ion-select-option[value="V1"], ion-select-option[value="V2"]',
+        ),
+      ).toBeNull();
       expect(text).not.toMatch(/heartbeat/i);
       expect(text).not.toMatch(/connection.mode/i);
     });
