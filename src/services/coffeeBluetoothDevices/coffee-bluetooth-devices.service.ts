@@ -1200,6 +1200,9 @@ export class CoffeeBluetoothDevicesService {
     this.logger.log(
       'AutoConnectScale - We can start to connect to the type ' + deviceType,
     );
+    // Set when the scale connected but its driver can't use it: we drop that
+    // link ourselves and have already reported it.
+    let connectFailed = false;
     try {
       ble.connect(
         deviceId,
@@ -1220,7 +1223,23 @@ export class CoffeeBluetoothDevicesService {
             BLUETOOTH_TRACKING.ACTIONS.SCALE_USED,
             deviceType,
           );
-          this.connectCallback(deviceType, data);
+          try {
+            this.connectCallback(deviceType, data);
+          } catch (ex) {
+            // The driver can't use this device (e.g. unknown BLE
+            // characteristics). Report it now instead of leaving the caller
+            // waiting for its timeout, and drop the link without reconnecting.
+            this.logger.error(
+              'AutoConnectScale - Scale connected but is not supported: ' +
+                messageOf(ex),
+            );
+            connectFailed = true;
+            // Drop any previous scale instance (e.g. after "reconnect scale").
+            this.disconnectCallback();
+            errorCallback();
+            void this.disconnectById(deviceId);
+            return;
+          }
           successCallback();
 
           try {
@@ -1238,6 +1257,12 @@ export class CoffeeBluetoothDevicesService {
           } catch (ex) {}
         },
         async () => {
+          if (connectFailed) {
+            // We dropped this link ourselves because the scale isn't
+            // supported and reported it then: don't report it a second time
+            // or start a reconnect loop for a scale we can't use.
+            return;
+          }
           const settings = this.uiStettingsStorage.getSettings();
           if (
             this.uiHelper.isActualAppStateActive() === false &&

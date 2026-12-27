@@ -664,6 +664,109 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
     );
   });
 
+  describe('a scale that connects but that its driver cannot use', () => {
+    // An Acaia scale without any characteristic the driver knows: the
+    // driver throws while the service builds it.
+    const unusable = { id: NEW_ID, name: 'ACAIA-0A1B2C', characteristics: [] };
+
+    it('reports the failure right away and drops the link', async () => {
+      // Arrange
+      const connected = jasmine.createSpy('successCallback');
+      const failed = jasmine.createSpy('errorCallback');
+      await service.autoConnectScale(
+        ScaleType.LUNAR,
+        NEW_ID,
+        false,
+        connected,
+        failed,
+      );
+
+      // Act
+      connections.get(NEW_ID).connected(unusable);
+      await drainMicrotasks();
+
+      // Assert
+      expect(failed).toHaveBeenCalledTimes(1);
+      expect(connected).not.toHaveBeenCalled();
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledOnceWith(
+        NEW_ID,
+      );
+      expect(service.getScale()).toBeNull();
+      expect(events).toEqual([CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE]);
+      expect(
+        logs.some((log) => log.includes('connected but is not supported')),
+      ).toBeTrue();
+    });
+
+    it('drops the scale it had before, as after a reconnect', async () => {
+      // Arrange
+      const before = new FakeScale(NEW_ID);
+      const disconnectTriggered = spyOn(before, 'disconnectTriggered');
+      service.scale = before;
+      await service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+
+      // Act
+      connections.get(NEW_ID).connected(unusable);
+      await drainMicrotasks();
+
+      // Assert
+      expect(disconnectTriggered).toHaveBeenCalledTimes(1);
+      expect(service.getScale()).toBeNull();
+    });
+
+    it(
+      'neither reports again nor reconnects when the dropped link disconnects',
+      withMockClock(async () => {
+        // Arrange
+        settings = { scale_id: NEW_ID };
+        const failed = jasmine.createSpy('errorCallback');
+        await service.autoConnectScale(
+          ScaleType.LUNAR,
+          NEW_ID,
+          false,
+          () => undefined,
+          failed,
+        );
+        connections.get(NEW_ID).connected(unusable);
+        await drainMicrotasks();
+
+        // Act
+        connections.get(NEW_ID).lost();
+        await advance(10_000);
+
+        // Assert
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(globalScope.ble.connect).toHaveBeenCalledTimes(1);
+        expect(events).toEqual([
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        ]);
+      }),
+    );
+
+    it(
+      'lets a picked scale fail at once instead of after the timeout',
+      withMockClock(async () => {
+        // Arrange
+        let result: string | undefined;
+        void service
+          .connectPickedDevice(BluetoothTypes.SCALE, ScaleType.LUNAR, NEW_ID)
+          .then((r) => (result = r));
+        await drainMicrotasks();
+
+        // Act
+        connections.get(NEW_ID).connected(unusable);
+        await drainMicrotasks();
+
+        // Assert
+        expect(result).toBe('failed');
+        await advance(30_000);
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+      }),
+    );
+  });
+
   describe('callbacks of a device no longer in use', () => {
     async function connectEach() {
       await service.autoConnectScale(ScaleType.LUNAR, OLD_ID);
