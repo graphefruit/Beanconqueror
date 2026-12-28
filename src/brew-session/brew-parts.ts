@@ -109,8 +109,6 @@ export interface BrewPartsListener
     name: string,
     cameBack: boolean,
   ): void;
-  /** In a browser a scale would show that much now. */
-  weightMadeUp(grams: number): void;
 }
 
 /** For a session that nobody draws. */
@@ -536,7 +534,6 @@ export class BrewParts {
         }
       }),
       weight: this.inPass((reading) => {
-        this.brew.weightMadeUp(reading.actual);
         if (this.sources().weight === 'scale') {
           this.readingPath.madeUpWeight(reading);
         }

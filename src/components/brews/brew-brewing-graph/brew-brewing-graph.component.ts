@@ -1129,11 +1129,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         this.updateChart();
       },
-      weightMadeUp: (grams) => {
-        if (spokenBrewValues(this.settings).weight) {
-          this.textToSpeech.speak(grams.toString());
-        }
-      },
     };
   }
 
@@ -1227,7 +1222,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public attachToTextToSpeechChange() {
     this.deattachToTextToSpeedChange();
     const somethingWeighs =
-      this.scaleLink.connected() || this.sources().weight === 'machine';
+      this.scaleLink.connected() || this.sources().weight !== null;
     if (!somethingWeighs || !spokenBrewValues(this.settings).weight) {
       return;
     }

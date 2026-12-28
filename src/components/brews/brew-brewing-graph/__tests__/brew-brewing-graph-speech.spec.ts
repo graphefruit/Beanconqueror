@@ -19,6 +19,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
   function create(
     settings: object,
     styleType = PREPARATION_STYLE_TYPE.POUR_OVER,
+    hasBluetooth = true,
   ) {
     textToSpeech = jasmine.createSpyObj<TextToSpeechService>(
       'TextToSpeechService',
@@ -28,6 +29,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     scale.weigh(18.46);
     hand?.run.dispose();
     hand = new SessionByHand({
+      hasBluetooth,
       settings: {
         language: 'en',
         bluetooth_scale_maximize_on_start_timer: false,
@@ -111,6 +113,21 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
 
     expect(textToSpeech.speak.calls.count()).toBe(2);
     expect(textToSpeech.speakInFull.calls.count()).toBe(0);
+  });
+
+  it('says a weight that is made up in a browser as often as any other', async () => {
+    create({}, PREPARATION_STYLE_TYPE.POUR_OVER, false);
+    hand.connect(null);
+
+    await hand.run.start('button');
+    await advance(1000);
+
+    // The voice is due just before the fifth and the tenth one.
+    const { weight } = hand.run.parts.recorder.flow;
+    expect(textToSpeech.speak.calls.allArgs()).toEqual([
+      [weight[3].actual_weight.toString()],
+      [weight[8].actual_weight.toString()],
+    ]);
   });
 
   it('says no weight when its switch is off', async () => {

@@ -496,7 +496,6 @@ export class BrewRun implements FormerFormSession {
       startsLate: () => this.beginning.reported.startsLate(),
       stopIsDue: (grams, weight) => this.weightIsReached(grams, weight),
       unreachable: (type) => this.beginning.reported.isUnreachable(type),
-      weightMadeUp: (grams) => this.form.weightMadeUp?.(grams),
     };
   }
 }
