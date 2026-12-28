@@ -6,6 +6,7 @@ import type {
   BrewAction,
   BrewState,
 } from '../../../../brew-session/brew-session';
+import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewAddComponent } from '../brew-add.component';
 
 describe('BrewAddComponent VoiceOver Magic Tap', () => {
@@ -33,6 +34,9 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     offered = ['start', 'reset'];
     brewing = jasmine.createSpyObj('brewing', ['barPressed', 'press']);
     brewing.timer = {};
+    // What it asks for goes on to press().
+    brewing.pressStart = (onStart?: () => void) =>
+      BrewBrewingComponent.prototype.pressStart.call(brewing, onStart);
     brewing.isOver = () => isOver;
     brewing.session = () => ({
       clock: { status: () => clock, seconds: () => clock.seconds },

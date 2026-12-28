@@ -89,6 +89,7 @@ import {
   modeOfFormerForm,
   type FormerFormSession,
 } from '../../../brew-session/former-form';
+import { startOffered } from '../../../brew-session/rules/brew-offers';
 import {
   aroundBlockGroups,
   BREW_FORM_FIELDS,
@@ -853,17 +854,34 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** The large controls ask for the same without a word. */
+  /**
+   * The large controls ask without a word, and by the clock alone: for a start until it runs, and
+   * then for its stop. In the wait for the machine no brew has begun that could end.
+   */
+  private askedInLarge(action: BrewBarAction): void {
+    if (action === 'start') {
+      this.pressStart();
+    } else if (action === 'finish' && this.session().progress.awaitsShot()) {
+      this.press('stopWaiting');
+    } else {
+      this.askedInBar(action);
+    }
+  }
+
   private askedInBar(action: BrewBarAction): void {
-    const session = this.session();
     if (action === 'ignore') {
-      session.press(this.barIgnored() ? 'countWeight' : 'ignoreWeight');
+      this.session().press(this.barIgnored() ? 'countWeight' : 'ignoreWeight');
     } else if (action === 'timer') {
       // Beside an import, or in the wait for a machine that may not report its shot.
-      this.press(session.progress.awaitsShot() ? 'startNow' : 'start');
+      this.pressStart();
     } else if (action in ASKED_BY_BAR) {
       this.press(ASKED_BY_BAR[action]);
     }
+  }
+
+  /** For a button that is there whatever starts the brew: as the main one of the bar. */
+  public pressStart(onStart?: () => void): void {
+    this.press(startOffered(this.session().offers()), onStart);
   }
 
   /** `onStart`: once the brew has begun with it, not in the wait for its machine. */
@@ -1271,8 +1289,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         timer: this.liveTimer,
         bar: {
           buttons: this.barButtons,
-          // The large controls take a time without saying it.
-          press: (action: BrewBarAction) => this.askedInBar(action),
+          press: (action: BrewBarAction) => this.askedInLarge(action),
         },
       },
     });

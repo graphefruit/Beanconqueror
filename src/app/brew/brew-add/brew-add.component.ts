@@ -302,7 +302,7 @@ export class BrewAddComponent implements OnDestroy {
 
   private doMagicTap(): void {
     const form = this.brewBrewing;
-    const { clock, offers, progress, state } = form.session();
+    const { clock, progress, state } = form.session();
     if (state().phase === 'starting') {
       return;
     }
@@ -327,14 +327,10 @@ export class BrewAddComponent implements OnDestroy {
         break;
       case 'start':
         // As the main button of the bar does; a wait for the machine says itself what to do there.
-        form.press(
-          (['startNow', 'waitForMachine'] as const).find((offered) =>
-            offers().has(offered),
-          ) ?? 'start',
-          () =>
-            this.textToSpeech.speakInFull(
-              this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
-            ),
+        form.pressStart(() =>
+          this.textToSpeech.speakInFull(
+            this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
+          ),
         );
         break;
     }

@@ -62,6 +62,15 @@ function startOffers(
   };
 }
 
+/** What a button for the start asks for that is always the same one, whatever starts the brew. */
+export function startOffered(offers: ReadonlySet<BrewAction>): BrewAction {
+  return (
+    (['startNow', 'waitForMachine'] as const).find((start) =>
+      offers.has(start),
+    ) ?? 'start'
+  );
+}
+
 /** So a view renders only once something else is offered. */
 export function sameOffers(
   a: ReadonlySet<BrewAction>,

@@ -1,5 +1,10 @@
 import type { BrewAction } from '../../brew-session';
-import { brewOffers, sameOffers, type OfferFacts } from '../brew-offers';
+import {
+  brewOffers,
+  sameOffers,
+  startOffered,
+  type OfferFacts,
+} from '../brew-offers';
 
 /** A new brew without a machine on a scale that can be tared. */
 const NEW_BREW: OfferFacts = {
@@ -111,6 +116,14 @@ describe('brewOffers', () => {
       expect([...brewOffers(facts)].sort()).toEqual([...offered].sort());
     });
   }
+
+  it('has one start for a button that is always there', () => {
+    const start = (facts: Partial<OfferFacts>) =>
+      startOffered(brewOffers({ ...NEW_BREW, ...facts }));
+    expect(start({ startsByWeight: true })).toBe('start');
+    expect(start({ shotStart: 'machine' })).toBe('waitForMachine');
+    expect(start({ phase: 'waiting', canBegin: false })).toBe('startNow');
+  });
 
   it('is the same as long as the same is offered', () => {
     const offers = brewOffers(NEW_BREW);

@@ -28,6 +28,7 @@ describe('BrewBrewingComponent bar', () => {
     const data = {} as Brew;
     [asked, awaitsShot, busy] = [[], false, null];
     const session = {
+      offers: () => new Set([awaitsShot ? 'startNow' : 'start']),
       press: (action: BrewAction) => {
         asked.push(action);
         if (action === 'bloom') {
