@@ -437,6 +437,22 @@ describe('A brew session that starts', () => {
       expect(phase()).toBe('done');
     });
 
+    it('is over where it fails, but not the one that somebody asks for after it', async () => {
+      const tareShows = spyOn(hand.run.parts.scaleLink, 'untilTareShows');
+      tareShows.and.rejectWith(new Error('gone'));
+      const failed = expectAsync(hand.run.waitForScale()).toBeRejectedWithError(
+        'gone',
+      );
+      await advance(SET_BACK.length * DELAY);
+      await failed;
+      expect(phase()).toBe('before');
+      expect(hand.run.busy()).toBeNull();
+
+      tareShows.and.callThrough();
+      await listen();
+      expect(phase()).toBe('waiting');
+    });
+
     it('does nothing without a scale', async () => {
       hand.connect(null);
       await hand.run.waitForScale();

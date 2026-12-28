@@ -14,6 +14,7 @@ import {
   type BrewMode,
 } from '../../../brew-session/brew-modes';
 import type { BrewEvent } from '../../../brew-session/brew-session';
+import type { FormerFormOptions } from '../../../brew-session/former-form';
 import { DEVICE_SILENCE_MS } from '../../../brew-session/rules/deviceSilenceHint';
 import { Settings } from '../../../classes/settings/settings';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -93,6 +94,7 @@ describe('BrewFeedback', () => {
     function follow(
       different: Partial<Settings> = {},
       mode: BrewMode = BREW_FORM,
+      cover?: FormerFormOptions['cover'],
     ): void {
       settings.set(Object.assign(new Settings(), different));
       hand = new SessionByHand({
@@ -102,6 +104,7 @@ describe('BrewFeedback', () => {
           bluetooth_scale_listening_threshold_active: true,
           bluetooth_scale_listening_threshold_start: 1,
         },
+        cover,
       });
       TestBed.inject(BrewFeedback).follow(hand.run, mode);
     }
@@ -198,6 +201,17 @@ describe('BrewFeedback', () => {
       await advance(1000);
       TestBed.tick();
       expect(showInfoToast).not.toHaveBeenCalled();
+    });
+
+    it('says nothing of a wait that has failed, which is over then', async () => {
+      follow({}, BREW_FORM, () => Promise.reject(new Error('no message')));
+      hand.connect(new RecordedScale());
+      hand.run.press('waitForScale');
+      await advance(1000);
+      TestBed.tick();
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(hand.run.state()).toEqual({ phase: 'before' });
+      expect(hand.happened).toContain('Brew - Wait for the scale failed');
     });
 
     it('says that its scale sends nothing, and notes the name of that for the log', async () => {

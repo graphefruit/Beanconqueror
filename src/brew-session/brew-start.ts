@@ -155,18 +155,21 @@ export class BrewStart {
     this.endWait();
     const wait = new Subscription();
     this.wait = wait;
-    const getReady = this.brew.waits();
-    await this.during(wait, { why: 'scale' }, async () => {
-      await getReady();
-      await scaleLink.untilTareShows();
-    });
-    if (wait.closed) {
-      return;
+    try {
+      const getReady = this.brew.waits();
+      await this.during(wait, { why: 'scale' }, async () => {
+        await getReady();
+        await scaleLink.untilTareShows();
+      });
+    } catch (error) {
+      this.giveUp(wait);
+      throw error;
     }
     if (devices.scale() !== scale) {
       // One that connected meanwhile was not tared: the wait has to be asked for anew.
-      this.endWait();
-      this.brew.givesUpWait();
+      this.giveUp(wait);
+    }
+    if (wait.closed) {
       return;
     }
     wait.add(
@@ -179,6 +182,14 @@ export class BrewStart {
         () => void this.startByItself('scaleWeight'),
       ),
     );
+  }
+
+  /** It waits for nothing that could still come. Not where another wait or a start is in its place. */
+  private giveUp(wait: Subscription): void {
+    if (!wait.closed) {
+      this.endWait();
+      this.brew.givesUpWait();
+    }
   }
 
   /** The first weight starts nothing any more. */
