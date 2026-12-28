@@ -2393,7 +2393,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   the live view has to be open before the devices begin. Whoever listens may ask for
   anything, which is a pass of its own then: a reset at the start comes once the machine
   has got its start.
-- A screen opens a session with `BrewSessions` (`src/brew-session/brew-sessions.service.ts`), the
+- A screen opens a session with `BrewSessions` (`src/brew-session/brew-sessions.service.ts`;
+  [how to build one on it](#build-a-screen-on-a-session)), the
   old form with a function beside it that leaves the moment of opening and closing to the form. That is the one
   file of it that knows the app: it gives the brew its devices, settings and words, tells it
   which of them come and go, follows what changes who measures it, and ends it with the
@@ -2526,6 +2527,91 @@ devices from the Bluetooth service, the `ui*Helper.ts` services import the
 screens that inject them, and `UIAlert` reaches storage back through its
 popovers. The legacy areas are described in
 [section 5](#5-known-legacy-areas).
+
+### Build a screen on a session
+
+What a brew does lies in the session; a screen shows it and hands taps on. Everything it
+needs is in one file, `src/brew-session/brew-session.ts`, with a comment on each part.
+
+```ts
+@Component({/* … */})
+export class BrewScreen {
+  private readonly draft = inject(BrewDraft); // what the user has chosen and typed
+  private readonly machine = inject(MachineConnections).of(() =>
+    this.draft.method(),
+  );
+  /** The session writes each sample into it, and a graph draws from it. */
+  protected readonly chart = new FlowSeriesBuffer();
+  protected readonly session = inject(BrewSessions).open({
+    mode: BREW_FORM,
+    plan: () => this.draft.plan(),
+    machine: this.machine,
+    chart: this.chart,
+  });
+  protected readonly canStart = computed(() =>
+    this.session.offers().has('start'),
+  );
+
+  constructor() {
+    inject(BrewFeedback).follow(this.session, BREW_FORM);
+    this.session.events$.subscribe((event) => {
+      if (event.kind === 'stopped') {
+        this.draft.take(event.shot.measured);
+      }
+    });
+  }
+
+  protected start(): void {
+    this.session.press('start');
+  }
+}
+```
+
+**Who opens it.** The screen, as a field, so in an injection context, and once for as long as
+it is there. Nobody opens or closes the devices: they get ready once the first search for the
+machine is over, and the session ends with the screen. After that nothing runs, is sent or
+told, so what a screen hears of it needs no end of its own. One form for two pages gets the
+session as an input and opens none. The page says what it is by one of three modes
+(`brew-modes.ts`): `BREW_FORM`, `STORED_BREW` or `BARISTA_SERIES`.
+
+**What goes in.** `plan` is asked each time something is needed, so it reads signals; what a
+device has measured is no part of it. The machine comes from `MachineConnections`, and a
+screen only passes it on. A stored shot, an imported one and the way back from it go in with
+`load()`, which says no while a brew waits, starts or runs, and always in a series: ask before
+anything else is done with that shot. The chart follows by itself.
+
+**What it tells.** Each has one use:
+
+| Read                                           | For                                                                                                                              |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `offers()`                                     | which buttons there are now; `press()` does nothing that is not offered                                                          |
+| `state()`                                      | where the brew stands; a shot that is over is in `done` alone                                                                    |
+| `measured()`                                   | the values for the fields; at most one change a second while the brew runs                                                       |
+| `readings.changes$`                            | the live values, up to ten times a second and more: write them into their elements, as a signal would check the screen each time |
+| `clock`                                        | the time: `seconds()` once a second, `now()` and `ticks$` for hundredths                                                         |
+| `events$`                                      | what happens once: saving, a question, another view                                                                              |
+| `stopsAt()`, `sources()`, `silent()`, `busy()` | the weight it stops at, who measures what, who is silent, what it waits for                                                      |
+
+`events$` and `state()` come at the end of all that one reading or tap has set off, so
+everything else is up to date by then. Only 'waiting' and 'started' come before the devices are
+told, so that a live view is open when the first reading arrives.
+
+**What a screen does not do.**
+
+- Write what was measured into the session, or keep a second copy that others read. It lays
+  the measured values over its fields; a reset or a new shot gives back what stood there.
+- Say, vibrate or show what `BrewFeedback` does already. Left to the screen are the question
+  at 'resetAtScale', a word on its own buttons, `weightTaken()`, and that the machine is
+  still looked for.
+- Work out by itself whether a brew can start, stop or go on, or talk to a scale, a sensor or a
+  machine. What is missing is added to the session, for all screens.
+- Ask what page it is. What differs between the pages stands in the mode.
+- Start twice or keep a flag for that: while a start is under way the next one is not offered.
+
+**In a test** `run` of a `SessionByHand` (`src/brew-session/__tests__/session-by-hand.ts`) is a
+session whose devices, settings and plan the test says. The screen gets it, or any other
+stand-in, with `{ provide: BrewSessions, useValue: { open: () => hand.run } }`. Whole brews are
+played as in `src/brew-session/__tests__/`.
 
 ### Names and places
 
