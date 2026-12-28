@@ -1744,7 +1744,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
     // A form that does not show the time brews nothing.
     if (choice === 'YES' && this.timer) {
-      void this.session().reset();
+      this.press('reset');
       this.changeDetectorRef.markForCheck();
     }
   }

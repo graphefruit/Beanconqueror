@@ -19,6 +19,7 @@ describe('BrewBrewingComponent timer events', () => {
   let vibrate: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
   let session: SessionByHand['run'];
+  let happened: readonly string[];
 
   beforeEach(() => {
     timer = jasmine.createSpyObj('BrewTimerComponent', [
@@ -34,7 +35,7 @@ describe('BrewBrewingComponent timer events', () => {
     showMessage = jasmine.createSpy('showMessage');
     vibrate = jasmine.createSpy('vibrate');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
-    session = new SessionByHand().run;
+    ({ run: session, happened } = new SessionByHand());
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       session: () => session,
       timer,
@@ -82,6 +83,13 @@ describe('BrewBrewingComponent timer events', () => {
       answer = 'YES';
       await ask();
       expect(reset).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs one that fails', async () => {
+      reset.and.rejectWith(new Error('no scale'));
+      await ask();
+      await Promise.resolve();
+      expect(happened).toEqual(['Brew - Reset failed']);
     });
 
     it('does nothing in a form that does not show the time', async () => {
