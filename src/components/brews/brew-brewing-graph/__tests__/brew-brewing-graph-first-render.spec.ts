@@ -34,6 +34,17 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     );
   });
 
+  it('makes no room any more for a scale that goes before the brew', async () => {
+    hand.connect(new FakeScale());
+    const fixture = graphOn(hand);
+    fixture.componentInstance.redrawGraph();
+    await fixture.whenStable();
+
+    hand.connect(null);
+    TestBed.tick();
+    expect(awaited()).toEqual(new Set());
+  });
+
   describe('a machine that connects after the graph was drawn', () => {
     let component: BrewBrewingGraphComponent;
     let redraw: jasmine.Spy;

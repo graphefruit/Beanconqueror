@@ -99,6 +99,20 @@ describe('BrewBrewingComponent timer events', () => {
     expect(component['beanScaleHint']).toBeUndefined();
   });
 
+  it('has the graph begin anew once all is through that a shot of the machine has set off', () => {
+    const updateChart = jasmine.createSpy('updateChart');
+    Object.assign(component, {
+      graph: () => ({ updateChart }),
+      rearmFirstDrip: () => undefined,
+      countAnew: () => undefined,
+    });
+    session.progress.pass(() => {
+      hear({ kind: 'started', by: 'machine', waitedFor: 'machine' });
+      expect(updateChart).not.toHaveBeenCalled();
+    });
+    expect(updateChart).toHaveBeenCalledTimes(1);
+  });
+
   it('forgets the shown weight with the silence of the scale alone, where the brew lacks its weight', () => {
     const forgetWeight = jasmine.createSpy('forgetWeight');
     Object.assign(component, { graph: () => ({ forgetWeight }) });

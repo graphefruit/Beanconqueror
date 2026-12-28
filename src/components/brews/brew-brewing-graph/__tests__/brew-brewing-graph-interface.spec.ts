@@ -5,7 +5,10 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import type { LoadedShot } from '../../../../brew-session/brew-session';
+import type {
+  BrewEvent,
+  LoadedShot,
+} from '../../../../brew-session/brew-session';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../classes/settings/settings';
@@ -326,6 +329,28 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       hand.run.stop('button');
 
       expect(lastViewport()).toEqual({ mode: 'fitAll' });
+    });
+
+    it('is set anew with each step of the brew, and leaves the curves of an imported shot behind', () => {
+      const tell = (event: BrewEvent) => {
+        port.setViewport.calls.reset();
+        hand.run.progress.tell(event);
+        return port.setViewport.calls.count();
+      };
+      const chips = () => component.liveChips().map(({ key }) => key);
+      const forgetsImport = (event: BrewEvent) => {
+        showShot({ measured: {}, flow: flowWithMetric() });
+        expect(chips()).toContain('weight');
+        const count = tell(event);
+        expect(chips()).not.toContain('weight');
+        return count;
+      };
+      expect(forgetsImport({ kind: 'countsAnew' })).toBe(1);
+      forgetsImport({ kind: 'reset' });
+      expect(tell({ kind: 'waiting', for: 'machine' })).toBe(1);
+      expect(tell({ kind: 'waiting', for: 'scale' })).toBe(0);
+      expect(tell({ kind: 'started', by: 'button' })).toBe(1);
+      expect(tell({ kind: 'resumed' })).toBe(1);
     });
 
     it('shows a stored brew whole while the timer stands', async () => {

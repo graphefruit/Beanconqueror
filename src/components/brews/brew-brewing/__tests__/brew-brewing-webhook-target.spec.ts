@@ -66,6 +66,13 @@ describe('BrewBrewingComponent prefill of the webhook', () => {
     });
   }
 
+  it('fills it while a machine whose shots are only imported has not answered yet', async () => {
+    const machine = importedMachineStub('GAGGIMATE');
+    machine.answersAfter = 5000;
+    await openEspresso({ machine, unanswered: true, settings: webhook });
+    expect(weight()).toBe(36);
+  });
+
   it('leaves a brew alone whose machine the app stops', async () => {
     await openEspresso({
       machine: new SanremoStub({ stopAtWeight: 30 }),
