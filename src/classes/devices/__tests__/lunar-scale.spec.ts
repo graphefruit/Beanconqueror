@@ -198,11 +198,25 @@ describe('LunarScale', () => {
       await connect('ACAIAS-P1A2B', FE40_CHARACTERISTICS);
       const lost = jasmine.createSpy('connectionLost');
       scale.connectionLost.subscribe(lost);
+      expect(scale.hasSentData).toBeFalse();
       ble.notify(frame(0x0c, [0x08, 0x05, 0xef, 0x04, 0x00, 0x00, 0x01, 0x0c]));
 
       await settle(6000);
 
       expect(lost).toHaveBeenCalledTimes(1);
+      expect(scale.hasSentData).toBeTrue();
+    });
+
+    it('has sent no data when it is lost without ever answering', async () => {
+      jasmine.clock().mockDate();
+      await connect('ACAIAS-P1A2B', FE40_CHARACTERISTICS);
+      const lost = jasmine.createSpy('connectionLost');
+      scale.connectionLost.subscribe(lost);
+
+      await settle(6000);
+
+      expect(lost).toHaveBeenCalledTimes(1);
+      expect(scale.hasSentData).toBeFalse();
     });
 
     it('keeps the legacy path for an old Lunar on the 1820 service in legacy mode', async () => {

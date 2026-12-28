@@ -16,6 +16,7 @@ import {
   toGrams,
   WeightItem,
 } from '../protocol';
+import pour from './pyxis2-pour.json';
 import checksumVectors from './vectors/checksum.json';
 import commandVectors from './vectors/commands.json';
 import eventVectors from './vectors/events.json';
@@ -31,6 +32,33 @@ const hex = (data: ArrayLike<number>) =>
   );
 
 describe('Acaia Open Protocol', () => {
+  it('reads every weight, status and timer message a Pyxis2 sent during a pour', () => {
+    const traits = acaiaTraits('ACAIAS-P1A2B');
+    const assembler = new FrameAssembler();
+    const results = pour.chunks.flatMap((chunk) =>
+      assembler.push(bytes(chunk)),
+    );
+    const frames = results.flatMap((r) => ('frame' in r ? [r.frame] : []));
+    const payloadsOf = (type: number) =>
+      frames.filter((f) => f.type === type).map((f) => f.payload);
+    const weights = payloadsOf(0x0c)
+      .flatMap((payload) => parseEvent(payload, traits))
+      .filter((item): item is WeightItem => item.kind === 'weight')
+      .map((item) => item.value.toFixed(item.decimals));
+
+    expect(weights).toEqual(pour.expected.weights);
+    expect(frames.length).toBe(pour.expected.validFrames);
+    expect(results.length - frames.length).toBe(pour.expected.errors);
+    expect(parseStatus(payloadsOf(0x08)[0], traits.unitOffset)).toEqual({
+      battery: 79,
+      unit: 'g',
+    });
+    expect(payloadsOf(0x0d).map((payload) => payload[1])).toEqual([
+      TimerAction.START,
+      TimerAction.STOP,
+    ]);
+  });
+
   describe('checksum', () => {
     for (const vector of checksumVectors.cases) {
       it(vector.name, () => {

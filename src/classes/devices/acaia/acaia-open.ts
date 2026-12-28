@@ -75,6 +75,8 @@ const CHANNELS: readonly (readonly [string, string])[] = [
 ];
 
 const MTU = 247;
+// An answer that never comes must not keep the connection from starting.
+const MTU_ANSWER_MS = 2000;
 // Without it the weight sometimes never arrived (#753); the reason is unknown.
 const SUBSCRIBE_DELAY_MS = 150;
 const HEARTBEAT_MS = 2000;
@@ -82,6 +84,10 @@ const NOTIFICATION_REQUEST_DELAY_MS = 150;
 const SILENCE_MS = 1000;
 // Section 4: without a valid frame for 5 s the connection is lost.
 const LOST_AFTER_SILENT_CHECKS = 5;
+// Section 6.7: Cinco and Pyxis send wrong decimals, only the unit of the status tells them. Their
+// weight waits for it this long, or ounces would be read as grams.
+const UNIT_WAIT_MS = 3000;
+const UNIT_REQUEST_MS = 500;
 // The new Pyxis showed no battery from what it sends unasked; the status answer carries it.
 const STATUS_REQUEST_MS = 20000;
 const TIMER_SPACING_MS = 250;
@@ -217,11 +223,12 @@ export class AcaiaOpenScale {
   private queue: Promise<void> = Promise.resolve();
   private timerCounter = 0;
   private lastTimerWriteAt = -Infinity;
+  private firstFrameAt: number | null = null;
   private lastFrameAt = -Infinity;
   private lastIdentifyAt = -Infinity;
   private silentChecks = 0;
   private lastTimerEvent = { type: EventType.WEIGHT, at: -Infinity };
-  private statusUnit: AcaiaUnit = 'g';
+  private statusUnit: AcaiaUnit | null = null;
   private battery: number | null = null;
   private readonly loggedShapes = new Set<string>();
   private timerRunning = false;
@@ -270,14 +277,10 @@ export class AcaiaOpenScale {
         this.channel.service,
         this.channel.notify,
         (value) => this.onNotification(value),
-        (error) => {
-          this.logger.error('Failed to subscribe to notifications', error);
-          this.disconnect();
-        },
+        (error) => this.onUnsubscribed(error),
       );
     } catch (error) {
-      this.logger.error('Failed to subscribe to notifications', error);
-      this.disconnect();
+      this.onUnsubscribed(error);
       return;
     }
     await sleep(SUBSCRIBE_DELAY_MS);
@@ -337,8 +340,23 @@ export class AcaiaOpenScale {
     return this.sendTimer(TimerAction.RESET);
   }
 
+  /**
+   * No notifications will come. iOS tells this also just before it reports a disconnect, which
+   * then ends the wait; without one the link is still up and counts as lost.
+   */
+  private onUnsubscribed(error: unknown): void {
+    this.logger.error('Failed to subscribe to notifications', error);
+    this.disconnect();
+    const timeout = setTimeout(() => {
+      this.timeouts.delete(timeout);
+      this.callback(EventType.CONNECTION_LOST);
+    }, LOST_AFTER_SILENT_CHECKS * SILENCE_MS);
+    this.timeouts.add(timeout);
+  }
+
   private async requestMtu(): Promise<void> {
     await new Promise<void>((resolve) => {
+      setTimeout(resolve, MTU_ANSWER_MS);
       const failed = (error: unknown) => {
         this.logger.error('Failed to set the MTU', error);
         resolve();
@@ -370,16 +388,27 @@ export class AcaiaOpenScale {
     this.later(() => this.requestStatus(), STATUS_REQUEST_MS);
   }
 
+  private waitsForUnit(): boolean {
+    return (
+      this.traits.decimalsFromStatus &&
+      this.statusUnit === null &&
+      Date.now() - (this.firstFrameAt ?? Date.now()) < UNIT_WAIT_MS
+    );
+  }
+
+  private requestUnit(): void {
+    if (this.waitsForUnit()) {
+      this.send(statusRequestCommand());
+      this.later(() => this.requestUnit(), UNIT_REQUEST_MS);
+    }
+  }
+
   private checkSilence(): void {
     const silent = Date.now() - Math.max(this.lastFrameAt, this.lastIdentifyAt);
     if (silent >= SILENCE_MS) {
-      // Checks are counted, not time: while the app sleeps the clock goes on without them. A
-      // scale that never sent anything is not lost, connecting again would not end.
+      // Checks are counted, not time: while the app sleeps the clock goes on without them.
       this.silentChecks++;
-      if (
-        this.silentChecks >= LOST_AFTER_SILENT_CHECKS &&
-        this.lastFrameAt > -Infinity
-      ) {
+      if (this.silentChecks >= LOST_AFTER_SILENT_CHECKS) {
         this.logger.info('No message for 5 seconds, the connection is lost');
         this.disconnect();
         this.callback(EventType.CONNECTION_LOST);
@@ -529,6 +558,10 @@ export class AcaiaOpenScale {
         if ('frame' in result) {
           this.lastFrameAt = Date.now();
           this.silentChecks = 0;
+          if (this.firstFrameAt === null) {
+            this.firstFrameAt = this.lastFrameAt;
+            this.later(() => this.requestUnit(), UNIT_REQUEST_MS);
+          }
           this.onFrame(result.frame);
         } else {
           this.logger.debug('Rejected a frame', result.error, [...bytes]);
@@ -541,7 +574,7 @@ export class AcaiaOpenScale {
 
   private onFrame({ type, payload }: AcaiaFrame): void {
     if (type === EVENT_MESSAGE) {
-      parseEvent(payload, this.traits, this.statusUnit).forEach((item) =>
+      parseEvent(payload, this.traits, this.statusUnit ?? 'g').forEach((item) =>
         this.onItem(item),
       );
     } else if (type === STATUS_MESSAGE) {
@@ -574,7 +607,9 @@ export class AcaiaOpenScale {
   /** Timer items give no event: the buttons arrive as key items. */
   private onItem(item: EventItem): void {
     if (item.kind === 'weight') {
-      this.callback(EventType.WEIGHT, toGrams(item));
+      if (!this.waitsForUnit()) {
+        this.callback(EventType.WEIGHT, toGrams(item));
+      }
     } else if (item.kind === 'battery') {
       this.setBattery(item.percent);
     } else if (item.kind === 'key') {

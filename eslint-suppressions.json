@@ -2405,7 +2405,7 @@
       "count": 20
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 16
+      "count": 15
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 10

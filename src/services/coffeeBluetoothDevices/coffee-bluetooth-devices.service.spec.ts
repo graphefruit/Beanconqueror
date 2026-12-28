@@ -805,6 +805,136 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
     );
   });
 
+  describe('reconnecting a scale that went silent', () => {
+    /** Answers the last connect of the scale; `hasSentData`: it sent something before it went silent. */
+    function answer(hasSentData: boolean) {
+      const scale = new FakeScale(NEW_ID);
+      scale.hasSentData = hasSentData;
+      service.scale = scale;
+      connections.get(NEW_ID).connected({ id: NEW_ID });
+      return scale;
+    }
+    async function start() {
+      service.useScale(NEW_ID, true);
+      void service.autoConnectScale(ScaleType.LUNAR, NEW_ID);
+      await drainMicrotasks();
+    }
+    const connects = () => globalScope.ble.connect.calls.count();
+    const android = () =>
+      spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+
+    it(
+      'connects by its id within half a second on Android, without a scan',
+      withMockClock(async () => {
+        android();
+        await start();
+        answer(true).connectionLost.emit();
+        await advance(300);
+        expect(connects()).toBe(1);
+
+        await advance(200);
+        expect(connects()).toBe(2);
+        const scale = answer(true);
+        await advance(20_000);
+
+        expect(service.getScale()).toBe(scale);
+        expect(connects()).toBe(2);
+        expect(globalScope.ble.startScanWithOptions).not.toHaveBeenCalled();
+      }),
+    );
+
+    it(
+      'gives the direct connect up after 5 s and scans for the scale',
+      withMockClock(async () => {
+        android();
+        globalScope.ble.withPromises.isEnabled.and.resolveTo(true);
+        await start();
+        answer(true).connectionLost.emit();
+        await advance(500);
+        const late = connections.get(NEW_ID);
+        globalScope.ble.withPromises.disconnect.calls.reset();
+
+        await advance(5_000);
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+
+        late.connected({ id: NEW_ID });
+        expect(service.getScale()).toBeNull();
+
+        await advance(20_000);
+        expect(globalScope.ble.startScanWithOptions).toHaveBeenCalledTimes(1);
+        expect(connects()).toBe(3);
+      }),
+    );
+
+    it(
+      'scans at once when the direct connect fails',
+      withMockClock(async () => {
+        android();
+        globalScope.ble.withPromises.isEnabled.and.resolveTo(true);
+        await start();
+        answer(true).connectionLost.emit();
+        await advance(500);
+
+        connections.get(NEW_ID).lost();
+        await advance(20_000);
+
+        expect(globalScope.ble.startScanWithOptions).toHaveBeenCalledTimes(1);
+        expect(connects()).toBe(3);
+      }),
+    );
+
+    it(
+      'connects nothing when no scale is wanted any more',
+      withMockClock(async () => {
+        android();
+        await start();
+        answer(true).connectionLost.emit();
+        await advance(100);
+        await service.leaveScale(NEW_ID);
+        await advance(20_000);
+
+        expect(connects()).toBe(1);
+      }),
+    );
+
+    it(
+      'ends after three connections in a row that sent nothing',
+      withMockClock(async () => {
+        android();
+        await start();
+        for (let i = 1; i <= 3; i++) {
+          expect(connects()).toBe(i);
+          answer(false).connectionLost.emit();
+          await advance(500);
+        }
+        await advance(60_000);
+
+        expect(connects()).toBe(3);
+        expect(service.getScale()).toBeNull();
+        expect(events).toContain(
+          CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        );
+      }),
+    );
+
+    it(
+      'counts anew after a connection that sent data',
+      withMockClock(async () => {
+        android();
+        await start();
+        for (const sentData of [false, false, true, false, false]) {
+          answer(sentData).connectionLost.emit();
+          await advance(500);
+        }
+
+        expect(connects()).toBe(6);
+        answer(true);
+      }),
+    );
+  });
+
   describe('callbacks of a device no longer in use', () => {
     async function connectEach() {
       await service.autoConnectScale(ScaleType.LUNAR, OLD_ID);
