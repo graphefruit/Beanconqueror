@@ -245,6 +245,7 @@ export class BrewRun implements FormerFormSession {
     const hasWaited = this.progress.awaitsShot();
     this.progress.pass(() => {
       this.clock.pause();
+      this.beginning.stops();
       this.progress.stops();
       this.shot.ends(cause, hasWaited);
       this.form.stops?.();

@@ -38,7 +38,7 @@ export function notedInto(told: ToldOfMachine): MachineLinkListener {
     /** Ready at once, as on a scale that shows 0 g. */
     startsLate: () => {
       told.push(['startsLate']);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
     unreachable: (type) => told.push(['unreachable', type]),
     reachable: () => told.push(['reachable']),

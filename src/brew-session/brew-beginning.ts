@@ -101,6 +101,11 @@ export class BrewBeginning {
     progress.givesUpWait();
   }
 
+  /** The brew stops, so nothing gets ready for it any more. */
+  public stops(): void {
+    this.start.endTareAhead();
+  }
+
   /** The same for a brew that is thrown away or left: nothing is there again. */
   public drop(): void {
     this.start.takeBack();

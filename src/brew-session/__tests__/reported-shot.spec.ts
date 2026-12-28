@@ -265,10 +265,11 @@ describe('A shot that its machine reports', () => {
   });
 
   describe('that the machine is started for only later', () => {
-    let isReady: boolean;
+    /** Whether the machine may start, once that is known. */
+    let isReady: boolean | undefined;
     const startLate = async () => {
-      isReady = false;
-      void machine.startsLate().then(() => (isReady = true));
+      isReady = undefined;
+      void machine.startsLate().then((is) => (isReady = is));
       await advance();
     };
     const showZero = async () => {
@@ -293,7 +294,7 @@ describe('A shot that its machine reports', () => {
     it('begins the brew as after a tap at that moment, once the scale shows 0 g', async () => {
       expect(scale.commands.at(-1)).toBe('TARE');
       expect(hand.run.busy()).toEqual({ why: 'scale' });
-      expect(isReady).toBeFalse();
+      expect(isReady).toBeUndefined();
       expect(kinds()).toEqual([]);
 
       await showZero();
@@ -304,13 +305,46 @@ describe('A shot that its machine reports', () => {
       expect(hand.run.busy()).toBeNull();
     });
 
-    it('begins nothing where the brew was over by then', async () => {
-      hand.run.stop('button');
-      const { time } = hand.run.measured();
+    for (const [name, end, last] of [
+      ['was stopped', () => hand.run.stop('button'), ['stopped']],
+      ['was saved', () => void hand.run.endForSaving(), ['stopped']],
+      ['was reset', () => void hand.run.reset(), ['reset']],
+      ['is left', () => hand.run.leave(), []],
+    ] as const) {
+      it(`begins nothing where the brew ${name} by then, and nobody waits any longer`, async () => {
+        end();
+        expect(hand.run.busy()).toBeNull();
+        const time = hand.run.clock.now();
+        await advance();
+        expect(isReady).toBeFalse();
+
+        await showZero();
+        expect(kinds()).toEqual([...last]);
+        if (last.length > 0) {
+          expect(hand.run.clock.status().running).toBeFalse();
+          expect(hand.run.clock.now()).toEqual(time);
+        }
+      });
+    }
+
+    it('leaves the next start alone, which waits for the same scale', async () => {
+      // One reading more than the next start gets, so it would be through before that.
+      await advance(DELAY);
+      scale.report();
+      void hand.run.reset();
+      scale.put({ vessel: 500 });
+      scale.report();
+      void hand.run.start('button');
+      await advance(DELAY);
+      scale.report();
+      scale.report();
+      await advance();
+      expect(hand.run.busy()).toEqual({ why: 'scale' });
+      expect(hand.run.state().phase).toBe('starting');
+
       await showZero();
-      expect(kinds()).toEqual(['stopped']);
-      expect(hand.run.clock.status().running).toBeFalse();
-      expect(hand.run.clock.now()).toEqual(time);
+      expect(hand.run.state().phase).toBe('running');
+      expect(hand.run.busy()).toBeNull();
     });
   });
 });

@@ -1,5 +1,3 @@
-import { Subscription } from 'rxjs';
-
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
 import type { BrewParts } from './brew-parts';
@@ -23,7 +21,7 @@ type PartsOfReport = Pick<
 export interface ReportedBrew {
   readonly isSeries: boolean;
   readonly progress: BrewProgress;
-  readonly start: Pick<BrewStart, 'getReady' | 'tare'>;
+  readonly start: Pick<BrewStart, 'getReadyLate' | 'tare'>;
   /** Begins a brew of a series, all but its clock. */
   readonly record: (by: StartCause) => void;
   /** No tick says that the clock was started. */
@@ -81,18 +79,22 @@ export class ReportedShot {
   /**
    * The machine gets its start only now, so the brew begins as after a tap at this moment. The
    * curve is cleared only once the scale shows 0 g: the first weights of a new one count whatever
-   * they are, and those of a cup would stop the shot.
+   * they are, and those of a cup would stop the shot. Resolves whether the machine may start: not
+   * once the brew was stopped, thrown away or left by then.
    */
-  public async startsLate(): Promise<void> {
+  public async startsLate(): Promise<boolean> {
     const { machineLink } = this.parts;
     const { listening } = machineLink;
-    await this.brew.start.getReady('button', new Subscription());
-    if (machineLink.listening === listening) {
+    const isWanted =
+      (await this.brew.start.getReadyLate()) &&
+      machineLink.listening === listening;
+    if (isWanted) {
       this.brew.progress.pass(() => {
         this.parts.replaceRecording();
         this.begins('button');
       });
     }
+    return isWanted;
   }
 
   /** Without a connection no report comes, so the brew goes on from the tap. */

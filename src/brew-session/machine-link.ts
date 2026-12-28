@@ -68,7 +68,7 @@ export interface MachineLinkListener {
   profile(name: string): void;
   shotEnded(): void;
   /** See MachineListener. */
-  startsLate(): Promise<void>;
+  startsLate(): Promise<boolean>;
   /** No report is to be waited for: the brew goes on from the tap, with what stands beside it. */
   unreachable(type: PreparationDeviceType): void;
   /** It answers after all, and what was measured in its place is out of the brew again. */

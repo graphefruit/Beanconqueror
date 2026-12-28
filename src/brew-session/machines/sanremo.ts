@@ -240,8 +240,8 @@ export class SanremoBrewMachine implements BrewMachine {
     listening?.onEnd(() => start.abort());
     const isWanted = () => !start.signal.aborted && this.startsShots();
     await stop;
-    if (isWanted()) {
-      await listening?.listener.startsLate?.();
+    if (isWanted() && (await listening?.listener.startsLate?.()) === false) {
+      start.abort();
     }
     if (this.waitingStart === start) {
       this.waitingStart = undefined;

@@ -59,9 +59,10 @@ export interface MachineListener {
   /**
    * The start that was asked for had to wait and can go out only now, so nothing that was
    * timed and measured since belongs to the shot. The brew gets ready as for any other
-   * start and begins anew; the start goes out once this resolves.
+   * start and begins anew. Resolves then, and says whether the start may go out: not where
+   * the brew was stopped, reset or left meanwhile.
    */
-  startsLate?(): Promise<void>;
+  startsLate?(): Promise<boolean>;
   /**
    * A line for the note of the brew, which puts its time before it: what the machine was
    * told. `taken` rejects where the machine did not take that, and the line then says so.

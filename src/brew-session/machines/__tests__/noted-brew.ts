@@ -76,9 +76,9 @@ export class NotedBrew implements MachineListener {
   }
 
   /** Ready at once, as on a scale that shows 0 g. */
-  public startsLate(): Promise<void> {
+  public startsLate(): Promise<boolean> {
     this.add('startsLate');
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   /** As in the brew the line changes once the order has failed. */
