@@ -53,6 +53,6 @@ function appOfBrew(): AppOfBrew {
         translate.instant('PREPARATION_DEVICE.NOTED_AS_FAILED') as string,
     },
     log: (line) => uiLog.log(line),
-    logError: (line, error) => uiLog.error(line, error),
+    logError: (line, ...error) => uiLog.error(line, ...error),
   };
 }

@@ -7,7 +7,6 @@ import {
 import type { BrewParts, BrewPartsListener } from './brew-parts';
 import type { BrewProgress } from './brew-progress';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
-import type { BrewStart } from './brew-start';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
 import type { SessionClock } from './session-clock';
@@ -71,7 +70,14 @@ type StillInForm = 'enterTime' | 'offers' | 'press';
 /** What the old form still does of running a brew: the session tells it when. */
 export interface FormerForm extends Omit<
   BrewPartsListener,
-  'ends' | 'sensorStarts' | 'stopIsDue'
+  | 'ends'
+  | 'reachable'
+  | 'sensorStarts'
+  | 'shotBegins'
+  | 'shotStarted'
+  | 'startsLate'
+  | 'stopIsDue'
+  | 'unreachable'
 > {
   /** The scale is set back, and the first weight on it starts the brew. */
   listensForWeight(): void;
@@ -100,16 +106,15 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
    */
   follow(form: FormerForm): () => void;
   ignoreWeight(ignored: boolean): void;
-  /** What lies before the start of a brew. Only what a machine reports still asks for it. */
-  readonly brewStart: BrewStart;
-  /** Resolves once the brew has begun or waits for its machine, or does not: see BrewStart.ask(). */
+  /**
+   * Resolves once the brew has begun or waits for its machine, or does not: see BrewStart.ask().
+   * 'startNow' in the wait for the machine begins it without.
+   */
   start(by: StartCause): Promise<void>;
   /** The first weight starts the brew. Resolves once the scale is ready for it. */
   waitForScale(): Promise<void>;
   /** For the first weight or for the machine, or takes a start back whose clock does not run yet. */
   stopWaiting(): void;
-  /** All that a start does but for the clock, for a shot that its machine reports. */
-  record(by: StartCause): void;
   /** Nothing, where the brew does not run: a machine goes on to report its end, also after "Done". */
   stop(cause: StopCause): void;
   /**

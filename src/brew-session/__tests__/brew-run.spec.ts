@@ -289,13 +289,16 @@ describe('A brew session', () => {
       open({ mode });
       hand.connect(null);
       ended = [];
-      hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });
-      const nothing = () => undefined;
-      followedBy({
-        notice: nothing,
-        shotBegins: nothing,
-        shotStarted: nothing,
+      hand.connectMachine({
+        type: SANREMO_YOU,
+        connected: true,
+        driver: {
+          hasStatus: () => true,
+          getShotReference: () => ({ kind: 'unknown' }),
+          getActualShotData: () => ({ statusPhase: 0 }),
+        },
       });
+      followedBy({ notice: () => undefined });
       hand.run.events$.subscribe((event) => {
         if (event.kind === 'stopped') {
           ended.push(event.shot.stoppedBy);

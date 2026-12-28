@@ -74,10 +74,7 @@ import {
   type Suppliers,
 } from '../../../brew-session/rules/measure-sources';
 import { weighedAmount } from '../../../brew-session/rules/measured-weight';
-import {
-  scaleButtonStarts,
-  type StartCause,
-} from '../../../brew-session/rules/start-rules';
+import { scaleButtonStarts } from '../../../brew-session/rules/start-rules';
 import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import type { ScaleLink } from '../../../brew-session/scale-link';
 import { Brew } from '../../../classes/brew/brew';
@@ -487,11 +484,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private brewTells(event: BrewEvent): void {
-    if (event.kind === 'reset') {
+    if (event.kind === 'reset' || event.kind === 'countsAnew') {
       this.importedSeries.set([]);
+    }
+    if (event.kind === 'countsAnew') {
+      this.updateChart();
     }
     if (event.kind === 'started') {
       this.brewBegins();
+      if (event.waitedFor === 'machine') {
+        // Its clock and its curve begin anew only after this.
+        this.progress.next(() => this.updateChart());
+      }
     }
     const awaitsShot = event.kind === 'waiting' && event.for === 'machine';
     if (awaitsShot) {
@@ -753,11 +757,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public shotLoaded(): void {
     this.importedSeries.set(this.chart().seriesIds());
     this.redrawGraph();
-  }
-
-  private clearRecording(): void {
-    this.parts.replaceRecording();
-    this.importedSeries.set([]);
   }
 
   /**
@@ -1265,16 +1264,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         void (tone === 'dialog'
           ? this.uiAlert.showMessage(key, undefined, undefined, true)
           : this.uiToast.showInfoToast(key)),
-      reachable: () => this.leaveToMachine(),
-      shotBegins: (wasToCome) => this.beginShot('machine', wasToCome),
-      shotStarted: (isFirst) => this.shotReported(isFirst),
       silent: (device, hint, name, cameBack) => {
         this.tellSilence(device, name, hint);
         if (cameBack) {
           this.forgetShownWeight();
         }
       },
-      startsLate: () => this.beginLate(),
       isSetBack: () => this.showAnew(),
       listensForWeight: () =>
         void this.uiToast.showInfoToast('SMART_SCALE_LISTENING_STARTED'),
@@ -1291,7 +1286,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         this.updateChart();
       },
-      unreachable: (type) => this.goOnWithoutMachine(type),
       weightMadeUp: (grams) => {
         if (spokenBrewValues(this.settings).weight) {
           this.textToSpeech.speak(grams.toString());
@@ -1318,111 +1312,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // A message that is taken away before it has come would stay for ever.
     void this.cover?.then(() => this.uiAlert.hideLoadingSpinner());
     this.cover = undefined;
-  }
-
-  private shotReported(isFirst: boolean): void {
-    this.parts.brewEnd.forget();
-    if (!isFirst) {
-      return;
-    }
-    if (this.isSeries() && this.scaleLink.weight() !== 0) {
-      //Just tare if the scale is not zero yet.
-      void this.scaleLink.tare();
-    }
-    this.changeDetectorRef.markForCheck();
-  }
-
-  /**
-   * The times of the brew begin, with the report of the machine or by hand in the
-   * wait for it. So does its graph after a wait, or where the shot `wasToCome`: one
-   * that the app has started may show only once the machine has heated up.
-   */
-  public beginShot(by: StartCause, wasToCome = false): void {
-    this.progress.pass(() => this.countFromShot(by, wasToCome));
-  }
-
-  private countFromShot(by: StartCause, wasToCome: boolean): void {
-    const { timer } = this.brewComponent;
-    const hasWaited = wasToCome || this.awaitsShot();
-    if (this.progress.phase() === 'running') {
-      this.progress.tell({ kind: 'countsAnew' });
-    }
-    this.endWait(by);
-    this.brewComponent.countAnew();
-    timer?.initTimer(false);
-    if (this.isSeries()) {
-      this.session().record('machine');
-    }
-    timer?.startTimer();
-    if (hasWaited) {
-      this.dropReadingsOfWait();
-    }
-    this.updateChart();
-  }
-
-  /**
-   * The machine gets its start only now, so the brew begins as after a tap at this moment.
-   * The graph is cleared only once the scale shows 0 g: the first weights of a new one
-   * count whatever they are, and those of a cup would stop the shot.
-   */
-  private async beginLate(): Promise<void> {
-    const { listening } = this.parts.machineLink;
-    await this.session().brewStart.getReady('button', new Subscription());
-    if (this.parts.machineLink.listening === listening) {
-      this.progress.pass(() => {
-        this.clearRecording();
-        this.beginShot('button');
-      });
-    }
-  }
-
-  /** The app waits no longer and the brew runs, with the report of the machine or without. */
-  private endWait(by?: StartCause): void {
-    if (this.awaitsShot()) {
-      this.progress.begins(by);
-      this.progress.tellNow();
-    }
-  }
-
-  /** The cup put on the scale in the wait is no coffee, and the graph begins with the shot. */
-  private dropReadingsOfWait(): void {
-    this.clearRecording();
-    void this.session().brewStart.tare();
-  }
-
-  /** Without a connection no report comes, so the brew goes on from the tap. */
-  private goOnWithoutMachine(machine: string): void {
-    this.uiLog.error(
-      `Brew-Brewing-Graph - ${machine} - We could not connect to websocket`,
-    );
-    this.endWait();
-    if (this.progress.records()) {
-      this.parts.brewSources.machineUnreachable();
-      this.tareLateCup();
-    }
-  }
-
-  /**
-   * The cup is often put on the scale only after the tap. An espresso takes no weight
-   * that jumps up like that, nor any that comes after it: as long as it has taken
-   * none, the scale can still be tared.
-   */
-  private tareLateCup(): void {
-    const taken = this.parts.recorder.accepted.at(-1)?.weight ?? 0;
-    if (taken <= 0 && this.scaleLink.weight() > 0) {
-      void this.session().brewStart.tare();
-    }
-  }
-
-  /**
-   * It was away at the start, but answers. What has measured in its place until now is
-   * out of the brew again.
-   */
-  private leaveToMachine(): void {
-    void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
-    this.parts.readingPath.stopRecording();
-    this.parts.brewSources.machineReachable();
-    this.clearRecording();
   }
 
   /** What is recorded from now on is said and drawn. */

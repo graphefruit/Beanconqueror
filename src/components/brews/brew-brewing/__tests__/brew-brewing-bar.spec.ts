@@ -27,9 +27,8 @@ describe('BrewBrewingComponent bar', () => {
   }>;
   let graph: jasmine.SpyObj<{
     awaitsShot: () => boolean;
-    beginShot: () => void;
   }>;
-  let session: jasmine.SpyObj<Pick<FormerFormSession, 'stopWaiting'>>;
+  let session: jasmine.SpyObj<Pick<FormerFormSession, 'start' | 'stopWaiting'>>;
   let announce: jasmine.Spy;
   const ignored = signal(false);
   const range = signal<{ nativeElement: HTMLElement } | undefined>(undefined);
@@ -50,11 +49,8 @@ describe('BrewBrewingComponent bar', () => {
     const data = {} as Brew;
     timer.bloomTime.and.callFake(() => (data.coffee_blooming_time = 40));
     timer.dripTime.and.callFake(() => (data.coffee_first_drip_time = 52));
-    graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
-      'awaitsShot',
-      'beginShot',
-    ]);
-    session = jasmine.createSpyObj('BrewSession', ['stopWaiting']);
+    graph = jasmine.createSpyObj('BrewBrewingGraphComponent', ['awaitsShot']);
+    session = jasmine.createSpyObj('BrewSession', ['start', 'stopWaiting']);
     announce = jasmine.createSpy('announce');
     ignored.set(false);
     range.set(undefined);
@@ -171,7 +167,7 @@ describe('BrewBrewingComponent bar', () => {
     graph.awaitsShot.and.returnValue(true);
 
     component.barPressed('timer');
-    expect(graph.beginShot).toHaveBeenCalledTimes(1);
+    expect(session.start).toHaveBeenCalledOnceWith('startNow');
     expect(timer.__startTimer).not.toHaveBeenCalled();
     expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.TIMER_STARTED');
 

@@ -121,9 +121,7 @@ describe('BrewTimerComponent', () => {
     fixture = TestBed.createComponent(BrewTimerComponent);
     fixture.componentRef.setInput('session', hand.run);
     fixture.componentRef.setInput('label', 'Time');
-    // As the form does once it has told the devices.
-    const timer = fixture.componentInstance;
-    timer.timerStartPressed.subscribe(() => timer.startTimer());
+    fixture.componentInstance.timerStartPressed.subscribe(() => startClock());
     if (initial) {
       fixture.componentRef.setInput('initialSeconds', initial.seconds);
       fixture.componentRef.setInput(
@@ -167,6 +165,12 @@ describe('BrewTimerComponent', () => {
 
   function buttons(): string[] {
     return offers(fixture.componentInstance);
+  }
+
+  /** As the session does once it has told the devices. */
+  function startClock(): void {
+    clock.start();
+    clockSet$.next();
   }
 
   /** Does what the button of the bar does. */
@@ -400,7 +404,7 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
-  it('is through with all that the form does of a start or an entered time before a view hears of it', async () => {
+  it('is through with all that the form does of an entered time before a view hears of it', async () => {
     await open(true);
     const timer = fixture.componentInstance;
     const done: string[] = [];
@@ -424,17 +428,15 @@ describe('BrewTimerComponent', () => {
     });
     timer.timeEntered.subscribe(() => done.push('the form takes the time'));
     timer.clockChanged.subscribe(() => done.push('it has the time'));
+    // The field has its first text by then.
+    await advance(500);
 
-    timer.startTimer();
-    await advance(2000);
     await pick(25);
 
     expect(done).toEqual([
-      ...['one pass', 'it has the time', 'through at 0 s'],
       'one pass',
       ...['the form takes the time', 'it has the time', 'through at 25 s'],
     ]);
-    await stop();
   });
 
   it('tells the form that a tap starts the brew, and lets it stop and go on with one', async () => {
@@ -518,7 +520,7 @@ describe('BrewTimerComponent', () => {
 
     // Closed while it runs, with the field still to be written after a reset.
     timer.reset();
-    timer.startTimer();
+    startClock();
     close();
 
     expect(uninstallFakeClock).not.toThrow();
@@ -531,8 +533,8 @@ describe('BrewTimerComponent', () => {
 
     // The barista mode resets a second after a shot, the next shot starts the time over.
     timer.reset();
-    timer.initTimer(false);
-    timer.startTimer();
+    clock.reset();
+    startClock();
 
     expect(uninstallFakeClock).not.toThrow();
   });
@@ -577,8 +579,8 @@ describe('BrewTimerComponent', () => {
     press('start');
     await settle(2.4);
     // The machine reports its shot; the time starts over with it.
-    fixture.componentInstance.initTimer(false);
-    fixture.componentInstance.startTimer();
+    clock.reset();
+    startClock();
     await settle(2);
 
     expect(ticks.slice(3)).toEqual([
@@ -670,6 +672,12 @@ describe('BrewTimerComponent without zone.js', () => {
     return offers(component);
   }
 
+  /** As the session does once it has told the devices. */
+  function startClock(): void {
+    hand.run.clock.start();
+    component.showClockTime();
+  }
+
   /** Runs a call as a plugin callback would, then lets the view settle. */
   function fromCallback(_run: () => void): Promise<void> {
     _run();
@@ -679,7 +687,7 @@ describe('BrewTimerComponent without zone.js', () => {
   it('shows its buttons after a start and pause from a callback', async () => {
     expect(buttons()).toEqual(['start']);
 
-    await fromCallback(() => component.startTimer());
+    await fromCallback(() => startClock());
     expect(buttons()).toEqual(['finish']);
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -697,7 +705,7 @@ describe('BrewTimerComponent without zone.js', () => {
     const ticks = jasmine.createSpy('ticks$');
     hand.run.clock.ticks$.subscribe(ticks);
 
-    await fromCallback(() => component.startTimer());
+    await fromCallback(() => startClock());
     expect(buttons()).toEqual(['finish']);
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -718,7 +726,7 @@ describe('BrewTimerComponent without zone.js', () => {
 
   it('offers all marks again once the brew was thrown away, whoever has done that', async () => {
     fixture.componentRef.setInput('bloomTimerVisible', true);
-    await fromCallback(() => component.startTimer());
+    await fromCallback(() => startClock());
     await fromCallback(() => component.bloomTime());
     await fromCallback(() => component.ignoreScaleWeight());
     await fromCallback(() => component.pauseTimer('scaleButton'));
@@ -746,7 +754,7 @@ describe('BrewTimerComponent without zone.js', () => {
 
   it('shows the marks the brew form hides from outside of its events', async () => {
     fixture.componentRef.setInput('bloomTimerVisible', true);
-    await fromCallback(() => component.startTimer());
+    await fromCallback(() => startClock());
     expect(buttons()).toEqual(['bloom', 'finish']);
 
     await fromCallback(() => component.bloomTime());
@@ -779,7 +787,7 @@ describe('BrewTimerComponent without zone.js', () => {
   it('switches between ignoring and using the scale weight', async () => {
     settings.bluetooth_scale_ignore_weight_button_active = true;
     await open();
-    await fromCallback(() => component.startTimer());
+    await fromCallback(() => startClock());
     expect(buttons()).toEqual(['ignore', 'finish']);
 
     await fromCallback(() => component.ignoreScaleWeight());

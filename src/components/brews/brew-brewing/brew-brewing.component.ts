@@ -879,9 +879,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** The timer beside an import, or for a machine that does not report its shot. */
   private startByHand(_timer: BrewTimerComponent): void {
-    const graph = this.brewBrewingGraphEl;
-    if (graph?.awaitsShot()) {
-      graph.beginShot('startNow');
+    if (this.brewBrewingGraphEl?.awaitsShot()) {
+      void this.session().start('startNow');
       this.announcer.announce(this.translate.instant('BREW_BAR.TIMER_STARTED'));
     } else {
       _timer.__startTimer();
@@ -1714,6 +1713,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         true,
       );
     }
+    const waitedForMachine =
+      event.kind === 'started' && event.waitedFor === 'machine';
+    // Not where the machine is out of reach: that brew counts from the tap on.
+    if (
+      event.kind === 'countsAnew' ||
+      (waitedForMachine && (event.by === 'machine' || event.by === 'startNow'))
+    ) {
+      this.countAnew();
+    }
     this.followStart(event);
   }
 
@@ -1866,7 +1874,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * The brew counts from 0 again. What was measured before is no time of this
    * shot. A time taken over from the last brew stays until this one takes its own.
    */
-  public countAnew(): void {
+  private countAnew(): void {
     if (this.measured.has('coffee_blooming_time')) {
       this.clearBloomingTime();
     }
@@ -1876,6 +1884,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.rearmFirstDrip();
     this.data.brew_time = 0;
     this.data.brew_time_milliseconds = 0;
+    // The time that is worked out from the drip has none any more.
+    this.writeCalculatedCoffeeBrewTime();
   }
 
   /**

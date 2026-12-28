@@ -1,14 +1,9 @@
-import { Subscription } from 'rxjs';
-
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import type { FormerForm, FormerFormSession } from '../former-form';
 import { firstDripTime } from '../rules/first-drip';
-import { scaleButtonStarts, type StartCause } from '../rules/start-rules';
+import { scaleButtonStarts } from '../rules/start-rules';
 import type { ClockTime } from '../rules/timer-status';
 
-const notYet = (what: string) => (): never => {
-  throw new Error(`A brew without a form cannot do that yet: ${what}`);
-};
 const nothing = () => undefined;
 
 /**
@@ -30,9 +25,6 @@ export class BrewByHand implements FormerForm {
   public readonly notice = nothing;
   public readonly silent = nothing;
   public readonly weightMadeUp = nothing;
-  // What no played brew has needed so far.
-  public readonly reachable = notYet('its machine answers after all');
-  public readonly unreachable = notYet('its machine cannot be reached');
 
   constructor(private readonly session: FormerFormSession) {
     session.follow(this);
@@ -40,8 +32,9 @@ export class BrewByHand implements FormerForm {
       button: (command) =>
         session.progress.pass(() => this.scaleButtonPressed(command)),
     });
-    session.events$.subscribe(({ kind }) => {
-      if (kind === 'reset') {
+    session.events$.subscribe((event) => {
+      const waited = event.kind === 'started' && event.waitedFor === 'machine';
+      if (waited || event.kind === 'countsAnew' || event.kind === 'reset') {
         this.drip = undefined;
       }
     });
@@ -79,54 +72,6 @@ export class BrewByHand implements FormerForm {
     progress.tell({ kind: 'marked', mark: 'firstDrip', at, by: 'scale' });
   }
 
-  public shotStarted(isFirst: boolean): void {
-    const { brewEnd, scaleLink } = this.session.parts;
-    brewEnd.forget();
-    if (isFirst && this.isSeries() && scaleLink.weight() !== 0) {
-      void scaleLink.tare();
-    }
-  }
-
-  public shotBegins(wasToCome: boolean): void {
-    this.countFromShot('machine', wasToCome);
-  }
-
-  /** Nothing of what was weighed since the tap is of this shot. */
-  public async startsLate(): Promise<void> {
-    const { parts } = this.session;
-    const { machineLink } = parts;
-    const { listening } = machineLink;
-    await this.session.brewStart.getReady('button', new Subscription());
-    if (machineLink.listening === listening) {
-      this.session.progress.pass(() => {
-        parts.replaceRecording();
-        this.countFromShot('button', false);
-      });
-    }
-  }
-
-  private countFromShot(by: StartCause, wasToCome: boolean): void {
-    const { parts, progress } = this.session;
-    const hasWaited = wasToCome || progress.awaitsShot();
-    if (progress.phase() === 'running') {
-      progress.tell({ kind: 'countsAnew' });
-    } else if (progress.awaitsShot()) {
-      progress.begins(by);
-      progress.tellNow();
-    }
-    this.drip = undefined;
-    parts.clock.reset();
-    if (this.isSeries()) {
-      this.session.record(by);
-    }
-    parts.clock.start();
-    this.session.timeChanged();
-    if (hasWaited) {
-      parts.replaceRecording();
-      void this.session.brewStart.tare();
-    }
-  }
-
   /** Null where one button starts and stops. */
   private scaleButtonPressed(command: SCALE_TIMER_COMMAND | null): void {
     const { clock, progress, sources } = this.session;
@@ -151,9 +96,5 @@ export class BrewByHand implements FormerForm {
         void this.session.start('scaleButton');
       }
     }
-  }
-
-  private isSeries(): boolean {
-    return this.session.mode.shots === 'series';
   }
 }

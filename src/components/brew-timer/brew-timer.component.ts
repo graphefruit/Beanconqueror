@@ -193,8 +193,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.session()
       .events$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.hear(event));
-    this.initTimer(true);
-    // The input is not rendered yet; initTimer writes the time into it.
+    this.clock().reset();
+    // The input is not rendered yet; this writes the time into it.
+    this.showAnew();
     this.holdTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
   }
 
@@ -208,7 +209,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   private hear(event: BrewEvent): void {
     if (event.kind === 'reset') {
-      this.showAnew(true);
+      this.showAnew();
     }
     if (event.kind === 'waiting' && event.for === 'scale') {
       // It has begun with a reset, which offers the wait again.
@@ -217,20 +218,13 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private fieldWrite: ReturnType<typeof setTimeout> | undefined;
-  /** Back to 0: for another brew, or for one that counts anew and keeps its buttons as they are. */
-  public initTimer(isAnother: boolean): void {
-    this.clock().reset();
-    this.showAnew(isAnother);
-  }
-
-  private showAnew(isAnother: boolean): void {
-    if (isAnother) {
-      this.showBloomTimer = this.bloomTimerVisible;
-      this.showDripTimer = this.dripTimerVisible;
-      this.showListeningButton = this.listeningButtonVisible;
-      if (this.unignoreWeightActive()) {
-        this.unignoreScaleWeight();
-      }
+  /** For another brew: it is back at 0, and offers all of its buttons. */
+  private showAnew(): void {
+    this.showBloomTimer = this.bloomTimerVisible;
+    this.showDripTimer = this.dripTimerVisible;
+    this.showListeningButton = this.listeningButtonVisible;
+    if (this.unignoreWeightActive()) {
+      this.unignoreScaleWeight();
     }
 
     this.takeClockTime();
@@ -245,12 +239,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public __startTimer(_cause: StartCause = 'button') {
     this.timerStartPressed.emit(_cause);
-  }
-  public startTimer(): void {
-    this.inPass(() => {
-      this.clock().start();
-      this.changeEvent();
-    });
   }
 
   public __tareScale(): void {

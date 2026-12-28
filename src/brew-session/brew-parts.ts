@@ -57,7 +57,7 @@ export interface AppOfBrew {
   /** Texts for the note of a brew. */
   readonly words: Pick<MachineLinkOptions, 'failed' | 'nameOfGeneral'>;
   readonly log: (line: string) => void;
-  readonly logError: (line: string, error: unknown) => void;
+  readonly logError: (line: string, ...error: readonly unknown[]) => void;
 }
 
 /** What the parts ask besides what the screen has given, each time they need it. */

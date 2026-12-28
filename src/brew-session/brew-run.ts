@@ -26,6 +26,7 @@ import type {
   FormerFormOptions,
   FormerFormSession,
 } from './former-form';
+import { ReportedShot } from './reported-shot';
 import type { SilentDevice } from './rules/deviceSilenceHint';
 import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
 import type { StopCause } from './rules/machine-stop-rules';
@@ -36,8 +37,8 @@ import type { ClockTime } from './rules/timer-status';
 const NEXT_SHOT_MS = 1000;
 
 /**
- * Runs a brew without a view: it makes the parts and says in which order things happen. What its
- * machine reports is still followed by the graph component, see FormerForm.
+ * Runs a brew without a view: it makes the parts and says in which order things happen. What a
+ * view does of it so far is in FormerForm.
  */
 export class BrewRun implements FormerFormSession {
   public readonly parts: BrewParts;
@@ -49,7 +50,8 @@ export class BrewRun implements FormerFormSession {
   });
   private readonly shot: BrewShot;
   private readonly devices: BrewDevices;
-  public readonly brewStart: BrewStart;
+  private readonly brewStart: BrewStart;
+  private readonly reported: ReportedShot;
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
   private form: Partial<FormerForm> = {};
@@ -124,6 +126,7 @@ export class BrewRun implements FormerFormSession {
       areFree: () => !this.life.closed && !this.progress.records(),
     });
     this.brewStart = this.prepareStart();
+    this.reported = this.followReports();
     // Before all else that hears a tick, as the brew can be over with it: what shows the time
     // finds the clock standing then.
     this.clock.ticks$.subscribe(() => this.timeChanged());
@@ -213,6 +216,11 @@ export class BrewRun implements FormerFormSession {
   }
 
   public start(by: StartCause): Promise<void> {
+    if (by === 'startNow' && this.progress.awaitsShot()) {
+      // The clock runs already, and the machine is told nothing.
+      this.reported.begins(by);
+      return Promise.resolve();
+    }
     return this.brewStart.ask(by);
   }
 
@@ -231,7 +239,7 @@ export class BrewRun implements FormerFormSession {
   }
 
   /** The brew begins, or its wait for the machine. All but the clock, which comes last. */
-  public record(by: StartCause): void {
+  private record(by: StartCause): void {
     const { machineLink, weightStops } = this.parts;
     if (machineLink.prepareStart(by) === 'awaited') {
       this.progress.waits('machine', by);
@@ -398,6 +406,17 @@ export class BrewRun implements FormerFormSession {
     );
   }
 
+  private followReports(): ReportedShot {
+    return new ReportedShot(this.parts, {
+      isSeries: this.mode.shots === 'series',
+      progress: this.progress,
+      start: this.brewStart,
+      record: (by) => this.record(by),
+      clockIsSet: () => this.clockIsSet(),
+      logError: (line) => this.app.logError(line),
+    });
+  }
+
   private standingTime(): StandingTime {
     return {
       seconds: this.clock.now().seconds,
@@ -552,17 +571,17 @@ export class BrewRun implements FormerFormSession {
         this.progress.tell({ kind: 'notice', key, tone });
         this.form.notice?.(key, tone);
       },
-      reachable: () => this.form.reachable?.(),
+      reachable: () => this.reported.isReachable(),
       sensorStarts: (sensor) => this.brewStart.sensorReached(sensor),
-      shotBegins: (wasToCome) => this.form.shotBegins?.(wasToCome),
-      shotStarted: (isFirst) => this.form.shotStarted?.(isFirst),
+      shotBegins: (wasToCome) => this.reported.begins('machine', wasToCome),
+      shotStarted: (isFirst) => this.reported.started(isFirst),
       silent: (device, hint, name, cameBack) => {
         this.progress.tell({ kind: 'silent', device, name, hint });
         this.form.silent?.(device, hint, name, cameBack);
       },
-      startsLate: () => this.form.startsLate?.() ?? Promise.resolve(),
+      startsLate: () => this.reported.startsLate(),
       stopIsDue: (grams, weight) => this.weightIsReached(grams, weight),
-      unreachable: (type) => this.form.unreachable?.(type),
+      unreachable: (type) => this.reported.isUnreachable(type),
       weightMadeUp: (grams) => this.form.weightMadeUp?.(grams),
     };
   }
