@@ -1371,7 +1371,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.parts.machineLink.listening === listening) {
       this.progress.pass(() => {
         this.clearRecording();
-        this.brewComponent.forgetWeighed();
         this.beginShot('button');
       });
     }

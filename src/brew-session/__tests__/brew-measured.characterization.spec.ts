@@ -1,6 +1,6 @@
 import type { Measured } from '../brew-session';
 import { STEADY_POUR, weighed } from './brew-in-numbers';
-import { BrewSessionDriver } from './brew-session-driver';
+import { BrewSessionDriver, TAKES_OVER_LAST } from './brew-session-driver';
 import {
   MeticulousStub,
   SanremoStub,
@@ -164,7 +164,12 @@ describe('What devices have measured of a brew', () => {
   it('is nothing of what the scale has weighed in place of a machine that answers after all', async () => {
     const machine = aMeticulous();
     const scale = new RecordedScale();
-    await openEspresso({ machine, scale });
+    await openEspresso({
+      machine,
+      scale,
+      before: { brew_beverage_quantity: 30 },
+      settings: TAKES_OVER_LAST,
+    });
     // It takes the start all the same, but nobody hears its reports for a while.
     machine.loseConnection();
     machine.stayAway();
@@ -173,9 +178,12 @@ describe('What devices have measured of a brew', () => {
     scale.put({ vessel: 2 });
     await driver.wait(3000);
     expect(driver.measured()).toEqual({ beverage: 2 });
+    expect(driver.result().brew.brew_beverage_quantity).toBe(2);
 
     await driver.wait(4000);
     expect(driver.measured()).toEqual({ profile: 'Morning' });
+    // Nor does it stand in the form, where only the machine would have replaced it.
+    expect(driver.result().brew.brew_beverage_quantity).toBe(30);
     await driver.wait(30_000);
     expect(driver.measured()).toEqual({
       beverage: 36,
