@@ -29,6 +29,12 @@ export interface RecorderTime {
   readonly now: () => number;
 }
 
+/** A moment of a brew: the seconds of its clock, and the time of the device in milliseconds. */
+export interface BrewMoment {
+  readonly seconds: number;
+  readonly now: number;
+}
+
 /** The series that are drawn. */
 export type DrawnSeries =
   | 'weight'
@@ -131,7 +137,7 @@ export class FlowRecorder {
   private flowing = { sum: 0, count: 0 };
 
   constructor(
-    private time: RecorderTime,
+    private readonly time: RecorderTime,
     private readonly chart: ChartSink,
   ) {}
 
@@ -171,17 +177,20 @@ export class FlowRecorder {
    * first one of a new second ends the second before, which then has its flow.
    *
    * @param reported what the scale said, where that is another weight
+   * @param at when it did, where that was before now, see startEarlier()
    */
   public weight(
     reading: Partial<ScaleReading>,
     source: WeightSource,
     reported = reading.actual,
+    { seconds, now }: BrewMoment = {
+      seconds: this.time.seconds(),
+      now: this.time.now(),
+    },
   ): RecordedWeight {
     const taken = inTenths(reading);
-    const seconds = this.time.seconds();
     this.currentSecond ??= seconds;
     this.weighedSecond ??= this.currentSecond;
-    const now = this.time.now();
     const at = this.sampleTime(now);
     let isAmount = false;
     if (seconds !== this.weighedSecond) {
@@ -203,24 +212,12 @@ export class FlowRecorder {
   }
 
   /**
-   * Has weights recorded that came before now, when nobody took them: `record` hands each in as
-   * of its own moment. To call only while there is no weight.
+   * The first weights are recorded only now, and each is of a moment before. To call while there
+   * is none: a sensor has moved on from the second of the first one by then.
    */
-  public catchUp<
-    Missed extends { readonly seconds: number; readonly at: number },
-  >(missed: readonly Missed[], record: (one: Missed) => void): void {
-    const { time } = this;
-    // A sensor has moved on from the second of the first one by now.
+  public startEarlier(): void {
     this.currentSecond = undefined;
     this.tick = 0;
-    try {
-      for (const one of missed) {
-        this.time = { seconds: () => one.seconds, now: () => one.at };
-        record(one);
-      }
-    } finally {
-      this.time = time;
-    }
   }
 
   /**

@@ -104,7 +104,7 @@ export class BrewActions {
 
   private tare(): void {
     // First, as the driver answers with 0 g at once.
-    this.parts.readingPath.scaleIsTared();
+    this.parts.readingPath.beside.tared();
     void this.parts.scaleLink.tare();
     this.brew.progress.tell({ kind: 'tared', by: 'app' });
   }

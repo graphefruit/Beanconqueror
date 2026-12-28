@@ -93,7 +93,7 @@ export class BrewDevices {
       void scaleLink.timer(SCALE_TIMER_COMMAND.START);
     }
     readingPath.recordScale();
-    readingPath.scaleStandsBy();
+    readingPath.beside.begins();
     sensorLinks.start(by);
     machineLink.begin();
   }

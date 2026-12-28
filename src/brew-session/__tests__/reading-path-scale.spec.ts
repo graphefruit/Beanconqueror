@@ -78,7 +78,7 @@ describe('The scale of a brew', () => {
       expect(hand.heard).toEqual([
         ['follow', 0.5],
         ['amount', 'beverage', 0.5],
-        ['firstDrip'],
+        ['firstDrip', undefined],
         ['ends', 'machineEnded'],
         [0.5],
       ]);

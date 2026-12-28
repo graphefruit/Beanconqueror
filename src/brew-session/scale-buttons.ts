@@ -66,7 +66,7 @@ export class ScaleButtons {
    */
   private tared(): void {
     const { measuredValues, readingPath, sources } = this.parts;
-    readingPath.scaleIsTared();
+    readingPath.beside.tared();
     const { kind, weight } = sources();
     const { progress } = this.brew;
     if (

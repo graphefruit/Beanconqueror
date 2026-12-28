@@ -245,7 +245,11 @@ export class BrewParts {
    */
   public weighInItsPlace(over = false): void {
     const { awaitsShot, records } = this.options;
-    if (records() && !awaitsShot() && this.readingPath.canStandIn(over)) {
+    if (
+      records() &&
+      !awaitsShot() &&
+      this.readingPath.beside.canStandIn(over)
+    ) {
       this.brewSources.machineUnreachable();
       this.readingPath.standIn();
     }
@@ -253,7 +257,7 @@ export class BrewParts {
 
   /** The other way round: the machine shows its shot, or sends a weight where the scale has none. */
   public leaveWeightToMachine(): void {
-    if (this.readingPath.standsIn()) {
+    if (this.readingPath.beside.standsIn()) {
       this.readingPath.standAside();
       this.brewSources.machineReachable();
     }
@@ -440,7 +444,7 @@ export class BrewParts {
       this.measuredValues.take({ temperature });
     }
     // What the scale has weighed goes on. A brew begun by hand has no other moment for this.
-    if (frame.weight && !this.readingPath.hasStoodIn()) {
+    if (frame.weight && !this.readingPath.beside.hasStoodIn()) {
       this.leaveWeightToMachine();
     }
     this.readingPath.frame(machine.type, frame);
@@ -448,7 +452,7 @@ export class BrewParts {
 
   /** With a word on it nothing more is awaited from the machine until it answers. */
   private loseMachine(): void {
-    this.readingPath.machineIsLost();
+    this.readingPath.beside.machineIsLost();
     this.weighInItsPlace();
     this.readingPath.lose('machine');
     if (this.options.mode.tellsOfDevices) {
