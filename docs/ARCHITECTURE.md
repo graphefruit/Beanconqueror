@@ -1453,14 +1453,15 @@ it. That goes for a machine as well which a tap would have started.
 A Sanremo YOU can get its start seconds after the tap as well, as that waits until the
 shot before has stopped for good. There the brew throws away what it has measured since
 the tap as soon as this start can go out, and not with the report (`startsLate()` of the
-listener, `beginLate()` of the graph component): where the connection breaks by then, the
+listener, `ReportedShot` of the brew session): where the connection breaks by then, the
 report comes in the middle of the shot, and a tare would take off what is in the cup. It
 gets ready as after any tap: what was put on the scale meanwhile is tared, and the
 machine starts once that shows. The graph is cleared only then, as the first weights of a
 new one count whatever they are, and those of a cup would stop the shot at once. The
-amounts that were weighed by then go with it (`forgetWeighed()` of the form). Until then
-`startWaits()` of the machine says that its shot is still to come, and as in the wait for
-a report no weight stops it nor calls the webhook (`shotIsToCome()` of `MachineLink`).
+amounts that were weighed by then go with it, also from the form, where what stood there
+before comes back. Until then `startWaits()` of the machine says that its shot is still
+to come, and as in the wait for a report no weight stops it nor calls the webhook
+(`shotIsToCome()` of `MachineLink`).
 
 Every stop of a brew ends the reading of its machine (`leave()` of
 `MachineLink`), whether the app told that one to stop or not: what it
@@ -1612,29 +1613,29 @@ machine to stop, where what has stopped the brew asks for that (`brewStopped()`)
 What a report means for the brew, `MachineLink` says as well (`MachineLinkListener`):
 whether the brew begins with the shot or the machine only joins one that somebody has
 begun by hand, that another shot goes into the same graph, and that the profile of the
-first one names the brew. What follows from that the graph component still does with the
-clock, the scale, the recorder and the end of the brew. At which weight the machine is
-stopped is only for its part to say (`weightStop()`); without one, nothing is worked out
-with the weights. While the connection is away there are no readings, and the user is
-told so once in a brew; one that opens late is read from then on. The driver of a
-Move 2 keeps the values from before a loss, so its part asks the form whether it is
-in reach. A Xenia answers an error without any value: that is a gap in the graph and
-not 0 bar, and four seconds without a value count as a lost connection. A script or
-a stop that it answers with an error has failed like one that does not get through.
-A machine that answers only once another method was chosen or the form was left is
-none of this brew (`isGivenBack` of its search): nothing reads or starts it,
-and no message about it follows the user. A brew of the form that begins without its
-machine, or loses it before the shot shows, runs on from the tap, and the shot that
-shows later begins no time anew; one that waits for the machine begins with its shot
-(`countsFromTap()`). So does one with a Meticulous, whose shot may begin long after
-the tap, or only once somebody starts it at the machine, where its profile could not
-be loaded. The part says with a call of its own that a machine cannot be reached
-(`unreachable()`): the keys of its texts are for the user alone. The brew leaves a
-machine at the moment that says it goes, so the listening ends on a connection that
-is still there: YOUmod hears that the app holds its weight no more, and a machine
-that another screen goes on using is not recorded any longer.
-The barista mode stores a shot under the first program the machine names, as the
-weight and the lag of that one stop it, and its page names the last shot by the same.
+first one names the brew. What follows from that `ReportedShot`
+(`src/brew-session/reported-shot.ts`) does with the clock, the scale, the recorder and
+the end of the brew. At which weight the machine is stopped is only for its part to say
+(`weightStop()`); without one, nothing is worked out with the weights. While the
+connection is away there are no readings, and the user is told so once in a brew; one
+that opens late is read from then on. The driver of a Move 2 keeps the values from
+before a loss, so its part asks the form whether it is in reach. A Xenia answers an
+error without any value: that is a gap in the graph and not 0 bar, and four seconds
+without a value count as a lost connection. A script or a stop that it answers with an
+error has failed like one that does not get through. A machine that answers only once
+another method was chosen or the form was left is none of this brew (`isGivenBack` of
+its search): nothing reads or starts it, and no message about it follows the user. A
+brew of the form that begins without its machine, or loses it before the shot shows,
+runs on from the tap, and the shot that shows later begins no time anew; one that waits
+for the machine begins with its shot (`countsFromTap()`). So does one with a Meticulous,
+whose shot may begin long after the tap, or only once somebody starts it at the machine,
+where its profile could not be loaded. The part says with a call of its own that a
+machine cannot be reached (`unreachable()`): the keys of its texts are for the user
+alone. The brew leaves a machine at the moment that says it goes, so the listening ends
+on a connection that is still there: YOUmod hears that the app holds its weight no more,
+and a machine that another screen goes on using is not recorded any longer. The barista
+mode stores a shot under the first program the machine names, as the weight and the lag
+of that one stop it, and its page names the last shot by the same.
 
 `WeightStops` (`src/brew-session/weight-stops.ts`) holds the weights at which the machine
 and the webhook end the shot, and works out with each weight whether one of them has to
@@ -1806,7 +1807,7 @@ driver knows, counts as out of reach from the tap on (`isAway()` of its part): t
 scale is set back and tared, and it measures from the start. A cup that is put on
 it only after the tap is tared once nobody has answered, as long as the brew has
 taken no weight. A delay that the settings put before the start is long enough to
-lose the machine, so the brew looks again at the end of that (`startDelayOver()`),
+lose the machine, so the brew looks again at the end of that (`BrewStart`),
 and one that is back by the start measures all of the brew. Where the machine
 answers later (`reachable()`), the brew is its own again as well, and what was
 measured in its place goes. Its shot may run by then, as the app starts it over
@@ -2039,7 +2040,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 3000 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, start of a brew, 1900 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph of a brew, 1600 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -2059,9 +2060,9 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 17 lines of the graph component, in five of them on the way
+- `brewComponent` stands in 10 lines of the graph component, in three of them on the way
   to a timer of the form. The machine and the brew session come to it as inputs. The machine part has
-  it in 6 lines and reads the form in 23 more through a variable (2026-12-25,
+  it in 6 lines and reads the form in 23 more through a variable (2026-12-28,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - The form opens the brew session (`openForFormerForm()`), as only it knows what page it
@@ -2313,13 +2314,21 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   was so far. `BrewParts` (`src/brew-session/brew-parts.ts`) makes them. What a part asks
   is answered there out of the others, and what one tells is done there with the others.
 - `BrewRun` (`src/brew-session/brew-run.ts`) is a session: it says in which order things
-  happen as the brew opens, stops, goes on, is reset and is left. What starts it still sits
-  in the [components of the brew form](#coupling-in-the-brew-area) and moves over step by
-  step. What several parts have of its shot is one thing in `BrewShot` (`brew-shot.ts`
-  beside it), which makes the `Shot` that a view gets and shows another one in its place.
-  What scale, sensors and machine are told with each step is in `BrewDevices`
-  (`brew-devices.ts`). The brew form, the barista mode and the live view will then read the
-  session. It hands measured values to whoever opened it and never writes into a `Brew`.
+  happen as the brew opens, begins, stops, goes on, is reset and is left. What several
+  parts have of its shot is one thing in `BrewShot` (`brew-shot.ts` beside it), which
+  makes the `Shot` that a view gets and shows another one in its place. What scale,
+  sensors and machine are told with each step is in `BrewDevices` (`brew-devices.ts`).
+  How it begins is in `BrewBeginning` (`brew-beginning.ts`). It hands measured values to
+  whoever opened it and never writes into a `Brew`.
+- Between the tap and the clock lies a start that is under way (`BrewStart`,
+  `brew-start.ts` beside it), one at a time: the time that stands there goes on, makes way or
+  refuses it, the scale is set back where a machine is out of reach, a tap waits until the
+  scale shows 0 g and counts the delay of the settings down. So long `busy` says what the
+  user waits for. The devices are told in one pass, whose last step is the clock. Whoever
+  takes the start back before that ends all of it at once, whatever it waits for: no machine
+  hears anything, and the shot or the time that stood there is there again. "Stop waiting",
+  a reset, the save, an imported shot and a form that begins to close do so. The wait for
+  the first weight is a part of the same, and ends as somebody starts the brew by another way.
 - A reset throws the brew away at once: recording, measured values and clock are empty in
   the same pass, so the next brew can begin while the devices are still set back.
   The event has the shot that is gone, for whoever offers to bring it back. The form lays
