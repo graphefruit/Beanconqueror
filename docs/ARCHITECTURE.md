@@ -1738,21 +1738,22 @@ is (`brewsOn()`): the recording goes on through the pause and ends with the scri
 it does not answer, the recording stops in the pause, as it does with a Move 2 and
 without a machine, and goes on with "Resume".
 
-A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by itself
-or somebody pressed the button at the machine. Without a scale the brew ends with it.
-Where one weighs it, the last drips belong to the brew: it goes on until they are over,
-also below the dose and where the settings do not end an espresso by its flow, or until
-the cup or the scale is gone. A scale that reports only what changes says nothing any
-more by then, so five seconds without a weight count as well (`isOverWithMachine()`).
-`MeasuredEnd` (`src/brew-session/measured-end.ts`) asks for that itself, with each weight
-and each tick of the clock, as a Meticulous is not read any more once its shot is over.
-The fall of the pressure and a coffee that is dry end a brew there as well, each with the
-reading that shows it, once that is recorded. After "Resume" the coffee gets time to flow
-again: as at the start it takes more than five seconds and 50 weights from there on until
-the brew can end by a dry one. A machine that is done is told nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
-begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
-ends with the next one. The end that comes from "Done" may show only after a quick
-"Resume", and does not count then.
+A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by itself or
+somebody pressed the button at the machine. Without a scale the brew ends with it. Where
+one weighs it, the last drips belong to the brew: it goes on until they are over, also
+below the dose and where the settings do not end an espresso by its flow, or until the
+cup or the scale is gone. A scale that reports only what changes says nothing any more
+by then, so five seconds without a weight count as well (`isOverWithMachine()`).
+`MeasuredEnd` (`src/brew-session/measured-end.ts`) asks for that itself, with each
+weight and each tick of the clock, as a Meticulous is not read any more once its shot is
+over. The fall of the pressure and a coffee that is dry end a brew there as well, each
+with the reading that shows it, once that is recorded. After "Resume" the coffee gets
+time to flow again: as at the start it takes more than five seconds and 50 weights from
+there on until the brew can end by a dry one. A machine that is done is told nothing any
+more. The end counts for its shot alone: another one that a Sanremo YOU begins while the
+coffee drips is recorded as well, and a brew that goes on after "Resume" ends with the
+next one. The end that comes from "Done" may show only after a quick "Resume", and does
+not count then.
 
 The stop at the weight ends such a shot as well, but the last drips come after it. The
 barista mode always records them, and the brew form where its settings end an espresso
