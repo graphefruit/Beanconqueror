@@ -696,6 +696,24 @@ describe('A brew session that starts', () => {
     expect(hand.run.busy()).toBeNull();
   });
 
+  it('throws away what goes wrong only once it has begun, so no device goes on with it', async () => {
+    hand.connect(scale);
+    connectSanremo();
+    (SanremoBrewMachine.prototype.start as jasmine.Spy).and.throwError('gone');
+
+    await expectAsync(hand.run.start('button')).toBeRejectedWithError('gone');
+    await advance(SET_BACK.length * DELAY);
+
+    expect(phase()).toBe('before');
+    expect(told.map(({ kind }) => kind)).toEqual(['started', 'reset']);
+    expect(scale.commands).toEqual(['START', ...SET_BACK]);
+
+    (SanremoBrewMachine.prototype.start as jasmine.Spy).and.resolveTo();
+    await hand.run.start('button');
+    expect(phase()).toBe('running');
+    expect(hand.run.clock.status().running).toBeTrue();
+  });
+
   it('waits for the first weight no more where it is refused', async () => {
     hand.connect(scale);
     void hand.run.waitForScale();

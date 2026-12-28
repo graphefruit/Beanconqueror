@@ -25,6 +25,7 @@ export interface BeginningBrew {
   readonly clockIsSet: () => void;
   /** Throws away what was here. Returns what sets the devices back after that. */
   readonly throwAway: () => () => Promise<void>;
+  readonly reset: () => Promise<void>;
   readonly listensForWeight: FormerForm['listensForWeight'];
 }
 
@@ -151,13 +152,22 @@ export class BrewBeginning {
           }),
         starts: (makesWay) => progress.pass(() => this.getsReady(makesWay)),
         tares: () => devices.forgetBrewBefore(),
-        fails: () => this.takeBack(),
+        fails: () => this.fails(),
         begins: (by) => progress.pass(() => this.begins(by)),
         waits: () => this.beginWait(),
         listens: listensForWeight,
         givesUpWait: () => progress.givesUpWait(),
       },
     );
+  }
+
+  /** Something went wrong. Once the brew has begun its devices have to be let go of as well. */
+  private fails(): void {
+    if (this.brew.progress.records()) {
+      void this.brew.reset();
+    } else {
+      this.takeBack();
+    }
   }
 
   private standingTime(): StandingTime {

@@ -133,6 +133,7 @@ export class BrewRun implements FormerFormSession {
         const scale = this.throwAway();
         return () => this.setBack(scale);
       },
+      reset: () => this.reset(),
       listensForWeight: () => this.form.listensForWeight?.(),
     });
     // Before all else that hears a tick, as the brew can be over with it: what shows the time
