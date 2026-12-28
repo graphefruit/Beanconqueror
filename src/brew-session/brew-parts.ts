@@ -470,7 +470,9 @@ export class BrewParts {
         style: () => plan().style,
         sources: () => this.sources(),
         ignored,
-        wantsFirstDrip: () => plan().wants.firstDrip,
+        wantsFirstDrip: () =>
+          plan().wants.firstDrip &&
+          this.measuredValues.measured().firstDrip === undefined,
         dose: () => plan().dose,
         programWeight: () => weightStops.programWeight,
         machine: () => machineLink.part(),

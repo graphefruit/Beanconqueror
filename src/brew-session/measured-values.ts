@@ -15,7 +15,19 @@ export interface MeasuredValuesOptions {
   readonly awaitsShot: () => boolean;
 }
 
+/** The times that are taken while the brew runs. */
+type MarkedTimes = Pick<Measured, 'bloom' | 'firstDrip'>;
+
 const NOTHING: Measured = {};
+
+function without(
+  names: readonly (keyof MarkedTimes)[],
+  measured: Measured,
+): Measured {
+  const others = { ...measured };
+  names.forEach((name) => delete others[name]);
+  return others;
+}
 
 /**
  * What devices have measured of a brew, and once that has stopped its time. Nobody else writes that
@@ -64,6 +76,27 @@ export class MeasuredValues {
       this.note({ [amount]: 0 });
       this.tell();
     }
+  }
+
+  /**
+   * Somebody or the scale has taken a time of the brew. A view has it at once, and no other value
+   * comes sooner by that.
+   */
+  public mark(times: MarkedTimes): void {
+    this.values = { ...this.values, ...times };
+    this.told.set({ ...this.told(), ...times });
+  }
+
+  /** Those that were taken so far. */
+  public takenTimes(): MarkedTimes {
+    const { bloom, firstDrip } = this.values;
+    return { ...(bloom && { bloom }), ...(firstDrip && { firstDrip }) };
+  }
+
+  /** They are none of the shot, as its time counts anew, or somebody has taken one back. */
+  public forgetTimes(names: readonly (keyof MarkedTimes)[]): void {
+    this.values = without(names, this.values);
+    this.told.set(without(names, this.told()));
   }
 
   /**

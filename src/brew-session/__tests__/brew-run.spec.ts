@@ -478,7 +478,9 @@ describe('A brew session', () => {
     const heard: string[] = [];
     weighed.changes$.subscribe(({ counted }) => heard.push(`${counted} g`));
     events$.subscribe(({ kind }) => heard.push(kind));
-    followedBy({ firstDrip: () => progress.stops() });
+    spyOn(hand.run.parts.machineLink, 'firstDrip').and.callFake(() =>
+      progress.stops(),
+    );
     begin();
     // In the first second there is no drip yet.
     await advance(1000);
@@ -487,7 +489,7 @@ describe('A brew session', () => {
     scale.put({ brew: 2 });
     scale.report();
 
-    expect(heard).toEqual(['2 g', 'stopped']);
+    expect(heard).toEqual(['2 g', 'stopped', 'marked']);
   });
 
   it('hands out where it stands without a change of what a view sees beside that', () => {

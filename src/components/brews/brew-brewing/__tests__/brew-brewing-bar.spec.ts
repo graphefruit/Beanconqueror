@@ -113,15 +113,6 @@ describe('BrewBrewingComponent bar', () => {
     expect(announce).toHaveBeenCalledWith('LIVE.WEIGHT_TAKEN');
   });
 
-  it('takes the first drip the scale detects and says so', () => {
-    const setDrip = spyOn(component, 'setCoffeeDripTime');
-
-    component.firstDripDetected();
-
-    expect(setDrip).toHaveBeenCalledOnceWith(undefined, 'scale');
-    expect(announce).toHaveBeenCalledOnceWith('LIVE.FIRST_DRIP');
-  });
-
   it('takes the bloom and the first drip time and says each with its value', () => {
     component.barPressed('bloom');
     expect(timer.bloomTime).toHaveBeenCalledTimes(1);

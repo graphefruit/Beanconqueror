@@ -28,7 +28,6 @@ import { openForFormerForm } from '../brew-sessions.service';
 import { modeOfFormerForm, type FormerFormSession } from '../former-form';
 import { chosenMachine } from '../rules/machine-capabilities';
 import { shotStart } from '../rules/start-rules';
-import { BrewByHand } from './brew-by-hand';
 import type {
   BrewResult,
   BrewSessionDriver,
@@ -101,7 +100,6 @@ class BareBrewDriver implements Bare {
   /** Everything of the brew ends with it, as with a page. */
   private screen: EnvironmentInjector | undefined;
   private session: FormerFormSession | undefined;
-  private form: BrewByHand | undefined;
   /** The brew that is edited. */
   private stored: IBrew | undefined;
   private dose = 0;
@@ -161,6 +159,12 @@ class BareBrewDriver implements Bare {
         break;
       case 'reset':
         void this.session.reset();
+        break;
+      case 'bloom':
+        this.session.mark('bloom');
+        break;
+      case 'drip':
+        this.session.mark('firstDrip');
         break;
       case 'tare':
         void this.session.parts.scaleLink.tare();
@@ -312,10 +316,13 @@ class BareBrewDriver implements Bare {
           choice: this.method.choice,
           dose: this.dose,
           beverage: 0,
-          wants: { bloom: false, firstDrip: this.form.drip === undefined },
+          wants: { bloom: true, firstDrip: true },
           oneOfTwoCups: false,
         }),
-        marks: () => [this.form.drip?.seconds ?? 0],
+        marks: () => {
+          const { bloom, firstDrip } = this.measured();
+          return [bloom?.seconds ?? 0, firstDrip?.seconds ?? 0];
+        },
         clockSetBySession: () => undefined,
         cover: (work) => work(),
         countsDown: () => undefined,
@@ -324,11 +331,16 @@ class BareBrewDriver implements Bare {
         timeIsEntered: () => false,
       }),
     );
-    this.form = new BrewByHand(this.session);
     this.session.readings.changes$.subscribe((reading) =>
       this.told.push(reading),
     );
-    this.session.events$.subscribe((event) => this.toldEvents.push(event));
+    this.session.events$.subscribe((event) => {
+      this.toldEvents.push(event);
+      if (event.kind === 'resetAtScale') {
+        // Whoever is asked says yes, as in the form.
+        this.session.progress.next(() => void this.session.reset());
+      }
+    });
     if (this.stored) {
       this.session.load(shotOf(this.stored, setup.storedGraph));
     }
@@ -340,7 +352,8 @@ class BareBrewDriver implements Bare {
 
   private brew(): Brew {
     const { seconds, milliseconds } = this.session.clock.now();
-    const { beverage, profile, temperature, water } = this.measured();
+    const { beverage, bloom, firstDrip, profile, temperature, water } =
+      this.measured();
     return Object.assign(new Brew(), {
       grind_weight: this.dose,
       brew_time: seconds,
@@ -349,7 +362,8 @@ class BareBrewDriver implements Bare {
       brew_quantity: water ?? 0,
       brew_temperature: temperature ?? 0,
       pressure_profile: profile ?? '',
-      coffee_first_drip_time: this.form.drip?.seconds ?? 0,
+      coffee_blooming_time: bloom?.seconds ?? 0,
+      coffee_first_drip_time: firstDrip?.seconds ?? 0,
     });
   }
 }

@@ -11,6 +11,7 @@ type PartsOfReport = Pick<
   | 'brewSources'
   | 'clock'
   | 'machineLink'
+  | 'measuredValues'
   | 'readingPath'
   | 'recorder'
   | 'replaceRecording'
@@ -55,7 +56,7 @@ export class ReportedShot {
    */
   public begins(by: StartCause, wasToCome = false): void {
     const { isSeries, progress, record, start } = this.brew;
-    const { clock } = this.parts;
+    const { clock, measuredValues } = this.parts;
     progress.pass(() => {
       const hasWaited = wasToCome || progress.awaitsShot();
       if (progress.phase() === 'running') {
@@ -63,6 +64,7 @@ export class ReportedShot {
       }
       this.endWait(by);
       clock.reset();
+      measuredValues.forgetTimes(['bloom', 'firstDrip']);
       if (isSeries) {
         record(by);
       }
@@ -112,14 +114,16 @@ export class ReportedShot {
 
   /**
    * It was away at the start, but answers. What has measured in its place until now is out of the
-   * brew again.
+   * brew again. The clock goes on, and with it what was timed.
    */
   public isReachable(): void {
-    const { brewSources, readingPath, scaleLink } = this.parts;
+    const { brewSources, measuredValues, readingPath, scaleLink } = this.parts;
+    const times = measuredValues.takenTimes();
     void scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     readingPath.stopRecording();
     brewSources.machineReachable();
     this.parts.replaceRecording();
+    measuredValues.mark(times);
   }
 
   /** The app waits no longer and the brew runs, with the report of the machine or without. */

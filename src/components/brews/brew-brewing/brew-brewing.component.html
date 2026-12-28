@@ -78,7 +78,7 @@
   <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [session]="session()" [chart]="chart" [machine]="machine" (baristaGraphShown)="baristaGraphShown.emit()" />
 
   <ion-item style="display:none"  lines="inset">
-    <brew-timer #timer [session]="session()" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange()'
+    <brew-timer #timer [session]="session()" (bloomTimer)="setCoffeeBloomingTime()" (dripTimer)="setCoffeeDripTime()" (listeningToScaleChange)='startListeningToScaleChange()'
                 (clockChanged)="clockChanged()" (timerStartPressed)="timerStartPressed($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"
@@ -463,7 +463,7 @@
 </ng-template>
 <ng-template #brewTimer>
   <ion-item lines="inset">
-    <brew-timer #timer [session]="session()" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange()'
+    <brew-timer #timer [session]="session()" (bloomTimer)="setCoffeeBloomingTime()" (dripTimer)="setCoffeeDripTime()" (listeningToScaleChange)='startListeningToScaleChange()'
                 (clockChanged)="clockChanged()" (timerStartPressed)="timerStartPressed($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"

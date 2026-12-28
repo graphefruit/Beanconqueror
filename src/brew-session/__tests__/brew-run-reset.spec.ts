@@ -147,6 +147,7 @@ describe('A brew session that throws its brew away', () => {
     expect(measured).toEqual({
       time: { seconds: 3, milliseconds: 4 },
       beverage: 20,
+      firstDrip: { seconds: 2, milliseconds: 900 },
     });
     expect(stoppedBy).toBe('button');
     expect(hand.run.clock.now()).toEqual({ seconds: 0, milliseconds: 0 });

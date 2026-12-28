@@ -1,0 +1,38 @@
+import type { BrewParts } from './brew-parts';
+import type { BrewProgress } from './brew-progress';
+import type { BrewEvent } from './brew-session';
+import { firstDripTime } from './rules/first-drip';
+
+type Marked = Extract<BrewEvent, { kind: 'marked' }>;
+
+/** The times of a brew that are taken while it runs: when it has bloomed, and its first drip. */
+export class TakenTimes {
+  constructor(
+    private readonly parts: Pick<
+      BrewParts,
+      'clock' | 'machineLink' | 'measuredValues'
+    >,
+    private readonly progress: BrewProgress,
+  ) {}
+
+  /** It is as late as the clock says now. */
+  public take(mark: Marked['mark'], by: Marked['by']): void {
+    const { clock, machineLink, measuredValues } = this.parts;
+    const now = clock.now();
+    const at = mark === 'firstDrip' ? firstDripTime(now) : now;
+    this.progress.pass(() => {
+      measuredValues.mark({ [mark]: at });
+      if (mark === 'firstDrip') {
+        // A machine can have a script for it.
+        machineLink.firstDrip(at.seconds);
+      }
+      this.progress.tell({ kind: 'marked', mark, at, by });
+    });
+  }
+
+  /** The seconds of both, 0 for one that was not taken. */
+  public seconds(): readonly number[] {
+    const { bloom, firstDrip } = this.parts.measuredValues.takenTimes();
+    return [bloom, firstDrip].map((time) => time?.seconds ?? 0);
+  }
+}

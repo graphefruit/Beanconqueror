@@ -1105,10 +1105,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return {
       busy: (key) => this.coverWith(key),
       deviceFollowed: (change) => this.followDevice(change),
-      firstDrip: () => {
-        this.brewComponent.firstDripDetected();
-        this.changeDetectorRef.markForCheck();
-      },
       named: (program) => this.showProgram(program),
       notice: (key, tone) =>
         void (tone === 'dialog'
@@ -1401,11 +1397,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.reference_profile_raw = new BrewFlow();
       this.redrawGraph();
     }
-  }
-
-  /** The first drip fell, for which a machine can have a script. */
-  public setFirstDripFromMachine(): void {
-    this.parts.machineLink.firstDrip(this.data.coffee_first_drip_time);
   }
 
   /** The page of the barista mode shows the shot as it is stored. */

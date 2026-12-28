@@ -100,9 +100,11 @@ describe('A shot that its machine reports', () => {
       expect(seconds()).toBe(2);
     });
 
-    it('has the brew count from 0 again, whose curve goes on', () => {
+    it('has the brew count from 0 again, whose curve goes on without the times since the tap', () => {
+      expect(hand.run.measured().firstDrip).toBeDefined();
       report();
-      expect(kinds()).toEqual(['started', 'notice', 'countsAnew']);
+      expect(kinds()).toEqual(['started', 'marked', 'notice', 'countsAnew']);
+      expect(hand.run.measured().firstDrip).toBeUndefined();
       expect(seconds()).toBe(0);
       expect(hand.run.clock.status().running).toBeTrue();
       expect(weights()).toEqual([1, 2]);
@@ -220,13 +222,17 @@ describe('A shot that its machine reports', () => {
     machine.unreachable();
     await weigh(3);
     await weigh(4);
-    expect(hand.run.measured()).toEqual({ beverage: 4 });
+    hand.run.mark('bloom');
+    const { beverage, ...times } = hand.run.measured();
+    expect(beverage).toBe(4);
+    expect(Object.keys(times)).toEqual(['firstDrip', 'bloom']);
 
     machine.reachable();
     expect(hand.run.sources().weight).toBe('machine');
     expect(scale.commands.at(-1)).toBe(SCALE_TIMER_COMMAND.STOP);
     expect(weights()).toEqual([]);
-    expect(hand.run.measured()).toEqual({});
+    // The clock goes on, and what was timed with it.
+    expect(hand.run.measured()).toEqual(times);
     await weigh(5);
     expect(weights()).toEqual([]);
   });

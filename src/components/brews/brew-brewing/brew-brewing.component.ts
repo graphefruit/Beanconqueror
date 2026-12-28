@@ -96,7 +96,6 @@ import {
   firstFields,
 } from '../../../brew-session/rules/brewFieldLayout';
 import { storedBrewTexts } from '../../../brew-session/rules/brewSuggestions';
-import { firstDripTime } from '../../../brew-session/rules/first-drip';
 import {
   GraphDeviceState,
   graphDeviceStep,
@@ -917,12 +916,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   });
 
-  /** The scale reached the first drip threshold of an espresso. */
-  public firstDripDetected(): void {
-    this.setCoffeeDripTime(undefined, 'scale');
-    this.announcer.announce(this.translate.instant('LIVE.FIRST_DRIP'));
-  }
-
   /** "Undo" of the origin line: the form as before the import. */
   protected undoShotImport(): void {
     if (this.brewBrewingPreparationDeviceEl?.undoShotImport()) {
@@ -1391,32 +1384,31 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public setCoffeeDripTime($event, by: 'scale' | 'user' = 'user'): void {
-    this.noteMeasured('coffee_first_drip_time');
-    const at = firstDripTime({
-      seconds: this.getTime(),
-      milliseconds: this.timer?.getMilliseconds() ?? 0,
-    });
-    const { seconds, milliseconds } = at;
-    this.data.coffee_first_drip_time = seconds;
-    if (this.settings.brew_milliseconds) {
-      this.data.coffee_first_drip_time_milliseconds = milliseconds;
-    }
-    this.brewFirstDripTime?.setTime(
-      this.data.coffee_first_drip_time,
-      this.data.coffee_first_drip_time_milliseconds,
-    );
-
-    this.brewBrewingGraphEl.setFirstDripFromMachine();
-    this.tellMark('firstDrip', at, by);
+  public setCoffeeDripTime(): void {
+    this.session().mark('firstDrip');
   }
 
-  private tellMark(
-    mark: 'bloom' | 'firstDrip',
-    at: ClockTime,
-    by: 'scale' | 'user',
-  ): void {
-    this.session().progress.tell({ kind: 'marked', mark, at, by });
+  public setCoffeeBloomingTime(): void {
+    this.session().mark('bloom');
+  }
+
+  /** A time of this brew goes into its field. */
+  private takeMark({ at, by, mark }: Extract<BrewEvent, { kind: 'marked' }>) {
+    const { seconds, milliseconds } = at;
+    const field =
+      mark === 'bloom' ? 'coffee_blooming_time' : 'coffee_first_drip_time';
+    this.noteMeasured(field);
+    this.data[field] = seconds;
+    if (this.settings.brew_milliseconds) {
+      this.data[`${field}_milliseconds`] = milliseconds;
+    }
+    const timer =
+      mark === 'bloom' ? this.brewCoffeeBloomingTime : this.brewFirstDripTime;
+    timer?.setTime(seconds, this.data[`${field}_milliseconds`]);
+    if (by === 'scale') {
+      this.announcer.announce(this.translate.instant('LIVE.FIRST_DRIP'));
+    }
+    this.changeDetectorRef.markForCheck();
   }
 
   /**
@@ -1684,6 +1676,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       const { kind } = this.session().sources();
       this.data[FIELD_OF_AMOUNT[weighedAmount(kind)]] = 0;
       this.changeDetectorRef.markForCheck();
+    }
+    if (event.kind === 'marked') {
+      this.takeMark(event);
     }
     if (event.kind === 'resetAtScale') {
       void this.askForReset();
@@ -2120,20 +2115,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public setCoffeeBloomingTime($event): void {
-    this.noteMeasured('coffee_blooming_time');
-    this.data.coffee_blooming_time = this.getTime();
-    if (this.settings.brew_milliseconds) {
-      this.data.coffee_blooming_time_milliseconds =
-        this.timer.getMilliseconds();
-    }
-    this.brewCoffeeBloomingTime.setTime(
-      this.data.coffee_blooming_time,
-      this.data.coffee_blooming_time_milliseconds,
-    );
-    this.tellMark('bloom', this.session().clock.now(), 'user');
-  }
-
   /** The time of this brew was entered in the dialog of its timer. */
   protected brewTimeEntered = false;
 
@@ -2236,7 +2217,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /**
    * A time that is entered starts nothing at a machine: it can belong to a
    * brew that is over. The script of a Xenia follows the drip itself, see
-   * setCoffeeDripTime().
+   * TakenTimes of the brew session.
    */
   public coffeeFirstDripTimeChanged(_event): void {
     if (this.brewFirstDripTime) {
@@ -2248,6 +2229,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     } else {
       this.data.coffee_first_drip_time = 0;
       this.data.coffee_first_drip_time_milliseconds = 0;
+    }
+    if (!(this.data.coffee_first_drip_time > 0) && !this.dripTimerShown()) {
+      // Taken back: the scale finds it anew. Where it cannot, its button does not come back.
+      this.session()?.parts.measuredValues.forgetTimes(['firstDrip']);
     }
   }
 

@@ -48,7 +48,7 @@ export class BrewShot {
 
   /**
    * As it is by now. Only reads, so whoever throws the brew away tells the measured values before,
-   * see MeasuredValues. The times of bloom and first drip are not in it yet: the form takes them.
+   * see MeasuredValues.
    */
   public soFar(
     stoppedBy: StopCause | null = this.parts.brewEnd.stoppedBy(),

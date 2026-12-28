@@ -58,7 +58,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   let graph: {
     awaitsShot: () => boolean;
     moveTimeAxis: jasmine.Spy;
-    setFirstDripFromMachine: jasmine.Spy;
     sources: WritableSignal<StandingTime['suppliers']>;
     getAvgFlow: () => number;
     setLastShotInformation: () => void;
@@ -68,6 +67,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   };
   let showMessage: jasmine.Spy;
   let stopped: jasmine.Spy;
+  let announce: jasmine.Spy;
 
   beforeEach(() => {
     settings = new Settings();
@@ -76,11 +76,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     data = new Brew();
     showMessage = jasmine.createSpy('showMessage');
     stopped = jasmine.createSpy('stopped');
+    announce = jasmine.createSpy('announce');
     hand = new SessionByHand();
     graph = {
       awaitsShot: () => false,
       moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
-      setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       sources: signal({ ...NO_SUPPLIERS, machine: null }),
       getAvgFlow: () => 0,
       setLastShotInformation: () => undefined,
@@ -105,11 +105,14 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       platform: { is: () => true },
       timer: timerField(0, 0),
       timeTicked: { next: () => undefined },
+      dripTimerShown: () => false,
       stopped: { next: stopped },
       graph: () => graph,
       beverageNote: signal(''),
       vesselWords: { t: (key: string) => key, grams: String },
-      announcer: { announce: () => true },
+      announcer: { announce },
+      translate: { instant: (key: string) => key },
+      changeDetectorRef: { markForCheck: () => undefined },
     });
     spyOn(component, 'checkChanges').and.stub();
     // As it hears its session once that is open.
@@ -221,26 +224,51 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(shown.textContent).toBe('0:00');
     });
 
-    it('sets the first drip time to the running brew time', () => {
+    it('sets bloom time and first drip to the running brew time', () => {
       settings.brew_milliseconds = true;
-      Object.assign(component, { timer: timerField(7, 250) });
+      hand.run.clock.show({ seconds: 7, milliseconds: 250 });
 
-      component.setCoffeeDripTime(undefined);
+      component.setCoffeeBloomingTime();
+      component.setCoffeeDripTime();
 
-      expect(data.coffee_first_drip_time).toBe(7);
-      expect(data.coffee_first_drip_time_milliseconds).toBe(250);
+      expect(data).toEqual(
+        jasmine.objectContaining({
+          coffee_blooming_time: 7,
+          coffee_blooming_time_milliseconds: 250,
+          coffee_first_drip_time: 7,
+          coffee_first_drip_time_milliseconds: 250,
+        }),
+      );
+      expect(component.measured.has('coffee_blooming_time')).toBeTrue();
+      expect(component.measured.has('coffee_first_drip_time')).toBeTrue();
+      expect(announce).not.toHaveBeenCalled();
     });
 
     it('keeps a first drip within the first second as one after a second, as 0 stands for none', () => {
-      Object.assign(component, { timer: timerField(0, 250) });
+      hand.run.clock.show({ seconds: 0, milliseconds: 250 });
       for (const milliseconds of [false, true]) {
         settings.brew_milliseconds = milliseconds;
 
-        component.setCoffeeDripTime(undefined);
+        component.setCoffeeDripTime();
 
         expect(data.coffee_first_drip_time).toBe(1);
         expect(data.coffee_first_drip_time_milliseconds).toBe(0);
       }
+    });
+
+    it('takes the first drip that the scale detects and says so', () => {
+      const form = component as unknown as {
+        brewTells(event: BrewEvent): void;
+      };
+      form.brewTells({
+        kind: 'marked',
+        mark: 'firstDrip',
+        at: { seconds: 6, milliseconds: 0 },
+        by: 'scale',
+      });
+
+      expect(data.coffee_first_drip_time).toBe(6);
+      expect(announce).toHaveBeenCalledOnceWith('LIVE.FIRST_DRIP');
     });
 
     it('marks the brew time as measured whenever the running timer ticks, also when a machine started it without an event', () => {

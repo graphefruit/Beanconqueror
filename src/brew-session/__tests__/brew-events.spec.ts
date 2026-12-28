@@ -70,6 +70,7 @@ describe('What a brew tells', () => {
     expect(shot()).toEqual({
       measured: {
         beverage: brew.brew_beverage_quantity,
+        firstDrip: { seconds: brew.coffee_first_drip_time, milliseconds: 0 },
         time: jasmine.objectContaining({ seconds: 30 }),
       },
       flow: jasmine.any(BrewFlow),

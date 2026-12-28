@@ -38,7 +38,7 @@ export function modeOfFormerForm(page: {
 
 /** What only the old form gives its session. */
 export interface FormerFormOptions extends BrewSessionOptions {
-  /** The seconds of bloom and first drip as they stand in its fields: the form takes both by itself. */
+  /** The seconds of bloom and first drip as they stand in its fields, also of typed ones. */
   readonly marks: () => readonly number[];
   /**
    * The session has started, stopped or reset the clock, which no tick says. The form has the time
@@ -72,6 +72,7 @@ type StillInForm = 'enterTime' | 'offers' | 'press';
 export interface FormerForm extends Omit<
   BrewPartsListener,
   | 'ends'
+  | 'firstDrip'
   | 'reachable'
   | 'sensorStarts'
   | 'shotBegins'
@@ -109,6 +110,8 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
    */
   follow(form: FormerForm): () => void;
   ignoreWeight(ignored: boolean): void;
+  /** Somebody takes that time now. */
+  mark(mark: 'bloom' | 'firstDrip'): void;
   /**
    * Resolves once the brew has begun or waits for its machine, or does not: see BrewStart.ask().
    * 'startNow' in the wait for the machine begins it without.

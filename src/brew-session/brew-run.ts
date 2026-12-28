@@ -31,6 +31,7 @@ import type { SilentDevice } from './rules/deviceSilenceHint';
 import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
+import { TakenTimes } from './taken-times';
 
 /** So long after its stop a series looks for the next shot of its machine. */
 const NEXT_SHOT_MS = 1000;
@@ -51,6 +52,7 @@ export class BrewRun implements FormerFormSession {
   private readonly devices: BrewDevices;
   private readonly beginning: BrewBeginning;
   private readonly deviceWatch: DeviceWatch;
+  private readonly times: TakenTimes;
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
   private form: Partial<FormerForm> = {};
@@ -114,9 +116,10 @@ export class BrewRun implements FormerFormSession {
       },
       this.hearParts(),
     );
+    this.times = new TakenTimes(this.parts, this.progress);
     this.shot = new BrewShot(this.parts, {
       withMilliseconds: () => app.settings().brew_milliseconds,
-      marks: () => options.marks?.() ?? [],
+      marks: () => options.marks?.() ?? this.times.seconds(),
     });
     this.devices = new BrewDevices(this.parts, {
       app,
@@ -195,6 +198,10 @@ export class BrewRun implements FormerFormSession {
   public ignoreWeight(ignored: boolean): void {
     this.isIgnored.set(ignored);
     this.progress.changes();
+  }
+
+  public mark(mark: 'bloom' | 'firstDrip'): void {
+    this.times.take(mark, 'user');
   }
 
   public timeChanged(): void {
@@ -462,7 +469,7 @@ export class BrewRun implements FormerFormSession {
         this.form.busy?.(key);
       },
       ends: (cause) => this.endsByItself(cause),
-      firstDrip: () => this.form.firstDrip?.(),
+      firstDrip: () => this.times.take('firstDrip', 'scale'),
       named: (program) => {
         this.progress.changes();
         this.form.named?.(program);

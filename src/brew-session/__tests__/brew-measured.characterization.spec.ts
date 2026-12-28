@@ -18,6 +18,7 @@ describe('What devices have measured of a brew', () => {
   const { test, openEspresso, startEspresso, openPourOver, phase, commands } =
     useBrewSession((own) => (driver = own));
 
+  const at = (seconds: number) => ({ seconds, milliseconds: 0 });
   const aMeticulous = () =>
     new MeticulousStub({
       profiles: { morning: 'Morning' },
@@ -33,6 +34,7 @@ describe('What devices have measured of a brew', () => {
     expect(driver.measured()).toEqual({
       beverage: brew.brew_beverage_quantity,
       temperature: 93.4,
+      firstDrip: { seconds: brew.coffee_first_drip_time, milliseconds: 0 },
       time: { seconds: brew.brew_time, milliseconds: 0 },
     });
     expect(brew.brew_beverage_quantity).toBe(15.8);
@@ -48,7 +50,11 @@ describe('What devices have measured of a brew', () => {
 
     const { brew_beverage_quantity: beverage } = driver.result().brew;
     expect(beverage).toBe(10);
-    expect(driver.measured()).toEqual({ beverage, temperature: 93.4 });
+    expect(driver.measured()).toEqual({
+      beverage,
+      temperature: 93.4,
+      firstDrip: at(1),
+    });
   });
 
   test('is the water of a pour over, and the coffee on the second cell', async () => {
@@ -154,7 +160,7 @@ describe('What devices have measured of a brew', () => {
     scale.put({ vessel: 2 });
     await driver.wait(1500);
     expect(commands()).toEqual([START_P1, STOP_P1]);
-    expect(driver.measured()).toEqual({ beverage: 2 });
+    expect(driver.measured()).toEqual({ beverage: 2, firstDrip: at(1) });
 
     await driver.wait(3500);
     expect(commands()).toEqual([START_P1, STOP_P1, STOP_P1, START_P1]);
@@ -177,10 +183,11 @@ describe('What devices have measured of a brew', () => {
     await driver.press('start');
     scale.put({ vessel: 2 });
     await driver.wait(3000);
-    expect(driver.measured()).toEqual({ beverage: 2 });
+    expect(driver.measured()).toEqual({ beverage: 2, firstDrip: at(1) });
     expect(driver.result().brew.brew_beverage_quantity).toBe(2);
 
     await driver.wait(4000);
+    // Its shot has begun by now, so the first drip is none of that either.
     expect(driver.measured()).toEqual({ profile: 'Morning' });
     // Nor does it stand in the form, where only the machine would have replaced it.
     expect(driver.result().brew.brew_beverage_quantity).toBe(30);
@@ -188,6 +195,7 @@ describe('What devices have measured of a brew', () => {
     expect(driver.measured()).toEqual({
       beverage: 36,
       profile: 'Morning',
+      firstDrip: at(driver.result().brew.coffee_first_drip_time),
       time: { seconds: 25, milliseconds: 0 },
     });
   });
@@ -216,6 +224,7 @@ describe('What devices have measured of a brew', () => {
     expect(driver.measured()).toEqual({
       beverage: 36,
       profile: 'Morning',
+      firstDrip: at(brew.coffee_first_drip_time),
       time: { seconds: brew.brew_time, milliseconds: 0 },
     });
     expect(brew.brew_beverage_quantity).toBe(36);
