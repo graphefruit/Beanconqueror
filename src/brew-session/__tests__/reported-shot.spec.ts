@@ -137,7 +137,13 @@ describe('A shot that its machine reports', () => {
     });
 
     it('begins the brew, of which nothing was before it', () => {
+      // A view opens before the clock begins anew, or it lags.
+      let shown: number;
+      hand.run.events$.subscribe(
+        ({ kind }) => kind === 'started' && (shown = seconds()),
+      );
       report();
+      expect(shown).toBe(1);
       expect(told).toContain({
         kind: 'started',
         by: 'machine',

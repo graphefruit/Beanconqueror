@@ -2087,6 +2087,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         clockSetBySession: () => {
           this.timer?.showClockTime();
           this.takeTime();
+          // A machine can report its shot at any moment, and no check may find another time then.
+          this.changeDetectorRef.markForCheck();
         },
         cover: (work, secondsLeft) =>
           secondsLeft === undefined

@@ -317,6 +317,29 @@ describe('A shot that a brew session shows', () => {
     );
   });
 
+  it('that is none leaves a pressure alone that has not fallen since the brew before', async () => {
+    hand.set({ pressure_threshold_active: true, pressure_threshold_bar: 2 });
+    const press = async (bar: number) => {
+      sensor.put(bar);
+      // It tells no more often than that.
+      await advance(200);
+      sensor.report();
+      await advance();
+    };
+    await hand.run.start('button');
+    await press(9);
+
+    hand.run.stop('button');
+    hand.run.load(undefined);
+    await press(9);
+    expect(hand.run.state().phase).toBe('before');
+    await press(1);
+    await press(2);
+    expect(hand.run.state()).toEqual(
+      jasmine.objectContaining({ phase: 'running', startedBy: 'pressure' }),
+    );
+  });
+
   it('that a scale has weighed in another session can only be saved or thrown away', () => {
     hand.run.load({
       ...anImport(),

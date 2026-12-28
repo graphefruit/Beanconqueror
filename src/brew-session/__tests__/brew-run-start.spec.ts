@@ -3,13 +3,13 @@ import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOU
 import type { ISettings } from '../../interfaces/settings/iSettings';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { BREW_FORM, STORED_BREW, type BrewMode } from '../brew-modes';
-import type { BrewEvent } from '../brew-session';
+import type { BrewEvent, Shot } from '../brew-session';
 import type { FormerForm } from '../former-form';
 import { MeticulousBrewMachine } from '../machines/meticulous';
 import { SanremoBrewMachine } from '../machines/sanremo';
 import type { StartCause } from '../rules/start-rules';
 import { DELAY } from './linked-scale';
-import { RecordedScale, SET_BACK } from './recorded-devices';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import { SessionByHand } from './session-by-hand';
 
 const { METICULOUS, SANREMO_YOU } = PreparationDeviceType;
@@ -25,6 +25,8 @@ describe('A brew session that starts', () => {
   /** What happens, in turn. */
   let happened: string[];
   let form: { showsTime: boolean; timeIsEntered: boolean };
+  /** The seconds each time that the form was told of another time. */
+  let formHas: number[];
   let isAway: boolean;
 
   useFakeClock();
@@ -50,7 +52,7 @@ describe('A brew session that starts', () => {
     mode: BrewMode = BREW_FORM,
   ): void {
     hand?.run.dispose();
-    [told, happened] = [[], []];
+    [told, happened, formHas] = [[], [], []];
     form = { showsTime: true, timeIsEntered: false };
     hand = new SessionByHand({
       mode,
@@ -64,6 +66,7 @@ describe('A brew session that starts', () => {
         await work();
         happened.push('uncovered');
       },
+      clockSetBySession: () => formHas.push(hand.run.clock.now().seconds),
       countsDown: (secondsLeft) => happened.push(`still ${secondsLeft}`),
       showsTime: () => form.showsTime,
       timeIsEntered: () => form.timeIsEntered,
@@ -194,6 +197,7 @@ describe('A brew session that starts', () => {
       await start();
       expect(phase()).toBe('running');
       expect(hand.run.clock.now().seconds).toBe(25);
+      expect(formHas).toEqual([25]);
     });
 
     for (const [of, stand] of [
@@ -358,6 +362,17 @@ describe('A brew session that starts', () => {
       ]);
     });
 
+    it('waits for it once, however often that is asked for', async () => {
+      void hand.run.waitForScale();
+      await listen();
+      await advance(1000);
+      expect(happened.filter((line) => line === 'it listens').length).toBe(1);
+      scale.put({ brew: 5 });
+      scale.report();
+      await advance();
+      expect(told.filter(({ kind }) => kind === 'started').length).toBe(1);
+    });
+
     it('is given up where another scale has come before it was set back, which was not tared', async () => {
       void hand.run.waitForScale();
       await advance(DELAY);
@@ -506,6 +521,7 @@ describe('A brew session that starts', () => {
       expect(hand.run.clock.now().seconds).toBe(0);
       hand.run.stopWaiting();
       expect(hand.run.clock.now()).toEqual({ seconds: 25, milliseconds: 300 });
+      expect(formHas).toEqual([0, 25]);
 
       await start();
       void hand.run.reset();
@@ -541,22 +557,50 @@ describe('A brew session that starts', () => {
       expect(hand.run.sources().weight).toBe('machine');
     });
 
-    it('has a brew of before not go on whose coffee it has tared away', async () => {
-      hand.connect(scale);
-      await hand.run.start('scaleButton');
-      scale.put({ brew: 20 });
-      await advance(500);
-      scale.report();
-      hand.run.stop('button');
-      const shot = hand.run.shotSoFar();
-      // As an import over it that tells no time.
-      hand.run.load({ measured: {} });
-      scale.report();
-      await start();
-      hand.run.stopWaiting();
+    describe('has a brew of before not go on whose coffee was tared away', () => {
+      const brewAndImport = async () => {
+        hand.connect(scale);
+        await hand.run.start('scaleButton');
+        scale.put({ brew: 20 });
+        await advance(500);
+        scale.report();
+        hand.run.stop('button');
+        const shot = hand.run.shotSoFar();
+        // As an import over it that tells no time.
+        hand.run.load({ measured: {} });
+        scale.report();
+        return shot;
+      };
+      const goesOn = (shot: Shot) => {
+        hand.run.load(shot);
+        return hand.run.clock.status().started;
+      };
 
-      hand.run.load(shot);
-      expect(hand.run.clock.status().started).toBeFalse();
+      it('for it', async () => {
+        const shot = await brewAndImport();
+        await start();
+        hand.run.stopWaiting();
+        expect(goesOn(shot)).toBeFalse();
+      });
+
+      it('for one that a sensor has asked for and that was refused', async () => {
+        const shot = await brewAndImport();
+        expect(goesOn(shot)).toBeTrue();
+        hand.run.load({ measured: { time: { seconds: 25, milliseconds: 0 } } });
+        scale.report();
+        const pressure = new RecordedPressure();
+        hand.devices.setPressureDevice(pressure);
+        hand.set({
+          pressure_threshold_active: true,
+          pressure_threshold_bar: 2,
+        });
+        hand.run.parts.sensorLinks.reset();
+        pressure.put(9);
+        pressure.report();
+        await advance(DELAY);
+        expect(told.at(-1).kind).toBe('startRefused');
+        expect(goesOn(shot)).toBeFalse();
+      });
     });
   });
 

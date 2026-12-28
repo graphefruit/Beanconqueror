@@ -248,11 +248,13 @@ export class SensorLinks {
 
   /**
    * The brew is gone without a reset, as one that a taken back import leaves behind: they start the
-   * next one again, but are told nothing. What reset() does besides waits for that.
+   * next one again, but are told nothing. What reset() does besides waits for that. Nobody has asked
+   * for another brew, so what is still under pressure or hot begins none.
    */
   public forgetBrew(): void {
     if (this.begun) {
       this.begun = false;
+      SENSORS.forEach((sensor) => this.mustFall.add(sensor));
       SENSORS.forEach((sensor) => this.join(sensor));
     }
   }
