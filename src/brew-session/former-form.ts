@@ -61,12 +61,7 @@ export interface FormerFormOptions extends BrewSessionOptions {
   readonly uncover: () => Promise<void>;
   /** Without the field of its time a form brews nothing, whatever asks for the start. */
   readonly showsTime: () => boolean;
-  /** Somebody has entered the time that stands there, which the form takes by itself. */
-  readonly timeIsEntered: () => boolean;
 }
-
-/** What a session cannot do yet. The old form does it by itself, with the parts of the session. */
-type StillInForm = 'enterTime' | 'offers' | 'press';
 
 /** What the old form still does of running a brew: the session tells it when. */
 export interface FormerForm extends Omit<
@@ -96,8 +91,8 @@ export interface FormerForm extends Omit<
   isSetBack(): Promise<void>;
 }
 
-/** The session as the old form has it: what it lends out goes into it step by step. */
-export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
+/** The session as the old form has it: with what it lends out. */
+export interface FormerFormSession extends BrewSession {
   readonly mode: BrewMode;
   /** The timer of the old form shows a time in it that was taken over from the last brew. */
   readonly clock: SessionClock;
@@ -110,8 +105,6 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
    */
   follow(form: FormerForm): () => void;
   ignoreWeight(ignored: boolean): void;
-  /** Somebody takes that time now. */
-  mark(mark: 'bloom' | 'firstDrip'): void;
   /**
    * Resolves once the brew has begun or waits for its machine, or does not: see BrewStart.ask().
    * 'startNow' in the wait for the machine begins it without.

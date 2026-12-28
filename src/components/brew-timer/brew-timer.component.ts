@@ -3,14 +3,10 @@ import {
   Component,
   computed,
   DestroyRef,
-  EventEmitter,
   inject,
   input,
-  Input,
   OnDestroy,
   OnInit,
-  output,
-  Output,
   signal,
   ViewChild,
 } from '@angular/core';
@@ -22,8 +18,6 @@ import moment from 'moment';
 
 import type { BrewEvent } from '../../brew-session/brew-session';
 import type { FormerFormSession } from '../../brew-session/former-form';
-import type { StopCause } from '../../brew-session/rules/machine-stop-rules';
-import type { StartCause } from '../../brew-session/rules/start-rules';
 import {
   clockTimeOf,
   timerDisplayFormat,
@@ -36,13 +30,10 @@ import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetim
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
-/**
- * What the timer has of the brew session: its clock, whose time is shown and set here, and all
- * that starting or setting it brings with it is one pass.
- */
+/** What the timer has of the brew session: the clock whose time it shows, and that somebody enters here. */
 export type TimedSession = Pick<
   FormerFormSession,
-  'clock' | 'events$' | 'progress' | 'reset' | 'resume' | 'stop'
+  'clock' | 'enterTime' | 'events$'
 >;
 
 @Component({
@@ -64,66 +55,17 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public readonly session = input.required<TimedSession>();
   private readonly clock = computed(() => this.session().clock);
   /**
-   * The time a new timer starts with, e.g. the stored time of a field that
-   * is rendered again. It is only read when the timer is created, which sets
-   * its clock back; after that the clock has the time.
+   * The time that stands there before the brew, e.g. the stored one of an edited brew. It is
+   * only read when the timer is created; from its start on the clock has the time.
    */
   public readonly initialSeconds = input<number>();
   public readonly initialMilliseconds = input<number>();
 
-  @Output() public bloomTimer = new EventEmitter();
-  @Output() public dripTimer = new EventEmitter();
-  @Output() public tareScale = new EventEmitter();
-  @Output() public listeningToScaleChange = new EventEmitter();
-  @Output() public ignoreWeight = new EventEmitter();
-  @Output() public unignoreWeight = new EventEmitter();
-
-  // It names its cause, and a start without one does not compile: whether a machine is told
-  // something hangs on it. The form starts the timer itself.
-  public readonly timerStartPressed = output<StartCause>();
-  /** Someone entered the time in its dialog. */
-  public readonly timeEntered = output<void>();
-  /** The clock was started or set here. Its ticks it tells by itself. */
-  public readonly clockChanged = output<void>();
-
   public displayingTime: string = moment().startOf('day').toISOString();
-
-  private _dripTimerVisible: boolean;
 
   @ViewChild('timerElement', { read: IonInput })
   public timerElement: IonInput;
 
-  get dripTimerVisible(): boolean {
-    return this._dripTimerVisible;
-  }
-
-  @Input() set dripTimerVisible(value: boolean) {
-    this._dripTimerVisible = value;
-
-    this.showDripTimer = this._dripTimerVisible;
-  }
-
-  private _bloomTimerVisible: boolean;
-
-  get bloomTimerVisible(): boolean {
-    return this._bloomTimerVisible;
-  }
-
-  // The brew flow and the maximized controls read these as fields.
-  private readonly bloomShown = signal(true);
-  public get showBloomTimer(): boolean {
-    return this.bloomShown();
-  }
-  public set showBloomTimer(value: boolean) {
-    this.bloomShown.set(value);
-  }
-  private readonly dripShown = signal(true);
-  public get showDripTimer(): boolean {
-    return this.dripShown();
-  }
-  public set showDripTimer(value: boolean) {
-    this.dripShown.set(value);
-  }
   private readonly listeningShown = signal(true);
   public get showListeningButton(): boolean {
     return this.listeningShown();
@@ -132,10 +74,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.listeningShown.set(value);
   }
 
-  @Input() set bloomTimerVisible(value: boolean) {
-    this._bloomTimerVisible = value;
-    this.showBloomTimer = this._bloomTimerVisible;
-  }
   private _listeningButtonVisible: boolean;
   set listeningButtonVisible(value: boolean) {
     this._listeningButtonVisible = value;
@@ -146,20 +84,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this._listeningButtonVisible;
   }
 
-  private readonly unignoreWeightActive = signal(false);
-  public get unignoreWeightButtonActive(): boolean {
-    return this.unignoreWeightActive();
-  }
-
   public readonly status = computed(() => this.clock().status());
-  /** What the graph asks of the timer. */
-  public get timer(): {
-    readonly runTimer: boolean;
-    readonly hasStarted: boolean;
-  } {
-    const { running, started } = this.status();
-    return { runTimer: running, hasStarted: started };
-  }
   public settings: Settings;
 
   constructor() {
@@ -193,10 +118,16 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.session()
       .events$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.hear(event));
-    this.clock().reset();
     // The input is not rendered yet; this writes the time into it.
     this.showAnew();
-    this.holdTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
+    // A field that is rendered again in a brew shows its time; only before one the clock has none.
+    if (this.clock().beganAt() === undefined) {
+      this.clock().reset();
+      this.holdTime(
+        this.initialSeconds() ?? 0,
+        this.initialMilliseconds() ?? 0,
+      );
+    }
   }
 
   public isTimerRunning() {
@@ -218,15 +149,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private fieldWrite: ReturnType<typeof setTimeout> | undefined;
-  /** For another brew: it is back at 0, and offers all of its buttons. */
+  /** For another brew: it is back at 0, and offers the wait for the scale again. */
   private showAnew(): void {
-    this.showBloomTimer = this.bloomTimerVisible;
-    this.showDripTimer = this.dripTimerVisible;
     this.showListeningButton = this.listeningButtonVisible;
-    if (this.unignoreWeightActive()) {
-      this.unignoreScaleWeight();
-    }
-
     this.takeClockTime();
     clearTimeout(this.fieldWrite);
     // A machine that is still read resets the time after the form is gone.
@@ -235,45 +160,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         this.updateBrewTimerText();
       }, 500);
     }
-  }
-
-  public __startTimer(_cause: StartCause = 'button') {
-    this.timerStartPressed.emit(_cause);
-  }
-
-  public __tareScale(): void {
-    this.tareScale.emit();
-  }
-
-  public pauseTimer(_cause: StopCause): void {
-    this.session().stop(_cause);
-  }
-
-  public ignoreScaleWeight() {
-    this.unignoreWeightActive.set(true);
-    this.ignoreWeight.emit();
-  }
-  public unignoreScaleWeight() {
-    this.unignoreWeightActive.set(false);
-    this.unignoreWeight.emit();
-  }
-
-  public startListening() {
-    this.showListeningButton = false;
-    this.listeningToScaleChange.emit();
-  }
-  public bloomTime(): void {
-    this.showBloomTimer = false;
-    this.bloomTimer.emit(this.getSeconds());
-  }
-
-  public dripTime(): void {
-    this.showDripTimer = false;
-    this.dripTimer.emit(this.getSeconds());
-  }
-
-  public __resumeTimer(): void {
-    this.session().resume('button');
   }
 
   public getSeconds(): number {
@@ -287,17 +173,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this.clock().beganAt();
   }
 
-  public reset() {
-    void this.session().reset();
-  }
-
-  private inPass(work: () => void): void {
-    this.session().progress.pass(work);
-  }
-
-  public changeEvent() {
-    this.clockChanged.emit();
-  }
   public setTime(seconds: number, milliseconds: number = 0): void {
     this.holdTime(seconds, milliseconds);
     this.updateBrewTimerText();
@@ -371,12 +246,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         modalData.data.displayingTime !== undefined
       ) {
         this.displayingTime = modalData.data.displayingTime;
-        this.inPass(() => {
-          this.clock().set(clockTimeOf(this.displayingTime));
-          this.updateBrewTimerText();
-          this.timeEntered.emit();
-          this.changeEvent();
-        });
+        this.session().enterTime(clockTimeOf(this.displayingTime));
+        this.showClockTime();
       }
     } finally {
       this._overLaytimeShown = false;

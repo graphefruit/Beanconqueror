@@ -1,7 +1,5 @@
 import { signal, WritableSignal } from '@angular/core';
 
-import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
-import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
@@ -263,25 +261,6 @@ describe('BrewBrewingComponent vessel', () => {
       component.preparationChosen();
 
       expect(component.data.vessel).toBe('carafe');
-    });
-  });
-
-  describe('taring', () => {
-    it('tares through the session, which notes a loaded scale', async () => {
-      const scale = new SayingScale();
-      const hand = new SessionByHand();
-      const { run } = hand;
-      hand.connect(scale);
-      Object.assign(component, { session: () => run, beanScaleTakes: {} });
-
-      await component.tareScale(undefined);
-      expect(run.taredWithLoad()).toBeFalse();
-
-      scale.weigh(238.4);
-      await component.tareScale(undefined);
-      expect(run.taredWithLoad()).toBeTrue();
-      expect(scale.commands).toEqual(['TARE', 'TARE']);
-      run.dispose();
     });
   });
 });

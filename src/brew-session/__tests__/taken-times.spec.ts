@@ -13,6 +13,7 @@ describe('A time that is taken while a brew session runs', () => {
 
   beforeEach(async () => {
     hand = new SessionByHand();
+    hand.choose({ wants: { bloom: true, firstDrip: true } });
     scale = new RecordedScale();
     hand.connect(scale);
     told = [];
@@ -35,7 +36,7 @@ describe('A time that is taken while a brew session runs', () => {
     scale.report();
     const { beverage } = hand.run.measured();
 
-    hand.run.mark('bloom');
+    hand.run.press('bloom');
 
     expect(hand.run.measured().bloom).toEqual(at(2));
     expect(hand.run.measured().beverage).toBe(beverage);
@@ -47,28 +48,17 @@ describe('A time that is taken while a brew session runs', () => {
     });
   });
 
-  it('is taken once by the scale, and by it alone where nobody was sooner', async () => {
-    const drips = () => told.filter(({ kind }) => kind === 'marked').length;
+  it('is taken once by the scale', async () => {
     await drip(3000, 1);
     await drip(1000, 2);
     expect(hand.run.measured().firstDrip).toEqual(at(3));
-    expect(drips()).toBe(1);
-
-    void hand.run.reset();
-    await advance(1000);
-    await hand.run.start('button');
-    await advance(1000);
-    hand.run.mark('firstDrip');
-    await drip(1000, 3);
-    expect(hand.run.measured().firstDrip).toEqual(at(1));
-    expect(drips()).toBe(2);
+    expect(told.filter(({ kind }) => kind === 'marked').length).toBe(1);
   });
 
   it('is in the shot, goes with its reset and is back once that shot is', async () => {
     await advance(2000);
-    hand.run.mark('bloom');
-    await advance(3000);
-    hand.run.mark('firstDrip');
+    hand.run.press('bloom');
+    await drip(3000, 1);
     hand.run.stop('button');
     const shot: Shot = hand.run.shotSoFar();
     expect(shot.measured).toEqual(
@@ -90,7 +80,7 @@ describe('A time that is taken while a brew session runs', () => {
       await hand.run.start('button');
       await advance(2000);
       if (mark) {
-        hand.run.mark('bloom');
+        hand.run.press('bloom');
       }
       hand.run.stop('button');
       hand.run.resume('button');

@@ -7,6 +7,7 @@ import type { BrewEvent, BrewState, Shot } from './brew-session';
 import { Passes } from './passes';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
+import type { ClockTime } from './rules/timer-status';
 
 type Waiting = Extract<BrewState, { phase: 'waiting' }>;
 /** Where a brew stands, without what a view gets to see beside it. */
@@ -149,6 +150,15 @@ export class BrewProgress {
       : { phase: 'before' };
     this.stand.set(stand);
     this.publish(stand);
+  }
+
+  /** Somebody has put the time right of the brew that is over, and with it that of its shot. */
+  public correctsTime(time: ClockTime): void {
+    const stand = untracked(this.stand);
+    if (stand.phase === 'done') {
+      const shot = stand.shot();
+      this.shows({ ...shot, measured: { ...shot.measured, time } });
+    }
   }
 
   /**

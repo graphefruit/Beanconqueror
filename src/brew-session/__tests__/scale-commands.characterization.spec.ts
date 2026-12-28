@@ -354,15 +354,16 @@ describe('A scale in a brew', () => {
   it('is not set back in a brew that began before the machine had answered', async () => {
     const machine = new SanremoStub();
     machine.answersAfter = 5000;
-    const scale = new BleScale();
+    const scale = new BleScale(SCALES.lunar);
     await openWith({ scale }, { style: ESPRESSO, machine, unanswered: true });
 
     const told = await scale.commandsDuring(async () => {
-      await driver.press('start');
+      // By then only the scale can start one.
+      scale.pressButton('start');
       await driver.wait(10_000);
     });
 
-    expect(told).toEqual(['START']);
+    expect(told).toEqual([]);
     expect(driver.result().brew.brew_time).toBe(10);
     expect(weights().length).toBe(100);
   });

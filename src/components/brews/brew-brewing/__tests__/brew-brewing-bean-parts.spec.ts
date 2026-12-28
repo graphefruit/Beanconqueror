@@ -190,16 +190,14 @@ describe('BrewBrewingComponent with several beans', () => {
       expect(hint(form).take.note).toBe('FROM_ZERO');
     });
 
-    it('starts the next bean from 0 once the app tared the scale', async () => {
+    it('starts the next bean from 0 once the app tared the scale', () => {
       // Its 0 g can come later.
-      const tare = spyOn(link.link, 'tare').and.resolveTo(true);
       const form = component();
       takePart(form, 0, 9);
 
-      await form.tareScale(undefined);
+      (form as unknown as { scaleTared(by: 'app'): void }).scaleTared('app');
       takePart(form, 1, 18);
 
-      expect(tare).toHaveBeenCalledTimes(1);
       expect(data.bean_parts[1].grind_weight).toBe(18);
     });
 

@@ -114,7 +114,6 @@ describe('A session that a screen has opened', () => {
         countsDown: () => undefined,
         uncover: () => Promise.resolve(),
         showsTime: () => true,
-        timeIsEntered: () => false,
       }),
     );
     await session.open();

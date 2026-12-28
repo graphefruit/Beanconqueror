@@ -65,6 +65,7 @@
         "STOP_WAITING": "Warten beenden",
         "STOP_WAITING_SHORT": "Beenden",
         "WAITING": "Starte den Bezug jetzt an der Maschine",
+        "LOOKING_FOR_MACHINE": "Die Maschine wird noch gesucht",
         "WAITING_STOPPED": "Es wird nicht mehr auf die Maschine gewartet",
         "WAITING_FOR_SCALE_STOPPED": "Es wird nicht mehr auf die Waage gewartet",
         "TIMER_STARTED": "Timer gestartet",

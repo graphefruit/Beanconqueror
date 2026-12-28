@@ -62,6 +62,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       shotImport: signal(undefined),
       creationDate: signal(''),
       uiLog: { log: () => undefined },
+      changeDetectorRef: { markForCheck: () => undefined },
       checkChanges,
       changedRating: jasmine.createSpy('changedRating'),
       timer: {

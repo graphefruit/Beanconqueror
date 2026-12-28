@@ -117,6 +117,7 @@ describe('start rules', () => {
   describe('startTriggers', () => {
     const ALL: StartInput = {
       machine: undefined,
+      looksForMachine: false,
       barista: false,
       espresso: true,
       devices: { scale: true, pressureSensor: true, thermometer: true },
@@ -175,6 +176,10 @@ describe('start rules', () => {
 
     it('lets no device start a shot of the barista mode', () => {
       expect(startTriggers({ ...ALL, barista: true })).toEqual(NOTHING);
+    });
+
+    it('starts nothing by a device while the machine is looked for, as nobody knows what it can do', () => {
+      expect(startTriggers({ ...ALL, looksForMachine: true })).toEqual(NOTHING);
     });
 
     it('takes the pressure for espresso only', () => {

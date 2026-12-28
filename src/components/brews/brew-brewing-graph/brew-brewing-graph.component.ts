@@ -654,9 +654,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** A tap on the pressure, where a sensor measures it. */
   public resetPressure() {
-    if (this.sources().pressure === 'pressureSensor') {
-      this.parts.sensorLinks.zeroPressure();
-    }
+    this.session().press('zeroPressure');
   }
 
   private toggleGraphElementsOnBaristaMode() {
@@ -1351,14 +1349,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.baristamode === false) {
       this.resize(this.canvaContainer.nativeElement.offsetWidth, GRAPH_HEIGHT);
     }
-  }
-
-  public ignoreWeightClicked() {
-    this.session().ignoreWeight(true);
-  }
-
-  public unignoreWeightClicked() {
-    this.session().ignoreWeight(false);
   }
 
   public async chooseGraphToSetAsReference() {

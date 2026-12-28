@@ -52,6 +52,7 @@ describe('A shot that its machine reports', () => {
         bluetooth_scale_tare_on_start_timer: true,
       },
     });
+    hand.choose({ wants: { bloom: true, firstDrip: true } });
     scale = new RecordedScale();
     hand.connect(scale);
     told = [];
@@ -222,7 +223,7 @@ describe('A shot that its machine reports', () => {
     machine.unreachable();
     await weigh(3);
     await weigh(4);
-    hand.run.mark('bloom');
+    hand.run.press('bloom');
     const { beverage, ...times } = hand.run.measured();
     expect(beverage).toBe(4);
     expect(Object.keys(times)).toEqual(['firstDrip', 'bloom']);

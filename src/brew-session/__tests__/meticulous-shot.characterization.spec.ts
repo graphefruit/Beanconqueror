@@ -361,18 +361,21 @@ describe('Brew session', () => {
         expect(driver.result().brew.pressure_profile).toBe('Evening'));
     });
 
-    it('gives each brew the name of its own shot, also one that begins without a reset', async () => {
-      // The form of the other method has no timer, so the first one gets a new
-      // one, which knows of no brew that stopped within its first second.
+    it('gives each brew the name of its own shot, also after another method without a timer', async () => {
       await open({ chosen: '' }, { otherMethod: { hides: ['brew_time'] } });
       await driver.press('waitForMachine');
       machine.brew();
       await driver.wait(1800);
       await driver.press('finish');
       expect(driver.result().brew.pressure_profile).toBe('Morning');
+      const time = await driver.shown('time');
       await driver.changeMethod();
       await driver.changeMethod();
+      // The brew is still there, though the timer is a new one.
+      expect(driver.buttons().side).toContain('resume');
+      expect(await driver.shown('time')).toBe(time);
 
+      await driver.press('reset');
       machine.choose('evening');
       await driver.press('waitForMachine');
       machine.brew();

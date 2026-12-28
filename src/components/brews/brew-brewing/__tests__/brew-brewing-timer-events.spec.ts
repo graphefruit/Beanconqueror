@@ -116,12 +116,16 @@ describe('BrewBrewingComponent timer events', () => {
     );
   });
 
-  it('hands ignoring the weight of the scale on to the graph', () => {
-    component.ignoreWeightClicked();
-    component.unignoreWeightClicked();
+  it('vibrates once the app has tared the scale, and forgets what it has weighed of the beans', () => {
+    Object.assign(component, { beanScaleHint: 'from 9 g on' });
+    hear({ kind: 'tared', by: 'app' });
+    expect(vibrate).not.toHaveBeenCalled();
+    expect(component['beanScaleHint']).toBeUndefined();
 
-    expect(graph.ignoreWeightClicked).toHaveBeenCalledTimes(1);
-    expect(graph.unignoreWeightClicked).toHaveBeenCalledTimes(1);
+    component.settings.haptic_feedback_active = true;
+    component.settings.haptic_feedback_tare = true;
+    hear({ kind: 'tared', by: 'app' });
+    expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
   it('reads the time from the timer, and none without it', () => {

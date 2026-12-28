@@ -19,6 +19,7 @@ import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import type { ISettings } from '../../../../interfaces/settings/iSettings';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
 import {
@@ -95,13 +96,17 @@ describe('BrewBrewingComponent with devices that come and go', () => {
   });
 
   /** Opens the form; sensors are heard before a brew only where they can start it. */
-  const openWith = (devices: NearbyDevices) =>
+  const openWith = (
+    devices: NearbyDevices,
+    settings: Partial<ISettings> = {},
+  ) =>
     form.open({
       pressure: undefined,
       devices,
       settings: {
         pressure_threshold_active: true,
         temperature_threshold_active: true,
+        ...settings,
       },
     });
 
@@ -217,7 +222,11 @@ describe('BrewBrewingComponent with devices that come and go', () => {
 
     beforeEach(async () => {
       scale = new BleScale();
-      await openWith({ scale });
+      await openWith(
+        { scale },
+        // No first drip by then.
+        { bluetooth_scale_first_drip_threshold: 20 },
+      );
       await driver.press('start');
       scale.put({ brew: 12 });
       await driver.wait(2000);

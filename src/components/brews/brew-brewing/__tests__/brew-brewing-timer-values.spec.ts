@@ -13,6 +13,7 @@ import type {
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
+import { TakenTimes } from '../../../../brew-session/taken-times';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -224,12 +225,16 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(shown.textContent).toBe('0:00');
     });
 
+    /** As a tap has it, whatever the brew offers. */
+    const takes = (mark: 'bloom' | 'firstDrip') =>
+      new TakenTimes(hand.run.parts, hand.run.progress).take(mark, 'user');
+
     it('sets bloom time and first drip to the running brew time', () => {
       settings.brew_milliseconds = true;
       hand.run.clock.show({ seconds: 7, milliseconds: 250 });
 
-      component.setCoffeeBloomingTime();
-      component.setCoffeeDripTime();
+      takes('bloom');
+      takes('firstDrip');
 
       expect(data).toEqual(
         jasmine.objectContaining({
@@ -249,7 +254,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       for (const milliseconds of [false, true]) {
         settings.brew_milliseconds = milliseconds;
 
-        component.setCoffeeDripTime();
+        takes('firstDrip');
 
         expect(data.coffee_first_drip_time).toBe(1);
         expect(data.coffee_first_drip_time_milliseconds).toBe(0);

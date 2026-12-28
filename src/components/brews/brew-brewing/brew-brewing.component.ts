@@ -74,6 +74,7 @@ import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
 import type {
+  BrewAction,
   BrewEvent,
   ChosenAtMachine,
   LoadedShot,
@@ -117,8 +118,8 @@ import {
 } from '../../../brew-session/rules/measured-weight';
 import {
   countsFromZero,
+  isTap,
   shotStart,
-  type StartCause,
 } from '../../../brew-session/rules/start-rules';
 import {
   brewStart,
@@ -290,19 +291,27 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
 };
 
 /** The buttons of the bar that pass a tap on to the timer. */
-const TIMER_BAR_ACTIONS: Partial<
-  Record<BrewBarAction, (_timer: BrewTimerComponent) => void>
-> = {
-  start: (_timer) => _timer.__startTimer(),
-  waitForMachine: (_timer) => _timer.__startTimer(),
-  waitForScale: (_timer) => _timer.startListening(),
-  finish: (_timer) => _timer.pauseTimer('button'),
-  resume: (_timer) => _timer.__resumeTimer(),
-  reset: (_timer) => _timer.reset(),
-  tare: (_timer) => _timer.__tareScale(),
-  bloom: (_timer) => _timer.bloomTime(),
-  drip: (_timer) => _timer.dripTime(),
+/** What a button of the bar asks of the brew; those that are missing are of the form, or worked out. */
+const ASKED_BY_BAR: Partial<Record<BrewBarAction, BrewAction>> = {
+  start: 'start',
+  waitForMachine: 'waitForMachine',
+  waitForScale: 'waitForScale',
+  startNow: 'startNow',
+  stopWaiting: 'stopWaiting',
+  finish: 'finish',
+  resume: 'resume',
+  reset: 'reset',
+  tare: 'tare',
+  bloom: 'bloom',
+  drip: 'firstDrip',
 };
+
+/** What begins a brew by a tap. */
+const STARTS: readonly BrewAction[] = [
+  'start',
+  'waitForMachine',
+  'waitForScale',
+];
 
 /** Why the time shown has to be reset before the start, by who records the brew. */
 const START_LOCKED = {
@@ -426,7 +435,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private lagTaughtBy: BrewFlow | undefined;
 
   /** Runs the brew. It is opened in ngOnInit(), as the inputs say of what kind it is. */
-  protected readonly session = signal<FormerFormSession | undefined>(undefined);
+  public readonly session = signal<FormerFormSession | undefined>(undefined);
+  /** What whoever has asked for the start wants to say of it. */
+  private tellsStart: (() => void) | undefined;
   /** The session writes each sample into it, and every graph of the brew is drawn from it. */
   protected readonly chart = new FlowSeriesBuffer();
   @ViewChild('timer', { static: false }) public timer: BrewTimerComponent;
@@ -598,6 +609,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly bloomTimerShown = computed(() =>
     this.withLayout(bloomTimerShown),
   );
+  private readonly firstDripShown = computed(() =>
+    this.withLayout(dripTimerShown),
+  );
   /**
    * The first drip button, only where the app does not detect the drip
    * itself; a detected time is changed by a tap on its mark in the graph.
@@ -748,6 +762,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const timer = this.brewTimer();
     const session = this.session();
     const status = session?.clock.status() ?? NEW_TIMER_STATUS;
+    const offers = session?.offers();
     const start = this.offeredStart();
     return brewBarButtons({
       started: status.started,
@@ -756,12 +771,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       listening: start.waitsForScale && timer?.showListeningButton === false,
       awaitsShot: session?.progress.awaitsShot() === true,
       scale: session?.parts.inReach().weight === 'scale',
+      // Its place stays while the start gets ready, though a tare would come in between.
       canTare: session?.parts.scaleLink.canTare() === true,
       ...start,
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
-      bloom: timer?.showBloomTimer === true,
-      drip: timer?.showDripTimer === true,
+      bloom: offers?.has('bloom') === true,
+      drip: offers?.has('firstDrip') === true,
       rating: this.brewFields().includes('rating'),
       importOffered: this.preparationDeviceSection()?.importOffered() === true,
       imported: !!this.shotImport(),
@@ -769,9 +785,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   });
   public readonly barClock = computed(() => brewBarClock(this.timerSeconds()));
   /** "Ignore scale weight" is pressed. */
-  public readonly barIgnored = computed(
-    () => this.brewTimer()?.unignoreWeightButtonActive === true,
-  );
+  public readonly barIgnored = computed(() => {
+    const state = this.session()?.state();
+    return state?.phase === 'running' && state.weightIgnored;
+  });
 
   /**
    * What the brew has chosen at the connected machine: its own object, so it is as it is now.
@@ -793,91 +810,100 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   private readonly plan = planOfForm({
     data: () => this.data,
-    settings: () => this.settings,
     style: () => this.preparation()?.style_type,
     choice: this.chosenAtMachine,
     typedBeverage: () => this.typedBeverage(),
+    showsBloom: () => !this.baristamode && this.bloomTimerShown(),
+    showsFirstDrip: () => !this.baristamode && this.firstDripShown(),
+    findsFirstDrip: () => !this.dripTimerShown(),
     oneOfTwoCups: () => this.brewBrewingGraphEl?.espressoJustOneCup === true,
   });
 
   /** A button of the bar; saving is the form's own. */
-  public barPressed(_action: BrewBarAction): void {
-    if (_action === 'import') {
+  public barPressed(action: BrewBarAction): void {
+    if (action === 'import') {
       void this.brewBrewingPreparationDeviceEl?.importShot();
       return;
     }
-    const timer = this.timer;
-    if (!timer) {
+    if (action === 'rate') {
+      this.focusRating();
       return;
     }
-    TIMER_BAR_ACTIONS[_action]?.(timer);
-    switch (_action) {
-      case 'timer':
-        this.startByHand(timer);
-        break;
-      case 'stopWaiting':
-        this.stopWaiting();
-        break;
-      case 'startNow':
-        timer.__startTimer('startNow');
-        break;
-      case 'ignore':
-        if (this.barIgnored()) {
-          timer.unignoreScaleWeight();
-          this.announcer.announce(this.translate.instant('LIVE.WEIGHT_TAKEN'));
-        } else {
-          timer.ignoreScaleWeight();
-          this.announcer.announce(
-            this.translate.instant('LIVE.WEIGHT_IGNORED'),
-          );
-        }
-        break;
-      case 'bloom':
-        this.announceTaken(
-          'BREW_DATA_COFFEE_BLOOMING_TIME',
-          this.data.coffee_blooming_time,
-        );
-        break;
-      case 'drip':
-        this.announceTaken(
-          'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
-          this.data.coffee_first_drip_time,
-        );
-        break;
-      case 'rate':
-        this.focusRating();
-        break;
+    const said = this.saidOf(action);
+    this.askedInBar(action);
+    if (said) {
+      this.announcer.announce(said());
     }
   }
 
-  /** The timer runs through the wait for the machine, but not through that for the first weight. */
-  private stopWaiting(): void {
-    const forMachine = this.brewBrewingGraphEl?.awaitsShot() === true;
-    this.session().stopWaiting();
-    this.offerWaitForScale();
-    this.announcer.announce(
-      this.translate.instant(
-        forMachine
-          ? 'BREW_BAR.WAITING_STOPPED'
-          : 'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
-      ),
-    );
+  /** The large controls ask for the same without a word. */
+  private askedInBar(action: BrewBarAction): void {
+    const session = this.session();
+    if (action === 'waitForScale' && this.timer) {
+      this.timer.showListeningButton = false;
+    }
+    if (action === 'ignore') {
+      session.press(this.barIgnored() ? 'countWeight' : 'ignoreWeight');
+    } else if (action === 'timer') {
+      // Beside an import, or in the wait for a machine that may not report its shot.
+      this.press(session.progress.awaitsShot() ? 'startNow' : 'start');
+    } else if (action in ASKED_BY_BAR) {
+      this.press(ASKED_BY_BAR[action]);
+    }
+    if (action === 'stopWaiting') {
+      this.offerWaitForScale();
+    }
+  }
+
+  /** `onStart`: once the brew has begun with it, not in the wait for its machine. */
+  public press(action: BrewAction, onStart?: () => void): void {
+    const session = this.session();
+    this.tellsStart = onStart;
+    if (STARTS.includes(action) && session.busy()?.why === 'machine') {
+      void this.uiToast.showInfoToast('BREW_BAR.LOOKING_FOR_MACHINE');
+      return;
+    }
+    session.press(action);
+  }
+
+  /** What a screen reader is told of that button once it has done its work. */
+  private saidOf(action: BrewBarAction): (() => string) | undefined {
+    const text = (key: string) => () => this.translate.instant(key) as string;
+    const awaitsShot = this.session().progress.awaitsShot();
+    switch (action) {
+      case 'stopWaiting':
+        return text(
+          awaitsShot
+            ? 'BREW_BAR.WAITING_STOPPED'
+            : 'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
+        );
+      case 'timer':
+        return awaitsShot ? text('BREW_BAR.TIMER_STARTED') : undefined;
+      case 'ignore':
+        return text(
+          this.barIgnored() ? 'LIVE.WEIGHT_TAKEN' : 'LIVE.WEIGHT_IGNORED',
+        );
+      case 'bloom':
+        return () =>
+          this.takenText(
+            'BREW_DATA_COFFEE_BLOOMING_TIME',
+            this.data.coffee_blooming_time,
+          );
+      case 'drip':
+        return () =>
+          this.takenText(
+            'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
+            this.data.coffee_first_drip_time,
+          );
+      default:
+        return undefined;
+    }
   }
 
   /** The wait for the first weight is over, and has to be tapped anew. */
   private offerWaitForScale(): void {
     if (this.timer) {
       this.timer.showListeningButton = this.timer.listeningButtonVisible;
-    }
-  }
-
-  /** The timer beside an import, or for a machine that does not report its shot. */
-  private startByHand(_timer: BrewTimerComponent): void {
-    if (this.brewBrewingGraphEl?.awaitsShot()) {
-      void this.session().start('startNow');
-      this.announcer.announce(this.translate.instant('BREW_BAR.TIMER_STARTED'));
-    } else {
-      _timer.__startTimer();
     }
   }
 
@@ -926,10 +952,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /** "Bloom time, 0:40": the value went into its field, the button is gone. */
-  private announceTaken(_label: string, _seconds: number): void {
-    this.announcer.announce(
-      `${this.translate.instant(_label)}, ${brewBarClock(_seconds)}`,
-    );
+  private takenText(label: string, seconds: number): string {
+    return `${this.translate.instant(label)}, ${brewBarClock(seconds)}`;
   }
 
   /** "Rating" in the bar takes the focus to the rating, wherever it stands. */
@@ -1249,8 +1273,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         bar: {
           buttons: this.barButtons,
           // The large controls take a time without saying it.
-          press: (action: BrewBarAction) =>
-            TIMER_BAR_ACTIONS[action]?.(this.timer),
+          press: (action: BrewBarAction) => this.askedInBar(action),
         },
       },
     });
@@ -1382,14 +1405,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.checkChanges();
         });
     }
-  }
-
-  public setCoffeeDripTime(): void {
-    this.session().mark('firstDrip');
-  }
-
-  public setCoffeeBloomingTime(): void {
-    this.session().mark('bloom');
   }
 
   /** A time of this brew goes into its field. */
@@ -1652,9 +1667,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       measured[name] !== undefined && measured[name] !== before[name];
     if (isNew('temperature')) {
       this.data.brew_temperature = measured.temperature;
+      this.changeDetectorRef.markForCheck();
     }
     if (isNew('profile')) {
       this.data.pressure_profile = measured.profile;
+      this.changeDetectorRef.markForCheck();
     }
     const amounts = WEIGHED_AMOUNTS.filter(isNew);
     amounts.forEach((amount) => this.takeWeighed(amount, measured[amount]));
@@ -1671,11 +1688,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   private brewTells(event: BrewEvent): void {
     this.takeMeasured();
-    if (event.kind === 'tared' && event.by === 'scale') {
-      // Also where nothing was weighed yet: what was typed counts from 0 g then, too.
-      const { kind } = this.session().sources();
-      this.data[FIELD_OF_AMOUNT[weighedAmount(kind)]] = 0;
-      this.changeDetectorRef.markForCheck();
+    if (event.kind === 'tared') {
+      this.scaleTared(event.by);
     }
     if (event.kind === 'marked') {
       this.takeMark(event);
@@ -1710,6 +1724,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.countAnew();
     }
     this.followStart(event);
+    this.tellStart(event);
+  }
+
+  /** After all else that is said of it. */
+  private tellStart(event: BrewEvent): void {
+    if (event.kind !== 'started' || event.waitedFor === 'machine') {
+      return;
+    }
+    if (this.tellsStart && isTap(event.by)) {
+      this.session().progress.next(this.tellsStart);
+    }
+    this.tellsStart = undefined;
   }
 
   /** Somebody has set the timer of the scale back; the brew follows only with a "yes". */
@@ -2091,7 +2117,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             false,
           ),
         showsTime: () => !!this.timer,
-        timeIsEntered: () => this.brewTimeEntered,
       }),
     );
     session.readings.changes$.subscribe(() => this.takeMeasured());
@@ -2112,10 +2137,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return this.translate.instant('STARTING_IN', { time }) as string;
   }
 
-  public startListeningToScaleChange(): Promise<void> {
-    return this.session().waitForScale();
-  }
-
   /** The brew began: with the tap, or with the report of the machine. */
   private feelStart(): void {
     if (
@@ -2125,9 +2146,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.hapticService.vibrate();
     }
   }
-
-  /** The time of this brew was entered in the dialog of its timer. */
-  protected brewTimeEntered = false;
 
   /** The session has heard the tick by then, with which the brew can be over. */
   private clockTicked(): void {
@@ -2221,10 +2239,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public timerStartPressed(_cause: StartCause): Promise<void> {
-    return this.session().start(_cause);
-  }
-
   /**
    * A time that is entered starts nothing at a machine: it can belong to a
    * brew that is over. The script of a Xenia follows the drip itself, see
@@ -2245,14 +2259,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       // Taken back: the scale finds it anew. Where it cannot, its button does not come back.
       this.session()?.parts.measuredValues.forgetTimes(['firstDrip']);
     }
-  }
-
-  public ignoreWeightClicked() {
-    this.brewBrewingGraphEl.ignoreWeightClicked();
-  }
-
-  public unignoreWeightClicked() {
-    this.brewBrewingGraphEl.unignoreWeightClicked();
   }
 
   /** The brew is over, and `_cause` has ended it. */
@@ -2477,19 +2483,21 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public async tareScale(_event) {
-    const scale = this.session()?.parts.scaleLink;
-    if (scale?.connected()) {
-      void scale.tare();
-      this.session().progress.tell({ kind: 'tared', by: 'app' });
-      this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
-      this.beanScaleHint = undefined;
-      if (
-        this.settings.haptic_feedback_active &&
-        this.settings.haptic_feedback_tare
-      ) {
-        this.hapticService.vibrate();
-      }
+  private scaleTared(by: 'app' | 'scale'): void {
+    if (by === 'scale') {
+      // Also where nothing was weighed yet: what was typed counts from 0 g then, too.
+      const { kind } = this.session().sources();
+      this.data[FIELD_OF_AMOUNT[weighedAmount(kind)]] = 0;
+      this.changeDetectorRef.markForCheck();
+      return;
+    }
+    this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
+    this.beanScaleHint = undefined;
+    if (
+      this.settings.haptic_feedback_active &&
+      this.settings.haptic_feedback_tare
+    ) {
+      this.hapticService.vibrate();
     }
   }
 

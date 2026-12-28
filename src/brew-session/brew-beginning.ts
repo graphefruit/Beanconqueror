@@ -12,12 +12,7 @@ import type { Sensor } from './sensor-links';
 export interface BeginningBrew {
   readonly app: AppOfBrew;
   readonly options: Pick<FormerFormOptions, 'mode'> &
-    Partial<
-      Pick<
-        FormerFormOptions,
-        'countsDown' | 'showsTime' | 'timeIsEntered' | 'uncover'
-      >
-    >;
+    Partial<Pick<FormerFormOptions, 'countsDown' | 'showsTime' | 'uncover'>>;
   readonly progress: BrewProgress;
   readonly devices: Pick<BrewDevices, 'begin' | 'forgetBrewBefore' | 'hold'>;
   readonly cover: FormerFormOptions['cover'];
@@ -26,6 +21,8 @@ export interface BeginningBrew {
   /** Throws away what was here. Returns what sets the devices back after that. */
   readonly throwAway: () => () => Promise<void>;
   readonly reset: () => Promise<void>;
+  /** Somebody has entered the time that stands there. */
+  readonly timeIsEntered: () => boolean;
   readonly listensForWeight: FormerForm['listensForWeight'];
 }
 
@@ -171,12 +168,12 @@ export class BrewBeginning {
   }
 
   private standingTime(): StandingTime {
-    const { options, progress } = this.brew;
+    const { options, progress, timeIsEntered } = this.brew;
     return {
       seconds: this.parts.clock.now().seconds,
       stored: options.mode.stored,
       measured: progress.phase() === 'done',
-      entered: options.timeIsEntered?.() ?? false,
+      entered: timeIsEntered(),
       suppliers: this.parts.sources(),
     };
   }

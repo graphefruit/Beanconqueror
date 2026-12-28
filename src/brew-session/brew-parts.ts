@@ -28,6 +28,7 @@ import { MeasuredValues } from './measured-values';
 import type { Passes } from './passes';
 import { ReadingPath, type ReadingPathListener } from './reading-path';
 import type { SilentDevice } from './rules/deviceSilenceHint';
+import { holdsUpStart } from './rules/machine-capabilities';
 import {
   suppliersInReach,
   type ConnectedForBrew,
@@ -167,6 +168,7 @@ export class BrewParts {
   public readonly triggers = computed(() =>
     startTriggers({
       machine: this.machineLink.chosen(),
+      looksForMachine: holdsUpStart(this.options.machine?.connection()),
       barista: this.isSeries(),
       espresso: this.isEspresso(),
       devices: {

@@ -26,7 +26,7 @@ describe('A brew session that starts', () => {
   let told: BrewEvent[];
   /** What happens, in turn. */
   let happened: string[];
-  let form: { showsTime: boolean; timeIsEntered: boolean };
+  let form: { showsTime: boolean };
   /** The seconds each time that the form was told of another time. */
   let formHas: number[];
   let isAway: boolean;
@@ -57,7 +57,7 @@ describe('A brew session that starts', () => {
   ): void {
     hand?.run.dispose();
     [told, happened, formHas] = [[], [], []];
-    form = { showsTime: true, timeIsEntered: false };
+    form = { showsTime: true };
     message = { comes: 0, goes: 0 };
     hand = new SessionByHand({
       mode,
@@ -76,7 +76,6 @@ describe('A brew session that starts', () => {
       clockSetBySession: () => formHas.push(hand.run.clock.now().seconds),
       countsDown: (secondsLeft) => happened.push(`still ${secondsLeft}`),
       showsTime: () => form.showsTime,
-      timeIsEntered: () => form.timeIsEntered,
     });
     hand.run.follow({
       isSetBack: () => Promise.resolve(),
@@ -221,10 +220,7 @@ describe('A brew session that starts', () => {
       ],
       [
         'that somebody has entered',
-        () => {
-          show(25);
-          form.timeIsEntered = true;
-        },
+        () => hand.run.enterTime({ seconds: 25, milliseconds: 0 }),
       ],
       [
         'stored with an edited brew',
@@ -250,7 +246,6 @@ describe('A brew session that starts', () => {
         expect(phase()).toBe(before);
         expect(hand.run.clock.now().seconds).toBe(25);
 
-        form.timeIsEntered = false;
         void hand.run.reset();
         await start();
         expect(phase()).toBe('running');
@@ -718,8 +713,7 @@ describe('A brew session that starts', () => {
     hand.connect(scale);
     void hand.run.waitForScale();
     await advance(SET_BACK.length * DELAY);
-    hand.run.clock.show({ seconds: 25, milliseconds: 0 });
-    form.timeIsEntered = true;
+    hand.run.enterTime({ seconds: 25, milliseconds: 0 });
     await hand.run.start('pressure');
     expect(phase()).toBe('before');
   });

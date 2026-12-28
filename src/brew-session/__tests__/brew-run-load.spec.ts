@@ -427,7 +427,7 @@ describe('A shot that a brew session shows', () => {
     it('has the time that somebody has entered since', async () => {
       await brew(3000);
       hand.run.stop('button');
-      hand.run.clock.set({ seconds: 25, milliseconds: 0 });
+      hand.run.enterTime({ seconds: 25, milliseconds: 0 });
 
       expect(hand.run.shotSoFar().measured.time.seconds).toBe(25);
     });

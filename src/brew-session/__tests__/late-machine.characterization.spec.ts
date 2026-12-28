@@ -226,19 +226,21 @@ describe('Brew session', () => {
 
   describe('with another method that is chosen while a Meticulous is still looked for', () => {
     let sensor: RecordedPressure;
+    let scale: RecordedScale;
 
-    /** No message covers the form by then. The user goes on before the machine of that method is let go. */
+    /** No message covers the form by then. The scale goes on before the machine of that method is let go. */
     const change = async (
       from: PREPARATION_STYLE_TYPE,
       to: PREPARATION_STYLE_TYPE,
     ) => {
       sensor = new RecordedPressure();
+      scale = new RecordedScale();
       await driver.open({
         mode: 'form',
         style: from,
         otherMethod: { style: to },
         machine: Object.assign(aMeticulous(), { connectsAfter: 60_000 }),
-        scale: new RecordedScale(),
+        scale,
         pressure: sensor,
         unanswered: true,
       });
@@ -251,7 +253,7 @@ describe('Brew session', () => {
     ] as const) {
       it(`brews what is chosen then and not ${from}: ${to}`, async () => {
         await change(from, to);
-        await driver.press('start');
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
         await driver.play(STEADY_POUR, { to: 10_000 });
         await driver.press('finish');
 
@@ -266,9 +268,10 @@ describe('Brew session', () => {
     it('takes no pressure for a filter method, and tells its sensor nothing', async () => {
       await change(ESPRESSO, POUR_OVER);
       sensor.put(9);
-      await driver.press('start');
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
       await driver.wait(1000);
 
+      expect(phase()).toBe('running');
       expect(driver.result().flow.pressureFlow).toEqual([]);
       expect(driver.result().toSensor).toEqual([]);
     });

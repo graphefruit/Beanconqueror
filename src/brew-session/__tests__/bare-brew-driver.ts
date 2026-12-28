@@ -5,6 +5,8 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { first } from 'rxjs';
+
 import { Brew } from '../../classes/brew/brew';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
 import type {
@@ -17,6 +19,7 @@ import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { advance } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import type {
+  BrewAction,
   BrewEvent,
   BrewReading,
   BrewState,
@@ -26,8 +29,6 @@ import type {
 } from '../brew-session';
 import { openForFormerForm } from '../brew-sessions.service';
 import { modeOfFormerForm, type FormerFormSession } from '../former-form';
-import { chosenMachine } from '../rules/machine-capabilities';
-import { shotStart } from '../rules/start-rules';
 import type {
   BrewResult,
   BrewSessionDriver,
@@ -44,6 +45,21 @@ import type { RecordedScale } from './recorded-devices';
 const OPENING_MS = 2000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
+
+/** What a button of the bar asks of the session. */
+const SAME_AS_IN_BAR: Partial<Record<BrewBarAction, BrewAction>> = {
+  start: 'start',
+  waitForMachine: 'waitForMachine',
+  waitForScale: 'waitForScale',
+  startNow: 'startNow',
+  stopWaiting: 'stopWaiting',
+  finish: 'finish',
+  resume: 'resume',
+  reset: 'reset',
+  tare: 'tare',
+  bloom: 'bloom',
+  drip: 'firstDrip',
+};
 
 type Bare = Pick<
   BrewSessionDriver,
@@ -137,51 +153,23 @@ class BareBrewDriver implements Bare {
   }
 
   public async tap(action: BrewBarAction): Promise<void> {
-    switch (action) {
-      case 'start':
-      case 'waitForMachine':
-        void this.session.start('button');
-        break;
-      case 'waitForScale':
-        void this.session.waitForScale();
-        break;
-      case 'stopWaiting':
-        this.session.stopWaiting();
-        break;
-      case 'save':
-        this.session.endForSaving();
-        break;
-      case 'finish':
-        this.session.stop('button');
-        break;
-      case 'resume':
-        this.session.resume('button');
-        break;
-      case 'reset':
-        void this.session.reset();
-        break;
-      case 'bloom':
-        this.session.mark('bloom');
-        break;
-      case 'drip':
-        this.session.mark('firstDrip');
-        break;
-      case 'tare':
-        void this.session.parts.scaleLink.tare();
-        break;
-      default:
-        throw new Error(`A brew without a form has no "${action}" yet`);
+    if (action === 'save') {
+      this.session.endForSaving();
+    } else if (action in SAME_AS_IN_BAR) {
+      this.session.press(SAME_AS_IN_BAR[action]);
+    } else {
+      throw new Error(`A brew without a form has no "${action}" yet`);
     }
     await advance();
   }
 
   /** What the bar would offer, as far as the session says so. */
   public buttons(): BrewBarButtons {
-    const machine = chosenMachine(this.method.connection(), this.method.choice);
+    const offers = this.session.offers();
     return {
       phase: this.state().phase as BrewBarButtons['phase'],
       side: [],
-      main: shotStart(machine) === 'machine' ? 'waitForMachine' : 'start',
+      main: offers.has('waitForMachine') ? 'waitForMachine' : 'start',
     };
   }
 
@@ -222,16 +210,9 @@ class BareBrewDriver implements Bare {
   }
 
   public askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void {
-    const asked = this.session.events$.subscribe((event) => {
-      if (event.kind === kind) {
-        asked.unsubscribe();
-        this.session.progress.next(() =>
-          action === 'reset'
-            ? void this.session.reset()
-            : this.session.stop('button'),
-        );
-      }
-    });
+    this.session.events$
+      .pipe(first((event) => event.kind === kind))
+      .subscribe(() => this.session.press(action));
   }
 
   public reading(): BrewReading {
@@ -328,7 +309,6 @@ class BareBrewDriver implements Bare {
         countsDown: () => undefined,
         uncover: () => Promise.resolve(),
         showsTime: () => true,
-        timeIsEntered: () => false,
       }),
     );
     this.session.readings.changes$.subscribe((reading) =>
@@ -338,7 +318,7 @@ class BareBrewDriver implements Bare {
       this.toldEvents.push(event);
       if (event.kind === 'resetAtScale') {
         // Whoever is asked says yes, as in the form.
-        this.session.progress.next(() => void this.session.reset());
+        this.session.press('reset');
       }
     });
     if (this.stored) {

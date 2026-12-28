@@ -3,6 +3,7 @@ import { computed, signal, untracked } from '@angular/core';
 import { Subscription, timer } from 'rxjs';
 
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
+import { BrewActions } from './brew-actions';
 import { BrewBeginning } from './brew-beginning';
 import { BrewDevices, type ScaleOfBrew } from './brew-devices';
 import type { BrewMode } from './brew-modes';
@@ -13,6 +14,7 @@ import {
 } from './brew-parts';
 import { BrewProgress } from './brew-progress';
 import type {
+  BrewAction,
   BrewBusy,
   BrewSession,
   BrewSessionOptions,
@@ -28,9 +30,14 @@ import type {
   FormerFormSession,
 } from './former-form';
 import type { SilentDevice } from './rules/deviceSilenceHint';
-import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
+import {
+  holdsUpStart,
+  isLookedFor,
+  MACHINE_CAPABILITIES,
+} from './rules/machine-capabilities';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
+import type { ClockTime } from './rules/timer-status';
 import { TakenTimes } from './taken-times';
 
 /** So long after its stop a series looks for the next shot of its machine. */
@@ -52,7 +59,10 @@ export class BrewRun implements FormerFormSession {
   private readonly devices: BrewDevices;
   private readonly beginning: BrewBeginning;
   private readonly deviceWatch: DeviceWatch;
+  private readonly actions: BrewActions;
   private readonly times: TakenTimes;
+  /** Somebody has entered the time that stands there. */
+  private isTimeEntered = false;
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
   private form: Partial<FormerForm> = {};
@@ -60,12 +70,6 @@ export class BrewRun implements FormerFormSession {
   private readonly life = new Subscription();
   /** The second after which a series throws the shot that has stopped away. */
   private untilNextShot = Subscription.EMPTY;
-
-  /** The machine of the method was not found yet, so nobody knows what it measures. */
-  private readonly looksForMachine = computed(() => {
-    const connection = this.options.machine?.connection();
-    return !!connection && connection.connected === undefined;
-  });
 
   public readonly busy = computed((): BrewBusy | null => {
     const key = this.shotSoon();
@@ -76,20 +80,10 @@ export class BrewRun implements FormerFormSession {
     if (start) {
       return start;
     }
-    return this.canBegin() &&
-      this.looksForMachine() &&
-      !this.isOnlyImportedFrom()
+    return this.actions.canBegin() &&
+      holdsUpStart(this.options.machine?.connection())
       ? { why: 'machine' }
       : null;
-  });
-
-  /** Nothing was brewed here yet: also beside a stored or an imported shot. */
-  private readonly canBegin = computed(() => {
-    const state = this.state();
-    return (
-      state.phase === 'before' ||
-      (state.phase === 'done' && state.shot.stoppedBy === null)
-    );
   });
 
   public readonly silent = computed(
@@ -137,7 +131,14 @@ export class BrewRun implements FormerFormSession {
         return () => this.setBack(scale);
       },
       reset: () => this.reset(),
+      timeIsEntered: () => this.isTimeEntered,
       listensForWeight: () => this.form.listensForWeight?.(),
+    });
+    this.actions = new BrewActions(this.parts, this, {
+      ...options,
+      times: this.times,
+      logError: app.logError,
+      ignored: this.isIgnored,
     });
     // Before all else that hears a tick, as the brew can be over with it: what shows the time
     // finds the clock standing then.
@@ -172,6 +173,9 @@ export class BrewRun implements FormerFormSession {
   public get sources(): BrewSession['sources'] {
     return this.parts.sources;
   }
+  public get offers(): BrewSession['offers'] {
+    return this.actions.offers;
+  }
   public get stopsAt(): BrewSession['stopsAt'] {
     return this.parts.weightStops.stopsAt;
   }
@@ -200,8 +204,20 @@ export class BrewRun implements FormerFormSession {
     this.progress.changes();
   }
 
-  public mark(mark: 'bloom' | 'firstDrip'): void {
-    this.times.take(mark, 'user');
+  public press(action: BrewAction): void {
+    this.actions.press(action);
+  }
+
+  public enterTime(time: ClockTime): void {
+    this.isTimeEntered = true;
+    this.progress.pass(() => {
+      this.clock.set(time);
+      if (this.progress.phase() === 'done') {
+        this.parts.measuredValues.stopped(time);
+        this.progress.correctsTime(time);
+      }
+      this.clockIsSet();
+    });
   }
 
   public timeChanged(): void {
@@ -219,7 +235,7 @@ export class BrewRun implements FormerFormSession {
   public followSources(): void {
     this.parts.sources();
     this.parts.triggers();
-    const isMachineKnown = !this.looksForMachine();
+    const isMachineKnown = !isLookedFor(this.options.machine?.connection());
     untracked(() => {
       if (!this.parts.triggers().scaleWeight) {
         // A machine was chosen or connected whose shot begins another way, or the scale went.
@@ -315,12 +331,8 @@ export class BrewRun implements FormerFormSession {
     switch (state.phase) {
       case 'running':
         return this.shot.soFar(null);
-      case 'done': {
-        const { shot } = state;
-        // Somebody can have entered another time since, of which only the clock knows so far.
-        const measured = { ...shot.measured, time: this.clock.now() };
-        return { ...shot, measured };
-      }
+      case 'done':
+        return state.shot;
       default:
         return undefined;
     }
@@ -436,12 +448,6 @@ export class BrewRun implements FormerFormSession {
       default:
         return !this.isAsStored();
     }
-  }
-
-  /** Its machine has no part in a brew, so no start waits until it is found. */
-  private isOnlyImportedFrom(): boolean {
-    const { type } = this.options.machine?.connection() ?? {};
-    return MACHINE_CAPABILITIES[type]?.importOnly === true;
   }
 
   /** Told before it happens, so the listening ends on a machine that is still there. */

@@ -22,9 +22,8 @@ import { useBrewSession } from './use-brew-session';
 /** What a reset takes back of a brew, and what it leaves as it is. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { test, openEspresso, openPourOver, phase } = useBrewSession(
-    (own) => (driver = own),
-  );
+  const { expectUnseen, test, openEspresso, openPourOver, phase } =
+    useBrewSession((own) => (driver = own));
 
   describe('a reset', () => {
     it('takes back the times, the graph and its pauses, and the next brew has its own', async () => {
@@ -354,12 +353,10 @@ describe('Brew session', () => {
       const painted: object = UplotRenderer.prototype;
       (painted as { setSeries: jasmine.Spy }).setSeries.and.throwError(failure);
 
-      await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
-        await driver.tap('reset');
-        expect(driver.isCovered()).toBeTrue();
-        await driver.wait(2000);
-        expect(uncaught).toHaveBeenCalledOnceWith(failure);
-      });
+      expectUnseen(['Brew - Reset failed Error: no room to draw in']);
+      await driver.tap('reset');
+      expect(driver.isCovered()).toBeTrue();
+      await driver.wait(2000);
 
       expect(driver.isCovered()).toBeFalse();
     });

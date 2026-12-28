@@ -1,30 +1,24 @@
 import { Brew } from '../../../../classes/brew/brew';
-import { Preparation } from '../../../../classes/preparation/preparation';
-import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { planOfForm, type FormOfPlan } from '../plan-of-form';
 
 /** What the brew session asks the old form, at any time. */
 describe('planOfForm', () => {
   let data: Brew;
-  let settings: Settings;
   let form: { -readonly [Field in keyof FormOfPlan]: FormOfPlan[Field] };
 
   beforeEach(() => {
     data = new Brew();
     data.grind_weight = 18;
-    settings = new Settings();
-    settings.manage_parameters.coffee_blooming_time = true;
-    settings.manage_parameters.coffee_first_drip_time = true;
-    const preparation = new Preparation();
-    spyOn(data, 'getPreparation').and.returnValue(preparation);
     form = {
       data: () => data,
-      settings: () => settings,
       style: () => PREPARATION_STYLE_TYPE.ESPRESSO,
       choice: () => undefined,
       typedBeverage: () => 36,
       oneOfTwoCups: () => true,
+      showsBloom: () => true,
+      showsFirstDrip: () => true,
+      findsFirstDrip: () => true,
     };
   });
 
@@ -51,12 +45,27 @@ describe('planOfForm', () => {
     expect(plan.style).toBe(PREPARATION_STYLE_TYPE.POUR_OVER);
   });
 
-  it('wants no time that is entered by now, and none whose field is not shown', () => {
+  it('wants a time that a tap takes also where one stands, as from the last brew', () => {
     const { wants } = planOfForm(form);
-
+    data.coffee_blooming_time = 30;
     data.coffee_first_drip_time = 7;
-    settings.manage_parameters.coffee_blooming_time = false;
+    form.findsFirstDrip = () => false;
 
+    expect([wants.bloom, wants.firstDrip]).toEqual([true, true]);
+  });
+
+  it('has the scale find a first drip only where none stands', () => {
+    const { wants } = planOfForm(form);
+    data.coffee_first_drip_time = 7;
+    expect(wants.firstDrip).toBeFalse();
+    data.coffee_first_drip_time = 0;
+    expect(wants.firstDrip).toBeTrue();
+  });
+
+  it('wants no time whose field is not shown', () => {
+    form.showsBloom = () => false;
+    form.showsFirstDrip = () => false;
+    const { wants } = planOfForm(form);
     expect([wants.bloom, wants.firstDrip]).toEqual([false, false]);
   });
 });

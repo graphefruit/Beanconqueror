@@ -2,64 +2,54 @@ import { signal } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import type { FormerFormSession } from '../../../../brew-session/former-form';
-import type { StartCause } from '../../../../brew-session/rules/start-rules';
+import type {
+  BrewAction,
+  BrewBusy,
+} from '../../../../brew-session/brew-session';
 import { Brew } from '../../../../classes/brew/brew';
+import type { BrewBarAction } from '../../../../interfaces/brew/brew-bar';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /**
- * The bar "Brewing" of the form drives the brew timer: each button does what
- * the timer's own button did, and a time taken is said with its value.
+ * The bar "Brewing" of the form asks its session for all that the brew offers, and says what a
+ * screen reader has to know of it. What each action does is in brew-actions.spec.ts.
  */
 describe('BrewBrewingComponent bar', () => {
   let component: BrewBrewingComponent;
-  let timer: jasmine.SpyObj<{
-    __startTimer: (_cause?: StartCause) => void;
-    startListening: () => void;
-    pauseTimer: (_type: string) => void;
-    __resumeTimer: () => void;
-    reset: () => void;
-    __tareScale: () => void;
-    ignoreScaleWeight: () => void;
-    unignoreScaleWeight: () => void;
-    bloomTime: () => void;
-    dripTime: () => void;
-  }>;
-  let graph: jasmine.SpyObj<{
-    awaitsShot: () => boolean;
-  }>;
-  let session: jasmine.SpyObj<Pick<FormerFormSession, 'start' | 'stopWaiting'>>;
+  let asked: BrewAction[];
+  let awaitsShot: boolean;
+  let busy: BrewBusy | null;
   let announce: jasmine.Spy;
+  let showInfoToast: jasmine.Spy;
   const ignored = signal(false);
   const range = signal<{ nativeElement: HTMLElement } | undefined>(undefined);
 
   beforeEach(() => {
-    timer = jasmine.createSpyObj('BrewTimerComponent', [
-      '__startTimer',
-      'startListening',
-      'pauseTimer',
-      '__resumeTimer',
-      'reset',
-      '__tareScale',
-      'ignoreScaleWeight',
-      'unignoreScaleWeight',
-      'bloomTime',
-      'dripTime',
-    ]);
     const data = {} as Brew;
-    timer.bloomTime.and.callFake(() => (data.coffee_blooming_time = 40));
-    timer.dripTime.and.callFake(() => (data.coffee_first_drip_time = 52));
-    graph = jasmine.createSpyObj('BrewBrewingGraphComponent', ['awaitsShot']);
-    session = jasmine.createSpyObj('BrewSession', ['start', 'stopWaiting']);
+    [asked, awaitsShot, busy] = [[], false, null];
+    const session = {
+      press: (action: BrewAction) => {
+        asked.push(action);
+        if (action === 'bloom') {
+          data.coffee_blooming_time = 40;
+        }
+        if (action === 'firstDrip') {
+          data.coffee_first_drip_time = 52;
+        }
+      },
+      busy: () => busy,
+      progress: { awaitsShot: () => awaitsShot },
+    };
     announce = jasmine.createSpy('announce');
+    showInfoToast = jasmine.createSpy('showInfoToast');
     ignored.set(false);
     range.set(undefined);
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
-      timer,
-      brewBrewingGraphEl: graph,
+      timer: {},
       session: () => session,
       announcer: { announce },
+      uiToast: { showInfoToast },
       translate: {
         instant: (key: string) =>
           ({
@@ -72,30 +62,41 @@ describe('BrewBrewingComponent bar', () => {
     }) as BrewBrewingComponent;
   });
 
-  it('starts, stops, resumes, resets and tares through the timer', () => {
+  it('asks for what each of its buttons says', () => {
+    const buttons: readonly BrewBarAction[] = [
+      'start',
+      'waitForMachine',
+      'waitForScale',
+      'startNow',
+      'finish',
+      'resume',
+      'reset',
+      'tare',
+    ];
+    buttons.forEach((button) => component.barPressed(button));
+
+    expect(asked).toEqual(buttons as readonly BrewAction[] as BrewAction[]);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('says that the machine is still looked for, where a start is asked for by then', () => {
+    busy = { why: 'machine' };
     component.barPressed('start');
-    expect(timer.__startTimer).toHaveBeenCalledTimes(1);
-    component.barPressed('finish');
-    expect(timer.pauseTimer).toHaveBeenCalledWith('button');
-    component.barPressed('resume');
-    expect(timer.__resumeTimer).toHaveBeenCalledTimes(1);
-    component.barPressed('reset');
-    expect(timer.reset).toHaveBeenCalledTimes(1);
+    component.barPressed('timer');
+
+    expect(asked).toEqual([]);
+    expect(showInfoToast.calls.allArgs()).toEqual([
+      ['BREW_BAR.LOOKING_FOR_MACHINE'],
+      ['BREW_BAR.LOOKING_FOR_MACHINE'],
+    ]);
+
     component.barPressed('tare');
-    expect(timer.__tareScale).toHaveBeenCalledTimes(1);
+    expect(asked).toEqual(['tare']);
   });
 
-  it('waits for the scale, and starts at once without waiting any longer', () => {
-    component.barPressed('waitForScale');
-    expect(timer.startListening).toHaveBeenCalledTimes(1);
-
-    component.barPressed('startNow');
-    expect(timer.__startTimer).toHaveBeenCalledOnceWith('startNow');
-  });
-
-  it('stops waiting for the scale, which the timer has no part in, and says so', () => {
+  it('stops waiting for the scale and says so', () => {
     component.barPressed('stopWaiting');
-    expect(session.stopWaiting).toHaveBeenCalledTimes(1);
+    expect(asked).toEqual(['stopWaiting']);
     expect(announce).toHaveBeenCalledOnceWith(
       'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
     );
@@ -103,24 +104,21 @@ describe('BrewBrewingComponent bar', () => {
 
   it('ignores the weight of the scale, and takes it again', () => {
     component.barPressed('ignore');
-    expect(timer.ignoreScaleWeight).toHaveBeenCalledTimes(1);
-
     expect(announce).toHaveBeenCalledWith('LIVE.WEIGHT_IGNORED');
 
     ignored.set(true);
     component.barPressed('ignore');
-    expect(timer.unignoreScaleWeight).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith('LIVE.WEIGHT_TAKEN');
+    expect(asked).toEqual(['ignoreWeight', 'countWeight']);
   });
 
   it('takes the bloom and the first drip time and says each with its value', () => {
     component.barPressed('bloom');
-    expect(timer.bloomTime).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith('Blooming-Zeit, 0:40');
 
     component.barPressed('drip');
-    expect(timer.dripTime).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith('Erster Kaffeetropfen, 0:52');
+    expect(asked).toEqual(['bloom', 'firstDrip']);
   });
 
   it('takes the focus to the rating', () => {
@@ -141,46 +139,28 @@ describe('BrewBrewingComponent bar', () => {
     }
   });
 
-  it('opens the import and starts the timer by hand beside it', () => {
+  it('opens the import, also without a timer, and starts the timer by hand beside it', () => {
     const importShot = jasmine.createSpy('importShot').and.resolveTo();
     Object.assign(component, {
       brewBrewingPreparationDeviceEl: { importShot },
     });
 
+    component.barPressed('timer');
+    expect(asked).toEqual(['start']);
+    Object.assign(component, { timer: undefined });
     component.barPressed('import');
     expect(importShot).toHaveBeenCalledTimes(1);
-
-    component.barPressed('timer');
-    expect(timer.__startTimer).toHaveBeenCalledTimes(1);
   });
 
   it('times a shot by hand that the machine does not report, and stops waiting for it', () => {
-    graph.awaitsShot.and.returnValue(true);
+    awaitsShot = true;
 
     component.barPressed('timer');
-    expect(session.start).toHaveBeenCalledOnceWith('startNow');
-    expect(timer.__startTimer).not.toHaveBeenCalled();
     expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.TIMER_STARTED');
 
     announce.calls.reset();
     component.barPressed('stopWaiting');
-    expect(session.stopWaiting).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.WAITING_STOPPED');
-  });
-
-  it('opens the import also without a timer', () => {
-    const importShot = jasmine.createSpy('importShot').and.resolveTo();
-    Object.assign(component, {
-      timer: undefined,
-      brewBrewingPreparationDeviceEl: { importShot },
-    });
-
-    component.barPressed('import');
-    expect(importShot).toHaveBeenCalledTimes(1);
-  });
-
-  it('does nothing without a timer', () => {
-    Object.assign(component, { timer: undefined });
-    expect(() => component.barPressed('start')).not.toThrow();
+    expect(asked).toEqual(['startNow', 'stopWaiting']);
   });
 });

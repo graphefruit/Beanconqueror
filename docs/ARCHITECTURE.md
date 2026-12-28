@@ -2074,15 +2074,15 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 9 lines of the graph component, in two of them on the way
+- `brewComponent` stands in 8 lines of the graph component, in two of them on the way
   to a timer of the form. The machine and the brew session come to it as inputs. The machine part has
   it in 6 lines and reads the form in 23 more through a variable (2026-12-28,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - The form opens the brew session (`openForFormerForm()`), as only it knows what page it
   serves and what stands in its fields (`planOfForm()`), and gives it to its graph and its
-  timer. What a session cannot do yet, the graph component does with the parts of the
-  session, and the session tells it when (`FormerForm`,
+  timer, which shows its clock. What the graph component still says and shows of a brew the
+  session tells it (`FormerForm`,
   `src/brew-session/former-form.ts`). That file goes with the old form. The session belongs
   to the form, so the graph ends all that it hears of it as it goes itself. After that only
   what the user has to know still comes: a machine can answer late that it has not taken its
@@ -2345,6 +2345,17 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   the tare for a hot thermometer, which comes before its start, and the one for a machine
   that gets its start late, in the middle of the brew; the stop ends that one as well. The wait for
   the first weight is a part of the same, and ends as somebody starts the brew by another way.
+- Somebody asks for all of that with `press()`, the one way in for the bar, the live view, the
+  large controls and the double tap with two fingers. `offers` says what can be asked now: one
+  table (`brewOffers()`, `rules/brew-offers.ts`) for every view, and what is not in it does
+  nothing (`BrewActions`, `brew-actions.ts` beside it). So no view starts a machine twice, or one
+  that is still looked for: until the first search is over no tap, first weight or sensor begins a
+  brew, as nobody knows what that would start, and `busy` says why. Only the button of the scale
+  does, whose timer runs already. What a listener asks for waits until all that goes on is through.
+  A time that somebody types goes in with `enterTime()`; once the brew is over it is that of its shot.
+- Bloom time and first drip are measured values like the others (`TakenTimes`, `taken-times.ts`),
+  taken by a tap or by the scale, once for each brew. They go where the clock begins anew. The form
+  writes them into its fields with the event; what somebody types there stays there.
 - A reset throws the brew away at once: recording, measured values and clock are empty in
   the same pass, so the next brew can begin while the devices are still set back.
   The event has the shot that is gone, for whoever offers to bring it back. The form lays
@@ -2373,7 +2384,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   the live view has to be open before the devices begin. Whoever listens may ask for
   anything, which is a pass of its own then: a reset at the start comes once the machine
   has got its start.
-- A session is opened by a function of `src/brew-session/brew-sessions.service.ts`, the one
+- A screen opens a session with `BrewSessions` (`src/brew-session/brew-sessions.service.ts`), the
+  old form with a function beside it that leaves the moment of opening and closing to the form. That is the one
   file of it that knows the app: it gives the brew its devices, settings and words, tells it
   which of them come and go, follows what changes who measures it, and ends it with the
   screen. From then on nothing runs, is sent or told.

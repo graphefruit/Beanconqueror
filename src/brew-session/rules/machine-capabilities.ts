@@ -164,6 +164,26 @@ export const MACHINE_CAPABILITIES: Readonly<
   [PreparationDeviceType.GAGGIMATE]: IMPORT_ONLY,
 };
 
+/** The first search for the machine of a method is not over, so nobody knows what it measures. */
+export function isLookedFor(
+  connection: MachineConnection | undefined,
+): boolean {
+  return !!connection && connection.connected === undefined;
+}
+
+/**
+ * No brew begins by a tap or a sensor until it is found: nobody knows yet what that would start. One
+ * whose shots are only imported has no part in a brew.
+ */
+export function holdsUpStart(
+  connection: MachineConnection | undefined,
+): boolean {
+  return (
+    isLookedFor(connection) &&
+    MACHINE_CAPABILITIES[connection.type]?.importOnly !== true
+  );
+}
+
 /** What a machine sends while its shot runs: nothing where its shots are imported. */
 export function readingsOf(
   type: PreparationDeviceType | null | undefined,

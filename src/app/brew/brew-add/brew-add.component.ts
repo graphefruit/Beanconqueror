@@ -25,7 +25,6 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import type { StartCause } from '../../../brew-session/rules/start-rules';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -295,47 +294,50 @@ export class BrewAddComponent implements OnDestroy {
         return;
       }
 
-      const timer = this.brewBrewing.timer;
-      const awaitsShot = () =>
-        this.brewBrewing.brewBrewingGraphEl?.awaitsShot() === true;
-      const action = magicTapAction({
-        awaitsShot: awaitsShot(),
-        running: timer.isTimerRunning(),
-        started: timer.status().started,
-        flowPoints: flowPoints(
-          this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
-        ),
-      });
-      if (action === 'stopWaiting') {
-        this.brewBrewing.barPressed(action);
-        return;
-      }
-      if (action === 'stop') {
-        // Pausing says the brew end first, so this follows it.
-        timer.pauseTimer('button');
-        this.speakMagicTapStop(timer.getSeconds());
-        return;
-      }
-      if (action === 'resetFirst') {
-        this.speakResetFirst(timer.getSeconds());
-        return;
-      }
-      await this.brewBrewing.timerStartPressed(this.causeOfTap());
-      // A wait for the machine says itself what to do there.
-      if (timer.isTimerRunning() && !awaitsShot()) {
-        this.textToSpeech.speakInFull(
-          this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
-        );
-      }
+      this.doMagicTap();
     } finally {
       this.magicTapBusy = false;
     }
   }
 
-  /** The double tap starts a brew as the main button of the bar does. */
-  private causeOfTap(): StartCause {
-    const { main } = this.brewBrewing.barButtons();
-    return main === 'startNow' ? main : 'button';
+  private doMagicTap(): void {
+    const form = this.brewBrewing;
+    const { clock, offers, progress, state } = form.session();
+    if (state().phase === 'starting') {
+      return;
+    }
+    const { running, started } = clock.status();
+    const action = magicTapAction({
+      awaitsShot: progress.awaitsShot(),
+      running,
+      started,
+      flowPoints: flowPoints(form.brewBrewingGraphEl?.flow_profile_raw),
+    });
+    switch (action) {
+      case 'stopWaiting':
+        form.barPressed(action);
+        break;
+      case 'stop':
+        // The end of the brew is said with it, so this follows that.
+        form.press('finish');
+        this.speakMagicTapStop(clock.seconds());
+        break;
+      case 'resetFirst':
+        this.speakResetFirst(clock.seconds());
+        break;
+      case 'start':
+        // As the main button of the bar does; a wait for the machine says itself what to do there.
+        form.press(
+          (['startNow', 'waitForMachine'] as const).find((offered) =>
+            offers().has(offered),
+          ) ?? 'start',
+          () =>
+            this.textToSpeech.speakInFull(
+              this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
+            ),
+        );
+        break;
+    }
   }
 
   private speakResetFirst(seconds: number): void {

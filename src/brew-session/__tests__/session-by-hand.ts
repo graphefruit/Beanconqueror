@@ -80,12 +80,7 @@ export class SessionByHand {
   } & Partial<
     Pick<
       FormerFormOptions,
-      | 'clockSetBySession'
-      | 'countsDown'
-      | 'cover'
-      | 'marks'
-      | 'showsTime'
-      | 'timeIsEntered'
+      'clockSetBySession' | 'countsDown' | 'cover' | 'marks' | 'showsTime'
     >
   > = {}) {
     this.set(settings);

@@ -466,17 +466,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void {
-    const { events$, progress } = this.graph.session();
-    const { timer } = this.page.brewBrewing;
-    events$.pipe(first((event) => event.kind === kind)).subscribe(() =>
-      progress.next(() => {
-        if (action === 'reset') {
-          timer.reset();
-        } else {
-          timer.pauseTimer('button');
-        }
-      }),
-    );
+    const session = this.graph.session();
+    session.events$
+      .pipe(first((event) => event.kind === kind))
+      .subscribe(() => session.press(action));
   }
 
   public writtenPastForm(): readonly string[] {
