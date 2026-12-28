@@ -33,7 +33,6 @@ import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BaristaPage } from '../barista.page';
 
 /** The form is not part of these tests: what the page asks of it, a spec says. */
-// eslint-disable-next-line @angular-eslint/component-selector -- stands in for brew-brewing
 @Component({
   selector: 'brew-brewing',
   template: '<ng-content />',

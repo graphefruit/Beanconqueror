@@ -34,3 +34,44 @@
     }
   }
 }
+
+// The same small and white, for the values of the shot before.
+@mixin small-cards {
+  .brew-information-panel-barista {
+    ion-icon {
+      position: relative;
+      top: 2px;
+    }
+    ion-card-header {
+      min-height: 30px !important;
+      height: 40px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      font-size: 16px !important;
+      span {
+        margin-left: 3px;
+      }
+    }
+    .trace-card {
+      ion-card-header {
+        background-color: white !important;
+        border: 2px solid var(--card-color);
+      }
+      ion-icon {
+        color: var(--card-color) !important;
+      }
+    }
+
+    span {
+      color: black;
+    }
+  }
+}
+
+@mixin icons {
+  .brew-information-panel {
+    ion-icon {
+      font-size: 30px;
+    }
+  }
+}

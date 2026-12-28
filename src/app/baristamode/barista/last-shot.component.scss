@@ -1,4 +1,3 @@
-/* stylelint-disable declaration-property-unit-disallowed-list -- Brew timer screen: its text is still sized in px on purpose. */
 @use '../../../components/brews/trace-card';
 
 :host {
@@ -6,39 +5,9 @@
 
   ion-item {
     --border-width: 0px;
-    margin-left: 16px;
-    margin-right: 16px;
+    margin-inline: var(--bq-space-4);
   }
 
   @include trace-card.cards;
-
-  .brew-information-panel-barista {
-    ion-icon {
-      position: relative;
-      top: 2px;
-    }
-    ion-card-header {
-      min-height: 30px !important;
-      height: 40px !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      font-size: 16px !important;
-      span {
-        margin-left: 3px;
-      }
-    }
-    .trace-card {
-      ion-card-header {
-        background-color: white !important;
-        border: 2px solid var(--card-color);
-      }
-      ion-icon {
-        color: var(--card-color) !important;
-      }
-    }
-
-    span {
-      color: black;
-    }
-  }
+  @include trace-card.small-cards;
 }
