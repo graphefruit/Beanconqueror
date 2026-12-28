@@ -3,6 +3,7 @@ import { computed, signal, untracked } from '@angular/core';
 import { Subscription, timer } from 'rxjs';
 
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
+import { BrewBeginning } from './brew-beginning';
 import { BrewDevices, type ScaleOfBrew } from './brew-devices';
 import type { BrewMode } from './brew-modes';
 import {
@@ -20,18 +21,15 @@ import type {
   Shot,
 } from './brew-session';
 import { BrewShot } from './brew-shot';
-import { BrewStart } from './brew-start';
 import type {
   FormerForm,
   FormerFormOptions,
   FormerFormSession,
 } from './former-form';
-import { ReportedShot } from './reported-shot';
 import type { SilentDevice } from './rules/deviceSilenceHint';
 import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
 import type { StopCause } from './rules/machine-stop-rules';
-import type { StandingTime, StartCause } from './rules/start-rules';
-import type { ClockTime } from './rules/timer-status';
+import type { StartCause } from './rules/start-rules';
 
 /** So long after its stop a series looks for the next shot of its machine. */
 const NEXT_SHOT_MS = 1000;
@@ -50,15 +48,12 @@ export class BrewRun implements FormerFormSession {
   });
   private readonly shot: BrewShot;
   private readonly devices: BrewDevices;
-  private readonly brewStart: BrewStart;
-  private readonly reported: ReportedShot;
+  private readonly beginning: BrewBeginning;
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
   private form: Partial<FormerForm> = {};
   /** Closed once the brew was left. */
   private readonly life = new Subscription();
-  /** The time of the last brew that has made way for the start which is under way. */
-  private madeWay: ClockTime | undefined;
   /** The second after which a series throws the shot that has stopped away. */
   private untilNextShot = Subscription.EMPTY;
 
@@ -73,7 +68,7 @@ export class BrewRun implements FormerFormSession {
     if (key) {
       return { why: 'machine', key };
     }
-    const start = this.brewStart.busy();
+    const start = this.beginning.busy();
     if (start) {
       return start;
     }
@@ -125,8 +120,19 @@ export class BrewRun implements FormerFormSession {
       app,
       areFree: () => !this.life.closed && !this.progress.records(),
     });
-    this.brewStart = this.prepareStart();
-    this.reported = this.followReports();
+    this.beginning = new BrewBeginning(this.parts, {
+      app,
+      options,
+      progress: this.progress,
+      devices: this.devices,
+      cover: (work, secondsLeft) => this.cover(work, secondsLeft),
+      clockIsSet: () => this.clockIsSet(),
+      throwAway: () => {
+        const scale = this.throwAway();
+        return () => this.setBack(scale);
+      },
+      listensForWeight: () => this.form.listensForWeight?.(),
+    });
     // Before all else that hears a tick, as the brew can be over with it: what shows the time
     // finds the clock standing then.
     this.clock.ticks$.subscribe(() => this.timeChanged());
@@ -202,7 +208,7 @@ export class BrewRun implements FormerFormSession {
     untracked(() => {
       if (!this.parts.triggers().scaleWeight) {
         // A machine was chosen or connected whose shot begins another way, or the scale went.
-        this.endWaitForWeight();
+        this.beginning.endWait();
       }
       void this.parts.sensorLinks.sourcesChanged();
       if (isMachineKnown) {
@@ -216,16 +222,11 @@ export class BrewRun implements FormerFormSession {
   }
 
   public start(by: StartCause): Promise<void> {
-    if (by === 'startNow' && this.progress.awaitsShot()) {
-      // The clock runs already, and the machine is told nothing.
-      this.reported.begins(by);
-      return Promise.resolve();
-    }
-    return this.brewStart.ask(by);
+    return this.beginning.ask(by);
   }
 
   public waitForScale(): Promise<void> {
-    return this.brewStart.waitForWeight();
+    return this.beginning.waitForWeight();
   }
 
   /** What the clock has counted in the wait for the machine is no brew. */
@@ -233,24 +234,8 @@ export class BrewRun implements FormerFormSession {
     if (this.progress.awaitsShot()) {
       void this.reset();
     } else {
-      this.takeStartBack();
-      this.progress.givesUpWait();
+      this.beginning.takeBack();
     }
-  }
-
-  /** The brew begins, or its wait for the machine. All but the clock, which comes last. */
-  private record(by: StartCause): void {
-    const { machineLink, weightStops } = this.parts;
-    if (machineLink.prepareStart(by) === 'awaited') {
-      this.progress.waits('machine', by);
-    } else {
-      this.progress.begins(by);
-    }
-    weightStops.start();
-    this.devices.hold();
-    // A live view has to open before the first tick, or it lags.
-    this.progress.tellNow();
-    this.devices.begin(by);
   }
 
   public stop(cause: StopCause): void {
@@ -293,7 +278,7 @@ export class BrewRun implements FormerFormSession {
   public async reset(): Promise<void> {
     const hadData = this.parts.recorder.hasData();
     const scale = this.progress.pass(() => {
-      this.brewStart.takeBack();
+      this.beginning.drop();
       return this.throwAway();
     });
     if (!hadData && !this.parts.hasDevice()) {
@@ -304,8 +289,7 @@ export class BrewRun implements FormerFormSession {
   }
 
   public endForSaving(): Shot | undefined {
-    this.takeStartBack();
-    this.progress.givesUpWait();
+    this.beginning.takeBack();
     this.stop('saving');
     return this.shotSoFar();
   }
@@ -347,7 +331,7 @@ export class BrewRun implements FormerFormSession {
   }
 
   public leave(): void {
-    this.takeStartBack();
+    this.beginning.takeBack();
     // Its timer never ran along with such a brew.
     if (!this.isAsStored()) {
       void this.parts.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
@@ -357,105 +341,9 @@ export class BrewRun implements FormerFormSession {
   /** For good: from then on nothing runs, is sent or told. */
   public dispose(): void {
     this.life.unsubscribe();
-    this.brewStart.takeBack();
+    this.beginning.drop();
     this.progress.end();
     this.parts.dispose();
-  }
-
-  private prepareStart(): BrewStart {
-    const { options, progress } = this;
-    return new BrewStart(
-      this.parts,
-      {
-        app: this.app,
-        runs: () => this.clock.status().running,
-        mayBegin: () => options.showsTime?.() ?? true,
-        standingTime: () => this.standingTime(),
-        cover: (work, secondsLeft) => this.cover(work, secondsLeft),
-        countsDown: (secondsLeft) => options.countsDown?.(secondsLeft),
-        uncover: () => options.uncover?.() ?? Promise.resolve(),
-      },
-      {
-        refused: (why) =>
-          progress.pass(() => {
-            // Nobody waits for the first weight any more, which would be refused as well.
-            progress.givesUpWait();
-            progress.tell({ kind: 'startRefused', why });
-          }),
-        starts: (makesWay) =>
-          progress.pass(() => {
-            this.madeWay = makesWay ? this.clock.now() : undefined;
-            if (makesWay) {
-              this.clock.reset();
-              this.clockIsSet();
-            }
-            progress.starts();
-          }),
-        tares: () => this.devices.forgetBrewBefore(),
-        fails: () => this.takeStartBack(),
-        begins: (by) =>
-          progress.pass(() => {
-            this.record(by);
-            this.clock.start();
-            this.clockIsSet();
-          }),
-        waits: () => this.beginWaitForWeight(),
-        listens: () => this.form.listensForWeight?.(),
-        givesUpWait: () => progress.givesUpWait(),
-      },
-    );
-  }
-
-  private followReports(): ReportedShot {
-    return new ReportedShot(this.parts, {
-      isSeries: this.mode.shots === 'series',
-      progress: this.progress,
-      start: this.brewStart,
-      record: (by) => this.record(by),
-      clockIsSet: () => this.clockIsSet(),
-      logError: (line) => this.app.logError(line),
-    });
-  }
-
-  private standingTime(): StandingTime {
-    return {
-      seconds: this.clock.now().seconds,
-      stored: this.mode.stored,
-      measured: this.progress.phase() === 'done',
-      entered: this.options.timeIsEntered?.() ?? false,
-      suppliers: this.sources(),
-    };
-  }
-
-  /** It begins with a reset, but a sensor can start the brew before the scale is set back. */
-  private beginWaitForWeight(): () => Promise<void> {
-    this.parts.sensorLinks.zeroPressure();
-    const scale = this.progress.pass(() => {
-      const thrownAway = this.throwAway();
-      this.progress.waits('scale');
-      return thrownAway;
-    });
-    return () => this.setBack(scale);
-  }
-
-  /** What stood there before it is there again, and no machine hears of it. */
-  private takeStartBack(): void {
-    if (!this.brewStart.takeBack()) {
-      return;
-    }
-    this.progress.pass(() => {
-      this.parts.brewSources.release();
-      if (this.madeWay) {
-        this.clock.show(this.madeWay);
-        this.clockIsSet();
-      }
-      this.progress.takesStartBack();
-    });
-  }
-
-  private endWaitForWeight(): void {
-    this.brewStart.endWait();
-    this.progress.givesUpWait();
   }
 
   private async setBack(scale: ScaleOfBrew): Promise<void> {
@@ -571,17 +459,18 @@ export class BrewRun implements FormerFormSession {
         this.progress.tell({ kind: 'notice', key, tone });
         this.form.notice?.(key, tone);
       },
-      reachable: () => this.reported.isReachable(),
-      sensorStarts: (sensor) => this.brewStart.sensorReached(sensor),
-      shotBegins: (wasToCome) => this.reported.begins('machine', wasToCome),
-      shotStarted: (isFirst) => this.reported.started(isFirst),
+      reachable: () => this.beginning.reported.isReachable(),
+      sensorStarts: (sensor) => this.beginning.sensorReached(sensor),
+      shotBegins: (wasToCome) =>
+        this.beginning.reported.begins('machine', wasToCome),
+      shotStarted: (isFirst) => this.beginning.reported.started(isFirst),
       silent: (device, hint, name, cameBack) => {
         this.progress.tell({ kind: 'silent', device, name, hint });
         this.form.silent?.(device, hint, name, cameBack);
       },
-      startsLate: () => this.reported.startsLate(),
+      startsLate: () => this.beginning.reported.startsLate(),
       stopIsDue: (grams, weight) => this.weightIsReached(grams, weight),
-      unreachable: (type) => this.reported.isUnreachable(type),
+      unreachable: (type) => this.beginning.reported.isUnreachable(type),
       weightMadeUp: (grams) => this.form.weightMadeUp?.(grams),
     };
   }
