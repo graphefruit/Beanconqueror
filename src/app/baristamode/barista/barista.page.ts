@@ -415,7 +415,7 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
 
   /** The session goes on to the next shot meanwhile, and leaves this one as it is. */
   private async takeShot(shot: Shot): Promise<void> {
-    const { program, measured, averageFlow } = shot;
+    const { program, averageFlow } = shot;
     // Before the lag is stored: that can take longer than the second after which the next shot can
     // begin, with which the machine counts anew.
     const { counterVol } = this.machine().getActualShotData();
@@ -428,9 +428,8 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
       millilitres: counterVol,
       withMilliseconds: this.settings.brew_milliseconds,
     });
-    const grams = stored.brew_beverage_quantity;
+    const { brew_beverage_quantity: grams, brew_time: seconds } = stored;
     const gramsPerSecond = this.uiHelper.toFixedIfNecessary(averageFlow, 2);
-    const { seconds } = measured.time;
     this.uiLog.log(
       `Setting last shot information: shotWeight=${grams}, avgFlow=${gramsPerSecond}, brewtime=${seconds}`,
     );

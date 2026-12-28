@@ -289,6 +289,12 @@ describe('The page of the barista mode, once a shot is over', () => {
     });
   });
 
+  it('stores a shot without a time as one of 0 seconds', async () => {
+    await ends({ measured: { beverage: 36.2 } });
+    expect(stored().brew_time).toBe(0);
+    expect(stored().brew_beverage_quantity).toBe(36.2);
+  });
+
   it('hears of no shot once it is left', async () => {
     const form = formOn(page);
     expect(form.tells.observed).toBeTrue();

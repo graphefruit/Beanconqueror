@@ -40,5 +40,5 @@ export function storedShotOf(
     brew_temperature: temperature,
     water_volume_intake: millilitres,
     method_of_preparation: method,
-  });
+  } satisfies Partial<BaristamodeBrew>);
 }
