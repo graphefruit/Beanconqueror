@@ -416,7 +416,8 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
   /** The session goes on to the next shot meanwhile, and leaves this one as it is. */
   private async takeShot(shot: Shot): Promise<void> {
     const { program, measured, averageFlow } = shot;
-    // The machine counts it anew with its next shot.
+    // Before the lag is stored: that can take longer than the second after which the next shot can
+    // begin, with which the machine counts anew.
     const { counterVol } = this.machine().getActualShotData();
     await this.learnLag(shot);
 

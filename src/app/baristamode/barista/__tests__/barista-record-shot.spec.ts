@@ -24,6 +24,7 @@ describe('The page of the barista mode, once a shot is over', () => {
   let upload: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let setLag: jasmine.Spy;
+  let counted: number;
   let logError: jasmine.Spy;
   let settings: Settings;
   let page: ComponentFixture<BaristaPage>;
@@ -74,6 +75,7 @@ describe('The page of the barista mode, once a shot is over', () => {
       .and.resolveTo(recorded('baristamode/new_flow_profile.json'));
     upload = jasmine.createSpy('upload').and.resolveTo();
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    counted = 41;
     setLag = jasmine.createSpy('setResidualLagTimeByProgram').and.resolveTo();
     logError = jasmine.createSpy('error');
     settings = new Settings();
@@ -97,7 +99,7 @@ describe('The page of the barista mode, once a shot is over', () => {
     });
     formOn(page).brewBrewingPreparationDeviceEl = {
       preparationDevice: {
-        getActualShotData: () => ({ counterVol: 41 }),
+        getActualShotData: () => ({ counterVol: counted }),
         getResidualLagTimeByProgram: (program: number) => program / 10,
         isConnected: () => true,
       },
@@ -239,6 +241,52 @@ describe('The page of the barista mode, once a shot is over', () => {
       failure,
     );
     expect(recordShot).toHaveBeenCalledTimes(1);
+  });
+
+  describe('while the phone still stores the lag', () => {
+    let storesLag: () => void;
+    const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+    beforeEach(async () => {
+      setLag.and.returnValue(
+        new Promise<void>((resolve) => (storesLag = resolve)),
+      );
+      await ends({ program: 'P2', lesson: LESSON });
+      expect(recordShot).not.toHaveBeenCalled();
+    });
+
+    it('keeps the water and the values of the shot, also where the next one is over by then', async () => {
+      counted = 7;
+      await ends({
+        measured: { time: { seconds: 9, milliseconds: 0 }, beverage: 12 },
+      });
+      storesLag();
+      await settled();
+
+      expect(
+        recordShot.calls
+          .allArgs()
+          .map(([shot]) => [
+            shot.pressure_profile,
+            shot.brew_time,
+            shot.brew_beverage_quantity,
+            shot.water_volume_intake,
+          ]),
+      ).toEqual([
+        ['P1', 9, 12, 7],
+        ['P2', 27, 36.2, 41],
+      ]);
+    });
+
+    it('stores the shot once, also where the page is left by then', async () => {
+      page.destroy();
+      storesLag();
+      await settled();
+
+      expect(recordShot).toHaveBeenCalledTimes(1);
+      expect(stored().water_volume_intake).toBe(41);
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('hears of no shot once it is left', async () => {
