@@ -583,6 +583,22 @@ describe('A brew session that starts', () => {
         expect(goesOn(shot)).toBeFalse();
       });
 
+      it('as the scale is set back in place of a machine that is out of reach', async () => {
+        const shot = await brewAndImport();
+        hand.set({ bluetooth_scale_tare_on_start_timer: false });
+        connectMeticulous();
+        isAway = true;
+        const { scaleLink } = hand.run.parts;
+        spyOn(scaleLink, 'needsSetBack').and.returnValue(true);
+        spyOn(scaleLink, 'sourcesChanged').and.returnValue(
+          new Promise(() => undefined),
+        );
+        await start();
+        hand.run.stopWaiting();
+        hand.connectMachine(undefined);
+        expect(goesOn(shot)).toBeFalse();
+      });
+
       it('for one that a sensor has asked for and that was refused', async () => {
         const shot = await brewAndImport();
         expect(goesOn(shot)).toBeTrue();
