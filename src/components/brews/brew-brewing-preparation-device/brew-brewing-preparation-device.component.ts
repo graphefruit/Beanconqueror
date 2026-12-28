@@ -116,7 +116,10 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { hasBeanParts } from '../../../stores/brews/brew-bean-rules';
 import { takenMachine } from '../../../stores/brews/brew-draft-rules';
-import { recordedOnXenia } from '../../../stores/brews/brew-form-rules';
+import {
+  CHOSEN_SCRIPTS,
+  recordedOnXenia,
+} from '../../../stores/brews/brew-form-rules';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
@@ -188,13 +191,6 @@ type MachineTargets = XeniaParams &
     // Stored with Xenia brews, but not declared in XeniaParams
     brew_by_weight_active?: boolean;
   };
-
-/** The scripts that a brew chooses at a Xenia, each by its number. */
-const CHOSEN_SCRIPTS = [
-  'scriptStartId',
-  'scriptAtFirstDripId',
-  'scriptAtWeightReachedId',
-] as const satisfies readonly (keyof XeniaParams)[];
 
 /** The values of the brew a shot import changes, kept for "Undo". */
 const IMPORTED_BREW_VALUES = [
