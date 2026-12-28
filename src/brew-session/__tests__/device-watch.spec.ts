@@ -79,6 +79,17 @@ describe('A device that comes or goes while a brew session is open', () => {
     expect(hand.run.readings.latest().weight).toBeUndefined();
   });
 
+  it('is heard no more as it goes, and has to weigh something first once it is back', () => {
+    const scale = new RecordedScale();
+    comes(scale);
+    weighs(scale, 18);
+
+    goes();
+    expect(scale.timerEvent.observed).toBeFalse();
+    comes(scale.connectedAgain());
+    expect(hand.run.readings.latest().weight).toBeUndefined();
+  });
+
   it('is not used if it is another scale than that of the recording', async () => {
     open({
       scale_id: 'espresso',

@@ -37,6 +37,14 @@ describe('The watch over the cup of a brew session', () => {
     expect(tares()).toBe(2);
   });
 
+  it('asks anew after a tare whether the scale stands still', async () => {
+    await open();
+    scale.weigh(-50, -50, -50, -50);
+    await advance(1000);
+    scale.weigh(-50, -50, -50);
+    expect(tares()).toBe(1);
+  });
+
   it('knows nothing of the cup before a scale has come', async () => {
     await open();
     scale.weigh(-50, -50, -50);
