@@ -157,7 +157,13 @@ export class BrewBeginning {
 
   /** Something went wrong. Once the brew has begun its devices have to be let go of as well. */
   private fails(): void {
-    if (this.brew.progress.records()) {
+    const { progress } = this.brew;
+    progress.tell({
+      kind: 'notice',
+      key: 'PREPARATION_DEVICE.SHOT_START_FAILED',
+      tone: 'toast',
+    });
+    if (progress.records()) {
       void this.brew.reset();
     } else {
       this.takeBack();

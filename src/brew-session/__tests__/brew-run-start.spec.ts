@@ -20,6 +20,12 @@ const { METICULOUS, SANREMO_YOU } = PreparationDeviceType;
  * What lies between asking for a start and the clock. What each device is told by then, and which
  * of them can start a brew, is in the specs of whole brews.
  */
+const START_FAILED: BrewEvent = {
+  kind: 'notice',
+  key: 'PREPARATION_DEVICE.SHOT_START_FAILED',
+  tone: 'toast',
+};
+
 describe('A brew session that starts', () => {
   let hand: SessionByHand;
   let scale: RecordedScale;
@@ -680,6 +686,7 @@ describe('A brew session that starts', () => {
     await expectAsync(hand.run.start('button')).toBeRejectedWithError('gone');
     expect(phase()).toBe('before');
     expect(hand.run.busy()).toBeNull();
+    expect(told).toEqual([START_FAILED]);
   });
 
   it('throws away what goes wrong only once it has begun, so no device goes on with it', async () => {
@@ -691,7 +698,12 @@ describe('A brew session that starts', () => {
     await advance(SET_BACK.length * DELAY);
 
     expect(phase()).toBe('before');
-    expect(told.map(({ kind }) => kind)).toEqual(['started', 'reset']);
+    expect(told.map(({ kind }) => kind)).toEqual([
+      'started',
+      'notice',
+      'reset',
+    ]);
+    expect(told).toContain(jasmine.objectContaining(START_FAILED));
     expect(scale.commands).toEqual(['START', ...SET_BACK]);
 
     (SanremoBrewMachine.prototype.start as jasmine.Spy).and.resolveTo();
