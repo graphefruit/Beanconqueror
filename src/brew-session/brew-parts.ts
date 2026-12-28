@@ -440,7 +440,7 @@ export class BrewParts {
   private timeOfNote(): string {
     const { seconds, milliseconds } = this.clock.now();
     return this.settings().brew_milliseconds
-      ? `${seconds}.${milliseconds}`
+      ? `${seconds}.${String(milliseconds).padStart(3, '0')}`
       : `${seconds}`;
   }
 

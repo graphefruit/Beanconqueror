@@ -450,7 +450,7 @@ describe('Brew session', () => {
           await driver.enter('note', 'Sweet');
         }
         await driver.press('start');
-        await driver.wait(6200);
+        await driver.wait(6050);
         await driver.press('drip');
         await driver.wait(1000);
         await driver.press('finish');
@@ -477,9 +477,9 @@ describe('Brew session', () => {
       it('is told with milliseconds where the app shows them', async () => {
         await brewAndSave({ brew_milliseconds: true });
         expect(note()).toEqual([
-          '0.0: Start script - Bloom (3)',
-          '6.200: First drip script - Long pull (4)',
-          `7.200: ${STOPPED_BY_HAND}`,
+          '0.000: Start script - Bloom (3)',
+          '6.050: First drip script - Long pull (4)',
+          `7.050: ${STOPPED_BY_HAND}`,
         ]);
       });
 
