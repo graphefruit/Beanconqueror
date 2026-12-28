@@ -90,7 +90,7 @@ describe('BrewBrewingComponent timer events', () => {
   it('says why a start is refused', () => {
     hear({ kind: 'startRefused', why: 'lockedByDevice' });
     hear({ kind: 'startRefused', why: 'lockedByMachine' });
-    expect(showMessage.calls.allArgs().map(([text]: [string]) => text)).toEqual(
+    expect(showMessage.calls.allArgs().map(([text]) => text as string)).toEqual(
       [
         'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
         'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
