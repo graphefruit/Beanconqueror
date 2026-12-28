@@ -356,6 +356,30 @@ describe('FlowRecorder with weights', () => {
       ]);
     });
 
+    it('makes a weight that is lower than the amount the new one only once the scale has shown it for a second', () => {
+      const amounts = (ms: number, grams: number[], source = ESPRESSO) =>
+        brew
+          .weigh(ms, grams, source)
+          .filter(({ isAmount }) => isAmount)
+          .map(({ weight }) => weight);
+      expect(amounts(0, [20, 20])).toEqual([]);
+      expect(amounts(1000, [20, 20])).toEqual([20]);
+      // On its way down as the second begins, then somebody has tared it.
+      expect(amounts(2000, [12, 12])).toEqual([]);
+      expect(amounts(3000, [12.5, 13])).toEqual([12.5]);
+      expect(recorder.amount).toBe(12.5);
+    });
+
+    it('makes none of a weight that is held in place of what the scale says', () => {
+      brew.weigh(0, [20, 20], ESPRESSO);
+      brew.weigh(1000, [20, 20], ESPRESSO);
+      for (const ms of [2000, 2100, 3000, 3100, 4000]) {
+        brew.at(ms);
+        recorder.weight(steady(12), ESPRESSO, -80);
+      }
+      expect(recorder.amount).toBe(20);
+    });
+
     it('is judged by the scale and the kind of brew there are at its end', () => {
       const jumpingBack = [21, 22, 23, 22.9, 24, 25];
       const lunar = { ...POUR_OVER, scaleType: ScaleType.LUNAR };

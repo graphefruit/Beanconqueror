@@ -12,6 +12,7 @@ import {
   flowOfReading,
   flowOfSecond,
   lastAmount,
+  replacesAmount,
   secondState,
   type TimedWeight,
 } from './rules/flow-rules';
@@ -71,7 +72,7 @@ export interface RecordedWeight {
   readonly weight: number;
   /**
    * The brew takes it as its amount: it is the first one after a second whose
-   * weights can be right.
+   * weights can be right, and of no cup that was lifted.
    */
   readonly isAmount: boolean;
 }
@@ -184,7 +185,10 @@ export class FlowRecorder {
     const at = this.sampleTime(now);
     let isAmount = false;
     if (seconds !== this.weighedSecond) {
-      isAmount = this.endSecond(seconds, at.timestamp, source);
+      const second = this.accepted.slice(-this.weightsOfSecond.length);
+      isAmount =
+        this.endSecond(seconds, at.timestamp, source) &&
+        replacesAmount(taken.actual, this.amountTaken, second);
       this.weighedSecond = seconds;
     }
     this.moveOnTo(seconds);

@@ -1139,13 +1139,14 @@ describe('Brew session', () => {
       () => expect(least(flows())).toBe(0),
     );
 
-    itKnownWrong(
-      'leaves the amount as it was in the cup',
-      'the scale passes 30.5 g on its way below zero, which is taken as the amount',
-      () => {
-        expect(driver.result().brew.brew_beverage_quantity).toBeCloseTo(34, 0);
-      },
-    );
+    it('leaves the amount as it was in the cup', () => {
+      expect(driver.result().brew.brew_beverage_quantity).toBeCloseTo(34, 0);
+    });
+
+    it('is no part of the brew with "Done" either', async () => {
+      await driver.press('finish');
+      expect(driver.result().brew.brew_beverage_quantity).toBeCloseTo(34, 0);
+    });
   });
 
   describe('a scale that comes back', () => {
