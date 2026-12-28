@@ -53,6 +53,11 @@ export interface BaristaScreen {
   /** Undefined before the first shot. */
   lastShot(): LastShot | undefined;
 
+  /** Shows the graph with its values, or hides it again. */
+  toggleGraph(): Promise<void>;
+  /** The grams beside the graph, as they stand there; undefined while it is hidden. */
+  liveWeight(): string | undefined;
+
   /** Shows the diagnosis with a long press on the machine, or hides it again. */
   toggleDiagnosis(): Promise<void>;
   /** Undefined while it is hidden. */

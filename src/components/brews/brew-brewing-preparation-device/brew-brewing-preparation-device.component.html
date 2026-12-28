@@ -131,7 +131,7 @@
         @if (params.selectedMode !== SanremoYOUMode.LISTENING) {
             <ion-grid class="ion-no-margin sanremo-group-statusbuttons">
               <ion-row>
-                <ion-col size="6" size-md="3" id="statusPhase1" class="">
+                <ion-col size="6" size-md="3" id="statusPhase1" [class.active]="runningProgram() === 'P1'">
                  <ion-card class="ion-no-margin ">
                     <ion-card-header>
                       P1
@@ -151,7 +151,7 @@
                    <div id="sanremo_dose_key1" class="sanremo-ml-unit">-&nbsp;ml</div>
                   </ion-card>
                 </ion-col>
-                <ion-col size="6" size-md="3" id="statusPhase3" class="">
+                <ion-col size="6" size-md="3" id="statusPhase3" [class.active]="runningProgram() === 'P3'">
                   <ion-card class="ion-no-margin">
                     <ion-card-header>
                       P3
@@ -170,7 +170,7 @@
                     <div id="sanremo_dose_key3" class="sanremo-ml-unit">-&nbsp;ml</div>
                   </ion-card>
                 </ion-col>
-                <ion-col size="6" size-md="3" id="statusPhase2" class="">
+                <ion-col size="6" size-md="3" id="statusPhase2" [class.active]="runningProgram() === 'P2'">
                   <ion-card class="ion-no-margin">
                     <ion-card-header>
                       P2
@@ -189,7 +189,7 @@
                     <div id="sanremo_dose_key2" class="sanremo-ml-unit">-&nbsp;ml</div>
                   </ion-card>
                 </ion-col>
-                <ion-col size="6" size-md="3" id="statusPhase4" class="">
+                <ion-col size="6" size-md="3" id="statusPhase4" [class.active]="runningProgram() === 'M'">
 
                   <ion-card class="ion-no-margin">
                     <ion-card-header>

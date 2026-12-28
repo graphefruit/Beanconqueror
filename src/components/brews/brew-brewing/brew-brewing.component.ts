@@ -9,7 +9,6 @@ import {
   computed,
   DestroyRef,
   ElementRef,
-  EventEmitter,
   inject,
   Injector,
   input,
@@ -17,7 +16,6 @@ import {
   linkedSignal,
   OnDestroy,
   OnInit,
-  Output,
   output,
   runInInjectionContext,
   signal,
@@ -133,9 +131,6 @@ import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import { BluetoothScale, sleep } from '../../../classes/devices';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
-import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
-import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { EntityPickerDirective } from '../../../directive/entity-picker.directive';
@@ -242,7 +237,6 @@ import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
-import { stopWeightParam } from '../../../stores/preparations/stop-weight-rules';
 import {
   differentRoles,
   readSetups,
@@ -304,9 +298,6 @@ const STARTS: readonly BrewAction[] = [
   'waitForMachine',
   'waitForScale',
 ];
-
-/** What the form goes by of a brew that has stopped. */
-type EndedShot = Pick<Shot, 'lesson' | 'program'>;
 
 /** The field of a brew that each amount from a scale goes into. */
 const FIELD_OF_AMOUNT = {
@@ -482,8 +473,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input() public isEdit = false;
 
   @Input() public baristamode = false;
-  @Output() public lastShotInformation = new EventEmitter();
-  public readonly baristaGraphShown = output<void>();
+  /** The page of the barista mode shows the graph only once it is asked for. */
+  public readonly graphShown = input(true);
   /** The form has filled itself in (last brew, device, graph). */
   public readonly loaded = output<void>();
   /** The page saves a brew that has stopped by itself, so the brew does not go on in the form. */
@@ -745,6 +736,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   public readonly isOver = computed(() => {
     const state = this.session()?.state();
     return state?.phase === 'done' && state.shot.stoppedBy !== null;
+  });
+  /** The program that the machine has named for the shot that runs. */
+  protected readonly runningProgram = computed(() => {
+    const state = this.session()?.state();
+    return state?.phase === 'running' ? state.program : undefined;
   });
   /** The first weight starts the brew. The bar stays as it is while a start gets ready. */
   private readonly waitsForWeight = linkedSignal<
@@ -1652,7 +1648,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     if (event.kind === 'stopped') {
       void this.timerPaused(
         this.endsForSaving ? 'saving' : event.shot.stoppedBy,
-        event.shot,
+        event.shot.lesson,
       );
     }
     if (event.kind === 'resumed' && this.liveViewReturns) {
@@ -2169,8 +2165,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** The brew is over, and `_cause` has ended it. */
-  public async timerPaused(_cause: StopCause, shot: EndedShot = {}) {
-    await this.followStop(shot);
+  public async timerPaused(_cause: StopCause, lesson?: Shot['lesson']) {
+    if (lesson?.of === 'webhook') {
+      await this.learnWebhookLag(lesson);
+    }
     // The barista mode goes on with the next shot, so its live view stays.
     if (!this.baristamode && _cause !== 'saving' && !this.savesItself()) {
       this.staysInForm();
@@ -2180,69 +2178,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   /** The brew that has stopped goes on in the form: no live view covers that any more. */
   public staysInForm(): void {
     this.stopped.next();
-  }
-
-  /** The lag is learned and the barista mode gets its shot. */
-  private async followStop({ lesson, program }: EndedShot): Promise<void> {
-    if (lesson?.of === 'webhook') {
-      await this.learnWebhookLag(lesson);
-    }
-    if (this.baristamode) {
-      const prepSanremoDeviceCall = this.machine.connection()
-        .driver as SanremoYOUDevice;
-
-      const shotData: SanremoShotData =
-        prepSanremoDeviceCall.getActualShotData();
-      // Before the lag is stored: that can take longer than the second after
-      // which the brew is reset for the next shot.
-      const brew = this.uiHelper.cloneData(this.data);
-      const flowProfile = this.uiHelper.cloneData(
-        this.brewBrewingGraphEl.flow_profile_raw,
-      );
-      const avgFlow = this.uiHelper.toFixedIfNecessary(
-        this.brewBrewingGraphEl.getAvgFlow(),
-        2,
-      );
-      try {
-        if (lesson?.of === 'machine' && lesson.lag !== lesson.used) {
-          this.uiLog.log(
-            `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
-          );
-          await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
-            sanremoProgramNamed(program).number,
-            lesson,
-          );
-        }
-      } catch (error) {
-        this.uiLog.error('Sanremo lag time could not be learned', error);
-      }
-
-      try {
-        const shotWeight = brew.brew_beverage_quantity;
-        this.brewBrewingGraphEl.setLastShotInformation({
-          program,
-          grams: shotWeight,
-          gramsPerSecond: avgFlow,
-          seconds: brew.brew_time,
-          millilitres: shotData.counterVol,
-        });
-
-        const { params } = this.data.preparationDeviceBrew;
-        this.lastShotInformation.emit({
-          shotWeight: shotWeight,
-          avgFlow: avgFlow,
-          brew,
-          flowProfile,
-          shotData: shotData,
-          desiredWeight: program
-            ? params[stopWeightParam('barista', program)]
-            : 0,
-          usedProfile: program ?? '',
-        });
-      } catch (error) {
-        this.uiLog.error('Last shot information could not be handed on', error);
-      }
-    }
   }
 
   /**

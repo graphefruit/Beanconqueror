@@ -35,14 +35,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  beakerOutline,
-  chevronCollapseOutline,
-  chevronExpandOutline,
-  thermometerOutline,
-  timerOutline,
-  waterOutline,
-} from 'ionicons/icons';
+import { thermometerOutline, waterOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { defer, map, merge, Observable, Subject, Subscription } from 'rxjs';
@@ -76,7 +69,6 @@ import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import { sleep } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import { Settings } from '../../../classes/settings/settings';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
@@ -95,9 +87,7 @@ import {
   LiveReading,
   liveViewOnStart,
 } from '../../../stores/brews/live-view-rules';
-import { sanremoShotKey } from '../../../stores/brews/sanremo-brew-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
-import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import {
   StartAxes,
   startAxes,
@@ -135,17 +125,6 @@ import {
 
 /** Height of the graph in the brew form. */
 const GRAPH_HEIGHT = 150;
-
-/** What the page of the barista mode says of the last shot. */
-interface LastShot {
-  /** The one it is stored with; undefined for a place, which names none. */
-  readonly program: StopProgram | undefined;
-  readonly grams: number;
-  /** On average. */
-  readonly gramsPerSecond: number;
-  readonly seconds: number;
-  readonly millilitres: number;
-}
 
 @Component({
   selector: 'brew-brewing-graph',
@@ -196,23 +175,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @ViewChild('smartScaleAvgFlowPerSecond', { read: ElementRef })
   public smartScaleAvgFlowPerSecondEl: ElementRef;
 
-  /** Barista mode **/
-
-  @ViewChild('smartScaleWeightPerSecondBarista', { read: ElementRef })
-  public smartScaleWeightPerSecondBaristaEl: ElementRef;
-  @ViewChild('smartScaleAvgFlowPerSecondBarista', { read: ElementRef })
-  public smartScaleAvgFlowPerSecondBaristaEl: ElementRef;
-  @ViewChild('timerBarista', { read: ElementRef })
-  public timerBaristaEl: ElementRef;
-
-  @ViewChild('shotVolume', { read: ElementRef })
-  public shotVolumeEl: ElementRef;
-
-  @ViewChild('lastShot', { read: ElementRef })
-  public lastShotEl: ElementRef;
-
-  /** Barista mode end **/
-
   @ViewChild('smartScaleSecondWeight', { read: ElementRef })
   public smartScaleSecondWeightEl: ElementRef;
 
@@ -253,8 +215,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Only read here: the form writes into it what is measured. The reference graph is still chosen here. */
   @Input() public data: Brew;
-  /** The barista page opened the graph, so it can be sized to the room left. */
-  public readonly baristaGraphShown = output<void>();
   /** Grams at which the webhook is to stop a brew whose weight nobody has entered. */
   public readonly webhookTarget = output<number>();
 
@@ -263,13 +223,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public baristamode = false;
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
+  /** Its tiles and its graph; where they are not, no reading is written into them. */
+  public readonly shown = input(true);
   /** The machine of the method, from the part of the form that connects it. */
   public readonly machine = input<MachineAtHand>();
-  /**
-   * This flag will toggle graph and the timer to be displayed.
-   */
-  public showAdvancedBarista = false;
-
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
   /** All that it hears of the brew, whose session can outlive it. */
@@ -336,12 +293,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @ViewChild('profileDiv', { read: ElementRef, static: true })
   private profileDiv: ElementRef;
 
-  @ViewChild('graphContainer', { read: ElementRef, static: true })
-  public graphContainerEl: ElementRef;
-
-  @ViewChild('tileContainer', { read: ElementRef, static: false })
-  public tileContainerEl: ElementRef;
-
   public readonly deviceSilenceHints = computed(() =>
     Object.values(this.session().silent()),
   );
@@ -349,14 +300,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public espressoJustOneCup = false;
 
   constructor() {
-    addIcons({
-      beakerOutline,
-      chevronCollapseOutline,
-      chevronExpandOutline,
-      thermometerOutline,
-      timerOutline,
-      waterOutline,
-    });
+    addIcons({ thermometerOutline, waterOutline });
     effect(() => {
       // Lines, axes and grid are drawn in the colours of the theme.
       const dark = this.theme.dark();
@@ -480,7 +424,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     this.tellWebhookTarget();
-    this.toggleGraphElementsOnBaristaMode();
     if (!(await this.session().open())) {
       return;
     }
@@ -630,26 +573,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** A tap on the pressure, where a sensor measures it. */
   public resetPressure() {
     this.session().press('zeroPressure');
-  }
-
-  private toggleGraphElementsOnBaristaMode() {
-    if (this.baristamode == true) {
-      if (!this.showAdvancedBarista) {
-        this.tileContainerEl.nativeElement.style.display = 'none';
-        this.graphContainerEl.nativeElement.style.display = 'none';
-      } else {
-        this.tileContainerEl.nativeElement.style.display = 'block';
-        this.graphContainerEl.nativeElement.style.display = 'block';
-      }
-    }
-  }
-
-  public toggleGraphOnBaristaMode() {
-    this.showAdvancedBarista = !this.showAdvancedBarista;
-    this.toggleGraphElementsOnBaristaMode();
-    if (this.showAdvancedBarista) {
-      this.baristaGraphShown.emit();
-    }
   }
 
   public toggleChartLines(_type: string) {
@@ -939,7 +862,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.setActualPressureInformation(pressure);
     }
     // After a reset the scale has to send a weight first, which then has a flow as well.
-    if (flow !== undefined && this.canWePlot()) {
+    if (flow !== undefined && this.shown()) {
       this.setActualSmartInformation(reading);
     }
     if (secondWeight !== undefined) {
@@ -950,7 +873,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private liveReadingOf(reading: BrewReading): LiveReading {
     const { weight, flow, pressure, temperature } = reading;
     return {
-      ...(flow !== undefined && this.canWePlot() && { weight, flow }),
+      ...(flow !== undefined && this.shown() && { weight, flow }),
       ...(pressure !== undefined && { pressure }),
       ...(temperature !== undefined && { temperature }),
     };
@@ -1048,13 +971,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.maximizedRenderer?.setViewport(viewport(true));
   }
 
-  private canWePlot(): boolean {
-    if (!this.baristamode || (this.baristamode && this.showAdvancedBarista)) {
-      return true;
-    }
-    return false;
-  }
-
   /**
    * The scale is shown all the time. The app stays covered a moment longer than that takes, so
    * that the buttons are ready as well.
@@ -1074,7 +990,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private transitions(): FormerForm {
     return {
       deviceFollowed: (change) => this.followDevice(change),
-      named: (program) => this.showProgram(program),
       isSetBack: () => this.showAnew(),
       stops: () => {
         // A stopped brew is shown whole.
@@ -1122,12 +1037,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The page begins to close. */
   public stopScaleTimer(): void {
     this.session().leave();
-  }
-
-  /** On the page of the barista mode. */
-  private showProgram(program: StopProgram): void {
-    const { number } = sanremoProgramNamed(program);
-    document.getElementById('statusPhase' + number)?.classList.add('active');
   }
 
   public destroy() {
@@ -1219,29 +1128,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.reference_profile_raw = new BrewFlow();
       this.redrawGraph();
     }
-  }
-
-  /** The page of the barista mode shows the shot as it is stored. */
-  public setLastShotInformation(shot: LastShot): void {
-    const { program, grams, gramsPerSecond, seconds, millilitres } = shot;
-    this.uiLog.log(
-      `Setting last shot information: shotWeight=${grams}, avgFlow=${gramsPerSecond}, brewtime=${seconds}`,
-    );
-    try {
-      this.smartScaleWeightPerSecondBaristaEl.nativeElement.innerText =
-        grams + 'g';
-      this.smartScaleAvgFlowPerSecondBaristaEl.nativeElement.innerText =
-        gramsPerSecond + ' g/s';
-      this.timerBaristaEl.nativeElement.innerText = seconds + 's';
-      this.lastShotEl.nativeElement.innerText = this.translate.instant(
-        sanremoShotKey(program),
-      );
-      this.shotVolumeEl.nativeElement.innerText = millilitres + 'ml';
-
-      for (let i = 1; i < 5; i++) {
-        document.getElementById('statusPhase' + i).classList.remove('active');
-      }
-    } catch (ex) {}
   }
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;

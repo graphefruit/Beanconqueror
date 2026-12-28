@@ -359,6 +359,8 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public baristamode = false;
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
+  /** Marked in the barista mode. */
+  public readonly runningProgram = input<StopProgram>();
   /** See MachineAtHand. */
   public readonly moments = output<MachineMoment>();
 

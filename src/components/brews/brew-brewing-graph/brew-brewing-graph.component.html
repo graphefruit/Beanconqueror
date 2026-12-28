@@ -31,62 +31,10 @@
       }
     </div>
   </ion-item>
-} @else {
-  <ion-item lines="none">
-    <!-- Barista mode goes here-->
-    <ion-grid class="ion-no-padding brew-information-panel-barista" style="margin-bottom:5px;padding-bottom:5px;" [style.border-bottom]="showAdvancedBarista?'3px #CDC2AC solid':''">
-      <ion-row>
-        <ion-col size="10">
-          <h2>{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.LAST_SHOT" | translate}}<ion-chip style="background-color: #CDC2AC;border-radius: 6px;"><span #lastShot>?</span></ion-chip></h2>
-        </ion-col>
-        <ion-col size="2"  style="display:flex; flex-direction: column;">
-          <ion-button style="position:relative;top:12px;" [attr.aria-label]="'A11Y.BARISTA_GRAPH' | translate" [attr.aria-expanded]="showAdvancedBarista" fill="clear" tappable (click)="toggleGraphOnBaristaMode()">
-            @if(!showAdvancedBarista) {
-              <ion-icon aria-hidden="true" class="ion-color-accent" name="chevron-expand-outline" slot="icon-only" />
-            } @else{
-              <ion-icon aria-hidden="true" class="ion-color-accent" name="chevron-collapse-outline" slot="icon-only" />
-            }
-          </ion-button>
-        </ion-col>
-      </ion-row>
-      <ion-row>
-        <ion-col size="6" size-md="3">
-          <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.weight?.color || 'var(--ion-color-accent)'">
-            <ion-card-header>
-              <span class="visually-hidden">{{ 'BREW_FLOW_WEIGHT' | translate }}</span>
-              <div><ion-icon aria-hidden="true" name="beanconqueror-scale-outline" /><span #smartScaleWeightPerSecondBarista>? g</span></div>
-            </ion-card-header>
-          </ion-card>
-        </ion-col>
-        <ion-col size="6" size-md="3" >
-          <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.realtime_flow?.color || '#09485d'">
-            <ion-card-header>
-              <span class="visually-hidden">{{ 'A11Y.FLOW_RATE_TILE' | translate }}</span>
-              <div><ion-icon aria-hidden="true" name="water-outline" /><span #smartScaleAvgFlowPerSecondBarista>? g/s</span></div>
-            </ion-card-header>
-          </ion-card>
-        </ion-col>
-        <ion-col size="6" size-md="3">
-          <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%; --card-color: #5b7391;">
-            <ion-card-header>
-              <span class="visually-hidden">{{ 'BREW_DATA_TIME' | translate }}</span>
-              <div><ion-icon aria-hidden="true" name="timer-outline" /><span #timerBarista>? g</span></div>
-            </ion-card-header>
-          </ion-card>
-        </ion-col>
-        <ion-col size="6" size-md="3">
-          <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%; --card-color: #5b7391;">
-            <ion-card-header>
-              <span class="visually-hidden">{{ 'BREW_DATA_BREW_BEVERAGE_QUANTITY' | translate }}</span>
-              <div><ion-icon aria-hidden="true" name="beaker-outline" /><span #shotVolume>? ml</span></div>
-            </ion-card-header>
-          </ion-card>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
-  </ion-item>
 }
-<ion-item #tileContainer [hidden]="shallProfileHidden" lines="none">
+<!-- What a page says of its shots stands above the tiles. -->
+<ng-content />
+<ion-item [hidden]="shallProfileHidden || !shown()" lines="none">
   <ion-grid class="ion-text-center ion-no-padding brew-information-panel">
     @if (settings.bluetooth_scale_espresso_just_one_cup === true && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
       <ion-row>
@@ -173,7 +121,7 @@
     </ion-row>
   </ion-grid>
 </ion-item>
-<div class="ion-margin-top ion-margin-horizontal" #graphContainer [hidden]="shallProfileHidden">
+<div class="ion-margin-top ion-margin-horizontal" [hidden]="shallProfileHidden || !shown()">
   <div class="graph-host" #canvaContainer>
     <div #profileDiv role="img" [attr.aria-label]="graphLabel()"></div>
     @if (firstDripButton(); as name) {

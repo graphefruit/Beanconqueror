@@ -70,12 +70,12 @@
   }
 }
 @if(choosenPreparation && baristamode === true) {
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewRunning]="running" [brewComponent]='this' [data]='data' (moments)="machineMoments.next($event)" />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [runningProgram]="runningProgram()" [brewRunning]="running" [brewComponent]='this' [data]='data' (moments)="machineMoments.next($event)" />
   <!-- The scale for espresso: "not found" shows here too. -->
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />
   }
-  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [session]="session()" [chart]="chart" [machine]="machine" (baristaGraphShown)="baristaGraphShown.emit()" />
+  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [session]="session()" [chart]="chart" [machine]="machine" [shown]="graphShown()"><ng-content /></brew-brewing-graph>
 
   <ion-item style="display:none"  lines="inset">
     <brew-timer #timer [session]="session()" label="{{'BREW_DATA_TIME' | translate}}" />

@@ -1,25 +1,14 @@
-import {
-  Component,
-  input,
-  model,
-  output,
-  signal,
-  WritableSignal,
-} from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
-import { ModalController, NavController, Platform } from '@ionic/angular';
+import { Platform } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
-import { Brew } from '../../../../classes/brew/brew';
 import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
-import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
-import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import {
@@ -27,32 +16,12 @@ import {
   CoffeeBluetoothServiceEvent,
 } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
-import { BaristamodeBrewCommands } from '../../../../stores/baristamode/baristamode-brew-commands';
-import { BeanStore, ingestBean } from '../../../../stores/beans/bean.store';
 import { DeviceCommands } from '../../../../stores/devices/device-commands';
-import { ingestMill, MillStore } from '../../../../stores/mills/mill.store';
-import {
-  ingestPreparation,
-  PreparationStore,
-} from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { buttonsIn, tap } from '../../../../test-utils/tap';
 import { BaristaPage } from '../barista.page';
-
-/** The embedded brew is not part of these tests; the page asks the machine through its own method. */
-// eslint-disable-next-line @angular-eslint/component-selector -- stands in for brew-brewing
-@Component({ selector: 'brew-brewing', template: '' })
-class BrewBrewingStubComponent {
-  public readonly baristamode = input(false);
-  public readonly data = model<Brew>();
-  public readonly lastShotInformation = output<unknown>();
-  public readonly baristaGraphShown = output<void>();
-}
+import { configureBaristaPage, formOn } from './page-beside-form';
 
 describe('BaristaPage connections', () => {
   let fixture: ComponentFixture<BaristaPage>;
@@ -124,98 +93,34 @@ describe('BaristaPage connections', () => {
       .and.resolveTo();
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
 
-    TestBed.overrideComponent(BaristaPage, {
-      remove: { imports: [BrewBrewingComponent] },
-      add: { imports: [BrewBrewingStubComponent] },
-    });
-    TestBed.configureTestingModule({
-      providers: [
-        provideTranslateService(),
-        { provide: Platform, useValue: { is: () => onDevice } },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              get queryParamMap() {
-                return convertToParamMap(queryParams);
-              },
+    configureBaristaPage([
+      { provide: Platform, useValue: { is: () => onDevice } },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            get queryParamMap() {
+              return convertToParamMap(queryParams);
             },
           },
         },
-        { provide: NavController, useValue: {} },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            attachOnEvent: () => bluetoothEvents.asObservable(),
-            getScale: () => scale,
-          },
+      },
+      {
+        provide: CoffeeBluetoothDevicesService,
+        useValue: {
+          attachOnEvent: () => bluetoothEvents.asObservable(),
+          getScale: () => scale,
         },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings },
-        },
-        { provide: SettingsStore, useValue: { settings: storedSettings } },
-        { provide: DeviceCommands, useValue: { connect: lookFor } },
-        {
-          provide: UIHelper,
-          useValue: jasmine.createSpyObj('UIHelper', [
-            'deviceKeepAwake',
-            'deviceAllowSleepAgain',
-          ]),
-        },
-        {
-          provide: ModalController,
-          useValue: jasmine.createSpyObj('ModalController', ['create']),
-        },
-        { provide: UIPreparationHelper, useValue: {} },
-        { provide: UIAlert, useValue: { showMessage } },
-        { provide: BaristamodeBrewCommands, useValue: {} },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['log']) },
-        { provide: VisualizerService, useValue: {} },
-        { provide: Announcer, useValue: { announce } },
-        {
-          provide: BeanStore,
-          useValue: {
-            entries: signal([
-              ingestBean(
-                JSON.stringify({ config: { uuid: 'bean' }, name: 'Kenya' }),
-              ),
-            ]),
-          },
-        },
-        {
-          provide: PreparationStore,
-          useValue: {
-            entries: signal([
-              ingestPreparation(
-                JSON.stringify({
-                  config: { uuid: 'you' },
-                  type: PREPARATION_TYPES.SANREMO_YOU,
-                  connectedPreparationDevice: { type: 'SANREMO_YOU' },
-                }),
-              ),
-              ingestPreparation(
-                JSON.stringify({
-                  config: { uuid: 'second' },
-                  type: PREPARATION_TYPES.SANREMO_YOU,
-                  connectedPreparationDevice: { type: 'SANREMO_YOU' },
-                }),
-              ),
-            ]),
-          },
-        },
-        {
-          provide: MillStore,
-          useValue: {
-            entries: signal([
-              ingestMill(
-                JSON.stringify({ config: { uuid: 'mill' }, name: 'Niche' }),
-              ),
-            ]),
-          },
-        },
-      ],
-    });
+      },
+      {
+        provide: UISettingsStorage,
+        useValue: { getSettings: () => settings },
+      },
+      { provide: SettingsStore, useValue: { settings: storedSettings } },
+      { provide: DeviceCommands, useValue: { connect: lookFor } },
+      { provide: UIAlert, useValue: { showMessage } },
+      { provide: Announcer, useValue: { announce } },
+    ]);
     jasmine.clock().install();
   });
 
@@ -308,10 +213,7 @@ describe('BaristaPage connections', () => {
           return Promise.resolve();
         }),
     };
-    page.brewBrewing = {
-      brewBrewingPreparationDeviceEl: preparationDeviceEl,
-      ngOnDestroy: () => undefined,
-    } as unknown as BrewBrewingComponent;
+    formOn(fixture).brewBrewingPreparationDeviceEl = preparationDeviceEl;
     after(250);
 
     const reconnect = (
@@ -339,13 +241,10 @@ describe('BaristaPage connections', () => {
     await open();
     const disconnectSocket = jasmine.createSpy('disconnectSocket');
     const giveBack = jasmine.createSpy('ngOnDestroy').and.resolveTo();
-    page.brewBrewing = {
-      brewBrewingPreparationDeviceEl: {
-        preparationDevice: { disconnectSocket },
-        ngOnDestroy: giveBack,
-      },
-      ngOnDestroy: () => undefined,
-    } as unknown as BrewBrewingComponent;
+    formOn(fixture).brewBrewingPreparationDeviceEl = {
+      preparationDevice: { disconnectSocket },
+      ngOnDestroy: giveBack,
+    };
 
     fixture.destroy();
 

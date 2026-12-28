@@ -8,7 +8,6 @@ import type {
   BrewEvent,
   Measured,
 } from '../../../../brew-session/brew-session';
-import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
 import { TakenTimes } from '../../../../brew-session/taken-times';
 import { Brew } from '../../../../classes/brew/brew';
@@ -24,12 +23,6 @@ import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** A Sanremo YOU, as the barista mode asks it for the water of a shot that is over. */
-const MACHINE_AFTER_A_SHOT = {
-  connection: () => ({
-    driver: { getActualShotData: () => ({ counterVol: 0 }) },
-  }),
-};
-
 /** A stand-in for a timer field of the form, as the timer component reports. */
 function timerField(seconds: number, milliseconds: number) {
   return {
@@ -54,8 +47,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     awaitsShot: () => boolean;
     moveTimeAxis: jasmine.Spy;
     sources: WritableSignal<StandingTime['suppliers']>;
-    getAvgFlow: () => number;
-    setLastShotInformation: () => void;
     flow_profile_raw: BrewFlow;
   };
   let showMessage: jasmine.Spy;
@@ -76,8 +67,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       awaitsShot: () => false,
       moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
       sources: signal({ ...NO_SUPPLIERS, machine: null }),
-      getAvgFlow: () => 0,
-      setLastShotInformation: () => undefined,
       flow_profile_raw: new BrewFlow(),
     };
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
@@ -564,79 +553,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     it('stays open for the next shot in the barista mode', async () => {
       Object.assign(component, {
         baristamode: true,
-        machine: MACHINE_AFTER_A_SHOT,
-        lastShotInformation: { emit: () => undefined },
       });
       await component.timerPaused('weightReached');
 
       expect(stopped).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('once a shot of the barista mode is over', () => {
-    const LESSON = { used: 0.5, lag: 0.75, of: 'machine' } as const;
-    let setLag: jasmine.Spy<
-      (program: number, lesson: LagLesson) => Promise<void>
-    >;
-    let error: jasmine.Spy;
-
-    beforeEach(() => {
-      setLag = jasmine.createSpy('setResidualLagTimeByProgram');
-      error = jasmine.createSpy('error');
-      data.preparationDeviceBrew.params = { stopAtWeightP2: 36 } as never;
-      Object.assign(component, {
-        baristamode: true,
-        machine: MACHINE_AFTER_A_SHOT,
-        lastShotInformation: { emit: () => undefined },
-        uiLog: { log: () => undefined, error },
-        brewBrewingPreparationDeviceEl: {
-          setResidualLagTimeByProgram: setLag,
-        },
-      });
-    });
-
-    it('stores what it has taught of the lag of its program', async () => {
-      await component.timerPaused('button', { program: 'P2', lesson: LESSON });
-
-      expect(setLag).toHaveBeenCalledOnceWith(2, LESSON);
-    });
-
-    it('stores nothing where it has taught nothing, or that the lag is right', async () => {
-      await component.timerPaused('button', { program: 'P2' });
-      const lesson = { ...LESSON, lag: LESSON.used };
-      await component.timerPaused('button', { program: 'P2', lesson });
-
-      expect(setLag).not.toHaveBeenCalled();
-    });
-
-    it('logs a lag time that could not be saved', async () => {
-      const failure = new Error('write failed');
-      setLag.and.rejectWith(failure);
-
-      await component.timerPaused('button', { program: 'P2', lesson: LESSON });
-
-      expect(error).toHaveBeenCalledWith(
-        'Sanremo lag time could not be learned',
-        failure,
-      );
-    });
-
-    it('logs the last shot information that could not be handed on', async () => {
-      const failure = new Error('emit failed');
-      Object.assign(component, {
-        lastShotInformation: {
-          emit: () => {
-            throw failure;
-          },
-        },
-      });
-
-      await component.timerPaused('button', { program: 'P2' });
-
-      expect(error).toHaveBeenCalledWith(
-        'Last shot information could not be handed on',
-        failure,
-      );
     });
   });
 
@@ -662,7 +582,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('stores it and stops the next shot with it', async () => {
-      await component.timerPaused('button', { lesson: LESSON });
+      await component.timerPaused('button', LESSON);
 
       expect(storedLag()).toBe(0.75);
       expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
@@ -683,7 +603,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       // As after an import.
       await TestBed.inject(UISettingsStorage).reinitializeStorage();
 
-      await component.timerPaused('button', { lesson: LESSON });
+      await component.timerPaused('button', LESSON);
 
       const stored = db.entry<ISettings>('SETTINGS');
       expect(stored.wake_lock).toBeTrue();
@@ -693,7 +613,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
     it('stores nothing where the lag was right', async () => {
       await component.timerPaused('button', {
-        lesson: { ...LESSON, lag: LESSON.used },
+        ...LESSON,
+        lag: LESSON.used,
       });
 
       expect(db.writes('SETTINGS')).toBe(0);
@@ -707,7 +628,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         uiLog: { log: () => undefined, error },
       });
 
-      await component.timerPaused('button', { lesson: LESSON });
+      await component.timerPaused('button', LESSON);
 
       expect(error).toHaveBeenCalledOnceWith(
         'Webhook lag could not be learned',

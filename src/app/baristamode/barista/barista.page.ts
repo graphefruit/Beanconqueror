@@ -1,4 +1,6 @@
 import {
+  afterNextRender,
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -6,10 +8,12 @@ import {
   ElementRef,
   HostListener,
   inject,
+  Injector,
   OnDestroy,
   OnInit,
   signal,
   ViewChild,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,22 +41,22 @@ import { download } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { stoppedByWeight } from '../../../brew-session/rules/lag-lesson';
+import type { Shot } from '../../../brew-session/brew-session';
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { BluetoothScale, BluetoothTypes } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
+import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { BrewBrewingPreparationDeviceComponent } from '../../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { LongPressDirective } from '../../../directive/long-press.directive';
-import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
@@ -77,10 +81,13 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { stopWeightParam } from '../../../stores/preparations/stop-weight-rules';
 import { scaleTitle } from '../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { baristaGraphHeight } from './barista-graph-height';
+import { storedShotOf, type LastShot } from './barista-shot';
+import { LastShotComponent } from './last-shot.component';
 
 /** Often enough that the status follows the machine as before, when every event checked it. */
 const CONNECTION_CHECK_MS = 250;
@@ -93,6 +100,7 @@ const CONNECTION_CHECK_MS = 250;
   imports: [
     LongPressDirective,
     BrewBrewingComponent,
+    LastShotComponent,
     TranslatePipe,
     IonHeader,
     IonBackButton,
@@ -112,7 +120,7 @@ const CONNECTION_CHECK_MS = 250;
     HeaderButtonComponent,
   ],
 })
-export class BaristaPage implements OnInit, OnDestroy {
+export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -126,6 +134,7 @@ export class BaristaPage implements OnInit, OnDestroy {
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly devices = inject(DeviceCommands);
   private readonly storedSettings = inject(SettingsStore).settings;
   public data: Brew = new Brew();
@@ -142,8 +151,13 @@ export class BaristaPage implements OnInit, OnDestroy {
   public ionHeader: ElementRef;
   @ViewChild('ionContent', { read: ElementRef, static: true })
   public ionContent: ElementRef;
-  @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
-  public brewBrewing: BrewBrewingComponent;
+  private readonly form = viewChild(BrewBrewingComponent);
+  public get brewBrewing(): BrewBrewingComponent | undefined {
+    return this.form();
+  }
+  /** Undefined before the first one. */
+  protected readonly lastShot = signal<LastShot | undefined>(undefined);
+  protected readonly graphShown = signal(false);
 
   @ViewChild('devInformation', { read: ElementRef, static: false })
   public devInformationEl: ElementRef;
@@ -223,10 +237,7 @@ export class BaristaPage implements OnInit, OnDestroy {
     this.debugInformationIntv = setInterval(() => {
       try {
         if (this.isWebSocketConnected()) {
-          const shotData = (
-            this.brewBrewing?.brewBrewingPreparationDeviceEl
-              ?.preparationDevice as SanremoYOUDevice
-          ).getActualShotData();
+          const shotData = this.machine().getActualShotData();
 
           this.lastHeartBeatEl.nativeElement.innerText =
             shotData.localTimeString;
@@ -259,6 +270,17 @@ export class BaristaPage implements OnInit, OnDestroy {
         this.pumpPressEl.nativeElement.innerText = '-';
       }
     }, 1000);
+  }
+
+  public ngAfterViewInit(): void {
+    this.brewBrewing
+      .session()
+      .events$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event.kind === 'stopped') {
+          void this.takeShot(event.shot);
+        }
+      });
   }
 
   /** The machine's socket says nothing when it changes, so the screen keeps asking it. */
@@ -309,17 +331,11 @@ export class BaristaPage implements OnInit, OnDestroy {
   }
 
   public isWebSocketConnected() {
-    return (
-      this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice
-    )?.isConnected();
+    return this.machine()?.isConnected();
   }
 
   public isSanremoConnected() {
-    return (
-      (this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice) !== undefined
-    );
+    return this.machine() !== undefined;
   }
   @HostListener('window:resize')
   @HostListener('window:orientationchange')
@@ -362,74 +378,97 @@ export class BaristaPage implements OnInit, OnDestroy {
     this.uiHelper.deviceAllowSleepAgain();
 
     // Gives the machine back; the socket stays while the machine page uses it.
-    void this.brewBrewing?.brewBrewingPreparationDeviceEl?.ngOnDestroy();
+    void this.machinePart()?.ngOnDestroy();
 
     /**Ok, this is a very strange issue, somehow if we swapped out
      *  from the barista mode and swapped in again, the timer was not destroyed and kept running... so we delete the whole element with the references...
      *  This may even come from, because I wrote a for loop wrongly...*/
     this.brewBrewing?.ngOnDestroy();
-    delete this.brewBrewing;
   }
 
   public async checkIfSanremoIsStillConnectedElseShowUpAReconnectButton() {
     if (this.isSanremoConnected() === false) {
-      await this.brewBrewing?.brewBrewingPreparationDeviceEl?.instancePreparationDevice();
+      await this.machinePart()?.instancePreparationDevice();
     }
     if (this.isWebSocketConnected() !== true) {
-      (
-        this.brewBrewing?.brewBrewingPreparationDeviceEl
-          ?.preparationDevice as SanremoYOUDevice
-      )?.reconnectToSocket();
+      this.machine()?.reconnectToSocket();
     }
     this.refreshMachineConnection();
   }
 
-  public lastShotInformation(_data: {
-    shotWeight: number;
-    avgFlow: number;
-    brew: Brew;
-    flowProfile: BrewFlow;
-    shotData: SanremoShotData;
-    desiredWeight: number;
-    usedProfile: string;
-  }) {
-    this.showLagTime();
-
-    void this.saveBaristamodeBrew(_data);
+  /** The form connects it. */
+  private machinePart(): BrewBrewingPreparationDeviceComponent | undefined {
+    return this.brewBrewing?.brewBrewingPreparationDeviceEl;
   }
 
-  private async saveBaristamodeBrew(_data: {
-    shotWeight: number;
-    avgFlow: number;
-    brew: Brew;
-    flowProfile: BrewFlow;
-    shotData: SanremoShotData;
-    desiredWeight: number;
-    usedProfile: string;
-  }) {
-    const brewObj: BaristamodeBrew = new BaristamodeBrew();
+  private machine(): SanremoYOUDevice | undefined {
+    return this.machinePart()?.preparationDevice as
+      SanremoYOUDevice | undefined;
+  }
 
-    brewObj.brew_time = _data.brew.brew_time;
-    brewObj.brew_time_milliseconds = _data.brew.brew_time_milliseconds;
+  protected toggleGraph(): void {
+    this.graphShown.update((shown) => !shown);
+    if (this.graphShown()) {
+      afterNextRender(() => this.resizeGraph(), { injector: this.injector });
+    }
+  }
 
-    brewObj.brew_beverage_quantity = _data.shotWeight;
-    brewObj.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
+  /** The session goes on to the next shot meanwhile, and leaves this one as it is. */
+  private async takeShot(shot: Shot): Promise<void> {
+    const { program, measured, averageFlow } = shot;
+    // The machine counts it anew with its next shot.
+    const { counterVol } = this.machine().getActualShotData();
+    await this.learnLag(shot);
 
-    brewObj.pressure_profile = _data.usedProfile;
-    brewObj.desired_beverage_quantity = _data.desiredWeight;
-    brewObj.stopped_by_weight = stoppedByWeight(_data.flowProfile);
+    const { params } = this.data.preparationDeviceBrew;
+    const stored = storedShotOf(shot, {
+      method: this.data.method_of_preparation,
+      target: program ? params[stopWeightParam('barista', program)] : 0,
+      millilitres: counterVol,
+      withMilliseconds: this.settings.brew_milliseconds,
+    });
+    const grams = stored.brew_beverage_quantity;
+    const gramsPerSecond = this.uiHelper.toFixedIfNecessary(averageFlow, 2);
+    const { seconds } = measured.time;
+    this.uiLog.log(
+      `Setting last shot information: shotWeight=${grams}, avgFlow=${gramsPerSecond}, brewtime=${seconds}`,
+    );
+    this.lastShot.set({
+      program,
+      grams,
+      gramsPerSecond,
+      seconds,
+      millilitres: counterVol,
+    });
+    this.showLagTime();
+    await this.storeShot(stored, shot.flow);
+  }
 
-    brewObj.brew_temperature = _data.brew.brew_temperature;
-    brewObj.water_volume_intake = _data.shotData.counterVol;
+  /** The next shot of its program is stopped by what this one has taught. */
+  private async learnLag({ lesson, program }: Shot): Promise<void> {
+    if (!lesson || lesson.lag === lesson.used) {
+      return;
+    }
+    this.uiLog.log(
+      `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
+    );
+    try {
+      await this.machinePart().setResidualLagTimeByProgram(
+        sanremoProgramNamed(program).number,
+        lesson,
+      );
+    } catch (error) {
+      this.uiLog.error('Sanremo lag time could not be learned', error);
+    }
+  }
 
-    brewObj.method_of_preparation = _data.brew.method_of_preparation;
-
+  private async storeShot(
+    shot: BaristamodeBrew,
+    flow: BrewFlow,
+  ): Promise<void> {
     let recorded: RecordedShot | undefined;
     const saved = await storedOrReported(this.uiAlert, async () => {
-      recorded = await this.baristamodeBrewCommands.recordShot(
-        brewObj,
-        _data.flowProfile,
-      );
+      recorded = await this.baristamodeBrewCommands.recordShot(shot, flow);
       return recorded !== undefined;
     });
     if (!saved) {
@@ -463,8 +502,7 @@ export class BaristaPage implements OnInit, OnDestroy {
   }
 
   private showLagTime() {
-    const device = this.brewBrewing?.brewBrewingPreparationDeviceEl
-      ?.preparationDevice as SanremoYOUDevice;
+    const device = this.machine();
     if (device) {
       const lagTimeP1 = device.getResidualLagTimeByProgram(1);
       const lagTimeP2 = device.getResidualLagTimeByProgram(2);
@@ -505,7 +543,7 @@ export class BaristaPage implements OnInit, OnDestroy {
     const preparation: Preparation = this.data.getPreparation();
     await this.uiPreparationHelper.connectDevice(preparation);
     // The machine page sets the same weights per program.
-    this.brewBrewing?.brewBrewingPreparationDeviceEl?.baristaWeightsFromMachine();
+    this.machinePart()?.baristaWeightsFromMachine();
   }
 
   protected connectScale(): Promise<void> {

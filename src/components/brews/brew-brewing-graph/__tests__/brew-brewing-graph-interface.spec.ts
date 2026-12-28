@@ -811,27 +811,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     expect(component.graphBox()).toEqual({ top: 42, width: 300 });
   });
 
-  it('tells the barista page when its graph is opened', () => {
-    const tiles = document.createElement('div');
-    const graph = document.createElement('div');
-    Object.assign(internals(), {
-      baristamode: true,
-      tileContainerEl: { nativeElement: tiles },
-      graphContainerEl: { nativeElement: graph },
-    });
-    const shown = jasmine.createSpy('baristaGraphShown').and.callFake(() => {
-      // Sized only once the graph takes room on the page.
-      expect(graph.style.display).toBe('block');
-    });
-    component.baristaGraphShown.subscribe(shown);
-
-    component.toggleGraphOnBaristaMode();
-    component.toggleGraphOnBaristaMode();
-
-    expect(shown).toHaveBeenCalledTimes(1);
-    expect(graph.style.display).toBe('none');
-  });
-
   describe('once it is gone, while its brew goes on', () => {
     const { SANREMO_YOU } = PreparationDeviceType;
 

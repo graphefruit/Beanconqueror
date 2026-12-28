@@ -74,6 +74,7 @@ export interface FormerForm extends Omit<
   | 'busy'
   | 'ends'
   | 'firstDrip'
+  | 'named'
   | 'notice'
   | 'reachable'
   | 'sensorStarts'

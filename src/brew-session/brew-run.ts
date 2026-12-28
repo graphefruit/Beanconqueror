@@ -473,10 +473,7 @@ export class BrewRun implements FormerFormSession {
       },
       ends: (cause) => this.endsByItself(cause),
       firstDrip: () => this.times.take('firstDrip', 'scale'),
-      named: (program) => {
-        this.progress.changes();
-        this.form.named?.(program);
-      },
+      named: () => this.progress.changes(),
       notice: (key, tone) => {
         if (this.life.closed) {
           // A machine can say only then that it has not taken its stop, and brews on.
