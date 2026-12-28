@@ -1,113 +1,144 @@
-import { signal } from '@angular/core';
-
-import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
-import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import { BREW_FORM, STORED_BREW } from '../../../../brew-session/brew-modes';
-import type { DeviceChange } from '../../../../brew-session/brew-parts';
-import { Brew } from '../../../../classes/brew/brew';
+import { weighed } from '../../../../brew-session/__tests__/brew-in-numbers';
+import {
+  type BrewSessionDriver,
+  type BrewSetup,
+} from '../../../../brew-session/__tests__/brew-session-driver';
+import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
+import { useBrewSession } from '../../../../brew-session/__tests__/use-brew-session';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { useRunningClock } from '../../../../test-utils/fake-clock';
-import { BrewBrewingComponent } from '../brew-brewing.component';
+import { ReferenceGraph } from '../../../../classes/brew/referenceGraph';
+import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { STORED_BREW } from '../../../../test-utils/stored-entries';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
+import { UplotRenderer } from '../../graph/uplot-renderer';
 
-/** What is thrown away is in the specs of the session. */
+/** What is thrown away with a brew is in the specs of the session. */
 describe('The graph of the brew form', () => {
-  useRunningClock();
+  let driver: BrewSessionDriver;
+  const { openEspresso } = useBrewSession((own) => (driver = own));
+  let read: jasmine.Spy<FlowProfileReader['read']>;
+  const at = { timestamp: '08:00:01.000', brew_time: '1.0' };
+  const curve = Object.assign(new BrewFlow(), {
+    temperatureFlow: [{ ...at, actual_temperature: 91, old_temperature: 90 }],
+  });
 
-  let hand: SessionByHand;
-  let happened: string[];
-  let drawnAt: number;
-  let opens: () => Promise<void>;
-  let leaves: () => void;
+  beforeEach(
+    () => (read = spyOn(FlowProfileReader.prototype, 'read').and.callThrough()),
+  );
 
-  afterEach(() => hand.run.dispose());
-
-  /** The form of a stored brew, or of a new one, as its session tells it what is left to it. */
-  function open(isEdit: boolean): void {
-    happened = [];
-    const data = new Brew();
-    data.flow_profile = isEdit ? 'brews/before.json' : '';
-    hand = new SessionByHand({ mode: isEdit ? STORED_BREW : BREW_FORM });
-    const graph = {
-      readReference: () => {
-        happened.push('reads the graph to compare with');
-        return Promise.resolve();
+  /** A stored brew that is compared with its own graph. */
+  const openStored = (differs: Partial<BrewSetup> = {}) =>
+    driver.open({
+      mode: 'edit',
+      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+      storedGraph: curve,
+      stored: {
+        reference_flow_profile: Object.assign(new ReferenceGraph(), {
+          type: REFERENCE_GRAPH_TYPE.BREW,
+          uuid: STORED_BREW,
+        }),
       },
-      redrawGraph: () => {
-        drawnAt = Date.now();
-        happened.push('is drawn anew');
-      },
-      redrawUnlessRuns: () => happened.push('follows a device'),
-    };
-    const form = Object.assign(
-      Object.create(BrewBrewingComponent.prototype) as object,
-      {
-        isEdit,
-        graph: signal(graph),
-        takeMeasured: () => happened.push('takes what was measured'),
-        checkChanges: () => happened.push('the form shows it'),
-        changeDetectorRef: { markForCheck: () => undefined },
-        prefillWebhookTarget: () => happened.push('has its target weight'),
-        session: () => hand.run,
-        data,
-        flowReader: { read: () => Promise.resolve(new BrewFlow()) },
-        uiToast: {},
-      },
-    ) as unknown as {
-      showAnew(): Promise<void>;
-      followDevice(change: DeviceChange): void;
-      openBrew(of: typeof graph): Promise<void>;
-      ngOnDestroy(): void;
-    };
-    opens = () => form.openBrew(graph);
-    leaves = () => form.ngOnDestroy();
-    hand.run.follow({
-      deviceFollowed: (change) => form.followDevice(change),
-      isSetBack: () => form.showAnew(),
+      ...differs,
     });
-    hand.connect(new SayingScale());
-  }
 
-  it('is drawn anew once the brew was thrown away, for a stored one with the graph to compare with', async () => {
-    open(true);
-    await hand.run.reset();
-    expect(happened).toEqual([
-      'reads the graph to compare with',
-      'is drawn anew',
-    ]);
-    // The app stays covered until the buttons are there as well.
+  /** Nothing is painted here, so it is a spy already. */
+  const drawings = () =>
+    (
+      UplotRenderer.prototype as unknown as {
+        setSeries: jasmine.Spy<UplotRenderer['setSeries']>;
+      }
+    ).setSeries;
+  /** The lines of the graph to compare with, as they were drawn last. */
+  const compared = () =>
+    drawings()
+      .calls.mostRecent()
+      .args[0].filter(({ kind }) => kind === 'reference')
+      .map(({ id }) => id);
+
+  it('of a stored brew is shown without any device, with the one to compare with', async () => {
+    await openStored();
+    expect(compared()).toEqual(['temperature']);
+  });
+
+  it('is drawn anew once a stored brew was thrown away, with the one to compare with read again', async () => {
+    await openStored({ scale: new RecordedScale() });
+    read.calls.reset();
+    drawings().calls.reset();
+
+    await driver.press('reset');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(compared()).toEqual(['temperature']);
+  });
+
+  it('is there before the app is uncovered, as the buttons take a moment longer', async () => {
+    await openEspresso();
+    await driver.press('start');
+    await driver.play(weighed(3, (second) => second));
+    await driver.press('finish');
+    let drawnAt = 0;
+    drawings().and.callFake(() => (drawnAt = Date.now()));
+
+    await driver.tap('reset');
+    while (driver.isCovered()) {
+      await driver.wait(20);
+    }
+    expect(drawnAt).toBeGreaterThan(0);
     expect(Date.now() - drawnAt).toBeGreaterThanOrEqual(200);
   });
 
-  it('shows the graph of a stored brew before its devices are ready, with the one to compare with', async () => {
-    open(true);
-    hand.connect(null);
-    await opens();
-    expect(happened).toEqual([
-      'reads the graph to compare with',
-      'is drawn anew',
-      'has its target weight',
-    ]);
+  it('keeps the one to compare with of a new brew, which is stored nowhere yet', async () => {
+    await openEspresso({ compareWith: curve });
+    await driver.press('start');
+    await driver.wait(3000);
+    await driver.press('finish');
+    drawings().calls.reset();
+
+    await driver.press('reset');
+    expect(compared()).toEqual(['temperature']);
+    expect(read).not.toHaveBeenCalled();
+    expect(driver.result().messages).toEqual([]);
   });
 
-  it('goes no further with a form that is left meanwhile', async () => {
-    open(true);
-    const ready = opens();
-    leaves();
-    await ready;
-    expect(happened).toEqual(['reads the graph to compare with']);
+  it('is not drawn any more in a form that is left while the one to compare with is read', async () => {
+    let answer: (flow: BrewFlow) => void;
+    read.and.returnValues(
+      Promise.resolve(curve),
+      new Promise((resolve) => (answer = resolve)),
+    );
+    await openStored({ unanswered: true });
+    expect(read).toHaveBeenCalledTimes(2);
+    drawings().calls.reset();
+
+    await driver.leave();
+    answer(curve);
+    await driver.wait(1000);
+    expect(drawings()).not.toHaveBeenCalled();
   });
 
-  it('keeps the graph to compare with of a new brew, which is stored nowhere yet', async () => {
-    open(false);
-    await hand.run.reset();
-    expect(happened).toEqual(['is drawn anew']);
+  it('is drawn anew for a device that comes, and stays for one that goes', async () => {
+    await openEspresso({ scale: undefined });
+    drawings().calls.reset();
+    await driver.connectScale(new RecordedScale());
+    expect(drawings()).toHaveBeenCalled();
+
+    drawings().calls.reset();
+    await driver.disconnectScale();
+    expect(drawings()).not.toHaveBeenCalled();
   });
 
-  it('follows a device that comes, and one that goes leaves it as it is', () => {
-    open(false);
-    hand.deviceChanges$.next({ device: 'scale', came: false });
-    expect(happened).toEqual(['takes what was measured', 'the form shows it']);
-    hand.deviceChanges$.next({ device: 'pressure', came: true });
-    expect(happened.at(-2)).toBe('follows a device');
+  it('leaves the form with the last weight of a scale that goes while the brew runs', async () => {
+    await openEspresso();
+    await driver.press('start');
+    await driver.play(
+      weighed(6, (second) => second * 2),
+      { to: 5400 },
+    );
+    const last = driver.reading().weight;
+    expect(last).toBeGreaterThan(driver.measured().beverage);
+
+    await driver.disconnectScale();
+    expect(driver.result().brew.brew_beverage_quantity).toBe(last);
+    expect(await driver.shown('beverageQuantity')).toBe(String(last));
   });
 });
