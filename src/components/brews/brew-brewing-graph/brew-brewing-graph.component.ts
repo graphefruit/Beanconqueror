@@ -171,7 +171,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public baristamode = false;
   /** There is nothing to draw yet, so neither its tiles nor its graph are there. */
   public readonly empty = input(false);
-  /** Its tiles and its graph; where they are not, no reading is written into them. */
+  /** Its tiles and its graph; while they are hidden, only weight and flow are not written into them. */
   public readonly shown = input(true);
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 

@@ -1152,7 +1152,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** There is nothing to draw, so the graph and its buttons hide. */
-  protected graphIsEmpty(): boolean {
+  protected graphHides(): boolean {
     const session = this.session();
     return (
       !this.graph() ||

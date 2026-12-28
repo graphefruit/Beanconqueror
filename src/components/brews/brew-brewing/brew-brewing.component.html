@@ -1,5 +1,5 @@
 <!-- Without a device or a curve the graph hides itself; the timer then offers the maximized controls. -->
-@let graphHidden = graphIsEmpty();
+@let graphHidden = graphHides();
 @let blocksHead = !graphHidden || flowProfileDownloadable();
 @let running = barButtons().phase === 'running';
 @if(recordingRow()) {
