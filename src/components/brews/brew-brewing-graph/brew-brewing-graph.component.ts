@@ -1294,11 +1294,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     };
   }
 
-  /** The shots of its machine, one after the other. */
-  private isSeries(): boolean {
-    return this.session().mode.shots === 'series';
-  }
-
   private machineOfBrew(): BrewMachine | undefined {
     return this.parts.machineLink.part();
   }
