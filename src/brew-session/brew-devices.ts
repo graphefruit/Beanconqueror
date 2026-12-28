@@ -153,11 +153,12 @@ export class BrewDevices {
    * before a brew, so the scale is read again that the one before has left with its stop.
    */
   public show(shot: LoadedShot | undefined, canGoOn: boolean): void {
-    const { brewSources, readingPath, scaleLink } = this.parts;
+    const { brewSources, readingPath, scaleLink, sensorLinks } = this.parts;
     brewSources.release();
     if (!shot) {
       // Beside another one the scale of the brew before stays its own, as that can come back.
       scaleLink.releaseRecording();
+      sensorLinks.forgetBrew();
     }
     if (canGoOn) {
       brewSources.hold();

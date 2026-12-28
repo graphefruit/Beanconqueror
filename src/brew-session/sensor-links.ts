@@ -246,6 +246,17 @@ export class SensorLinks {
     SENSORS.forEach((sensor) => this.join(sensor));
   }
 
+  /**
+   * The brew is gone without a reset, as one that a taken back import leaves behind: they start the
+   * next one again, but are told nothing. What reset() does besides waits for that.
+   */
+  public forgetBrew(): void {
+    if (this.begun) {
+      this.begun = false;
+      SENSORS.forEach((sensor) => this.join(sensor));
+    }
+  }
+
   /** The brew is left: nothing goes on, and the pressure sensor saves its battery. */
   public dispose(): void {
     SENSORS.forEach((sensor) => this.detach(sensor));

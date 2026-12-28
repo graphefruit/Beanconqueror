@@ -1,5 +1,6 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { BARISTA_SERIES, STORED_BREW } from '../brew-modes';
 import type { BrewEvent, LoadedShot, Shot } from '../brew-session';
@@ -280,6 +281,40 @@ describe('A shot that a brew session shows', () => {
         averageFlow: 0,
       });
     });
+  });
+
+  it('that is none leaves the start of the next brew to the sensors, once they have cooled down, and tells them nothing', async () => {
+    const thermometer = new FakeThermometer('thermometer');
+    const pressure = new RecordedPressure();
+    hand.devices.setTemperatureDevice(thermometer);
+    hand.devices.setPressureDevice(pressure);
+    hand.set({
+      temperature_threshold_active: true,
+      temperature_threshold_temp: 90,
+    });
+    const report = async (degrees: number) => {
+      thermometer.temperatureChange.emit({
+        actual: degrees,
+        old: 0,
+        date: new Date(),
+      });
+      await advance();
+    };
+    await hand.run.start('button');
+    await report(93);
+    hand.run.stop('button');
+    await report(80);
+    const told = [...pressure.commands];
+
+    hand.run.load(undefined);
+    expect(pressure.commands).toEqual(told);
+    await report(93);
+    expect(hand.run.state().phase).toBe('before');
+    await report(80);
+    await report(93);
+    expect(hand.run.state()).toEqual(
+      jasmine.objectContaining({ phase: 'running', startedBy: 'temperature' }),
+    );
   });
 
   it('that a scale has weighed in another session can only be saved or thrown away', () => {
