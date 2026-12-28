@@ -2369,7 +2369,7 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   that. One that something has stopped can go on: its clock, its pause since then, its
   program and its target are as they were. Not where a scale has weighed it that was set
   back since: that would count from 0 g again, so such a shot can only be saved or thrown
-  away. Any other can only begin anew, as its time stands there like one that was typed.
+  away, and the bar of the form offers just that. Any other can only begin anew, as its time stands there like one that was typed.
   Beside a shot that cannot go on the devices are as before a brew, whatever was there
   before it: a scale is read again that the stop of a brew has left. While a brew waits or
   runs none is taken, and none in a series, whose machine can begin the next at any time.

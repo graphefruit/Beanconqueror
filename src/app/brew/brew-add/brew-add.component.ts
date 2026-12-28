@@ -310,7 +310,7 @@ export class BrewAddComponent implements OnDestroy {
     const action = magicTapAction({
       awaitsShot: progress.awaitsShot(),
       running,
-      started,
+      started: started || form.isOver(),
       flowPoints: flowPoints(form.brewBrewingGraphEl?.flow_profile_raw),
     });
     switch (action) {

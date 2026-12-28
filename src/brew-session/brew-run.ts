@@ -328,14 +328,10 @@ export class BrewRun implements FormerFormSession {
 
   public shotSoFar(): Shot | undefined {
     const state = this.state();
-    switch (state.phase) {
-      case 'running':
-        return this.shot.soFar(null);
-      case 'done':
-        return state.shot;
-      default:
-        return undefined;
+    if (state.phase === 'done') {
+      return state.shot;
     }
+    return state.phase === 'running' ? this.shot.soFar(null) : undefined;
   }
 
   public load(shot: LoadedShot | undefined): boolean {

@@ -14,7 +14,10 @@ import { clockText } from '../core/clock-text';
 
 /** What the bar shows its buttons from. */
 export interface BrewBarInput {
+  /** The brew runs or is over. */
   readonly started: boolean;
+  /** One that is over goes on from there: not one that is back beside a scale that was tared since. */
+  readonly canResume: boolean;
   readonly running: boolean;
   /** The timer holds a time, e.g. of a brew that is edited. */
   readonly hasTime: boolean;
@@ -96,7 +99,7 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
         side: [
           ...tare,
           'reset',
-          'resume',
+          ...(_input.canResume ? ['resume' as const] : []),
           ...(_input.rating ? ['rate' as const] : []),
         ],
         main: 'save',

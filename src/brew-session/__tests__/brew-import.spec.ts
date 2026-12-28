@@ -216,7 +216,12 @@ describe('A shot that is imported', () => {
         expect(brewed()).toEqual(before);
         expect(sinceFirstDrip()).toBe('0:07');
         expect(driver.result().stoppedBy).toBe('button');
-        expect(driver.buttons().side).not.toContain('resume');
+        // It is saved or reset. The timer would begin over it, and is not offered.
+        expect(driver.buttons()).toEqual({
+          phase: 'done',
+          side: ['tare', 'reset', 'rate'],
+          main: 'save',
+        });
 
         scale.pressButton(SCALE_TIMER_COMMAND.START);
         await driver.play(coffee, { from: 8000 });

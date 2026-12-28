@@ -756,6 +756,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           : undefined,
     };
   });
+  /** Something has stopped the brew that stands there. */
+  public readonly isOver = computed(() => {
+    const state = this.session()?.state();
+    return state?.phase === 'done' && state.shot.stoppedBy !== null;
+  });
   /** The first weight starts the brew. The bar stays as it is while a start gets ready. */
   private readonly waitsForWeight = linkedSignal<
     BrewState | undefined,
@@ -774,7 +779,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const offers = session?.offers();
     const start = this.offeredStart();
     return brewBarButtons({
-      started: status.started,
+      // Also a shot that is back and cannot go on: its clock has not started, but nothing may begin
+      // over it.
+      started: status.started || this.isOver(),
+      canResume: offers?.has('resume') === true,
       running: status.running,
       hasTime: status.hasTime,
       listening: this.waitsForWeight(),

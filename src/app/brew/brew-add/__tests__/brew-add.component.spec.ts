@@ -21,6 +21,8 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   /** Grams that the brew has taken over. */
   let taken: number | undefined;
   let awaitsShot: boolean;
+  /** The brew that stands there has stopped, though its clock may not know it. */
+  let isOver: boolean;
 
   beforeEach(() => {
     const element = document.createElement('brew-add');
@@ -31,6 +33,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     offered = ['start', 'reset'];
     brewing = jasmine.createSpyObj('brewing', ['barPressed', 'press']);
     brewing.timer = {};
+    brewing.isOver = () => isOver;
     brewing.session = () => ({
       clock: { status: () => clock, seconds: () => clock.seconds },
       offers: () => new Set(offered),
@@ -38,6 +41,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
       state: () => ({ phase }),
     });
     awaitsShot = false;
+    isOver = false;
     scale = linkScale(null);
     taken = undefined;
     brewing.brewBrewingGraphEl = {
@@ -198,11 +202,13 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     );
   });
 
-  for (const unsaved of ['time', 'graph'] as const) {
+  for (const unsaved of ['time', 'graph', 'shot that is back'] as const) {
     it(`leaves a finished brew alone and says to reset it first (${unsaved})`, async () => {
       clock.seconds = 42;
       if (unsaved === 'time') {
         clock.started = true;
+      } else if (unsaved === 'shot that is back') {
+        isOver = true;
       } else {
         brewing.brewBrewingGraphEl.flow_profile_raw.weight = [{}, {}];
       }

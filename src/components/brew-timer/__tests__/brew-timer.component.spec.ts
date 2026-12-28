@@ -33,6 +33,7 @@ function offers(timer: BrewTimerComponent): string[] {
   const status = timer.status();
   const { side, main } = brewBarButtons({
     started: status.started,
+    canResume: status.started,
     running: status.running,
     hasTime: status.hasTime,
     listening: false,
