@@ -95,26 +95,19 @@ export function brewTimeToSay(
 }
 
 /**
- * The decimals of every scale weight that is said, for all preparation
- * methods: tenths, or whole grams when chosen, as a decimal takes the Android
- * voice noticeably longer to say.
- */
-export function spokenWeightDecimals(wholeGrams: boolean): number {
-  return wholeGrams ? 0 : 1;
-}
-
-/**
- * The weight as it is said, with the decimal separator of the app language,
- * so a German voice says "18,3" as a decimal and not as a date or ordinal.
+ * Every scale weight as it is said, for all preparation methods: with tenths, or
+ * in whole grams when chosen, as a decimal takes the Android voice noticeably
+ * longer to say. It has the decimal separator of the app language, so a German
+ * voice says "18,3" as a decimal and not as a date or ordinal.
  */
 export function spokenWeight(
   grams: number,
-  decimals: number,
-  appLanguage: string | undefined,
+  settings: Pick<Settings, 'language' | 'text_to_speech_whole_grams'>,
 ): string {
+  const decimals = settings.text_to_speech_whole_grams ? 0 : 1;
   // `|| 0` says a weight rounded to -0 as 0.
   const rounded = +grams.toFixed(decimals) || 0;
-  return numberText(rounded, speechLanguageTag(appLanguage), {
+  return numberText(rounded, speechLanguageTag(settings.language), {
     max: decimals,
     grouping: false,
   });

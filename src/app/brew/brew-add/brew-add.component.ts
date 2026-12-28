@@ -46,10 +46,7 @@ import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
-import {
-  spokenWeight,
-  spokenWeightDecimals,
-} from '../../../services/textToSpeech/speech-options';
+import { spokenWeight } from '../../../services/textToSpeech/speech-options';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -387,11 +384,7 @@ export class BrewAddComponent implements OnDestroy {
             'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT',
             {
               time,
-              weight: spokenWeight(
-                grams,
-                spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
-                this.settings.language,
-              ),
+              weight: spokenWeight(grams, this.settings),
             },
           ),
     );

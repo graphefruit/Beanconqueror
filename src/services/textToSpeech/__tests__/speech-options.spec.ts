@@ -5,7 +5,6 @@ import {
   speechLanguageTag,
   spokenBrewValues,
   spokenWeight,
-  spokenWeightDecimals,
 } from '../speech-options';
 
 /** What WebKit asked AVSpeechUtterance for (default 0.5, fastest 1). */
@@ -126,30 +125,26 @@ describe('speech options', () => {
     });
   });
 
-  it('says tenths unless whole grams are chosen', () => {
-    expect(spokenWeightDecimals(false)).toBe(1);
-    expect(spokenWeightDecimals(true)).toBe(0);
-  });
-
-  it('says the weight rounded, with the decimal separator of the app language', () => {
-    const table: [number, number, string | undefined, string][] = [
-      [18.26, 1, 'en', '18.3'],
-      [18.26, 1, 'de', '18,3'],
-      [18.04, 1, 'de', '18'],
-      [18.26, 0, 'de', '18'],
-      [18.5, 0, 'en', '19'],
-      [251.6, 0, 'en', '252'],
-      [1250.4, 1, 'en', '1250.4'],
-      [-0.3, 0, 'en', '0'],
-      [-0.04, 1, 'de', '0'],
-      [-0.3, 1, 'de', '-0,3'],
-      [7.25, 1, 'fr', '7,3'],
-      [7.25, 1, 'zh_TW', '7.3'],
-      [7.25, 1, undefined, '7.3'],
+  it('says the weight in tenths or, when chosen, in whole grams, with the decimal separator of the app language', () => {
+    const table: [number, boolean, string | undefined, string][] = [
+      [18.26, false, 'en', '18.3'],
+      [18.26, false, 'de', '18,3'],
+      [18.04, false, 'de', '18'],
+      [18.26, true, 'de', '18'],
+      [18.5, true, 'en', '19'],
+      [251.6, true, 'en', '252'],
+      [1250.4, false, 'en', '1250.4'],
+      [-0.3, true, 'en', '0'],
+      [-0.04, false, 'de', '0'],
+      [-0.3, false, 'de', '-0,3'],
+      [7.25, false, 'fr', '7,3'],
+      [7.25, false, 'zh_TW', '7.3'],
+      [7.25, false, undefined, '7.3'],
     ];
-    for (const [grams, decimals, language, said] of table) {
-      expect(spokenWeight(grams, decimals, language))
-        .withContext(`${grams} g, ${decimals} decimals, ${language}`)
+    for (const [grams, areWhole, language, said] of table) {
+      const settings = { language, text_to_speech_whole_grams: areWhole };
+      expect(spokenWeight(grams, settings))
+        .withContext(`${grams} g, whole grams: ${areWhole}, ${language}`)
         .toBe(said);
     }
   });

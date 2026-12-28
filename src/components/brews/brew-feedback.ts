@@ -15,10 +15,7 @@ import { DEVICE_SILENCE_MS } from '../../brew-session/rules/deviceSilenceHint';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { HapticService } from '../../services/hapticService/haptic.service';
 import { appText } from '../../services/i18n/app-language';
-import {
-  spokenWeight,
-  spokenWeightDecimals,
-} from '../../services/textToSpeech/speech-options';
+import { spokenWeight } from '../../services/textToSpeech/speech-options';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
@@ -80,18 +77,9 @@ export class BrewFeedback {
     grams: number,
     into: string = this.text('BREW_FLOW_WEIGHT'),
   ): void {
-    const {
-      language,
-      text_to_speech_active: speaks,
-      text_to_speech_whole_grams: areWhole,
-    } = this.settings();
-    if (speaks) {
-      const weight = spokenWeight(
-        grams,
-        spokenWeightDecimals(areWhole),
-        language,
-      );
-      this.speech.speakInFull(`${into} ${weight}`);
+    const settings = this.settings();
+    if (settings.text_to_speech_active) {
+      this.speech.speakInFull(`${into} ${spokenWeight(grams, settings)}`);
     }
   }
 

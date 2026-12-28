@@ -270,11 +270,11 @@ end, each with its own switch;
   with the session. The time comes from the ticks of the clock (`brewTimeToSay`), also without a scale,
   so the time said is the one shown and falls on the multiples of the interval. The weight has one
   decimal; "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a
-  decimal (`spokenWeightDecimals` in `speech-options.ts`). Before the brew the weight on the scale is
+  decimal (`spokenWeight` in `speech-options.ts`). Before the brew the weight on the scale is
   said (`onScale` of `readings.latest()`), to weigh the beans; while it runs the one that counts for it
   (`counted`): that of a Meticulous, not of the scale beside it, nothing that the user ignores or the
   filter refuses, and no cup in the wait for a machine.
-  `spokenWeight` writes the decimal separator of the app language (German "18,3"). Settings of
+  `spokenWeight` also writes the decimal separator of the app language (German "18,3"). Settings of
   "Speak the brew time only" are moved to the switches by `migrateSpeechSettings`.
 - Values never pile up: a weight or time due while the last one is still said replaces the one
   waiting (`enqueueAnnouncement`), in the native queue and in the live region; other messages are

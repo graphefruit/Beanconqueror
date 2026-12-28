@@ -7,7 +7,6 @@ import {
   brewTimeToSay,
   spokenBrewValues,
   spokenWeight,
-  spokenWeightDecimals,
 } from '../../services/textToSpeech/speech-options';
 import type { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 
@@ -127,12 +126,9 @@ export class BrewVoice {
 
   private sayWeight(): void {
     const { settings, speech } = this.options;
-    const { language, text_to_speech_whole_grams: areWhole } = settings();
     const grams = this.weightToSay();
     if (grams !== undefined) {
-      speech.speak(
-        spokenWeight(grams, spokenWeightDecimals(areWhole), language),
-      );
+      speech.speak(spokenWeight(grams, settings()));
     }
   }
 
