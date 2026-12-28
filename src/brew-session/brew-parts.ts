@@ -15,7 +15,6 @@ import {
 import { BrewEnd } from './brew-end';
 import type { BrewSessionOptions } from './brew-session';
 import { BrewSources } from './brew-sources';
-import type { DeviceChange } from './device-watch';
 import { FlowRecorder, type ChartSink } from './flow-recorder';
 import {
   MachineLink,
@@ -39,6 +38,12 @@ import { SensorLinks, type Sensor } from './sensor-links';
 import { SessionClock } from './session-clock';
 import { StandingReadings } from './standing-readings';
 import { WeightStops, type WeightStopsListener } from './weight-stops';
+
+/** A device of the app has connected (`came`), or its connection is gone. */
+export interface DeviceChange {
+  readonly device: 'scale' | Sensor;
+  readonly came: boolean;
+}
 
 /** What a brew has of the app around it. */
 export interface AppOfBrew {

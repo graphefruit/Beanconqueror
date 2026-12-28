@@ -4,13 +4,10 @@ import {
   STORED_BREW,
   type BrewMode,
 } from './brew-modes';
-import type { BrewParts, BrewPartsListener } from './brew-parts';
-import type { BrewProgress } from './brew-progress';
+import type { BrewParts, BrewPartsListener, DeviceChange } from './brew-parts';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
-import type { DeviceChange } from './device-watch';
-import type { StopCause } from './rules/machine-stop-rules';
-import type { StartCause } from './rules/start-rules';
 import type { SessionClock } from './session-clock';
+import type { WorkedBrew } from './worked-brew';
 
 /** What only the old form needs of a brew session. The file goes with that form. */
 
@@ -91,40 +88,20 @@ export interface FormerForm extends Omit<
   isSetBack(): Promise<void>;
 }
 
-/** The session as the old form has it: with what it lends out. */
-export interface FormerFormSession extends BrewSession {
+/**
+ * The session as the old form has it: with what it lends out. The form says at `progress` what
+ * happens to the brew, as long as that is done by it.
+ */
+export interface FormerFormSession extends BrewSession, WorkedBrew {
   readonly mode: BrewMode;
   /** The timer of the old form shows a time in it that was taken over from the last brew. */
   readonly clock: SessionClock;
   readonly parts: BrewParts;
-  /** The old form says there what happens to the brew, as long as that is done by it. */
-  readonly progress: BrewProgress;
   /**
    * From then on it hears what its brew has to do, until the returned function is called. What the
    * user has to know it hears also after that.
    */
   follow(form: FormerForm): () => void;
-  ignoreWeight(ignored: boolean): void;
-  /**
-   * Resolves once the brew has begun or waits for its machine, or does not: see BrewStart.ask().
-   * 'startNow' in the wait for the machine begins it without.
-   */
-  start(by: StartCause): Promise<void>;
-  /** The first weight starts the brew. Resolves once the scale is ready for it. */
-  waitForScale(): Promise<void>;
-  /** For the first weight or for the machine, or takes a start back whose clock does not run yet. */
-  stopWaiting(): void;
-  /** Nothing, where the brew does not run: a machine goes on to report its end, also after "Done". */
-  stop(cause: StopCause): void;
-  /**
-   * Goes on after a stop with the same recording, and starts no machine. Nothing beside a shot that
-   * was loaded and cannot go on: its clock has not started, as `clock.status()` says.
-   */
-  resume(by: StartCause): void;
-  /** Resolves once the devices are ready for the next brew, which can begin before that. */
-  reset(): Promise<void>;
-  /** Until its first start, wait or reset a stored brew is as it was stored, and no device has a part in it. */
-  isAsStored(): boolean;
   /** Somebody has started, stopped or set the clock: its ticks the session hears by itself. */
   timeChanged(): void;
   /**

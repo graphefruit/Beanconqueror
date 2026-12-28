@@ -1,16 +1,9 @@
 import type { Subscription } from 'rxjs';
 
 import type { BrewMode } from './brew-modes';
-import type { AppOfBrew, BrewParts } from './brew-parts';
+import type { AppOfBrew, BrewParts, DeviceChange } from './brew-parts';
 import { CupWatch } from './cup-watch';
 import { ScaleButtons, type BrewAtScale } from './scale-buttons';
-import type { Sensor } from './sensor-links';
-
-/** A device of the app has connected (`came`), or its connection is gone. */
-export interface DeviceChange {
-  readonly device: 'scale' | Sensor;
-  readonly came: boolean;
-}
 
 export interface DeviceWatchOptions {
   readonly app: Pick<AppOfBrew, 'deviceChanges$' | 'log' | 'logError'>;

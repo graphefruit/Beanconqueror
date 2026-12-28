@@ -280,8 +280,8 @@ export class ScaleLink {
    * waitFor() and settleAtZero() among them. Whoever is added by a reading hears
    * the next one; whoever is ended by it does not hear it any more. The brew
    * relies on this order:
-   * - The barista page is the first, so that all others hear the 0 g of its tare
-   *   before the reading it answers with that tare.
+   * - The watch over the cup of a barista shot (CupWatch) is the first, so that all
+   *   others hear the 0 g of its tare before the reading it answers with that tare.
    * - The brew follows, which records the reading and shows it with its flow.
    * - Last is who waits for a weight to start it.
    */

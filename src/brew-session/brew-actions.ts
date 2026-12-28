@@ -3,25 +3,11 @@ import { computed } from '@angular/core';
 import { firstDripDetected } from '../stores/brews/brew-visibility-rules';
 import type { AppOfBrew, BrewParts } from './brew-parts';
 import type { BrewAction, BrewSessionOptions } from './brew-session';
-import type { FormerFormSession } from './former-form';
 import { brewOffers, sameOffers, type OfferFacts } from './rules/brew-offers';
 import { holdsUpStart } from './rules/machine-capabilities';
 import { shotStart, type StartCause } from './rules/start-rules';
 import type { TakenTimes } from './taken-times';
-
-/** The brew that somebody works in the app. */
-export type WorkedBrew = Pick<
-  FormerFormSession,
-  | 'ignoreWeight'
-  | 'progress'
-  | 'reset'
-  | 'resume'
-  | 'start'
-  | 'state'
-  | 'stop'
-  | 'stopWaiting'
-  | 'waitForScale'
->;
+import type { WorkedBrew } from './worked-brew';
 
 export interface BrewActionsOptions extends Pick<
   BrewSessionOptions,
@@ -66,8 +52,18 @@ export class BrewActions {
   };
 
   constructor(
-    private readonly parts: BrewParts,
-    private readonly brew: WorkedBrew,
+    private readonly parts: Pick<
+      BrewParts,
+      | 'clock'
+      | 'inReach'
+      | 'machineLink'
+      | 'measuredValues'
+      | 'scaleLink'
+      | 'sensorLinks'
+      | 'sources'
+      | 'triggers'
+    >,
+    private readonly brew: Omit<WorkedBrew, 'isAsStored'>,
     private readonly options: BrewActionsOptions,
   ) {}
 

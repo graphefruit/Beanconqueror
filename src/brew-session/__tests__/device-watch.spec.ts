@@ -1,6 +1,6 @@
 import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
-import type { DeviceChange } from '../device-watch';
+import type { DeviceChange } from '../brew-parts';
 import type { FormerForm } from '../former-form';
 import { RESTART_MS } from './brew-with-sensors';
 import { RecordedPressure, RecordedScale } from './recorded-devices';

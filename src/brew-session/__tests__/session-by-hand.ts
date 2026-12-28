@@ -11,6 +11,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import type { ISettings } from '../../interfaces/settings/iSettings';
 import { DeviceState } from '../../stores/devices/device-state';
 import { BREW_FORM, type BrewMode } from '../brew-modes';
+import type { DeviceChange } from '../brew-parts';
 import { BrewRun } from '../brew-run';
 import type {
   BrewPlan,
@@ -19,7 +20,6 @@ import type {
   MachineConnection,
   MachineMoment,
 } from '../brew-session';
-import type { DeviceChange } from '../device-watch';
 import type { FormerFormOptions } from '../former-form';
 
 /** An espresso of 18 g without a machine, whose form has a field for the first drip. */

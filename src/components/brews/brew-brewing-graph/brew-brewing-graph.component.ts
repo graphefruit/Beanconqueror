@@ -49,7 +49,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { defer, map, merge, Observable, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
-import type { BrewParts } from '../../../brew-session/brew-parts';
+import type { BrewParts, DeviceChange } from '../../../brew-session/brew-parts';
 import type { BrewProgress } from '../../../brew-session/brew-progress';
 import type {
   BrewEvent,
@@ -58,7 +58,6 @@ import type {
   MachineAtHand,
   MachineConnection,
 } from '../../../brew-session/brew-session';
-import type { DeviceChange } from '../../../brew-session/device-watch';
 import type {
   FormerForm,
   FormerFormSession,

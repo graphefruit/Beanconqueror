@@ -16,10 +16,9 @@ import { BrewRecordings } from '../stores/brews/brew-recordings';
 import { DeviceState } from '../stores/devices/device-state';
 import { brewScaleStyle } from '../stores/settings/scale-role-rules';
 import { SettingsStore } from '../stores/settings/settings.store';
-import type { AppOfBrew } from './brew-parts';
+import type { AppOfBrew, DeviceChange } from './brew-parts';
 import { BrewRun } from './brew-run';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
-import type { DeviceChange } from './device-watch';
 import type { FormerFormOptions, FormerFormSession } from './former-form';
 import { isLookedFor } from './rules/machine-capabilities';
 

@@ -1,12 +1,12 @@
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
 import type { AppOfBrew, BrewParts } from './brew-parts';
-import type { FormerFormSession } from './former-form';
 import { weighedAmount } from './rules/measured-weight';
 import { scaleButtonStarts } from './rules/start-rules';
+import type { WorkedBrew } from './worked-brew';
 
 /** The brew that somebody works at its scale. */
 export type BrewAtScale = Pick<
-  FormerFormSession,
+  WorkedBrew,
   'isAsStored' | 'progress' | 'resume' | 'start' | 'stop'
 >;
 

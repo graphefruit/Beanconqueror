@@ -2334,7 +2334,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   makes the `Shot` that a view gets and shows another one in its place. What scale,
   sensors and machine are told with each step is in `BrewDevices` (`brew-devices.ts`).
   How it begins is in `BrewBeginning` (`brew-beginning.ts`). It hands measured values to
-  whoever opened it and never writes into a `Brew`.
+  whoever opened it and never writes into a `Brew`. The parts that work the brew, as the buttons
+  of the scale, get what they need of `WorkedBrew` (`worked-brew.ts`).
 - Between the tap and the clock lies a start that is under way (`BrewStart`,
   `brew-start.ts` beside it), one at a time: the time that stands there goes on, makes way or
   refuses it, the scale is set back where a machine is out of reach, a tap waits until the
