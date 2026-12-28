@@ -43,6 +43,7 @@ const LONGEST_SILENCE_MS = 3000;
 const MOST_BETWEEN_MS = 1500;
 /** So many whole seconds of a brew without a weight, and one that also sends at rest is away. */
 const QUIET_SECONDS = DEVICE_SILENCE_MS / 1000;
+const NOTHING_REPEATED = { grams: Number.NaN, since: 0, at: 0 };
 /** A Varia AKU still shows the cup once it has taken the commands after a tare. */
 const VARIA_TARE_MS = 500;
 
@@ -202,7 +203,7 @@ export class ScaleLink {
   /** The scales, by their id, that were heard to send also what has not changed. */
   private readonly sendAtRest = new Set<string>();
   /** The weight that the scale repeats, since when, and when it did so last. */
-  private repeated = { grams: Number.NaN, since: 0, at: 0 };
+  private repeated = NOTHING_REPEATED;
   /** Seconds of the recording that have passed since the last weight. */
   private quietFor = 0;
   private waiting = Subscription.EMPTY;
@@ -244,6 +245,7 @@ export class ScaleLink {
         source?.smoothFromNextWeight();
       }
       this.leftOut = undefined;
+      this.repeated = NOTHING_REPEATED;
       this.source.next(source);
       this.awaitFirstWeight(!!source && this.recordingScale() !== undefined);
     }
@@ -560,7 +562,7 @@ export class ScaleLink {
       this.repeated = { grams, since: now, at: now };
       return;
     }
-    repeated.at = now;
+    this.repeated = { ...repeated, at: now };
     if (now - repeated.since >= DEVICE_SILENCE_MS) {
       this.sendAtRest.add(this.source.value.device_id);
     }

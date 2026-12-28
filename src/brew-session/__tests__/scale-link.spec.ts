@@ -749,6 +749,16 @@ describe('ScaleLink', () => {
         pass(6);
         expect(silences()).toBe(1);
       });
+
+      it('not of one that says once what the scale before it has repeated', async () => {
+        await rest();
+        link.holdForRecording();
+        const other = new SayingScale('other');
+        connect(other);
+        other.weigh(20);
+        pass(60);
+        expect([silences(), link.weighs()]).toEqual([0, true]);
+      });
     });
 
     it('with each connection anew, and never without one', async () => {
