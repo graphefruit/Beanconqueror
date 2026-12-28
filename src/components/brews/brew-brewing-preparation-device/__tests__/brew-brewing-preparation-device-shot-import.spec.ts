@@ -201,6 +201,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       jasmine.objectContaining({
         measured: {
           time: { seconds: 31, milliseconds: 250 },
+          firstDrip: { seconds: 6, milliseconds: 0 },
           beverage: 36.2,
           temperature: 92.6,
           profile: 'Classic 9 bar',
@@ -243,6 +244,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
 
     expect(hand.run.shotSoFar().measured).toEqual({
       time: { seconds: 31, milliseconds: 250 },
+      firstDrip: { seconds: 6, milliseconds: 0 },
       beverage: 36.2,
     });
     expect([formBrew.brew_temperature, formBrew.pressure_profile]).toEqual([

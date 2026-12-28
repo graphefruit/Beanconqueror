@@ -1813,12 +1813,23 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /** Of such a shot, or of what was here before it, with the time that is worked out from it. */
-  public showFirstDrip({ seconds, milliseconds }: ClockTime): void {
-    // Else a time without any would keep the milliseconds of the one that stands there.
-    this.brewFirstDripTime?.initTimer();
-    this.brewFirstDripTime?.setTime(seconds, milliseconds);
-    this.brewFirstDripTime?.changeEvent();
+  public showFirstDrip(time: ClockTime): void {
+    this.showTime(this.brewFirstDripTime, time);
     this.writeCalculatedCoffeeBrewTime();
+  }
+
+  public showBloomTime(time: ClockTime): void {
+    this.showTime(this.brewCoffeeBloomingTime, time);
+  }
+
+  private showTime(
+    field: TimerComponent | undefined,
+    { seconds, milliseconds }: ClockTime,
+  ): void {
+    // Else a time without any would keep the milliseconds of the one that stands there.
+    field?.initTimer();
+    field?.setTime(seconds, milliseconds);
+    field?.changeEvent();
   }
 
   /**

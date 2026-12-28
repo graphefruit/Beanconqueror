@@ -63,6 +63,7 @@ import { MachineConnections } from '../../../brew-session/machine-connections.se
 import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
+import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
@@ -206,6 +207,8 @@ const IMPORTED_BREW_VALUES = [
   'bean',
   'brew_time',
   'brew_time_milliseconds',
+  'coffee_blooming_time',
+  'coffee_blooming_time_milliseconds',
   'coffee_first_drip_time',
   'coffee_first_drip_time_milliseconds',
 ] as const satisfies readonly (keyof Brew)[];
@@ -213,6 +216,10 @@ const IMPORTED_BREW_VALUES = [
 type ImportedBrewValues = Partial<
   Pick<Brew, (typeof IMPORTED_BREW_VALUES)[number]>
 >;
+
+function clockTime(ms: number): ClockTime {
+  return { seconds: Math.floor(ms / 1000), milliseconds: ms % 1000 };
+}
 
 function pickImported(_brew: Brew): ImportedBrewValues {
   return Object.fromEntries(
@@ -223,6 +230,7 @@ function pickImported(_brew: Brew): ImportedBrewValues {
 /** Where the form shows what a machine has measured of an imported shot. */
 const FIELD_OF_MEASURED: Partial<Record<keyof Measured, string>> = {
   time: 'brew_time',
+  firstDrip: 'coffee_first_drip_time',
   beverage: 'brew_beverage_quantity',
   temperature: 'brew_temperature',
   profile: 'pressure_profile',
@@ -1593,15 +1601,9 @@ export class BrewBrewingPreparationDeviceComponent
         (form.customCreationDate = moment.unix(_shot.timestamp).toISOString()),
       _shot.timestamp > 0,
     );
-    take(
-      'coffee_first_drip_time',
-      () =>
-        form.showFirstDrip({
-          seconds: Math.floor(_shot.firstDripMs / 1000),
-          milliseconds: _shot.firstDripMs % 1000,
-        }),
-      _shot.firstDripMs !== undefined,
-    );
+    if (measured.firstDrip) {
+      form.showFirstDrip(measured.firstDrip);
+    }
 
     // The Meticulous starts its own profile; its history names another.
     if (_shot.source !== 'METICULOUS') {
@@ -1630,12 +1632,14 @@ export class BrewBrewingPreparationDeviceComponent
   /** What the machine does not tell, or the form does not show, is none of the brew. */
   private measuredOf({
     beverageQuantity,
+    firstDripMs,
     ms,
     profile,
     temperature,
   }: ShotImport): Measured {
     return {
-      time: { seconds: Math.floor(ms / 1000), milliseconds: ms % 1000 },
+      time: clockTime(ms),
+      ...(firstDripMs !== undefined && { firstDrip: clockTime(firstDripMs) }),
       ...(beverageQuantity > 0 && { beverage: beverageQuantity }),
       ...(temperature !== undefined && { temperature }),
       ...(profile !== '' && this.isProfileParameterActive() && { profile }),
@@ -1700,6 +1704,11 @@ export class BrewBrewingPreparationDeviceComponent
     form.showFirstDrip({
       seconds: before.values.coffee_first_drip_time ?? 0,
       milliseconds: before.values.coffee_first_drip_time_milliseconds ?? 0,
+    });
+    // No shot names it, but a reset since then has thrown it away.
+    form.showBloomTime({
+      seconds: before.values.coffee_blooming_time ?? 0,
+      milliseconds: before.values.coffee_blooming_time_milliseconds ?? 0,
     });
   }
 

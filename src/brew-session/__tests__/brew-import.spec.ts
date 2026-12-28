@@ -48,9 +48,10 @@ describe('A shot that is imported', () => {
     const scale = new RecordedScale();
     await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
 
-    await importShot(driver, SHOT);
+    await importShot(driver, { ...SHOT, firstDripMs: 6250 });
     const measured = {
       time: { seconds: 31, milliseconds: 0 },
+      firstDrip: { seconds: 6, milliseconds: 250 },
       beverage: 36.2,
     };
     expect(driver.measured()).toEqual(measured);
@@ -236,6 +237,27 @@ describe('A shot that is imported', () => {
         await undo();
         await isBackButOver();
       });
+    });
+
+    it('with its bloom time, also where that was thrown away with a reset since', async () => {
+      const scale = new RecordedScale();
+      await openPourOver({ machine: importedMachineStub('GAGGIMATE'), scale });
+      await driver.press('timer');
+      await driver.wait(3000);
+      await driver.press('bloom');
+      await driver.press('finish');
+      const { bloom } = driver.measured();
+      expect(await driver.shown('bloomTime')).toBe('0:03');
+
+      await importShot(driver, SHOT);
+      scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+      await driver.wait(2000);
+      expect(await driver.shown('bloomTime')).toBe('0:00');
+
+      await undo();
+      expect(driver.measured().bloom).toEqual(bloom);
+      expect(driver.result().brew.coffee_blooming_time).toBe(3);
+      expect(await driver.shown('bloomTime')).toBe('0:03');
     });
 
     for (const [cells, open, second] of [
