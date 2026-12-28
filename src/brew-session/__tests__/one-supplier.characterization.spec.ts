@@ -632,6 +632,18 @@ describe('The devices of a brew', () => {
       expectWeighed();
     });
 
+    it('hand it out with a shot that is thrown away before that is found out', async () => {
+      await driver.play(coffee);
+      driver.askAt('marked', 'reset');
+      await driver.press('bloom');
+      const thrown = driver.events().find(({ kind }) => kind === 'reset');
+      const { shot } = thrown as Extract<typeof thrown, { kind: 'reset' }>;
+      expect(shot.measured.beverage).toBe(37.8);
+      expect(shot.flow.weight.length).toBeGreaterThan(270);
+      expect(weights()).toEqual([]);
+      expect(driver.sources().weight).toBe('machine');
+    });
+
     it('take nothing with "Done" of a scale on which nothing has changed', async () => {
       await driver.wait(10_000);
       await driver.press('finish');

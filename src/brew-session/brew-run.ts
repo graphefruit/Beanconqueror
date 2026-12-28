@@ -399,6 +399,7 @@ export class BrewRun implements FormerFormSession {
     const { measuredValues, readingPath } = this.parts;
     // The shot that a view gets of it is made of these.
     if (this.progress.phase() === 'running') {
+      this.parts.weighInItsPlace(true);
       this.clock.pause();
       readingPath.takeLastAmount();
     }
