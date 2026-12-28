@@ -1661,9 +1661,14 @@ of that one stop it, and its page names the last shot by the same.
 `WeightStops` (`src/brew-session/weight-stops.ts`) holds the weights at which the machine
 and the webhook end the shot, and works out with each weight whether one of them has to
 (`follow()`). They are settled once for the whole shot, so they do not depend on whether
-the scale breaks off. In the form that of the machine is what is set when the brew begins
+the scale breaks off. In the old form that of the machine is what is set when the brew begins
 or goes on (`start()`, `resume()`): another weight may be typed only in part while the
-coffee flows, so it counts for the next shot, and only 0 g takes the stop back at once. In
+coffee flows, so it counts for the next shot, and only 0 g takes the stop back at once. A
+screen whose plan has a weight only once its field is left has the shot follow it
+(`'followsPlan'` of `BrewMode`), also one that comes into a shot which has begun without.
+The lag stays that of the program that brews, and once the stop has gone out its weight
+stays, as the lag is learned from what drips after it. A YOUmod hears only before the shot
+that the app holds a weight, so for one that comes later it keeps its own limit as well. In
 the barista mode it comes with the first report that names a program (`nameShot()`), also
 while there is no scale. Program and weight stay together until the reset, whatever
 somebody begins at the machine meanwhile: the shot is stored under the program whose

@@ -394,7 +394,9 @@ export interface BrewPlan {
   /**
    * Undefined without a machine, and for one whose shots are only imported: then none is
    * read or started. A stored brew can have settings of another kind than its method has by
-   * now; hand out new ones of the connected kind then.
+   * now; hand out new ones of the connected kind then. The weight to stop at counts at once in a
+   * brew that runs, so hand out another one only when its field is left: "3" of "36" would stop
+   * the shot.
    */
   readonly choice?: ChosenAtMachine;
   /** Grams; an espresso ends by itself only above it. */

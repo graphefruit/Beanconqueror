@@ -1,5 +1,6 @@
 import type { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { ISettings } from '../../interfaces/settings/iSettings';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import type { BrewEvent } from '../brew-session';
@@ -118,6 +119,36 @@ describe('A brew session that stops its brew', () => {
     expect(stops()).toEqual(['saving']);
     expect(hand.run.endForSaving()).toEqual(shot);
     expect(stops().length).toBe(1);
+  });
+
+  it('has its machine stopped at the weight that the plan has by then, in a new form', async () => {
+    const driver = {
+      getResidualLagTime: () => 0,
+      isConnected: () => true,
+      getPressure: () => undefined,
+      stopShot: () => Promise.resolve(),
+    };
+    const stopAt = (stopAtWeight: number) =>
+      hand.connectMachine({
+        type: PreparationDeviceType.MOVE2,
+        connected: true,
+        driver,
+        params: { stopAtWeight },
+      });
+    stopAt(36);
+    await brew(2000);
+    hand.run.parts.weightStops.start();
+    for (const grams of [2, 4, 6]) {
+      scale.put({ brew: grams });
+      await advance(1000);
+      scale.report();
+    }
+
+    stopAt(5);
+    expect(hand.run.stopsAt()).toEqual({ grams: 5, by: 'machine' });
+    scale.report();
+
+    expect(hand.happened).toContain('Stop of the machine at 6 g');
   });
 
   it('counts one of two cups twice while it runs, also once it went on, but not in between', async () => {

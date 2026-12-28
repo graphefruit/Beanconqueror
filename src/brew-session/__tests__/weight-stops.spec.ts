@@ -41,7 +41,7 @@ describe('The weight that ends a shot', () => {
   let beverage: number;
   let runs: boolean;
   let records: boolean;
-  /** That of the form, until a test makes it another one. */
+  /** That of the old form, until a test makes it another one. */
   let mode: BrewMode;
   let mayStop: boolean;
   /** The settings let the brew end with the stop, without its last drips. */
@@ -62,7 +62,7 @@ describe('The weight that ends a shot', () => {
     beverage = 0;
     runs = true;
     records = true;
-    mode = { ...BREW_FORM };
+    mode = { ...BREW_FORM, stopWeight: 'heldAtStart' };
     mayStop = true;
     endsWithStop = false;
     isToCome = false;
@@ -295,6 +295,113 @@ describe('The weight that ends a shot', () => {
       expect(told).toEqual([]);
       expect(stops.program).toBeUndefined();
       expect(stops.programWeight).toBeUndefined();
+    });
+  });
+
+  describe('of a plan, which has another weight only once its field is left,', () => {
+    beforeEach(() => {
+      Object.assign(mode, BREW_FORM);
+      machine = stoppedAt(36);
+      stops.start();
+      pourUpTo(20);
+    });
+
+    it('is the one that it has by now', () => {
+      machine = stoppedAt(30);
+      pourUpTo(40);
+
+      expect(told).toEqual([['machine', 30, 27.8]]);
+    });
+
+    it('stops the shot at once where the cup is over it already', () => {
+      machine = stoppedAt(15);
+      weigh(20.2);
+
+      expect(told).toEqual([['machine', 15, 20.2]]);
+    });
+
+    it('comes into a shot that has begun without one', () => {
+      machine = { type: MOVE2, stop: null };
+      stops.start();
+      weigh(20.2);
+      expect(stops.isStoppedAtWeight()).toBeFalse();
+
+      machine = stoppedAt(30);
+      expect(stops.isStoppedAtWeight()).toBeTrue();
+      pourUpTo(40);
+      expect(told).toEqual([['machine', 30, 27.8]]);
+    });
+
+    it('is taken back at once, and another one set again', () => {
+      machine.stop = null;
+      pourUpTo(38);
+      expect(told).toEqual([]);
+
+      machine = stoppedAt(45);
+      pourUpTo(50);
+      expect(told).toEqual([['machine', 45, 42.8]]);
+    });
+
+    it('keeps the lag of the program that brews, whatever is chosen for the next shot', () => {
+      machine.stop = { grams: 30, lag: 3, ahead: true };
+      pourUpTo(40);
+
+      expect(told).toEqual([['machine', 30, 27.8]]);
+    });
+
+    it('is that of the stop once that has gone out, as the lag is learned from what drips after it', () => {
+      pourUpTo(34);
+      expect(told.length).toBe(1);
+
+      machine = stoppedAt(50);
+      pourUpTo(38);
+      expect(worked().at(-1).target_weight).toBe(36);
+
+      mayStop = true;
+      stops.resume();
+      pourUpTo(50);
+      expect(told.slice(1)).toEqual([['machine', 50, 47.8]]);
+    });
+
+    it('stops no other machine, as of another method that is chosen in the shot', () => {
+      machine = stoppedAt(30, XENIA);
+      pourUpTo(40);
+      expect(told).toEqual([]);
+
+      machine = { type: MOVE2, stop: null };
+      stops.start();
+      machine = stoppedAt(30, XENIA);
+      weigh(40.2);
+      expect(told).toEqual([]);
+    });
+
+    it('is seen as soon as it is set', () => {
+      const at = signal(machine);
+      stops = stopsOf({
+        ...options,
+        machine: () => {
+          machine = at();
+          return options.machine();
+        },
+      });
+      stops.start();
+      expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+
+      at.set(stoppedAt(30));
+      expect(stops.stopsAt()).toEqual({ grams: 30, by: 'machine' });
+    });
+
+    it('leaves nothing to learn for a webhook that was called before it', () => {
+      webhook = { ...WEBHOOK, predictiveMode: true };
+      beverage = 24;
+      machine = { type: MOVE2, stop: null };
+      stops.start();
+      pourUpTo(26);
+      expect(told.map(([by]) => by)).toEqual(['webhook']);
+
+      machine = stoppedAt(40);
+      pourUpTo(30);
+      expect(stops.takeLesson()).toBeUndefined();
     });
   });
 
