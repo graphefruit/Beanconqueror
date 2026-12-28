@@ -1658,6 +1658,8 @@ do not tell whether they brew, and after "Done" somebody may have started them
 again by hand. So the weight stops them all the same then, but not twice at the
 same one. A part knows only its shot, so `MachineLink` keeps for the whole brew which
 weight has stopped the machine, and whether it was told to stop before the brew went on.
+It keeps that for each recording by itself: an answer to a stop can come only once the next
+brew has begun, and counts for the one that has sent it.
 
 The webhook stops at the amount that was typed before the start, else at the weight of its
 settings (`webhookTarget()`). The amount of the brew takes the place of the typed one as
@@ -1737,7 +1739,7 @@ the shot. So it counts as done as well then (`endsUnseen()` of its part), and th
 alone ends the brew.
 
 A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and the
-first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop
+first one stops it: `stop()` of the session does nothing for a brew that stands. After the stop
 at the weight the coffee drips on, though, and what ends the recording then is not
 what has ended the shot. So `BrewEnd` (`src/brew-session/brew-end.ts`) keeps the first
 cause beside the recording, until the brew goes on or is reset (`stoppedBy`). It is
@@ -2036,8 +2038,8 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2900 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, start and stop of a brew, 2100 lines]
+    Form[BrewBrewingComponent<br/>brew form, 3000 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, start of a brew, 1900 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -2057,9 +2059,9 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 25 lines of the graph component: nearly half of them go on
-  to the timer. The machine and the brew session come to it as inputs. The machine part has
-  it in 6 lines and reads the form in 28 more through a variable (2026-12-25,
+- `brewComponent` stands in 17 lines of the graph component, in five of them on the way
+  to a timer of the form. The machine and the brew session come to it as inputs. The machine part has
+  it in 6 lines and reads the form in 23 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - The form opens the brew session (`openForFormerForm()`), as only it knows what page it
@@ -2075,7 +2077,9 @@ flowchart LR
   it knows what stood there before and gives that back with a reset. The graph
   component hands it on and reads the brew; besides that it still chooses the
   reference graph (`brew-brewing-graph-reads-the-brew.spec.ts`). The machine part
-  writes what was chosen at the machine, and an imported shot.
+  writes what was chosen at the machine, and what an imported shot names besides its
+  measured values. The shot itself it hands to the form, which has its session show it and
+  takes time and amount from there (`showShot()`), as it does with "Undo".
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
 - The two full-screen views know neither the form nor its parts. The live view
@@ -2085,8 +2089,8 @@ flowchart LR
   controls get the timer and the bar. What runs a brew later hands them the
   same, and the views stay as they are.
 - A brew ends once, however often that is reported: a machine goes on telling
-  that its shot is over, also after "Done". The timer passes on a stop only while
-  it runs. The countdown of a brew that saves itself, the live view, the shots of
+  that its shot is over, also after "Done". The session stops only a brew that
+  runs. The countdown of a brew that saves itself, the live view, the shots of
   the barista mode, the voice and the vibration rely on that (`brew-end.spec.ts`).
 - The live view goes back to the form after every stop: "Done", a device or the
   machine. A brew that is about to save itself keeps it until it is saved, and
@@ -2309,10 +2313,28 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   was so far. `BrewParts` (`src/brew-session/brew-parts.ts`) makes them. What a part asks
   is answered there out of the others, and what one tells is done there with the others.
 - `BrewRun` (`src/brew-session/brew-run.ts`) is a session: it says in which order things
-  happen as the brew opens and is left. What starts, stops, resumes and resets it still
-  sits in the [components of the brew form](#coupling-in-the-brew-area) and moves over step
-  by step. The brew form, the barista mode and the live view will then read the session. It
-  hands measured values to whoever opened it and never writes into a `Brew`.
+  happen as the brew opens, stops, goes on, is reset and is left. What starts it still sits
+  in the [components of the brew form](#coupling-in-the-brew-area) and moves over step by
+  step. What several parts have of its shot is one thing in `BrewShot` (`brew-shot.ts`
+  beside it), which makes the `Shot` that a view gets and shows another one in its place.
+  What scale, sensors and machine are told with each step is in `BrewDevices`
+  (`brew-devices.ts`). The brew form, the barista mode and the live view will then read the
+  session. It hands measured values to whoever opened it and never writes into a `Brew`.
+- A reset throws the brew away at once: recording, measured values and clock are empty in
+  the same pass, so the next brew can begin while the devices are still set back.
+  The event has the shot that is gone, for whoever offers to bring it back. The form lays
+  its message over the app until the devices are ready (`cover`), and only where there is
+  one or something was recorded. A series does all of that by itself a second after each
+  shot of its machine, and looks for the next one then.
+- `load()` of a session shows a shot that was not brewed in it now: a stored one that is
+  edited, an imported one, or one that was thrown away and comes back. No device hears of
+  that. One that something has stopped can go on: its clock, its pause since then, its
+  program and its target are as they were. Not where a scale has weighed it that was set
+  back since: that would count from 0 g again, so such a shot can only be saved or thrown
+  away. Any other can only begin anew, as its time stands there like one that was typed.
+  Beside a shot that cannot go on the devices are as before a brew, whatever was there
+  before it: a scale is read again that the stop of a brew has left. While a brew waits or
+  runs none is taken, and none in a series, whose machine can begin the next at any time.
 - Where a brew stands is one fact, held by `BrewProgress`
   (`src/brew-session/brew-progress.ts`): before the start, waiting for the first weight or
   for its machine, getting ready, running, or over. The parts go by it at once. For a view
@@ -2349,8 +2371,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   with three weights or fewer it goes by the time. It starts from no weight that
   came together with the next one: the scale was held up with it, so it is older
   than its time. When no more weights come, `lastAmount()` says what the
-  running second has added to the amount of the brew. A reset empties the recorder
-  (`clear()`), so nothing of a brew reaches the next one. The `ReadingPath` hands
+  running second has added to the amount of the brew. A reset gives the recorder an empty
+  graph (`load()`), so nothing of a brew reaches the next one. The `ReadingPath` hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there
   as `flow_profile_raw`; nobody else writes into it.
 - `ReadingPath` (`src/brew-session/reading-path.ts`) is the one way of a reading through a
@@ -2401,8 +2423,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   reading, tick and event (`takeMeasured()`), and only where a value is another one than
   before: what somebody types into a brew that runs stays until the devices have measured
   something else. An amount counts from 0 g again once the scale is tared with its own
-  button (`tared()`). The times of a brew are measured by its clock, and the form
-  still takes them itself.
+  button (`tared()`). The time of the brew is among them once that has stopped, as its
+  clock says it while it runs. Bloom and first drip the form still takes itself.
 - What differs between the pages that brew is data: a `BrewMode`
   (`src/brew-session/brew-modes.ts`), one for a new brew, one for a stored brew and one for
   the barista mode. It says who begins a shot, whose weight ends it, whether the last drips

@@ -33,6 +33,7 @@ describe('What devices have measured of a brew', () => {
     expect(driver.measured()).toEqual({
       beverage: brew.brew_beverage_quantity,
       temperature: 93.4,
+      time: { seconds: brew.brew_time, milliseconds: 0 },
     });
     expect(brew.brew_beverage_quantity).toBe(15.8);
     expect(brew.brew_temperature).toBe(93.4);
@@ -59,7 +60,11 @@ describe('What devices have measured of a brew', () => {
     await driver.press('finish');
 
     const { brew } = driver.result();
-    expect(driver.measured()).toEqual({ water: 24.5, beverage: 12 });
+    expect(driver.measured()).toEqual({
+      water: 24.5,
+      beverage: 12,
+      time: { seconds: 5, milliseconds: 0 },
+    });
     expect(brew.brew_quantity).toBe(24.5);
     expect(brew.brew_beverage_quantity).toBe(12);
   });
@@ -172,19 +177,26 @@ describe('What devices have measured of a brew', () => {
     await driver.wait(4000);
     expect(driver.measured()).toEqual({ profile: 'Morning' });
     await driver.wait(30_000);
-    expect(driver.measured()).toEqual({ beverage: 36, profile: 'Morning' });
+    expect(driver.measured()).toEqual({
+      beverage: 36,
+      profile: 'Morning',
+      time: { seconds: 25, milliseconds: 0 },
+    });
   });
 
-  it('is nothing of a brew that an imported shot takes the place of', async () => {
+  it('is that of an imported shot alone once that takes the place of the brew', async () => {
     await openEspresso({ machine: importedMachineStub('GAGGIMATE') });
     await driver.press('timer');
     await driver.play(weighed(8, (second) => 2 * second));
     await driver.press('finish');
-    expect(driver.measured()).toEqual({ beverage: 15.8 });
+    expect(driver.measured().beverage).toBe(15.8);
 
     await importShot(driver, { ms: 31_000, beverageQuantity: 36.2 });
     expect(driver.result().brew.brew_beverage_quantity).toBe(36.2);
-    expect(driver.measured()).toEqual({});
+    expect(driver.measured()).toEqual({
+      beverage: 36.2,
+      time: { seconds: 31, milliseconds: 0 },
+    });
   });
 
   test('is whole once the brew is over, and nothing after its reset', async () => {
@@ -193,7 +205,11 @@ describe('What devices have measured of a brew', () => {
 
     const { brew } = driver.result();
     expect(phase()).toBe('done');
-    expect(driver.measured()).toEqual({ beverage: 36, profile: 'Morning' });
+    expect(driver.measured()).toEqual({
+      beverage: 36,
+      profile: 'Morning',
+      time: { seconds: brew.brew_time, milliseconds: 0 },
+    });
     expect(brew.brew_beverage_quantity).toBe(36);
     expect(brew.pressure_profile).toBe('Morning');
 

@@ -500,6 +500,35 @@ describe('SessionClock', () => {
     expect(clock.beganAt()).toBeUndefined();
   });
 
+  describe('that has the time of a shot from before', () => {
+    const load = (canGoOn: boolean) =>
+      clock.load({ seconds: 28, milliseconds: 340 }, { beganAt: 7, canGoOn });
+
+    it('stands as in its pause where that can go on', async () => {
+      load(true);
+      expect(clock.status().started).toBeTrue();
+
+      clock.resume();
+      await advance(2000);
+
+      expect(clock.elapsed()).toBe(30_340);
+      expect(clock.beganAt()).toBe(7);
+    });
+
+    it('only shows it otherwise, also where it had counted another one', async () => {
+      clock.start();
+      await advance(3000);
+      load(false);
+      await advance(3000);
+
+      expect(clock.now()).toEqual({ seconds: 28, milliseconds: 340 });
+      expect(clock.status()).toEqual(
+        jasmine.objectContaining({ running: false, started: false }),
+      );
+      expect(clock.beganAt()).toBe(7);
+    });
+  });
+
   it('counts from zero when it is resumed after a reset', async () => {
     clock.start();
     await advance(5400);

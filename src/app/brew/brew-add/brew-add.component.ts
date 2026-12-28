@@ -495,9 +495,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private async manageBrewBrewingTimer() {
-    if (this.brewBrewing?.timer?.isTimerRunning()) {
-      this.brewBrewing.timer.pauseTimer('saving');
-
+    if (this.brewBrewing?.endForSaving()) {
       //Don't ask we why we sleep here, but looks like we need it
       await sleep(100);
     }

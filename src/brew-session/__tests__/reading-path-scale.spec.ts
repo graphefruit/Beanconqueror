@@ -210,12 +210,12 @@ describe('The scale of a brew', () => {
         .withContext('form')
         .toEqual([...jump]);
 
-      brew.recorder.clear();
+      brew.throwAway();
       Object.assign(hand.mode, BARISTA_SERIES);
       hand.weigh(7000, ...jump);
       expect(recorded()).withContext('second 7').toEqual([20, 20, 20]);
 
-      brew.recorder.clear();
+      brew.throwAway();
       hand.weigh(6000, 20, 20, 300);
       expect(recorded()).withContext('second 6').toEqual([20, 20, 300]);
     });

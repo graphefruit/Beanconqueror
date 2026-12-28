@@ -132,6 +132,25 @@ export class SessionClock {
   }
 
   /**
+   * Shows the time of a shot that was brewed before, and beganAt() is that of then. One that
+   * `canGoOn` stands as in its pause: resume() goes on from there. From any other only a new start
+   * counts on, see show().
+   */
+  public load(
+    time: ClockTime,
+    { beganAt, canGoOn }: { readonly beganAt?: number; canGoOn: boolean },
+  ): void {
+    this.reset();
+    this.firstRunAt = beganAt;
+    if (canGoOn) {
+      this.started.set(true);
+      this.set(time);
+    } else {
+      this.show(time);
+    }
+  }
+
+  /**
    * Ends the clock for good, by whoever made it: a machine can go on
    * reporting after the form is gone, and would start it again.
    */

@@ -1,4 +1,4 @@
-import type { BrewFlow } from '../../classes/brew/brewFlow';
+import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ScaleType } from '../../classes/devices/types';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
@@ -80,6 +80,12 @@ export class RecorderByHand {
   public pauseFor(ms: number): void {
     this.startedAt += ms;
     this.now += ms;
+  }
+
+  /** The brew is thrown away, and nothing of it is drawn any more. */
+  public throwAway(): void {
+    this.recorder.load(new BrewFlow());
+    this.recorder.redraw();
   }
 
   /** Records a weight every tenth of a second, from `ms` on. */

@@ -190,9 +190,7 @@ export class BrewEditComponent implements OnInit {
   }
 
   private async storeBrew(): Promise<SavedBrew | undefined> {
-    if (this.brewBrewing?.timer?.isTimerRunning()) {
-      this.brewBrewing?.timer?.pauseTimer('saving');
-
+    if (this.brewBrewing?.endForSaving()) {
       await sleep(100);
     }
     this.brewBrewing?.takeRunningClocks();

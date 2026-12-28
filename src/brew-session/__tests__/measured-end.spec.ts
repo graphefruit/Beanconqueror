@@ -167,7 +167,7 @@ describe('The end of a brew by what is measured', () => {
       expect(ends[0]).toBe('flowEnded');
 
       ends.length = 0;
-      brew.recorder.clear();
+      brew.throwAway();
       end.recordingChanged();
       weigh(...repeat(0, 62));
       expect(ends).toEqual([]);
@@ -198,7 +198,7 @@ describe('The end of a brew by what is measured', () => {
         weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
         expect(ends).withContext(why).toEqual([]);
         is[why] = false;
-        brew.recorder.clear();
+        brew.throwAway();
       }
     });
   });
@@ -364,7 +364,7 @@ describe('The end of a brew by what is measured', () => {
     it('does not come when the pressure has risen only in the wait for the machine', () => {
       is.awaitsShot = true;
       press(...repeat(9, 50));
-      brew.recorder.clear();
+      brew.throwAway();
       end.recordingChanged();
       is.awaitsShot = false;
 

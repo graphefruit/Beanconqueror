@@ -134,6 +134,18 @@ export class BrewProgress {
     this.tell({ kind: 'reset', ...(shot && { shot }) });
   }
 
+  /**
+   * Another shot is shown in place of what was here, or none. Nothing of that has happened to this
+   * brew, so only the state says it.
+   */
+  public shows(shot: Shot | undefined): void {
+    const stand: Stand = shot
+      ? { phase: 'done', shot: () => shot }
+      : { phase: 'before' };
+    this.stand.set(stand);
+    this.publish(stand);
+  }
+
   /** The first weight is waited for no more. Nothing, where the brew has gone on from that by now. */
   public givesUpWait(): void {
     const stand = untracked(this.stand);

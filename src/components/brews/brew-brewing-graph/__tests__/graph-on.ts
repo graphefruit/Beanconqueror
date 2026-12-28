@@ -28,6 +28,7 @@ export function graphOn(
       settings: hand.settings(),
       importedSeries: signal<readonly SeriesId[]>([]),
       formText: new CoveredText(),
+      changeDetectorRef: { markForCheck: () => undefined },
       hears: new Subscription(),
     },
     differs,

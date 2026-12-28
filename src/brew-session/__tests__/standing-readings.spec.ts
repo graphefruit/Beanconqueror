@@ -361,7 +361,8 @@ describe('What is measured before a brew', () => {
         start('scaleButton');
         await advance(1000);
         runs = false;
-        link.reset();
+        link.leave();
+        link.forget();
         await advance(1000);
         expect(hand.path.latest().temperature).toBe(93);
         machine.celsius = 94.5;

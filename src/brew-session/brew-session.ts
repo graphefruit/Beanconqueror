@@ -66,8 +66,9 @@ export interface Shot {
   readonly averageFlow: number;
   /**
    * Null for a stored or an imported one, and as long as it runs. One that was thrown
-   * away keeps it, so it can go on once load() has brought it back; a reset of a
-   * running brew counts as 'button'.
+   * away keeps it, so it can go on once load() has brought it back, unless the scale that
+   * has weighed it was set back since: offers() says so. A reset of a running brew counts
+   * as 'button'.
    */
   readonly stoppedBy: StopCause | null;
   /** Milliseconds since 1970. */
@@ -329,7 +330,8 @@ export interface BrewSession {
   enterTime(time: ClockTime): void;
   /**
    * Shows a shot in place of the recorded one, or none: back to 'before', time 0. Tells
-   * no device anything. False, and nothing happens, while a brew waits, starts or runs.
+   * no device anything. False, and nothing happens, while a brew waits, starts or runs, and
+   * in a series, whose machine can begin the next shot at any time.
    */
   load(shot: LoadedShot | undefined): boolean;
   /**

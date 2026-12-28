@@ -1,5 +1,6 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, weighed } from './brew-in-numbers';
@@ -341,6 +342,26 @@ describe('Brew session', () => {
       expect(inNumbers(driver.result().flow)).toEqual({});
       expect(driver.result().brew.brew_time).toBe(0);
       expect(driver.result().toMachine).toEqual(toMachine);
+    });
+
+    it('leaves no message over the app where the graph cannot be drawn anew', async () => {
+      await openEspresso();
+      await driver.press('start');
+      await driver.wait(3000);
+      await driver.press('finish');
+      const failure = new Error('no room to draw in');
+      // Nothing is painted here, so it is a spy already.
+      const painted: object = UplotRenderer.prototype;
+      (painted as { setSeries: jasmine.Spy }).setSeries.and.throwError(failure);
+
+      await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
+        await driver.tap('reset');
+        expect(driver.isCovered()).toBeTrue();
+        await driver.wait(2000);
+        expect(uncaught).toHaveBeenCalledOnceWith(failure);
+      });
+
+      expect(driver.isCovered()).toBeFalse();
     });
 
     it('sets a timer without any device back at once, with its pauses', async () => {

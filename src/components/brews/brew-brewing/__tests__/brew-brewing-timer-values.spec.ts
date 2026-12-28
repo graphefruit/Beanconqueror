@@ -6,7 +6,10 @@ import { EMPTY } from 'rxjs';
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import type { Measured } from '../../../../brew-session/brew-session';
+import type {
+  BrewEvent,
+  Measured,
+} from '../../../../brew-session/brew-session';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
@@ -59,7 +62,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStartPressed: jasmine.Spy;
     timerStarted: jasmine.Spy;
     awaitsShot: () => boolean;
-    timerPaused: jasmine.Spy;
     moveTimeAxis: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     sources: WritableSignal<StandingTime['suppliers']>;
@@ -90,7 +92,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         .createSpy('timerStarted')
         .and.callFake(() => hand.run.progress.begins()),
       awaitsShot: () => false,
-      timerPaused: jasmine.createSpy('timerPaused'),
       moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       sources: signal({ ...NO_SUPPLIERS, machine: null }),
@@ -126,6 +127,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       announcer: { announce: () => true },
     });
     spyOn(component, 'checkChanges').and.stub();
+    // As it hears its session once that is open.
+    const form = component as unknown as { brewTells(event: BrewEvent): void };
+    hand.run.events$.subscribe((event) => form.brewTells(event));
   });
 
   afterEach(() => hand.run.dispose());
@@ -209,7 +213,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
     }
 
-    it('writes the coffee brew time after the first drip while the brew time runs', () => {
+    it('writes the coffee brew time after the first drip while the brew time runs, and anew with a reset', () => {
       spyOn(UISettingsStorage, 'getInstance').and.returnValue({
         getSettings: () => settings,
       } as UISettingsStorage);
@@ -224,6 +228,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       component.brewTimeTicked();
 
       expect(shown.textContent).toBe('0:22');
+
+      // The first drip is gone as well by then.
+      component.timer = timerField(0, 0) as unknown as typeof component.timer;
+      component.brewTimeTicked();
+      void hand.run.reset();
+      expect(shown.textContent).toBe('0:00');
     });
 
     it('sets the first drip time to the running brew time', () => {
@@ -318,10 +328,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('leaves what was weighed with a tap when only an entered time is reset, as no brew is thrown away', async () => {
-      Object.assign(graph, { timerReset: () => Promise.resolve() });
       component.bluetoothScaleSetBrewQuantityWeight();
 
-      await component.timerReset(undefined);
+      void hand.run.reset();
 
       expect(data.brew_quantity).toBe(356.4);
       // Saving keeps it, also where its field is not shown.
@@ -329,16 +338,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
-  it('clears bloom time and first drip with the reset, also in the barista mode, but not in the wait for the machine', async () => {
+  it('clears bloom time and first drip with the reset, also in the barista mode, but neither in the wait for the machine nor for the first weight', () => {
     const fields = {
       brewCoffeeBloomingTime: { initTimer: jasmine.createSpy('bloom') },
       brewFirstDripTime: { initTimer: jasmine.createSpy('drip') },
     };
     Object.assign(component, { ...fields, baristamode: true });
-    Object.assign(graph, {
-      timerReset: () => Promise.resolve(),
-      awaitsShot: () => true,
-    });
     const taken = {
       coffee_blooming_time: 10,
       coffee_blooming_time_milliseconds: 300,
@@ -347,11 +352,19 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     };
     Object.assign(data, taken);
 
-    await component.timerReset(undefined);
+    // The timer runs in that.
+    hand.run.progress.waits('machine');
+    component.noteMeasured('brew_time');
+    void hand.run.reset();
     expect(data).toEqual(jasmine.objectContaining(taken));
 
-    Object.assign(graph, { awaitsShot: () => false });
-    await component.timerReset(undefined);
+    hand.run.progress.pass(() => {
+      void hand.run.reset();
+      hand.run.progress.waits('scale');
+    });
+    expect(data).toEqual(jasmine.objectContaining(taken));
+
+    void hand.run.reset();
     expect(data).toEqual(
       jasmine.objectContaining({
         coffee_blooming_time: 0,
@@ -363,6 +376,19 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     for (const { initTimer } of Object.values(fields)) {
       expect(initTimer).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('clears those of an edited brew also with the wait for the first weight, which records it anew', () => {
+    component.isEdit = true;
+    Object.assign(data, { coffee_blooming_time: 8, coffee_first_drip_time: 6 });
+
+    hand.run.progress.pass(() => {
+      void hand.run.reset();
+      hand.run.progress.waits('scale');
+    });
+
+    expect(data.coffee_blooming_time).toBe(0);
+    expect(data.coffee_first_drip_time).toBe(0);
   });
 
   /** The session has these by now, and the form hears of it. */
@@ -405,33 +431,50 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     ]);
   });
 
-  it('gives an amount back with the reset also where a machine has weighed next to nothing', async () => {
-    Object.assign(graph, { timerReset: () => Promise.resolve() });
+  it('gives an amount back with the reset also where a machine has weighed next to nothing', () => {
     data.brew_beverage_quantity = 31.3;
+    hand.run.progress.begins('button');
     component.noteMeasured('brew_time');
     measure({ beverage: 0 });
     expect(data.brew_beverage_quantity).toBe(0);
 
-    await component.timerReset('');
+    void hand.run.reset();
     expect(data.brew_beverage_quantity).toBe(31.3);
+    expect(component.measured.size).toBe(0);
   });
 
   it('forgets a brew at once, as the next one can weigh while the devices are still set back', async () => {
-    let devicesSetBack: () => void;
-    Object.assign(graph, {
-      timerReset: () =>
-        new Promise<void>((resolve) => (devicesSetBack = resolve)),
-    });
+    hand.connect(new SayingScale());
+    hand.run.progress.begins('button');
     component.noteMeasured('brew_time');
     component.takeWeighed('water', 250);
 
-    const reset = component.timerReset('');
+    const reset = hand.run.reset();
     expect(data.brew_quantity).toBe(0);
     component.takeWeighed('water', 3);
-    devicesSetBack();
     await reset;
 
     expect(data.brew_quantity).toBe(3);
+  });
+
+  describe('of a stored brew that is recorded anew', () => {
+    const FILE = 'brews/brew-1_flow_profile.json';
+
+    beforeEach(() => {
+      data.flow_profile = FILE;
+      component.isEdit = true;
+    });
+
+    it('drops its graph where a device is there, whose file stays until the brew is saved', () => {
+      hand.connect(new SayingScale());
+      void hand.run.reset();
+      expect(data.flow_profile).toBe('');
+    });
+
+    it('keeps its graph where nothing is connected that could record another one', () => {
+      void hand.run.reset();
+      expect(data.flow_profile).toBe(FILE);
+    });
   });
 
   describe('beverage quantity calculator', () => {
@@ -555,15 +598,15 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     describe('that no timer of this brew has counted', () => {
-      let resetWithoutEmit: jasmine.Spy;
+      let makeWay: jasmine.Spy;
 
       beforeEach(() => {
-        resetWithoutEmit = jasmine
-          .createSpy('resetWithoutEmit')
+        makeWay = jasmine
+          .createSpy('makeWay')
           .and.callFake(() => (data.brew_time = 0));
         component.measured.clear();
         Object.assign(component, {
-          timer: { ...timerField(25, 0), resetWithoutEmit },
+          timer: { ...timerField(25, 0), makeWay },
         });
         suppliedBy({ weight: 'scale' });
       });
@@ -571,7 +614,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       it('starts at 0 when it is that of the last brew', async () => {
         await component.timerStartPressed('pressure');
 
-        expect(resetWithoutEmit).toHaveBeenCalledOnceWith(false);
+        expect(makeWay).toHaveBeenCalledTimes(1);
         expect(showMessage).not.toHaveBeenCalled();
         expect(startTimer()).toHaveBeenCalled();
       });
@@ -584,7 +627,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         expect(blockedWith()).toBe(
           'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
         );
-        expect(resetWithoutEmit).not.toHaveBeenCalled();
+        expect(makeWay).not.toHaveBeenCalled();
       });
     });
 
@@ -686,6 +729,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     // Fails when the form leaves a timer behind.
     useFakeClock();
 
+    afterEach(() => hand.run.dispose());
+
     beforeEach(() => {
       running = false;
       saved = jasmine.createSpy('automaticSave');
@@ -701,8 +746,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       settings.brew_save_automatic_active = true;
       settings.brew_save_automatic_active_delay = 4;
       Object.assign(graph, {
-        timerResumed: () => Promise.resolve(),
-        timerReset: () => Promise.resolve(),
         destroy: () => undefined,
       });
       Object.assign(component, {
@@ -711,6 +754,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         modalController: { dismiss: jasmine.createSpy('dismiss') },
       });
       Object.assign(component.timer, { isTimerRunning: () => running });
+      // Only a brew whose clock has run can go on.
+      hand.run.clock.start();
+      hand.run.clock.pause();
     });
 
     /** Lets the pending steps of the form run. */
@@ -855,9 +901,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     const ways: { name: string; leave: () => unknown }[] = [
       {
         name: 'the brew goes on',
-        leave: () => component.timerResumed('button'),
+        leave: () => hand.run.resume('button'),
       },
-      { name: 'the brew is reset', leave: () => component.timerReset('') },
+      { name: 'the brew is reset', leave: () => hand.run.reset() },
       {
         name: 'the brew is saved by hand or the form closes',
         leave: () => component.endAutomaticSave(),
@@ -906,19 +952,24 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await stop('button');
 
       close('timeout');
-      void component.timerResumed('button');
+      hand.run.resume('button');
       await settle();
 
       expect(saved).not.toHaveBeenCalled();
     });
 
-    it('counts down again after a stop that failed', async () => {
-      graph.timerPaused.and.rejectWith(new Error('scale gone'));
+    it('counts down again after a stop that could not be followed to its end', async () => {
+      settings.haptic_feedback_active = true;
+      settings.haptic_feedback_brew_stopped = true;
+      const vibrate = jasmine
+        .createSpy('vibrate')
+        .and.throwError('it cannot vibrate');
+      Object.assign(component, { hapticService: { vibrate } });
       await expectAsync(component.timerPaused('button')).toBeRejectedWithError(
-        'scale gone',
+        'it cannot vibrate',
       );
 
-      graph.timerPaused.and.resolveTo();
+      vibrate.and.stub();
       await stop('button');
       await countdownRunsOut();
 
@@ -931,13 +982,18 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
     });
 
-    it('counts nothing down when the brew runs again by the time the devices stopped', async () => {
-      graph.timerPaused.and.callFake(() => {
-        running = true;
-        return Promise.resolve();
+    it('counts nothing down when the brew runs again by the time the lag is stored', async () => {
+      useWebhook();
+      stoppedByWebhook({
+        change: () => {
+          running = true;
+          return Promise.resolve(true);
+        },
       });
 
       await stop('button');
+
+      expect(running).toBeTrue();
 
       expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
     });

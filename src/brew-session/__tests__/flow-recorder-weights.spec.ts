@@ -311,7 +311,7 @@ describe('FlowRecorder with weights', () => {
 
         it('leaves nothing of that to the next brew', () => {
           brew.weigh(14_700, [29.4]);
-          recorder.clear();
+          brew.throwAway();
           brew.pour(0, 1, 0.2);
           brew.weigh(1000, [2]);
           expect(recorder.readingsPerSecond).toBe(10);
@@ -361,7 +361,7 @@ describe('FlowRecorder with weights', () => {
       const lunar = { ...POUR_OVER, scaleType: ScaleType.LUNAR };
       brew.weigh(0, jumpingBack);
       expect(brew.weigh(1000, [26])[0].isAmount).toBeFalse();
-      recorder.clear();
+      brew.throwAway();
       brew.weigh(0, jumpingBack);
       expect(brew.weigh(1000, [26], lunar)[0].isAmount).toBeTrue();
 
@@ -370,7 +370,7 @@ describe('FlowRecorder with weights', () => {
         [ESPRESSO, true],
         [POUR_OVER, false],
       ] as const) {
-        recorder.clear();
+        brew.throwAway();
         brew.weigh(0, [1, 1.1, 1.2, 1.3]);
         brew.weigh(1000, [1.4], source);
         expect(recorder.flow.waterFlow[0].value > 0).toBe(flowing);
@@ -398,7 +398,7 @@ describe('FlowRecorder with weights', () => {
       expect(recorder.lastAmount()).toBeUndefined();
 
       brew.weigh(1100, [3]);
-      recorder.clear();
+      brew.throwAway();
       expect(recorder.lastAmount()).toBeUndefined();
       brew.weigh(0, [0, 1]);
       expect(recorder.lastAmount()).toBe(1);
@@ -515,7 +515,7 @@ describe('FlowRecorder with weights', () => {
 
       recorder.weight(before, POUR_OVER);
       recorder.secondWeight(before);
-      recorder.clear();
+      brew.throwAway();
       expect(recorder.heldWeight(sent)).toBeUndefined();
       expect(recorder.heldSecondWeight(sent)).toBeUndefined();
     });
@@ -534,7 +534,7 @@ describe('FlowRecorder with weights', () => {
     recorder.closePause();
     brew.at(9100);
     expect(recorder.quietMs).toBe(4000);
-    recorder.clear();
+    brew.throwAway();
     expect(recorder.quietMs).toBe(0);
   });
 

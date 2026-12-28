@@ -1,10 +1,8 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import type { ISettings } from '../../interfaces/settings/iSettings';
-import { wholeSecondPauseStart } from '../../stores/brews/timer-pause-rules';
 import type { DeepReadonly } from '../../stores/core/read-only';
 import type { FormerForm, FormerFormSession } from '../former-form';
 import { firstDripTime } from '../rules/first-drip';
-import type { StopCause } from '../rules/machine-stop-rules';
 import {
   isTap,
   scaleButtonStarts,
@@ -25,10 +23,12 @@ const nothing = () => undefined;
 export class BrewByHand implements FormerForm {
   /** That of this brew: the session does not keep it yet. */
   public drip: ClockTime | undefined;
-  private nextShot: ReturnType<typeof setTimeout> | undefined;
 
   // What a view does with it.
   public readonly busy = nothing;
+  public readonly goesOn = nothing;
+  public readonly stops = nothing;
+  public readonly isSetBack = () => Promise.resolve();
   public readonly named = nothing;
   public readonly notice = nothing;
   public readonly silent = nothing;
@@ -47,6 +47,11 @@ export class BrewByHand implements FormerForm {
       button: (command) =>
         session.progress.pass(() => this.scaleButtonPressed(command)),
     });
+    session.events$.subscribe(({ kind }) => {
+      if (kind === 'reset') {
+        this.drip = undefined;
+      }
+    });
   }
 
   public async start(by: StartCause): Promise<void> {
@@ -58,62 +63,6 @@ export class BrewByHand implements FormerForm {
       parts.clock.start();
       this.session.timeChanged();
     });
-  }
-
-  public stop(by: StopCause): void {
-    const { clock, progress } = this.session;
-    if (clock.status().running) {
-      progress.pass(() => {
-        clock.pause();
-        this.end(by);
-        this.session.timeChanged();
-      });
-    }
-  }
-
-  public resume(by: StartCause): void {
-    const { parts, progress } = this.session;
-    progress.pass(() => {
-      parts.brewEnd.forget();
-      parts.recorder.closePause();
-      parts.readingPath.resumed();
-      progress.goesOn();
-      parts.weightStops.resume();
-      this.listenToScale(by);
-      parts.sensorLinks.resume();
-      parts.machineLink.resume();
-      parts.clock.resume();
-      this.session.timeChanged();
-    });
-  }
-
-  public async reset(): Promise<void> {
-    const { parts, progress } = this.session;
-    const { brewEnd, brewSources, machineLink, readingPath, scaleLink } = parts;
-    const isRead = scaleLink.readsConnected();
-    const hasWeighed = parts.sources().weight === 'scale';
-    progress.pass(() => {
-      parts.measuredValues.tell();
-      progress.resets();
-      parts.weightStops.forget();
-      readingPath.stopRecording();
-      scaleLink.releaseRecording();
-      brewSources.release();
-      this.forgetRecorded();
-      brewEnd.forget();
-      machineLink.reset();
-      this.drip = undefined;
-      parts.clock.reset();
-      this.session.timeChanged();
-    });
-    if (isRead) {
-      await (hasWeighed ? scaleLink.setBackAfterBrew() : scaleLink.setBack());
-    }
-    machineLink.listenBetweenShots();
-    if (!progress.records()) {
-      readingPath.showScale();
-      parts.sensorLinks.reset();
-    }
   }
 
   public scaleCame(): void {
@@ -140,16 +89,6 @@ export class BrewByHand implements FormerForm {
     });
   }
 
-  /** The brew is left, so its next shot is waited for no more. */
-  public dispose(): void {
-    clearTimeout(this.nextShot);
-  }
-
-  public ends(by: StopCause): void {
-    this.session.parts.machineLink.leave();
-    this.stop(by);
-  }
-
   public firstDrip(): void {
     const { clock, parts, progress } = this.session;
     const at = firstDripTime(clock.now());
@@ -172,12 +111,13 @@ export class BrewByHand implements FormerForm {
 
   /** Nothing of what was weighed since the tap is of this shot. */
   public async startsLate(): Promise<void> {
-    const { machineLink } = this.session.parts;
+    const { parts } = this.session;
+    const { machineLink } = parts;
     const { listening } = machineLink;
     await this.getReady('button');
     if (machineLink.listening === listening) {
       this.session.progress.pass(() => {
-        this.forgetRecorded();
+        parts.replaceRecording();
         this.countFromShot('button', false);
       });
     }
@@ -200,23 +140,10 @@ export class BrewByHand implements FormerForm {
     parts.clock.start();
     this.session.timeChanged();
     if (hasWaited) {
-      this.forgetRecorded();
+      parts.replaceRecording();
       if (this.taresAtStart()) {
         void parts.scaleLink.tare();
       }
-    }
-  }
-
-  /** Without a word on the last drips the recording ends with the order to stop. */
-  public stopIsDue(grams: number): void {
-    const { mode, parts } = this.session;
-    parts.brewEnd.weightReached();
-    parts.machineLink.stopAt(grams);
-    if (
-      mode.lastDrips === 'asSet' &&
-      !this.settings().bluetooth_scale_espresso_stop_on_no_weight_change
-    ) {
-      this.ends('weightReached');
     }
   }
 
@@ -237,14 +164,14 @@ export class BrewByHand implements FormerForm {
     if (command === SCALE_TIMER_COMMAND.RESET) {
       progress.tell({ kind: 'resetAtScale' });
     } else if (running && command !== SCALE_TIMER_COMMAND.START) {
-      this.stop('scaleButton');
+      this.session.stop('scaleButton');
     } else if (
       !running &&
       command !== SCALE_TIMER_COMMAND.STOP &&
       scaleButtonStarts(sources())
     ) {
       if (started) {
-        this.resume('scaleButton');
+        this.session.resume('scaleButton');
       } else {
         void this.start('scaleButton');
       }
@@ -280,40 +207,6 @@ export class BrewByHand implements FormerForm {
       void scaleLink.timer(SCALE_TIMER_COMMAND.START);
     }
     readingPath.recordScale();
-  }
-
-  private end(by: StopCause): void {
-    const { parts, progress } = this.session;
-    const { machineLink, readingPath, recorder } = parts;
-    progress.stops();
-    parts.brewEnd.stopped(by);
-    parts.weightStops.stop();
-    recorder.openPause(wholeSecondPauseStart(parts.clock.now().seconds, []));
-    readingPath.takeLastAmount();
-    parts.measuredValues.tell();
-    void parts.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
-    readingPath.leaveScale();
-    parts.sensorLinks.pause();
-    machineLink.brewStopped(by, {
-      weights: recorder.accepted,
-      heardFor: parts.scaleLink.heardFor(),
-      minFlow:
-        this.settings()
-          .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
-      hasTarget: parts.weightStops.isStoppedAtWeight(),
-      bar: recorder.flow.pressureFlow.at(-1)?.actual_pressure ?? 0,
-    });
-    machineLink.leave();
-    if (this.isSeries()) {
-      this.nextShot = setTimeout(() => void this.reset(), 1000);
-    }
-  }
-
-  private forgetRecorded(): void {
-    const { measuredValues, readingPath, recorder } = this.session.parts;
-    recorder.clear();
-    readingPath.forget();
-    measuredValues.clear();
   }
 
   private isSeries(): boolean {

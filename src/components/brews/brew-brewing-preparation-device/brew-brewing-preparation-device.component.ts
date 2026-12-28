@@ -55,6 +55,8 @@ import {
 import type {
   MachineConnection,
   MachineMoment,
+  Measured,
+  Shot,
 } from '../../../brew-session/brew-session';
 import type { MachineSearch } from '../../../brew-session/held-machine';
 import { MachineConnections } from '../../../brew-session/machine-connections.service';
@@ -63,7 +65,6 @@ import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
-import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
@@ -219,6 +220,14 @@ function pickImported(_brew: Brew): ImportedBrewValues {
   );
 }
 
+/** Where the form shows what a machine has measured of an imported shot. */
+const FIELD_OF_MEASURED: Partial<Record<keyof Measured, string>> = {
+  time: 'brew_time',
+  beverage: 'brew_beverage_quantity',
+  temperature: 'brew_temperature',
+  profile: 'pressure_profile',
+};
+
 /** What the machine params of a brew keep of an imported shot. */
 type ImportedShotParams = Record<string, unknown> & {
   chosenProfileName?: string;
@@ -232,7 +241,8 @@ interface BeforeShotImport {
   readonly custom: string;
   readonly params: Readonly<Record<string, unknown>>;
   readonly measured: ReadonlyMap<MeasuredBrewField, number>;
-  readonly flow: BrewFlow | undefined;
+  /** What was brewed or stored by then; undefined for an empty form. */
+  readonly shot: Shot | undefined;
 }
 
 /** What the form shows of the machine besides its connection, taken when that is looked for and again once it is there. */
@@ -1525,6 +1535,9 @@ export class BrewBrewingPreparationDeviceComponent
     _machine: string,
   ): void {
     const form = this.brewComponent;
+    if (!form.makeRoomForShot()) {
+      return;
+    }
     const data = form.data;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     if (this.beforeImport) {
@@ -1536,32 +1549,22 @@ export class BrewBrewingPreparationDeviceComponent
         custom: form.customCreationDate,
         params: { ...params },
         measured: new Map(form.measured),
-        flow: form.brewBrewingGraphEl?.flow_profile_raw,
+        shot: form.shotSoFar(),
       };
     }
-    const taken = new Set<string>(['brew_time']);
+    const measured = this.measuredOf(_shot);
+    form.showShot({ measured, flow: _shot.flow });
+    const taken = new Set(
+      (Object.keys(measured) as (keyof Measured)[]).map(
+        (name) => FIELD_OF_MEASURED[name],
+      ),
+    );
     const take = (field: string, apply: () => void, given: boolean) => {
       if (given) {
         apply();
         taken.add(field);
       }
     };
-    form.noteMeasured('brew_time');
-    take(
-      'brew_beverage_quantity',
-      () => form.takeWeighed('beverage', _shot.beverageQuantity),
-      _shot.beverageQuantity > 0,
-    );
-    take(
-      'pressure_profile',
-      () => (data.pressure_profile = _shot.profile),
-      _shot.profile !== '' && this.isProfileParameterActive(),
-    );
-    take(
-      'brew_temperature',
-      () => (data.brew_temperature = _shot.temperature),
-      _shot.temperature !== undefined,
-    );
     take(
       'grind_size',
       () => (data.grind_size = _shot.grindSize),
@@ -1594,18 +1597,13 @@ export class BrewBrewingPreparationDeviceComponent
     );
     take(
       'coffee_first_drip_time',
-      () => {
-        form.brewFirstDripTime?.setTime(
-          Math.floor(_shot.firstDripMs / 1000),
-          _shot.firstDripMs % 1000,
-        );
-        form.brewFirstDripTime?.changeEvent();
-      },
+      () =>
+        form.showFirstDrip({
+          seconds: Math.floor(_shot.firstDripMs / 1000),
+          milliseconds: _shot.firstDripMs % 1000,
+        }),
       _shot.firstDripMs !== undefined,
     );
-    form.timer?.setTime(Math.floor(_shot.ms / 1000), _shot.ms % 1000);
-    form.timer?.changeEvent();
-    form.brewBrewingGraphEl?.showShot(_shot.flow);
 
     // The Meticulous starts its own profile; its history names another.
     if (_shot.source !== 'METICULOUS') {
@@ -1631,6 +1629,21 @@ export class BrewBrewingPreparationDeviceComponent
     });
   }
 
+  /** What the machine does not tell, or the form does not show, is none of the brew. */
+  private measuredOf({
+    beverageQuantity,
+    ms,
+    profile,
+    temperature,
+  }: ShotImport): Measured {
+    return {
+      time: { seconds: Math.floor(ms / 1000), milliseconds: ms % 1000 },
+      ...(beverageQuantity > 0 && { beverage: beverageQuantity }),
+      ...(temperature !== undefined && { temperature }),
+      ...(profile !== '' && this.isProfileParameterActive() && { profile }),
+    };
+  }
+
   /** The bean the import set, named at its field like the other values. */
   private importedBeanRow(_bean: string): ShotImportRow {
     const value = this.uiBeanStorage.getEntryByUUID(_bean)?.name ?? '';
@@ -1645,18 +1658,28 @@ export class BrewBrewingPreparationDeviceComponent
     };
   }
 
-  /** "Undo" of the origin line: the form as before the first import. */
-  public undoShotImport(): void {
+  /** "Undo" of the origin line: the form as before the first import. Returns whether it is. */
+  public undoShotImport(): boolean {
     const before = this.beforeImport;
     const form = this.brewComponent;
-    if (!before) {
-      return;
+    // Another brew can have begun since, or be about to.
+    if (!before || !form.makeRoomForShot()) {
+      return false;
     }
     this.beforeImport = undefined;
+    if (before.shot) {
+      form.showShot(before.shot);
+    } else {
+      form.showNoShot({
+        seconds: before.values.brew_time ?? 0,
+        milliseconds: before.values.brew_time_milliseconds ?? 0,
+      });
+    }
+    // Only now: what somebody had changed goes over what was measured of that shot.
     this.restoreBeforeImport(before);
-    form.brewBrewingGraphEl?.showShot(before.flow ?? new BrewFlow());
     form.shotImport.set(undefined);
     form.checkChanges();
+    return true;
   }
 
   /** Puts the values of the form back as they were before the first import. */
@@ -1675,16 +1698,10 @@ export class BrewBrewingPreparationDeviceComponent
     this.publishTargets();
     form.measured.clear();
     before.measured.forEach((value, field) => form.measured.set(field, value));
-    form.timer?.setTime(
-      before.values.brew_time ?? 0,
-      before.values.brew_time_milliseconds ?? 0,
-    );
-    form.timer?.changeEvent();
-    form.brewFirstDripTime?.setTime(
-      before.values.coffee_first_drip_time ?? 0,
-      before.values.coffee_first_drip_time_milliseconds ?? 0,
-    );
-    form.brewFirstDripTime?.changeEvent();
+    form.showFirstDrip({
+      seconds: before.values.coffee_first_drip_time ?? 0,
+      milliseconds: before.values.coffee_first_drip_time_milliseconds ?? 0,
+    });
   }
 
   private preparationDeviceConnected(): boolean {

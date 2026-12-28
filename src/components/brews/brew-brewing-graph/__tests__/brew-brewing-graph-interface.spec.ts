@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { LoadedShot, Shot } from '../../../../brew-session/brew-session';
 import type { MachineListener } from '../../../../brew-session/machines/brew-machine';
 import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
 import { Brew } from '../../../../classes/brew/brew';
@@ -104,6 +105,8 @@ function legacyMeticulousFlow(): BrewFlow {
   return flow;
 }
 
+const STORED_GRAPH = 'brews/brew-1_flow_profile.json';
+
 /**
  * The maximized view, the barista page and the brew forms only talk to the
  * live graph through this interface; the chart behind it is the uPlot port.
@@ -178,7 +181,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
 
     const stubs = [
-      ChangeDetectorRef,
       TextToSpeechService,
       UIGraphStorage,
       UIPreparationHelper,
@@ -187,6 +189,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     TestBed.configureTestingModule({
       providers: [
         ...stubs,
+        {
+          provide: ChangeDetectorRef,
+          useValue: { markForCheck: () => undefined },
+        },
         { provide: UIToast, useValue: { showInfoToast } },
         {
           provide: UIAlert,
@@ -282,6 +288,12 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     container.remove();
   });
 
+  /** As the form shows one that is imported. */
+  function showShot(shot: LoadedShot): void {
+    hand.run.load(shot);
+    component.shotLoaded();
+  }
+
   describe('seriesState', () => {
     it('is empty until the graph is set up', () => {
       expect(component.seriesState()).toEqual({ custom: {} });
@@ -289,7 +301,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     it('names and colours every series from the settings, hiding what they hide', async () => {
       settings.graph.ESPRESSO.calc_flow = false;
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
 
       await draw();
       const state = component.seriesState();
@@ -378,7 +390,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       await draw();
 
       const shot = flowWithMetric();
-      component.showShot(shot);
+      showShot({ measured: {}, flow: shot });
 
       expect(component.flow_profile_raw).toBe(shot);
       expect(Array.from(attached().view('weight').y)).toEqual([0, 2.5]);
@@ -439,18 +451,22 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('shows the whole brew once the timer is paused, without any device', async () => {
-      component.showShot(flowWithMetric());
+      showShot({
+        measured: {},
+        stoppedBy: 'button',
+        flow: flowWithMetric(),
+      });
       await draw();
-      await component.timerResumed('button');
+      hand.run.resume('button');
       expect(lastViewport().mode).toBe('grow');
 
-      await component.timerPaused('button');
+      hand.run.stop('button');
 
       expect(lastViewport()).toEqual({ mode: 'fitAll' });
     });
 
     it('shows a stored brew whole while the timer stands', async () => {
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
 
       await draw();
 
@@ -459,6 +475,11 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   });
 
   describe('editing', () => {
+    beforeEach(() => {
+      component.isEdit = true;
+      component.data.flow_profile = STORED_GRAPH;
+    });
+
     for (const [name, stored] of [
       ['a brew with custom metrics', flowWithMetric()],
       ['a legacy Meticulous shot', legacyMeticulousFlow()],
@@ -468,16 +489,13 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         readInternalJSONFile.and.callFake(() =>
           Promise.resolve(JSON.parse(file) as BrewFlow),
         );
-        component.isEdit = true;
 
         await component.readFlowProfile();
         await draw();
         component.toggleChartLines('weight');
         component.updateChart();
 
-        expect(readInternalJSONFile).toHaveBeenCalledWith(
-          'brews/brew-1_flow_profile.json',
-        );
+        expect(readInternalJSONFile).toHaveBeenCalledWith(STORED_GRAPH);
         expect(attached().length('weight')).toBe(stored.weight.length);
         expect(JSON.stringify(component.flow_profile_raw)).toBe(file);
       });
@@ -485,18 +503,42 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     it('reports the curve of the stored brew once it is read', async () => {
       readInternalJSONFile.and.resolveTo(flowWithMetric());
-      component.isEdit = true;
       expect(hand.run.hasData()).toBeFalse();
 
       await component.readFlowProfile();
 
       expect(hand.run.hasData()).toBeTrue();
     });
+
+    for (const file of [STORED_GRAPH, '']) {
+      it(`is of a brew that is over, ${file ? 'with' : 'also without'} a graph, and has the time of its field by then`, async () => {
+        const { data } = component;
+        Object.assign(data, { flow_profile: file, brew_time: 30 });
+        readInternalJSONFile.and.resolveTo(flowWithMetric());
+
+        const isRead = component.readFlowProfile();
+        if (file) {
+          data.brew_time = 25;
+        }
+        await isRead;
+
+        expect(hand.run.state()).toEqual({
+          phase: 'done',
+          shot: jasmine.objectContaining({
+            measured: {
+              time: { seconds: file ? 25 : 30, milliseconds: 0 },
+            },
+            stoppedBy: null,
+          }) as unknown as Shot,
+        });
+      });
+    }
   });
 
   it('reports a stored graph that cannot be read and keeps it out of the save', async () => {
     readInternalJSONFile.and.rejectWith(new Error('not found'));
     component.isEdit = true;
+    component.data.flow_profile = STORED_GRAPH;
 
     await component.readFlowProfile();
 
@@ -617,7 +659,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     }
 
     it('draws a second graph from the same buffer and keeps the graph of the form in place', async () => {
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
       await draw();
       const formBuffer = attached();
 
@@ -632,7 +674,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('starts with the maximized time there and with the time of the form in the form', async () => {
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
       await draw();
       await component.showMaximized(host, 800, 400);
       hand.run.clock.start();
@@ -807,7 +849,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   });
 
   describe('once it is gone, while its brew goes on', () => {
-    const { SANREMO_YOU, XENIA } = PreparationDeviceType;
+    const { SANREMO_YOU } = PreparationDeviceType;
 
     it('hears nothing more of the scale, of readings, of devices and of the parts of the brew', async () => {
       const [scale, sensor] = [new SayingScale(), new FakePressure()];
@@ -817,22 +859,20 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       hand.devices.setPressureDevice(sensor);
       Object.assign(internals(), {
         pressureEl: { nativeElement: tile },
-        changeDetectorRef: { markForCheck: () => undefined },
         brewComponent: {
           rearmFirstDrip: () => undefined,
           checkChanges: () => reached.push('checked'),
-          timer: { pauseTimer: (cause: string) => reached.push(cause) },
         },
       });
+      spyOn(hand.run, 'stop').and.callFake((cause) => reached.push(cause));
       await start();
       const allHappens = (bar: number) => {
         scale.pressButton(SCALE_TIMER_COMMAND.STOP);
         sensor.pressureChange.emit({ actual: bar, old: 0, date: new Date() });
         bluetooth$.next(CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE);
-        hand.moments$.next({ kind: 'comes', type: XENIA });
       };
       allHappens(8);
-      expect(reached).toEqual(['scaleButton', 'checked', 'machineCame']);
+      expect(reached).toEqual(['scaleButton', 'checked']);
       expect(tile.textContent).toBe('8 bar');
 
       component.ngOnDestroy();

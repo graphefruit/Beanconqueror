@@ -46,7 +46,7 @@ describe('BrewEditComponent around saving', () => {
   let stopScaleTimer: jasmine.Spy;
   let component: BrewEditComponent;
   let timerRunning: boolean;
-  let pauseTimer: jasmine.Spy;
+  let endForSaving: jasmine.Spy;
   let brewBrewing: Record<string, unknown>;
 
   beforeEach(() => {
@@ -113,14 +113,13 @@ describe('BrewEditComponent around saving', () => {
       ],
     });
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());
-    pauseTimer = jasmine.createSpy('pauseTimer').and.callFake(() => {
-      timerRunning = false;
-    });
+    endForSaving = jasmine.createSpy('endForSaving').and.returnValue(false);
     brewBrewing = {
       barPressed: jasmine.createSpy('barPressed'),
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
       brewBrewingGraphEl: { flow_profile_raw: new BrewFlow(), stopScaleTimer },
-      timer: { isTimerRunning: () => timerRunning, pauseTimer },
+      timer: { isTimerRunning: () => timerRunning },
+      endForSaving,
       takeRunningClocks: () => undefined,
     };
     component.brewBrewing = brewBrewing as never;
@@ -330,13 +329,13 @@ describe('BrewEditComponent around saving', () => {
     }
   });
 
-  it('pauses a running timer before saving and stores the changed date', async () => {
-    timerRunning = true;
+  it('ends a brew that runs before saving and stores the changed date', async () => {
+    endForSaving.and.returnValue(true);
     brewBrewing.customCreationDate = new Date(1700003600 * 1000).toISOString();
 
     await component.updateBrew();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
+    expect(endForSaving).toHaveBeenCalledTimes(1);
     expect(component.data.config.unix_timestamp).toBe(1700003600);
   });
 

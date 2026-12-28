@@ -22,7 +22,8 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     timer = jasmine.createSpyObj('timer', [
       'isTimerRunning',
       'getSeconds',
-      'resetWithoutEmit',
+      'reset',
+      'makeWay',
       'pauseTimer',
       'status',
     ]);
@@ -32,7 +33,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     brewing = jasmine.createSpyObj('brewing', [
       'barButtons',
       'barPressed',
-      'timerReset',
       'timerStartPressed',
     ]);
     brewing.timer = timer;
@@ -46,7 +46,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
       weighedByScale: () => scale.link.weighs(),
       weightOfBrew: () => taken,
     };
-    brewing.timerReset.and.resolveTo();
     brewing.timerStartPressed.and.callFake(() => {
       timer.isTimerRunning.and.returnValue(true);
       return Promise.resolve();
@@ -79,8 +78,8 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     await component.handleVoiceOverMagicTap();
 
     expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith('button');
-    expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
-    expect(brewing.timerReset).not.toHaveBeenCalled();
+    expect(timer.makeWay).not.toHaveBeenCalled();
+    expect(timer.reset).not.toHaveBeenCalled();
   });
 
   it('is "Start now" in the wait for the first weight, as the main button is', async () => {
@@ -96,8 +95,8 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
 
     await component.handleVoiceOverMagicTap();
 
-    expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
-    expect(brewing.timerReset).not.toHaveBeenCalled();
+    expect(timer.makeWay).not.toHaveBeenCalled();
+    expect(timer.reset).not.toHaveBeenCalled();
     expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith('button');
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
@@ -134,7 +133,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     await component.handleVoiceOverMagicTap();
 
     expect(timer.pauseTimer).toHaveBeenCalledOnceWith('button');
-    expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
+    expect(timer.makeWay).not.toHaveBeenCalled();
     expect(brewing.timerStartPressed).not.toHaveBeenCalled();
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED 0:42',
@@ -196,8 +195,8 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
 
       await component.handleVoiceOverMagicTap();
 
-      expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
-      expect(brewing.timerReset).not.toHaveBeenCalled();
+      expect(timer.makeWay).not.toHaveBeenCalled();
+      expect(timer.reset).not.toHaveBeenCalled();
       expect(brewing.timerStartPressed).not.toHaveBeenCalled();
       expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
         'TEXT_TO_SPEECH.MAGIC_TAP_RESET_FIRST 0:42',

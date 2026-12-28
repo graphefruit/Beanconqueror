@@ -13,11 +13,11 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 describe('BrewBrewingComponent bar', () => {
   let component: BrewBrewingComponent;
   let timer: jasmine.SpyObj<{
-    __startTimer: (_event: unknown, _cause?: StartCause) => void;
+    __startTimer: (_cause?: StartCause) => void;
     startListening: () => void;
     pauseTimer: (_type: string) => void;
     __resumeTimer: () => void;
-    reset: (_resetButtons: boolean) => void;
+    reset: () => void;
     __tareScale: () => void;
     ignoreScaleWeight: () => void;
     unignoreScaleWeight: () => void;
@@ -84,7 +84,7 @@ describe('BrewBrewingComponent bar', () => {
     component.barPressed('resume');
     expect(timer.__resumeTimer).toHaveBeenCalledTimes(1);
     component.barPressed('reset');
-    expect(timer.reset).toHaveBeenCalledWith(true);
+    expect(timer.reset).toHaveBeenCalledTimes(1);
     component.barPressed('tare');
     expect(timer.__tareScale).toHaveBeenCalledTimes(1);
   });
@@ -95,7 +95,7 @@ describe('BrewBrewingComponent bar', () => {
 
     component.barPressed('startNow');
     expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
-    expect(timer.__startTimer).toHaveBeenCalledOnceWith(undefined, 'startNow');
+    expect(timer.__startTimer).toHaveBeenCalledOnceWith('startNow');
   });
 
   it('stops waiting for the scale, which the timer has no part in, and says so', () => {
@@ -179,7 +179,7 @@ describe('BrewBrewingComponent bar', () => {
 
     announce.calls.reset();
     component.barPressed('stopWaiting');
-    expect(timer.reset).toHaveBeenCalledOnceWith(true);
+    expect(timer.reset).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.WAITING_STOPPED');
   });
 

@@ -630,7 +630,9 @@ describe('BrewBrewingComponent field order', () => {
       layOut(['grind_size']);
       component.shotImport.set(IMPORTED);
       fixture.detectChanges();
-      const undoShotImport = jasmine.createSpy('undoShotImport');
+      const undoShotImport = jasmine
+        .createSpy('undoShotImport')
+        .and.returnValue(true);
       component.brewBrewingPreparationDeviceEl = {
         undoShotImport,
       } as unknown as BrewBrewingComponent['brewBrewingPreparationDeviceEl'];
@@ -1264,7 +1266,7 @@ describe('BrewBrewingComponent field order', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(download()).not.toBeNull();
 
-    recorder.clear();
+    recorder.load(new BrewFlow());
     fixture.detectChanges();
     expect(download()).toBeNull();
   });

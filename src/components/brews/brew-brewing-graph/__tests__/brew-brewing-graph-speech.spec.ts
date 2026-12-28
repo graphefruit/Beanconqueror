@@ -52,6 +52,13 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     spyOn(component, 'updateChart').and.stub();
   }
 
+  /** The brew runs, and stops. */
+  const brew = () => {
+    hand.run.progress.begins('button');
+    hand.run.clock.start();
+    hand.run.stop('button');
+  };
+
   beforeEach(() => installFakeClock());
 
   afterEach(() => {
@@ -127,10 +134,10 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     }
   });
 
-  it('announces the brew end with the scale values', async () => {
+  it('announces the brew end with the scale values', () => {
     create({});
 
-    await component.timerPaused('button');
+    brew();
 
     expect(scale.commands).toEqual(['STOP']);
     expect(textToSpeech.speak.calls.allArgs()).toEqual([
@@ -138,21 +145,21 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     ]);
   });
 
-  it('announces the brew end without a scale', async () => {
+  it('announces the brew end without a scale', () => {
     create({});
     hand.connect(null);
 
-    await component.timerPaused('button');
+    brew();
 
     expect(textToSpeech.speak.calls.allArgs()).toEqual([
       ['TEXT_TO_SPEECH.BREW_ENDED', true],
     ]);
   });
 
-  it('only stops what is said at the brew end when its switch is off', async () => {
+  it('only stops what is said at the brew end when its switch is off', () => {
     create({ text_to_speech_brew_start_end: false });
 
-    await component.timerPaused('button');
+    brew();
 
     expect(textToSpeech.speak.calls.count()).toBe(0);
     expect(textToSpeech.end.calls.count()).toBe(1);

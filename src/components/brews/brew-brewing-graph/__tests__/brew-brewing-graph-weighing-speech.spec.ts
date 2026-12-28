@@ -164,11 +164,9 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     brew(31.46);
     await advance(500);
 
-    hand.run.clock.pause();
-    void component.timerPaused('button');
+    hand.run.stop('button');
     await advance(1000);
-    void component.timerResumed('button');
-    hand.run.clock.resume();
+    hand.run.resume('button');
     await advance(500);
 
     expect(said()).toEqual(['31,5', '31,5']);
@@ -181,11 +179,9 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     brew(31.46);
     await advance(500);
 
-    hand.run.clock.pause();
-    void component.timerPaused('button');
+    hand.run.stop('button');
     await advance(1000);
-    // The scale button only restarts the timer; timerResumed is not called.
-    hand.run.clock.resume();
+    hand.run.resume('scaleButton');
     brew(40.02);
     await advance(500);
 
@@ -200,8 +196,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     await advance(500);
     textToSpeech.speak.calls.reset();
 
-    void component.timerReset();
-    hand.run.clock.reset();
+    void hand.run.reset();
     await advance(200);
     scale.weigh(18.26);
     await advance(500);

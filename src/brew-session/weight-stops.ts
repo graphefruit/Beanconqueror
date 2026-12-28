@@ -6,7 +6,7 @@ import { roundedNumber } from '../stores/core/rounded-number';
 import type { StopProgram } from '../stores/preparations/stop-weight-rules';
 import { webhookLag, webhookTarget } from '../stores/settings/settings-rules';
 import type { BrewMode } from './brew-modes';
-import type { WeightStop } from './brew-session';
+import type { LoadedShot, WeightStop } from './brew-session';
 import type { FlowRecorder } from './flow-recorder';
 import type { BrewMachine } from './machines/brew-machine';
 import {
@@ -225,6 +225,15 @@ export class WeightStops {
       this.held.set(targetOf(machine));
       this.brew.named(program);
     }
+  }
+
+  /** One that was thrown away is shown again: where it was to end, and its program. */
+  public show({
+    program,
+    target,
+  }: Pick<LoadedShot, 'program' | 'target'>): void {
+    this.shotProgram = program;
+    this.shown.set({ atItsEnd: target ?? null });
   }
 
   /** The recording is thrown away, and its shot with it. */

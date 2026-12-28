@@ -18,10 +18,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 
-import { Device } from '@capacitor/device';
 import moment from 'moment';
 
-import type { BrewProgress } from '../../brew-session/brew-progress';
+import type { BrewEvent } from '../../brew-session/brew-session';
+import type { FormerFormSession } from '../../brew-session/former-form';
 import type { StopCause } from '../../brew-session/rules/machine-stop-rules';
 import type { StartCause } from '../../brew-session/rules/start-rules';
 import {
@@ -29,7 +29,6 @@ import {
   timerDisplayFormat,
   timerDisplayTime,
 } from '../../brew-session/rules/timer-status';
-import type { SessionClock } from '../../brew-session/session-clock';
 import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
@@ -37,13 +36,14 @@ import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetim
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
-/** What the timer has of the brew session. */
-export interface TimedSession {
-  /** Counts the time of the brew, which is shown and set here. */
-  readonly clock: SessionClock;
-  /** All that starting, stopping or setting the clock brings with it is one pass. */
-  readonly progress: Pick<BrewProgress, 'pass'>;
-}
+/**
+ * What the timer has of the brew session: its clock, whose time is shown and set here, and all
+ * that starting or setting it brings with it is one pass.
+ */
+export type TimedSession = Pick<
+  FormerFormSession,
+  'clock' | 'events$' | 'progress' | 'reset' | 'resume' | 'stop'
+>;
 
 @Component({
   selector: 'brew-timer',
@@ -71,7 +71,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public readonly initialSeconds = input<number>();
   public readonly initialMilliseconds = input<number>();
 
-  @Output() public timerReset = new EventEmitter();
   @Output() public bloomTimer = new EventEmitter();
   @Output() public dripTimer = new EventEmitter();
   @Output() public tareScale = new EventEmitter();
@@ -79,14 +78,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @Output() public ignoreWeight = new EventEmitter();
   @Output() public unignoreWeight = new EventEmitter();
 
-  // Each names its cause, and a start or a stop without one does not compile: whether a
-  // machine is told something hangs on it. The form starts the timer itself.
+  // It names its cause, and a start without one does not compile: whether a machine is told
+  // something hangs on it. The form starts the timer itself.
   public readonly timerStartPressed = output<StartCause>();
-  public readonly timerResumedPressed = output<StartCause>();
-  public readonly timerPaused = output<StopCause>();
   /** Someone entered the time in its dialog. */
   public readonly timeEntered = output<void>();
-  /** The clock was started, stopped, reset or set. Its ticks it tells by itself. */
+  /** The clock was started or set here. Its ticks it tells by itself. */
   public readonly clockChanged = output<void>();
 
   public displayingTime: string = moment().startOf('day').toISOString();
@@ -164,15 +161,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return { runTimer: running, hasStarted: started };
   }
   public settings: Settings;
-  private isIos16 = false;
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
-    Device.getInfo().then((deviceInfo) => {
-      this.isIos16 =
-        this.platform.is('ios') && deviceInfo.osVersion.indexOf('16.') >= 0;
-    });
-
     this.bleManager
       .attachOnEvent()
       .pipe(takeUntilDestroyed())
@@ -198,11 +189,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public ngOnInit(): void {
     this.clock()
       .ticks$.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.takeClockTime();
-        this.updateBrewTimerText();
-      });
-    this.initTimer();
+      .subscribe(() => this.showClockTime());
+    this.session()
+      .events$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => this.hear(event));
+    this.initTimer(true);
     // The input is not rendered yet; initTimer writes the time into it.
     this.holdTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
   }
@@ -215,14 +206,25 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     clearTimeout(this.fieldWrite);
   }
 
-  private fieldWrite: ReturnType<typeof setTimeout> | undefined;
-  public initTimer(_resetButtons: boolean = true): void {
-    this.clock().reset();
+  private hear(event: BrewEvent): void {
+    if (event.kind === 'reset') {
+      this.showAnew(true);
+    }
+    if (event.kind === 'waiting' && event.for === 'scale') {
+      // It has begun with a reset, which offers the wait again.
+      this.showListeningButton = false;
+    }
+  }
 
-    /**
-     * If Resetbuttons is false, we likely had the "listening" feature for the scale, so this button was presesd, but we don'T want to reset the buttons in the end
-     */
-    if (_resetButtons === true) {
+  private fieldWrite: ReturnType<typeof setTimeout> | undefined;
+  /** Back to 0: for another brew, or for one that counts anew and keeps its buttons as they are. */
+  public initTimer(isAnother: boolean): void {
+    this.clock().reset();
+    this.showAnew(isAnother);
+  }
+
+  private showAnew(isAnother: boolean): void {
+    if (isAnother) {
       this.showBloomTimer = this.bloomTimerVisible;
       this.showDripTimer = this.dripTimerVisible;
       this.showListeningButton = this.listeningButtonVisible;
@@ -241,91 +243,49 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private __preventEventClickOnIos(_event) {
-    try {
-      //Just do this on iOS 16.X...
-      if (_event && this.isIos16) {
-        _event.cancelBubble = true;
-        _event.preventDefault();
-        _event.stopImmediatePropagation();
-        _event.stopPropagation();
-        _event.target.blur();
-      }
-    } catch (ex) {}
-  }
-
-  public __startTimer(_event, _cause: StartCause = 'button') {
-    this.__preventEventClickOnIos(_event);
+  public __startTimer(_cause: StartCause = 'button') {
     this.timerStartPressed.emit(_cause);
   }
-  public startTimer(_resumed: boolean = false): void {
+  public startTimer(): void {
     this.inPass(() => {
-      if (_resumed) {
-        this.clock().resume();
-      } else {
-        this.clock().start();
-      }
+      this.clock().start();
       this.changeEvent();
     });
   }
 
-  public __tareScale(_event = null): void {
-    this.__preventEventClickOnIos(_event);
+  public __tareScale(): void {
     this.tareScale.emit();
   }
 
-  /**
-   * Stops the timer and tells the form why. One that stands is not stopped
-   * again: a machine goes on reporting its end, also after a tap on "Done",
-   * and each report would count as another end of the brew.
-   */
-  public pauseTimer(_cause: StopCause, _event = null): void {
-    this.__preventEventClickOnIos(_event);
-    if (!this.isTimerRunning()) {
-      return;
-    }
-    this.inPass(() => {
-      this.clock().pause();
-      this.timerPaused.emit(_cause);
-      this.changeEvent();
-    });
+  public pauseTimer(_cause: StopCause): void {
+    this.session().stop(_cause);
   }
 
-  public ignoreScaleWeight(_event = null) {
-    this.__preventEventClickOnIos(_event);
+  public ignoreScaleWeight() {
     this.unignoreWeightActive.set(true);
     this.ignoreWeight.emit();
   }
-  public unignoreScaleWeight(_event = null) {
-    this.__preventEventClickOnIos(_event);
+  public unignoreScaleWeight() {
     this.unignoreWeightActive.set(false);
     this.unignoreWeight.emit();
   }
 
-  public startListening(_event = null) {
-    this.__preventEventClickOnIos(_event);
+  public startListening() {
     this.showListeningButton = false;
     this.listeningToScaleChange.emit();
   }
-  public bloomTime(_event = null): void {
-    this.__preventEventClickOnIos(_event);
+  public bloomTime(): void {
     this.showBloomTimer = false;
     this.bloomTimer.emit(this.getSeconds());
   }
 
-  public dripTime(_event = null): void {
-    this.__preventEventClickOnIos(_event);
+  public dripTime(): void {
     this.showDripTimer = false;
     this.dripTimer.emit(this.getSeconds());
   }
 
-  public __resumeTimer(_event = null) {
-    this.__preventEventClickOnIos(_event);
-    this.timerResumedPressed.emit('button');
-  }
-
-  public resumeTimer(): void {
-    this.startTimer(true);
+  public __resumeTimer(): void {
+    this.session().resume('button');
   }
 
   public getSeconds(): number {
@@ -339,17 +299,14 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this.clock().beganAt();
   }
 
-  public reset(_resetButtons: boolean = true, _event = null) {
-    this.__preventEventClickOnIos(_event);
-    this.inPass(() => {
-      this.timerReset.emit();
-      this.resetWithoutEmit(_resetButtons);
-    });
+  public reset() {
+    void this.session().reset();
   }
 
-  public resetWithoutEmit(_resetButtons: boolean = true) {
+  /** The time that stands there makes way for that of a brew that is about to begin. */
+  public makeWay(): void {
     this.inPass(() => {
-      this.initTimer(_resetButtons);
+      this.initTimer(false);
       this.changeEvent();
     });
   }
@@ -372,6 +329,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       milliseconds: milliseconds !== 0 ? milliseconds : this.getMilliseconds(),
     });
     this.takeClockTime();
+  }
+
+  /** With each tick. To call where the session has set the clock, which no tick says. */
+  public showClockTime(): void {
+    this.takeClockTime();
+    void this.updateBrewTimerText();
   }
 
   private takeClockTime(): void {

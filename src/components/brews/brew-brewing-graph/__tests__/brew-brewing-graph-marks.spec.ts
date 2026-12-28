@@ -438,7 +438,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       .withContext('saved run')
       .toEqual([jasmine.objectContaining({ y: 36 })]);
 
-    await component.timerReset();
+    void hand.run.reset();
     component.ngDoCheck();
     expect(target(form.marks[1]))
       .withContext('reset, the machine is not connected')

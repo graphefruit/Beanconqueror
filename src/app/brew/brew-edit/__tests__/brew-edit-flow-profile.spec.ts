@@ -37,6 +37,7 @@ describe('BrewEditComponent flow profile file', () => {
   let brewBrewing: {
     customCreationDate: string;
     brewBrewingGraphEl: unknown;
+    endForSaving: () => boolean;
     takeRunningClocks: () => void;
   };
   let modalController: jasmine.SpyObj<any>;
@@ -80,6 +81,7 @@ describe('BrewEditComponent flow profile file', () => {
     brewBrewing = {
       brewBrewingGraphEl: graph,
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
+      endForSaving: () => false,
       takeRunningClocks: () => undefined,
     };
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());

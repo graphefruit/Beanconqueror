@@ -134,7 +134,7 @@ export class FlowRecorder {
     private readonly chart: ChartSink,
   ) {}
 
-  /** The graph so far, in the format of its file; another object after load() and clear(). */
+  /** The graph so far, in the format of its file; another object after load(). */
   public get flow(): BrewFlow {
     return this.recording;
   }
@@ -316,9 +316,10 @@ export class FlowRecorder {
    * The clock of the brew stands still; the time of the samples runs on.
    *
    * @param start its seconds; see wholeSecondPauseStart() where it shows whole ones
+   * @param at when it has stopped, for a graph that was loaded only after that
    */
-  public openPause(start: number): void {
-    this.openedPause = { start, at: this.time.now() };
+  public openPause(start: number, at = this.time.now()): void {
+    this.openedPause = { start, at };
   }
 
   /** The clock runs again, and the graph keeps where it stood still. */
@@ -342,7 +343,7 @@ export class FlowRecorder {
   }
 
   /**
-   * Takes a stored or imported graph in place of its own. The next sample is
+   * Takes a stored or imported graph in place of its own, or an empty one. The next sample is
    * added to it and is the first of another brew: nothing counts on from the
    * one before.
    */
@@ -370,12 +371,6 @@ export class FlowRecorder {
     this.amountTaken = 0;
     this.paused = 0;
     this.openedPause = undefined;
-  }
-
-  /** Forgets all that was recorded and drawn. */
-  public clear(): void {
-    this.load(new BrewFlow());
-    this.redraw();
   }
 
   /** Has the whole graph drawn anew; load() leaves that to its caller. */

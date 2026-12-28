@@ -12,11 +12,9 @@ describe('BrewBrewingComponent timer events', () => {
   let timer: jasmine.SpyObj<{
     isTimerRunning: () => boolean;
     getSeconds: () => number;
-    resumeTimer: () => void;
   }>;
   let graph: jasmine.SpyObj<{
     timerStarted: (_event: unknown) => void;
-    timerResumed: (_event: unknown) => Promise<void>;
     startListeningToScaleChange: (_event: unknown) => void;
     ignoreWeightClicked: () => void;
     unignoreWeightClicked: () => void;
@@ -30,19 +28,16 @@ describe('BrewBrewingComponent timer events', () => {
     timer = jasmine.createSpyObj('BrewTimerComponent', [
       'isTimerRunning',
       'getSeconds',
-      'resumeTimer',
     ]);
     timer.isTimerRunning.and.callFake(() => running);
     timer.getSeconds.and.returnValue(27);
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'timerStarted',
       'awaitsShot',
-      'timerResumed',
       'startListeningToScaleChange',
       'ignoreWeightClicked',
       'unignoreWeightClicked',
     ]);
-    graph.timerResumed.and.resolveTo();
     vibrate = jasmine.createSpy('vibrate');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     scaleRecording = signal(false);
@@ -87,14 +82,6 @@ describe('BrewBrewingComponent timer events', () => {
 
     expect(graph.timerStarted).not.toHaveBeenCalled();
     expect(scaleRecording()).toBeFalse();
-  });
-
-  it('resumes the graph before the timer', async () => {
-    await component.timerResumedPressed('button');
-
-    expect(graph.timerResumed).toHaveBeenCalledOnceWith('button');
-    expect(graph.timerResumed).toHaveBeenCalledBefore(timer.resumeTimer);
-    expect(timer.resumeTimer).toHaveBeenCalledTimes(1);
   });
 
   it('hands listening to the scale and ignoring its weight on to the graph', async () => {

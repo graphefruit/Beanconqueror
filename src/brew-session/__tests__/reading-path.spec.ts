@@ -99,7 +99,7 @@ describe('A reading of a brew', () => {
         when: 'its recording is thrown away',
         begins: () => {
           brew.at(0);
-          brew.recorder.clear();
+          brew.throwAway();
           path.forget();
         },
       },

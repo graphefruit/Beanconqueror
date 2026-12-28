@@ -33,6 +33,18 @@ describe('What devices have measured of a brew', () => {
     expect(values.measured()).toEqual({});
   });
 
+  it('have the time of the brew once that has stopped, with all else by then, and none while it runs', () => {
+    weigh(35, 35.8);
+    values.stopped({ seconds: 27, milliseconds: 0 });
+    expect(values.measured()).toEqual({
+      beverage: 35.8,
+      time: { seconds: 27, milliseconds: 0 },
+    });
+
+    values.resumed();
+    expect(values.measured()).toEqual({ beverage: 35.8 });
+  });
+
   describe('once somebody has tared the scale with its button', () => {
     it('count from 0 g again, for a view at once', () => {
       weigh(14, 14.2);

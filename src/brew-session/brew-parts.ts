@@ -1,5 +1,6 @@
 import { computed, type Signal } from '@angular/core';
 
+import { BrewFlow } from '../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../interfaces/settings/iSettings';
 import type { DeepReadonly } from '../stores/core/read-only';
@@ -174,6 +175,33 @@ export class BrewParts {
     private readonly options: BrewPartsOptions,
     private readonly brew: BrewPartsListener,
   ) {}
+
+  /**
+   * The brew keeps the scale that is there now, as it begins or goes on. Where one of the two
+   * cups of an espresso stands on it, that counts twice until the brew stops, also once the scale
+   * has come back.
+   */
+  public holdScale(): void {
+    this.scaleLink.holdForRecording();
+    this.scaleLink.doubleWeight(
+      this.options.plan().oneOfTwoCups && this.isEspresso(),
+    );
+  }
+
+  /** The recording goes, with all that devices have told of it so far, and that graph takes its place. */
+  public replaceRecording(flow = new BrewFlow()): void {
+    this.recorder.load(flow);
+    this.recorder.redraw();
+    this.readingPath.forget();
+    this.measuredValues.clear();
+  }
+
+  /** Any device of the app is connected, also one that the brew takes nothing from. */
+  public hasDevice(): boolean {
+    const { pressureConnected, scale, temperatureConnected } =
+      this.options.app.devices;
+    return !!scale() || pressureConnected() || temperatureConnected();
+  }
 
   /** Ends all of them for good: nothing is heard, told or sent any more, and nothing runs. */
   public dispose(): void {

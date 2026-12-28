@@ -294,7 +294,7 @@ describe('What a machine reports', () => {
       link.resume();
       expect(heard(lost)).toEqual([['lost']]);
 
-      link.reset();
+      link.forget();
       begin('button');
       expect(heard(lost)).toEqual(first);
     });
@@ -385,7 +385,6 @@ describe('What a machine reports', () => {
     const ends: Readonly<Record<string, () => void>> = {
       'the connection is lost': () => machine.lost(),
       'the brew leaves the machine': () => link.leave(),
-      'the brew is reset': () => link.reset(),
       'the brew is left': () => link.dispose(),
     };
     for (const [name, does] of Object.entries(ends)) {
@@ -427,7 +426,7 @@ describe('What a machine reports', () => {
         'Stop script',
         new Promise((_, reject) => (refuse = reject)),
       );
-      link.reset();
+      link.forget();
       begin('button');
       expect(link.notes).toEqual([]);
 
@@ -437,13 +436,13 @@ describe('What a machine reports', () => {
       expect(before).toEqual(['0: Stop script - failed']);
     });
 
-    it('goes as well where another recording takes its place', () => {
+    it('goes as well where another shot takes its place, which has its own', () => {
       begin('button');
       machine.note('Start script', Promise.resolve());
 
-      link.forgetNotes();
+      link.takeNotes(['31: Stop script - done']);
 
-      expect(link.notes).toEqual([]);
+      expect(link.notes).toEqual(['31: Stop script - done']);
     });
   });
 });
