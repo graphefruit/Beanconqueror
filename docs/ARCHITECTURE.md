@@ -2393,9 +2393,10 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   which of them come and go, follows what changes who measures it, and ends it with the
   screen. From then on nothing runs, is sent or told.
 - What the user hears, feels and is told of a brew comes from `BrewFeedback`
-  (`src/components/brews/brew-feedback.ts`), which a screen calls once with its session:
-  `inject(BrewFeedback).follow(session)`. It goes by the events and readings of the session
-  alone, so every screen says the same, and it ends with it. `BrewVoice` beside it speaks. Only
+  (`src/components/brews/brew-feedback.ts`), which a screen calls once with its session and
+  the mode that this was opened with: `inject(BrewFeedback).follow(session, mode)`. It goes by
+  the events and readings of the session, so every screen says the same, and it ends with it.
+  By the mode it knows a series, whose starts are not felt. `BrewVoice` beside it speaks. Only
   a machine can have something to say after that, as that it has not taken its stop and brews on:
   this goes from the session to the app (`noticeAfterEnd`), as no screen is there to hear it.
 - The rules of a recording say which weight a brew takes over (`weight-filter.ts`), when

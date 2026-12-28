@@ -9,7 +9,7 @@ import {
 
 import { Platform } from '@ionic/angular';
 
-import { BREW_FORM, type BrewMode } from '../../brew-session/brew-modes';
+import type { BrewMode } from '../../brew-session/brew-modes';
 import type { BrewEvent, BrewSession } from '../../brew-session/brew-session';
 import { DEVICE_SILENCE_MS } from '../../brew-session/rules/deviceSilenceHint';
 import { Announcer } from '../../services/a11y/announcer.service';
@@ -53,12 +53,9 @@ export class BrewFeedback {
   /**
    * To call once for a session, right after it was opened. It ends with the session.
    *
-   * @param mode the one that the session was opened with
+   * @param mode the one that the session was opened with, as the start of a series is not felt
    */
-  public follow(
-    session: BrewSession,
-    mode: Pick<BrewMode, 'shots'> = BREW_FORM,
-  ): void {
+  public follow(session: BrewSession, mode: Pick<BrewMode, 'shots'>): void {
     const { settings, speech, text } = this;
     const isSeries = mode.shots === 'series';
     const listening = this.tellOfListening(session);

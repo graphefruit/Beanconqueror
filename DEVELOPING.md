@@ -266,7 +266,7 @@ end, each with its own switch;
 | Browser (web build, tests) | `speechSynthesis`                     | `speechSynthesis` (the state is not known there)          |
 
 - `BrewVoice` (`src/components/brews/brew-voice.ts`) says the weight (needs a scale or a machine that
-  weighs), the time and the brew start and end; `BrewFeedback.follow(session)` begins it, and it ends
+  weighs), the time and the brew start and end; `BrewFeedback.follow(session, mode)` begins it, and it ends
   with the session. The time comes from the ticks of the clock (`brewTimeToSay`), also without a scale,
   so the time said is the one shown and falls on the multiples of the interval. The weight has one
   decimal; "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a
