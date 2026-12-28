@@ -207,8 +207,6 @@ const IMPORTED_BREW_VALUES = [
   'bean',
   'brew_time',
   'brew_time_milliseconds',
-  'coffee_blooming_time',
-  'coffee_blooming_time_milliseconds',
   'coffee_first_drip_time',
   'coffee_first_drip_time_milliseconds',
 ] as const satisfies readonly (keyof Brew)[];
@@ -249,6 +247,8 @@ interface BeforeShotImport {
   readonly custom: string;
   readonly params: Readonly<Record<string, unknown>>;
   readonly measured: ReadonlyMap<MeasuredBrewField, number>;
+  /** No shot names one, but a reset or another brew can take it away. */
+  readonly bloom: ClockTime;
   /** What was brewed or stored by then; undefined for an empty form. */
   readonly shot: Shot | undefined;
 }
@@ -1548,13 +1548,17 @@ export class BrewBrewingPreparationDeviceComponent
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     if (this.beforeImport) {
       // Another shot replaces the first: nothing of the first one stays.
-      this.restoreBeforeImport(this.beforeImport);
+      this.restoreBeforeImport(this.beforeImport, this.isBloomTyped());
     } else {
       this.beforeImport = {
         values: pickImported(data),
         custom: form.customCreationDate,
         params: { ...params },
         measured: new Map(form.measured),
+        bloom: {
+          seconds: data.coffee_blooming_time ?? 0,
+          milliseconds: data.coffee_blooming_time_milliseconds ?? 0,
+        },
         shot: form.shotSoFar(),
       };
     }
@@ -1669,6 +1673,7 @@ export class BrewBrewingPreparationDeviceComponent
     }
     // Another brew can have begun since, or be about to.
     form.makeRoomForShot();
+    const isBloomTyped = this.isBloomTyped();
     this.beforeImport = undefined;
     if (before.shot) {
       form.showShot(before.shot);
@@ -1679,14 +1684,27 @@ export class BrewBrewingPreparationDeviceComponent
       });
     }
     // Only now: what somebody had changed goes over what was measured of that shot.
-    this.restoreBeforeImport(before);
+    this.restoreBeforeImport(before, isBloomTyped);
     form.shotImport.set(undefined);
     form.checkChanges();
     return true;
   }
 
-  /** Puts the values of the form back as they were before the first import. */
-  private restoreBeforeImport(before: BeforeShotImport): void {
+  /** The bloom time in the form is not the one that was taken in the brew here. */
+  private isBloomTyped(): boolean {
+    const { data } = this.brewComponent;
+    const taken = this.brewComponent.shotSoFar()?.measured.bloom?.seconds;
+    return data.coffee_blooming_time > 0 && data.coffee_blooming_time !== taken;
+  }
+
+  /**
+   * Puts the values of the form back as they were before the first import, but for a bloom time
+   * that somebody has typed since.
+   */
+  private restoreBeforeImport(
+    before: BeforeShotImport,
+    keepsBloom: boolean,
+  ): void {
     const form = this.brewComponent;
     Object.assign(form.data, before.values);
     form.changedRating();
@@ -1705,11 +1723,13 @@ export class BrewBrewingPreparationDeviceComponent
       seconds: before.values.coffee_first_drip_time ?? 0,
       milliseconds: before.values.coffee_first_drip_time_milliseconds ?? 0,
     });
-    // No shot names it, but a reset since then has thrown it away.
-    form.showBloomTime({
-      seconds: before.values.coffee_blooming_time ?? 0,
-      milliseconds: before.values.coffee_blooming_time_milliseconds ?? 0,
-    });
+    if (!keepsBloom) {
+      const { seconds, milliseconds } = before.bloom;
+      // The field can be hidden, and writes nothing then.
+      form.data.coffee_blooming_time = seconds;
+      form.data.coffee_blooming_time_milliseconds = milliseconds;
+      form.showBloomTime(before.bloom);
+    }
   }
 
   private preparationDeviceConnected(): boolean {

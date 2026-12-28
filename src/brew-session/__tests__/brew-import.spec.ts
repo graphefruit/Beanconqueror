@@ -265,6 +265,47 @@ describe('A shot that is imported', () => {
       expect(await driver.shown('bloomTime')).toBe('0:03');
     });
 
+    describe('without the bloom time', () => {
+      const brewWithBloom = async (ms: number) => {
+        await driver.wait(ms);
+        await driver.press('bloom');
+        await driver.press('finish');
+      };
+      let scale: RecordedScale;
+
+      beforeEach(async () => {
+        scale = new RecordedScale();
+        await openPourOver({
+          machine: importedMachineStub('GAGGIMATE'),
+          scale,
+        });
+        await driver.press('timer');
+        await brewWithBloom(3000);
+        await importShot(driver, SHOT);
+      });
+
+      it('that somebody has typed since, which another shot leaves alone as well', async () => {
+        await driver.enterTime('bloomTime', 30);
+        await importShot(driver, { ...SHOT, ms: 25_000 });
+        expect(await driver.shown('bloomTime')).toBe('0:30');
+
+        await undo();
+        expect(await driver.shown('bloomTime')).toBe('0:30');
+        expect(driver.result().brew.coffee_blooming_time).toBe(30);
+      });
+
+      it('that a brew has taken which came in between', async () => {
+        scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+        await driver.wait(2000);
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
+        await brewWithBloom(5000);
+        expect(await driver.shown('bloomTime')).toBe('0:05');
+
+        await undo();
+        expect(await driver.shown('bloomTime')).toBe('0:03');
+      });
+    });
+
     for (const [cells, open, second] of [
       ['its scale', openEspresso, undefined],
       ['both cells of its scale', openPourOver, 12],
