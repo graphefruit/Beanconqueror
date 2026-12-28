@@ -58,7 +58,6 @@ import { ToFixedPipe } from '../../../../pipes/toFixed';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -89,6 +88,7 @@ import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { TimerComponent } from '../../../timer/timer.component';
+import { BrewFeedback } from '../../brew-feedback';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /**
@@ -337,8 +337,8 @@ describe('BrewBrewingComponent field order', () => {
           useValue: jasmine.createSpyObj('HapticService', ['vibrate']),
         },
         {
-          provide: TextToSpeechService,
-          useValue: jasmine.createSpyObj('TextToSpeechService', ['speak']),
+          provide: BrewFeedback,
+          useValue: jasmine.createSpyObj('BrewFeedback', ['follow']),
         },
         {
           provide: ModalController,

@@ -265,15 +265,15 @@ end, each with its own switch;
 | Android                    | `@capacitor-community/text-to-speech` | TalkBack, from the live region of `Announcer` (assertive) |
 | Browser (web build, tests) | `speechSynthesis`                     | `speechSynthesis` (the state is not known there)          |
 
-- The graph says the weight (needs a scale or a machine that weighs) and the brew start and end.
-  `brew-brewing` says the
-  time from the brew timer's own ticks (`brewTimeToSay`), also without a scale, so the time said is
-  the one shown and falls on the multiples of the interval. The graph says the weight with one decimal;
-  "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a decimal
-  (`spokenWeightDecimals` in `speech-options.ts`). Before the timer has started, the graph says the
-  scale weight to weigh the beans; the brew start ends this and a reset starts it again. While the
-  brew runs, it says the weight that counts for it (`weightOfBrew()`): that of a Meticulous, not of
-  the scale beside it, and nothing that the user ignores or the filter refuses.
+- `BrewVoice` (`src/components/brews/brew-voice.ts`) says the weight (needs a scale or a machine that
+  weighs), the time and the brew start and end; `BrewFeedback.follow(session)` begins it, and it ends
+  with the session. The time comes from the ticks of the clock (`brewTimeToSay`), also without a scale,
+  so the time said is the one shown and falls on the multiples of the interval. The weight has one
+  decimal; "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a
+  decimal (`spokenWeightDecimals` in `speech-options.ts`). Before the brew the weight on the scale is
+  said (`onScale` of `readings.latest()`), to weigh the beans; while it runs the one that counts for it
+  (`counted`): that of a Meticulous, not of the scale beside it, nothing that the user ignores or the
+  filter refuses, and no cup in the wait for a machine.
   `spokenWeight` writes the decimal separator of the app language (German "18,3"). Settings of
   "Speak the brew time only" are moved to the switches by `migrateSpeechSettings`.
 - Values never pile up: a weight or time due while the last one is still said replaces the one

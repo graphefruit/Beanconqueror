@@ -14,6 +14,7 @@ import {
   Injector,
   Input,
   linkedSignal,
+  OnDestroy,
   OnInit,
   Output,
   output,
@@ -168,13 +169,6 @@ import {
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
 import { appLanguage } from '../../../services/i18n/app-language';
-import {
-  brewTimeToSay,
-  spokenBrewValues,
-  spokenWeight,
-  spokenWeightDecimals,
-} from '../../../services/textToSpeech/speech-options';
-import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
@@ -280,13 +274,14 @@ import {
 } from '../brew-bean-parts/brew-bean-parts.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
+import { BrewFeedback } from '../brew-feedback';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 import { BrewUnusedDevicesComponent } from '../brew-unused-devices/brew-unused-devices.component';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
 import { liveBrewOf } from '../live-brew-of';
 import { planOfForm } from './plan-of-form';
 
-declare var cordova;
+declare let cordova;
 
 const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   grind_weight: NO_SCALE_TAKES,
@@ -393,7 +388,7 @@ let noPreparation: Preparation | undefined;
     VesselFieldComponent,
   ],
 })
-export class BrewBrewingComponent implements OnInit, AfterViewInit {
+export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly settingsCommands = inject(SettingsCommands);
@@ -419,7 +414,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly hapticService = inject(HapticService);
-  private readonly textToSpeech = inject(TextToSpeechService);
+  private readonly feedback = inject(BrewFeedback);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly beanStore = inject(BeanStore);
@@ -431,8 +426,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private machineAside: IPreparationDeviceBrew | undefined;
   /** How the beverage quantity was taken from the scale, below its field. */
   protected readonly beverageNote = signal('');
-  /** The multiple of the speech interval the brew timer reached last. */
-  private spokenTimeStep: number | undefined;
   /** The recording that gave its lesson on the lag, see markLagTaught(). */
   private lagTaughtBy: BrewFlow | undefined;
 
@@ -496,9 +489,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   @Input() public beanPreset: Bean;
 
   @Input() public loadSpecificLastPreparation: Preparation;
-  @Input() public isEdit: boolean = false;
+  @Input() public isEdit = false;
 
-  @Input('baristamode') public baristamode: boolean = false;
+  @Input() public baristamode = false;
   @Output() public lastShotInformation = new EventEmitter();
   public readonly baristaGraphShown = output<void>();
   /** The form has filled itself in (last brew, device, graph). */
@@ -534,7 +527,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       new Date(this.startedAt() ?? this.appClock.now()).toISOString(),
   );
 
-  public maxBrewRating: number = 5;
+  public maxBrewRating = 5;
 
   public refractometerDeviceSubscription: Subscription = undefined;
 
@@ -551,7 +544,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   };
   /** The brew stopped and goes on in the form: it is not about to save itself. */
   private readonly stopped = new Subject<void>();
-  public maximizeFlowGraphIsShown: boolean = false;
+  public maximizeFlowGraphIsShown = false;
   /** The live view is open; the form shows no second live picture then. */
   public readonly liveOpen = signal(false);
   /** It closed because the brew stopped, so it comes back when the brew goes on. */
@@ -1424,34 +1417,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.changeDetectorRef.markForCheck();
   }
 
-  /**
-   * Said after the live weight still being said, not by stopping it: on
-   * Android a weight taken while the voice spoke was not heard.
-   */
-  private speakCurrentScaleWeight(
-    _value: number,
-    _label: string = this.translate.instant('BREW_FLOW_WEIGHT'),
-  ) {
-    if (this.settings.text_to_speech_active) {
-      this.textToSpeech.speakInFull(
-        _label +
-          ' ' +
-          spokenWeight(
-            _value,
-            spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
-            this.settings.language,
-          ),
-      );
-    }
-  }
-
   public bluetoothScaleSetGrindWeight() {
     if (this.keepsBeanParts('scale dose')) {
       return;
     }
     this.data.grind_weight = this.getActualBluetoothWeight();
     this.takenForOneBean('grind_weight', this.data.grind_weight);
-    this.speakCurrentScaleWeight(this.data.grind_weight);
+    this.feedback.weightTaken(this.data.grind_weight);
     this.checkChanges();
   }
 
@@ -1461,7 +1433,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.data.bean_weight_in = this.getActualBluetoothWeight();
     this.takenForOneBean('bean_weight_in', this.data.bean_weight_in);
-    this.speakCurrentScaleWeight(this.data.bean_weight_in);
+    this.feedback.weightTaken(this.data.bean_weight_in);
     this.checkChanges();
   }
 
@@ -1494,7 +1466,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.beanPartsChanged(
       withPartWeight(parts, _request.index, _request.key, take.grams),
     );
-    this.speakCurrentScaleWeight(take.grams, `${_request.name}:`);
+    this.feedback.weightTaken(take.grams, `${_request.name}:`);
   }
 
   /** A part was removed: what the scale gave the later ones moves up. */
@@ -1758,8 +1730,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     if (isStarted) {
       this.feelStart();
-      // After a wait the clock runs already, and its next second is one to say.
-      this.speakBrewTime();
     }
     // The message over the app has taken the focus of Angular from a form that repeats a brew,
     // and its graph would not follow any more.
@@ -1969,7 +1939,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public bluetoothScaleSetBrewQuantityWeight() {
     this.takeWeighed('water', this.getActualBluetoothWeight());
-    this.speakCurrentScaleWeight(this.data.brew_quantity);
+    this.feedback.weightTaken(this.data.brew_quantity);
     this.checkChanges();
   }
 
@@ -2122,6 +2092,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     session.readings.changes$.subscribe(() => this.takeMeasured());
     session.events$.subscribe((event) => this.brewTells(event));
     session.clock.ticks$.subscribe(() => this.clockTicked());
+    this.feedback.follow(session);
     this.session.set(session);
   }
 
@@ -2191,38 +2162,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.writeCalculatedCoffeeBrewTime();
     this.timeTicked.next();
     this.brewBrewingGraphEl?.moveTimeAxis();
-    this.speakBrewTime();
-  }
-
-  /**
-   * Says the brew time from the timer's own ticks, so the time said is the
-   * one shown and falls on the multiples of the interval.
-   */
-  private speakBrewTime() {
-    if (
-      !this.timer?.isTimerRunning() ||
-      !spokenBrewValues(this.settings).time ||
-      this.brewBrewingGraphEl?.awaitsShot()
-    ) {
-      this.spokenTimeStep = undefined;
-      return;
-    }
-    const showsMilliseconds = this.settings.brew_milliseconds === true;
-    const elapsedMs =
-      this.timer.getSeconds() * 1000 +
-      (showsMilliseconds ? this.timer.getMilliseconds() : 0);
-    const { step, say } = brewTimeToSay(
-      this.spokenTimeStep,
-      elapsedMs,
-      this.settings.text_to_speech_brew_time_interval,
-      showsMilliseconds,
-    );
-    this.spokenTimeStep = step;
-    if (say !== undefined) {
-      this.textToSpeech.speakTime(
-        this.translate.instant('TEXT_TO_SPEECH.TIME') + ' ' + say,
-      );
-    }
   }
 
   /**

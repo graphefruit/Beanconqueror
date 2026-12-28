@@ -43,12 +43,11 @@ describe('BrewBrewingComponent with several beans', () => {
   ): BrewBrewingComponent {
     return Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
-      settings: {
-        text_to_speech_active: true,
-        text_to_speech_whole_grams: false,
-        language: 'en',
-      } as Settings,
-      textToSpeech: { speakInFull: (_text: string) => said.push(_text) },
+      settings: { language: 'en' } as Settings,
+      feedback: {
+        weightTaken: (grams: number, into = 'one bean') =>
+          said.push(`${into} ${grams}`),
+      },
       translate: { instant: (key: string) => key } as TranslateService,
       uiLog: { log },
       getActualBluetoothWeight: () => weight,
@@ -107,6 +106,19 @@ describe('BrewBrewingComponent with several beans', () => {
     expect(data.bean_parts).toEqual(brewWithTwoBeans().bean_parts);
     expect(said).toEqual([]);
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes and says dose and bean weight of a single bean', () => {
+    data.bean_parts = [];
+    const form = component();
+
+    weight = 18.27;
+    form.bluetoothScaleSetGrindWeight();
+    weight = 18.3;
+    form.bluetoothScaleSetBeanWeightIn();
+
+    expect([data.grind_weight, data.bean_weight_in]).toEqual([18.27, 18.3]);
+    expect(said).toEqual(['one bean 18.27', 'one bean 18.3']);
   });
 
   describe('taking one bean of several from the scale', () => {

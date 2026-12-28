@@ -24,7 +24,6 @@ describe('BrewBrewingGraphComponent once its brew was thrown away', () => {
     flow.weight.push({ actual_weight: 12 } as never);
     hand.run.load({ measured: {}, flow });
     const component = graphOn(hand, { isEdit, data: new Brew() });
-    spyOn(component, 'attachToTextToSpeechChange').and.stub();
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();
     readReference = spyOn(
       component as BrewBrewingGraphComponent & {

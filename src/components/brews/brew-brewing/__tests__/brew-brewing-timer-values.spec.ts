@@ -311,13 +311,16 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   }
 
   describe('values from the scale', () => {
+    let weightTaken: jasmine.Spy;
+
     beforeEach(() => {
-      settings.text_to_speech_active = false;
+      weightTaken = jasmine.createSpy('weightTaken');
       const scale = new SayingScale();
       hand.connect(scale);
       scale.weigh(356.437);
       Object.assign(component, {
         translate: { instant: (key: string) => key },
+        feedback: { weightTaken },
       });
     });
 
@@ -343,6 +346,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       component.bluetoothScaleSetBrewQuantityWeight();
 
       expect(data.brew_quantity).toBe(356.4);
+      expect(weightTaken).toHaveBeenCalledOnceWith(356.4);
     });
 
     it('leaves what was weighed with a tap when only an entered time is reset, as no brew is thrown away', async () => {

@@ -9,7 +9,6 @@ import { SessionByHand } from '../../../../brew-session/__tests__/session-by-han
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
@@ -48,7 +47,6 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       ChangeDetectorRef,
       ModalController,
       TranslateService,
-      TextToSpeechService,
       UIAlert,
       UIBrewStorage,
       UIFileHelper,

@@ -360,9 +360,6 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       isEdit: mode === STORED_BREW,
       baristamode: mode === BARISTA_SERIES,
       platform: { is: () => true },
-      textToSpeech: jasmine.createSpyObj('TextToSpeechService', [
-        'speakInFull',
-      ]),
       uiAlert: jasmine.createSpyObj('UIAlert', {
         showLoadingSpinner: Promise.resolve(),
         hideLoadingSpinner: Promise.resolve(),
@@ -375,12 +372,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         maximizeFlowGraphIsShown: true,
       }),
     });
-    for (const method of [
-      'deattachToTextToSpeedChange',
-      'attachToTextToSpeechChange',
-      'updateChart',
-      'redrawGraph',
-    ] as const) {
+    for (const method of ['updateChart', 'redrawGraph'] as const) {
       spyOn(component, method).and.stub();
     }
   }

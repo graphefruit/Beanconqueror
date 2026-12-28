@@ -123,14 +123,14 @@ export class BrewAddComponent implements OnDestroy {
   private magicTapBusy = false;
 
   public static readonly COMPONENT_ID: string = 'brew-add';
-  @Input('brew_template') public brew_template: Brew;
+  @Input() public brew_template: Brew;
   public data: Brew = new Brew();
   public settings: Settings;
 
   @Input() public brew_flow_preset: BrewFlow;
   @Input() public bean_preset: Bean;
 
-  @Input('loadSpecificLastPreparation')
+  @Input()
   public loadSpecificLastPreparation: Preparation;
 
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
@@ -427,7 +427,7 @@ export class BrewAddComponent implements OnDestroy {
     this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
   }
 
-  public finish(_automaticSave: boolean = false): Promise<void> {
+  public finish(_automaticSave = false): Promise<void> {
     return this.saveRunner.saveForm({
       way: _automaticSave ? 'automatic' : 'byHand',
       saving: this.saving,

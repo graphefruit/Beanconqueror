@@ -11,7 +11,6 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
@@ -95,7 +94,6 @@ describe('BrewBrewingGraphComponent chips', () => {
       Announcer,
       ChangeDetectorRef,
       ModalController,
-      TextToSpeechService,
       UIAlert,
       UIBrewStorage,
       UIFileHelper,

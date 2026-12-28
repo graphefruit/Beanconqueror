@@ -22,7 +22,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 
 import '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
@@ -174,7 +173,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
 
     const stubs = [
-      TextToSpeechService,
       UIGraphStorage,
       UIPreparationHelper,
       UIPreparationStorage,

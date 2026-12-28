@@ -90,12 +90,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
-import {
-  spokenBrewValues,
-  spokenWeight,
-  spokenWeightDecimals,
-} from '../../../services/textToSpeech/speech-options';
-import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
@@ -195,7 +189,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly modalController = inject(ModalController);
   private readonly uiLog = inject(UILog);
-  private readonly textToSpeech = inject(TextToSpeechService);
   private readonly announcer = inject(Announcer);
   private readonly theme = inject(ThemeService);
   private readonly flowReader = inject(FlowProfileReader);
@@ -270,10 +263,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public data: Brew;
   /** The barista page opened the graph, so it can be sized to the room left. */
   public readonly baristaGraphShown = output<void>();
-  /** The app waits for the machine to report the shot that is started at it. */
-  public awaitsShot(): boolean {
-    return this.progress.awaitsShot();
-  }
   /** Grams at which the webhook is to stop a brew whose weight nobody has entered. */
   public readonly webhookTarget = output<number>();
 
@@ -371,8 +360,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     Object.values(this.session().silent()),
   );
 
-  public textToSpeechWeightInterval: any = undefined;
-
   public espressoJustOneCup = false;
 
   constructor() {
@@ -464,7 +451,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.updateChart();
     }
     if (event.kind === 'started') {
-      this.brewBegins();
+      this.brewComponent.rearmFirstDrip();
       if (event.waitedFor === 'machine') {
         // Its clock and its curve begin anew only after this.
         this.progress.next(() => this.updateChart());
@@ -508,7 +495,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     if (this.parts.scaleAtHand()) {
-      this.attachToTextToSpeechChange();
       this.changeDetectorRef.markForCheck();
     }
     if (somethingDelivers(this.sources())) {
@@ -543,7 +529,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly shownSources = computed<Suppliers>(() =>
     this.brewRunning() ? this.sources() : this.parts.inReach(),
   );
-  /** The brew has its weight from the scale, so it can be ignored and is said. */
+  /** The brew has its weight from the scale, so it can be ignored. */
   public weighedByScale(): boolean {
     return this.parts.inReach().weight === 'scale';
   }
@@ -1080,13 +1066,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The scale is shown all the time, and its weight said. The app stays covered a moment longer
-   * than that takes, so that the buttons are ready as well.
+   * The scale is shown all the time. The app stays covered a moment longer than that takes, so
+   * that the buttons are ready as well.
    */
   private async showAnew(): Promise<void> {
-    // 551 - Always attach to flow change, even when reset is triggerd
-    this.attachToTextToSpeechChange();
-
     //Check if we have an reference flow, and when reset, preset it again
     if (this.isEdit && this.data.reference_flow_profile) {
       await this.readReferenceFlowProfile(this.data);
@@ -1117,28 +1100,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       listensForWeight: () =>
         void this.uiToast.showInfoToast('SMART_SCALE_LISTENING_STARTED'),
       stops: () => {
-        // The spoken weight stays attached: it is silent until the brew goes on.
-        this.speakBrewEnd();
         // A stopped brew is shown whole.
         this.updateChart();
         this.changeDetectorRef.markForCheck();
       },
-      goesOn: () => {
-        if (this.scaleLink.readsConnected()) {
-          this.attachToTextToSpeechChange();
-        }
-        this.updateChart();
-      },
+      goesOn: () => this.updateChart(),
     };
   }
 
   private followDevice({ came, device }: DeviceChange): void {
-    if (device === 'scale') {
-      // A machine that weighs the brew itself is still heard once the scale has gone.
-      this.attachToTextToSpeechChange();
-      if (!came) {
-        this.brewComponent.takeMeasured();
-      }
+    if (device === 'scale' && !came) {
+      this.brewComponent.takeMeasured();
     }
     this.changeDetectorRef.markForCheck();
     this.showDevices(came);
@@ -1159,7 +1131,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.cover = undefined;
   }
 
-  /** What is recorded from now on is said and drawn. */
+  /** What is recorded from now on is drawn. */
   private showRecording(): void {
     if (!somethingDelivers(this.sources())) {
       return;
@@ -1175,7 +1147,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       void this.brewComponent.maximizeFlowGraph();
     }
     this.updateChart();
-    this.attachToTextToSpeechChange();
   }
 
   public getAvgFlow(): number {
@@ -1185,25 +1156,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The page begins to close. */
   public stopScaleTimer(): void {
     this.session().leave();
-  }
-
-  public deattachToTextToSpeedChange() {
-    if (this.textToSpeechWeightInterval) {
-      clearInterval(this.textToSpeechWeightInterval);
-      this.textToSpeechWeightInterval = undefined;
-    }
-  }
-
-  /** The brew end stops what is still said; the time is said by the timer. */
-  private speakBrewEnd() {
-    if (spokenBrewValues(this.settings).startAndEnd) {
-      this.textToSpeech.speak(
-        this.translate.instant('TEXT_TO_SPEECH.BREW_ENDED'),
-        true,
-      );
-    } else if (this.settings.text_to_speech_active) {
-      this.textToSpeech.end();
-    }
   }
 
   /** Said once; the first value removes the hint without a word. */
@@ -1216,43 +1168,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       'polite',
       `device-silence-${device}`,
     );
-  }
-
-  /** Says the weight again and again, before the brew and in it, see weightToSay(). */
-  public attachToTextToSpeechChange() {
-    this.deattachToTextToSpeedChange();
-    const somethingWeighs =
-      this.scaleLink.connected() || this.sources().weight !== null;
-    if (!somethingWeighs || !spokenBrewValues(this.settings).weight) {
-      return;
-    }
-    this.textToSpeechWeightInterval = setInterval(() => {
-      const grams = this.weightToSay();
-      if (grams === undefined) {
-        return;
-      }
-      this.textToSpeech.speak(
-        spokenWeight(
-          grams,
-          spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
-          this.settings.language,
-        ),
-      );
-    }, this.settings.text_to_speech_interval_rate);
-  }
-
-  /**
-   * Before the brew the weight on the scale, as beans are weighed there, also beside a
-   * machine that weighs the brew itself; then the one that counts for the brew. Undefined
-   * in a pause, while the shot is still to come and while nothing that weighs is in reach.
-   */
-  private weightToSay(): number | undefined {
-    const { running, started } = this.session().clock.status();
-    const { counted, onScale } = this.readings.latest();
-    if (!started) {
-      return onScale;
-    }
-    return running ? counted : undefined;
   }
 
   /** On the page of the barista mode. */
@@ -1269,25 +1184,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return this.parts.weightStops.machineHasWeight;
   }
 
-  /** The brew runs: from the start on, or once the wait for the machine is over. */
-  private brewBegins(): void {
-    this.brewComponent.rearmFirstDrip();
-    if (spokenBrewValues(this.settings).startAndEnd) {
-      this.textToSpeech.speakInFull(
-        this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
-      );
-    }
-  }
-
   public destroy() {
     this.left = true;
     this.hears.unsubscribe();
     // Nobody else can take it away from now on.
     this.coverWith(undefined);
-    this.deattachToTextToSpeedChange();
-    if (this.settings?.text_to_speech_active) {
-      this.textToSpeech.end();
-    }
   }
 
   public ngOnDestroy() {
