@@ -1,6 +1,5 @@
 import { computed } from '@angular/core';
 
-import { firstDripDetected } from '../stores/brews/brew-visibility-rules';
 import type { AppOfBrew, BrewParts } from './brew-parts';
 import type { BrewAction, BrewSessionOptions } from './brew-session';
 import { brewOffers, sameOffers, type OfferFacts } from './rules/brew-offers';
@@ -11,7 +10,7 @@ import type { WorkedBrew } from './worked-brew';
 
 export interface BrewActionsOptions extends Pick<
   BrewSessionOptions,
-  'machine' | 'mode' | 'plan'
+  'machine' | 'mode'
 > {
   readonly times: TakenTimes;
   readonly logError: AppOfBrew['logError'];
@@ -55,13 +54,13 @@ export class BrewActions {
     private readonly parts: Pick<
       BrewParts,
       | 'clock'
+      | 'findsFirstDrip'
       | 'inReach'
       | 'machineLink'
-      | 'measuredValues'
       | 'scaleLink'
       | 'sensorLinks'
-      | 'sources'
       | 'triggers'
+      | 'wants'
     >,
     private readonly brew: Omit<WorkedBrew, 'isAsStored'>,
     private readonly options: BrewActionsOptions,
@@ -78,11 +77,8 @@ export class BrewActions {
 
   private facts(): OfferFacts {
     const { brew, options, parts } = this;
-    const { machine, mode, plan } = options;
+    const { machine, mode } = options;
     const { phase } = brew.state();
-    const { style, wants } = plan();
-    const { bloom, firstDrip } = parts.measuredValues.measured();
-    const { clock } = parts.sources();
     return {
       phase,
       canBegin: this.canBegin(),
@@ -94,9 +90,9 @@ export class BrewActions {
       canTare: parts.scaleLink.canTare(),
       isWeighedByScale: parts.inReach().weight === 'scale',
       weightIsIgnored: options.ignored(),
-      wantsBloom: wants.bloom && bloom === undefined,
-      wantsFirstDrip: wants.firstDrip && firstDrip === undefined,
-      findsFirstDrip: firstDripDetected(style, clock === 'weight'),
+      wantsBloom: parts.wants('bloom'),
+      wantsFirstDrip: parts.wants('firstDrip'),
+      findsFirstDrip: parts.findsFirstDrip(),
       canZeroPressure: parts.sensorLinks.canZeroPressure(),
     };
   }

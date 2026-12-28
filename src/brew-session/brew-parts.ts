@@ -5,6 +5,7 @@ import type { Observable } from 'rxjs';
 import { BrewFlow } from '../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../interfaces/settings/iSettings';
+import { firstDripDetected } from '../stores/brews/brew-visibility-rules';
 import type { DeepReadonly } from '../stores/core/read-only';
 import type { DeviceState } from '../stores/devices/device-state';
 import {
@@ -13,7 +14,7 @@ import {
   setupValues,
 } from '../stores/settings/scale-role-rules';
 import { BrewEnd } from './brew-end';
-import type { BrewSessionOptions } from './brew-session';
+import type { BrewPlan, BrewSessionOptions } from './brew-session';
 import { BrewSources } from './brew-sources';
 import { FlowRecorder, type ChartSink } from './flow-recorder';
 import {
@@ -208,6 +209,20 @@ export class BrewParts {
     this.recorder.redraw();
     this.readingPath.forget();
     this.measuredValues.clear();
+  }
+
+  /** That time of the brew has a field and is not taken yet, by whomever. */
+  public wants(mark: keyof BrewPlan['wants']): boolean {
+    return (
+      this.options.plan().wants[mark] &&
+      this.measuredValues.measured()[mark] === undefined
+    );
+  }
+
+  /** The scale finds the first drip, so nobody has to tap for it. */
+  public findsFirstDrip(): boolean {
+    const { style } = this.options.plan();
+    return firstDripDetected(style, this.sources().clock === 'weight');
   }
 
   /** Any device of the app is connected, also one that the brew takes nothing from. */
@@ -477,9 +492,7 @@ export class BrewParts {
         style: () => plan().style,
         sources: () => this.sources(),
         ignored,
-        wantsFirstDrip: () =>
-          plan().wants.firstDrip &&
-          this.measuredValues.measured().firstDrip === undefined,
+        wantsFirstDrip: () => this.wants('firstDrip'),
         dose: () => plan().dose,
         programWeight: () => weightStops.programWeight,
         machine: () => machineLink.part(),

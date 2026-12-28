@@ -2250,9 +2250,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.data.coffee_first_drip_time = 0;
       this.data.coffee_first_drip_time_milliseconds = 0;
     }
-    if (!(this.data.coffee_first_drip_time > 0) && !this.dripTimerShown()) {
-      // Taken back: the scale finds it anew. Where it cannot, its button does not come back.
-      this.session()?.parts.measuredValues.forgetTimes(['firstDrip']);
+    if (!(this.data.coffee_first_drip_time > 0)) {
+      this.session()?.clearFirstDrip();
     }
   }
 

@@ -283,6 +283,15 @@ describe('Brew session', () => {
       expect(firstDrip()).toEqual(once(1));
     });
 
+    it('is found anew once somebody has set it to 0', async () => {
+      await startEspresso();
+      await driver.play(coffee, { to: 2000 });
+      await driver.enterTime('firstDrip', 0);
+      expect(firstDrip().seconds).toBe(0);
+      await driver.play(coffee, { from: 2000 });
+      expect(firstDrip().seconds).toBe(2);
+    });
+
     it('is said with the time that is kept when a tap takes it within the first second', async () => {
       await startEspresso({ scale: undefined });
       await driver.press('drip');

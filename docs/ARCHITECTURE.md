@@ -2358,7 +2358,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   The timer of the old form only shows the clock and takes such a time.
 - Bloom time and first drip are measured values like the others (`TakenTimes`, `taken-times.ts`),
   taken by a tap or by the scale, once for each brew. They go where the clock begins anew. The form
-  writes them into its fields with the event; what somebody types there stays there.
+  writes them into its fields with the event; what somebody types there stays there. Whoever
+  empties the first drip has the scale find it anew (`clearFirstDrip()`).
 - A reset throws the brew away at once: recording, measured values and clock are empty in
   the same pass, so the next brew can begin while the devices are still set back.
   The event has the shot that is gone, for whoever offers to bring it back. The form lays

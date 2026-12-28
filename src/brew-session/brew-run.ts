@@ -220,6 +220,10 @@ export class BrewRun implements FormerFormSession {
     });
   }
 
+  public clearFirstDrip(): void {
+    this.times.clearFirstDrip();
+  }
+
   public timeChanged(): void {
     this.progress.pass(() => {
       this.parts.readingPath.ticked();

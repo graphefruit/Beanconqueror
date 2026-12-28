@@ -333,6 +333,11 @@ export interface BrewSession {
    */
   enterTime(time: ClockTime): void;
   /**
+   * Somebody has emptied the field of the first drip: the scale finds it anew. Where that
+   * does not look for it nothing happens, so its button does not come back.
+   */
+  clearFirstDrip(): void;
+  /**
    * Shows a shot in place of the recorded one, or none: back to 'before', time 0. Tells
    * no device anything. False, and nothing happens, while a brew waits, starts or runs, and
    * in a series, whose machine can begin the next shot at any time.

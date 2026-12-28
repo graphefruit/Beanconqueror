@@ -10,7 +10,7 @@ export class TakenTimes {
   constructor(
     private readonly parts: Pick<
       BrewParts,
-      'clock' | 'machineLink' | 'measuredValues'
+      'clock' | 'findsFirstDrip' | 'machineLink' | 'measuredValues'
     >,
     private readonly progress: BrewProgress,
   ) {}
@@ -28,6 +28,16 @@ export class TakenTimes {
       }
       this.progress.tell({ kind: 'marked', mark, at, by });
     });
+  }
+
+  /**
+   * Somebody has taken the first drip back: the scale finds it anew. Where that does not look for
+   * it, the time stays taken, and the button for it does not come back.
+   */
+  public clearFirstDrip(): void {
+    if (this.parts.findsFirstDrip()) {
+      this.parts.measuredValues.forgetTimes(['firstDrip']);
+    }
   }
 
   /** The seconds of both, 0 for one that was not taken. */

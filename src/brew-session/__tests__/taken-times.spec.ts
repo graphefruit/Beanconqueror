@@ -1,3 +1,4 @@
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import type { BrewEvent, Shot } from '../brew-session';
 import { RecordedScale } from './recorded-devices';
@@ -53,6 +54,26 @@ describe('A time that is taken while a brew session runs', () => {
     await drip(1000, 2);
     expect(hand.run.measured().firstDrip).toEqual(at(3));
     expect(told.filter(({ kind }) => kind === 'marked').length).toBe(1);
+  });
+
+  it('is found anew by the scale once somebody has taken the first drip back', async () => {
+    await drip(3000, 1);
+    hand.run.clearFirstDrip();
+    expect(hand.run.measured().firstDrip).toBeUndefined();
+    await drip(2000, 2);
+    expect(hand.run.measured().firstDrip).toEqual(at(5));
+  });
+
+  it('stays taken where only a tap takes it, and is not offered again', async () => {
+    hand.choose({
+      style: PREPARATION_STYLE_TYPE.POUR_OVER,
+      wants: { bloom: false, firstDrip: true },
+    });
+    await advance(3000);
+    hand.run.press('firstDrip');
+    hand.run.clearFirstDrip();
+    expect(hand.run.measured().firstDrip).toEqual(at(3));
+    expect(hand.run.offers().has('firstDrip')).toBeFalse();
   });
 
   it('is in the shot, goes with its reset and is back once that shot is', async () => {
