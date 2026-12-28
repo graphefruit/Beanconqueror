@@ -57,6 +57,7 @@ export class BrewActions {
       | 'findsFirstDrip'
       | 'inReach'
       | 'machineLink'
+      | 'readingPath'
       | 'scaleLink'
       | 'sensorLinks'
       | 'triggers'
@@ -102,6 +103,8 @@ export class BrewActions {
   }
 
   private tare(): void {
+    // First, as the driver answers with 0 g at once.
+    this.parts.readingPath.scaleIsTared();
     void this.parts.scaleLink.tare();
     this.brew.progress.tell({ kind: 'tared', by: 'app' });
   }

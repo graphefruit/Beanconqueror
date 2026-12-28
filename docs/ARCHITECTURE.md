@@ -1833,6 +1833,16 @@ measured in its place goes. Its shot may run by then, as the app starts it over
 another connection: the brew begins with its first report, and lacks the seconds
 before.
 
+The connection can also break right before the start, which the driver learns only later or
+never. So the scale beside a machine that weighs the brew is heard from the start on, and what
+it says is kept until the machine sends something (`ScaleBeside`,
+`src/brew-session/scale-beside.ts`). Has it sent nothing by the time that it is lost or the
+brew stops, the scale stands in (`BrewParts.weighInItsPlace()`): its weights are recorded as of
+their own moments, and it goes on to weigh. It is not tared for that, as the coffee is in the
+cup by then: what stood on it at the start is taken off each weight. At the end that counts
+only where something has come into the cup, and never in the wait for a shot at the machine.
+Shows that its shot after all, the brew is its own again.
+
 The rest follows from the same answer, so that it cannot be decided another way in
 another place:
 

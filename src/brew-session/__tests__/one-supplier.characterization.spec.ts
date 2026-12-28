@@ -1,7 +1,7 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BlePressureSensor, BleThermometer } from './ble-sensors';
-import { inNumbers, pressed, weighed } from './brew-in-numbers';
+import { inNumbers, least, pressed, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { howMachineStands } from './how-machine-stands';
 import {
@@ -570,6 +570,98 @@ describe('The devices of a brew', () => {
       // The machine weighs the next one again, but the time of this one stands there.
       await driver.press('reset');
       expect(scale.commands.slice(5)).toEqual(SET_BACK);
+    });
+  });
+
+  describe('whose Meticulous loses its connection right before the start, which its driver does not notice', () => {
+    let machine: MeticulousStub;
+    let scale: RecordedScale;
+    /** From the eighth second on, on top of the cup that stands there from before the tap. */
+    const coffee = weighed(28, (second) => Math.max(0, second - 8) * 1.9);
+
+    beforeEach(async () => {
+      machine = aMeticulous();
+      scale = new RecordedScale();
+      await openEspresso({
+        machine,
+        scale,
+        settings: {
+          ...ENDS_WHEN_DRY,
+          bluetooth_scale_tare_on_start_timer: true,
+        },
+      });
+      scale.put({ vessel: 80 });
+      await driver.wait(300);
+      machine.loseConnection();
+      await driver.tap('start');
+    });
+
+    const expectWeighed = () => {
+      const { brew, flow } = driver.result();
+      expect(brew.brew_beverage_quantity).toBe(37.8);
+      expect(brew.coffee_first_drip_time).toBe(8);
+      expect(flow.weight[0].brew_time).toBe('0.0');
+      expect(flow.weight.length).toBeGreaterThan(270);
+      expect(least(weights())).toBe(0);
+      expect(Math.max(...weights())).toBe(37.8);
+      const flows = flow.realtimeFlow.map(({ flow_value }) => flow_value);
+      expect(least(flows)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...flows)).toBeLessThan(2.5);
+      // Neither tared nor started: it only stops with the brew that it has weighed.
+      expect(scale.commands).toEqual(['STOP']);
+    };
+
+    it('take what the scale has weighed since then once it is found out', async () => {
+      await driver.play(coffee, { to: 15_000 });
+      expect(weights()).toEqual([]);
+      expect(driver.sources().weight).toBe('machine');
+      machine.goAway();
+      await driver.wait(200);
+      expect(driver.sources().weight).toBe('scale');
+      expect(driver.result().live.weight).toBeCloseTo(13.1, 0);
+
+      await driver.play(coffee, { from: 15_200 });
+      await driver.press('finish');
+      expectWeighed();
+    });
+
+    it('take it with "Done" where that is never found out', async () => {
+      await driver.play(coffee);
+      expect(weights()).toEqual([]);
+      await driver.press('finish');
+      expectWeighed();
+    });
+
+    it('take nothing with "Done" of a scale on which nothing has changed', async () => {
+      await driver.wait(10_000);
+      await driver.press('finish');
+      expect(weights()).toEqual([]);
+      expect(driver.result().brew.brew_beverage_quantity).toBe(0);
+    });
+
+    it('count from 0 g on once somebody tares the scale after that', async () => {
+      await driver.play(coffee, { to: 10_000 });
+      machine.goAway();
+      await driver.wait(200);
+      await driver.press('tare');
+      await driver.wait(1000);
+      expect(driver.result().live.weight).toBe(0);
+    });
+
+    it('leave all of it to the machine once that shows its shot after all', async () => {
+      await driver.play(coffee, { to: 10_000 });
+      machine.goAway();
+      await driver.wait(200);
+      expect(weights().length).toBeGreaterThan(90);
+      machine.comeBack();
+      await driver.wait(25_000);
+      expect(phase()).toBe('done');
+      expect(driver.sources().weight).toBe('machine');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(
+        weights().at(-1),
+      );
+      expect(pressures().length).toBe(weights().length);
+      expect(scale.commands).not.toContain('TARE');
     });
   });
 

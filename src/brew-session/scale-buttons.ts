@@ -15,7 +15,7 @@ export class ScaleButtons {
   constructor(
     private readonly parts: Pick<
       BrewParts,
-      'clock' | 'measuredValues' | 'scaleLink' | 'sources'
+      'clock' | 'measuredValues' | 'readingPath' | 'scaleLink' | 'sources'
     >,
     private readonly brew: BrewAtScale,
     private readonly logError: AppOfBrew['logError'],
@@ -65,7 +65,8 @@ export class ScaleButtons {
    * machine that weighs it was not the coffee.
    */
   private tared(): void {
-    const { measuredValues, sources } = this.parts;
+    const { measuredValues, readingPath, sources } = this.parts;
+    readingPath.scaleIsTared();
     const { kind, weight } = sources();
     const { progress } = this.brew;
     if (

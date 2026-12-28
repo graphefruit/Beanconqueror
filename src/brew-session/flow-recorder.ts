@@ -131,7 +131,7 @@ export class FlowRecorder {
   private flowing = { sum: 0, count: 0 };
 
   constructor(
-    private readonly time: RecorderTime,
+    private time: RecorderTime,
     private readonly chart: ChartSink,
   ) {}
 
@@ -200,6 +200,27 @@ export class FlowRecorder {
     this.recorded.set(true);
     this.tick++;
     return { weight: taken.actual, isAmount };
+  }
+
+  /**
+   * Has weights recorded that came before now, when nobody took them: `record` hands each in as
+   * of its own moment. To call only while there is no weight.
+   */
+  public catchUp<
+    Missed extends { readonly seconds: number; readonly at: number },
+  >(missed: readonly Missed[], record: (one: Missed) => void): void {
+    const { time } = this;
+    // A sensor has moved on from the second of the first one by now.
+    this.currentSecond = undefined;
+    this.tick = 0;
+    try {
+      for (const one of missed) {
+        this.time = { seconds: () => one.seconds, now: () => one.at };
+        record(one);
+      }
+    } finally {
+      this.time = time;
+    }
   }
 
   /**

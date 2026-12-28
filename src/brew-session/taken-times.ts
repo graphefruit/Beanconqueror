@@ -15,10 +15,13 @@ export class TakenTimes {
     private readonly progress: BrewProgress,
   ) {}
 
-  /** It is as late as the clock says now. */
-  public take(mark: Marked['mark'], by: Marked['by']): void {
-    const { clock, machineLink, measuredValues } = this.parts;
-    const now = clock.now();
+  /** By default it is as late as the clock says now. */
+  public take(
+    mark: Marked['mark'],
+    by: Marked['by'],
+    now = this.parts.clock.now(),
+  ): void {
+    const { machineLink, measuredValues } = this.parts;
     const at = mark === 'firstDrip' ? firstDripTime(now) : now;
     this.progress.pass(() => {
       measuredValues.mark({ [mark]: at });

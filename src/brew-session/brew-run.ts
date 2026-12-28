@@ -276,6 +276,7 @@ export class BrewRun implements FormerFormSession {
     }
     const hasWaited = this.progress.awaitsShot();
     this.progress.pass(() => {
+      this.parts.weighInItsPlace(true);
       this.clock.pause();
       this.beginning.stops();
       this.progress.stops();
@@ -470,7 +471,12 @@ export class BrewRun implements FormerFormSession {
         this.options.coversUntilShot?.(key);
       },
       ends: (cause) => this.endsByItself(cause),
-      firstDrip: () => this.times.take('firstDrip', 'scale'),
+      firstDrip: (seconds) =>
+        this.times.take(
+          'firstDrip',
+          'scale',
+          seconds === undefined ? undefined : { seconds, milliseconds: 0 },
+        ),
       named: () => this.progress.changes(),
       notice: (key, tone) => {
         if (this.life.closed) {

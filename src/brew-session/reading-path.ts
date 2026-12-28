@@ -32,6 +32,7 @@ import {
 import type { ScaleReading } from './rules/scale-reading';
 import type { SensorReading } from './rules/sensor-reading';
 import { filterWeight, scaleHasSettled } from './rules/weight-filter';
+import { ScaleBeside } from './scale-beside';
 import type { ScaleLink, SilentScale } from './scale-link';
 import type { WeightStops } from './weight-stops';
 
@@ -72,8 +73,11 @@ export interface ReadingPathListener extends MeasuredEndListener {
    * cell and of a machine.
    */
   amount(amount: WeighedAmount, grams: number): void;
-  /** An espresso has reached the weight that the settings call its first drip. */
-  firstDrip(): void;
+  /**
+   * An espresso has reached the weight that the settings call its first drip: now, or in that
+   * second where its weights are taken over only later.
+   */
+  firstDrip(second?: number): void;
   /**
    * The scale is connected but sends nothing; `hint` is the key of what to say.
    */
@@ -89,6 +93,8 @@ export interface ReadingPathListener extends MeasuredEndListener {
 export class ReadingPath {
   private readonly last: LastReadings;
   private readonly end: MeasuredEnd;
+  private readonly beside = new ScaleBeside();
+  private inPlace = false;
   public readonly latest: BrewSession['readings']['latest'];
   public readonly changes$: BrewSession['readings']['changes$'];
   private readonly shownHint = signal<string | null>(null);
@@ -135,6 +141,7 @@ export class ReadingPath {
     if (from !== takes.machine) {
       return;
     }
+    this.beside.isOver();
     const { pressure, temperature, water, weight, flow } = frame;
     const told: DeviceReading = {};
     if (pressure !== undefined && takes.pressure === 'machine') {
@@ -197,9 +204,66 @@ export class ReadingPath {
     this.showScale();
   }
 
+  /** The brew begins, with this on the scale. Where its machine weighs it, that is kept in mind. */
+  public scaleStandsBy(): void {
+    const { scale, sources } = this.options;
+    if (scale.connected() && sources().weight === 'machine') {
+      this.beside.begins(scale.weight());
+    } else {
+      this.beside.isOver();
+      this.beside.beginsAnew(0);
+    }
+  }
+
+  /**
+   * Whether the scale beside the machine has weighed what that has not told: it has sent nothing
+   * of the brew, not even now that it is `over`. Then only what has come into the cup counts.
+   */
+  public canStandIn(over: boolean): boolean {
+    return over ? this.beside.hasCoffee() : this.beside.hasReadings();
+  }
+
+  /**
+   * It measures the brew in the place of the machine from now on, and what it has said since the
+   * start is recorded as of then. To call once the sources say so.
+   */
+  public standIn(): void {
+    const missed = this.beside.take();
+    this.recordScale();
+    this.inPlace = true;
+    const { recorder, scale, style } = this.options;
+    recorder.catchUp(missed, ({ reading, seconds }) => {
+      const { reading: taken } = this.judge(reading, style(), seconds);
+      const { weight, isAmount } = recorder.weight(
+        taken,
+        { style: style(), scaleType: scale.type() },
+        reading.actual,
+      );
+      if (isAmount) {
+        this.tellAmount(weight);
+      }
+      if (this.isFirstDrip(weight, seconds)) {
+        this.brew.firstDrip(seconds);
+      }
+    });
+    this.end.recordingChanged();
+    this.takeLastAmount();
+  }
+
+  /** Until its recording ends, or another one begins. */
+  public standsIn(): boolean {
+    return this.inPlace;
+  }
+
+  /** Somebody has tared the scale: what stood on it at the start is no part of its weight any more. */
+  public scaleIsTared(): void {
+    this.beside.beginsAnew(0);
+  }
+
   /** What the scale weighs is no part of the brew any more. It is shown on. */
   public stopRecording(): void {
     this.recording = undefined;
+    this.beside.isOver();
   }
 
   /** The scale is read no more, neither for the brew nor for a view. */
@@ -287,6 +351,8 @@ export class ReadingPath {
   public forget(): void {
     this.last.forget();
     this.end.recordingChanged();
+    this.beside.beginsAnew(this.options.scale.weight());
+    this.inPlace = false;
   }
 
   /** To call whenever a device came or went, see LastReadings, as for the next one. */
@@ -325,12 +391,14 @@ export class ReadingPath {
     this.last.take('scale', { secondWeight: roundedNumber(reading.actual, 1) });
   }
 
-  private takeWeight(reported: ScaleReading): void {
+  private takeWeight(shown: ScaleReading): void {
     if (!this.recording) {
+      this.beside.hears(shown, this.options.seconds(), Date.now());
       return;
     }
     const { ignored, recorder, stops } = this.options;
     const isIgnored = ignored();
+    const reported = this.beside.withoutLoad(shown);
     const reading = isIgnored
       ? reported
       : this.filter(reported, this.recording.as);
@@ -346,16 +414,27 @@ export class ReadingPath {
     reported: ScaleReading,
     style: PREPARATION_STYLE_TYPE,
   ): ScaleReading {
-    const { mode, recorder, scale, seconds } = this.options;
+    const { scale, seconds } = this.options;
+    const { reading, effect } = this.judge(reported, style, seconds());
+    if (!this.beside.hasLoad()) {
+      scale.apply(effect);
+    }
+    return reading;
+  }
+
+  private judge(
+    reported: ScaleReading,
+    style: PREPARATION_STYLE_TYPE,
+    seconds: number,
+  ): ReturnType<typeof filterWeight> {
+    const { mode, recorder, scale } = this.options;
     const { maxRise, settleSeconds } = mode.cup;
-    const { reading, effect } = filterWeight(reported, recorder.accepted, {
+    return filterWeight(reported, recorder.accepted, {
       style,
       scaleType: scale.type(),
       maxRise,
-      settled: scaleHasSettled(settleSeconds, seconds()),
+      settled: scaleHasSettled(settleSeconds, seconds),
     });
-    scale.apply(effect);
-    return reading;
   }
 
   private takeSecondWeight(reported: ScaleReading): void {
@@ -406,16 +485,18 @@ export class ReadingPath {
     }
   }
 
-  private isFirstDrip(weight: number): boolean {
-    const { awaitsShot, mode, seconds, settings, style, wantsFirstDrip } =
-      this.options;
+  private isFirstDrip(
+    weight: number,
+    seconds = this.options.seconds(),
+  ): boolean {
+    const { awaitsShot, mode, settings, style, wantsFirstDrip } = this.options;
     return (
       !awaitsShot() &&
       firstDripReached({
         style: style(),
         weight,
         threshold: settings().bluetooth_scale_first_drip_threshold,
-        seconds: seconds(),
+        seconds,
         wanted: wantsFirstDrip,
         baristamode: mode.shots === 'series',
       })
@@ -460,7 +541,7 @@ export class ReadingPath {
 
   /** Not the reading itself: the 0 g of a tare that answers it has been told before it. */
   private shownWeight(): number {
-    return roundedNumber(this.options.scale.weight(), 1);
+    return roundedNumber(this.beside.net(this.options.scale.weight()), 1);
   }
 
   private scaleIsSilent(silent: SilentScale): void {

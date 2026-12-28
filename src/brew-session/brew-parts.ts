@@ -238,6 +238,19 @@ export class BrewParts {
     this.clock.dispose();
   }
 
+  /**
+   * The machine that weighs the brew is lost, or the brew is about to be `over`, and it has sent
+   * nothing of that: what the scale beside it has said since the start is taken. Not in the wait
+   * for a shot, which begins only once the machine tells it.
+   */
+  public weighInItsPlace(over = false): void {
+    const { awaitsShot, records } = this.options;
+    if (records() && !awaitsShot() && this.readingPath.canStandIn(over)) {
+      this.brewSources.machineUnreachable();
+      this.readingPath.standIn();
+    }
+  }
+
   /** Told before its driver changes hands, see MachineMoment: nothing of it is of the next one. */
   public machineGoes(): void {
     this.machineLink.leave();
@@ -423,6 +436,7 @@ export class BrewParts {
 
   /** With a word on it nothing more is awaited from the machine until it answers. */
   private loseMachine(): void {
+    this.weighInItsPlace();
     this.readingPath.lose('machine');
     if (this.options.mode.tellsOfDevices) {
       this.brewSources.machineLost();
@@ -501,7 +515,7 @@ export class BrewParts {
       },
       {
         amount: (amount, grams) => this.measuredValues.weighed(amount, grams),
-        firstDrip: () => brew.firstDrip(),
+        firstDrip: (second) => brew.firstDrip(second),
         ends: (cause) => brew.ends(cause),
         notice: (key) => brew.notice(key, 'toast'),
         silent: (hint, name) => brew.silent('scale', hint, name),
