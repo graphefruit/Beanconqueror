@@ -76,7 +76,6 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       timerSeconds: signal(0),
       brewStartedAt: signal(undefined),
       timeTicked: { next: () => undefined },
-      recordings: { note: () => undefined },
       brewFirstDripTime: jasmine.createSpyObj('drip', [
         'setTime',
         'changeEvent',
@@ -84,7 +83,6 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       ]),
       beverageNote: signal(''),
       beverageInput: () => undefined,
-      scaleRecording: signal(false),
       brewBrewingGraphEl: {
         moveTimeAxis: () => undefined,
         shotLoaded: () => undefined,

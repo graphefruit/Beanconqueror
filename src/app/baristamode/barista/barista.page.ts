@@ -1,5 +1,4 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -39,7 +38,6 @@ import { download } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { stoppedByWeight } from '../../../brew-session/rules/lag-lesson';
-import type { ScaleLink } from '../../../brew-session/scale-link';
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -114,7 +112,7 @@ const CONNECTION_CHECK_MS = 250;
     HeaderButtonComponent,
   ],
 })
-export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
+export class BaristaPage implements OnInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -149,10 +147,6 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChild('devInformation', { read: ElementRef, static: false })
   public devInformationEl: ElementRef;
-
-  /** By these the page sees that the cup was lifted, or another one put down. */
-  private lastScaleValues: number[] = [];
-  private endReadingScale: (() => void) | undefined;
 
   private debugInformationIntv: ReturnType<typeof setInterval> | undefined;
   private connectionIntv: ReturnType<typeof setInterval> | undefined;
@@ -197,16 +191,6 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
     this.data.mill = preselection.mill;
 
     this.settings = this.uiSettingsStorage.getSettings();
-  }
-
-  /**
-   * Here and not later, so that the page is the first to hear the scale: the
-   * brew has to hear the 0 g of a tare before the reading it answers.
-   */
-  public ngAfterViewInit(): void {
-    this.endReadingScale = this.scaleLink()?.read({
-      weight: ({ actual }) => this.watchCup(actual),
-    });
   }
 
   public ngOnInit(): void {
@@ -362,71 +346,18 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
     return !!scale;
   }
 
-  /** That of the brew, which nothing passes by. */
-  private scaleLink(): ScaleLink | undefined {
-    return this.brewBrewing?.brewBrewingGraphEl?.scaleLink;
-  }
-
   private __connectSmartScale() {
     if (this.smartScaleConnected()) {
-      this.lastScaleValues = [];
-
       setTimeout(() => {
         this.resizeGraph();
       }, 350);
     }
   }
-  /**
-   * Whoever pulls a shot may lift the cup or put down another one in its first
-   * seconds: the scale is tared then.
-   */
-  private watchCup(actualScaleValue: number): void {
-    this.lastScaleValues.push(actualScaleValue);
-    if (this.lastScaleValues.length > 4) {
-      this.lastScaleValues.shift(); // Keep only the last 4 values
-    }
-    const timer = this.brewBrewing?.timer;
-    //We don't tare anymore if a shot is stopped, so users can weight beans or something like this.
-    if (timer?.isTimerRunning() !== true) {
-      return;
-    }
-    const actualSeconds = timer.getSeconds();
-    if (
-      actualSeconds >= 0 &&
-      actualSeconds <= 6 &&
-      this.lastScaleValues.length >= 4
-    ) {
-      const thresholdChange = this.lastScaleValues[3] - this.lastScaleValues[0];
-      if (
-        thresholdChange >= -0.5 &&
-        thresholdChange <= 0.5 &&
-        (this.lastScaleValues[3] < -2 || this.lastScaleValues[3] > 100)
-      ) {
-        // Cup was lifted
-
-        this.checkTimeframeTare();
-        this.lastScaleValues = []; // Reset after taring
-      }
-    }
-  }
-
-  public tareingTimestamp = 0;
-
-  private checkTimeframeTare() {
-    if (Date.now() - this.tareingTimestamp < 1000) {
-      return;
-    } else {
-      void this.scaleLink()?.tare();
-    }
-    this.tareingTimestamp = Date.now();
-  }
-
   public ngOnDestroy() {
     clearInterval(this.debugInformationIntv);
     clearInterval(this.connectionIntv);
     this.debugInformationIntv = undefined;
     this.connectionIntv = undefined;
-    this.endReadingScale?.();
 
     this.uiHelper.deviceAllowSleepAgain();
 

@@ -21,6 +21,7 @@ import type {
   Shot,
 } from './brew-session';
 import { BrewShot } from './brew-shot';
+import { DeviceWatch } from './device-watch';
 import type {
   FormerForm,
   FormerFormOptions,
@@ -49,6 +50,7 @@ export class BrewRun implements FormerFormSession {
   private readonly shot: BrewShot;
   private readonly devices: BrewDevices;
   private readonly beginning: BrewBeginning;
+  private readonly deviceWatch: DeviceWatch;
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
   private form: Partial<FormerForm> = {};
@@ -141,6 +143,11 @@ export class BrewRun implements FormerFormSession {
         this.progress.pass(() => this.machineChangesHands(moment)),
       ),
     );
+    this.deviceWatch = new DeviceWatch(this.parts, {
+      app,
+      brew: this,
+      followed: (change) => this.form.deviceFollowed?.(change),
+    });
   }
 
   public get mode(): BrewMode {
@@ -342,9 +349,11 @@ export class BrewRun implements FormerFormSession {
   /** For good: from then on nothing runs, is sent or told. */
   public dispose(): void {
     this.life.unsubscribe();
+    this.deviceWatch.dispose();
     this.beginning.drop();
     this.progress.end();
     this.parts.dispose();
+    this.app.noteRecording(false);
   }
 
   private async setBack(scale: ScaleOfBrew): Promise<void> {
@@ -363,6 +372,7 @@ export class BrewRun implements FormerFormSession {
 
   /** No tick says that it was started, stopped or reset. */
   private clockIsSet(): void {
+    this.app.noteRecording(this.clock.status().running);
     this.options.clockSetBySession?.();
     this.timeChanged();
   }

@@ -19,6 +19,7 @@ import type {
   MachineConnection,
   MachineMoment,
 } from '../brew-session';
+import type { DeviceChange } from '../device-watch';
 import type { FormerFormOptions } from '../former-form';
 
 /** An espresso of 18 g without a machine, whose form has a field for the first drip. */
@@ -53,6 +54,9 @@ export class SessionByHand {
   public readonly settings = signal(new Settings());
   public readonly chart = new FlowSeriesBuffer();
   public readonly moments$ = new Subject<MachineMoment>();
+  public readonly deviceChanges$ = new Subject<DeviceChange>();
+  /** Whether the app was told last that a brew runs here. */
+  public isRecording = false;
   /** What was logged, and "webhook" for each call of that, in turn. */
   public readonly happened: string[] = [];
   public readonly machine: MachineAtHand;
@@ -99,10 +103,12 @@ export class SessionByHand {
       },
       {
         devices: this.devices,
+        deviceChanges$: this.deviceChanges$,
         awaitedScale: () => '',
         hasBluetooth,
         settings: this.settings,
         callWebhook: () => this.happened.push('webhook'),
+        noteRecording: (runs) => (this.isRecording = runs),
         words: { failed: () => 'failed', nameOfGeneral: String },
         log: (line) => this.happened.push(line),
         logError: (line) => this.happened.push(line),

@@ -1,5 +1,3 @@
-import { NEVER } from 'rxjs';
-
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { modeOfFormerForm } from '../../../../brew-session/former-form';
 import { Brew } from '../../../../classes/brew/brew';
@@ -50,7 +48,6 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
       isEdit: edits,
       uiSettingsStorage: { getSettings: () => settings },
       canvaContainer: { nativeElement: document.createElement('div') },
-      bleManager: { attachOnEvent: () => NEVER },
       // As the template of the form binds it.
       webhookTarget: {
         emit: (grams: number) =>

@@ -1,9 +1,5 @@
-import { config, NEVER } from 'rxjs';
-
-import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { Brew } from '../../../../classes/brew/brew';
-import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -14,19 +10,9 @@ import { graphOn } from './graph-on';
 describe('BrewBrewingGraphComponent before the form has its timer', () => {
   let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
-  let scale: SayingScale;
-  let unhandledErrors: unknown[];
-  let previousErrorHandler: typeof config.onUnhandledError;
 
   beforeEach(() => {
-    // A throwing scale event handler would otherwise only surface later.
-    unhandledErrors = [];
-    previousErrorHandler = config.onUnhandledError;
-    config.onUnhandledError = (error) => unhandledErrors.push(error);
-
-    scale = new SayingScale();
     hand = new SessionByHand({ showsTime: () => false });
-    hand.connect(scale);
     component = graphOn(hand, {
       data: new Brew(),
       // The timer is there only once the view of the form is built.
@@ -34,11 +20,9 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
         Object.create(BrewBrewingComponent.prototype),
         { timer: undefined },
       ),
-      bleManager: { attachOnEvent: () => NEVER },
       platform: { is: () => false },
       uiSettingsStorage: { getSettings: () => new Settings() },
       canvaContainer: { nativeElement: document.createElement('div') },
-      uiAlert: { showConfirm: () => Promise.resolve('YES') },
       changeDetectorRef: { markForCheck: () => undefined },
     });
     spyOn(component.data, 'getPreparation').and.returnValue(
@@ -49,24 +33,7 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
     component.ngOnInit();
   });
 
-  afterEach(() => {
-    hand.run.dispose();
-    config.onUnhandledError = previousErrorHandler;
-  });
-
-  it('ignores the timer buttons of the scale', async () => {
-    const told: string[] = [];
-    hand.run.events$.subscribe(({ kind }) => told.push(kind));
-    scale.pressButton(SCALE_TIMER_COMMAND.START);
-    scale.pressButton(SCALE_TIMER_COMMAND.STOP);
-    scale.pressButton(SCALE_TIMER_COMMAND.RESET);
-    scale.pressButton(null);
-    // RxJS reports handler errors and the reset dialog answers asynchronously.
-    await new Promise((resolve) => setTimeout(resolve));
-
-    expect(unhandledErrors).toEqual([]);
-    expect(told).toEqual(['resetAtScale']);
-  });
+  afterEach(() => hand.run.dispose());
 
   it('moves the maximized graph along without reading a timer', () => {
     const renderer = jasmine.createSpyObj('BrewChartPort', ['setViewport']);

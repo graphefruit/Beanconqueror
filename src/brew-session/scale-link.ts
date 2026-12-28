@@ -155,6 +155,8 @@ export class ScaleLink {
       true,
   );
   public readonly type = computed(() => this.options.scale()?.getScaleType());
+  /** A recording keeps the scale it began with, until its release. */
+  public readonly isHeld = computed(() => this.recordingScale() !== undefined);
   /** The recording has read a scale, which can be away by now. */
   public readonly inRecording = computed(() => !!this.lastOfRecording());
 

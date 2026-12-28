@@ -11,7 +11,6 @@ import {
   effect,
   ElementRef,
   EventEmitter,
-  HostListener,
   inject,
   Injector,
   Input,
@@ -167,7 +166,6 @@ import {
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
 import { appLanguage } from '../../../services/i18n/app-language';
-import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   brewTimeToSay,
   spokenBrewValues,
@@ -221,7 +219,6 @@ import { machineForMethod } from '../../../stores/brews/brew-form-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { GrindField } from '../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
-import { BrewRecordings } from '../../../stores/brews/brew-recordings';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
@@ -251,11 +248,9 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
-import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { stopWeightParam } from '../../../stores/preparations/stop-weight-rules';
 import {
-  brewScaleStyle,
   differentRoles,
   readSetups,
 } from '../../../stores/settings/scale-role-rules';
@@ -410,7 +405,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly uiExcel = inject(UIExcel);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly recordings = inject(BrewRecordings);
   private readonly appClock = inject(AppClock);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
@@ -963,10 +957,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   private graphDevices: GraphDeviceState<BrewBrewingGraphComponent> = undefined;
 
-  private readonly scaleSwitch = inject(ScaleSwitch);
   /** From the start of the brew until its reset: the scale stays as it began. */
-  protected readonly scaleRecording = signal(false);
-  private scaleFollowed = false;
+  protected readonly scaleRecording = computed(
+    () =>
+      !this.baristamode && this.session()?.parts.scaleLink.isHeld() === true,
+  );
 
   constructor() {
     addIcons({
@@ -977,7 +972,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       analyticsOutline,
       addCircleOutline,
     });
-    effect(() => this.followScale());
     effect(() => {
       if (!this.offeredStart().waitsForScale) {
         untracked(() => this.offerWaitForScale());
@@ -1336,7 +1330,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public ngOnDestroy() {
     this.endAutomaticSave();
-    this.recordings.note(this, false);
     this.deattachToRefractometerChange();
     try {
       this.brewBrewingGraphEl?.destroy();
@@ -1690,6 +1683,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       // Also where nothing was weighed yet: what was typed counts from 0 g then, too.
       const { kind } = this.session().sources();
       this.data[FIELD_OF_AMOUNT[weighedAmount(kind)]] = 0;
+      this.changeDetectorRef.markForCheck();
+    }
+    if (event.kind === 'resetAtScale') {
+      void this.askForReset();
     }
     if (event.kind === 'stopped') {
       void this.timerPaused(
@@ -1720,6 +1717,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.followStart(event);
   }
 
+  /** Somebody has set the timer of the scale back; the brew follows only with a "yes". */
+  private async askForReset(): Promise<void> {
+    const choice = await this.uiAlert.showConfirm(
+      'SCALE_RESET_TRIGGERED_DESCRIPTION',
+      'SCALE_RESET_TRIGGERED_TITLE',
+      true,
+    );
+    // A form that does not show the time brews nothing.
+    if (choice === 'YES' && this.timer) {
+      void this.session().reset();
+      this.changeDetectorRef.markForCheck();
+    }
+  }
+
   /** The page of the barista mode follows the shots by itself. */
   private followStart(event: BrewEvent): void {
     const isStarted = event.kind === 'started';
@@ -1727,7 +1738,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (this.baristamode || (!isStarted && !awaitsShot)) {
       return;
     }
-    this.scaleRecording.set(true);
     if (isStarted) {
       this.feelStart();
       // After a wait the clock runs already, and its next second is one to say.
@@ -1763,7 +1773,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.forgetMeasured();
       }
     }
-    this.scaleRecording.set(false);
     this.liveViewReturns = false;
   }
 
@@ -2027,29 +2036,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /**
-   * With two scales the one of the method connects (brewScaleStyle), on
-   * opening and on every change of the method; within a recording only after
-   * its reset.
-   */
-  private followScale(): void {
-    const preparation = this.preparation();
-    const style = brewScaleStyle(
-      preparation ? styleOf(preparation) : undefined,
-      {
-        baristamode: this.baristamode,
-        isEdit: this.isEdit,
-        recording: this.scaleRecording(),
-      },
-    );
-    if (style !== undefined) {
-      untracked(() => {
-        this.scaleSwitch.follow(style, !this.scaleFollowed);
-        this.scaleFollowed = true;
-      });
-    }
-  }
-
   public ngOnInit(): void {
     this.settings = this.uiSettingsStorage.getSettings();
     if (this.data.config.uuid) {
@@ -2178,10 +2164,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.brewStartedAt.update((before) =>
       brewStart(before, { seconds, beganAt: this.timer?.beganAt() }),
     );
-    // A machine starts the timer without telling, so its ticks say it runs.
-    const running = this.timer?.isTimerRunning() === true;
-    this.recordings.note(this, running);
-    if (running) {
+    if (this.timer?.isTimerRunning() === true) {
       this.noteMeasured('brew_time');
     }
     if (this.timer) {

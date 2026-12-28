@@ -7,6 +7,7 @@ import {
 import type { BrewParts, BrewPartsListener } from './brew-parts';
 import type { BrewProgress } from './brew-progress';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
+import type { DeviceChange } from './device-watch';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
 import type { SessionClock } from './session-clock';
@@ -79,6 +80,8 @@ export interface FormerForm extends Omit<
   | 'stopIsDue'
   | 'unreachable'
 > {
+  /** A device has come or gone, and the brew goes by that. */
+  deviceFollowed(change: DeviceChange): void;
   /** The scale is set back, and the first weight on it starts the brew. */
   listensForWeight(): void;
   /** The brew is over and recorded no more. Its devices hear of that only after this. */

@@ -58,6 +58,7 @@ import type {
   MachineAtHand,
   MachineConnection,
 } from '../../../brew-session/brew-session';
+import type { DeviceChange } from '../../../brew-session/device-watch';
 import type {
   FormerForm,
   FormerFormSession,
@@ -73,14 +74,12 @@ import {
   somethingDelivers,
   type Suppliers,
 } from '../../../brew-session/rules/measure-sources';
-import { weighedAmount } from '../../../brew-session/rules/measured-weight';
-import { scaleButtonStarts } from '../../../brew-session/rules/start-rules';
 import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import type { ScaleLink } from '../../../brew-session/scale-link';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
-import { SCALE_TIMER_COMMAND, sleep } from '../../../classes/devices';
+import { sleep } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
@@ -91,10 +90,6 @@ import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import {
-  CoffeeBluetoothDevicesService,
-  CoffeeBluetoothServiceEvent,
-} from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { appText } from '../../../services/i18n/app-language';
 import {
   spokenBrewValues,
@@ -191,7 +186,6 @@ interface LastShot {
 })
 export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly platform = inject(Platform);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
   private readonly translate = inject(TranslateService);
   private readonly text = appText();
@@ -442,7 +436,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     });
     this.graphSizes.observe(this.canvaContainer.nativeElement);
 
-    this.listenToDevices();
+    this.listenToSession();
   }
 
   private tellWebhookTarget(): void {
@@ -452,27 +446,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /**
-   * From the start on, as a device can also come or go while the form waits for
-   * its machine or sets the scale back.
-   */
-  private listenToDevices(): void {
-    const { progress } = this;
-    // For good: also of a scale that comes later, or after another one.
-    this.hears.add(
-      this.scaleLink.read({
-        button: (command) =>
-          progress.pass(() => this.scaleButtonPressed(command)),
-        tared: () => progress.pass(() => this.scaleTared()),
-      }),
-    );
-    this.hears.add(
-      this.bleManager
-        .attachOnEvent()
-        .subscribe((event) =>
-          progress.pass(() => this.deviceCameOrWent(event)),
-        ),
-    );
+  private listenToSession(): void {
     this.hears.add(
       this.session().readings.changes$.subscribe((reading) =>
         this.showReading(reading),
@@ -540,35 +514,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     if (somethingDelivers(this.sources())) {
       this.redrawGraph();
-    }
-  }
-
-  private deviceCameOrWent(event: CoffeeBluetoothServiceEvent): void {
-    this.parts.brewSources.follow();
-    this.parts.readingPath.followDevices();
-    switch (event) {
-      case CoffeeBluetoothServiceEvent.CONNECTED_SCALE:
-        this.scaleCame();
-        break;
-      case CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE:
-        this.scaleWent();
-        break;
-      case CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE:
-        void this.parts.sensorLinks.connected('pressure');
-        this.showDevices(true);
-        break;
-      case CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE:
-        void this.parts.sensorLinks.connected('temperature');
-        this.showDevices(true);
-        break;
-      case CoffeeBluetoothServiceEvent.DISCONNECTED_PRESSURE:
-        this.parts.sensorLinks.disconnected('pressure');
-        this.showDevices(false);
-        break;
-      case CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE:
-        this.parts.sensorLinks.disconnected('temperature');
-        this.showDevices(false);
-        break;
     }
   }
 
@@ -1003,104 +948,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return { top: container.offsetTop, width: container.offsetWidth };
   }
 
-  /** The start button of the scale starts or resumes the brew as the app's does. */
-  private startFromScale(): void {
-    const session = this.session();
-    if (!scaleButtonStarts(this.sources()) || this.brewRuns()) {
-      return;
-    }
-    if (session.clock.status().started) {
-      session.resume('scaleButton');
-      return;
-    }
-    session
-      .start('scaleButton')
-      .catch((error) =>
-        this.uiLog.error('Brew - Start from the scale failed', error),
-      );
-  }
-
   private brewRuns(): boolean {
     return this.session().clock.status().running;
-  }
-
-  /** A button of the scale does what the one of the app does; null where one button starts and stops. */
-  private scaleButtonPressed(command: SCALE_TIMER_COMMAND | null): void {
-    if (this.sources().weight !== 'scale') {
-      return;
-    }
-    if (command === SCALE_TIMER_COMMAND.RESET) {
-      void this.askForReset();
-    } else if (this.brewRuns() && command !== SCALE_TIMER_COMMAND.START) {
-      this.session().stop('scaleButton');
-    } else if (command !== SCALE_TIMER_COMMAND.STOP) {
-      // Without a brew there is nothing to stop, nor to save.
-      this.startFromScale();
-    }
-    this.changeDetectorRef.markForCheck();
-  }
-
-  /** The timer of the scale is back at zero already; the brew follows only with a "yes". */
-  private async askForReset(): Promise<void> {
-    this.progress.tell({ kind: 'resetAtScale' });
-    const choice = await this.uiAlert.showConfirm(
-      'SCALE_RESET_TRIGGERED_DESCRIPTION',
-      'SCALE_RESET_TRIGGERED_TITLE',
-      true,
-    );
-    // A form that does not show the time brews nothing.
-    if (choice === 'YES' && this.brewComponent.timer) {
-      void this.session().reset();
-      this.changeDetectorRef.markForCheck();
-    }
-  }
-
-  /** Someone tared the scale with its own button. */
-  private scaleTared(): void {
-    // Neither a stored brew nor one that waits for its machine has weighed
-    // anything, and beside a machine that weighs it was not the coffee.
-    if (
-      this.session().isAsStored() ||
-      this.awaitsShot() ||
-      this.sources().weight !== 'scale'
-    ) {
-      return;
-    }
-    this.parts.measuredValues.tared(weighedAmount(this.sources().kind));
-    this.progress.tell({ kind: 'tared', by: 'scale' });
-    this.changeDetectorRef.markForCheck();
-  }
-
-  /** One that comes to a brew is left as it is: the coffee can be on it already. */
-  private scaleCame(): void {
-    this.scaleLink.followScale();
-    if (!this.scaleLink.readsConnected()) {
-      this.uiLog.log(
-        'Brew - A scale other than the one of the recording connected, it is not used',
-      );
-      return;
-    }
-    this.parts.readingPath.stopRecording();
-    if (this.brewRuns()) {
-      this.parts.readingPath.recordScale();
-    } else {
-      this.parts.readingPath.showScale();
-    }
-    this.attachToTextToSpeechChange();
-    this.changeDetectorRef.markForCheck();
-    this.showDevices(true);
-  }
-
-  private scaleWent(): void {
-    this.scaleLink.followScale();
-    this.parts.readingPath.leaveScale();
-    // A machine that weighs the brew itself is still heard.
-    this.attachToTextToSpeechChange();
-    this.parts.readingPath.takeLastAmount();
-    // No reading follows with which the form would hear of it.
-    this.parts.measuredValues.tell();
-    this.brewComponent.takeMeasured();
-    this.showDevices(false);
   }
 
   private time(): ClockTime {
@@ -1255,6 +1104,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private transitions(): FormerForm {
     return {
       busy: (key) => this.coverWith(key),
+      deviceFollowed: (change) => this.followDevice(change),
       firstDrip: () => {
         this.brewComponent.firstDripDetected();
         this.changeDetectorRef.markForCheck();
@@ -1292,6 +1142,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
     };
+  }
+
+  private followDevice({ came, device }: DeviceChange): void {
+    if (device === 'scale') {
+      // A machine that weighs the brew itself is still heard once the scale has gone.
+      this.attachToTextToSpeechChange();
+      if (!came) {
+        this.brewComponent.takeMeasured();
+      }
+    }
+    this.changeDetectorRef.markForCheck();
+    this.showDevices(came);
   }
 
   private machineOfBrew(): BrewMachine | undefined {

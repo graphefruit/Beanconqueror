@@ -1272,9 +1272,16 @@ connected or went, from the start of the form on.
 - One link is one scale; the weight of a second one in use at the same time would go
   to `secondWeight()` of the recorder.
 - However many listen, there is one subscription at the scale. A reading goes from
-  one listener to the next in the order in which they were added: the barista
-  page, then the brew (`ReadingPath`), which records it and shows the flow of this
-  very reading, then who waits for the first weight.
+  one listener to the next in the order in which they were added: the watch over the
+  cup of a barista shot (`CupWatch`, `cup-watch.ts` beside it), then the brew
+  (`ReadingPath`), which records it and shows the flow of this very reading, then who
+  waits for the first weight. The watch tares a cup that is lifted or changed in the
+  first seconds of a shot, and the brew has to hear those 0 g before the reading that
+  they answer.
+- Its buttons do what those of the app do (`ScaleButtons`, `scale-buttons.ts`): start, go
+  on, stop. One that sets its timer back only asks (event `resetAtScale`), as the scale
+  counts from 0 already: the form throws the brew away with a "yes". A tare with its own
+  button sets the amount of the brew to 0.
 - Where two scales are set up, only that of the recording is read until the reset.
   Another one that connects meanwhile is neither read nor told anything, and is
   left as it is by the reset. For what a Sanremo YOU is told, for the end of a
@@ -1324,6 +1331,12 @@ connected or went, from the start of the form on.
 - What a machine is told does not rest on that. A YOUmod gives up its own limit for
   the weight of the app, so it hears that the app holds it, and what was in the cup,
   only from a scale that has sent a weight since it connected (`hasWeighed()`).
+
+Which device comes or goes while a brew is open the session hears from the Bluetooth
+service itself (`DeviceWatch`, `src/brew-session/device-watch.ts`), from its opening on.
+With two scales it also has the one of the method connected, on opening and with each
+change of the method, but none from the start of a brew to its reset (`ScaleSwitch`), and
+it tells the app that a brew runs (`BrewRecordings`).
 
 ### Pressure sensor and thermometer of a brew
 
@@ -2041,7 +2054,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 3000 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph of a brew, 1600 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph of a brew, 1400 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -2061,7 +2074,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 10 lines of the graph component, in three of them on the way
+- `brewComponent` stands in 9 lines of the graph component, in two of them on the way
   to a timer of the form. The machine and the brew session come to it as inputs. The machine part has
   it in 6 lines and reads the form in 23 more through a variable (2026-12-28,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -2361,9 +2374,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   anything, which is a pass of its own then: a reset at the start comes once the machine
   has got its start.
 - A session is opened by a function of `src/brew-session/brew-sessions.service.ts`, the one
-  file of it that knows the app: it gives the brew its devices, settings and words, follows
-  what changes who measures it, and ends it with the screen. From then on nothing runs, is
-  sent or told.
+  file of it that knows the app: it gives the brew its devices, settings and words, tells it
+  which of them come and go, follows what changes who measures it, and ends it with the
+  screen. From then on nothing runs, is sent or told.
 - The rules of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the

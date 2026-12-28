@@ -196,14 +196,12 @@ class BareBrewDriver implements Bare {
     this.devices.scale = scale;
     this.devices.scaleConnected = true;
     this.around.setScale(scale);
-    this.form?.scaleCame();
     await advance();
   }
 
   public async disconnectScale(): Promise<void> {
     this.devices.scaleConnected = false;
     this.around.setScale(null);
-    this.form.scaleWent();
     await advance();
   }
 

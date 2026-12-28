@@ -18,11 +18,9 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
-import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { BrewRecordings } from '../../../../stores/brews/brew-recordings';
 import type { StopProgram } from '../../../../stores/preparations/stop-weight-rules';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { useFakeClock } from '../../../../test-utils/fake-clock';
@@ -70,7 +68,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   };
   let showMessage: jasmine.Spy;
   let stopped: jasmine.Spy;
-  let recordings: BrewRecordings;
 
   beforeEach(() => {
     settings = new Settings();
@@ -78,7 +75,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     settings.brew_timer_start_delay_active = false;
     data = new Brew();
     showMessage = jasmine.createSpy('showMessage');
-    recordings = new BrewRecordings();
     stopped = jasmine.createSpy('stopped');
     hand = new SessionByHand();
     graph = {
@@ -97,7 +93,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       session: () => hand.run,
       measured: new Map(),
       takenOver: {},
-      recordings,
       timerSeconds: signal(0),
       brewStartedAt: signal<number | undefined>(undefined),
       settings,
@@ -111,7 +106,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timer: timerField(0, 0),
       timeTicked: { next: () => undefined },
       stopped: { next: stopped },
-      scaleRecording: signal(false),
       graph: () => graph,
       beverageNote: signal(''),
       vesselWords: { t: (key: string) => key, grams: String },
@@ -522,31 +516,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await component.calculateBrewBeverageQuantity();
 
       expect(data.brew_beverage_quantity).toBe(36.4);
-    });
-  });
-
-  describe('telling that the brew is recorded', () => {
-    const tick = (running: boolean) => {
-      Object.assign(component.timer, { isTimerRunning: () => running });
-      component.brewTimeTicked();
-    };
-
-    // The machine starts the timer without the form; its ticks tell.
-    it('follows the timer, whoever started or stopped it', () => {
-      tick(true);
-      expect(recordings.any()).toBeTrue();
-
-      tick(false);
-      expect(recordings.any()).toBeFalse();
-    });
-
-    it('ends with the form', () => {
-      Object.assign(graph, { destroy: () => undefined });
-      tick(true);
-
-      component.ngOnDestroy();
-
-      expect(recordings.any()).toBeFalse();
     });
   });
 

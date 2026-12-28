@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER } from 'rxjs';
 
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import type { Brew } from '../../../../classes/brew/brew';
@@ -12,7 +11,6 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -123,13 +121,6 @@ describe('BrewBrewingGraphComponent chips', () => {
         { provide: Platform, useValue: { is: () => true } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            getScale: () => state.scale(),
-            attachOnEvent: () => NEVER,
-          },
-        },
       ],
     });
     hand = new SessionByHand();

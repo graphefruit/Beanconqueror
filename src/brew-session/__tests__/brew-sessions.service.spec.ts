@@ -13,11 +13,21 @@ import { Subject } from 'rxjs';
 
 import { Settings } from '../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import {
+  CoffeeBluetoothDevicesService,
+  CoffeeBluetoothServiceEvent,
+} from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ScaleSwitch } from '../../services/scale-switch.service';
 import { UILog } from '../../services/uiLog';
+import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { DeviceState } from '../../stores/devices/device-state';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { BREW_FORM } from '../brew-modes';
+import {
+  BARISTA_SERIES,
+  BREW_FORM,
+  STORED_BREW,
+  type BrewMode,
+} from '../brew-modes';
 import type {
   BrewPlan,
   BrewSession,
@@ -26,7 +36,7 @@ import type {
 } from '../brew-session';
 import { BrewSessions, openForFormerForm } from '../brew-sessions.service';
 import type { FormerFormSession } from '../former-form';
-import { RecordedPressure } from './recorded-devices';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { AN_ESPRESSO } from './session-by-hand';
 
 describe('BrewSessions', () => {
@@ -55,20 +65,26 @@ describe('BrewSessions', () => {
 
 /** What a session does with the app is in the specs of whole brews. */
 describe('A session that a screen has opened', () => {
+  const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
   const plan = signal(AN_ESPRESSO);
   let screen: EnvironmentInjector;
   let session: FormerFormSession;
   let sensor: RecordedPressure;
   let moments$: Subject<MachineMoment>;
+  let bluetooth$: Subject<CoffeeBluetoothServiceEvent>;
+  let scaleFor: jasmine.Spy;
 
   beforeEach(async () => {
+    bluetooth$ = new Subject();
+    scaleFor = jasmine.createSpy('follow');
     TestBed.configureTestingModule({
       providers: [
         {
           provide: CoffeeBluetoothDevicesService,
-          useValue: { scaleTarget: () => '' },
+          useValue: { attachOnEvent: () => bluetooth$, scaleTarget: () => '' },
         },
         { provide: Platform, useValue: { is: () => true } },
+        { provide: ScaleSwitch, useValue: { follow: scaleFor } },
         {
           provide: SettingsStore,
           useValue: { settings: signal(new Settings()) },
@@ -79,12 +95,17 @@ describe('A session that a screen has opened', () => {
     });
     plan.set(AN_ESPRESSO);
     sensor = new RecordedPressure();
-    moments$ = new Subject();
     TestBed.inject(DeviceState).setPressureDevice(sensor);
+    await open();
+  });
+
+  async function open(mode: BrewMode = BREW_FORM): Promise<void> {
+    leave();
+    moments$ = new Subject();
     screen = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     session = runInInjectionContext(screen, () =>
       openForFormerForm({
-        mode: BREW_FORM,
+        mode,
         plan,
         machine: { connection: signal(undefined), moments$ },
         marks: () => [],
@@ -98,29 +119,101 @@ describe('A session that a screen has opened', () => {
     );
     await session.open();
     TestBed.tick();
-  });
+  }
+
+  afterEach(() => leave());
+
+  /** Also once more: an injector can be destroyed only once. */
+  function leave(): void {
+    screen?.destroy();
+    screen = undefined;
+  }
+
+  const choose = (style: PREPARATION_STYLE_TYPE) => {
+    plan.set({ ...AN_ESPRESSO, style });
+    TestBed.tick();
+  };
 
   it('follows by itself what changes who measures the brew', () => {
     expect(sensor.commands).toEqual(['ZERO', 'ENABLE']);
 
-    plan.set({ ...AN_ESPRESSO, style: PREPARATION_STYLE_TYPE.POUR_OVER });
-    TestBed.tick();
+    choose(POUR_OVER);
     expect(sensor.commands).toEqual(['ZERO', 'ENABLE', 'DISABLE']);
+  });
 
-    screen.destroy();
+  it('hears of each device that comes or goes', () => {
+    const state = TestBed.inject(DeviceState);
+    const scale = new RecordedScale();
+    state.setScale(scale);
+    bluetooth$.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
+    expect(scale.flowChange.observed).toBeTrue();
+
+    state.setScale(null);
+    bluetooth$.next(CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE);
+    bluetooth$.next(CoffeeBluetoothServiceEvent.CONNECTED_REFRACTOMETER);
+    expect(scale.flowChange.observed).toBeFalse();
+    expect(sensor.commands).toEqual(['ZERO', 'ENABLE']);
+  });
+
+  it('looks for the scale of its method on opening and on each change of that', () => {
+    expect(scaleFor.calls.allArgs()).toEqual([[ESPRESSO, true]]);
+
+    choose(POUR_OVER);
+    expect(scaleFor.calls.allArgs()).toEqual([
+      [ESPRESSO, true],
+      [POUR_OVER, false],
+    ]);
+  });
+
+  it('takes the scale for espresso in a series, and looks for none beside a stored brew', async () => {
+    plan.set({ ...AN_ESPRESSO, style: POUR_OVER });
+    scaleFor.calls.reset();
+    await open(BARISTA_SERIES);
+    expect(scaleFor).toHaveBeenCalledOnceWith(ESPRESSO, true);
+
+    scaleFor.calls.reset();
+    await open(STORED_BREW);
+    expect(scaleFor).not.toHaveBeenCalled();
+  });
+
+  it('keeps the scale of a brew until its reset, also after its end', async () => {
+    scaleFor.calls.reset();
+    await session.start('button');
+    choose(POUR_OVER);
+    session.stop('button');
+    TestBed.tick();
+    expect(scaleFor).not.toHaveBeenCalled();
+
+    void session.reset();
+    TestBed.tick();
+    expect(scaleFor).toHaveBeenCalledOnceWith(POUR_OVER, false);
+  });
+
+  it('tells the app that a brew runs, whoever has started or stopped it, until it ends', async () => {
+    const recordings = TestBed.inject(BrewRecordings);
+    expect(recordings.any()).toBeFalse();
+    await session.start('button');
+    expect(recordings.any()).toBeTrue();
+    session.stop('machineEnded');
+    expect(recordings.any()).toBeFalse();
+
+    session.resume('scaleButton');
+    expect(recordings.any()).toBeTrue();
+    leave();
+    expect(recordings.any()).toBeFalse();
   });
 
   it('ends with the screen, and nothing that changes later reaches a device', () => {
     let isTold = true;
     session.readings.changes$.subscribe({ complete: () => (isTold = false) });
 
-    screen.destroy();
+    leave();
     expect(isTold).toBeFalse();
     expect(moments$.observed).toBeFalse();
+    expect(bluetooth$.observed).toBeFalse();
     const sent = [...sensor.commands];
 
-    plan.set({ ...AN_ESPRESSO, style: PREPARATION_STYLE_TYPE.POUR_OVER });
-    TestBed.tick();
+    choose(POUR_OVER);
     expect(sensor.commands).toEqual(sent);
   });
 });

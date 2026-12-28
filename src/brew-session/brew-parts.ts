@@ -1,5 +1,7 @@
 import { computed, type Signal } from '@angular/core';
 
+import type { Observable } from 'rxjs';
+
 import { BrewFlow } from '../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../interfaces/settings/iSettings';
@@ -13,6 +15,7 @@ import {
 import { BrewEnd } from './brew-end';
 import type { BrewSessionOptions } from './brew-session';
 import { BrewSources } from './brew-sources';
+import type { DeviceChange } from './device-watch';
 import { FlowRecorder, type ChartSink } from './flow-recorder';
 import {
   MachineLink,
@@ -46,6 +49,8 @@ export interface AppOfBrew {
     | 'temperatureConnected'
     | 'temperatureDevice'
   >;
+  /** Told at once, when `devices` has it. */
+  readonly deviceChanges$: Observable<DeviceChange>;
   /** The id of the scale that the app looks for while none is connected, '' for none. */
   readonly awaitedScale: () => string;
   /**
@@ -54,6 +59,8 @@ export interface AppOfBrew {
   readonly hasBluetooth: boolean;
   readonly settings: Signal<DeepReadonly<ISettings>>;
   readonly callWebhook: () => void;
+  /** Whether a brew runs here: the app opens none over it and lets go of no device then. */
+  readonly noteRecording: (runs: boolean) => void;
   /** Texts for the note of a brew. */
   readonly words: Pick<MachineLinkOptions, 'failed' | 'nameOfGeneral'>;
   readonly log: (line: string) => void;

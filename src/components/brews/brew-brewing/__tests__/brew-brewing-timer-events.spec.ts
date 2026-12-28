@@ -1,5 +1,3 @@
-import { signal } from '@angular/core';
-
 import { Subscription } from 'rxjs';
 
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
@@ -20,7 +18,7 @@ describe('BrewBrewingComponent timer events', () => {
   let showMessage: jasmine.Spy;
   let vibrate: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
-  let scaleRecording: ReturnType<typeof signal<boolean>>;
+  let session: SessionByHand['run'];
 
   beforeEach(() => {
     timer = jasmine.createSpyObj('BrewTimerComponent', [
@@ -36,10 +34,9 @@ describe('BrewBrewingComponent timer events', () => {
     showMessage = jasmine.createSpy('showMessage');
     vibrate = jasmine.createSpy('vibrate');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
-    scaleRecording = signal(false);
-    const { run } = new SessionByHand();
+    session = new SessionByHand().run;
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
-      session: () => run,
+      session: () => session,
       timer,
       brewBrewingGraphEl: graph,
       settings: {
@@ -48,7 +45,6 @@ describe('BrewBrewingComponent timer events', () => {
       },
       hapticService: { vibrate },
       uiHelper: { openExternalWebpage },
-      scaleRecording,
       takeMeasured: () => undefined,
       checkChanges: () => undefined,
       uiAlert: { showMessage },
@@ -61,16 +57,38 @@ describe('BrewBrewingComponent timer events', () => {
     );
   const STARTED: BrewEvent = { kind: 'started', by: 'button' };
 
-  it('has a recording of the scale once the brew starts or waits for its machine', () => {
-    hear({ kind: 'waiting', for: 'scale' });
-    expect(scaleRecording()).toBeFalse();
-    hear({ kind: 'waiting', for: 'machine' });
-    expect(scaleRecording()).toBeTrue();
+  describe('asked for a reset at the scale', () => {
+    let reset: jasmine.Spy;
+    let answer: 'YES' | 'NO';
 
-    scaleRecording.set(false);
-    hear(STARTED);
-    expect(scaleRecording()).toBeTrue();
-    expect(vibrate).not.toHaveBeenCalled();
+    beforeEach(() => {
+      reset = spyOn(session, 'reset').and.resolveTo();
+      answer = 'YES';
+      Object.assign(component, {
+        uiAlert: { showConfirm: () => Promise.resolve(answer) },
+        changeDetectorRef: { markForCheck: () => undefined },
+      });
+    });
+
+    const ask = async () => {
+      hear({ kind: 'resetAtScale' });
+      await Promise.resolve();
+    };
+
+    it('throws the brew away with a yes alone', async () => {
+      answer = 'NO';
+      await ask();
+      expect(reset).not.toHaveBeenCalled();
+      answer = 'YES';
+      await ask();
+      expect(reset).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing in a form that does not show the time', async () => {
+      component.timer = undefined;
+      await ask();
+      expect(reset).not.toHaveBeenCalled();
+    });
   });
 
   it('vibrates at the start when haptic feedback for it is on, but not yet in the wait nor in the barista mode', () => {

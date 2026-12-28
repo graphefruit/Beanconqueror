@@ -34,16 +34,21 @@ export interface OpenBarista {
   ) => Promise<void>;
 }
 
+type OpensBarista = (setup?: BaristaSetup) => Promise<OpenBarista>;
+
 /** useBrewSession() for specs of the page of the barista mode; the returned function opens it. */
-export function useBaristaMode(): (
-  setup?: BaristaSetup,
-) => Promise<OpenBarista> {
+export function useBaristaMode(): OpensBarista {
+  return useBaristaShots().open;
+}
+
+/** The same with test(), for cases that need nothing of that page, see useBrewSession(). */
+export function useBaristaShots() {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openBaristaMode } = useBrewSession(
+  const { expectUnseen, openBaristaMode, test } = useBrewSession(
     (own) => (driver = own),
   );
 
-  return async ({
+  const open: OpensBarista = async ({
     stored = { stopAtWeightP1: 36 },
     youmod = false,
     scale = new RecordedScale(),
@@ -70,4 +75,5 @@ export function useBaristaMode(): (
     };
     return { driver, machine, scale, pull };
   };
+  return { open, test };
 }
