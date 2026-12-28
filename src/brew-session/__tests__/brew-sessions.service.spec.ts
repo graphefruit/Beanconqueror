@@ -1,6 +1,7 @@
 import {
   createEnvironmentInjector,
   EnvironmentInjector,
+  inject,
   runInInjectionContext,
   signal,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Settings } from '../../classes/settings/settings';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import {
   CoffeeBluetoothDevicesService,
@@ -32,6 +34,7 @@ import type {
   BrewPlan,
   BrewSession,
   BrewSessionOptions,
+  MachineConnection,
   MachineMoment,
 } from '../brew-session';
 import { BrewSessions, openForFormerForm } from '../brew-sessions.service';
@@ -67,6 +70,8 @@ describe('BrewSessions', () => {
 describe('A session that a screen has opened', () => {
   const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
   const plan = signal(AN_ESPRESSO);
+  /** Undefined as long as it is looked for. */
+  const connection = signal<MachineConnection | undefined>(undefined);
   let screen: EnvironmentInjector;
   let session: FormerFormSession;
   let sensor: RecordedPressure;
@@ -94,20 +99,25 @@ describe('A session that a screen has opened', () => {
       ],
     });
     plan.set(AN_ESPRESSO);
+    connection.set(undefined);
     sensor = new RecordedPressure();
     TestBed.inject(DeviceState).setPressureDevice(sensor);
     await open();
   });
 
-  async function open(mode: BrewMode = BREW_FORM): Promise<void> {
+  function newScreen(): void {
     leave();
     moments$ = new Subject();
     screen = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+  }
+
+  async function open(mode: BrewMode = BREW_FORM): Promise<void> {
+    newScreen();
     session = runInInjectionContext(screen, () =>
       openForFormerForm({
         mode,
         plan,
-        machine: { connection: signal(undefined), moments$ },
+        machine: { connection, moments$ },
         marks: () => [],
         clockSetBySession: () => undefined,
         cover: (work) => work(),
@@ -214,5 +224,61 @@ describe('A session that a screen has opened', () => {
 
     choose(POUR_OVER);
     expect(sensor.commands).toEqual(sent);
+  });
+  describe('for itself', () => {
+    let scale: RecordedScale;
+    const openForScreen = () => {
+      newScreen();
+      const opened = runInInjectionContext(screen, () =>
+        inject(BrewSessions).open({
+          mode: BREW_FORM,
+          plan,
+          machine: { connection, moments$ },
+        }),
+      );
+      TestBed.tick();
+      return opened;
+    };
+
+    beforeEach(() => {
+      scale = new RecordedScale();
+      TestBed.inject(DeviceState).setScale(scale);
+    });
+
+    it('gets the devices ready once the machine is found or not, and only once', async () => {
+      const lookedFor: MachineConnection = {
+        type: PreparationDeviceType.SANREMO_YOU,
+        connected: undefined,
+        driver: undefined,
+        lag: () => 0,
+      };
+      connection.set(lookedFor);
+      const opened = openForScreen();
+      expect(opened.busy()).toEqual({ why: 'machine' });
+      expect(scale.commands).toEqual([]);
+
+      connection.set({ ...lookedFor, connected: false });
+      TestBed.tick();
+      expect(scale.commands).toEqual(['TARE']);
+      expect(opened.busy()).toBeNull();
+
+      connection.set(undefined);
+      TestBed.tick();
+      expect(scale.commands).toEqual(['TARE']);
+    });
+
+    it('is worked by what it offers, and stops the timer of the scale as it goes', async () => {
+      const opened = openForScreen();
+      expect(opened.offers().has('start')).toBeTrue();
+      opened.press('start');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(opened.state().phase).toBe('running');
+
+      const before = scale.commands.length;
+      leave();
+      expect(scale.commands.slice(before)).toEqual(['STOP']);
+      opened.press('finish');
+      expect(opened.state().phase).toBe('running');
+    });
   });
 });

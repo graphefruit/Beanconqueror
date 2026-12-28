@@ -150,7 +150,13 @@ const SESSION_SERVICE_IMPORTS = [
   },
   {
     regex: '^@angular/core$',
-    allowImportNames: ['DestroyRef', 'effect', 'inject', 'untracked'],
+    allowImportNames: [
+      'DestroyRef',
+      'effect',
+      'inject',
+      'Service',
+      'untracked',
+    ],
     message: FOR_THE_SERVICE,
   },
   {

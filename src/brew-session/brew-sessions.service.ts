@@ -1,4 +1,4 @@
-import { DestroyRef, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, effect, inject, Service, untracked } from '@angular/core';
 
 import { Platform } from '@ionic/angular';
 
@@ -21,6 +21,7 @@ import { BrewRun } from './brew-run';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
 import type { DeviceChange } from './device-watch';
 import type { FormerFormOptions, FormerFormSession } from './former-form';
+import { isLookedFor } from './rules/machine-capabilities';
 
 /** What each event says of a device that a brew uses. */
 const DEVICE_CHANGES: Partial<
@@ -54,20 +55,43 @@ const DEVICE_CHANGES: Partial<
 
 /**
  * Opens a session for a screen: `inject(BrewSessions).open({ … })` as a field, so in an
- * injection context. The session ends with the screen.
+ * injection context. The devices get ready by themselves as soon as the first search for the machine
+ * is over, and the session ends with the screen.
  */
-export abstract class BrewSessions {
-  public abstract open(options: BrewSessionOptions): BrewSession;
+@Service()
+export class BrewSessions {
+  public open(options: BrewSessionOptions): BrewSession {
+    const run = runBrew(options, () => run.leave());
+    let isOpen = false;
+    effect(() => {
+      if (!isOpen && !isLookedFor(options.machine?.connection())) {
+        isOpen = true;
+        untracked(() => void run.open());
+      }
+    });
+    return run;
+  }
 }
 
-/** The same for the old form, which still does a part of it by itself, see FormerFormSession. */
+/** The same for the old form, which says by itself when it opens and closes, see FormerFormSession. */
 export function openForFormerForm(
   options: FormerFormOptions,
 ): FormerFormSession {
+  return runBrew(options);
+}
+
+/** @param leaves what comes before the end, with which nobody can tell a device anything any more */
+function runBrew(
+  options: BrewSessionOptions | FormerFormOptions,
+  leaves?: () => void,
+): BrewRun {
   const run = new BrewRun(options, appOfBrew());
   effect(() => run.followSources());
   followMethodWithScale(options, () => run.parts.scaleLink.isHeld());
-  inject(DestroyRef).onDestroy(() => run.dispose());
+  inject(DestroyRef).onDestroy(() => {
+    leaves?.();
+    run.dispose();
+  });
   return run;
 }
 
