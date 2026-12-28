@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import type { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { BrewEvent } from '../../../../brew-session/brew-session';
 import type { FormerForm } from '../../../../brew-session/former-form';
 import type { SeriesId } from '../../graph/series-def';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -33,8 +34,12 @@ export function graphOn(
     },
     differs,
   );
-  hand.run.follow(
-    (graph as unknown as { transitions(): FormerForm }).transitions(),
-  );
+  const form = graph as unknown as {
+    transitions(): FormerForm;
+    brewTells(event: BrewEvent): void;
+    readonly hears: Subscription;
+  };
+  hand.run.follow(form.transitions());
+  form.hears.add(hand.run.events$.subscribe((event) => form.brewTells(event)));
   return graph;
 }

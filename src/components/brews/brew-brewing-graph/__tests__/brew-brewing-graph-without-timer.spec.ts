@@ -25,7 +25,7 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
     config.onUnhandledError = (error) => unhandledErrors.push(error);
 
     scale = new SayingScale();
-    hand = new SessionByHand();
+    hand = new SessionByHand({ showsTime: () => false });
     hand.connect(scale);
     component = graphOn(hand, {
       data: new Brew(),

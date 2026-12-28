@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import type { FormerFormSession } from '../../../../brew-session/former-form';
 import type { StartCause } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -25,11 +26,10 @@ describe('BrewBrewingComponent bar', () => {
     dripTime: () => void;
   }>;
   let graph: jasmine.SpyObj<{
-    deattachToScaleListening: () => void;
-    giveUpScaleWait: () => void;
     awaitsShot: () => boolean;
     beginShot: () => void;
   }>;
+  let session: jasmine.SpyObj<Pick<FormerFormSession, 'stopWaiting'>>;
   let announce: jasmine.Spy;
   const ignored = signal(false);
   const range = signal<{ nativeElement: HTMLElement } | undefined>(undefined);
@@ -51,11 +51,10 @@ describe('BrewBrewingComponent bar', () => {
     timer.bloomTime.and.callFake(() => (data.coffee_blooming_time = 40));
     timer.dripTime.and.callFake(() => (data.coffee_first_drip_time = 52));
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
-      'deattachToScaleListening',
-      'giveUpScaleWait',
       'awaitsShot',
       'beginShot',
     ]);
+    session = jasmine.createSpyObj('BrewSession', ['stopWaiting']);
     announce = jasmine.createSpy('announce');
     ignored.set(false);
     range.set(undefined);
@@ -63,6 +62,7 @@ describe('BrewBrewingComponent bar', () => {
       data,
       timer,
       brewBrewingGraphEl: graph,
+      session: () => session,
       announcer: { announce },
       translate: {
         instant: (key: string) =>
@@ -94,14 +94,12 @@ describe('BrewBrewingComponent bar', () => {
     expect(timer.startListening).toHaveBeenCalledTimes(1);
 
     component.barPressed('startNow');
-    expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
     expect(timer.__startTimer).toHaveBeenCalledOnceWith('startNow');
   });
 
   it('stops waiting for the scale, which the timer has no part in, and says so', () => {
     component.barPressed('stopWaiting');
-    expect(graph.giveUpScaleWait).toHaveBeenCalledTimes(1);
-    expect(timer.reset).not.toHaveBeenCalled();
+    expect(session.stopWaiting).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledOnceWith(
       'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
     );
@@ -179,7 +177,7 @@ describe('BrewBrewingComponent bar', () => {
 
     announce.calls.reset();
     component.barPressed('stopWaiting');
-    expect(timer.reset).toHaveBeenCalledTimes(1);
+    expect(session.stopWaiting).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.WAITING_STOPPED');
   });
 

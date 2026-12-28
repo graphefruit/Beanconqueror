@@ -1948,9 +1948,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -2019,7 +2016,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
+      "count": 7
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 5

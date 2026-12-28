@@ -3,46 +3,41 @@ import { signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { BrewEvent } from '../../../../brew-session/brew-session';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** The form hands the timer's events on to the graph and the device. */
 describe('BrewBrewingComponent timer events', () => {
   let component: BrewBrewingComponent;
-  let running: boolean;
   let timer: jasmine.SpyObj<{
-    isTimerRunning: () => boolean;
     getSeconds: () => number;
+    isTimerRunning: () => boolean;
   }>;
   let graph: jasmine.SpyObj<{
-    timerStarted: (_event: unknown) => void;
-    startListeningToScaleChange: (_event: unknown) => void;
     ignoreWeightClicked: () => void;
     unignoreWeightClicked: () => void;
   }>;
+  let showMessage: jasmine.Spy;
   let vibrate: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
   let scaleRecording: ReturnType<typeof signal<boolean>>;
 
   beforeEach(() => {
-    running = false;
     timer = jasmine.createSpyObj('BrewTimerComponent', [
-      'isTimerRunning',
       'getSeconds',
+      'isTimerRunning',
     ]);
-    timer.isTimerRunning.and.callFake(() => running);
     timer.getSeconds.and.returnValue(27);
+    timer.isTimerRunning.and.returnValue(false);
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
-      'timerStarted',
-      'awaitsShot',
-      'startListeningToScaleChange',
       'ignoreWeightClicked',
       'unignoreWeightClicked',
     ]);
+    showMessage = jasmine.createSpy('showMessage');
     vibrate = jasmine.createSpy('vibrate');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     scaleRecording = signal(false);
     const { run } = new SessionByHand();
-    graph.timerStarted.and.callFake(() => run.progress.begins());
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       session: () => run,
       timer,
@@ -54,42 +49,59 @@ describe('BrewBrewingComponent timer events', () => {
       hapticService: { vibrate },
       uiHelper: { openExternalWebpage },
       scaleRecording,
+      takeMeasured: () => undefined,
+      checkChanges: () => undefined,
+      uiAlert: { showMessage },
     }) as BrewBrewingComponent;
   });
 
-  it('starts the graph recording when the timer starts', async () => {
-    await component.timerStarted('button');
+  const hear = (event: BrewEvent) =>
+    (component as unknown as { brewTells(event: BrewEvent): void }).brewTells(
+      event,
+    );
+  const STARTED: BrewEvent = { kind: 'started', by: 'button' };
 
-    expect(graph.timerStarted).toHaveBeenCalledOnceWith('button');
+  it('has a recording of the scale once the brew starts or waits for its machine', () => {
+    hear({ kind: 'waiting', for: 'scale' });
+    expect(scaleRecording()).toBeFalse();
+    hear({ kind: 'waiting', for: 'machine' });
+    expect(scaleRecording()).toBeTrue();
+
+    scaleRecording.set(false);
+    hear(STARTED);
     expect(scaleRecording()).toBeTrue();
     expect(vibrate).not.toHaveBeenCalled();
   });
 
-  it('vibrates at the start when haptic feedback for it is on', async () => {
+  it('vibrates at the start when haptic feedback for it is on, but not yet in the wait nor in the barista mode', () => {
     component.settings.haptic_feedback_active = true;
     component.settings.haptic_feedback_brew_started = true;
 
-    await component.timerStarted('button');
+    hear({ kind: 'waiting', for: 'machine' });
+    expect(vibrate).not.toHaveBeenCalled();
+    hear(STARTED);
+    expect(vibrate).toHaveBeenCalledTimes(1);
 
+    component.baristamode = true;
+    hear(STARTED);
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
-  // Weight, pressure and temperature thresholds may each start the brew.
-  it('ignores a second start while the timer already runs', async () => {
-    running = true;
-
-    await component.timerStarted('pressure');
-
-    expect(graph.timerStarted).not.toHaveBeenCalled();
-    expect(scaleRecording()).toBeFalse();
+  it('says why a start is refused', () => {
+    hear({ kind: 'startRefused', why: 'lockedByDevice' });
+    hear({ kind: 'startRefused', why: 'lockedByMachine' });
+    expect(showMessage.calls.allArgs().map(([text]: [string]) => text)).toEqual(
+      [
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
+      ],
+    );
   });
 
-  it('hands listening to the scale and ignoring its weight on to the graph', async () => {
-    await component.startListeningToScaleChange('scale');
+  it('hands ignoring the weight of the scale on to the graph', () => {
     component.ignoreWeightClicked();
     component.unignoreWeightClicked();
 
-    expect(graph.startListeningToScaleChange).toHaveBeenCalledOnceWith('scale');
     expect(graph.ignoreWeightClicked).toHaveBeenCalledTimes(1);
     expect(graph.unignoreWeightClicked).toHaveBeenCalledTimes(1);
   });

@@ -28,6 +28,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       settings: {
         language: 'de',
         bluetooth_command_delay: 0,
+        bluetooth_scale_tare_on_start_timer: false,
         text_to_speech_active: true,
         text_to_speech_weight: true,
         text_to_speech_brew_time: true,
@@ -95,8 +96,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('says the weight that counts for the brew while it runs, not another one the scale shows', async () => {
     create();
-    void component.timerStarted('button');
-    hand.run.clock.start();
+    await hand.run.start('button');
     await advance(500);
     expect(said()).withContext('before the first one').toEqual([]);
 
@@ -149,8 +149,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     component.attachToTextToSpeechChange();
     await advance(500);
 
-    void component.timerStarted('button');
-    hand.run.clock.start();
+    await hand.run.start('button');
     brew(31.46);
     await advance(1000);
 
@@ -159,8 +158,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('is silent while paused and says the brew weight again on resume', async () => {
     create();
-    void component.timerStarted('button');
-    hand.run.clock.start();
+    await hand.run.start('button');
     brew(31.46);
     await advance(500);
 
@@ -174,8 +172,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('says the weight again when the scale button resumes a paused brew', async () => {
     create();
-    void component.timerStarted('button');
-    hand.run.clock.start();
+    await hand.run.start('button');
     brew(31.46);
     await advance(500);
 
@@ -190,8 +187,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('starts again after a reset', async () => {
     create();
-    void component.timerStarted('button');
-    hand.run.clock.start();
+    await hand.run.start('button');
     hand.run.clock.pause();
     await advance(500);
     textToSpeech.speak.calls.reset();
@@ -209,7 +205,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     component.attachToTextToSpeechChange();
 
     component.ngOnDestroy();
-    void component.timerStarted('button');
+    await hand.run.start('button');
     await advance(5000);
 
     expect(textToSpeech.speak.calls.count()).toBe(0);

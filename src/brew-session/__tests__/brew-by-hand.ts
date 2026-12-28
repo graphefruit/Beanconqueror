@@ -1,13 +1,9 @@
+import { Subscription } from 'rxjs';
+
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
-import type { ISettings } from '../../interfaces/settings/iSettings';
-import type { DeepReadonly } from '../../stores/core/read-only';
 import type { FormerForm, FormerFormSession } from '../former-form';
 import { firstDripTime } from '../rules/first-drip';
-import {
-  isTap,
-  scaleButtonStarts,
-  type StartCause,
-} from '../rules/start-rules';
+import { scaleButtonStarts, type StartCause } from '../rules/start-rules';
 import type { ClockTime } from '../rules/timer-status';
 
 const notYet = (what: string) => (): never => {
@@ -29,19 +25,16 @@ export class BrewByHand implements FormerForm {
   public readonly goesOn = nothing;
   public readonly stops = nothing;
   public readonly isSetBack = () => Promise.resolve();
+  public readonly listensForWeight = nothing;
   public readonly named = nothing;
   public readonly notice = nothing;
   public readonly silent = nothing;
   public readonly weightMadeUp = nothing;
   // What no played brew has needed so far.
   public readonly reachable = notYet('its machine answers after all');
-  public readonly sensorStarts = notYet('a sensor starts it');
   public readonly unreachable = notYet('its machine cannot be reached');
 
-  constructor(
-    private readonly session: FormerFormSession,
-    private readonly settings: () => DeepReadonly<ISettings>,
-  ) {
+  constructor(private readonly session: FormerFormSession) {
     session.follow(this);
     session.parts.scaleLink.read({
       button: (command) =>
@@ -51,17 +44,6 @@ export class BrewByHand implements FormerForm {
       if (kind === 'reset') {
         this.drip = undefined;
       }
-    });
-  }
-
-  public async start(by: StartCause): Promise<void> {
-    const { parts, progress } = this.session;
-    progress.starts();
-    await this.getReady(by);
-    progress.pass(() => {
-      this.begin(by);
-      parts.clock.start();
-      this.session.timeChanged();
     });
   }
 
@@ -114,7 +96,7 @@ export class BrewByHand implements FormerForm {
     const { parts } = this.session;
     const { machineLink } = parts;
     const { listening } = machineLink;
-    await this.getReady('button');
+    await this.session.brewStart.getReady('button', new Subscription());
     if (machineLink.listening === listening) {
       this.session.progress.pass(() => {
         parts.replaceRecording();
@@ -135,22 +117,13 @@ export class BrewByHand implements FormerForm {
     this.drip = undefined;
     parts.clock.reset();
     if (this.isSeries()) {
-      this.begin(by);
+      this.session.record(by);
     }
     parts.clock.start();
     this.session.timeChanged();
     if (hasWaited) {
       parts.replaceRecording();
-      if (this.taresAtStart()) {
-        void parts.scaleLink.tare();
-      }
-    }
-  }
-
-  /** A tap waits until the scale is tared. */
-  private async getReady(by: StartCause): Promise<void> {
-    if (isTap(by) && this.taresAtStart()) {
-      await this.session.parts.scaleLink.settleAtZero();
+      void this.session.brewStart.tare();
     }
   }
 
@@ -173,52 +146,12 @@ export class BrewByHand implements FormerForm {
       if (started) {
         this.session.resume('scaleButton');
       } else {
-        void this.start('scaleButton');
+        void this.session.start('scaleButton');
       }
     }
   }
 
-  /** All but the clock, which comes last. */
-  private begin(by: StartCause): void {
-    const { parts, progress } = this.session;
-    const { brewSources, machineLink, sensorLinks, weightStops } = parts;
-    if (machineLink.prepareStart(by) === 'awaited') {
-      progress.waits('machine', by);
-    } else {
-      progress.begins(by);
-    }
-    weightStops.start();
-    parts.scaleLink.releaseRecording();
-    this.listenToScale(by, () => {
-      brewSources.machineAnswered();
-      brewSources.hold();
-      progress.tellNow();
-    });
-    sensorLinks.start(by);
-    machineLink.begin();
-  }
-
-  /** The brew keeps the scale that it has now; its timer runs along, unless that has begun it. */
-  private listenToScale(by: StartCause, once: () => void = nothing): void {
-    const { readingPath, scaleLink } = this.session.parts;
-    scaleLink.holdForRecording();
-    once();
-    if (by !== 'scaleButton') {
-      void scaleLink.timer(SCALE_TIMER_COMMAND.START);
-    }
-    readingPath.recordScale();
-  }
-
   private isSeries(): boolean {
     return this.session.mode.shots === 'series';
-  }
-
-  private taresAtStart(): boolean {
-    const { scaleLink } = this.session.parts;
-    return (
-      this.settings().bluetooth_scale_tare_on_start_timer &&
-      scaleLink.canTare() &&
-      scaleLink.weight() !== 0
-    );
   }
 }

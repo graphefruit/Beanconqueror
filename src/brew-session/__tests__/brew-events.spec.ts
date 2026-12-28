@@ -389,7 +389,7 @@ describe('What a brew tells', () => {
       expect(driver.result().brew.brew_time).toBe(0);
     });
 
-    it('with a reset, after which the form has no brew either: no start is felt, and the scale follows the method', async () => {
+    it('with a reset, after which the form has no brew either: its start was felt, and the scale follows the method', async () => {
       await openEspresso({
         scale: new RecordedScale('espresso'),
         otherMethod: { style: PREPARATION_STYLE_TYPE.POUR_OVER },
@@ -404,7 +404,7 @@ describe('What a brew tells', () => {
       await driver.wait(1000);
       await driver.changeMethod();
 
-      expect(driver.result().vibrations).toBe(0);
+      expect(driver.result().vibrations).toBe(1);
       expect(driver.result().scalesLookedFor).toContain('filter');
     });
   });

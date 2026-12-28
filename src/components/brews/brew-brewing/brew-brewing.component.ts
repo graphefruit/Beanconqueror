@@ -58,15 +58,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
-import {
-  interval,
-  lastValueFrom,
-  map,
-  Subject,
-  Subscription,
-  takeWhile,
-  tap,
-} from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 
 import { BrewPopoverExtractionComponent } from 'src/app/brew/brew-popover-extraction/brew-popover-extraction.component';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
@@ -126,10 +118,7 @@ import {
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
 import {
-  isTap,
   shotStart,
-  StandingTime,
-  timeAtStart,
   type StartCause,
 } from '../../../brew-session/rules/start-rules';
 import {
@@ -439,7 +428,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly beverageNote = signal('');
   /** The multiple of the speech interval the brew timer reached last. */
   private spokenTimeStep: number | undefined;
-  private startPressedRunning = false;
   /** The recording that gave its lesson on the lag, see markLagTaught(). */
   private lagTaughtBy: BrewFlow | undefined;
 
@@ -834,10 +822,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.startByHand(timer);
         break;
       case 'stopWaiting':
-        this.stopWaiting(timer);
+        this.stopWaiting();
         break;
       case 'startNow':
-        this.brewBrewingGraphEl?.deattachToScaleListening();
         timer.__startTimer('startNow');
         break;
       case 'ignore':
@@ -870,13 +857,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /** The timer runs through the wait for the machine, but not through that for the first weight. */
-  private stopWaiting(_timer: BrewTimerComponent): void {
+  private stopWaiting(): void {
     const forMachine = this.brewBrewingGraphEl?.awaitsShot() === true;
-    if (forMachine) {
-      _timer.reset();
-    } else {
-      this.endWaitForScale();
-    }
+    this.session().stopWaiting();
+    this.offerWaitForScale();
     this.announcer.announce(
       this.translate.instant(
         forMachine
@@ -886,13 +870,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
-  /**
-   * The first weight does not start the brew any more: nobody wants it to, a
-   * machine was chosen or connected whose shot begins another way, or the scale
-   * went. The wait for it has to be tapped anew.
-   */
-  private endWaitForScale(): void {
-    this.brewBrewingGraphEl?.giveUpScaleWait();
+  /** The wait for the first weight is over, and has to be tapped anew. */
+  private offerWaitForScale(): void {
     if (this.timer) {
       this.timer.showListeningButton = this.timer.listeningButtonVisible;
     }
@@ -1001,7 +980,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     effect(() => this.followScale());
     effect(() => {
       if (!this.offeredStart().waitsForScale) {
-        untracked(() => this.endWaitForScale());
+        untracked(() => this.offerWaitForScale());
       }
     });
     this.allFieldsBuilt = new Promise((resolve) =>
@@ -1718,6 +1697,33 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (event.kind === 'reset') {
       this.takeReset(event.shot !== undefined);
     }
+    if (event.kind === 'startRefused') {
+      this.uiAlert.showMessage(
+        START_LOCKED[event.why],
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
+        undefined,
+        true,
+      );
+    }
+    this.followStart(event);
+  }
+
+  /** The page of the barista mode follows the shots by itself. */
+  private followStart(event: BrewEvent): void {
+    const isStarted = event.kind === 'started';
+    const awaitsShot = event.kind === 'waiting' && event.for === 'machine';
+    if (this.baristamode || (!isStarted && !awaitsShot)) {
+      return;
+    }
+    this.scaleRecording.set(true);
+    if (isStarted) {
+      this.feelStart();
+      // After a wait the clock runs already, and its next second is one to say.
+      this.speakBrewTime();
+    }
+    // The message over the app has taken the focus of Angular from a form that repeats a brew,
+    // and its graph would not follow any more.
+    this.checkChanges();
   }
 
   /** What was here is thrown away. `wasBrewed`: it was more than the wait for the machine. */
@@ -1763,7 +1769,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (session.progress.awaitsShot()) {
       void session.reset();
     } else {
-      this.endWaitForScale();
+      session.stopWaiting();
+      this.offerWaitForScale();
       this.endForSaving();
       this.endAutomaticSave();
     }
@@ -2061,8 +2068,25 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.data.coffee_blooming_time,
           this.data.coffee_first_drip_time,
         ],
-        clockSetBySession: () => this.takeTime(),
-        cover: (work) => this.uiAlert.withLoadingSpinner(work),
+        clockSetBySession: () => {
+          this.timer?.showClockTime();
+          this.takeTime();
+        },
+        cover: (work, secondsLeft) =>
+          secondsLeft === undefined
+            ? this.uiAlert.withLoadingSpinner(work)
+            : this.uiAlert.withLoadingSpinner(
+                work,
+                this.startingIn(secondsLeft),
+              ),
+        uncover: () => this.uiAlert.hideLoadingSpinner(),
+        countsDown: (secondsLeft) =>
+          this.uiAlert.setLoadingSpinnerMessage(
+            this.startingIn(secondsLeft),
+            false,
+          ),
+        showsTime: () => !!this.timer,
+        timeIsEntered: () => this.brewTimeEntered,
       }),
     );
     session.readings.changes$.subscribe(() => this.takeMeasured());
@@ -2079,29 +2103,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return 0;
   }
 
-  public async startListeningToScaleChange($event) {
-    this.brewBrewingGraphEl.startListeningToScaleChange($event);
+  private startingIn(time: number): string {
+    return this.translate.instant('STARTING_IN', { time }) as string;
   }
 
-  public async timerStarted(_cause: StartCause) {
-    if (this.timer.isTimerRunning()) {
-      //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
-      return;
-    }
-    this.brewBrewingGraphEl.timerStarted(_cause);
-    const { progress } = this.session();
-    // Whoever has heard of the start can have thrown the brew away by now.
-    if (!progress.records()) {
-      return;
-    }
-    this.scaleRecording.set(true);
-    if (!progress.awaitsShot()) {
-      this.feelStart();
-    }
+  public startListeningToScaleChange(): Promise<void> {
+    return this.session().waitForScale();
   }
 
   /** The brew began: with the tap, or with the report of the machine. */
-  protected feelStart(): void {
+  private feelStart(): void {
     if (
       this.settings.haptic_feedback_active &&
       this.settings.haptic_feedback_brew_started
@@ -2222,102 +2233,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public async timerStartPressed(_cause: StartCause) {
-    // Without the brew time parameter there is no timer, and a brew records
-    // only while it runs: a pressure or temperature threshold starts nothing.
-    // The graph has said so when the device connected.
-    if (!this.timer) {
-      return;
-    }
-    // A tap, the button of the scale and a sensor can all ask for the start, also
-    // while one of them still tares or waits. The clock belongs to the first.
-    if (this.startPressedRunning || this.timer.isTimerRunning()) {
-      return;
-    }
-    this.startPressedRunning = true;
-    try {
-      await this.startPressed(_cause);
-    } finally {
-      this.startPressedRunning = false;
-    }
-  }
-
-  private standingTime(): StandingTime {
-    return {
-      seconds: this.data.brew_time,
-      stored: this.isEdit,
-      measured: this.measured.has('brew_time'),
-      entered: this.brewTimeEntered,
-      suppliers: this.brewBrewingGraphEl.sources(),
-    };
-  }
-
-  private async startPressed(_cause: StartCause) {
-    const { progress } = this.session();
-    const time = timeAtStart(this.standingTime());
-    if (time === 'makesWay') {
-      this.timer.makeWay();
-    }
-    if (time === 'lockedByDevice' || time === 'lockedByMachine') {
-      progress.tell({ kind: 'startRefused', why: time });
-      this.uiAlert.showMessage(
-        START_LOCKED[time],
-        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
-        undefined,
-        true,
-      );
-      return;
-    }
-    progress.starts();
-    const open = await this.brewBrewingGraphEl.timerStartPressed(_cause);
-    if (!open) {
-      return;
-    }
-
-    if (
-      isTap(_cause) &&
-      this.settings.brew_timer_start_delay_active &&
-      !(await this.startDelay())
-    ) {
-      return;
-    }
-
-    /** We need to do check changes, because the resolve with the timer start delay, destroys the angualr focus, so the graph does not update anymore when you come from the Detail-Repeat view (Don't ask me why) **/
-    this.checkChanges();
-
-    await this.timerStarted(_cause);
-    if (progress.records()) {
-      this.timer.startTimer();
-    }
-  }
-
-  /**
-   * Counts the seconds down that the settings put before the start, no longer
-   * than the form is there. Resolves whether it still is, once the devices are
-   * ready for the start.
-   */
-  private async startDelay(): Promise<boolean> {
-    const seconds = this.settings.brew_timer_start_delay_time;
-    const startingIn = (time: number) =>
-      this.translate.instant('STARTING_IN', { time }) as string;
-    const shown = this.uiAlert.showLoadingSpinner(startingIn(seconds));
-    await lastValueFrom(
-      interval(1000).pipe(
-        map((passed) => seconds - 1 - passed),
-        takeWhile((left) => left > 0),
-        tap((left) =>
-          this.uiAlert.setLoadingSpinnerMessage(startingIn(left), false),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      ),
-      { defaultValue: undefined },
-    );
-    // A message that is still coming in cannot be hidden.
-    await shown;
-    void this.uiAlert.hideLoadingSpinner();
-    return (
-      !this.destroyRef.destroyed && this.brewBrewingGraphEl.startDelayOver()
-    );
+  public timerStartPressed(_cause: StartCause): Promise<void> {
+    return this.session().start(_cause);
   }
 
   /**

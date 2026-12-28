@@ -7,6 +7,7 @@ import {
 import type { BrewParts, BrewPartsListener } from './brew-parts';
 import type { BrewProgress } from './brew-progress';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
+import type { BrewStart } from './brew-start';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
 import type { SessionClock } from './session-clock';
@@ -44,8 +45,24 @@ export interface FormerFormOptions extends BrewSessionOptions {
    * before the session goes by it, as with what the form does with the clock by itself.
    */
   readonly clockSetBySession: () => void;
-  /** Lays a message over the app, does the work once that is up, and takes it away after that. */
-  readonly cover: (work: () => Promise<void>) => Promise<void>;
+  /**
+   * Lays a message over the app, does the work once that is up, and takes it away after that. With
+   * `secondsLeft` it counts down to the start, see `countsDown`.
+   */
+  readonly cover: (
+    work: () => Promise<void>,
+    secondsLeft?: number,
+  ) => Promise<void>;
+  readonly countsDown: (secondsLeft: number) => void;
+  /**
+   * Takes away what covers the app: two fingers of VoiceOver start a brew also under the message
+   * that its machine is looked for. Only asked for where the scale could be tared, as ever.
+   */
+  readonly uncover: () => Promise<void>;
+  /** Without the field of its time a form brews nothing, whatever asks for the start. */
+  readonly showsTime: () => boolean;
+  /** Somebody has entered the time that stands there, which the form takes by itself. */
+  readonly timeIsEntered: () => boolean;
 }
 
 /** What a session cannot do yet. The old form does it by itself, with the parts of the session. */
@@ -54,8 +71,10 @@ type StillInForm = 'enterTime' | 'offers' | 'press';
 /** What the old form still does of running a brew: the session tells it when. */
 export interface FormerForm extends Omit<
   BrewPartsListener,
-  'ends' | 'stopIsDue'
+  'ends' | 'sensorStarts' | 'stopIsDue'
 > {
+  /** The scale is set back, and the first weight on it starts the brew. */
+  listensForWeight(): void;
   /** The brew is over and recorded no more. Its devices hear of that only after this. */
   stops(): void;
   /** It goes on, and all of its devices know. */
@@ -81,6 +100,16 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
    */
   follow(form: FormerForm): () => void;
   ignoreWeight(ignored: boolean): void;
+  /** What lies before the start of a brew. Only what a machine reports still asks for it. */
+  readonly brewStart: BrewStart;
+  /** Resolves once the brew has begun or waits for its machine, or does not: see BrewStart.ask(). */
+  start(by: StartCause): Promise<void>;
+  /** The first weight starts the brew. Resolves once the scale is ready for it. */
+  waitForScale(): Promise<void>;
+  /** For the first weight or for the machine: the brew has not begun. */
+  stopWaiting(): void;
+  /** All that a start does but for the clock, for a shot that its machine reports. */
+  record(by: StartCause): void;
   /** Nothing, where the brew does not run: a machine goes on to report its end, also after "Done". */
   stop(cause: StopCause): void;
   /**

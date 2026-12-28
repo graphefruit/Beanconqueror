@@ -45,7 +45,6 @@ function timerField(seconds: number, milliseconds: number) {
     setTime: jasmine.createSpy('setTime'),
     isTimerRunning: () => false,
     beganAt: (): number | undefined => undefined,
-    startTimer: jasmine.createSpy('startTimer'),
   };
 }
 
@@ -59,8 +58,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   let settings: Settings;
   let data: Brew;
   let graph: {
-    timerStartPressed: jasmine.Spy;
-    timerStarted: jasmine.Spy;
     awaitsShot: () => boolean;
     moveTimeAxis: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
@@ -85,12 +82,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     stopped = jasmine.createSpy('stopped');
     hand = new SessionByHand();
     graph = {
-      timerStartPressed: jasmine
-        .createSpy('timerStartPressed')
-        .and.resolveTo(true),
-      timerStarted: jasmine
-        .createSpy('timerStarted')
-        .and.callFake(() => hand.run.progress.begins()),
       awaitsShot: () => false,
       moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
@@ -531,114 +522,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await component.calculateBrewBeverageQuantity();
 
       expect(data.brew_beverage_quantity).toBe(36.4);
-    });
-  });
-
-  describe('starting a timer that already shows a time', () => {
-    const startTimer = () =>
-      (component.timer as unknown as { startTimer: jasmine.Spy }).startTimer;
-
-    /** The timer has counted 25 seconds of this brew. */
-    beforeEach(() => {
-      component.timer = {
-        ...timerField(25, 0),
-        isTimerRunning: () => true,
-      } as unknown as BrewBrewingComponent['timer'];
-      component.brewTimeTicked();
-      component.timer.isTimerRunning = () => false;
-    });
-
-    const suppliedBy = (by: Partial<StandingTime['suppliers']>) =>
-      graph.sources.set({ ...NO_SUPPLIERS, machine: null, ...by });
-    const blockedWith = () =>
-      showMessage.calls.mostRecent()?.args[0] as string | undefined;
-
-    it('asks to reset the timer first while a scale weighs the brew', async () => {
-      suppliedBy({ weight: 'scale' });
-
-      await component.timerStartPressed('button');
-
-      expect(blockedWith()).toBe(
-        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-      );
-      expect(graph.timerStartPressed).not.toHaveBeenCalled();
-    });
-
-    it('asks to reset the timer first while a sensor measures the brew', async () => {
-      suppliedBy({ pressure: 'pressureSensor' });
-      await component.timerStartPressed('button');
-      suppliedBy({ temperature: 'thermometer' });
-      await component.timerStartPressed('button');
-
-      expect(showMessage).toHaveBeenCalledTimes(2);
-      expect(graph.timerStartPressed).not.toHaveBeenCalled();
-    });
-
-    it('gives the general hint while a machine weighs the brew', async () => {
-      suppliedBy({
-        machine: PreparationDeviceType.METICULOUS,
-        weight: 'machine',
-        pressure: 'machine',
-      });
-
-      await component.timerStartPressed('button');
-
-      expect(blockedWith()).toBe(
-        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
-      );
-      expect(graph.timerStartPressed).not.toHaveBeenCalled();
-    });
-
-    it('goes on from the time shown when no device measures the brew', async () => {
-      await component.timerStartPressed('button');
-
-      expect(showMessage).not.toHaveBeenCalled();
-      expect(graph.timerStartPressed).toHaveBeenCalled();
-      expect(startTimer()).toHaveBeenCalled();
-    });
-
-    describe('that no timer of this brew has counted', () => {
-      let makeWay: jasmine.Spy;
-
-      beforeEach(() => {
-        makeWay = jasmine
-          .createSpy('makeWay')
-          .and.callFake(() => (data.brew_time = 0));
-        component.measured.clear();
-        Object.assign(component, {
-          timer: { ...timerField(25, 0), makeWay },
-        });
-        suppliedBy({ weight: 'scale' });
-      });
-
-      it('starts at 0 when it is that of the last brew', async () => {
-        await component.timerStartPressed('pressure');
-
-        expect(makeWay).toHaveBeenCalledTimes(1);
-        expect(showMessage).not.toHaveBeenCalled();
-        expect(startTimer()).toHaveBeenCalled();
-      });
-
-      it('asks to reset it when it is stored with an edited brew', async () => {
-        component.isEdit = true;
-
-        await component.timerStartPressed('button');
-
-        expect(blockedWith()).toBe(
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-        );
-        expect(makeWay).not.toHaveBeenCalled();
-      });
-    });
-
-    it('starts a reset timer also with a scale', async () => {
-      data.brew_time = 0;
-      suppliedBy({ weight: 'scale' });
-
-      await component.timerStartPressed('button');
-
-      expect(showMessage).not.toHaveBeenCalled();
-      expect(startTimer()).toHaveBeenCalled();
     });
   });
 

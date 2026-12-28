@@ -14,7 +14,6 @@ import type {
 import type { IBrew } from '../../interfaces/brew/iBrew';
 import { jsonCopy } from '../../stores/core/read-only';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
-import { SettingsStore } from '../../stores/settings/settings.store';
 import { advance } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import type {
@@ -130,7 +129,7 @@ class BareBrewDriver implements Bare {
     switch (action) {
       case 'start':
       case 'waitForMachine':
-        await this.form.start('button');
+        await this.session.start('button');
         break;
       case 'finish':
         this.session.stop('button');
@@ -273,7 +272,6 @@ class BareBrewDriver implements Bare {
     const { mode, style } = setup;
     const isSeries = mode === 'barista';
     const [method] = TestBed.inject(PreparationStore).entries();
-    const { settings } = TestBed.inject(SettingsStore);
     this.method = new MachineAtMethod(
       method as ConstructorParameters<typeof MachineAtMethod>[0],
       this.machine?.brewParams,
@@ -298,9 +296,13 @@ class BareBrewDriver implements Bare {
         marks: () => [this.form.drip?.seconds ?? 0],
         clockSetBySession: () => undefined,
         cover: (work) => work(),
+        countsDown: () => undefined,
+        uncover: () => Promise.resolve(),
+        showsTime: () => true,
+        timeIsEntered: () => false,
       }),
     );
-    this.form = new BrewByHand(this.session, settings);
+    this.form = new BrewByHand(this.session);
     this.session.readings.changes$.subscribe((reading) =>
       this.told.push(reading),
     );

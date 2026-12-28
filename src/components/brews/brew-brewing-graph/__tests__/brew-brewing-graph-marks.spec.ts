@@ -393,7 +393,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   }
 
   it('clears the first drip of a repeated espresso when the timer starts', async () => {
-    await component.timerStarted('button');
+    await hand.run.start('button');
 
     expect(drip()).toEqual([0, 0]);
     expect(initTimer).toHaveBeenCalledTimes(1);
@@ -402,22 +402,22 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   it('keeps the first drip where the app does not find it itself', async () => {
     style = PREPARATION_STYLE_TYPE.POUR_OVER;
     open();
-    await component.timerStarted('button');
+    await hand.run.start('button');
     expect(drip()).withContext('filter').toEqual([8, 300]);
 
     style = PREPARATION_STYLE_TYPE.ESPRESSO;
     open();
     hand.connect(null);
-    await component.timerStarted('button');
+    await hand.run.start('button');
     expect(drip()).withContext('no weight').toEqual([8, 300]);
 
     open(BARISTA_SERIES);
-    await component.timerStarted('button');
+    await hand.run.start('button');
     expect(drip()).withContext('barista page').toEqual([8, 300]);
 
     open();
     Object.assign(component.brewComponent, { brewFirstDripTime: undefined });
-    await component.timerStarted('button');
+    await hand.run.start('button');
     expect(drip()).withContext('no field').toEqual([8, 300]);
     expect(initTimer).not.toHaveBeenCalled();
   });
@@ -456,7 +456,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         brew_by_weight_webhook: { ...webhook, ...changed },
       } as Partial<ISettings>);
       hand.choose({ style, beverage: 40 });
-      await component.timerStarted('button');
+      await hand.run.start('button');
       component.ngDoCheck();
       return form.marks[0].filter((mark) => mark.id === 'target');
     }

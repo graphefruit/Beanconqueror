@@ -90,6 +90,10 @@ describe('A session that a screen has opened', () => {
         marks: () => [],
         clockSetBySession: () => undefined,
         cover: (work) => work(),
+        countsDown: () => undefined,
+        uncover: () => Promise.resolve(),
+        showsTime: () => true,
+        timeIsEntered: () => false,
       }),
     );
     await session.open();

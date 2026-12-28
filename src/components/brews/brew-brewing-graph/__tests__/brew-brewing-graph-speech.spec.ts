@@ -30,6 +30,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     hand = new SessionByHand({
       settings: {
         language: 'en',
+        bluetooth_scale_maximize_on_start_timer: false,
         text_to_speech_active: true,
         text_to_speech_weight: true,
         text_to_speech_brew_time: true,
@@ -126,7 +127,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
       create({ text_to_speech_brew_start_end: startAndEnd });
       hand.connect(null);
 
-      await component.timerStarted('button');
+      await hand.run.start('button');
 
       expect(textToSpeech.speakInFull.calls.allArgs())
         .withContext(`start and end ${startAndEnd}`)

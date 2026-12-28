@@ -154,8 +154,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   /** The brew runs and its clock with it, as the timer of the form starts both. */
   async function start(): Promise<void> {
     settings.bluetooth_scale_maximize_on_start_timer = false;
-    await component.timerStarted('button');
-    hand.run.clock.start();
+    await hand.run.start('button');
   }
 
   /** Lets the chart library load and the renderer take the series. */
@@ -895,7 +894,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       hand.connectMachine({
         type: SANREMO_YOU,
         connected: true,
-        driver: {},
+        driver: {
+          hasStatus: () => true,
+          getShotReference: () => ({ kind: 'unknown' }),
+        },
         params: { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING },
       });
       await start();

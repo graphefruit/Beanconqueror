@@ -595,8 +595,11 @@ export class BrewSurroundings {
         this.waits.push(message);
       },
       hideLoadingSpinner: goOn,
-      withLoadingSpinner: async <T>(action: () => Promise<T>) => {
-        await wait();
+      withLoadingSpinner: async <T>(
+        action: () => Promise<T>,
+        message?: string,
+      ) => {
+        await wait(message);
         return action().finally(goOn);
       },
       presentCustomPopover: tell,

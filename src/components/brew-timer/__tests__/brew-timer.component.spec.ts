@@ -709,8 +709,8 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(element.querySelector('input').value).toMatch(/^0:01\.\d$/);
     expect(component.getSeconds()).toBe(1);
 
-    // As before the start of another brew.
-    await fromCallback(() => component.makeWay());
+    // As before the start of another brew, over a time that makes way for its own.
+    await fromCallback(() => hand.run.clock.reset());
     expect(hand.run.state().phase).toBe('done');
     expect(component.getSeconds()).toBe(0);
     expect(buttons()).toEqual(['start']);
@@ -797,7 +797,7 @@ describe('BrewTimerComponent without zone.js', () => {
     component.unignoreWeight.subscribe(used);
 
     await fromCallback(() => component.ignoreScaleWeight());
-    await fromCallback(() => component.makeWay());
+    await fromCallback(() => hand.run.clock.reset());
     expect(component.unignoreWeightButtonActive).toBeTrue();
     expect(used).not.toHaveBeenCalled();
 

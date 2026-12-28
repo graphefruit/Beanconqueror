@@ -74,7 +74,15 @@ export class SessionByHand {
     readonly hasBluetooth?: boolean;
     readonly isDrawn?: boolean;
   } & Partial<
-    Pick<FormerFormOptions, 'clockSetBySession' | 'cover' | 'marks'>
+    Pick<
+      FormerFormOptions,
+      | 'clockSetBySession'
+      | 'countsDown'
+      | 'cover'
+      | 'marks'
+      | 'showsTime'
+      | 'timeIsEntered'
+    >
   > = {}) {
     this.set(settings);
     this.machine = {

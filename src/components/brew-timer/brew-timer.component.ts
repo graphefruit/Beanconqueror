@@ -303,14 +303,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     void this.session().reset();
   }
 
-  /** The time that stands there makes way for that of a brew that is about to begin. */
-  public makeWay(): void {
-    this.inPass(() => {
-      this.initTimer(false);
-      this.changeEvent();
-    });
-  }
-
   private inPass(work: () => void): void {
     this.session().progress.pass(work);
   }

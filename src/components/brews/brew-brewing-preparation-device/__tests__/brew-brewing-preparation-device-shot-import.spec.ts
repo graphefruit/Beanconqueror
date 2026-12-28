@@ -86,7 +86,6 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       beverageInput: () => undefined,
       scaleRecording: signal(false),
       brewBrewingGraphEl: {
-        giveUpScaleWait: () => undefined,
         moveTimeAxis: () => undefined,
         shotLoaded: () => undefined,
       },

@@ -34,8 +34,8 @@ type PartsWithDevices = Pick<
 export type ScaleOfBrew = 'weighed' | 'idle' | undefined;
 
 /**
- * What scale, sensors and machine are told as a brew opens, stops, goes on and is thrown away, and
- * from when on they are heard. In which moment of the brew that is, and what is recorded of it by
+ * What scale, sensors and machine are told as a brew opens, begins, stops, goes on and is thrown
+ * away, and from when on they are heard. In which moment of the brew that is, and what is recorded of it by
  * then, is the affair of whoever runs it.
  */
 export class BrewDevices {
@@ -70,6 +70,31 @@ export class BrewDevices {
       sensorLinks.open();
     }
     return true;
+  }
+
+  /**
+   * The brew begins, and keeps whoever measures it from now on. A machine that was away at the tap
+   * can be back by the start, and measures all of it then.
+   */
+  public hold(): void {
+    const { brewSources, machineLink, scaleLink } = this.parts;
+    scaleLink.releaseRecording();
+    this.parts.holdScale();
+    brewSources.hold(machineLink.part()?.isAway?.());
+  }
+
+  /** They measure it, and its machine gets the start. */
+  public begin(by: StartCause): void {
+    const { machineLink, madeUpReadings, readingPath, scaleLink, sensorLinks } =
+      this.parts;
+    madeUpReadings?.start();
+    // The timer of the scale runs already where its button has started the brew.
+    if (by !== 'scaleButton') {
+      void scaleLink.timer(SCALE_TIMER_COMMAND.START);
+    }
+    readingPath.recordScale();
+    sensorLinks.start(by);
+    machineLink.begin();
   }
 
   public stop(cause: StopCause): void {
