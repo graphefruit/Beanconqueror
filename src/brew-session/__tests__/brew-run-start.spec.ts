@@ -1,6 +1,8 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { ISettings } from '../../interfaces/settings/iSettings';
+import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { BREW_FORM, STORED_BREW, type BrewMode } from '../brew-modes';
 import type { BrewEvent, Shot } from '../brew-session';
@@ -501,6 +503,29 @@ describe('A brew session that starts', () => {
         by === 'a reset' ? ['TARE'] : [],
       );
       expect(happened).not.toContain('started');
+    });
+
+    it(`begins nothing any more once ${by} has come while the scale is tared for a hot thermometer`, async () => {
+      open({
+        temperature_threshold_active: true,
+        temperature_threshold_temp: 90,
+      });
+      const thermometer = new FakeThermometer('thermometer');
+      hand.devices.setTemperatureDevice(thermometer);
+      hand.run.parts.sensorLinks.reset();
+      putCup();
+      for (const actual of [60, 95]) {
+        thermometer.temperatureChange.emit({ actual, old: 0, date: undefined });
+      }
+      expect(scale.commands).toEqual(['TARE']);
+      await advance(DELAY / 2);
+      expect(phase()).toBe('before');
+
+      takeBack();
+      await advance(6000);
+      expect(happened).not.toContain('started');
+      expect(scale.commands).not.toContain(SCALE_TIMER_COMMAND.START);
+      expect(hand.run.clock.status().running).toBeFalse();
     });
   }
 

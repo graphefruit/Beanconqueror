@@ -72,6 +72,8 @@ export class BrewStart {
    */
   private underWay: Subscription | undefined;
   private wait = Subscription.EMPTY;
+  /** The tare for a start that is asked for only after it. Closed like the start that is under way. */
+  private tareAhead = Subscription.EMPTY;
 
   constructor(
     private readonly parts: PartsOfStart,
@@ -127,8 +129,10 @@ export class BrewStart {
     if (sensor === 'pressure') {
       void this.startByItself('pressure');
     } else {
+      const start = this.beginTareAhead();
       void isTared.then(
-        (isOpen) => isOpen && this.startByItself('temperature'),
+        (isOpen) =>
+          isOpen && !start.closed && this.startByItself('temperature'),
       );
     }
   }
@@ -185,6 +189,7 @@ export class BrewStart {
    */
   public takeBack(): boolean {
     this.endWait();
+    this.tareAhead.unsubscribe();
     if (!this.underWay) {
       return false;
     }
@@ -238,6 +243,12 @@ export class BrewStart {
     }
     this.brew.tares();
     return scaleLink.tare();
+  }
+
+  private beginTareAhead(): Subscription {
+    this.tareAhead.unsubscribe();
+    this.tareAhead = new Subscription();
+    return this.tareAhead;
   }
 
   private settings(): ReturnType<AppOfBrew['settings']> {
