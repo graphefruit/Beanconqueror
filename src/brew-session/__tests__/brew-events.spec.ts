@@ -147,7 +147,7 @@ describe('What a brew tells', () => {
   });
 
   describe('of a wait', () => {
-    it('for the first weight, is what has begun it', async () => {
+    test('for the first weight, is what has begun it', async () => {
       const scale = new RecordedScale();
       await openEspresso({ scale, settings: STARTS_BY_WEIGHT });
       await driver.press('waitForScale');
@@ -162,7 +162,7 @@ describe('What a brew tells', () => {
       ]);
     });
 
-    it('for the first weight, is nothing more once nobody waits', async () => {
+    test('for the first weight, is nothing more once nobody waits', async () => {
       await openEspresso({ settings: STARTS_BY_WEIGHT });
       await driver.press('waitForScale');
       const before = kinds();
@@ -173,7 +173,7 @@ describe('What a brew tells', () => {
       expect(kinds()).toEqual(before);
     });
 
-    it('for the first weight, does not end with one that was given up before', async () => {
+    test('for the first weight, does not end with one that was given up before', async () => {
       // The app gives this one time after its tare, in which the wait can be tapped away and begun anew.
       const scale = new RecordedScale('scale', { type: ScaleType.VARIA_AKU });
       await openEspresso({ scale, settings: STARTS_BY_WEIGHT });
@@ -208,7 +208,7 @@ describe('What a brew tells', () => {
       ]);
     });
 
-    it('for the machine, is who has asked for it where that cannot be reached', async () => {
+    test('for the machine, is who has asked for it where that cannot be reached', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await openEspresso({ machine });
@@ -227,7 +227,7 @@ describe('What a brew tells', () => {
       ]);
     });
 
-    it('is no shot when it is thrown away', async () => {
+    test('is no shot when it is thrown away', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine });
       await driver.press('stopWaiting');

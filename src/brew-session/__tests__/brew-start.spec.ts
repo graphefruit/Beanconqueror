@@ -626,7 +626,7 @@ describe('Starting a brew', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(5);
     });
 
-    it('leaves the amount as it was in the cup when that is lifted and the scale then stops the timer', async () => {
+    test('leaves the amount as it was in the cup when that is lifted and the scale then stops the timer', async () => {
       const scale = new RecordedScale();
       await waitBeside(scale);
       scale.put({ brew: 5 });

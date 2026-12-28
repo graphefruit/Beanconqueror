@@ -115,7 +115,7 @@ describe('The readings of a brew', () => {
     });
   });
 
-  it('come no more once the brew is left, whatever the devices send', async () => {
+  test('come no more once the brew is left, whatever the devices send', async () => {
     await startEspresso({ scale });
     await pour(0, 3000);
     await driver.leave();

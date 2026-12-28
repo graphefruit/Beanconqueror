@@ -316,14 +316,14 @@ describe('The end that a machine reports in the brew form', () => {
         expectRunning();
       });
 
-      it('lets the brew go on until the coffee is dry', async () => {
+      test('lets the brew go on until the coffee is dry', async () => {
         await driver.play(stopAtWeight, { from: 34_000 });
         await driver.wait(3000);
         expectEnded();
         expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
       });
 
-      it('ends the brew once the scale has gone', async () => {
+      test('ends the brew once the scale has gone', async () => {
         await driver.disconnectScale();
         await driver.wait(1000);
         expectEnded();
@@ -335,7 +335,7 @@ describe('The end that a machine reports in the brew form', () => {
         expectEnded();
       });
 
-      it('ends the brew once a scale that reports only what changes has said nothing for five seconds', async () => {
+      test('ends the brew once a scale that reports only what changes has said nothing for five seconds', async () => {
         scale.silent = true;
         await driver.wait(4500);
         expectRunning();

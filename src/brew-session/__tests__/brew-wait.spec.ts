@@ -294,7 +294,7 @@ describe('Waiting for the start of a brew', () => {
       expect(amounts()).toEqual(LAST_BREW);
     });
 
-    it('takes both weights once the scale ends it, as they are the brew then', async () => {
+    test('takes both weights once the scale ends it, as they are the brew then', async () => {
       scale.pressButton(SCALE_TIMER_COMMAND.STOP);
       await driver.wait(200);
 

@@ -37,7 +37,7 @@ describe('Brew session', () => {
   } = useBrewSession((own) => (driver = own));
 
   describe('a brew with a Move 2', () => {
-    it('takes over the shot time while the form is open, and nothing else before the start', async () => {
+    test('takes over the shot time while the form is open, and nothing else before the start', async () => {
       await openEspresso({ machine: new Move2Stub() });
       await driver.wait(2000);
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME]);
@@ -538,16 +538,16 @@ describe('Brew session', () => {
         await driver.wait(15_000);
       });
 
-      it('is connected to no more', () => {
+      test('is connected to no more', () => {
         expect(machine.connects).toBe(0);
         expect(commands()).toEqual([]);
       });
 
-      it('lets the brew use no other device afterwards', () => {
+      test('lets the brew use no other device afterwards', () => {
         expect(driver.result().toScale).toEqual(left.toScale);
       });
 
-      it('is not told to be missing afterwards', () => {
+      test('is not told to be missing afterwards', () => {
         expect(driver.result().messages).toEqual(left.messages);
       });
     });
@@ -556,7 +556,7 @@ describe('Brew session', () => {
       ['before a brew', () => driver.wait(0)],
       ['in the middle of a shot', () => driver.press('start')],
     ] as const) {
-      it(`is let go once when the form is left ${when}`, async () => {
+      test(`is let go once when the form is left ${when}`, async () => {
         const letGo = spyOn(Move2Device.prototype, 'destroy').and.callThrough();
         await openEspresso({ machine: new Move2Stub() });
         await begins();
@@ -567,7 +567,7 @@ describe('Brew session', () => {
       });
     }
 
-    it('is let go, not stopped, when the form is left in the middle of a shot', async () => {
+    test('is let go, not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new Move2Stub({ stopAtWeight: 36 });
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 20_000 });

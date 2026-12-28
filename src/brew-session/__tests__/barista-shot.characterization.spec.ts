@@ -334,7 +334,7 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.at(-1).actual_weight).toBe(0);
     });
 
-    it('is over once the page is left in the middle of it', async () => {
+    test('is over once the page is left in the middle of it', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine, pressure: new RecordedPressure() });
       machine.pressProgram(1);

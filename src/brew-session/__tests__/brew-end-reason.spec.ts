@@ -151,7 +151,7 @@ describe('The reason for the end of a brew', () => {
       expect(commands()).toEqual(told);
     });
 
-    it('the tap on "Done", and not the button of the scale at the same moment', async () => {
+    test('the tap on "Done", and not the button of the scale at the same moment', async () => {
       const scale = new RecordedScale();
       const machine = new SanremoStub();
       await begin({ scale, machine });

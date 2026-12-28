@@ -252,8 +252,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   @Input() public brewComponent: BrewBrewingComponent;
   /**
-   * Runs the brew. What starts, stops, resumes and resets one is still here, with the parts that
-   * the session shares for it.
+   * Runs the brew. What devices that come and go and the buttons of the scale mean for it is still
+   * here, with the parts that the session shares for it.
    */
   public readonly session = input.required<FormerFormSession>();
   /** What the session records, and all that it is told until then. */

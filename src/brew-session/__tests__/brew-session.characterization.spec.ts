@@ -384,7 +384,7 @@ describe('Brew session', () => {
         },
       });
 
-    it('starts at the threshold and ends when the pressure is gone', async () => {
+    test('starts at the threshold and ends when the pressure is gone', async () => {
       await open(ESPRESSO);
       await driver.play({ pressure: espresso.pressure });
 
@@ -404,14 +404,14 @@ describe('Brew session', () => {
       expect(toSensor).toEqual(['ZERO', 'ENABLE']);
     });
 
-    it('does not end within the first ten seconds', async () => {
+    test('does not end within the first ten seconds', async () => {
       await open(ESPRESSO);
       await driver.play(pressed(13, (second) => (second < 6 ? 9 : 0)));
       expect(phase()).toBe('done');
       expect(driver.result().brew.brew_time).toBe(11);
     });
 
-    it('ends with the fall of the pressure also when the sensor reports less often', async () => {
+    test('ends with the fall of the pressure also when the sensor reports less often', async () => {
       await open(ESPRESSO);
       await driver.play(pressed(25, (second) => (second < 14 ? 9 : 0), 200));
       expect(phase()).toBe('done');
@@ -419,13 +419,13 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_time).toBe(13);
     });
 
-    it('does not end when the pressure never reached one bar', async () => {
+    test('does not end when the pressure never reached one bar', async () => {
       await open(ESPRESSO);
       await driver.play(pressed(20, (second) => (second < 15 ? 0.9 : 0)));
       expect(phase()).toBe('running');
     });
 
-    it('does not end while the pressure has not been above the threshold, only with its fall after that', async () => {
+    test('does not end while the pressure has not been above the threshold, only with its fall after that', async () => {
       await open(ESPRESSO);
       const shot = pressed(30, (second) =>
         second < 15 ? 1.4 : second < 25 ? 9 : 0,
@@ -438,7 +438,7 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_time).toBe(24);
     });
 
-    it('does not end while the pressure rises again after a pause in the first ten seconds', async () => {
+    test('does not end while the pressure rises again after a pause in the first ten seconds', async () => {
       await open(ESPRESSO);
       const shot = pressed(30, (second) =>
         second < 4 ? 9 : second < 10 ? 0 : second < 15 ? 1.4 : 9,
@@ -447,7 +447,7 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
-    it('does not end by the pressure that the brew before a reset has reached', async () => {
+    test('does not end by the pressure that the brew before a reset has reached', async () => {
       await open(ESPRESSO);
       await driver.play(pressed(13, (second) => (second < 6 ? 9 : 0)));
       expect(phase()).toBe('done');
@@ -456,7 +456,7 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
-    it('takes a reading above 15 bar as none', async () => {
+    test('takes a reading above 15 bar as none', async () => {
       await open(ESPRESSO);
       await driver.play({
         pressure: [
@@ -469,7 +469,7 @@ describe('Brew session', () => {
       expect(pressures()).toEqual([9, 0, 9]);
     });
 
-    it('leaves the end to the scale where there is one', async () => {
+    test('leaves the end to the scale where there is one', async () => {
       await open(ESPRESSO, new RecordedScale());
       await driver.play({
         pressure: espresso.pressure,
@@ -490,7 +490,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('dates the pressure by the clock when the scale falls silent', async () => {
+    test('dates the pressure by the clock when the scale falls silent', async () => {
       await open(ESPRESSO, new RecordedScale());
       await driver.play({
         pressure: espresso.pressure.filter(([ms]) => ms < 10_000),

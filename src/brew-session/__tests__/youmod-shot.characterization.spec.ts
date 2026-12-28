@@ -213,7 +213,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('is told that the app lets go when the form is left after the shot', async () => {
+    test('is told that the app lets go when the form is left after the shot', async () => {
       const machine = new YoumodStub({ stopAtWeight: 36 });
       await startEspresso({ machine });
       const coffee = weighed(12, (second) => 2 * second);
@@ -439,7 +439,7 @@ describe('Brew session', () => {
       expect(received()).toEqual([]);
     });
 
-    it('is told that the app lets go when the page is left', async () => {
+    test('is told that the app lets go when the page is left', async () => {
       const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
       await openBaristaMode({ machine });
       await driver.wait(3000);

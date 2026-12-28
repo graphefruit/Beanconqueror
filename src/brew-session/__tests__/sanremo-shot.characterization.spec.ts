@@ -153,7 +153,7 @@ describe('Brew session', () => {
       leaveScreen();
     });
 
-    it('is stopped over HTTP when the form is left before its start is through', async () => {
+    test('is stopped over HTTP when the form is left before its start is through', async () => {
       const machine = new SanremoStub();
       await openEspresso({ machine });
       machine.answersAfter = 600;
@@ -667,7 +667,7 @@ describe('Brew session', () => {
         ]);
       });
 
-      it('is read in the next brew as soon as it is back, also when that began without it', async () => {
+      test('is read in the next brew as soon as it is back, also when that began without it', async () => {
         expectUnseen([AWAY_LOGGED]);
         const machine = new SanremoStub();
         await startEspresso({ machine, scale: undefined });
@@ -853,9 +853,10 @@ describe('Brew session', () => {
           await driver.wait(5000);
         });
 
-        it('is connected by then', () => expect(machine.connected).toBeTrue());
+        test('is connected by then', () =>
+          expect(machine.connected).toBeTrue());
 
-        it('is read from then on', () =>
+        test('is read from then on', () =>
           expect(pressures().length).toBeGreaterThan(0));
 
         it('leaves the time to the brew, which began with the tap', () => {
@@ -962,7 +963,7 @@ describe('Brew session', () => {
     });
 
     describe('that has not answered yet when the form is left', () => {
-      it('is connected to no more', async () => {
+      test('is connected to no more', async () => {
         const machine = new SanremoStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -972,7 +973,7 @@ describe('Brew session', () => {
         expect(received()).toEqual([]);
       });
 
-      it('lets the brew use no other device afterwards', async () => {
+      test('lets the brew use no other device afterwards', async () => {
         const machine = new SanremoStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -982,7 +983,7 @@ describe('Brew session', () => {
         expect(driver.result().toScale).toEqual(left);
       });
 
-      it('is read no more when its socket opens late', async () => {
+      test('is read no more when its socket opens late', async () => {
         const machine = new SanremoStub();
         await openEspresso({ machine });
         await driver.press('start');
@@ -1107,7 +1108,7 @@ describe('Brew session', () => {
     });
 
     describe('that nobody waits for any more', () => {
-      it('leaves the machine alone when its answer comes after the page was left', async () => {
+      test('leaves the machine alone when its answer comes after the page was left', async () => {
         const machine = new SanremoStub({ stored });
         machine.answersAfter = 5000;
         await openBaristaMode({ machine, unanswered: true });

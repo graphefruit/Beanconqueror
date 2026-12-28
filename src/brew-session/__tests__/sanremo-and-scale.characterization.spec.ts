@@ -104,7 +104,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       ]);
     });
 
-    it('go on waiting for the shot, with which the cup is tared', async () => {
+    test('go on waiting for the shot, with which the cup is tared', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale });
       scale.put({ vessel: 250 });
@@ -124,7 +124,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       expect(commands()).toEqual([]);
     });
 
-    it('send no third stop to a shot that runs on after two, until "Done"', async () => {
+    test('send no third stop to a shot that runs on after two, until "Done"', async () => {
       expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
       const machine = machineWithTarget();
       machine.ignoresStops = true;

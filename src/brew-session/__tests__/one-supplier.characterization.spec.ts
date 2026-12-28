@@ -382,7 +382,7 @@ describe('The devices of a brew', () => {
   describe('say of their machine', () => {
     const machineIs = () => howMachineStands(driver.sources());
 
-    it('that it is missing where it has gone before the start, until it is back', async () => {
+    test('that it is missing where it has gone before the start, until it is back', async () => {
       const machine = new Move2Stub();
       await openEspresso({ machine });
       machine.goAway();
@@ -401,7 +401,7 @@ describe('The devices of a brew', () => {
       expect(machineIs()).toBe('gone');
     });
 
-    it('that it is missing where it cannot be reached as the brew begins, until it answers', async () => {
+    test('that it is missing where it cannot be reached as the brew begins, until it answers', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
       const machine = new SanremoStub();
       await openEspresso({ machine });
@@ -416,7 +416,7 @@ describe('The devices of a brew', () => {
       expect(machineIs()).toBe('there');
     });
 
-    it('that it is away, but not missing, where it goes in the shot', async () => {
+    test('that it is away, but not missing, where it goes in the shot', async () => {
       const machine = new Move2Stub();
       await startEspresso({ machine });
       await driver.wait(3000);
@@ -466,7 +466,7 @@ describe('The devices of a brew', () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
     });
 
-    it('measure in its place, also once it answers, and leave the rest to it', async () => {
+    test('measure in its place, also once it answers, and leave the rest to it', async () => {
       const machine = new SanremoStub();
       await openEspresso({ machine, scale: undefined, pressure: sensor });
       machine.dropSocket();
@@ -480,7 +480,7 @@ describe('The devices of a brew', () => {
       expect(driver.result().flow.waterDispensed.length).toBeGreaterThan(10);
     });
 
-    it('end the brew with the fall of the pressure that a sensor measures in its place, as nobody reports the end', async () => {
+    test('end the brew with the fall of the pressure that a sensor measures in its place, as nobody reports the end', async () => {
       const machine = new SanremoStub();
       await openEspresso({
         machine,
@@ -502,7 +502,7 @@ describe('The devices of a brew', () => {
       expect(commands()).toEqual([START_P1]);
     });
 
-    it('leave the end to it once it answers', async () => {
+    test('leave the end to it once it answers', async () => {
       const machine = new SanremoStub();
       await openEspresso({
         machine,
@@ -528,7 +528,7 @@ describe('The devices of a brew', () => {
       ]);
     });
 
-    it('do not set a sensor to zero in the place of a Sanremo YOU, which can brew by then', async () => {
+    test('do not set a sensor to zero in the place of a Sanremo YOU, which can brew by then', async () => {
       const offset = 0.6;
       const machine = new SanremoStub();
       sensor.put(offset);
@@ -541,7 +541,7 @@ describe('The devices of a brew', () => {
       expect(new Set(pressures())).toEqual(new Set([offset]));
     });
 
-    it('weigh in the place of a Meticulous, and end the brew once nothing flows any more', async () => {
+    test('weigh in the place of a Meticulous, and end the brew once nothing flows any more', async () => {
       const machine = aMeticulous({ chosen: false });
       const scale = new RecordedScale();
       await openEspresso({
@@ -625,7 +625,7 @@ describe('The devices of a brew', () => {
       // As long as the app waits for the machine it looks for no drip.
       ['waitForMachine', false, 12],
     ] as const) {
-      it(`weigh from the tap on where that is found out only twelve seconds later ("${start}")`, async () => {
+      test(`weigh from the tap on where that is found out only twelve seconds later ("${start}")`, async () => {
         expectUnseen([jasmine.stringContaining('could not connect')]);
         await open({ chosen, ms: 12_000, inVain: true }, { pressure: sensor });
         await driver.press(start);
@@ -648,7 +648,7 @@ describe('The devices of a brew', () => {
         expect(sensor.commands).toEqual(['DISABLE', 'ENABLE', 'ZERO']);
       });
 
-      it(`leave every number to it all the same where it answers before its shot ("${start}")`, async () => {
+      test(`leave every number to it all the same where it answers before its shot ("${start}")`, async () => {
         await open({ chosen, ms: 600, inVain: false }, { pressure: sensor });
         await driver.tap(start);
         await driver.wait(200);
@@ -680,7 +680,7 @@ describe('The devices of a brew', () => {
         expect(phase()).toBe('done');
       });
 
-      it('leave the weight to it', () => {
+      test('leave the weight to it', () => {
         expect(weights().at(-1)).toBe(36);
         expect(driver.result().brew.brew_beverage_quantity).toBe(36);
       });
@@ -692,7 +692,7 @@ describe('The devices of a brew', () => {
       );
     });
 
-    it('leave the cup on the scale to the user where the settings do not tare at the start', async () => {
+    test('leave the cup on the scale to the user where the settings do not tare at the start', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
       await open(
         { chosen: true, ms: 20, inVain: true },
@@ -727,17 +727,17 @@ describe('The devices of a brew', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(37.8);
     };
 
-    it('weigh the coffee as well where the cup is put on the scale only after the tap', async () => {
+    test('weigh the coffee as well where the cup is put on the scale only after the tap', async () => {
       await brewWithCup(0, 80, 80);
       expect(scale.commands).toEqual([...TAKES_OVER, 'TARE', 'STOP']);
     });
 
-    it('do not tare the scale while the cup is lifted from it', async () => {
+    test('do not tare the scale while the cup is lifted from it', async () => {
       await brewWithCup(80, 80, 0);
       expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
     });
 
-    it('take the weight also from a scale that connects while it is looked for in vain', async () => {
+    test('take the weight also from a scale that connects while it is looked for in vain', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
       await open(
         { chosen: true, ms: 5000, inVain: true },
@@ -784,7 +784,7 @@ describe('The devices of a brew', () => {
         ['start', true],
         ['waitForMachine', false],
       ] as const) {
-        it(`weigh all of it as well where that breaks it ("${start}")`, async () => {
+        test(`weigh all of it as well where that breaks it ("${start}")`, async () => {
           expectUnseen([jasmine.stringContaining('could not connect')]);
           await openForm(chosen, { settings });
           await driver.tap(start);
@@ -809,7 +809,7 @@ describe('The devices of a brew', () => {
         });
       }
 
-      it('weigh what is put on the scale in that where the tap has tared it, as in every brew', async () => {
+      test('weigh what is put on the scale in that where the tap has tared it, as in every brew', async () => {
         expectUnseen([jasmine.stringContaining('could not connect')]);
         await open({ chosen: true, ms: 20, inVain: true }, { settings });
         await driver.tap('start');

@@ -650,7 +650,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('is asked for nothing more when the form is left before it has answered', async () => {
+    test('is asked for nothing more when the form is left before it has answered', async () => {
       const machine = new XeniaStub();
       machine.answersAfter = 5000;
       await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -674,7 +674,7 @@ describe('Brew session', () => {
       });
     }
 
-    it('is not started again once the form is left', async () => {
+    test('is not started again once the form is left', async () => {
       const machine = new XeniaStub();
       machine.ignoresScripts = true;
       await startEspresso({ machine });
@@ -696,7 +696,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
-    it('is asked for nothing once the form is left within two seconds of the start', async () => {
+    test('is asked for nothing once the form is left within two seconds of the start', async () => {
       const machine = new XeniaStub();
       await startEspresso({ machine });
       await driver.wait(1000);
@@ -718,7 +718,7 @@ describe('Brew session', () => {
       expect(pressures().length).toBe(before);
     });
 
-    it('is left alone, and not stopped, when the form is left in the middle of a shot', async () => {
+    test('is left alone, and not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new XeniaStub({ firstDrip: 4, grams: 34 });
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 20_000 });

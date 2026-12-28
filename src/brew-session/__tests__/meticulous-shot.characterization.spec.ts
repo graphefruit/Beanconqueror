@@ -513,7 +513,7 @@ describe('Brew session', () => {
         expect(brew.brew_time).toBe(3);
       });
 
-      it('is recorded into the brew all the same once it was found', async () => {
+      test('is recorded into the brew all the same once it was found', async () => {
         machine.comeBack();
         await driver.wait(5000);
         machine.brew();
@@ -605,7 +605,7 @@ describe('Brew session', () => {
       });
     }
 
-    it('is left alone when the form is left in the middle of a shot', async () => {
+    test('is left alone when the form is left in the middle of a shot', async () => {
       await start();
       await driver.wait(15_000);
       await driver.leave();

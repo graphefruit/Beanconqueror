@@ -154,7 +154,7 @@ describe('A Meticulous and the devices of its brew', () => {
     ['the machine heats up first', 'start'],
     ['its profile was refused and somebody starts it by hand', 'load'],
   ] as const) {
-    it(`begin the graph with the shot, whatever stands on the scale by then, when ${why}`, async () => {
+    test(`begin the graph with the shot, whatever stands on the scale by then, when ${why}`, async () => {
       machine.failing.add(request);
       await openEspresso({ machine, scale });
       await driver.tap('start');
