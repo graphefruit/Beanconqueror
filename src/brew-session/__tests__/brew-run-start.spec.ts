@@ -28,6 +28,8 @@ describe('A brew session that starts', () => {
   /** The seconds each time that the form was told of another time. */
   let formHas: number[];
   let isAway: boolean;
+  /** Milliseconds until the message over the app is there. */
+  let message: { comes: number };
 
   useFakeClock();
 
@@ -54,6 +56,7 @@ describe('A brew session that starts', () => {
     hand?.run.dispose();
     [told, happened, formHas] = [[], [], []];
     form = { showsTime: true, timeIsEntered: false };
+    message = { comes: 0 };
     hand = new SessionByHand({
       mode,
       settings: {
@@ -63,6 +66,7 @@ describe('A brew session that starts', () => {
       },
       cover: async (work, secondsLeft) => {
         happened.push(`covered ${secondsLeft ?? ''}`.trim());
+        await takes(message.comes);
         await work();
         happened.push('uncovered');
       },
@@ -82,6 +86,10 @@ describe('A brew session that starts', () => {
     });
   }
 
+  const takes = (ms: number) =>
+    ms > 0
+      ? new Promise<void>((resolve) => setTimeout(resolve, ms))
+      : undefined;
   const connectSanremo = (selectedMode = SanremoYOUMode.MANUAL_CONTROLLING) =>
     hand.connectMachine({
       type: SANREMO_YOU,
@@ -478,6 +486,22 @@ describe('A brew session that starts', () => {
         expect(hand.run.clock.status().running).toBeFalse();
       });
     }
+  }
+
+  for (const [by, takeBack] of Object.entries(TAKEN_BACK)) {
+    it(`tares nothing any more once ${by} has taken it back before the message about it is there`, async () => {
+      message = { comes: 150 };
+      putCup();
+      void hand.run.start('button');
+      await advance(100);
+      takeBack();
+      await advance(6000);
+      // A reset sets the scale back by itself.
+      expect(scale.commands.filter((command) => command === 'TARE')).toEqual(
+        by === 'a reset' ? ['TARE'] : [],
+      );
+      expect(happened).not.toContain('started');
+    });
   }
 
   describe('and is taken back', () => {

@@ -218,8 +218,13 @@ export class BrewStart {
       await this.options.uncover();
       return;
     }
-    this.brew.tares();
-    await this.during(start, { why: 'scale' }, () => scaleLink.settleAtZero());
+    await this.during(start, { why: 'scale' }, async () => {
+      // Taken back before the message about it was there: the scale is told nothing either.
+      if (!start.closed) {
+        this.brew.tares();
+        await scaleLink.settleAtZero();
+      }
+    });
   }
 
   /**
