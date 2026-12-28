@@ -1878,7 +1878,8 @@ one setting of it (`withParams`, `withLearnedLag`). A shot teaches the lag once,
 starting from the one its recording says it ran with
 (`src/brew-session/rules/lag-lesson.ts`); one that was set since stays. The session
 works the lesson out with the stop (`WeightStops.takeLesson()`) and hands it on in the
-shot of that `stopped` alone (`Shot.lesson`); whoever hears that stores it. The lag
+shot of that `stopped` (`Shot.lesson`); whoever hears that stores it, and nobody else:
+the shot keeps its lesson afterwards, in `state()`, in a `reset` and where it is loaded again. The lag
 the webhook learns is one field of the settings, written through
 `SettingsCommands`. It learns from no shot in which the app held a weight for
 the machine as well: the recording mixes what was worked out for both.

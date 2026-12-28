@@ -90,8 +90,8 @@ export interface Shot {
    */
   readonly machineNotes: readonly string[];
   /**
-   * What it teaches about the lag. Only in the one 'stopped' that teaches it, so it is
-   * stored from there.
+   * What it teaches about the lag. To store with 'stopped' alone, which brings it once: the
+   * shot keeps it afterwards, in state(), in 'reset' and where it is loaded again.
    */
   readonly lesson?: LagLesson & { readonly of: 'machine' | 'webhook' };
 }
