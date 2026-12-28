@@ -240,14 +240,22 @@ export class BrewParts {
 
   /**
    * The machine that weighs the brew is lost, or the brew is about to be `over`, and it has sent
-   * nothing of that: what the scale beside it has said since the start is taken. Not in the wait
-   * for a shot, which begins only once the machine tells it.
+   * nothing of that: what the scale beside it has said since the start is taken, as soon as there
+   * is coffee in it. Not in the wait for a shot, which begins only once the machine tells it.
    */
   public weighInItsPlace(over = false): void {
     const { awaitsShot, records } = this.options;
     if (records() && !awaitsShot() && this.readingPath.canStandIn(over)) {
       this.brewSources.machineUnreachable();
       this.readingPath.standIn();
+    }
+  }
+
+  /** The other way round: the machine shows its shot, or sends a weight where the scale has none. */
+  public leaveWeightToMachine(): void {
+    if (this.readingPath.standsIn()) {
+      this.readingPath.standAside();
+      this.brewSources.machineReachable();
     }
   }
 
@@ -431,11 +439,16 @@ export class BrewParts {
     if (temperature !== undefined) {
       this.measuredValues.take({ temperature });
     }
+    // What the scale has weighed goes on. A brew begun by hand has no other moment for this.
+    if (frame.weight && !this.readingPath.hasStoodIn()) {
+      this.leaveWeightToMachine();
+    }
     this.readingPath.frame(machine.type, frame);
   }
 
   /** With a word on it nothing more is awaited from the machine until it answers. */
   private loseMachine(): void {
+    this.readingPath.machineIsLost();
     this.weighInItsPlace();
     this.readingPath.lose('machine');
     if (this.options.mode.tellsOfDevices) {
@@ -519,6 +532,7 @@ export class BrewParts {
         ends: (cause) => brew.ends(cause),
         notice: (key) => brew.notice(key, 'toast'),
         silent: (hint, name) => brew.silent('scale', hint, name),
+        coffeeBesideLost: () => this.weighInItsPlace(),
       },
     );
   }

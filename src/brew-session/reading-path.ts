@@ -23,6 +23,7 @@ import {
 import type { Passes } from './passes';
 import { deviceSilenceHint } from './rules/deviceSilenceHint';
 import { firstDripReached } from './rules/first-drip';
+import { SWAY } from './rules/flow-rules';
 import type { SourceDevice } from './rules/measure-sources';
 import {
   AMOUNT_ON_SECOND_CELL,
@@ -82,6 +83,8 @@ export interface ReadingPathListener extends MeasuredEndListener {
    * The scale is connected but sends nothing; `hint` is the key of what to say.
    */
   silent(hint: string, scaleName: string): void;
+  /** Coffee is on the scale beside a machine that is lost, see canStandIn(). */
+  coffeeBesideLost(): void;
 }
 
 /**
@@ -215,12 +218,13 @@ export class ReadingPath {
     }
   }
 
-  /**
-   * Whether the scale beside the machine has weighed what that has not told: it has sent nothing
-   * of the brew, not even now that it is `over`. Then only what has come into the cup counts.
-   */
+  /** Whether the scale beside the machine has weighed what that has not told, see ScaleBeside. */
   public canStandIn(over: boolean): boolean {
-    return over ? this.beside.hasCoffee() : this.beside.hasReadings();
+    return this.beside.canStandIn(over);
+  }
+
+  public machineIsLost(): void {
+    this.beside.machineIsLost();
   }
 
   /**
@@ -250,9 +254,22 @@ export class ReadingPath {
     this.takeLastAmount();
   }
 
-  /** Until its recording ends, or another one begins. */
+  /** Until its recording is thrown away or replaced, or the machine has its weight back. */
   public standsIn(): boolean {
     return this.inPlace;
+  }
+
+  /** It does, and the brew has taken more than nothing from it. */
+  public hasStoodIn(): boolean {
+    const { weight = 0 } = this.options.recorder.accepted.at(-1) ?? {};
+    return this.inPlace && weight > SWAY;
+  }
+
+  /** The machine weighs the brew after all. */
+  public standAside(): void {
+    this.stopRecording();
+    this.beside.beginsAnew(0);
+    this.inPlace = false;
   }
 
   /** Somebody has tared the scale: what stood on it at the start is no part of its weight any more. */
@@ -394,6 +411,9 @@ export class ReadingPath {
   private takeWeight(shown: ScaleReading): void {
     if (!this.recording) {
       this.beside.hears(shown, this.options.seconds(), Date.now());
+      if (this.beside.canStandIn(false)) {
+        this.brew.coffeeBesideLost();
+      }
       return;
     }
     const { ignored, recorder, stops } = this.options;

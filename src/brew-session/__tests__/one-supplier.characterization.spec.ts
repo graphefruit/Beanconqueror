@@ -665,6 +665,67 @@ describe('The devices of a brew', () => {
     });
   });
 
+  describe('begun by hand in the wait for a Meticulous, which is lost for a moment before it tells its shot,', () => {
+    let machine: MeticulousStub;
+    let scale: RecordedScale;
+
+    beforeEach(async () => {
+      machine = aMeticulous({ chosen: false });
+      scale = new RecordedScale();
+      await openEspresso({ machine, scale, settings: ENDS_WHEN_DRY });
+      await driver.press('waitForMachine');
+      await driver.wait(1000);
+      await driver.press('timer');
+      await driver.wait(1000);
+    });
+
+    const brewAfterLoss = async () => {
+      machine.goAway();
+      await driver.wait(2000);
+      machine.comeBack();
+      await driver.wait(4000);
+      machine.brew();
+      await driver.wait(35_000);
+      return driver.result().brew;
+    };
+    const expectOfMachine = (brew: { brew_beverage_quantity: number }) => {
+      expect(brew.brew_beverage_quantity).toBe(36);
+      expect(weights().at(-1)).toBe(36);
+      expect(driver.sources().weight).toBe('machine');
+      expect(pressures().length).toBeGreaterThan(250);
+    };
+
+    it('leave the weight to it where nothing is on the scale', async () => {
+      const brew = await brewAfterLoss();
+      expectOfMachine(brew);
+      expect(brew.coffee_first_drip_time).toBeGreaterThan(8);
+      expect(weights().length).toBe(pressures().length);
+    });
+
+    it('give the weight back to it where the brew has taken nothing of what was put on the scale', async () => {
+      scale.put({ vessel: 200 });
+      await driver.wait(500);
+      machine.goAway();
+      await driver.wait(200);
+      expect(driver.sources().weight).toBe('scale');
+      expectOfMachine(await brewAfterLoss());
+    });
+
+    it('go on to weigh where coffee has come onto the scale, before the loss or after it', async () => {
+      machine.goAway();
+      await driver.wait(1000);
+      expect(driver.sources().weight).toBe('machine');
+      scale.put({ brew: 3 });
+      await driver.wait(200);
+      expect(driver.sources().weight).toBe('scale');
+      const brew = await brewAfterLoss();
+      expect(brew.brew_beverage_quantity).toBe(3);
+      expect(new Set(weights())).toEqual(new Set([0, 3]));
+      expect(driver.sources().weight).toBe('scale');
+      expect(pressures().length).toBeGreaterThan(250);
+    });
+  });
+
   describe('whose Meticulous has lost its connection by the time it begins', () => {
     let machine: MeticulousStub;
     let scale: RecordedScale;

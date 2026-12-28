@@ -10,6 +10,7 @@ type PartsOfReport = Pick<
   | 'brewEnd'
   | 'brewSources'
   | 'clock'
+  | 'leaveWeightToMachine'
   | 'machineLink'
   | 'measuredValues'
   | 'readingPath'
@@ -63,7 +64,8 @@ export class ReportedShot {
         progress.tell({ kind: 'countsAnew' });
       }
       this.endWait(by);
-      this.leaveWeightToMachine();
+      // It has sent nothing until now, and all of this shot is its own.
+      this.parts.leaveWeightToMachine();
       clock.reset();
       measuredValues.forgetTimes(['bloom', 'firstDrip']);
       if (isSeries) {
@@ -125,15 +127,6 @@ export class ReportedShot {
     brewSources.machineReachable();
     this.parts.replaceRecording();
     measuredValues.mark(times);
-  }
-
-  /** It has sent nothing until now, and the scale beside it has weighed in its place. */
-  private leaveWeightToMachine(): void {
-    const { brewSources, readingPath } = this.parts;
-    if (readingPath.standsIn()) {
-      readingPath.stopRecording();
-      brewSources.machineReachable();
-    }
   }
 
   /** The app waits no longer and the brew runs, with the report of the machine or without. */

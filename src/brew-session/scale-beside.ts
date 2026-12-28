@@ -16,23 +16,36 @@ export interface MissedWeight {
  */
 export class ScaleBeside {
   private missed: MissedWeight[] | undefined;
+  /** Something has come into the cup that nobody else has weighed. */
+  private hasCoffee = false;
+  /** Its connection is known to be gone, and nothing of it has come since. */
+  private isMachineLost = false;
   /** Grams that stood on it as the brew began, and no weight of it. */
   private load = 0;
 
   /** A brew begins that the machine weighs, with so many grams on the scale. */
   public begins(load: number): void {
-    this.missed = [];
-    this.load = load;
+    this.isMachineLost = false;
+    this.listen(load);
   }
 
   public hears(reading: ScaleReading, seconds: number, at: number): void {
-    // The next reading does not change it, but whoever smooths can.
-    this.missed?.push({ reading: { ...reading }, seconds, at });
+    if (this.missed) {
+      // The next reading does not change it, but whoever smooths can.
+      this.missed.push({ reading: { ...reading }, seconds, at });
+      this.hasCoffee ||= this.net(reading.actual) > SWAY;
+    }
+  }
+
+  public machineIsLost(): void {
+    this.isMachineLost = true;
   }
 
   /** The machine sends something, or the scale goes: what it has said is none of the brew. */
   public isOver(): void {
     this.missed = undefined;
+    this.hasCoffee = false;
+    this.isMachineLost = false;
   }
 
   /**
@@ -41,22 +54,18 @@ export class ScaleBeside {
    */
   public beginsAnew(load: number): void {
     if (this.missed) {
-      this.begins(load);
+      this.listen(load);
     } else {
       this.load = 0;
     }
   }
 
-  /** Whether something has come into the cup that nobody else has weighed. */
-  public hasCoffee(): boolean {
-    return (
-      this.missed?.some(({ reading }) => this.net(reading.actual) > SWAY) ===
-      true
-    );
-  }
-
-  public hasReadings(): boolean {
-    return (this.missed?.length ?? 0) > 0;
+  /**
+   * Whether it has weighed what the machine has not told: that is lost, or the brew is `over`. An
+   * empty scale never has. It may be there for the beans alone, and the coffee on the machine.
+   */
+  public canStandIn(over: boolean): boolean {
+    return this.hasCoffee && (over || this.isMachineLost);
   }
 
   /** Hands out all of them, once. */
@@ -67,6 +76,12 @@ export class ScaleBeside {
       ...moment,
       reading: this.withoutLoad(reading),
     }));
+  }
+
+  private listen(load: number): void {
+    this.missed = [];
+    this.hasCoffee = false;
+    this.load = load;
   }
 
   /** Grams of the brew where the scale shows `grams`. */

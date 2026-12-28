@@ -138,6 +138,7 @@ export class PathByHand {
         ends: this.note('ends'),
         notice: this.note('notice'),
         silent: this.note('silent'),
+        coffeeBesideLost: this.note('coffeeBesideLost'),
       },
     );
   }
