@@ -30,6 +30,73 @@ async function comeBackSilent(
   return back;
 }
 
+/** It is still connected, but its program hangs. */
+describe('A scale that falls silent in the shot', () => {
+  let driver: BrewSessionDriver;
+  let scale: RecordedScale;
+  const { startEspresso, phase } = useBrewSession((own) => (driver = own));
+  const hint = () => driver.shows(HINT);
+  /** The hints that a screen reader was told. */
+  const hints = () =>
+    driver
+      .result()
+      .said.filter((text) => [HINT, HINT_ON_CHANGE].includes(text));
+
+  beforeEach(() => {
+    scale = new RecordedScale();
+  });
+
+  it('counts as away after five seconds, says so and keeps the amount, until it weighs again', async () => {
+    await startEspresso({ scale });
+    await driver.play(stopAtWeight, { to: 28_000 });
+    const { brew_beverage_quantity: grams } = driver.result().brew;
+    scale.silent = true;
+    await driver.wait(4800);
+    expect([hint(), driver.sources().away]).toEqual([false, []]);
+    await driver.wait(1300);
+    expect([hint(), driver.sources().away]).toEqual([true, ['scale']]);
+    expect(hints()).toEqual([HINT]);
+    expect(driver.result().live.weight).toBeUndefined();
+    expect(driver.buttons().side).not.toContain('tare');
+    expect(phase()).toBe('running');
+    const { brew_beverage_quantity: kept } = driver.result().brew;
+    expect(kept).toBeGreaterThanOrEqual(grams);
+    expect(kept).toBeLessThan(grams + 2);
+
+    scale.silent = false;
+    await driver.play(stopAtWeight, { from: 34_100, to: 36_000 });
+    expect([hint(), driver.sources().away]).toEqual([false, []]);
+    expect(driver.result().live.weight).toBeGreaterThan(35);
+    expect(hints()).withContext('once').toEqual([HINT]);
+    const flows = driver.result().flow.realtimeFlow.slice(-15);
+    expect(Math.max(...flows.map((sample) => sample.flow_value))).toBeLessThan(
+      6,
+    );
+  });
+
+  it('is still there where it only sends what changes', async () => {
+    scale = new RecordedScale('scale', {
+      type: ScaleType.FUTULA,
+      onlyChanges: true,
+    });
+    await startEspresso({ scale });
+    await driver.play(stopAtWeight, { to: 28_000 });
+    await driver.wait(20_000);
+    expect(driver.sources().away).toEqual([]);
+    expect(hints()).toEqual([]);
+    expect(driver.shows(HINT_ON_CHANGE)).toBeFalse();
+  });
+
+  it('is not taken for silent once the app is back from the background', async () => {
+    await startEspresso({ scale });
+    await driver.play(stopAtWeight, { to: 20_000 });
+    await driver.sleep(60_000);
+    await driver.wait(3000);
+    expect(driver.sources().away).toEqual([]);
+    expect(hints()).toEqual([]);
+  });
+});
+
 /**
  * A scale that comes back into a running brew connected and sends nothing. What
  * it weighed before is no weight of now, so nothing is shown, said or decided by

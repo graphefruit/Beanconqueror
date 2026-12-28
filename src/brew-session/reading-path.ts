@@ -51,7 +51,14 @@ export interface ReadingPathOptions
     Pick<ISettings, 'bluetooth_scale_first_drip_threshold'>;
   readonly scale: Pick<
     ScaleLink,
-    'apply' | 'connected' | 'leavesGap' | 'read' | 'type' | 'weighs' | 'weight'
+    | 'apply'
+    | 'connected'
+    | 'leavesGap'
+    | 'read'
+    | 'secondPassed'
+    | 'type'
+    | 'weighs'
+    | 'weight'
   >;
   /** They look ahead from each weight, before that is recorded. */
   readonly stops: Pick<WeightStops, 'follow' | 'holdIfNone'>;
@@ -88,6 +95,8 @@ export class ReadingPath {
   /** The key of the hint while the scale is connected and has sent nothing. */
   public readonly silenceHint = this.shownHint.asReadonly();
   private endReading: (() => void) | undefined;
+  /** The second of the clock with the last tick. */
+  private lastSecond = 0;
   /** How the weights of the scale are recorded; undefined while they are only shown. */
   private recording:
     | { readonly as: PREPARATION_STYLE_TYPE; readonly secondCell: boolean }
@@ -260,6 +269,11 @@ export class ReadingPath {
    * any more that is done, and a scale that reports only what changes says nothing then.
    */
   public ticked(): void {
+    const { runs, scale, seconds } = this.options;
+    if (runs() && seconds() !== this.lastSecond) {
+      this.lastSecond = seconds();
+      scale.secondPassed();
+    }
     this.end.withMachine();
     this.last.ticked();
   }
@@ -458,6 +472,10 @@ export class ReadingPath {
       cameBack: scale.leavesGap(),
     });
     if (hint !== null) {
+      if (this.recording) {
+        // It may have fallen silent only now, in the middle of a second.
+        this.takeLastAmount();
+      }
       this.shownHint.set(hint);
       this.brew.silent(hint, silent.device_name);
     }

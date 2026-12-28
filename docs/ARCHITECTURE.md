@@ -1326,9 +1326,13 @@ connected or went, from the start of the form on.
   the end of a brew nor what a machine is told or a lag learns from it. After five
   seconds the brew says that the scale sends nothing, and the last reading goes, as it
   is none of now. The 0 g with which most drivers answer a tare themselves, as with
-  each reset, are no weight of such a scale, and nobody hears them. One that falls
-  silent without a break is not noticed, and one that connects while nothing is
-  recorded counts at once: some scales only send what changes.
+  each reset, are no weight of such a scale, and nobody hears them. One that connects
+  while nothing is recorded counts at once: some scales only send what changes.
+- A scale can fall silent in the shot without a break, too. One that also sends at rest
+  counts as away then after five seconds of the clock, with the same hint
+  (`secondPassed()`). The link learns which do that by listening: one that has repeated
+  the same weight for five seconds. Of the others nobody knows whether they are silent or
+  just still, so nothing is said of them.
 - What a machine is told does not rest on that. A YOUmod gives up its own limit for
   the weight of the app, so it hears that the app holds it, and what was in the cup,
   only from a scale that has sent a weight since it connected (`hasWeighed()`).
