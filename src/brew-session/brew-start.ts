@@ -305,12 +305,16 @@ export class BrewStart {
     const seconds = this.settings().brew_timer_start_delay_time;
     // From the tap on, not only once the message is there.
     const isOver = this.countDown(seconds, start);
-    await this.during(start, inSeconds(seconds), () => isOver);
+    const isUncovered = this.during(start, inSeconds(seconds), () => isOver);
+    // The brew begins on time, also while the message still goes.
+    await Promise.race([isOver, isUncovered]);
     if (
       !start.closed &&
       this.parts.sources().weight === 'machine' &&
       this.machineIsAway()
     ) {
+      // Else that would take the next message with it.
+      await isUncovered;
       await this.getReady('button', start);
     }
   }
@@ -328,7 +332,10 @@ export class BrewStart {
               this.why.set(inSeconds(left));
               this.options.countsDown(left);
             },
-            complete: resolve,
+            complete: () => {
+              this.why.set(null);
+              resolve();
+            },
           }),
       );
     });
@@ -350,7 +357,8 @@ export class BrewStart {
         await Promise.race([work(), isClosed]);
       }, busy.secondsLeft);
     } finally {
-      if (!start.closed) {
+      // A delay is over before its message has gone, and something else can be awaited by then.
+      if (!start.closed && this.why()?.why === busy.why) {
         this.why.set(null);
       }
     }

@@ -30,8 +30,8 @@ describe('A brew session that starts', () => {
   /** The seconds each time that the form was told of another time. */
   let formHas: number[];
   let isAway: boolean;
-  /** Milliseconds until the message over the app is there. */
-  let message: { comes: number };
+  /** Milliseconds until the message over the app is there, and until it has gone. */
+  let message: { comes: number; goes: number };
 
   useFakeClock();
 
@@ -58,7 +58,7 @@ describe('A brew session that starts', () => {
     hand?.run.dispose();
     [told, happened, formHas] = [[], [], []];
     form = { showsTime: true, timeIsEntered: false };
-    message = { comes: 0 };
+    message = { comes: 0, goes: 0 };
     hand = new SessionByHand({
       mode,
       settings: {
@@ -70,6 +70,7 @@ describe('A brew session that starts', () => {
         happened.push(`covered ${secondsLeft ?? ''}`.trim());
         await takes(message.comes);
         await work();
+        await takes(message.goes);
         happened.push('uncovered');
       },
       clockSetBySession: () => formHas.push(hand.run.clock.now().seconds),
@@ -283,9 +284,23 @@ describe('A brew session that starts', () => {
         'covered 3',
         'still 2',
         'still 1',
-        'uncovered',
         'started',
+        'uncovered',
       ]);
+    });
+
+    it('begins once that is over, not only once the message about it has gone', async () => {
+      delayed();
+      message = { comes: 200, goes: 300 };
+      void hand.run.start('button');
+      await advance(3000);
+      expect(phase()).toBe('running');
+      expect(hand.run.busy()).toBeNull();
+      expect(happened).not.toContain('uncovered');
+
+      await advance(300);
+      expect(happened).toContain('uncovered');
+      expect(hand.run.clock.status().running).toBeTrue();
     });
 
     it('has none where a device has started it', async () => {
@@ -492,7 +507,7 @@ describe('A brew session that starts', () => {
 
   for (const [by, takeBack] of Object.entries(TAKEN_BACK)) {
     it(`tares nothing any more once ${by} has taken it back before the message about it is there`, async () => {
-      message = { comes: 150 };
+      message = { comes: 150, goes: 0 };
       putCup();
       void hand.run.start('button');
       await advance(100);
