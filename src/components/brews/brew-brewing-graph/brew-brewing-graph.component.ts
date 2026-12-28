@@ -436,7 +436,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (event.kind === 'countsAnew') {
       this.updateChart();
     }
-    if (event.kind === 'silent' && this.scaleCameBackSilent()) {
+    if (
+      event.kind === 'silent' &&
+      event.device === 'scale' &&
+      this.scaleLink.leavesGap()
+    ) {
       this.forgetShownWeight();
     }
     if (event.kind === 'started') {
@@ -983,11 +987,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.smartScaleBrewRatio?.nativeElement,
       '(' + ratioText + ')',
     );
-  }
-
-  /** Beside a machine that weighs the brew itself it leaves no gap in it. */
-  private scaleCameBackSilent(): boolean {
-    return this.scaleLink.unheard() && this.sources().weight === 'scale';
   }
 
   /** The tiles and the live view as before the first weight: what they show is none of now. */

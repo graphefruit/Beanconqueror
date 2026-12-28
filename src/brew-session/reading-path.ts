@@ -51,7 +51,7 @@ export interface ReadingPathOptions
     Pick<ISettings, 'bluetooth_scale_first_drip_threshold'>;
   readonly scale: Pick<
     ScaleLink,
-    'apply' | 'connected' | 'read' | 'type' | 'unheard' | 'weighs' | 'weight'
+    'apply' | 'connected' | 'leavesGap' | 'read' | 'type' | 'weighs' | 'weight'
   >;
   /** They look ahead from each weight, before that is recorded. */
   readonly stops: Pick<WeightStops, 'follow' | 'holdIfNone'>;
@@ -450,14 +450,12 @@ export class ReadingPath {
   }
 
   private scaleIsSilent(silent: SilentScale): void {
-    const { runs, scale, sources } = this.options;
-    // Beside a machine that weighs the brew itself it leaves no gap in it.
-    const cameBack = scale.unheard() && sources().weight === 'scale';
+    const { runs, scale } = this.options;
     const hint = deviceSilenceHint({
       device: 'scale',
       sendsOnlyOnChange: silent.getScaleType() === ScaleType.FUTULA,
       timerRunning: runs(),
-      cameBack,
+      cameBack: scale.leavesGap(),
     });
     if (hint !== null) {
       this.shownHint.set(hint);

@@ -76,6 +76,7 @@ export class PathByHand {
   /** These devices, and no others, are there now. */
   public connect(devices: Partial<ConnectedForBrew>): void {
     this.connected.set({ ...NO_DEVICES, ...devices });
+    this.link.app.isSource = this.sources.current().weight === 'scale';
     this.link.connect(devices.scale ? this.scale : null);
   }
 

@@ -125,6 +125,10 @@ export class ScaleLink {
    * many recordings end and begin meanwhile.
    */
   public readonly unheard = this.joinedSilent.asReadonly();
+  /** The brew lacks its weight then. Not beside a machine that weighs the brew itself. */
+  public readonly leavesGap = computed(
+    () => this.unheard() && this.options.isSource(),
+  );
   /**
    * The brew has its weight from it. What is shown, said or decided by a weight
    * asks this: until its first one, a scale that came back is as good as away.

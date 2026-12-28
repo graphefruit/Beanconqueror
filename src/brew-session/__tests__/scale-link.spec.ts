@@ -344,6 +344,21 @@ describe('ScaleLink', () => {
       expect(listenersOf(back)).toEqual(NOBODY);
     });
 
+    for (const isSource of [true, false]) {
+      const whose = isSource ? 'its weight' : 'nothing, as its machine weighs';
+      it(`and lacks ${whose}, where one has come back silent`, () => {
+        begin(null);
+        app.isSource = isSource;
+        connect(scale);
+        link.holdForRecording();
+        expect(link.leavesGap()).toBeFalse();
+        connect(null);
+        connect(new SayingScale());
+        expect(link.unheard()).toBeTrue();
+        expect(link.leavesGap()).toBe(isSource);
+      });
+    }
+
     it('for whoever hears that first one already', () => {
       connect(null);
       link.holdForRecording();
