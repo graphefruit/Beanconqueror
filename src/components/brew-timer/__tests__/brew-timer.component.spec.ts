@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController, Platform } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -12,7 +12,6 @@ import en from '../../../assets/i18n/en.json';
 import { SessionByHand } from '../../../brew-session/__tests__/session-by-hand';
 import type { SessionClock } from '../../../brew-session/session-clock';
 import { Settings } from '../../../classes/settings/settings';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { brewBarButtons } from '../../../stores/brews/brew-bar-rules';
 import {
@@ -32,16 +31,15 @@ import { BrewTimerComponent } from '../brew-timer.component';
  */
 function offers(timer: BrewTimerComponent): string[] {
   const status = timer.status();
-  const autoStart = timer.listeningButtonVisible === true;
   const { side, main } = brewBarButtons({
     started: status.started,
     running: status.running,
     hasTime: status.hasTime,
-    listening: autoStart && !timer.showListeningButton,
+    listening: false,
     awaitsShot: false,
-    scale: autoStart,
+    scale: false,
     canTare: false,
-    waitsForScale: autoStart,
+    waitsForScale: false,
     ignoreOffered: false,
     // What else the brew offers is of its session.
     bloom: false,
@@ -85,17 +83,9 @@ describe('BrewTimerComponent', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: timeDialog(() => picked) },
-        { provide: Platform, useValue: { is: () => false } },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
-        },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            attachOnEvent: () => new Subject<unknown>(),
-            getScale: () => undefined,
-          },
         },
       ],
     });
@@ -493,8 +483,6 @@ describe('BrewTimerComponent without zone.js', () => {
   let fixture: ComponentFixture<BrewTimerComponent>;
   let component: BrewTimerComponent;
   let element: HTMLElement;
-  let scaleEvents: Subject<unknown>;
-  let scale: { supportsTaring: boolean } | undefined;
   let settings: Settings;
   let hand: SessionByHand;
   /** The time the user picks in the time dialog. */
@@ -505,8 +493,6 @@ describe('BrewTimerComponent without zone.js', () => {
   });
 
   beforeEach(async () => {
-    scaleEvents = new Subject<unknown>();
-    scale = undefined;
     settings = new Settings();
     picked = undefined;
     TestBed.configureTestingModule({
@@ -515,17 +501,9 @@ describe('BrewTimerComponent without zone.js', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: timeDialog(() => picked) },
-        { provide: Platform, useValue: { is: () => false } },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
-        },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            attachOnEvent: () => scaleEvents,
-            getScale: () => scale,
-          },
         },
       ],
     });
@@ -611,20 +589,6 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).toEqual(['start']);
   });
 
-  it('goes on offering "Start now" in the wait for the first weight, which begins with a reset', async () => {
-    component.listeningButtonVisible = true;
-    component.showListeningButton = false;
-
-    await fromCallback(() =>
-      hand.run.progress.pass(() => {
-        void hand.run.reset();
-        hand.run.progress.waits('scale');
-      }),
-    );
-
-    expect(component.showListeningButton).toBeFalse();
-  });
-
   it('shows a time picked in the time dialog', async () => {
     picked = moment().startOf('day').add(75, 'seconds').toISOString();
 
@@ -646,14 +610,5 @@ describe('BrewTimerComponent without zone.js', () => {
 
     expect(component.getSeconds()).toBe(3723);
     expect(element.querySelector('input').value).toBe('1:02:03');
-  });
-
-  it('hides the listening button once the brew flow starts listening', async () => {
-    settings.bluetooth_scale_listening_threshold_active = true;
-    await open();
-    expect(buttons()).toEqual(['waitForScale']);
-
-    await fromCallback(() => (component.showListeningButton = false));
-    expect(buttons()).toEqual(['stopWaiting', 'startNow']);
   });
 });

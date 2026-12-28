@@ -38,6 +38,20 @@ describe('Brew session in a browser', () => {
     expect(driver.result().brew.brew_beverage_quantity).toBe(weights().at(-1));
   });
 
+  it('can wait for a first weight that never comes, and be started all the same', async () => {
+    await openPourOver({
+      ...IN_BROWSER,
+      settings: { bluetooth_scale_listening_threshold_active: true },
+    });
+    await driver.press('waitForScale');
+    expect(driver.state()).toEqual({ phase: 'waiting', for: 'scale' });
+    expect(driver.buttons().main).toBe('startNow');
+
+    await driver.press('startNow');
+    await brewFor(2000);
+    expect(weights().length).toBe(20);
+  });
+
   it('has no pressure where it is no espresso', async () => {
     await openPourOver(IN_BROWSER);
     await driver.press('start');

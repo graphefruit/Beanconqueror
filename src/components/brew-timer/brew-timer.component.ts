@@ -7,27 +7,24 @@ import {
   input,
   OnDestroy,
   OnInit,
-  signal,
   ViewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
+import { IonInput, IonItem, ModalController } from '@ionic/angular';
 
 import moment from 'moment';
+import { filter } from 'rxjs';
 
-import type { BrewEvent } from '../../brew-session/brew-session';
 import type { FormerFormSession } from '../../brew-session/former-form';
 import {
   clockTimeOf,
   timerDisplayFormat,
   timerDisplayTime,
 } from '../../brew-session/rules/timer-status';
-import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
-import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
 /** What the timer has of the brew session: the clock whose time it shows, and that somebody enters here. */
@@ -46,8 +43,6 @@ export type TimedSession = Pick<
 export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly platform = inject(Platform);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly label = input<string>();
@@ -66,49 +61,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @ViewChild('timerElement', { read: IonInput })
   public timerElement: IonInput;
 
-  private readonly listeningShown = signal(true);
-  public get showListeningButton(): boolean {
-    return this.listeningShown();
-  }
-  public set showListeningButton(value: boolean) {
-    this.listeningShown.set(value);
-  }
-
-  private _listeningButtonVisible: boolean;
-  set listeningButtonVisible(value: boolean) {
-    this._listeningButtonVisible = value;
-    this.showListeningButton = this._listeningButtonVisible;
-  }
-
-  public get listeningButtonVisible(): boolean {
-    return this._listeningButtonVisible;
-  }
-
   public readonly status = computed(() => this.clock().status());
   public settings: Settings;
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
-    this.bleManager
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.setUIParams());
-    this.setUIParams();
-  }
-
-  private setUIParams() {
-    this.listeningButtonVisible =
-      this.smartScaleConnected() &&
-      this.settings.bluetooth_scale_listening_threshold_active;
-  }
-
-  public smartScaleConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-
-    const scale: BluetoothScale = this.bleManager.getScale();
-    return !!scale;
   }
 
   public ngOnInit(): void {
@@ -116,8 +73,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       .ticks$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.showClockTime());
     this.session()
-      .events$.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((event) => this.hear(event));
+      .events$.pipe(
+        filter(({ kind }) => kind === 'reset'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.showAnew());
     // The input is not rendered yet; this writes the time into it.
     this.showAnew();
     // A field that is rendered again in a brew shows its time; only before one the clock has none.
@@ -138,20 +98,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     clearTimeout(this.fieldWrite);
   }
 
-  private hear(event: BrewEvent): void {
-    if (event.kind === 'reset') {
-      this.showAnew();
-    }
-    if (event.kind === 'waiting' && event.for === 'scale') {
-      // It has begun with a reset, which offers the wait again.
-      this.showListeningButton = false;
-    }
-  }
-
   private fieldWrite: ReturnType<typeof setTimeout> | undefined;
-  /** For another brew: it is back at 0, and offers the wait for the scale again. */
+  /** For another brew it is back at 0. */
   private showAnew(): void {
-    this.showListeningButton = this.listeningButtonVisible;
     this.takeClockTime();
     clearTimeout(this.fieldWrite);
     // A machine that is still read resets the time after the form is gone.

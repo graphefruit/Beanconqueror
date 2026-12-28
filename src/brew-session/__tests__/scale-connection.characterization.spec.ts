@@ -1,6 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BleScale } from './ble-scales';
+import { BlePressureSensor } from './ble-sensors';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import { RecordedScale } from './recorded-devices';
@@ -61,6 +62,34 @@ describe('The connection of a scale', () => {
       expect([weights().length, weights().at(-1)]).toEqual([30, 14.5]);
       expect(scale.commands).toEqual([]);
     });
+  });
+
+  it('whose first weight is waited for is waited for on, also in the bar, when another device comes or goes', async () => {
+    const sensor = new BlePressureSensor();
+    sensor.switchOff();
+    await openWith(
+      { scale, pressure: sensor },
+      { settings: { bluetooth_scale_listening_threshold_active: true } },
+    );
+    await driver.press('waitForScale');
+    const waits = () => {
+      const { main, phase: shown, side } = driver.buttons();
+      return [driver.state().phase, shown, main, side.includes('stopWaiting')];
+    };
+    expect(waits()).toEqual(['waiting', 'waiting', 'startNow', true]);
+
+    sensor.switchOn();
+    await driver.wait(1000);
+    expect(waits()).toEqual(['waiting', 'waiting', 'startNow', true]);
+    sensor.switchOff();
+    await driver.wait(1000);
+    expect(waits()).toEqual(['waiting', 'waiting', 'startNow', true]);
+
+    scale.put({ brew: 5 });
+    await driver.wait(1000);
+    expect(phase()).toBe('running');
+    // The app looks for the sensor for a moment.
+    await driver.wait(5000);
   });
 
   describe('that is lost while the form still opens', () => {

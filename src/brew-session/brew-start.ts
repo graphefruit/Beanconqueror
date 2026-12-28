@@ -16,7 +16,10 @@ import type { Sensor } from './sensor-links';
 
 /** What the start asks the brew each time it needs it. */
 export interface BrewStartOptions {
-  readonly app: Pick<AppOfBrew, 'devices' | 'logError' | 'settings'>;
+  readonly app: Pick<
+    AppOfBrew,
+    'devices' | 'hasBluetooth' | 'logError' | 'settings'
+  >;
   readonly runs: () => boolean;
   /** A brew can be started here at all. */
   readonly mayBegin: () => boolean;
@@ -140,12 +143,15 @@ export class BrewStart {
     }
   }
 
-  /** The first weight starts the brew, once the scale is set back. Nothing without a scale. */
+  /**
+   * The first weight starts the brew, once the scale is set back. Nothing without a scale, but in a
+   * browser, which counts as one: only "Start now" ends the wait there.
+   */
   public async waitForWeight(): Promise<void> {
-    const { devices, settings } = this.options.app;
+    const { devices, hasBluetooth, settings } = this.options.app;
     const { scaleLink, triggers } = this.parts;
     const scale = devices.scale();
-    if (!scale || this.underWay || this.options.runs()) {
+    if ((!scale && hasBluetooth) || this.underWay || this.options.runs()) {
       return;
     }
     this.endWait();

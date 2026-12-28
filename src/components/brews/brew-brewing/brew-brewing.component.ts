@@ -8,12 +8,12 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   ElementRef,
   EventEmitter,
   inject,
   Injector,
   Input,
+  linkedSignal,
   OnInit,
   Output,
   output,
@@ -76,6 +76,7 @@ import { VesselWording } from '../../../app/vessel/vessel-wording';
 import type {
   BrewAction,
   BrewEvent,
+  BrewState,
   ChosenAtMachine,
   LoadedShot,
   MachineAtHand,
@@ -290,7 +291,6 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   bean_weight_in: NO_SCALE_TAKES,
 };
 
-/** The buttons of the bar that pass a tap on to the timer. */
 /** What a button of the bar asks of the brew; those that are missing are of the form, or worked out. */
 const ASKED_BY_BAR: Partial<Record<BrewBarAction, BrewAction>> = {
   start: 'start',
@@ -733,7 +733,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     after: firstFields(this.cards().after, this.fieldsAfterBlocks()),
   }));
 
-  private readonly brewTimer = viewChild('timer', { read: BrewTimerComponent });
   private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
   /** Whole seconds of the timer, so the bar renders once a second. */
   private readonly timerSeconds = signal(0);
@@ -757,9 +756,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           : undefined,
     };
   });
+  /** The first weight starts the brew. The bar stays as it is while a start gets ready. */
+  private readonly waitsForWeight = linkedSignal<
+    BrewState | undefined,
+    boolean
+  >({
+    source: () => this.session()?.state(),
+    computation: (state, before) =>
+      state?.phase === 'starting'
+        ? before?.value === true
+        : state?.phase === 'waiting' && state.for === 'scale',
+  });
   /** The buttons of the bar "Brewing" of the add and edit form. */
   public readonly barButtons = computed(() => {
-    const timer = this.brewTimer();
     const session = this.session();
     const status = session?.clock.status() ?? NEW_TIMER_STATUS;
     const offers = session?.offers();
@@ -768,7 +777,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       started: status.started,
       running: status.running,
       hasTime: status.hasTime,
-      listening: start.waitsForScale && timer?.showListeningButton === false,
+      listening: this.waitsForWeight(),
       awaitsShot: session?.progress.awaitsShot() === true,
       scale: session?.parts.inReach().weight === 'scale',
       // Its place stays while the start gets ready, though a tare would come in between.
@@ -839,9 +848,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The large controls ask for the same without a word. */
   private askedInBar(action: BrewBarAction): void {
     const session = this.session();
-    if (action === 'waitForScale' && this.timer) {
-      this.timer.showListeningButton = false;
-    }
     if (action === 'ignore') {
       session.press(this.barIgnored() ? 'countWeight' : 'ignoreWeight');
     } else if (action === 'timer') {
@@ -849,9 +855,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.press(session.progress.awaitsShot() ? 'startNow' : 'start');
     } else if (action in ASKED_BY_BAR) {
       this.press(ASKED_BY_BAR[action]);
-    }
-    if (action === 'stopWaiting') {
-      this.offerWaitForScale();
     }
   }
 
@@ -897,13 +900,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           );
       default:
         return undefined;
-    }
-  }
-
-  /** The wait for the first weight is over, and has to be tapped anew. */
-  private offerWaitForScale(): void {
-    if (this.timer) {
-      this.timer.showListeningButton = this.timer.listeningButtonVisible;
     }
   }
 
@@ -988,11 +984,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       expandOutline,
       analyticsOutline,
       addCircleOutline,
-    });
-    effect(() => {
-      if (!this.offeredStart().waitsForScale) {
-        untracked(() => this.offerWaitForScale());
-      }
     });
     this.allFieldsBuilt = new Promise((resolve) =>
       this.buildNextFields(resolve),
@@ -1693,7 +1684,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.takeReset(event.shot !== undefined);
     }
     if (event.kind === 'startRefused') {
-      this.offerWaitForScale();
       this.uiAlert.showMessage(
         START_LOCKED[event.why],
         'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
@@ -1789,7 +1779,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       void session.reset();
     } else {
       session.stopWaiting();
-      this.offerWaitForScale();
       this.endForSaving();
       this.endAutomaticSave();
     }

@@ -1307,7 +1307,8 @@ connected or went, from the start of the form on.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
 - There is one wait for the first weight at a time, and `waits()` says whether it goes
-  on. It ends with every start, with every reset, with the connection to the scale and
+  on. The bar shows it for as long as the session is in it, whatever device comes or goes
+  meanwhile. It ends with every start, with every reset, with the connection to the scale and
   with "Stop waiting", also when that comes before the scale is ready.
 - A scale that comes back in the middle of a brew is not tared. Its new connection
   knows nothing of the weights before, so they are smoothed from its first one on.
@@ -2353,6 +2354,7 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   brew, as nobody knows what that would start, and `busy` says why. Only the button of the scale
   does, whose timer runs already. What a listener asks for waits until all that goes on is through.
   A time that somebody types goes in with `enterTime()`; once the brew is over it is that of its shot.
+  The timer of the old form only shows the clock and takes such a time.
 - Bloom time and first drip are measured values like the others (`TakenTimes`, `taken-times.ts`),
   taken by a tap or by the scale, once for each brew. They go where the clock begins anew. The form
   writes them into its fields with the event; what somebody types there stays there.
