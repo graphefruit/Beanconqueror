@@ -149,10 +149,7 @@ export class BrewEditComponent implements OnInit {
   }
 
   private formState(): BrewFormState {
-    return brewFormState(
-      this.data,
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw,
-    );
+    return brewFormState(this.data, this.brewBrewing?.flowProfile);
   }
 
   private formChanged(): boolean {
@@ -177,7 +174,7 @@ export class BrewEditComponent implements OnInit {
     );
   }
   private stopScaleTimer() {
-    this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
+    this.brewBrewing?.stopScaleTimer();
   }
 
   public updateBrew(): Promise<void> {
@@ -199,11 +196,10 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
-    const graph = this.brewBrewing.brewBrewingGraphEl;
     return this.saveRunner.edit({
       brew: this.data,
-      flow: graph?.flow_profile_raw,
-      machineNotes: graph?.machineNotes,
+      flow: this.brewBrewing.flowProfile,
+      machineNotes: this.brewBrewing.machineNotes,
       formerGraph: this.brew?.flow_profile,
     });
   }

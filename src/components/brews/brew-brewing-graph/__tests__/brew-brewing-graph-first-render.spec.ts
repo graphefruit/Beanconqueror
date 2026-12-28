@@ -1,87 +1,35 @@
-import { ChangeDetectorRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-
-import { ModalController, Platform } from '@ionic/angular';
-
-import { TranslateService } from '@ngx-translate/core';
 
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
-import { Announcer } from '../../../../services/a11y/announcer.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { ThemeService } from '../../../../services/theme/theme.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { UIToast } from '../../../../services/uiToast';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { FakeScale } from '../../../../stores/devices/__tests__/fake-devices';
-import { DeviceState } from '../../../../stores/devices/device-state';
-import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { UplotRenderer } from '../../graph/uplot-renderer';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { configureGraph, graphOn } from './graph-on';
 
-/** What the graph draws and shows of the devices of its brew, from the first render on. */
+/** What the graph draws of the devices of its brew, from the first render on. */
 describe('BrewBrewingGraphComponent devices on the first render', () => {
   let hand: SessionByHand;
-
-  function create(): BrewBrewingGraphComponent {
-    const component = TestBed.runInInjectionContext(
-      () => new BrewBrewingGraphComponent(),
-    );
-    return Object.assign(component, {
-      session: () => hand.run,
-      chart: () => hand.chart,
-      machine: () => hand.machine,
-    });
-  }
+  let setAwaited: jasmine.Spy;
 
   beforeEach(() => {
-    const stubs = [
-      Announcer,
-      ChangeDetectorRef,
-      ModalController,
-      TranslateService,
-      UIAlert,
-      UIBrewStorage,
-      UIFileHelper,
-      UIGraphStorage,
-      UIHelper,
-      UILog,
-      UIPreparationHelper,
-      UIPreparationStorage,
-      UISettingsStorage,
-      UIToast,
-    ].map((provide) => ({ provide, useValue: {} }));
-    TestBed.configureTestingModule({
-      providers: [
-        ...stubs,
-        { provide: Platform, useValue: { is: () => true } },
-        { provide: ThemeService, useValue: { dark: signal(false) } },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
-        { provide: DeviceState, useFactory: () => hand.devices },
-        { provide: CoffeeBluetoothDevicesService, useValue: {} },
-      ],
-    });
+    spyOn(UplotRenderer.prototype, 'mount').and.resolveTo();
+    setAwaited = spyOn(UplotRenderer.prototype, 'setAwaited');
     hand = new SessionByHand();
+    configureGraph(() => hand);
   });
 
   afterEach(() => hand.run.dispose());
 
+  const awaited = () => setAwaited.calls.mostRecent().args[0] as Set<string>;
+
   it('hands the series of the connected scale to the graph before the start', async () => {
     hand.connect(new FakeScale());
-    const component = create();
-    const renderer = jasmine.createSpyObj('UplotRenderer', ['setAwaited']);
-    Object.assign(component, { renderer });
+    const fixture = graphOn(hand);
+    fixture.componentInstance.redrawGraph();
+    await fixture.whenStable();
 
-    (component as unknown as { setUIParams(): void }).setUIParams();
-
-    expect(renderer.setAwaited).toHaveBeenCalledOnceWith(
+    expect(awaited()).toEqual(
       new Set(['weight', 'flowPerSecond', 'realtimeFlow']),
     );
   });
@@ -91,9 +39,8 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     let redraw: jasmine.Spy;
 
     beforeEach(() => {
-      component = create();
-      redraw = spyOn(component, 'redrawGraph');
-      TestBed.tick();
+      component = graphOn(hand).componentInstance;
+      redraw = spyOn(component, 'redrawGraph').and.callThrough();
     });
 
     async function connectSanremo(): Promise<void> {
@@ -107,19 +54,9 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       TestBed.tick();
     }
 
-    it('shows its tiles and chips and draws its series', async () => {
-      const shown = computed(() => component.shownSources());
-      expect(shown()).toEqual(NO_SUPPLIERS);
+    it('has its series drawn', async () => {
       expect(redraw).not.toHaveBeenCalled();
-
       await connectSanremo();
-
-      expect(shown()).toEqual({
-        ...NO_SUPPLIERS,
-        pressure: 'machine',
-        temperature: 'machine',
-        water: 'machine',
-      });
       expect(redraw).toHaveBeenCalledTimes(1);
     });
 
@@ -134,7 +71,6 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       });
       TestBed.tick();
 
-      expect(component.shownSources()).toEqual(NO_SUPPLIERS);
       expect(redraw).toHaveBeenCalledTimes(2);
     });
 
@@ -143,18 +79,13 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
 
       await connectSanremo();
 
-      expect(component.shownSources().pressure).toBe('machine');
       expect(redraw).not.toHaveBeenCalled();
     });
 
-    it('hands the machine series to the graph before the start', async () => {
+    it('hands the machine series to the graph before the start, and takes them back as it goes', async () => {
+      component.redrawGraph();
       await connectSanremo();
-      const renderer = jasmine.createSpyObj('UplotRenderer', ['setAwaited']);
-      Object.assign(component, { renderer });
-
-      (component as unknown as { setUIParams(): void }).setUIParams();
-
-      expect(renderer.setAwaited).toHaveBeenCalledOnceWith(
+      expect(awaited()).toEqual(
         new Set([
           'pressure',
           'temperature',
@@ -162,6 +93,31 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
           'waterDispensedFlowSecond',
         ]),
       );
+
+      hand.connectMachine(undefined);
+      TestBed.tick();
+      expect(awaited()).toEqual(new Set());
+    });
+  });
+
+  describe('when another method is chosen', () => {
+    let redraw: jasmine.Spy;
+    let component: BrewBrewingGraphComponent;
+
+    beforeEach(() => {
+      component = graphOn(hand).componentInstance;
+      redraw = spyOn(component, 'redrawGraph');
+    });
+
+    it('draws the empty graph anew, whose pressure is there for an espresso only', () => {
+      component.redrawUnlessRuns();
+      expect(redraw).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps drawing a running brew as it is', () => {
+      hand.run.clock.start();
+      component.redrawUnlessRuns();
+      expect(redraw).not.toHaveBeenCalled();
     });
   });
 });

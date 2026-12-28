@@ -63,10 +63,8 @@ describe('BrewAddComponent leaving the form', () => {
     component.brewBrewing = {
       shotImport: () => undefined,
       timer: { isTimerRunning: () => timerRunning },
-      brewBrewingGraphEl: {
-        flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
-        stopScaleTimer: () => undefined,
-      },
+      flowProfile: { weight: [], pressureFlow: [], temperatureFlow: [] },
+      stopScaleTimer: () => undefined,
     } as unknown as BrewAddComponent['brewBrewing'];
   });
 
@@ -122,9 +120,7 @@ describe('BrewAddComponent leaving the form', () => {
 
   it('asks when the scale wrote a flow profile', async () => {
     component.brewLoaded();
-    component.brewBrewing.brewBrewingGraphEl.flow_profile_raw.weight.push(
-      {} as never,
-    );
+    component.brewBrewing.flowProfile.weight.push({} as never);
 
     await component.confirmDismiss();
 

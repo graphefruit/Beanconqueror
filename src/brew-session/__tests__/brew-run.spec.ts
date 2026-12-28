@@ -432,24 +432,22 @@ describe('A brew session', () => {
   it('leaves a form alone that is gone, also where another one follows it by then', () => {
     const [first, second]: string[][] = [[], []];
     const heardBy = (told: string[]) =>
-      followedBy({ stops: () => told.push('stops') });
-    const brew = () => {
-      begin();
-      hand.run.stop('button');
-    };
+      followedBy({ deviceFollowed: ({ device }) => void told.push(device) });
+    const pressureGoes = () =>
+      hand.deviceChanges$.next({ device: 'pressure', came: false });
     const letGoOfFirst = heardBy(first);
     letGoOfFirst();
-    brew();
+    pressureGoes();
     expect(first).toEqual([]);
 
     const letGoOfSecond = heardBy(second);
     letGoOfFirst();
-    brew();
-    expect(second).toEqual(['stops']);
+    pressureGoes();
+    expect(second).toEqual(['pressure']);
 
     letGoOfSecond();
-    brew();
-    expect([first, second]).toEqual([[], ['stops']]);
+    pressureGoes();
+    expect([first, second]).toEqual([[], ['pressure']]);
   });
 
   it('hands what its machine has to say to the app once nobody shows the brew any more', () => {

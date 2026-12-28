@@ -7,18 +7,14 @@ describe('BrewBrewingComponent graph devices following the method', () => {
     espresso: boolean;
   }) => void;
 
-  let instance: jasmine.Spy;
-  let preparationChanged: jasmine.Spy;
+  let opens: jasmine.Spy;
+  let redrawUnlessRuns: jasmine.Spy;
+
+  beforeEach(() => (opens = jasmine.createSpy('openBrew').and.resolveTo()));
 
   function graphSpy(): BrewBrewingGraphComponent {
-    instance = jasmine.createSpy('instance').and.resolveTo();
-    preparationChanged = jasmine
-      .createSpy('preparationChanged')
-      .and.resolveTo();
-    return {
-      instance,
-      preparationChanged,
-    } as unknown as BrewBrewingGraphComponent;
+    redrawUnlessRuns = jasmine.createSpy('redrawUnlessRuns');
+    return { redrawUnlessRuns } as unknown as BrewBrewingGraphComponent;
   }
 
   function brewing(
@@ -26,7 +22,7 @@ describe('BrewBrewingComponent graph devices following the method', () => {
   ): Follow {
     const component = Object.assign(
       Object.create(BrewBrewingComponent.prototype),
-      { graphDevices: connected ?? undefined },
+      { graphDevices: connected ?? undefined, openBrew: opens },
     ) as BrewBrewingComponent;
     return (now) => {
       component['followGraphDevices'](now);
@@ -41,8 +37,8 @@ describe('BrewBrewingComponent graph devices following the method', () => {
     // Rendering again with the same method changes nothing more.
     follow({ graph, espresso: true });
 
-    expect(preparationChanged).toHaveBeenCalledTimes(1);
-    expect(instance).not.toHaveBeenCalled();
+    expect(redrawUnlessRuns).toHaveBeenCalledTimes(1);
+    expect(opens).not.toHaveBeenCalled();
   });
 
   it('switches back when espresso becomes filter', () => {
@@ -51,7 +47,7 @@ describe('BrewBrewingComponent graph devices following the method', () => {
 
     follow({ graph, espresso: false });
 
-    expect(preparationChanged).toHaveBeenCalledTimes(1);
+    expect(redrawUnlessRuns).toHaveBeenCalledTimes(1);
   });
 
   it('connects the graph that the previous method hid', () => {
@@ -61,8 +57,8 @@ describe('BrewBrewingComponent graph devices following the method', () => {
     follow({ graph: undefined, espresso: true });
     follow({ graph, espresso: true });
 
-    expect(instance).toHaveBeenCalledTimes(1);
-    expect(preparationChanged).not.toHaveBeenCalled();
+    expect(opens).toHaveBeenCalledOnceWith(graph);
+    expect(redrawUnlessRuns).not.toHaveBeenCalled();
   });
 
   it('waits for the form to connect the devices on opening', () => {
@@ -71,7 +67,7 @@ describe('BrewBrewingComponent graph devices following the method', () => {
 
     follow({ graph, espresso: true });
 
-    expect(instance).not.toHaveBeenCalled();
-    expect(preparationChanged).not.toHaveBeenCalled();
+    expect(opens).not.toHaveBeenCalled();
+    expect(redrawUnlessRuns).not.toHaveBeenCalled();
   });
 });

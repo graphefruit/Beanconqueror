@@ -87,10 +87,6 @@ export interface FormerForm extends Omit<
 > {
   /** A device has come or gone, and the brew goes by that. */
   deviceFollowed(change: DeviceChange): void;
-  /** The brew is over and recorded no more. Its devices hear of that only after this. */
-  stops(): void;
-  /** It goes on, and all of its devices know. */
-  goesOn(): void;
   /**
    * It was thrown away, and its devices are ready for the next one. The app stays covered until
    * the form is as well.

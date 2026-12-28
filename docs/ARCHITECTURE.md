@@ -1849,7 +1849,7 @@ device asks whether that device is the supplier, so that two never write one cur
 The second weight of a scale with two cells is thus shown where `secondWeight` is
 not null, and taken from the scale where it is `'scale'`. A running brew shows also
 a supplier that is away, as its values go on once it is back; at any other time only
-those in reach count (`shownSources` of the graph component).
+those in reach count (`shownSources` of the form).
 
 What starts a brew has a rule of its own, `startTriggers()`.
 
@@ -1892,9 +1892,8 @@ only through a driver, so they stay when the screen is built anew
 ### Limits in the browser
 
 The browser build runs as Capacitor's `web` platform, so every
-`platform.is('capacitor')` branch is skipped. The brew graph
-(`src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts`)
-then pretends that a scale is connected, and `MadeUpReadings`
+`platform.is('capacitor')` branch is skipped. The [brew session](#layers)
+then counts every device as connected, and `MadeUpReadings`
 (`src/brew-session/made-up-readings.ts`) sends a weight, a pressure and a
 temperature every 100 ms from the start of a brew to its stop. The brew takes them
 as those of devices, so not what a machine measures. The graph of a stored brew is
@@ -2057,8 +2056,8 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 3000 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph of a brew, 1400 lines]
+    Form[BrewBrewingComponent<br/>brew form, 2800 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph of a brew, 850 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -2070,29 +2069,35 @@ flowchart LR
     Form -- "@ViewChild" --> Timer
     Form -- "opens with a LiveBrew" --> Flow
     Form -- "opens with its timer and bar" --> Max
-    Graph -- "@Input brewComponent" --> Form
+    Form -- "gives it a DrawnBrew" --> Graph
     Graph -- "input session" --> Session
     Dev -- "@Input brewComponent" --> Form
-    Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
-  `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 8 lines of the graph component, in two of them on the way
-  to a timer of the form. The machine and the brew session come to it as inputs. The machine part has
-  it in 6 lines and reads the form in 23 more through a variable (2026-12-28,
+  `src/components/brews/brew-brewing/brew-brewing.component.html`, to the machine part
+  alone. That has it in 8 lines of its class and in 11 of its template (2026-12-28,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
+- The graph component only draws: the curve that the session records (`FlowSeriesBuffer`),
+  its readings in the tiles, and the reference graph, which is still chosen there. It has
+  the session through its public face (`BrewSession`), and what only the form knows of the
+  brew comes as one object (`DrawnBrew`, `src/components/brews/brew-brewing-graph/drawn-brew.ts`):
+  which devices are shown, what stops the brew, and whether the first drip can be changed.
 - The form opens the brew session (`openForFormerForm()`), as only it knows what page it
-  serves and what stands in its fields (`planOfForm()`), and gives it to its graph and its
-  timer, which shows its clock. What the graph component still does with a brew the session
-  tells it (`FormerForm`, `src/brew-session/former-form.ts`). That file goes with the old form.
-  The session belongs to the form, so the graph ends all that it hears of it as it goes itself.
+  serves and what stands in its fields (`planOfForm()`), loads the shot of a stored brew into
+  it (`loadStoredShot()`) and gives it to its graph and its timer, which shows its clock. Two
+  things the session leaves to the form when it comes to them (`FormerForm`,
+  `src/brew-session/former-form.ts`): that a device has come or gone, and that the app stays
+  covered until the form is ready again after a reset. That file goes with the old form.
+- The page of the barista mode has no session of its own: it hears the one that its form has
+  opened, shows and stores each shot of 'stopped' (`takeShot()`), and stores the lag that the
+  shot has taught. What it says of the last shot and the button for the graph
+  (`LastShotComponent`) it puts between the parts of the form.
 - All of them have the same `Brew`, a plain object: no part is told when another one
   changed it. What devices measure only the form writes into it (`takeMeasured()`), as
   it knows what stood there before and gives that back with a reset. The graph
-  component hands it on and reads the brew; besides that it still chooses the
-  reference graph (`brew-brewing-graph-reads-the-brew.spec.ts`). The machine part
+  component only reads the brew, but for the reference graph that is chosen there (`brew-brewing-graph-reads-the-brew.spec.ts`). The machine part
   writes what was chosen at the machine, and what an imported shot names besides its
   measured values. The shot itself it hands to the form, which has its session show it and
   takes time and amount from there (`showShot()`), as it does with "Undo".

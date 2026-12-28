@@ -8,10 +8,12 @@ import { liveCurves } from './brew-brewing-graph/live-series-state';
 /** What the live view of a brew needs besides its session and its graph. */
 export interface FormOfLiveBrew extends Pick<
   LiveBrew,
-  'bar' | 'sources' | 'stopped$' | 'timer' | 'title'
+  'bar' | 'sources' | 'stopped$' | 'suppliers' | 'timer' | 'title'
 > {
   /** Seconds, 0 until it fell. */
   readonly firstDrip: () => number;
+  /** Of the button on its mark. */
+  readonly changeFirstDrip: (tap: Event) => void;
   readonly chooseReference: () => void;
 }
 
@@ -19,18 +21,17 @@ export interface FormOfLiveBrew extends Pick<
 export function liveBrewOf(
   session: Pick<BrewSession, 'press'>,
   graph: BrewBrewingGraphComponent,
-  { chooseReference, firstDrip, ...form }: FormOfLiveBrew,
+  { changeFirstDrip, chooseReference, firstDrip, ...form }: FormOfLiveBrew,
 ): LiveBrew {
   return {
     ...form,
-    suppliers: graph.shownSources,
     faults: graph.deviceSilenceHints,
     readings$: graph.readings$,
     firstDrip: {
       seconds: firstDrip,
       button: graph.firstDripButton,
       locate: () => graph.firstDripBox(true),
-      correct: (tap) => graph.correctFirstDrip(tap),
+      correct: changeFirstDrip,
     },
     graph: {
       label: graph.graphLabel,

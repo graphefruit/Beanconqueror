@@ -49,10 +49,8 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     isOver = false;
     scale = linkScale(null);
     taken = undefined;
-    brewing.brewBrewingGraphEl = {
-      flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
-      weighedByScale: () => scale.link.weighs(),
-    };
+    brewing.flowProfile = { weight: [], pressureFlow: [], temperatureFlow: [] };
+    brewing.weighedByScale = () => scale.link.weighs();
     // The brew begins with it.
     brewing.press.and.callFake((_action: BrewAction, onStart?: () => void) =>
       onStart?.(),
@@ -214,7 +212,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
       } else if (unsaved === 'shot that is back') {
         isOver = true;
       } else {
-        brewing.brewBrewingGraphEl.flow_profile_raw.weight = [{}, {}];
+        brewing.flowProfile.weight = [{}, {}];
       }
 
       await component.handleVoiceOverMagicTap();

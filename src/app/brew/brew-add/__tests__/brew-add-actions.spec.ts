@@ -39,7 +39,7 @@ describe('BrewAddComponent actions', () => {
       uiAnalytics: { trackEvent },
       brewBrewing: {
         barPressed,
-        brewBrewingGraphEl: { stopScaleTimer },
+        stopScaleTimer,
       },
     }) as BrewAddComponent;
   });

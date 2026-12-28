@@ -1924,17 +1924,12 @@
       "count": 2
     }
   },
-  "src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-pressure.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
-      "count": 14
+      "count": 12
     },
     "complexity": {
       "count": 1
@@ -1968,7 +1963,7 @@
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
-      "count": 3
+      "count": 1
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-mill-visibility.spec.ts": {
@@ -2004,7 +1999,7 @@
       "count": 2
     },
     "no-empty": {
-      "count": 3
+      "count": 2
     },
     "prefer-const": {
       "count": 1

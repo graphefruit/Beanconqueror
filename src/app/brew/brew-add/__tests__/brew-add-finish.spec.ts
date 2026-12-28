@@ -178,16 +178,10 @@ describe('BrewAddComponent finish', () => {
       shotImport: () => undefined,
       customCreationDate: CUSTOM_DATE,
       startedAt: () => undefined,
-      brewBrewingGraphEl: {
-        flow_profile_raw: {
-          weight: [1],
-          pressureFlow: [],
-          temperatureFlow: [],
-        },
-        reference_profile_raw: { weight: [2] },
-        stopScaleTimer: () => undefined,
-        sources: () => MEASURED_BY,
-      },
+      flowProfile: { weight: [1], pressureFlow: [], temperatureFlow: [] },
+      stopScaleTimer: () => undefined,
+      session: () => ({ sources: () => MEASURED_BY }),
+      brewBrewingGraphEl: { reference_profile_raw: { weight: [2] } },
     };
   });
 
@@ -207,10 +201,9 @@ describe('BrewAddComponent finish', () => {
     const [stored] = brewStorage.getAllEntries();
     const uuid = stored.config.uuid;
     expect(uuid).toBeTruthy();
-    const { flow_profile_raw, reference_profile_raw } =
-      brewing.brewBrewingGraphEl;
+    const { reference_profile_raw } = brewing.brewBrewingGraphEl;
     expect([...disk.files]).toEqual([
-      [`brews/${uuid}_flow_profile.json`, JSON.stringify(flow_profile_raw)],
+      [`brews/${uuid}_flow_profile.json`, JSON.stringify(brewing.flowProfile)],
       [
         `importedGraph/${uuid}_flow_profile.json`,
         JSON.stringify(reference_profile_raw),
@@ -246,7 +239,7 @@ describe('BrewAddComponent finish', () => {
   });
 
   it('uploads nothing to the Visualizer for a brew without a graph', async () => {
-    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    brewing.flowProfile.weight = [];
     component = createComponent(false);
     const upload = service(VisualizerService).uploadToVisualizer;
     component.settings.visualizer_active = true;
@@ -386,7 +379,7 @@ describe('BrewAddComponent finish', () => {
   });
 
   it('keeps the save time and an empty flow profile when nothing else is set', async () => {
-    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    brewing.flowProfile.weight = [];
     component = createComponent(false);
     const savedAfter = Math.floor(Date.now() / 1000);
 
@@ -460,7 +453,7 @@ describe('BrewAddComponent finish', () => {
     component = createComponent(true);
     mockUIStorage.set.and.resolveTo(false);
     await component.finish();
-    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    brewing.flowProfile.weight = [];
     mockUIStorage.set.and.resolveTo(true);
 
     await component.finish();
@@ -877,7 +870,7 @@ describe('BrewAddComponent finish', () => {
     });
 
     it('uploads nothing for a brew without a graph', async () => {
-      brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+      brewing.flowProfile.weight = [];
       withUpload();
 
       await component.finish();

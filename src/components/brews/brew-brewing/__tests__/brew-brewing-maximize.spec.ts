@@ -25,6 +25,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         liveOpen: signal(false),
         stopped: new Subject<void>(),
         session: () => ({}),
+        drawnBrew: {},
         brewBrewingGraphEl: { closeMaximized: () => undefined },
       },
     );
@@ -59,6 +60,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         liveOpen: signal(false),
         stopped: new Subject<void>(),
         session: () => ({}),
+        drawnBrew: {},
         brewBrewingGraphEl: { closeMaximized },
       },
     );

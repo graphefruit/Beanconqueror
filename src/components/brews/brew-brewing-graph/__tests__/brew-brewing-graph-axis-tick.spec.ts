@@ -1,18 +1,16 @@
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import { useFakeClock } from '../../../../test-utils/fake-clock';
 import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { graphOn } from './graph-on';
+import { configureGraph, graphOn } from './graph-on';
 
 describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
-  useFakeClock();
-
   let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let updateChart: jasmine.Spy;
 
   beforeEach(() => {
     hand = new SessionByHand();
-    component = graphOn(hand);
+    configureGraph(() => hand);
+    component = graphOn(hand).componentInstance;
     updateChart = spyOn(component, 'updateChart').and.stub();
   });
 

@@ -58,6 +58,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     savesItself.set(false);
     settings = new Settings();
     settings.brew_timer_start_delay_active = false;
+    settings.bluetooth_scale_maximize_on_start_timer = false;
     data = new Brew();
     showMessage = jasmine.createSpy('showMessage');
     stopped = jasmine.createSpy('stopped');

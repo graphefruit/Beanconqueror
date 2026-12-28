@@ -1,42 +1,23 @@
-import { ChangeDetectorRef, signal, type WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-
-import { ModalController, Platform } from '@ionic/angular';
+import { signal, type WritableSignal } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import type { Brew } from '../../../../classes/brew/brew';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { Announcer } from '../../../../services/a11y/announcer.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { UIToast } from '../../../../services/uiToast';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import {
   FakePressure,
   FakeScale,
   FakeThermometer,
 } from '../../../../stores/devices/__tests__/fake-devices';
-import { DeviceState } from '../../../../stores/devices/device-state';
-import {
-  customSeriesDef,
-  FIXED_SERIES_IDS,
-  fixedSeriesDef,
-  type SeriesDef,
-} from '../../graph/series-def';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import type { DeviceState } from '../../../../stores/devices/device-state';
+import { UplotRenderer } from '../../graph/uplot-renderer';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import type { LiveCurve } from '../live-series-state';
+import { configureGraph, graphOn, wordsOf } from './graph-on';
 
 /**
  * The chips above the graph of the brew form, per connected device, as the
@@ -47,35 +28,28 @@ describe('BrewBrewingGraphComponent chips', () => {
   let state: DeviceState;
   let component: BrewBrewingGraphComponent;
 
-  const translate = (key: string): string => `t(${key})`;
   /** TranslateService keeps its language in a signal, which instant reads. */
   let language: WritableSignal<string>;
 
-  /** Every fixed series and the custom metrics, as the graph sets them up. */
+  /** The graph is drawn, with such custom metrics in what is recorded. */
   function setUpSeries(...customKeys: string[]): void {
-    const defs: SeriesDef[] = [
-      ...FIXED_SERIES_IDS.map((id) =>
-        fixedSeriesDef(id, 'live', DEFAULT_GRAPH_COLORS, translate),
-      ),
-      ...customKeys.map((key) =>
-        customSeriesDef(
-          {
-            key,
-            name: key,
-            unit: 'u',
-            colorLight: '#010101',
-            colorDark: '#fefefe',
-            hiddenDefault: false,
-          },
-          'live',
-          DEFAULT_GRAPH_COLORS,
-          translate,
-        ),
-      ),
-    ];
-    (
-      component as unknown as { seriesDefs: WritableSignal<SeriesDef[]> }
-    ).seriesDefs.set(defs);
+    const flow = new BrewFlow();
+    flow.customMetrics = Object.fromEntries(
+      customKeys.map((key) => [
+        key,
+        [{ timestamp: '08:00:00.500', brew_time: '0.5', value: 92 }],
+      ]),
+    );
+    flow.customAxes = customKeys.map((key) => ({
+      key,
+      name: key,
+      unit: 'u',
+      colorLight: '#010101',
+      colorDark: '#fefefe',
+      hiddenDefault: false,
+    }));
+    hand.run.load({ measured: {}, flow });
+    component.redrawGraph();
   }
 
   const chips = (): readonly LiveCurve[] => component.liveChips();
@@ -90,60 +64,24 @@ describe('BrewBrewingGraphComponent chips', () => {
   }
 
   beforeEach(() => {
-    const stubs = [
-      Announcer,
-      ChangeDetectorRef,
-      ModalController,
-      UIAlert,
-      UIBrewStorage,
-      UIFileHelper,
-      UIGraphStorage,
-      UIHelper,
-      UILog,
-      UIPreparationHelper,
-      UIPreparationStorage,
-      UIToast,
-    ].map((provide) => ({ provide, useValue: {} }));
+    spyOn(UplotRenderer.prototype, 'mount').and.resolveTo();
     language = signal('t');
-    TestBed.configureTestingModule({
-      providers: [
-        ...stubs,
-        {
-          provide: TranslateService,
-          useValue: {
-            instant: (key: string) => `${language()}(${key})`,
-          },
-        },
-        { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
-        { provide: DeviceState, useFactory: () => hand.devices },
-        { provide: Platform, useValue: { is: () => true } },
-        { provide: ThemeService, useValue: { dark: signal(false) } },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
-      ],
-    });
     hand = new SessionByHand();
     state = hand.devices;
-    createComponent();
-    setUpSeries();
+    configureGraph(
+      () => hand,
+      [
+        {
+          provide: TranslateService,
+          useValue: wordsOf((key) => `${language()}(${key})`),
+        },
+        { provide: ThemeService, useValue: { dark: signal(false) } },
+      ],
+    );
+    component = graphOn(hand).componentInstance;
   });
 
   afterEach(() => hand.run.dispose());
-
-  function createComponent(): void {
-    component = TestBed.runInInjectionContext(
-      () => new BrewBrewingGraphComponent(),
-    );
-    Object.assign(component, {
-      session: () => hand.run,
-      chart: () => hand.chart,
-      machine: () => hand.machine,
-    });
-    component.data = {
-      getPreparation: () => ({
-        connectedPreparationDevice: { type: undefined },
-      }),
-    } as unknown as Brew;
-  }
 
   it('shows none without a device', () => {
     expect(keys()).toEqual([]);
@@ -224,25 +162,6 @@ describe('BrewBrewingGraphComponent chips', () => {
     ]);
   });
 
-  it('keeps those of a machine that goes out of reach while the brew runs, and its tiles', () => {
-    const running = signal(false);
-    Object.assign(component, { brewRunning: running });
-    connectMachine(PreparationDeviceType.MOVE2);
-    const shown = () => {
-      const { pressure, temperature } = component.shownSources();
-      return [pressure, temperature, ...keys()];
-    };
-    const both = ['machine', 'machine', 'pressure', 'temperature'];
-    expect(shown()).toEqual(both);
-
-    running.set(true);
-    connectMachine(PreparationDeviceType.MOVE2, false);
-    expect(shown()).toEqual(both);
-
-    running.set(false);
-    expect(shown()).toEqual([null, null]);
-  });
-
   it('shows none of a GaggiMate, whose shots are only imported', () => {
     connectMachine(PreparationDeviceType.GAGGIMATE);
 
@@ -259,6 +178,7 @@ describe('BrewBrewingGraphComponent chips', () => {
 
   it('names and colours each chip as the series and says whether it is shown', () => {
     state.setScale(new FakeScale());
+    setUpSeries();
     component.toggleChartLines('calc_flow');
 
     expect(chips()[0]).toEqual({
@@ -272,9 +192,6 @@ describe('BrewBrewingGraphComponent chips', () => {
   });
 
   it('shows the chips of a device connected before the series are set up, without colour and not pressed', () => {
-    (
-      component as unknown as { seriesDefs: WritableSignal<SeriesDef[]> }
-    ).seriesDefs.set([]);
     state.setScale(new FakeScale());
 
     expect(chips()).toEqual([
@@ -304,21 +221,15 @@ describe('BrewBrewingGraphComponent chips', () => {
 
   it('names the chips in the language the app switches to', () => {
     state.setScale(new FakeScale());
-
+    setUpSeries();
     language.set('de');
 
     expect(chips()[0].name).toBe('de(BREW_FLOW_WEIGHT)');
   });
 
   it('shows the pressure chip of an espresso from the start, before the first drawing', () => {
-    createComponent();
-    component['canvaContainer'] = {
-      nativeElement: document.createElement('div'),
-    };
-    setUpSeries();
     state.setPressureDevice(new FakePressure());
-
-    component.ngOnInit();
+    component = graphOn(hand).componentInstance;
 
     expect(keys()).toEqual(['pressure']);
   });

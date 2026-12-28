@@ -30,6 +30,7 @@ import {
   IonBadge,
   IonButton,
   IonCard,
+  IonCheckbox,
   IonCol,
   IonGrid,
   IonIcon,
@@ -73,6 +74,7 @@ import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-c
 import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
+import type { DeviceChange } from '../../../brew-session/brew-parts';
 import type {
   BrewAction,
   BrewEvent,
@@ -109,6 +111,10 @@ import {
   MACHINE_CAPABILITIES,
 } from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
+import {
+  somethingDelivers,
+  type Suppliers,
+} from '../../../brew-session/rules/measure-sources';
 import {
   WEIGHED_AMOUNTS,
   weighedAmount,
@@ -217,8 +223,10 @@ import {
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import {
+  graphIsEmpty,
   liveRecordingRow,
   liveSources,
+  liveViewOnStart,
 } from '../../../stores/brews/live-view-rules';
 import {
   BrewRule,
@@ -262,13 +270,17 @@ import {
   BrewBeanPartsComponent,
 } from '../brew-bean-parts/brew-bean-parts.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph/brew-brewing-graph.component';
+import type { DrawnBrew } from '../brew-brewing-graph/drawn-brew';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewFeedback } from '../brew-feedback';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 import { BrewUnusedDevicesComponent } from '../brew-unused-devices/brew-unused-devices.component';
+import { FlowProfileReader } from '../graph/flow-profile-reader.service';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
 import { liveBrewOf } from '../live-brew-of';
+import { markedStop } from './marked-stop';
 import { planOfForm } from './plan-of-form';
+import { loadStoredShot } from './stored-shot';
 
 declare let cordova;
 
@@ -349,6 +361,7 @@ let noPreparation: Preparation | undefined;
     BrewFunction,
     MillFunction,
     IonCard,
+    IonCheckbox,
     IonItem,
     IonInput,
     PickerFieldDirective,
@@ -380,6 +393,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly millStore = inject(MillStore);
   private readonly brewUsage = inject(BrewUsageStore);
+  private readonly flowReader = inject(FlowProfileReader);
   private readonly prefill = inject(BrewPrefillStore);
   private readonly announcer = inject(Announcer);
   private readonly uiBeanStorage = inject(UIBeanStorage);
@@ -473,6 +487,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input() public isEdit = false;
 
   @Input() public baristamode = false;
+  /** Only one of the two cups of an espresso stands on the scale. */
+  protected espressoJustOneCup = false;
   /** The page of the barista mode shows the graph only once it is asked for. */
   public readonly graphShown = input(true);
   /** The form has filled itself in (last brew, device, graph). */
@@ -528,6 +544,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   public maximizeFlowGraphIsShown = false;
   /** The live view is open; the form shows no second live picture then. */
   public readonly liveOpen = signal(false);
+  /** The form was left: what was still waited for goes no further. */
+  private left = false;
   /** It closed because the brew stopped, so it comes back when the brew goes on. */
   private liveViewReturns = false;
 
@@ -753,6 +771,27 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
         ? before?.value === true
         : state?.phase === 'waiting' && state.for === 'scale',
   });
+  private readonly runs = computed(() => this.barButtons().phase === 'running');
+  /** See DrawnBrew. */
+  protected readonly shownSources = computed<Suppliers>(() => {
+    const session = this.session();
+    return this.runs() ? session.sources() : session.parts.inReach();
+  });
+  /** What the graph draws of the brew besides what its session tells. */
+  protected readonly drawnBrew: DrawnBrew = {
+    suppliers: this.shownSources,
+    machine: computed(() => {
+      const { type, connected, driver } = this.machine.connection() ?? {};
+      const isHeld = this.runs() && driver !== undefined;
+      return connected || isHeld ? type : undefined;
+    }),
+    scaleIsSilent: computed(
+      () => this.session()?.parts.scaleLink.unheard() === true,
+    ),
+    stop: () => markedStop(this.session()),
+    hasFirstDripField: () => !!this.brewFirstDripTime,
+    changeFirstDrip: (tap) => void this.brewFirstDripTime?.showTimeOverlay(tap),
+  };
   /** The buttons of the bar "Brewing" of the add and edit form. */
   public readonly barButtons = computed(() => {
     const session = this.session();
@@ -814,7 +853,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     showsBloom: () => !this.baristamode && this.bloomTimerShown(),
     showsFirstDrip: () => !this.baristamode && this.firstDripShown(),
     findsFirstDrip: () => !this.dripTimerShown(),
-    oneOfTwoCups: () => this.brewBrewingGraphEl?.espressoJustOneCup === true,
+    oneOfTwoCups: () => this.espressoJustOneCup,
   });
 
   /** A button of the bar; saving is the form's own. */
@@ -1051,11 +1090,98 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     this.graphDevices = _now;
     untracked(() => {
       if (step === 'connect') {
-        void _now.graph.instance();
+        void this.openBrew(_now.graph);
       } else {
-        _now.graph.preparationChanged();
+        // The devices follow the sources by themselves.
+        _now.graph.redrawUnlessRuns();
       }
     });
+  }
+
+  /** The devices of the brew get ready, with the graph that shows them. */
+  private async openBrew(graph: BrewBrewingGraphComponent): Promise<void> {
+    if (this.isEdit) {
+      await loadStoredShot(this.data, this.session(), {
+        flowReader: this.flowReader,
+        uiToast: this.uiToast,
+      });
+      if (this.data.flow_profile !== '') {
+        await graph.readReference();
+        if (this.left) {
+          return;
+        }
+        graph.redrawGraph();
+      }
+    }
+    // The form asks for this only once its machine has answered.
+    if (this.left) {
+      return;
+    }
+    this.prefillWebhookTarget();
+    if (!(await this.session().open())) {
+      return;
+    }
+    this.changeDetectorRef.markForCheck();
+    if (somethingDelivers(this.session().sources())) {
+      graph.redrawGraph();
+    }
+  }
+
+  /**
+   * The brew was thrown away. The app stays covered a moment longer than the devices need, so that
+   * the buttons are ready as well.
+   */
+  private async showAnew(): Promise<void> {
+    const graph = this.graph();
+    if (this.isEdit) {
+      await graph?.readReference();
+    }
+    graph?.redrawGraph();
+    // Give the buttons a bit of time, 100ms won't be an issue for user flow
+    await sleep(200);
+  }
+
+  private followDevice({ came, device }: DeviceChange): void {
+    if (device === 'scale' && !came) {
+      this.takeMeasured();
+    }
+    if (came) {
+      this.graph()?.redrawUnlessRuns();
+    }
+    this.checkChanges();
+  }
+
+  /** There is nothing to draw, so the graph and its buttons hide. */
+  protected graphIsEmpty(): boolean {
+    const session = this.session();
+    return (
+      !this.graph() ||
+      !session ||
+      graphIsEmpty(session.sources(), {
+        stored: this.isEdit && this.data.flow_profile !== '',
+        recorded: session.hasData(),
+      })
+    );
+  }
+
+  /** The brew has its weight from the scale, so it can be ignored. */
+  public weighedByScale(): boolean {
+    return this.session()?.parts.inReach().weight === 'scale';
+  }
+
+  /** What is recorded so far, in the format of the graph files. */
+  public get flowProfile(): BrewFlow | undefined {
+    return this.session()?.parts.recorder.flow;
+  }
+
+  /** The note gets them with the save; until then the brew stays as it was entered. */
+  public get machineNotes(): readonly string[] | undefined {
+    return this.session()?.parts.machineLink.notes;
+  }
+
+  /** The page begins to close. */
+  public stopScaleTimer(): void {
+    this.session()?.leave();
   }
 
   public openURL(_url) {
@@ -1187,7 +1313,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
           graph: this.brewBrewingGraphEl,
           espresso: this.espresso(),
         };
-        await this.brewBrewingGraphEl?.instance();
+        if (this.brewBrewingGraphEl) {
+          await this.openBrew(this.brewBrewingGraphEl);
+        }
 
         /** If we edit a connected preparation device, we didn't set the data we used before
          * Adding to this, we don't do this when we're in baristamode, because else the Websocket would already trigger and connect
@@ -1310,18 +1438,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
         press: (action) => this.barPressed(action),
       },
       timer: this.liveTimer,
+      suppliers: this.shownSources,
       sources: this.valueSources,
       stopped$: this.stopped.asObservable(),
       firstDrip: () => this.data.coffee_first_drip_time,
+      changeFirstDrip: this.drawnBrew.changeFirstDrip,
       chooseReference: () => void this.chooseGraphToSetAsReference(),
     });
   }
 
   public ngOnDestroy() {
     this.deattachToRefractometerChange();
-    try {
-      this.brewBrewingGraphEl?.destroy();
-    } catch (ex) {}
+    this.left = true;
   }
 
   /** The method was chosen in its select. */
@@ -1660,6 +1788,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     if (countsFromZero(event)) {
       this.countAnew();
     }
+    if (event.kind === 'silent' && event.device === 'scale') {
+      this.scaleIsSilent();
+    }
     this.followStart(event);
     this.tellStart(event);
   }
@@ -1689,16 +1820,43 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  /** What the graph and the live view have shown of the weight is none of now. */
+  private scaleIsSilent(): void {
+    if (this.session().parts.scaleLink.leavesGap()) {
+      this.graph()?.forgetWeight();
+    }
+  }
+
   /** The page of the barista mode follows the shots by itself. */
   private followStart(event: BrewEvent): void {
     const isStarted = event.kind === 'started';
     const awaitsShot = event.kind === 'waiting' && event.for === 'machine';
+    if (isStarted) {
+      this.rearmFirstDrip();
+    }
+    if (isStarted && event.waitedFor === 'machine') {
+      // Its clock and its curve begin anew only after this.
+      this.session().progress.next(() => this.graph()?.updateChart());
+    } else if (isStarted || awaitsShot) {
+      this.showLiveView();
+    }
     if (this.baristamode || (!isStarted && !awaitsShot)) {
       return;
     }
     // The message over the app has taken the focus of Angular from a form that repeats a brew,
     // and its graph would not follow any more.
     this.checkChanges();
+  }
+
+  private showLiveView(): void {
+    const isDue = liveViewOnStart(this.session().sources(), {
+      maximize: this.settings.bluetooth_scale_maximize_on_start_timer,
+      barista: this.baristamode,
+      shown: this.maximizeFlowGraphIsShown,
+    });
+    if (isDue) {
+      void this.maximizeFlowGraph();
+    }
   }
 
   /** What was here is thrown away. `wasBrewed`: it was more than the wait for the machine. */
@@ -1811,8 +1969,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
    * edited brew keeps its measured one. The webhook stops at the weight held
    * at the start.
    */
-  protected prefillWebhookTarget(grams: number): void {
-    if (!this.isEdit && !(this.data.brew_beverage_quantity > 0)) {
+  private prefillWebhookTarget(): void {
+    const grams = this.session().parts.weightStops.webhookAsSet();
+    if (grams > 0 && !this.isEdit && !(this.data.brew_beverage_quantity > 0)) {
       this.data.brew_beverage_quantity = grams;
     }
   }
@@ -2011,6 +2170,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     this.maxBrewRating = this.settings.brew_rating;
     this.setChoosenPreparation();
     this.openSession();
+    const machine = this.getPreparation()?.connectedPreparationDevice;
+    // What is chosen at one that the app follows shows only later, see openBrew().
+    if (MACHINE_CAPABILITIES[machine?.type]?.importOnly !== false) {
+      this.prefillWebhookTarget();
+    }
   }
 
   private openSession(): void {
@@ -2058,6 +2222,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     session.events$.subscribe((event) => this.brewTells(event));
     session.clock.ticks$.subscribe(() => this.clockTicked());
     this.feedback.follow(session, session.mode);
+    this.destroyRef.onDestroy(
+      session.follow({
+        deviceFollowed: (change) => this.followDevice(change),
+        isSetBack: () => this.showAnew(),
+      }),
+    );
     this.session.set(session);
   }
 
@@ -2303,9 +2473,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   public async downloadFlowProfile() {
-    await this.uiExcel.exportBrewFlowProfile(
-      this.brewBrewingGraphEl.flow_profile_raw,
-    );
+    await this.uiExcel.exportBrewFlowProfile(this.flowProfile);
   }
 
   public hasWaterEntries(): boolean {

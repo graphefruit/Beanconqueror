@@ -117,7 +117,8 @@ describe('BrewEditComponent around saving', () => {
     brewBrewing = {
       barPressed: jasmine.createSpy('barPressed'),
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
-      brewBrewingGraphEl: { flow_profile_raw: new BrewFlow(), stopScaleTimer },
+      flowProfile: new BrewFlow(),
+      stopScaleTimer,
       timer: { isTimerRunning: () => timerRunning },
       endForSaving,
       takeRunningClocks: () => undefined,

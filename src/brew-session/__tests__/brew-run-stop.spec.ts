@@ -3,7 +3,6 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import type { ISettings } from '../../interfaces/settings/iSettings';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import type { BrewEvent } from '../brew-session';
-import type { FormerForm } from '../former-form';
 import { RecordedScale } from './recorded-devices';
 import { SessionByHand } from './session-by-hand';
 
@@ -40,10 +39,6 @@ describe('A brew session that stops its brew', () => {
       note(`the scale gets ${command}`);
       return Promise.resolve();
     });
-    hand.run.follow({
-      stops: () => note('the form says that it is over'),
-      goesOn: () => note('the form says the weight again'),
-    } as FormerForm);
     hand.run.events$.subscribe((event) => {
       told.push(event);
       note(event.kind);
@@ -90,7 +85,6 @@ describe('A brew session that stops its brew', () => {
     hand.run.stop('button');
 
     expect(happened).toEqual([
-      'the form says that it is over, 2.345 s',
       `the scale gets ${SCALE_TIMER_COMMAND.STOP}, 2.345 s`,
       'the form takes the time, 2.345 s',
       'stopped, 2.345 s',
@@ -162,7 +156,6 @@ describe('A brew session that stops its brew', () => {
 
       expect(happened).toEqual([
         `the scale gets ${SCALE_TIMER_COMMAND.START}, 2.0 s`,
-        'the form says the weight again, 2.0 s',
         'the form takes the time, 2.0 s',
         'resumed, 2.0 s',
       ]);

@@ -1,10 +1,15 @@
-import { Brew } from '../../../../classes/brew/brew';
+import { ModalController } from '@ionic/angular';
+
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../../classes/brew/referenceGraph';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { configureGraph, espressoOf, graphOn } from './graph-on';
 
 describe('BrewBrewingGraphComponent reference graph', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let data: Brew;
   let redrawGraph: jasmine.Spy;
@@ -12,26 +17,33 @@ describe('BrewBrewingGraphComponent reference graph', () => {
   let chosen: unknown;
 
   beforeEach(() => {
-    data = new Brew();
+    data = espressoOf();
     redrawGraph = jasmine.createSpy('redrawGraph');
     loadReference = jasmine.createSpy('loadReference').and.resolveTo(true);
     chosen = undefined;
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        data,
-        redrawGraph,
-        loadReference,
-        modalController: {
-          create: () =>
-            Promise.resolve({
-              present: () => Promise.resolve(),
-              onWillDismiss: () => Promise.resolve({ data: chosen }),
-            }),
+    hand = new SessionByHand();
+    configureGraph(
+      () => hand,
+      [
+        {
+          provide: ModalController,
+          useValue: {
+            create: () =>
+              Promise.resolve({
+                present: () => Promise.resolve(),
+                onWillDismiss: () => Promise.resolve({ data: chosen }),
+              }),
+          },
         },
-      },
-    ) as BrewBrewingGraphComponent;
+      ],
+    );
+    component = Object.assign(graphOn(hand, { data }).componentInstance, {
+      redrawGraph,
+      loadReference,
+    });
   });
+
+  afterEach(() => hand.run.dispose());
 
   it('takes a saved graph as the reference', async () => {
     chosen = {

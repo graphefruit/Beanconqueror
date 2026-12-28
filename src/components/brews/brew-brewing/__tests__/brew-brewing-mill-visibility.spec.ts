@@ -71,6 +71,7 @@ import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewFeedback } from '../../brew-feedback';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** The graph of the blocks, which the form reads; inert here. */
@@ -189,6 +190,7 @@ describe('BrewBrewingComponent mill visibility', () => {
         { provide: MillStore, useValue: { entries: () => [] } },
         { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: FlowProfileReader, useValue: {} },
         { provide: BrewPrefillStore, useValue: {} },
         {
           provide: UIBeanStorage,

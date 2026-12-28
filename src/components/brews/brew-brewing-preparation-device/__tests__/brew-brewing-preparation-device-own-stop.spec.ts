@@ -235,9 +235,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop weight of the user', () =
     fixture.componentRef.setInput('brewComponent', {
       choosenPreparation: preparation,
       shotImport: () => undefined,
-      brewBrewingGraphEl: {
-        weighedByScale: () => true,
-      },
+      weighedByScale: () => true,
     });
     await fixture.whenStable();
     await component.instancePreparationDevice(repeat ? last : null, repeat);

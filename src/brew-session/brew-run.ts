@@ -280,7 +280,6 @@ export class BrewRun implements FormerFormSession {
       this.beginning.stops();
       this.progress.stops();
       this.shot.ends(cause, hasWaited);
-      this.form.stops?.();
       this.devices.stop(cause);
       this.clockIsSet();
     });
@@ -302,7 +301,6 @@ export class BrewRun implements FormerFormSession {
       this.shot.goesOn();
       this.progress.goesOn();
       this.devices.goOn(by);
-      this.form.goesOn?.();
       this.clock.resume();
       this.clockIsSet();
     });

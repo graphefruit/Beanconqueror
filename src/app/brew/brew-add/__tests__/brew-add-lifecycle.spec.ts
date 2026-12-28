@@ -12,7 +12,10 @@ describe('BrewAddComponent around the brew', () => {
 
   beforeEach(() => {
     settings = { wake_lock: true };
-    brewing = jasmine.createSpyObj('BrewBrewingComponent', ['barPressed']);
+    brewing = jasmine.createSpyObj('BrewBrewingComponent', [
+      'barPressed',
+      'stopScaleTimer',
+    ]);
     automaticSave = jasmine.createSpyObj('AutomaticSave', ['stop']);
     modalController = jasmine.createSpyObj('ModalController', [
       'dismiss',

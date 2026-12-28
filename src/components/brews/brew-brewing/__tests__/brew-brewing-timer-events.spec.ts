@@ -99,6 +99,22 @@ describe('BrewBrewingComponent timer events', () => {
     expect(component['beanScaleHint']).toBeUndefined();
   });
 
+  it('forgets the shown weight with the silence of the scale alone, where the brew lacks its weight', () => {
+    const forgetWeight = jasmine.createSpy('forgetWeight');
+    Object.assign(component, { graph: () => ({ forgetWeight }) });
+    let leavesGap = false;
+    Object.assign(session.parts.scaleLink, { leavesGap: () => leavesGap });
+    const isSilent = (device: 'scale' | 'pressure') =>
+      hear({ kind: 'silent', device, name: '', hint: '' });
+
+    isSilent('scale');
+    leavesGap = true;
+    isSilent('pressure');
+    expect(forgetWeight).not.toHaveBeenCalled();
+    isSilent('scale');
+    expect(forgetWeight).toHaveBeenCalledTimes(1);
+  });
+
   it('takes a message off the app only once it has come, or it would stay for ever', async () => {
     let comes: () => void;
     const uiAlert = {

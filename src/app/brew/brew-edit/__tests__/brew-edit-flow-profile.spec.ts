@@ -36,7 +36,8 @@ describe('BrewEditComponent flow profile file', () => {
   let brewCommands: jasmine.SpyObj<any>;
   let brewBrewing: {
     customCreationDate: string;
-    brewBrewingGraphEl: unknown;
+    flowProfile: BrewFlow;
+    stopScaleTimer: () => void;
     endForSaving: () => boolean;
     takeRunningClocks: () => void;
   };
@@ -44,13 +45,12 @@ describe('BrewEditComponent flow profile file', () => {
   let uiAlert: jasmine.SpyObj<
     Pick<UIAlert, 'showMessage' | 'showMessageWithDetails'>
   >;
-  let graph: { flow_profile_raw: BrewFlow; stopScaleTimer: () => void };
   /** What happened to the brew and its files, in its order. */
   let calls: string[];
   let storedFlowProfile: string | undefined;
   const asked = (what: 'write' | 'delete') =>
     calls.filter((call) => call.startsWith(what));
-  const newGraph = () => JSON.stringify(graph.flow_profile_raw);
+  const newGraph = () => JSON.stringify(brewBrewing.flowProfile);
 
   function recordedFlow(): BrewFlow {
     const flow = new BrewFlow();
@@ -61,7 +61,7 @@ describe('BrewEditComponent flow profile file', () => {
   /** What the graph does when a connected device resets it. */
   function resetGraph(): void {
     component.data.flow_profile = '';
-    graph.flow_profile_raw = new BrewFlow();
+    brewBrewing.flowProfile = new BrewFlow();
   }
 
   function createComponent(_storedPath: string): void {
@@ -74,12 +74,9 @@ describe('BrewEditComponent flow profile file', () => {
       disk.files.set(_storedPath, 'stored graph');
     }
 
-    graph = {
-      flow_profile_raw: _storedPath === '' ? new BrewFlow() : recordedFlow(),
-      stopScaleTimer: () => undefined,
-    };
     brewBrewing = {
-      brewBrewingGraphEl: graph,
+      flowProfile: _storedPath === '' ? new BrewFlow() : recordedFlow(),
+      stopScaleTimer: () => undefined,
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
       endForSaving: () => false,
       takeRunningClocks: () => undefined,
@@ -175,7 +172,7 @@ describe('BrewEditComponent flow profile file', () => {
 
   it('replaces the file when a new graph was recorded after the reset', async () => {
     resetGraph();
-    graph.flow_profile_raw = recordedFlow();
+    brewBrewing.flowProfile = recordedFlow();
 
     await component.updateBrew();
 
@@ -193,7 +190,7 @@ describe('BrewEditComponent flow profile file', () => {
 
   it('keeps the former graph when one recorded after a reset could not be written, says so and uploads no other', async () => {
     resetGraph();
-    graph.flow_profile_raw = recordedFlow();
+    brewBrewing.flowProfile = recordedFlow();
     disk.refuses = (action) => action === 'write';
     component.settings.visualizer_active = true;
     component.settings.visualizer_upload_automatic = true;
@@ -251,7 +248,7 @@ describe('BrewEditComponent flow profile file', () => {
   });
 
   it('keeps file and reference when a reset emptied only the shown graph', async () => {
-    graph.flow_profile_raw = new BrewFlow();
+    brewBrewing.flowProfile = new BrewFlow();
 
     await component.updateBrew();
 
@@ -269,7 +266,7 @@ describe('BrewEditComponent flow profile file', () => {
     for (const [name, update] of Object.entries(failures)) {
       it(`keeps brew and graph as they were when the brew ${name}`, async () => {
         resetGraph();
-        graph.flow_profile_raw = recordedFlow();
+        brewBrewing.flowProfile = recordedFlow();
         brewCommands.update.and.callFake(update);
 
         await component.updateBrew();
@@ -280,7 +277,7 @@ describe('BrewEditComponent flow profile file', () => {
 
       it(`leaves no first graph behind when the brew ${name}`, async () => {
         createComponent('');
-        graph.flow_profile_raw = recordedFlow();
+        brewBrewing.flowProfile = recordedFlow();
         brewCommands.update.and.callFake(update);
 
         await component.updateBrew();
@@ -317,7 +314,7 @@ describe('BrewEditComponent flow profile file', () => {
 
     it('stores the first graph of a brew under its name', async () => {
       createComponent('');
-      graph.flow_profile_raw = recordedFlow();
+      brewBrewing.flowProfile = recordedFlow();
 
       await component.updateBrew();
 
@@ -328,7 +325,7 @@ describe('BrewEditComponent flow profile file', () => {
     // A brew that is stored must never name a graph that is not there.
     it('needs no move for the first graph of a brew, so it is not lost where none succeeds', async () => {
       createComponent('');
-      graph.flow_profile_raw = recordedFlow();
+      brewBrewing.flowProfile = recordedFlow();
       disk.refuses = (action) => action === 'move';
 
       await component.updateBrew();
@@ -340,10 +337,10 @@ describe('BrewEditComponent flow profile file', () => {
 
     it('refers to no first graph when the save after a failed one has none', async () => {
       createComponent('');
-      graph.flow_profile_raw = recordedFlow();
+      brewBrewing.flowProfile = recordedFlow();
       brewCommands.update.and.resolveTo(false);
       await component.updateBrew();
-      graph.flow_profile_raw = new BrewFlow();
+      brewBrewing.flowProfile = new BrewFlow();
       brewCommands.update.and.callFake((_brew: Brew) => {
         storedFlowProfile = _brew.flow_profile;
         return Promise.resolve(true);

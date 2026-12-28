@@ -88,6 +88,7 @@ import { createMockUISettingsStorage } from '../../../../test-utils';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { TimerComponent } from '../../../timer/timer.component';
 import { BrewFeedback } from '../../brew-feedback';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /**
@@ -104,29 +105,13 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 class BrewBrewingGraphStubComponent implements OnDestroy {
   public static created = 0;
   public static destroyed = 0;
-  /**
-   * Without a device or a curve the graph hides itself. A signal, like the
-   * device states the real graph reads.
-   */
-  public static readonly flowProfileHidden = signal(true);
 
-  @Input() public isEdit: boolean;
-  @Input() public brewComponent: BrewBrewingComponent;
   @Input() public data: Brew;
 
-  public readonly instance = jasmine.createSpy('instance').and.resolveTo();
-  public readonly preparationChanged = jasmine.createSpy('preparationChanged');
-  public readonly weighedByScale = signal(false);
-  public readonly sources = signal({ unused: [] });
-  public readonly shownSources = signal(NO_SUPPLIERS);
-  public readonly awaitsShot = signal(false);
+  public readonly redrawUnlessRuns = jasmine.createSpy('redrawUnlessRuns');
 
   constructor() {
     BrewBrewingGraphStubComponent.created++;
-  }
-
-  public shallFlowProfileBeHidden(): boolean {
-    return BrewBrewingGraphStubComponent.flowProfileHidden();
   }
 
   public ngOnDestroy(): void {
@@ -177,7 +162,6 @@ describe('BrewBrewingComponent field order', () => {
       coffee_blooming_time: 3,
     });
     BrewBrewingGraphStubComponent.created = 0;
-    BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
     BrewBrewingGraphStubComponent.destroyed = 0;
 
     settingsSaves = signal(0);
@@ -270,6 +254,7 @@ describe('BrewBrewingComponent field order', () => {
         { provide: MillStore, useValue: { entries: () => [] } },
         { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: FlowProfileReader, useValue: {} },
         { provide: BrewPrefillStore, useValue: {} },
         {
           provide: UIBeanStorage,
@@ -732,7 +717,7 @@ describe('BrewBrewingComponent field order', () => {
     // A device shows the graph and what it can do.
     settings.manage_parameters.brew_time = true;
     sendSettings();
-    BrewBrewingGraphStubComponent.flowProfileHidden.set(false);
+    TestBed.inject(DeviceState).setScale(new SayingScale());
     fixture.detectChanges();
     expect(blocksGroup().hidden).toBeFalse();
     expect(inBlocks('ion-button[aria-label="A11Y.MAXIMIZE_FLOW_GRAPH"]')).toBe(
@@ -741,7 +726,7 @@ describe('BrewBrewingComponent field order', () => {
     expect(maximizeControls()).toEqual([]);
 
     // A device that went silent says so with the graph hidden.
-    BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
+    TestBed.inject(DeviceState).setScale(null);
     session().update(
       (run) =>
         Object.create(run, {
@@ -1180,8 +1165,11 @@ describe('BrewBrewingComponent field order', () => {
       expect(labels()).not.toContain('BREW_DATA_COFFEE_BLOOMING_TIME');
     });
 
+    let opened: jasmine.Spy;
+
     /** As on opening the form, which connects the devices of the graph. */
     function devicesConnected(): void {
+      opened = spyOn(session()(), 'open').and.resolveTo(true);
       component['graphDevices'] = {
         graph: component.brewBrewingGraphEl,
         espresso: false,
@@ -1200,7 +1188,7 @@ describe('BrewBrewingComponent field order', () => {
 
       expect(component.brewBrewingGraphEl as unknown).toBe(graph());
       expect(BrewBrewingGraphStubComponent.created).toBe(1);
-      expect(graph().instance).not.toHaveBeenCalled();
+      expect(opened).not.toHaveBeenCalled();
       expect(blocksCard().querySelector('brew-timer')).not.toBeNull();
     });
 
@@ -1224,8 +1212,8 @@ describe('BrewBrewingComponent field order', () => {
       chooseMethod(PREPARATION_STYLE_TYPE.ESPRESSO);
       fixture.detectChanges();
 
-      expect(graph().preparationChanged).toHaveBeenCalledTimes(1);
-      expect(graph().instance).not.toHaveBeenCalled();
+      expect(graph().redrawUnlessRuns).toHaveBeenCalledTimes(1);
+      expect(opened).not.toHaveBeenCalled();
       expect(BrewBrewingGraphStubComponent.created).toBe(1);
     });
 
@@ -1235,8 +1223,8 @@ describe('BrewBrewingComponent field order', () => {
       chooseMethod();
       fixture.detectChanges();
 
-      expect(graph().preparationChanged).not.toHaveBeenCalled();
-      expect(graph().instance).not.toHaveBeenCalled();
+      expect(graph().redrawUnlessRuns).not.toHaveBeenCalled();
+      expect(opened).not.toHaveBeenCalled();
     });
   });
 

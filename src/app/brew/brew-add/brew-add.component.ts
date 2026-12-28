@@ -269,10 +269,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private formState(): BrewFormState {
-    return brewFormState(
-      this.data,
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw,
-    );
+    return brewFormState(this.data, this.brewBrewing?.flowProfile);
   }
 
   private formChanged(): boolean {
@@ -340,7 +337,7 @@ export class BrewAddComponent implements OnDestroy {
       awaitsShot: progress.awaitsShot(),
       running,
       started: started || form.isOver(),
-      flowPoints: flowPoints(form.brewBrewingGraphEl?.flow_profile_raw),
+      flowPoints: flowPoints(form.flowProfile),
     });
     switch (action) {
       case 'stopWaiting':
@@ -374,9 +371,8 @@ export class BrewAddComponent implements OnDestroy {
 
   private speakMagicTapStop(seconds: number): void {
     const time = spokenStopTime(seconds);
-    const graph = this.brewBrewing.brewBrewingGraphEl;
     const { counted } = this.brewBrewing.session().readings.latest();
-    const grams = graph?.weighedByScale() ? counted : undefined;
+    const grams = this.brewBrewing.weighedByScale() ? counted : undefined;
     this.textToSpeech.speakInFull(
       grams === undefined
         ? this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_STOPPED', { time })
@@ -457,7 +453,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private stopScaleTimer() {
-    this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
+    this.brewBrewing?.stopScaleTimer();
   }
 
   public finish(_automaticSave = false): Promise<void> {
@@ -480,16 +476,18 @@ export class BrewAddComponent implements OnDestroy {
       new Set(this.brewBrewing?.measured.keys()),
     );
     this.brewUuid ??= crypto.randomUUID();
-    const graph = this.brewBrewing.brewBrewingGraphEl;
+    const { brewBrewing } = this;
     return this.saveRunner.add({
       brew: this.data,
       uuid: this.brewUuid,
       unixTimestamp: this.getCustomBrewTime(),
-      flow: graph?.flow_profile_raw,
-      machineNotes: graph?.machineNotes,
-      reference: this.brew_flow_preset && graph?.reference_profile_raw,
+      flow: brewBrewing.flowProfile,
+      machineNotes: brewBrewing.machineNotes,
+      reference:
+        this.brew_flow_preset &&
+        brewBrewing.brewBrewingGraphEl?.reference_profile_raw,
       readMachineLog: this.machineLogReader(),
-      suppliers: graph?.sources(),
+      suppliers: brewBrewing.session()?.sources(),
     });
   }
 

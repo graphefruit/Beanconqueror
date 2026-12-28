@@ -85,7 +85,7 @@ describe('A brew session that starts', () => {
     });
     hand.run.follow({
       isSetBack: () => Promise.resolve(),
-    } as Partial<FormerForm> as FormerForm);
+    } as FormerForm);
     scale = new RecordedScale();
     hand.run.events$.subscribe((event) => {
       told.push(event);

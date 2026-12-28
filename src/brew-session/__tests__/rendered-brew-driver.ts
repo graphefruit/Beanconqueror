@@ -46,6 +46,7 @@ import type {
   Measured,
   WeightStop,
 } from '../brew-session';
+import type { FormerFormSession } from '../former-form';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -131,6 +132,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   /** Without a `screen` no dialog is shown and no graph painted. */
   public constructor(private readonly screen?: DialogScreen) {}
 
+  private get session(): FormerFormSession {
+    return this.page.brewBrewing.session();
+  }
+
   public get barista(): BaristaScreen {
     return new RenderedBaristaScreen(this.element, this);
   }
@@ -151,12 +156,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     this.graph.readings$.subscribe(
       (reading) => (this.live = { ...this.live, ...reading }),
     );
-    this.graph.readings.changes$.subscribe((reading) =>
+    this.session.readings.changes$.subscribe((reading) =>
       this.told.push(reading),
     );
-    this.graph
-      .session()
-      .events$.subscribe((event) => this.toldEvents.push(event));
+    this.session.events$.subscribe((event) => this.toldEvents.push(event));
     if (setup.dose !== undefined) {
       await this.enter('dose', String(setup.dose));
     }
@@ -328,7 +331,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public machineIs(): ReturnType<BrewSessionDriver['machineIs']> {
-    const connection = this.graph.machine()?.connection();
+    const connection = this.page.brewBrewing['machine'].connection();
     if (!connection) {
       return undefined;
     }
@@ -438,11 +441,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public sources(): ReturnType<BrewSessionDriver['sources']> {
-    return this.graph.sources();
+    return this.session.sources();
   }
 
   public reading(): BrewReading {
-    return this.graph.readings.latest();
+    return this.session.readings.latest();
   }
 
   public readings(): readonly BrewReading[] {
@@ -450,15 +453,15 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public measured(): Measured {
-    return this.graph.measured();
+    return this.session.measured();
   }
 
   public state(): BrewState {
-    return this.graph.session().state();
+    return this.session.state();
   }
 
   public stopsAt(): WeightStop | null {
-    return this.graph.session().stopsAt();
+    return this.session.stopsAt();
   }
 
   public events(): readonly BrewEvent[] {
@@ -466,7 +469,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void {
-    const session = this.graph.session();
+    const session = this.session;
     session.events$
       .pipe(first((event) => event.kind === kind))
       .subscribe(() => session.press(action));
@@ -489,9 +492,9 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     // A copy: what comes later belongs to the next result.
     return structuredClone<BrewResult>({
       brew: page.data,
-      flow: this.graph.flow_profile_raw,
-      machineNotes: this.graph.machineNotes,
-      stoppedBy: this.graph.stoppedBy(),
+      flow: page.brewBrewing.flowProfile,
+      machineNotes: page.brewBrewing.machineNotes,
+      stoppedBy: this.session.parts.brewEnd.stoppedBy(),
       live: this.live,
       brews: around.db
         .entries<IBrew>('BREWS')

@@ -1,6 +1,7 @@
 import type { Suppliers } from '../../../brew-session/rules/measure-sources';
 import { NO_SUPPLIERS } from '../../../test-utils/no-suppliers';
 import {
+  graphIsEmpty,
   liveDripSeconds,
   liveMeasureRow,
   liveReadingText,
@@ -39,6 +40,27 @@ describe('live view rules', () => {
       expect(liveViewOnStart(scale, { ...ON, maximize: false })).toBe(false);
       expect(liveViewOnStart(scale, { ...ON, barista: true })).toBe(false);
       expect(liveViewOnStart(scale, { ...ON, shown: true })).toBe(false);
+    });
+  });
+
+  describe('graphIsEmpty', () => {
+    const NOTHING = { stored: false, recorded: false };
+
+    it('is so while no device measures and nothing was recorded or stored', () => {
+      expect(graphIsEmpty(NO_SUPPLIERS, NOTHING)).toBeTrue();
+    });
+
+    it('is not so from the start with a connected scale, so that no button of the header is swapped later', () => {
+      expect(graphIsEmpty(by({ weight: 'scale' }), NOTHING)).toBeFalse();
+    });
+
+    it('is not so for the graph of an edited brew, nor once values were recorded', () => {
+      expect(
+        graphIsEmpty(NO_SUPPLIERS, { ...NOTHING, stored: true }),
+      ).toBeFalse();
+      expect(
+        graphIsEmpty(NO_SUPPLIERS, { ...NOTHING, recorded: true }),
+      ).toBeFalse();
     });
   });
 

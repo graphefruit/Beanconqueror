@@ -1,8 +1,8 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   computed,
+  DestroyRef,
   DoCheck,
   effect,
   ElementRef,
@@ -12,20 +12,17 @@ import {
   Input,
   OnDestroy,
   OnInit,
-  output,
-  Signal,
   signal,
   untracked,
   ViewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   IonButton,
   IonCard,
   IonCardContent,
   IonCardHeader,
-  IonCheckbox,
   IonChip,
   IonCol,
   IonGrid,
@@ -38,35 +35,17 @@ import { addIcons } from 'ionicons';
 import { thermometerOutline, waterOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { defer, map, merge, Observable, Subject, Subscription } from 'rxjs';
+import { defer, map, merge, Observable, Subject } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
-import type { BrewParts, DeviceChange } from '../../../brew-session/brew-parts';
-import type { BrewProgress } from '../../../brew-session/brew-progress';
 import type {
   BrewEvent,
   BrewReading,
   BrewSession,
-  MachineAtHand,
-  MachineConnection,
 } from '../../../brew-session/brew-session';
-import type {
-  FormerForm,
-  FormerFormSession,
-} from '../../../brew-session/former-form';
-import type { BrewMachine } from '../../../brew-session/machines/brew-machine';
-import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
-import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
-import {
-  somethingDelivers,
-  type Suppliers,
-} from '../../../brew-session/rules/measure-sources';
-import type { ClockTime } from '../../../brew-session/rules/timer-status';
-import type { ScaleLink } from '../../../brew-session/scale-link';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
-import { sleep } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
@@ -79,21 +58,15 @@ import { appText } from '../../../services/i18n/app-language';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import {
-  LiveReading,
-  liveViewOnStart,
-} from '../../../stores/brews/live-view-rules';
-import { DeviceState } from '../../../stores/devices/device-state';
+import { LiveReading } from '../../../stores/brews/live-view-rules';
 import {
   StartAxes,
   startAxes,
   withStartAxes,
 } from '../../../stores/settings/settings-view-rules';
-import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 import type { Box, ChartAnnotation } from '../graph/brew-chart-port';
 import { brewMarksIn } from '../graph/brew-marks';
 import { FlowProfileReader } from '../graph/flow-profile-reader.service';
@@ -112,6 +85,7 @@ import {
 } from '../graph/series-def';
 import { formatSeconds, UplotRenderer } from '../graph/uplot-renderer';
 import { CoveredText } from './covered-text';
+import type { DrawnBrew } from './drawn-brew';
 import {
   awaitedLiveSeries,
   liveCurves,
@@ -132,7 +106,6 @@ const GRAPH_HEIGHT = 150;
   styleUrls: ['./brew-brewing-graph.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
-    FormsModule,
     TranslatePipe,
     BrewFunction,
     IonButton,
@@ -144,21 +117,18 @@ const GRAPH_HEIGHT = 150;
     IonRow,
     IonCardContent,
     IonCard,
-    IonCheckbox,
     IonChip,
     ChipButtonDirective,
     GraphMarkButtonComponent,
   ],
 })
 export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
-  private readonly deviceState = inject(DeviceState);
   private readonly translate = inject(TranslateService);
   private readonly text = appText();
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly modalController = inject(ModalController);
   private readonly uiLog = inject(UILog);
   private readonly theme = inject(ThemeService);
@@ -190,61 +160,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @ViewChild('temperature', { read: ElementRef })
   public temperatureEl: ElementRef;
 
-  @Input() public brewComponent: BrewBrewingComponent;
-  /**
-   * Runs the brew. What devices that come and go and the buttons of the scale mean for it is still
-   * here, with the parts that the session shares for it.
-   */
-  public readonly session = input.required<FormerFormSession>();
+  /** Runs the brew, whose curve it draws. */
+  public readonly session = input.required<BrewSession>();
   /** What the session records, and all that it is told until then. */
   public readonly chart = input.required<FlowSeriesBuffer>();
-  /**
-   * Reads the scale and tells it what to do; nothing else in a brew does. The page
-   * of the barista mode listens here too.
-   */
-  public get scaleLink(): ScaleLink {
-    return this.parts.scaleLink;
-  }
-  private get parts(): BrewParts {
-    return this.session().parts;
-  }
-  /** What the session cannot do yet of a brew is done here, and said there. */
-  private get progress(): BrewProgress {
-    return this.session().progress;
-  }
+  public readonly brew = input.required<DrawnBrew>();
 
-  /** Only read here: the form writes into it what is measured. The reference graph is still chosen here. */
+  /** Only read here, but for the reference graph, which is chosen here. */
   @Input() public data: Brew;
-  /** Grams at which the webhook is to stop a brew whose weight nobody has entered. */
-  public readonly webhookTarget = output<number>();
-
-  @Input() public isEdit = false;
-
   @Input() public baristamode = false;
-  /** The brew of the form runs. */
-  public readonly brewRunning = input(false);
+  /** There is nothing to draw yet, so neither its tiles nor its graph are there. */
+  public readonly empty = input(false);
   /** Its tiles and its graph; where they are not, no reading is written into them. */
   public readonly shown = input(true);
-  /** The machine of the method, from the part of the form that connects it. */
-  public readonly machine = input<MachineAtHand>();
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
-  /** All that it hears of the brew, whose session can outlive it. */
-  private readonly hears = new Subscription();
-
-  /** The note gets them with the save; until then the brew stays as it was entered. */
-  public get machineNotes(): readonly string[] {
-    return this.parts.machineLink.notes;
-  }
-  public get stoppedBy(): Signal<StopCause | null> {
-    return this.parts.brewEnd.stoppedBy;
-  }
-  public get readings(): BrewSession['readings'] {
-    return this.session().readings;
-  }
-  public get measured(): BrewSession['measured'] {
-    return this.session().measured;
-  }
   public reference_profile_raw: BrewFlow = new BrewFlow();
 
   private readonly referenceBuffer = new FlowSeriesBuffer();
@@ -282,8 +212,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
   /** Height the graph is drawn at in its own container; the barista page sets another. */
   private graphHeight = GRAPH_HEIGHT;
-  /** The form was left: what was still waited for goes no further. */
-  private left = false;
   private graphSizes: ResizeObserver | null = null;
 
   public settings: Settings = undefined;
@@ -296,8 +224,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly deviceSilenceHints = computed(() =>
     Object.values(this.session().silent()),
   );
-
-  public espressoJustOneCup = false;
 
   constructor() {
     addIcons({ thermometerOutline, waterOutline });
@@ -313,40 +239,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // method was chosen or a brew is edited; its tiles, chips and series
       // come with a new drawing, which a running brew must not lose. So do
       // those of a scale that came back silent, with its first weight.
-      const machine = this.connectedMachine();
-      const unheard = this.scaleLink.unheard();
+      const machine = this.brew().machine();
+      const unheard = this.brew().scaleIsSilent();
       if (machine === drawnMachine && unheard === wasUnheard) {
         return;
       }
       drawnMachine = machine;
       wasUnheard = unheard;
-      untracked(() => {
-        if (!this.brewRuns()) {
-          this.redrawGraph();
-        }
-      });
+      untracked(() => this.redrawUnlessRuns());
     });
-  }
-
-  public get baristaModeTargetWeight(): number | undefined {
-    return this.parts.weightStops.programWeight;
-  }
-
-  /** What is recorded so far, in the format of the graph files. */
-  public get flow_profile_raw(): BrewFlow {
-    return this.parts.recorder.flow;
+    effect(() => {
+      const shown = this.shownSeries();
+      this.renderers().forEach((renderer) => renderer.setAwaited(shown));
+    });
   }
 
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
-    this.hears.add(this.session().follow(this.transitions()));
-
-    const machine = this.data?.getPreparation()?.connectedPreparationDevice;
-    // What is chosen at one that the app follows shows only later, see instance().
-    if (MACHINE_CAPABILITIES[machine?.type]?.importOnly !== false) {
-      this.tellWebhookTarget();
-    }
-
     this.graphSizes = new ResizeObserver(([entry]) => {
       this.renderer?.resize(entry.contentRect.width, this.graphHeight);
     });
@@ -355,130 +264,62 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.listenToSession();
   }
 
-  private tellWebhookTarget(): void {
-    const grams = this.parts.weightStops.webhookAsSet();
-    if (grams > 0) {
-      this.webhookTarget.emit(grams);
-    }
-  }
-
   private listenToSession(): void {
-    this.hears.add(
-      this.session().readings.changes$.subscribe((reading) =>
-        this.showReading(reading),
-      ),
-    );
-    this.hears.add(
-      this.session().events$.subscribe((event) => this.brewTells(event)),
-    );
+    const { events$, readings } = this.session();
+    readings.changes$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((reading) => this.showReading(reading));
+    events$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => this.brewTells(event));
   }
 
   private brewTells(event: BrewEvent): void {
-    if (event.kind === 'reset' || event.kind === 'countsAnew') {
-      this.importedSeries.set([]);
-    }
-    if (event.kind === 'countsAnew') {
-      this.updateChart();
-    }
-    if (
-      event.kind === 'silent' &&
-      event.device === 'scale' &&
-      this.scaleLink.leavesGap()
-    ) {
-      this.forgetShownWeight();
-    }
-    if (event.kind === 'started') {
-      this.brewComponent.rearmFirstDrip();
-      if (event.waitedFor === 'machine') {
-        // Its clock and its curve begin anew only after this.
-        this.progress.next(() => this.updateChart());
-      }
-    }
-    const awaitsShot = event.kind === 'waiting' && event.for === 'machine';
-    if (
-      awaitsShot ||
-      (event.kind === 'started' && event.waitedFor !== 'machine')
-    ) {
-      this.showRecording();
-    }
-  }
-
-  public async instance() {
-    if (this.isEdit) {
-      // This needs to be done before initialize the flow chart
-      await this.readFlowProfile();
-      if (this.data.flow_profile !== '') {
-        if (this.data.reference_flow_profile) {
-          await this.readReferenceFlowProfile(this.data);
+    switch (event.kind) {
+      case 'countsAnew':
+        this.importedSeries.set([]);
+        this.updateChart();
+        break;
+      case 'reset':
+        this.importedSeries.set([]);
+        break;
+      case 'waiting':
+        if (event.for === 'machine') {
+          this.updateChart();
         }
-
-        if (this.left) {
-          return;
-        }
-        this.redrawGraph();
-      }
-    }
-
-    // The form asks for this only once its machine has answered.
-    if (this.left) {
-      return;
-    }
-    this.tellWebhookTarget();
-    if (!(await this.session().open())) {
-      return;
-    }
-    if (this.parts.scaleAtHand()) {
-      this.changeDetectorRef.markForCheck();
-    }
-    if (somethingDelivers(this.sources())) {
-      this.redrawGraph();
+        break;
+      // A stopped brew is shown whole.
+      case 'stopped':
+      case 'started':
+      case 'resumed':
+        this.updateChart();
+        break;
     }
   }
 
-  /** The tiles, the axes and the form follow a device that `came` or went. */
-  private showDevices(came: boolean): void {
-    if (came && !this.brewRuns()) {
-      this.redrawGraph();
-    }
-    // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
-    setTimeout(() => this.setUIParams(), 200);
-    this.brewComponent?.checkChanges();
-  }
-
-  /** Type of the machine, also while it is out of reach of a running brew; undefined without one. */
-  private readonly connectedMachine = computed(() => {
-    const { type, connected, driver } = this.machineConnection ?? {};
-    const held = this.brewRunning() && driver !== undefined;
-    return connected || held ? type : undefined;
-  });
-  /** Which device each value of the brew comes from, from its start to its reset the same. */
-  public get sources(): BrewSession['sources'] {
-    return this.session().sources;
-  }
   /**
-   * What the form and the live view show. A device of the running brew keeps
-   * its place while it is away: its values go on once it is back.
+   * For other devices, and for another style, as the pressure is drawn for an espresso only. A
+   * brew that runs must not lose its graph.
    */
-  public readonly shownSources = computed<Suppliers>(() =>
-    this.brewRunning() ? this.sources() : this.parts.inReach(),
-  );
-  /** The brew has its weight from the scale, so it can be ignored. */
-  public weighedByScale(): boolean {
-    return this.parts.inReach().weight === 'scale';
+  public redrawUnlessRuns(): void {
+    if (!this.brewRuns()) {
+      this.redrawGraph();
+    }
   }
+
   /** The curves of a shot that was imported, which no device delivers. */
   private readonly importedSeries = signal<readonly SeriesId[]>([]);
   /** The series that the graph shows, for its axes and its chips. */
   private readonly shownSeries = computed(
     () =>
       new Set([
-        ...awaitedLiveSeries(this.shownSources()),
+        ...awaitedLiveSeries(this.brew().suppliers()),
         ...this.importedSeries(),
       ]),
   );
   /** The width of each value tile, in twelfths. */
   protected readonly tileColumns = computed(() =>
-    liveTileColumns(this.shownSources()),
+    liveTileColumns(this.brew().suppliers()),
   );
   /** The chips above the graph: its series, the lines of its reference and the recorded custom metrics. */
   public readonly liveChips = computed(() => {
@@ -490,18 +331,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       text: this.text,
     });
   });
-  /** The machine of the method, as the form has connected it; read from signals. */
-  private get machineConnection(): MachineConnection | undefined {
-    return this.machine()?.connection();
-  }
-  private setUIParams(): void {
-    const shown = this.shownSeries();
-    this.renderers().forEach((renderer) => renderer.setAwaited(shown));
-  }
-
   /** Loads the reference the brew was made against; see loadReference. */
-  private async readReferenceFlowProfile(_brew: Brew): Promise<void> {
-    const reference = _brew.reference_flow_profile;
+  public async readReference(): Promise<void> {
+    const reference = this.data.reference_flow_profile;
     if (!reference || reference.type === REFERENCE_GRAPH_TYPE.NONE) {
       return;
     }
@@ -525,21 +357,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.reference_profile_raw = flow;
     return true;
-  }
-
-  public shallFlowProfileBeHidden(): boolean {
-    try {
-      // Also of one that is away: the buttons above would change under a finger.
-      if (somethingDelivers(this.sources())) {
-        return false;
-      }
-      if (this.isEdit === true && this.data.flow_profile !== '') {
-        return false;
-      }
-      return !this.parts.recorder.hasData();
-    } catch (ex) {
-      return true;
-    }
   }
 
   public getPreparation(): Preparation {
@@ -601,12 +418,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * Draws flow_profile_raw and reference_profile_raw anew, e.g. after a brew
+   * Draws the recording and reference_profile_raw anew, e.g. after a brew
    * was loaded or imported, a reference chosen or a device connected.
    */
   public redrawGraph(): void {
-    this.setUIParams();
-    this.parts.recorder.redraw();
     this.referenceBuffer.load(this.reference_profile_raw);
     this.setUpSeries();
     void this.mountGraph();
@@ -672,14 +487,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const marks = brewMarksIn(this.translate, this.data, {
-      // The stored run kept the stop of its machine, connected now or not.
-      machineEnds: this.session().isAsStored()
-        ? undefined
-        : !!this.machineOfBrew() &&
-          (this.baristamode || this.parts.weightStops.machineEndsShot()),
-      programTarget: this.baristaModeTargetWeight,
-      webhookTarget: this.parts.weightStops.webhookWeight,
-      firstDripTappable: !!this.brewComponent?.brewFirstDripTime,
+      ...this.brew().stop(),
+      firstDripTappable: this.brew().hasFirstDripField(),
     });
     const key = JSON.stringify(marks);
     if (key === this.marksKey) {
@@ -710,11 +519,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           })
         : null,
     );
-  }
-
-  /** Opens the time input of the first drip, from a tap on its mark. */
-  public correctFirstDrip(event: Event): void {
-    void this.brewComponent?.brewFirstDripTime?.showTimeOverlay(event);
   }
 
   protected readonly locateFirstDrip = (): Box | null =>
@@ -848,8 +652,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return this.session().clock.status().running;
   }
 
-  private time(): ClockTime {
-    return this.session().clock.now();
+  /** From the start of the brew, or the wait for its machine, to its stop. */
+  private records(): boolean {
+    const state = this.session().state();
+    return (
+      state.phase === 'running' ||
+      (state.phase === 'waiting' && state.for === 'machine') ||
+      this.brewRuns()
+    );
   }
 
   /** A value that nobody sends now stays in its tile as it came last. */
@@ -913,7 +723,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /** The tiles and the live view as before the first weight: what they show is none of now. */
-  private forgetShownWeight(): void {
+  public forgetWeight(): void {
     this.weightForgotten.next({ weight: undefined, flow: undefined });
     for (const [tile, text] of [
       [this.smartScaleWeightEl, '? g'],
@@ -943,7 +753,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * milliseconds shown the clock ticks every 10 ms.
    */
   public moveTimeAxis(): void {
-    const sec = this.brewRuns() ? this.time().seconds : 0;
+    const sec = this.brewRuns() ? this.session().clock.now().seconds : 0;
     if (sec === this.axisSec) {
       return;
     }
@@ -963,7 +773,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         graphTime: this.liveAxisSettings().graph_time,
         style: this.getPreparation().style_type,
         maximized,
-        timerRunning: this.progress.records() || this.brewRuns(),
+        timerRunning: this.records(),
         hasSamples: this.chart().seriesIds().length > 0,
         timerSec: this.axisSec,
       });
@@ -971,116 +781,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.maximizedRenderer?.setViewport(viewport(true));
   }
 
-  /**
-   * The scale is shown all the time. The app stays covered a moment longer than that takes, so
-   * that the buttons are ready as well.
-   */
-  private async showAnew(): Promise<void> {
-    //Check if we have an reference flow, and when reset, preset it again
-    if (this.isEdit && this.data.reference_flow_profile) {
-      await this.readReferenceFlowProfile(this.data);
-    }
-
-    this.redrawGraph();
-    // Give the buttons a bit of time, 100ms won't be an issue for user flow
-    await sleep(200);
-  }
-
-  /** What the session leaves to the form of what its parts tell. */
-  private transitions(): FormerForm {
-    return {
-      deviceFollowed: (change) => this.followDevice(change),
-      isSetBack: () => this.showAnew(),
-      stops: () => {
-        // A stopped brew is shown whole.
-        this.updateChart();
-        this.changeDetectorRef.markForCheck();
-      },
-      goesOn: () => this.updateChart(),
-    };
-  }
-
-  private followDevice({ came, device }: DeviceChange): void {
-    if (device === 'scale' && !came) {
-      this.brewComponent.takeMeasured();
-    }
-    this.changeDetectorRef.markForCheck();
-    this.showDevices(came);
-  }
-
-  private machineOfBrew(): BrewMachine | undefined {
-    return this.parts.machineLink.part();
-  }
-
-  /** What is recorded from now on is drawn. */
-  private showRecording(): void {
-    if (!somethingDelivers(this.sources())) {
-      return;
-    }
-    // First the live view, then the timer, else it lags hard.
-    if (
-      liveViewOnStart(this.sources(), {
-        maximize: this.settings.bluetooth_scale_maximize_on_start_timer,
-        barista: this.baristamode,
-        shown: this.brewComponent.maximizeFlowGraphIsShown,
-      })
-    ) {
-      void this.brewComponent.maximizeFlowGraph();
-    }
-    this.updateChart();
-  }
-
-  public getAvgFlow(): number {
-    return this.parts.recorder.averageFlow();
-  }
-
-  /** The page begins to close. */
-  public stopScaleTimer(): void {
-    this.session().leave();
-  }
-
-  public destroy() {
-    this.left = true;
-    this.hears.unsubscribe();
-  }
-
   public ngOnDestroy() {
-    // We don't deattach the timer subscription in the deattach toscale events, else we couldn't start anymore.
-    this.destroy();
     this.graphSizes?.disconnect();
     this.renderer?.destroy();
     this.renderer = null;
     this.closeMaximized();
-  }
-
-  /**
-   * Loads the stored shot of the brew being edited. A graph that cannot be read
-   * is reported; its file stays as it is, because an empty profile is not saved.
-   */
-  public async readFlowProfile(): Promise<void> {
-    let flow: BrewFlow | null = null;
-    if (this.data.flow_profile !== '') {
-      flow = await this.flowReader.read(
-        'brews/' + this.data.config.uuid + '_flow_profile.json',
-      );
-      if (!flow) {
-        void this.uiToast.showInfoToast('BREW_GRAPH_NOT_READ');
-      }
-    }
-    // Somebody can have entered another one by now. The form has all else that is stored of it.
-    const { brew_time: seconds, brew_time_milliseconds: milliseconds } =
-      this.data;
-    const time = { seconds, milliseconds };
-    this.session().load({ measured: { time }, ...(flow && { flow }) });
-  }
-
-  /** Another style of method was chosen. The devices follow the sources by themselves. */
-  public preparationChanged(): void {
-    // The pressure series is drawn for espresso only.
-    if (!this.brewRuns()) {
-      this.redrawGraph();
-    }
-    this.setUIParams();
   }
 
   /** Back in its own container the graph has the form's width and height. */
