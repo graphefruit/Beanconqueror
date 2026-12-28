@@ -216,7 +216,6 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
   dripTimerShown,
-  firstDripDetected,
   hasActivePreparationTools,
   hasChoosableWater,
   managedBrewParameters,
@@ -610,12 +609,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
    * The first drip button, only where the app does not detect the drip
    * itself; a detected time is changed by a tap on its mark in the graph.
    */
-  protected readonly dripTimerShown = computed(() => {
-    const weightDelivered = this.session()?.sources().clock === 'weight';
-    return this.withLayout((preparation, settings) =>
-      dripTimerShown(preparation, settings, weightDelivered),
-    );
-  });
+  protected readonly dripTimerShown = computed(
+    () => this.firstDripShown() && !this.session()?.parts.findsFirstDrip(),
+  );
   protected readonly espresso = computed(
     () => this.preparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
@@ -2023,10 +2019,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     if (
       !this.baristamode &&
       this.brewFirstDripTime &&
-      firstDripDetected(
-        this.data.getPreparation()?.style_type,
-        this.session().sources().clock === 'weight',
-      )
+      this.session().parts.findsFirstDrip()
     ) {
       this.clearFirstDrip();
     }

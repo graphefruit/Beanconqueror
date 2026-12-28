@@ -1800,7 +1800,9 @@ always makes one.
 `BrewSources` (`src/brew-session/brew-sources.ts`) has the answer for an open brew.
 Before a recording it follows what is connected and chosen. From the start of the
 brew to its reset `recordingSources()` holds the suppliers, also when a method of
-another style is chosen meanwhile. A device that fails leaves a gap, which no other
+another style is chosen meanwhile. The weights are judged by the style that the brew
+began with as well, and whether the scale finds the first drip or a tap takes it goes by
+the same (`hold()` of `ReadingPath`, `findsFirstDrip()` of `BrewParts`). A device that fails leaves a gap, which no other
 one fills; one that was missing at the start may join later, but never a machine.
 That one is held as well, as `follow()` is called for every device that comes or
 goes; without that its value would have no supplier any more once it fails. The

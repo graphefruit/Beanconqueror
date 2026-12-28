@@ -44,7 +44,7 @@ export interface ReadingPathOptions
   readonly mode: Pick<BrewMode, 'shots' | 'endsAbove' | 'cup'>;
   /** From its start to its stop: the clock runs, or is about to. */
   readonly records: () => boolean;
-  /** That of the method that is chosen at the moment. */
+  /** That of the method that is chosen at the moment; the brew keeps the one of hold(). */
   readonly style: () => PREPARATION_STYLE_TYPE;
   /** See firstDripReached(). */
   readonly wantsFirstDrip: () => boolean;
@@ -105,9 +105,9 @@ export class ReadingPath {
   /** The second of the clock with the last tick. */
   private lastSecond = 0;
   /** How the weights of the scale are recorded; undefined while they are only shown. */
-  private recording:
-    | { readonly as: PREPARATION_STYLE_TYPE; readonly secondCell: boolean }
-    | undefined;
+  private recording: { readonly secondCell: boolean } | undefined;
+  /** What the weights are judged by, whatever method is chosen meanwhile. */
+  private style: PREPARATION_STYLE_TYPE | undefined;
 
   constructor(
     private readonly options: ReadingPathOptions,
@@ -196,16 +196,21 @@ export class ReadingPath {
     });
   }
 
+  /** The brew keeps the style of the method that is chosen now, as it does its sources. */
+  public hold(): void {
+    this.style = this.options.style();
+  }
+
   /**
    * The same for a brew that begins or goes on, or runs as a scale comes: what that weighs is
    * recorded as well, where the brew has its weight from it.
    */
   public recordScale(): void {
-    const { scale, sources, stops, style } = this.options;
+    const { scale, sources, stops } = this.options;
     const { weight, secondWeight } = sources();
     if (scale.connected() && weight === 'scale') {
       stops.holdIfNone();
-      this.recording = { as: style(), secondCell: secondWeight === 'scale' };
+      this.recording = { secondCell: secondWeight === 'scale' };
     }
     this.showScale();
   }
@@ -363,9 +368,7 @@ export class ReadingPath {
     const { ignored, recorder, stops } = this.options;
     const isIgnored = ignored();
     const reported = this.beside.withoutLoad(shown);
-    const reading = isIgnored
-      ? reported
-      : this.filter(reported, this.recording.as);
+    const reading = isIgnored ? reported : this.filter(reported);
     stops.follow(reading.actual);
     const taken = isIgnored ? recorder.heldWeight(reported) : reading;
     if (taken) {
@@ -374,12 +377,9 @@ export class ReadingPath {
   }
 
   /** What the brew takes over of a reading; an empty scale then smooths anew. */
-  private filter(
-    reported: ScaleReading,
-    style: PREPARATION_STYLE_TYPE,
-  ): ScaleReading {
+  private filter(reported: ScaleReading): ScaleReading {
     const { scale, seconds } = this.options;
-    const { reading, effect } = this.judge(reported, style, seconds());
+    const { reading, effect } = this.judge(reported, seconds());
     if (!this.beside.hasLoad()) {
       scale.apply(effect);
     }
@@ -388,13 +388,12 @@ export class ReadingPath {
 
   private judge(
     reported: ScaleReading,
-    style: PREPARATION_STYLE_TYPE,
     seconds: number,
   ): ReturnType<typeof filterWeight> {
     const { mode, recorder, scale } = this.options;
     const { maxRise, settleSeconds } = mode.cup;
     return filterWeight(reported, recorder.accepted, {
-      style,
+      style: this.style,
       scaleType: scale.type(),
       maxRise,
       settled: scaleHasSettled(settleSeconds, seconds),
@@ -439,8 +438,7 @@ export class ReadingPath {
 
   /** Of the scale beside a machine. It is too late for a stop to look ahead from it. */
   private recordMissed(reading: ScaleReading, at: BrewMoment): void {
-    const { style } = this.options;
-    const { reading: taken } = this.judge(reading, style(), at.seconds);
+    const { reading: taken } = this.judge(reading, at.seconds);
     this.takeOver(taken, reading.actual, at);
   }
 
@@ -454,9 +452,9 @@ export class ReadingPath {
     reported: number,
     at?: BrewMoment,
   ): void {
-    const { recorder, scale, sources, style } = this.options;
+    const { recorder, scale, sources } = this.options;
     const scaleType = sources().weight === 'scale' ? scale.type() : undefined;
-    const source = { style: style(), scaleType };
+    const source = { style: this.style, scaleType };
     const { weight, isAmount } = recorder.weight(taken, source, reported, at);
     if (isAmount) {
       this.tellAmount(weight);
@@ -470,11 +468,11 @@ export class ReadingPath {
     weight: number,
     seconds = this.options.seconds(),
   ): boolean {
-    const { awaitsShot, mode, settings, style, wantsFirstDrip } = this.options;
+    const { awaitsShot, mode, settings, wantsFirstDrip } = this.options;
     return (
       !awaitsShot() &&
       firstDripReached({
-        style: style(),
+        style: this.style,
         weight,
         threshold: settings().bluetooth_scale_first_drip_threshold,
         seconds,

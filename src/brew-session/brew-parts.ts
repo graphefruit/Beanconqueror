@@ -5,7 +5,6 @@ import type { Observable } from 'rxjs';
 import { BrewFlow } from '../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../interfaces/settings/iSettings';
-import { firstDripDetected } from '../stores/brews/brew-visibility-rules';
 import type { DeepReadonly } from '../stores/core/read-only';
 import type { DeviceState } from '../stores/devices/device-state';
 import {
@@ -214,10 +213,10 @@ export class BrewParts {
     );
   }
 
-  /** The scale finds the first drip, so nobody has to tap for it. */
+  /** The scale finds the first drip of an espresso, so nobody has to tap for it. */
   public findsFirstDrip(): boolean {
-    const { style } = this.options.plan();
-    return firstDripDetected(style, this.sources().clock === 'weight');
+    const { clock, kind } = this.sources();
+    return kind.espresso && clock === 'weight';
   }
 
   /** Any device of the app is connected, also one that the brew takes nothing from. */

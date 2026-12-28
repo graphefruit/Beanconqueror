@@ -54,6 +54,7 @@ describe('A brew session that stops its brew', () => {
   /** It runs for that long. */
   async function brew(ms: number): Promise<void> {
     hand.run.progress.begins('button');
+    hand.run.parts.readingPath.hold();
     hand.run.parts.readingPath.recordScale();
     hand.run.clock.start();
     await advance(ms);

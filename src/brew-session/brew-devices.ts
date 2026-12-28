@@ -77,10 +77,11 @@ export class BrewDevices {
    * can be back by the start, and measures all of it then.
    */
   public hold(): void {
-    const { brewSources, machineLink, scaleLink } = this.parts;
+    const { brewSources, machineLink, readingPath, scaleLink } = this.parts;
     scaleLink.releaseRecording();
     this.parts.holdScale();
     brewSources.hold(machineLink.part()?.isAway?.());
+    readingPath.hold();
   }
 
   /** They measure it, and its machine gets the start. */
@@ -163,6 +164,7 @@ export class BrewDevices {
     }
     if (canGoOn) {
       brewSources.hold();
+      readingPath.hold();
     }
     if (canGoOn && !this.isPaused) {
       readingPath.returnToBrew();

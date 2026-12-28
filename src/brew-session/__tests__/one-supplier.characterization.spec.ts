@@ -359,6 +359,8 @@ describe('The devices of a brew', () => {
         const { brew } = driver.result();
         expect(brew.brew_quantity).toBe(water);
         expect(brew.brew_beverage_quantity).toBe(beverage);
+        // Without a drip in the first second, only that of an espresso has one.
+        expect(brew.coffee_first_drip_time > 0).toBe(style === ESPRESSO);
       });
     }
 

@@ -64,11 +64,39 @@ describe('A time that is taken while a brew session runs', () => {
     expect(hand.run.measured().firstDrip).toEqual(at(5));
   });
 
-  it('stays taken where only a tap takes it, and is not offered again', async () => {
+  /** A filter brew runs in place of the espresso. */
+  const brewFilter = async () => {
+    const wants = { bloom: false, firstDrip: true };
+    void hand.run.reset();
+    scale.put({ brew: 0 });
+    await advance(2000);
+    hand.choose({ style: PREPARATION_STYLE_TYPE.POUR_OVER, wants });
+    await hand.run.start('button');
+    return wants;
+  };
+
+  it('is offered for a tap in a filter brew, also once an espresso is chosen, as the scale looks for none', async () => {
+    const wants = await brewFilter();
+    hand.choose({ wants });
+    await drip(3000, 1);
+    expect(hand.run.offers().has('firstDrip')).toBeTrue();
+
+    hand.run.press('firstDrip');
+    expect(hand.run.measured().firstDrip).toEqual(at(3));
+  });
+
+  it('is found by the scale in an espresso, also once a filter method is chosen', async () => {
     hand.choose({
       style: PREPARATION_STYLE_TYPE.POUR_OVER,
       wants: { bloom: false, firstDrip: true },
     });
+    expect(hand.run.offers().has('firstDrip')).toBeFalse();
+    await drip(3000, 1);
+    expect(hand.run.measured().firstDrip).toEqual(at(3));
+  });
+
+  it('stays taken where only a tap takes it, and is not offered again', async () => {
+    await brewFilter();
     await advance(3000);
     hand.run.press('firstDrip');
     hand.run.clearFirstDrip();

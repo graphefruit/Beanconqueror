@@ -71,6 +71,7 @@ describe('A brew session', () => {
   function begin(): void {
     const { parts } = hand.run;
     hand.run.progress.begins('button');
+    parts.readingPath.hold();
     parts.readingPath.recordScale();
     parts.sensorLinks.start('button');
     hand.run.clock.start();

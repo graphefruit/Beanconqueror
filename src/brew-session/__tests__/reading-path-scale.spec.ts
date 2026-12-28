@@ -36,7 +36,10 @@ describe('The scale of a brew', () => {
   afterEach(() => path.dispose());
 
   /** The scale is read as from the start of a brew on. */
-  const read = () => path.recordScale();
+  const read = () => {
+    path.hold();
+    path.recordScale();
+  };
   const recorded = () =>
     brew.recorder.flow.weight.map(({ actual_weight }) => actual_weight);
   const followed = () => hand.heardOf('follow').map(([grams]) => grams);
@@ -230,15 +233,28 @@ describe('The scale of a brew', () => {
       expect(recorded()).toEqual([10, 10.1, 10.1]);
     });
 
-    it('goes by the method that the brew began with, but looks for a first drip by that of now', () => {
+    it('goes by the method that the brew began with, as does its first drip, also once its scale is back', () => {
       hand.style = POUR_OVER;
       hand.weigh(2000, 10, 10.4, 30);
       expect(recorded()).toEqual([10, 10.4, 10.4]);
-      expect(hand.heardOf('firstDrip')).toEqual([]);
+      expect(hand.heardOf('firstDrip').length).toBe(3);
 
+      path.leaveScale();
+      path.recordScale();
+      hand.weigh(3000, 30);
+      expect(recorded()).toEqual([10, 10.4, 10.4, 10.4]);
+    });
+
+    it('has no first drip in a filter brew, also once an espresso is chosen, nor its flow', () => {
+      hand.style = POUR_OVER;
+      read();
       hand.style = ESPRESSO;
-      hand.weigh(3000, 10.5);
-      expect(hand.heardOf('firstDrip').length).toBe(1);
+      // Of an espresso the same weight four times is still a flow.
+      hand.weigh(2000, 10, 10, 10, 10, 10, 10, 10.3);
+      hand.weigh(3000, 10.3);
+
+      expect(hand.heardOf('firstDrip')).toEqual([]);
+      expect(brew.recorder.flow.waterFlow.at(-1)?.value).toBe(0);
     });
 
     it('smooths what comes after an empty scale from 0 g', () => {

@@ -56,6 +56,7 @@ describe('A shot that a brew session shows', () => {
     hand.run.progress.begins('button');
     hand.run.parts.brewSources.hold();
     hand.run.parts.holdScale();
+    hand.run.parts.readingPath.hold();
     hand.run.parts.readingPath.recordScale();
     hand.run.clock.start();
     await advance(ms - 1000);

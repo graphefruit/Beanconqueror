@@ -91,6 +91,7 @@ describe('A brew session that throws its brew away', () => {
     hand.run.progress.begins('button');
     hand.run.parts.brewSources.hold();
     hand.run.parts.holdScale();
+    hand.run.parts.readingPath.hold();
     hand.run.parts.readingPath.recordScale();
     hand.run.clock.start();
     scale.put({ brew: grams });
@@ -204,6 +205,7 @@ describe('A brew session that throws its brew away', () => {
     const isReady = hand.run.reset();
     hand.run.progress.begins('button');
     hand.run.parts.scaleLink.holdForRecording();
+    hand.run.parts.readingPath.hold();
     hand.run.parts.readingPath.recordScale();
 
     await advance(SET_BACK.length * DELAY);
