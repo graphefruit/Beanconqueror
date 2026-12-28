@@ -8,6 +8,34 @@
     margin-inline: var(--bq-space-4);
   }
 
-  @include trace-card.cards;
-  @include trace-card.small-cards;
+  @include trace-card.cards($small: true);
+
+  .brew-information-panel-barista {
+    ion-icon {
+      position: relative;
+      top: 2px;
+    }
+    ion-card-header {
+      min-height: 30px !important;
+      height: 40px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      span {
+        margin-left: 3px;
+      }
+    }
+    .trace-card {
+      ion-card-header {
+        background-color: white !important;
+        border: 2px solid var(--card-color);
+      }
+      ion-icon {
+        color: var(--card-color) !important;
+      }
+    }
+
+    span {
+      color: black;
+    }
+  }
 }

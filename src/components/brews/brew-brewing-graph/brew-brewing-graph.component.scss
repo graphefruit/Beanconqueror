@@ -16,8 +16,12 @@
   }
   @include trace-card.cards;
 
-  @include trace-card.icons;
-
+  .brew-information-panel {
+    ion-icon {
+      width: 30px;
+      height: 30px;
+    }
+  }
   .information-tile-no-overflow {
     white-space: nowrap;
     overflow: hidden;
