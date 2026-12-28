@@ -265,6 +265,7 @@ export class BrewParts {
   /** Told before its driver changes hands, see MachineMoment: nothing of it is of the next one. */
   public machineGoes(): void {
     this.machineLink.leave();
+    this.weightStops.machineGoes();
     if (this.options.mode.tellsOfDevices) {
       this.brewSources.machineGoes();
     }

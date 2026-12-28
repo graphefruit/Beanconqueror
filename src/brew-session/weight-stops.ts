@@ -32,7 +32,10 @@ interface HeldStop {
   readonly machine: PreparationDeviceType;
   /** Null where no weight does. */
   readonly target: WeightStopTarget | null;
-  /** Another weight that is set for the machine counts at once, until the shot was stopped. */
+  /**
+   * Another weight that is set for the machine counts at once, until the shot was stopped or the
+   * machine goes.
+   */
   readonly follows: boolean;
 }
 
@@ -231,6 +234,18 @@ export class WeightStops {
       this.shotProgram = program;
       this.held.set(this.stopOf(machine));
       this.brew.named(program);
+    }
+  }
+
+  /**
+   * Its driver is given back. What is set from now on can be of another method, also with a
+   * machine of the same kind, so the shot keeps the weight that it has by now, or none. After
+   * "Connect again" as well: another one counts only once the brew goes on.
+   */
+  public machineGoes(): void {
+    const held = untracked(this.held);
+    if (held?.follows) {
+      this.held.set({ ...held, follows: false });
     }
   }
 

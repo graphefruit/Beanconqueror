@@ -122,7 +122,7 @@ describe('A brew session that stops its brew', () => {
     expect(stops().length).toBe(1);
   });
 
-  it('has its machine stopped at the weight that the plan has by then, in a new form', async () => {
+  describe('in a new form, whose machine stops at the weight of the plan,', () => {
     const driver = {
       getResidualLagTime: () => 0,
       isConnected: () => true,
@@ -136,20 +136,56 @@ describe('A brew session that stops its brew', () => {
         driver,
         params: { stopAtWeight },
       });
-    stopAt(36);
-    await brew(2000);
-    hand.run.parts.weightStops.start();
-    for (const grams of [2, 4, 6]) {
-      scale.put({ brew: grams });
-      await advance(1000);
+    const weigh = async (...weights: number[]) => {
+      for (const grams of weights) {
+        scale.put({ brew: grams });
+        await advance(1000);
+        scale.report();
+      }
+    };
+    const begin = async (grams: number) => {
+      stopAt(grams);
+      await brew(2000);
+      hand.run.parts.weightStops.start();
+      await weigh(2, 4, 6);
+    };
+    const sent = () =>
+      hand.happened.filter((line) => line.startsWith('Stop of the machine at'));
+
+    it('goes by the one that the plan has by then', async () => {
+      await begin(36);
+
+      stopAt(5);
+      expect(hand.run.stopsAt()).toEqual({ grams: 5, by: 'machine' });
       scale.report();
-    }
 
-    stopAt(5);
-    expect(hand.run.stopsAt()).toEqual({ grams: 5, by: 'machine' });
-    scale.report();
+      expect(sent()).toEqual(['Stop of the machine at 6 g']);
+    });
 
-    expect(hand.happened).toContain('Stop of the machine at 6 g');
+    // Another screen can hold the machine as well, so the driver may be the very same.
+    it('keeps that of its start once the machine went, as for another method that has one of that kind', async () => {
+      await begin(12);
+
+      hand.moments$.next({ kind: 'goes' });
+      stopAt(5);
+      expect(hand.run.stopsAt()).toEqual({ grams: 12, by: 'machine' });
+      scale.report();
+      expect(sent()).toEqual([]);
+
+      await weigh(12);
+      expect(sent()).toEqual(['Stop of the machine at 12 g']);
+    });
+
+    it('takes none from another method where it has begun without one', async () => {
+      await begin(0);
+
+      hand.moments$.next({ kind: 'goes' });
+      stopAt(5);
+      expect(hand.run.stopsAt()).toBeNull();
+      await weigh(8);
+
+      expect(sent()).toEqual([]);
+    });
   });
 
   it('counts one of two cups twice while it runs, also once it went on, but not in between', async () => {
