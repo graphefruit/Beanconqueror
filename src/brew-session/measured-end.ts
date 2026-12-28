@@ -6,6 +6,7 @@ import {
   heaviestCup,
   isOverWithMachine,
   isPressed,
+  NEVER_WENT_ON,
   NO_WEIGHT,
   shotEndMinimumWeight,
   type PressureCourse,
@@ -76,6 +77,7 @@ export class MeasuredEnd {
   private course: PressureCourse = 'toRise';
   /** Of this recording, see heaviestCup(). */
   private heaviest = NO_WEIGHT;
+  private wentOn = NEVER_WENT_ON;
   /** The listening in which the machine was asked whether it brews on, until it answers. */
   private askedIn: object | undefined;
 
@@ -121,6 +123,7 @@ export class MeasuredEnd {
       quietMs,
       minFlow: this.leastFlow(),
       brewTime: seconds(),
+      wentOn: this.wentOn,
     });
     if (!isOver) {
       return;
@@ -131,15 +134,22 @@ export class MeasuredEnd {
     }
   }
 
-  /** The brew goes on after a pause, without pressure at first. */
+  /** The brew goes on after a pause, at first without pressure, and with a coffee that stands still. */
   public resumed(): void {
+    const { recorder, seconds } = this.options;
     this.course = 'toRise';
+    this.wentOn = {
+      // The files of the first graphs lack the series.
+      weights: recorder.flow.weight?.length ?? 0,
+      seconds: seconds(),
+    };
   }
 
   /** Another recording begins. A stored one that the brew goes on in counts as well. */
   public recordingChanged(): void {
     const { weight, pressureFlow } = this.options.recorder.flow;
     this.course = 'toRise';
+    this.wentOn = NEVER_WENT_ON;
     // The files of the first graphs lack some of the series, a damaged one some of the samples.
     for (const sample of pressureFlow ?? []) {
       this.follow(sample?.actual_pressure);
@@ -205,6 +215,7 @@ export class MeasuredEnd {
         settings().bluetooth_scale_espresso_stop_on_no_weight_change,
       minFlow: this.leastFlow(),
       brewTime: seconds(),
+      wentOn: this.wentOn,
       heaviest: this.heaviest,
       minimumWeight: shotEndMinimumWeight(
         dose(),

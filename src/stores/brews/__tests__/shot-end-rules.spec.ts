@@ -11,6 +11,7 @@ import {
   heaviestCup,
   isOverWithMachine,
   machineFlow,
+  NEVER_WENT_ON,
   NO_WEIGHT,
   PressureCourse,
   ShotEndByWeight,
@@ -72,6 +73,7 @@ describe('shot end rules', () => {
       stopOnSteadyWeight: true,
       minFlow: 0.5,
       brewTime: 30,
+      wentOn: NEVER_WENT_ON,
       heaviest: 36,
       minimumWeight: 36,
       endsBelowMinimumWeight: () => false,
@@ -276,6 +278,7 @@ describe('shot end rules', () => {
         quietMs: 0,
         minFlow: 0.5,
         brewTime: 30,
+        wentOn: NEVER_WENT_ON,
         ...different,
       });
 

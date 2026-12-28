@@ -158,6 +158,26 @@ describe('The end of a brew by what is measured', () => {
       expect(ends).toEqual(['flowEnded']);
     });
 
+    it('comes after a pause only once the coffee has had as much time to flow as at the start', () => {
+      const cup = [...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12)];
+      weigh(...cup);
+      expect(ends[0]).toBe('flowEnded');
+
+      ends = [];
+      end.resumed();
+      weigh(...repeat(36, 49));
+      expect(ends).withContext('at once').toEqual([]);
+      weigh(...repeat(36, 12));
+      expect(ends[0]).withContext('later').toBe('flowEnded');
+
+      brew.throwAway();
+      end.recordingChanged();
+      ends = [];
+      ms = 0;
+      weigh(...cup);
+      expect(ends[0]).withContext('in the next brew').toBe('flowEnded');
+    });
+
     it('counts the cup of a recording that the brew goes on in, but of none that is thrown away', () => {
       const stored = new RecorderByHand();
       stored.weigh(0, repeat(36, 40), ESPRESSO);

@@ -1,4 +1,3 @@
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { least, rounded, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
@@ -376,17 +375,16 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
     });
 
-    itKnownWrong(
-      'gives the coffee time to flow again after an espresso has ended by itself',
-      'the first reading ends it anew, as the coffee stood still before',
-      async () => {
-        await openEspresso({ settings: ENDS_WHEN_DRY });
-        await driver.press('start');
-        await driver.play(gap);
-        await driver.press('resume');
-        await driver.wait(1000);
-        expect(phase()).toBe('running');
-      },
-    );
+    it('gives the coffee time to flow again after an espresso has ended by itself', async () => {
+      await openEspresso({ settings: ENDS_WHEN_DRY });
+      await driver.press('start');
+      await driver.play(gap);
+      expect(phase()).toBe('done');
+      await driver.press('resume');
+      await driver.wait(5000);
+      expect(phase()).toBe('running');
+      await driver.wait(1500);
+      expect(phase()).withContext('nothing has flowed').toBe('done');
+    });
   });
 });
