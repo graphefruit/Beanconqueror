@@ -116,6 +116,7 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { hasBeanParts } from '../../../stores/brews/brew-bean-rules';
 import { takenMachine } from '../../../stores/brews/brew-draft-rules';
+import { recordedOnXenia } from '../../../stores/brews/brew-form-rules';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
@@ -1133,6 +1134,24 @@ export class BrewBrewingPreparationDeviceComponent
     return deviceBrew?.type === PreparationDeviceType.XENIA
       ? (deviceBrew.params as XeniaParams).scriptAtWeightReachedNumber
       : (deviceBrew?.params as SanremoYOUParams | undefined)?.stopAtWeight;
+  }
+
+  /**
+   * The brew begins. A stored one is of the machine from now on that it is recorded on. The other
+   * machines have written that as they connected.
+   */
+  public brewBegins(): void {
+    const { type } = this.data.preparationDeviceBrew;
+    if (
+      this.deviceOf(XeniaDevice) &&
+      type !== PreparationDeviceType.XENIA &&
+      type !== PreparationDeviceType.NONE
+    ) {
+      this.data.preparationDeviceBrew = recordedOnXenia(
+        this.data.preparationDeviceBrew,
+      );
+      this.publishTargets();
+    }
   }
 
   /** The bean of a new brew was chosen: "Per bean" starts from its last brew. */

@@ -623,22 +623,34 @@ describe('Brew session', () => {
         });
       }
 
-      itKnownWrong(
-        'is what a brew is stored with once it was recorded anew on it',
-        'the brew keeps the kind of the machine before, with the scripts of the Xenia',
-        async () => {
-          await edit(new SanremoStub());
-          await chooseStartScript(driver, 3);
-          await recordAnew();
-          await driver.press('finish');
-          await driver.press('save');
+      it('is what a brew is stored with once it was recorded anew on it', async () => {
+        await edit(new SanremoStub());
+        await chooseStartScript(driver, 3);
+        await driver.enter('stopWeightOfXenia', '34');
+        await recordAnew();
+        await driver.press('save');
 
-          const [{ brew }] = driver.result().brews;
-          expect(brew.preparationDeviceBrew.type).toBe(
-            PreparationDeviceType.XENIA,
-          );
-        },
-      );
+        const [{ brew }] = driver.result().brews;
+        expect({ ...brew.preparationDeviceBrew }).toEqual({
+          type: PreparationDeviceType.XENIA,
+          params: {
+            scriptStartId: 3,
+            scriptAtFirstDripId: 0,
+            scriptAtWeightReachedId: 0,
+            scriptAtWeightReachedNumber: 34,
+            residualLagTime: 0,
+          },
+        });
+      });
+
+      it('is none of a brew that is stored as it was made', async () => {
+        await edit(new SanremoStub());
+        await driver.press('save');
+        const [{ brew }] = driver.result().brews;
+        expect(brew.preparationDeviceBrew.type).toBe(
+          PreparationDeviceType.SANREMO_YOU,
+        );
+      });
 
       it('is neither started nor read by one that was made without a machine', async () => {
         await edit();

@@ -1,4 +1,5 @@
 import { PreparationDeviceBrew } from '../../classes/brew/preparationDeviceBrew';
+import { XeniaParams } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
 
@@ -85,4 +86,30 @@ export function machineForMethod(
   const data =
     aside && aside.type === machine ? aside : new PreparationDeviceBrew();
   return { data, aside: kept === data ? undefined : kept };
+}
+
+/** What the form writes into a brew for a Xenia. */
+const CHOSEN_AT_XENIA = [
+  'scriptStartId',
+  'scriptAtFirstDripId',
+  'scriptAtWeightReachedId',
+  'scriptAtWeightReachedNumber',
+  'brew_by_weight_active',
+] as const;
+
+/**
+ * The machine data of a stored brew that is recorded anew on a Xenia. The form has written there
+ * what was chosen for that, beside the settings of the machine the brew was made with before.
+ */
+export function recordedOnXenia({
+  params,
+}: IPreparationDeviceBrew): IPreparationDeviceBrew {
+  const chosen = CHOSEN_AT_XENIA.filter((name) => params?.[name] !== undefined);
+  return {
+    type: PreparationDeviceType.XENIA,
+    params: {
+      ...new XeniaParams(),
+      ...Object.fromEntries(chosen.map((name) => [name, params[name]])),
+    },
+  };
 }

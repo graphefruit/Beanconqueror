@@ -1832,6 +1832,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     const isStarted = event.kind === 'started';
     const awaitsShot = event.kind === 'waiting' && event.for === 'machine';
     if (isStarted) {
+      this.brewBrewingPreparationDeviceEl?.brewBegins();
       this.rearmFirstDrip();
     }
     if (isStarted && event.waitedFor === 'machine') {
