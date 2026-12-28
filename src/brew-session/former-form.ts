@@ -1,3 +1,4 @@
+import type { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import {
   BARISTA_SERIES,
   BREW_FORM,
@@ -56,6 +57,11 @@ export interface FormerFormOptions extends BrewSessionOptions {
    * that its machine is looked for. Only asked for where the scale could be tared, as ever.
    */
   readonly uncover: () => Promise<void>;
+  /**
+   * That of the method whose scale the app looks for: also of one that was stored without a
+   * style, which the plan has none of, as the fields of the form have not.
+   */
+  readonly scaleStyle: () => PREPARATION_STYLE_TYPE | undefined;
   /** Without the field of its time a form brews nothing, whatever asks for the start. */
   readonly showsTime: () => boolean;
 }

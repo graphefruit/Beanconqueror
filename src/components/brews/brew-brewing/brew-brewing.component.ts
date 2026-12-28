@@ -250,6 +250,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { stopWeightParam } from '../../../stores/preparations/stop-weight-rules';
 import {
@@ -2111,6 +2112,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             this.startingIn(secondsLeft),
             false,
           ),
+        scaleStyle: () => {
+          const preparation = this.preparation();
+          return preparation && styleOf(preparation);
+        },
         showsTime: () => !!this.timer,
       }),
     );

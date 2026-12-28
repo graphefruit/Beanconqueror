@@ -308,6 +308,7 @@ class BareBrewDriver implements Bare {
         cover: (work) => work(),
         countsDown: () => undefined,
         uncover: () => Promise.resolve(),
+        scaleStyle: () => style,
         showsTime: () => true,
       }),
     );

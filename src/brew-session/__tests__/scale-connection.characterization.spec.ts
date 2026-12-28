@@ -1,5 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { ScaleSwitch } from '../../services/scale-switch.service';
 import { BleScale } from './ble-scales';
 import { BlePressureSensor } from './ble-sensors';
 import { STEADY_POUR } from './brew-in-numbers';
@@ -28,6 +30,19 @@ describe('The connection of a scale', () => {
     await driver.press('start');
   };
   const canTare = () => driver.buttons().side.includes('tare');
+
+  it('is looked for by the kind of a method that was stored without its style', async () => {
+    const follow = spyOn(ScaleSwitch.prototype, 'follow');
+    await driver.open({
+      mode: 'form',
+      style: undefined,
+      method: { type: PREPARATION_TYPES.V60 },
+    });
+    expect(follow).toHaveBeenCalledOnceWith(
+      PREPARATION_STYLE_TYPE.POUR_OVER,
+      true,
+    );
+  });
 
   describe('that comes late', () => {
     beforeEach(() => scale.switchOff());

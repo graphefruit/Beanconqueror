@@ -81,7 +81,7 @@ export function openForFormerForm(
 
 /** @param leaves what comes before the end, with which nobody can tell a device anything any more */
 function runBrew(
-  options: BrewSessionOptions | FormerFormOptions,
+  options: BrewSessionOptions & Partial<FormerFormOptions>,
   leaves?: () => void,
 ): BrewRun {
   const run = new BrewRun(options, appOfBrew());
@@ -99,13 +99,17 @@ function runBrew(
  * within a recording only after its reset.
  */
 function followMethodWithScale(
-  { mode, plan }: BrewSessionOptions,
+  {
+    mode,
+    plan,
+    scaleStyle = () => plan().style,
+  }: BrewSessionOptions & Partial<FormerFormOptions>,
   isRecorded: () => boolean,
 ): void {
   const scaleSwitch = inject(ScaleSwitch);
   let isFirst = true;
   effect(() => {
-    const style = brewScaleStyle(plan().style, {
+    const style = brewScaleStyle(scaleStyle(), {
       baristamode: mode.shots === 'series',
       isEdit: mode.stored,
       recording: isRecorded(),

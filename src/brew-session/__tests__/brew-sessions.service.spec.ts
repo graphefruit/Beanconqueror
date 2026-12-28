@@ -123,6 +123,7 @@ describe('A session that a screen has opened', () => {
         cover: (work) => work(),
         countsDown: () => undefined,
         uncover: () => Promise.resolve(),
+        scaleStyle: () => plan().style,
         showsTime: () => true,
       }),
     );
