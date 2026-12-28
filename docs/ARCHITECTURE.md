@@ -1570,8 +1570,10 @@ Which part goes with which driver stands in one place for the form and the baris
 `machineFor()` (`machine-for.ts` in that folder). What a brew has chosen at another kind
 of machine counts for nothing there. The form hands no such choice out: it shows and changes
 the settings of a brew as those of the connected machine, also of an edited one that another
-kind has made, so they count for the connected one (`chosenAtMachine()`). A machine whose
-shots are only imported has no part.
+kind has made, so they count for the connected one (`chosenAtMachine()`). A stored brew that
+is recorded anew on a Xenia is one of that machine from its start on: it keeps what was chosen
+for it, and nothing of the machine before (`recordedOnXenia()`). The other machines write
+theirs into the brew as they connect. A machine whose shots are only imported has no part.
 
 What is connected a brew learns from a `MachineAtHand` (`src/brew-session/brew-session.ts`),
 which the machine part fills for the form. To run a brew, form and graph read the machine
@@ -1745,8 +1747,9 @@ more by then, so five seconds without a weight count as well (`isOverWithMachine
 `MeasuredEnd` (`src/brew-session/measured-end.ts`) asks for that itself, with each weight
 and each tick of the clock, as a Meticulous is not read any more once its shot is over.
 The fall of the pressure and a coffee that is dry end a brew there as well, each with the
-reading that shows it, once that is recorded. A machine that is done is told
-nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
+reading that shows it, once that is recorded. After "Resume" the coffee gets time to flow
+again: as at the start it takes more than five seconds and 50 weights from there on until
+the brew can end by a dry one. A machine that is done is told nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
 begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
 ends with the next one. The end that comes from "Done" may show only after a quick
 "Resume", and does not count then.
@@ -1837,11 +1840,15 @@ The connection can also break right before the start, which the driver learns on
 never. So the scale beside a machine that weighs the brew is heard from the start on, and what
 it says is kept until the machine sends something (`ScaleBeside`,
 `src/brew-session/scale-beside.ts`). Has it sent nothing by the time that it is lost or the
-brew stops, the scale stands in (`BrewParts.weighInItsPlace()`): its weights are recorded as of
-their own moments, and it goes on to weigh. It is not tared for that, as the coffee is in the
-cup by then: what stood on it at the start is taken off each weight. At the end that counts
-only where something has come into the cup, and never in the wait for a shot at the machine.
-Shows that its shot after all, the brew is its own again.
+brew stops or is thrown away, the scale stands in (`BrewParts.weighInItsPlace()`): its weights
+are recorded as of their own moments, and it goes on to weigh. It is not tared for that, as the
+coffee is in the cup by then: what stood on it at the start is taken off each weight. It does so
+only once something has come into the cup, also after the loss: an empty scale may be there for
+the beans alone. In the wait for a shot at the machine it never does.
+
+The machine gets its weight back (`leaveWeightToMachine()`) where its shot begins the brew. In a
+brew that somebody has begun by hand it does so with the first weight that it sends, unless the
+brew has taken coffee from the scale by then: that one goes on to weigh.
 
 The rest follows from the same answer, so that it cannot be decided another way in
 another place:
@@ -2434,15 +2441,18 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   the time; between two weights that is the time of the device without the
   pauses. Without a scale the sensors move the second of the samples on, but the
   weights of a second end only with the next weight, so no sensor changes what
-  becomes of them. The flow goes by as many weights as the last whole second had;
-  one in which the scale was away or silent does not count for that, and after one
-  with three weights or fewer it goes by the time. It starts from no weight that
-  came together with the next one: the scale was held up with it, so it is older
-  than its time. When no more weights come, `lastAmount()` says what the
-  running second has added to the amount of the brew. A reset gives the recorder an empty
-  graph (`load()`), so nothing of a brew reaches the next one. The `ReadingPath` hands
-  it the readings, and whoever saves, exports or edits a brew reads the graph there
-  as `flow_profile_raw`; nobody else writes into it.
+  becomes of them. The flow goes by as many weights as the last whole second had; one in
+  which the scale was away or silent does not count for that, and after one with three
+  weights or fewer it goes by the time. The first weight after a second is the amount of
+  the brew. A lower one can be of a cup that is just lifted, so it is that only once the
+  scale has shown it for a whole second (`replacesAmount()`). Weights that nobody took
+  at first are recorded later, each as of its own moment (`startEarlier()`). The flow
+  starts from no weight that came together with the next one: the scale was held up with
+  it, so it is older than its time. When no more weights come, `lastAmount()` says what
+  the running second has added to the amount of the brew. A reset gives the recorder an
+  empty graph (`load()`), so nothing of a brew reaches the next one. The `ReadingPath`
+  hands it the readings, and whoever saves, exports or edits a brew reads the graph
+  there as `flow_profile_raw`; nobody else writes into it.
 - `ReadingPath` (`src/brew-session/reading-path.ts`) is the one way of a reading through a
   brew: of both cells of the scale, of the sensors, and of all that a machine tells at one
   moment (`frame()`), from which the brew takes the values that
