@@ -1653,7 +1653,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /**
    * What devices have measured since it was called last goes into the brew. Nobody but the form
    * writes there. A value that is the same as before leaves alone what somebody has typed since.
-   * An amount that is none of the brew any more makes way for what stood there before.
+   * An amount that is none of a running brew any more makes way for what stood there before. An
+   * imported shot that names none takes over what the scale has weighed.
    */
   public takeMeasured(): void {
     const measured = this.session().measured();
@@ -1672,8 +1673,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     const amounts = WEIGHED_AMOUNTS.filter(isNew);
     amounts.forEach((amount) => this.takeWeighed(amount, measured[amount]));
+    const { running } = this.session().clock.status();
     const gone = WEIGHED_AMOUNTS.filter(
-      (name) => before[name] !== undefined && measured[name] === undefined,
+      (name) =>
+        running && before[name] !== undefined && measured[name] === undefined,
     );
     this.forgetWeighed(gone);
     if (amounts.length > 0 || gone.length > 0) {

@@ -1,6 +1,10 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { inNumbers, weighed } from './brew-in-numbers';
-import { BrewSessionDriver, SAVES_ITSELF } from './brew-session-driver';
+import {
+  BrewSessionDriver,
+  SAVES_ITSELF,
+  TAKES_OVER_LAST,
+} from './brew-session-driver';
 import { aMeticulous } from './machine-stubs';
 import { RecordedScale, SET_BACK } from './recorded-devices';
 import { importedMachineStub, importShot } from './silent-machine-stubs';
@@ -328,6 +332,22 @@ describe('A shot that is imported', () => {
       await driver.wait(300);
       expect(driver.reading().onScale).toBe(12);
     });
+  });
+
+  it('leaves the brew what the scale has weighed of it where its machine tells no amount', async () => {
+    await openEspresso({
+      machine: importedMachineStub('GAGGIMATE'),
+      before: { brew_beverage_quantity: 30 },
+      settings: TAKES_OVER_LAST,
+    });
+    await driver.press('timer');
+    await driver.play(coffee, { to: 5000 });
+    await driver.press('finish');
+    expect(driver.result().brew.brew_beverage_quantity).toBe(9.8);
+
+    await importShot(driver, { ms: 31_000, beverageQuantity: undefined });
+    await driver.wait(1000);
+    expect(driver.result().brew.brew_beverage_quantity).toBe(9.8);
   });
 
   it('takes the place of a start that gets ready, of which nothing begins then', async () => {
