@@ -35,8 +35,8 @@ export type ScaleOfBrew = 'weighed' | 'idle' | undefined;
 
 /**
  * What scale, sensors and machine are told as a brew opens, begins, stops, goes on and is thrown
- * away, and from when on they are heard. In which moment of the brew that is, and what is recorded of it by
- * then, is the affair of whoever runs it.
+ * away, and from when on they are heard. In which moment of the brew that is, and what is recorded
+ * of it by then, is the affair of whoever runs it.
  */
 export class BrewDevices {
   /**

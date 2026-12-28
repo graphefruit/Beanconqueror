@@ -1457,7 +1457,8 @@ listener, `ReportedShot` of the brew session): where the connection breaks by th
 report comes in the middle of the shot, and a tare would take off what is in the cup. It
 gets ready as after any tap: what was put on the scale meanwhile is tared, and the
 machine starts once that shows. The graph is cleared only then, as the first weights of a
-new one count whatever they are, and those of a cup would stop the shot at once. The
+new one count whatever they are, and those of a cup would stop the shot at once. Where the
+brew is stopped, thrown away or left by then, the machine gets no start any more. The
 amounts that were weighed by then go with it, also from the form, where what stood there
 before comes back. Until then `startWaits()` of the machine says that its shot is still
 to come, and as in the wait for a report no weight stops it nor calls the webhook
@@ -2327,7 +2328,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   user waits for. The devices are told in one pass, whose last step is the clock. Whoever
   takes the start back before that ends all of it at once, whatever it waits for: no machine
   hears anything, and the shot or the time that stood there is there again. "Stop waiting",
-  a reset, the save, an imported shot and a form that begins to close do so. The wait for
+  a reset, the save, an imported shot and a form that begins to close do so. They also end
+  the tare for a hot thermometer, which comes before its start, and the one for a machine
+  that gets its start late, in the middle of the brew; the stop ends that one as well. The wait for
   the first weight is a part of the same, and ends as somebody starts the brew by another way.
 - A reset throws the brew away at once: recording, measured values and clock are empty in
   the same pass, so the next brew can begin while the devices are still set back.
