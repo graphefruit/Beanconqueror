@@ -53,6 +53,7 @@ export class BrewRun implements FormerFormSession {
   public readonly progress = new BrewProgress({
     ignored: this.isIgnored,
     program: () => this.parts.weightStops.program,
+    endedShot: () => this.shot.atItsEnd(),
     shot: (stoppedBy) => this.shot.soFar(stoppedBy),
   });
   private readonly shot: BrewShot;
@@ -191,9 +192,7 @@ export class BrewRun implements FormerFormSession {
   public follow(form: FormerForm): () => void {
     this.form = form;
     return () => {
-      if (this.form === form) {
-        this.form = {};
-      }
+      this.form = this.form === form ? {} : this.form;
     };
   }
 

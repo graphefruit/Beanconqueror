@@ -265,9 +265,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly brewRunning = input(false);
   /** The machine of the method, from the part of the form that connects it. */
   public readonly machine = input<MachineAtHand>();
-  public get shotProgram(): StopProgram | undefined {
-    return this.parts.weightStops.program;
-  }
   /**
    * This flag will toggle graph and the timer to be displayed.
    */
@@ -1132,14 +1129,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private showProgram(program: StopProgram): void {
     const { number } = sanremoProgramNamed(program);
     document.getElementById('statusPhase' + number)?.classList.add('active');
-  }
-
-  public get webhookWasCalled(): boolean {
-    return this.parts.weightStops.webhookWasCalled;
-  }
-
-  public get machineHasWeight(): boolean {
-    return this.parts.weightStops.machineHasWeight;
   }
 
   public destroy() {

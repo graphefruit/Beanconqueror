@@ -1876,7 +1876,9 @@ earlier: `PreparationCommands.saveConnectedDevice` changes the connection as it
 is stored then, and the rules in `src/stores/preparations/machine-rules.ts` set
 one setting of it (`withParams`, `withLearnedLag`). A shot teaches the lag once,
 starting from the one its recording says it ran with
-(`src/brew-session/rules/lag-lesson.ts`); one that was set since stays. The lag
+(`src/brew-session/rules/lag-lesson.ts`); one that was set since stays. The session
+works the lesson out with the stop (`WeightStops.takeLesson()`) and hands it on in the
+shot of that `stopped` alone (`Shot.lesson`); whoever hears that stores it. The lag
 the webhook learns is one field of the settings, written through
 `SettingsCommands`. It learns from no shot in which the app held a weight for
 the machine as well: the recording mixes what was worked out for both.

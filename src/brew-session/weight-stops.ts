@@ -1,14 +1,20 @@
 import { computed, signal, untracked } from '@angular/core';
 
+import type { BrewFlow } from '../classes/brew/brewFlow';
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
 import type { BrewByWeightWebhookConfig } from '../interfaces/settings/iSettings';
 import { roundedNumber } from '../stores/core/rounded-number';
 import type { StopProgram } from '../stores/preparations/stop-weight-rules';
-import { webhookLag, webhookTarget } from '../stores/settings/settings-rules';
+import {
+  webhookLag,
+  webhookLearns,
+  webhookTarget,
+} from '../stores/settings/settings-rules';
 import type { BrewMode } from './brew-modes';
-import type { LoadedShot, WeightStop } from './brew-session';
+import type { LoadedShot, Shot, WeightStop } from './brew-session';
 import type { FlowRecorder } from './flow-recorder';
 import type { BrewMachine } from './machines/brew-machine';
+import { lagLesson, stoppedByWeight, type LagLesson } from './rules/lag-lesson';
 import {
   endsAtWeight,
   endsItself,
@@ -36,6 +42,13 @@ type ShownStop = 'asSet' | 'asHeld' | { readonly atItsEnd: WeightStop | null };
 function targetOf(machine: BrewMachine): ShotTarget | null {
   const stop = machine.weightStop();
   return stop ? { ...stop, machine: machine.type } : null;
+}
+
+function taughtTo(
+  of: 'machine' | 'webhook',
+  lesson: LagLesson | undefined,
+): Shot['lesson'] {
+  return lesson && { ...lesson, of };
 }
 
 /** What the stops ask the brew each time they need it, so that none of it is kept twice. */
@@ -69,11 +82,13 @@ export interface WeightStopsOptions {
   readonly ignored: () => boolean;
   /** It has read a scale, which can be away by now. */
   readonly hasScale: () => boolean;
+  /** One weighs it now, so it is known what has dripped since the stop. */
+  readonly weighs: () => boolean;
   readonly scaleType: () => string;
   /** It gets what was worked out with each weight, from which the lag is learned. */
   readonly recorder: Pick<
     FlowRecorder,
-    'accepted' | 'now' | 'readingsPerSecond' | 'prediction'
+    'accepted' | 'flow' | 'now' | 'readingsPerSecond' | 'prediction'
   >;
 }
 
@@ -107,7 +122,10 @@ export class WeightStops {
   private readonly webhookGrams = signal(0);
   private readonly shown = signal<ShownStop>('asSet');
   private shotProgram: StopProgram | undefined;
+  /** In the brew that began last. */
   private isWebhookCalled = false;
+  /** The recording that gave its lesson on the lag. */
+  private taughtBy: BrewFlow | undefined;
   /** The shot is still to come, or the cup that was put on the scale by then is not tared yet. */
   private cupWeighsIn = false;
 
@@ -144,22 +162,12 @@ export class WeightStops {
       : undefined;
   }
 
-  /** The app holds a weight for the machine of the shot, for its stop or for a script. */
-  public get machineHasWeight(): boolean {
-    return !!this.held();
-  }
-
   /**
    * Grams that are held for the webhook, 0 where it takes no part. They stay until the next
    * start, also after a reset.
    */
   public get webhookWeight(): number {
     return this.webhookGrams();
-  }
-
-  /** In the brew that began last. */
-  public get webhookWasCalled(): boolean {
-    return this.isWebhookCalled;
   }
 
   /** The brew begins, and its shot ends at what is set now. */
@@ -244,6 +252,31 @@ export class WeightStops {
   }
 
   /**
+   * What the brew that has stopped teaches about the lag. It does so once: after "Resume" it goes
+   * on as the same recording, also where its scale was away the first time.
+   */
+  public takeLesson(): Shot['lesson'] {
+    const { recorder, weighs } = this.options;
+    const { flow } = recorder;
+    const lesson = this.lessonOf(flow);
+    if (lesson === undefined || flow === this.taughtBy) {
+      return undefined;
+    }
+    this.hasTaught(flow);
+    return weighs() ? lesson() : undefined;
+  }
+
+  /**
+   * This recording teaches nothing about the lag any more, as one that is stored has done so when it
+   * was brewed. One that its weight has not stopped still can: it may go on.
+   */
+  public hasTaught(recording: BrewFlow): void {
+    if (stoppedByWeight(recording)) {
+      this.taughtBy = recording;
+    }
+  }
+
+  /**
    * With each weight, before it is recorded. The machine comes first: where its stop ends
    * the brew, the webhook has nothing to end any more.
    */
@@ -287,6 +320,28 @@ export class WeightStops {
       machineEnds: this.machineEndsShot(),
       quantity: beverage(),
     });
+  }
+
+  /**
+   * Undefined where nobody learns from such a brew. The frames of a machine go on after its stop,
+   * those of the webhook end with its call, so what the scale has weighed last is the cup then.
+   */
+  private lessonOf(flow: BrewFlow): (() => Shot['lesson']) | undefined {
+    if (this.shotProgram) {
+      return () => taughtTo('machine', lagLesson(flow));
+    }
+    const { mode, webhook } = this.options;
+    const isLearning = webhookLearns({
+      webhook: webhook(),
+      baristaMode: !mode.webhook,
+      called: this.isWebhookCalled,
+      machineHadWeight: !!this.held(),
+      frames: flow.brewbyweight?.length ?? 0,
+    });
+    const cup = flow.weight?.at(-1)?.actual_weight;
+    return isLearning && typeof cup === 'number'
+      ? () => taughtTo('webhook', lagLesson(flow, cup))
+      : undefined;
   }
 
   /** Each program of the machine has a weight of its own, as in the barista mode. */

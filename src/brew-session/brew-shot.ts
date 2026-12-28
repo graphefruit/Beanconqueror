@@ -75,6 +75,12 @@ export class BrewShot {
     };
   }
 
+  /** The one of its stop, which is asked for once, as it brings what the brew teaches. */
+  public atItsEnd(): Shot {
+    const lesson = this.parts.weightStops.takeLesson();
+    return { ...this.soFar(), ...(lesson && { lesson }) };
+  }
+
   /**
    * Nothing more is measured of it, but for a weight that has ended it and is recorded only after
    * this. Its clock stands by then.
@@ -123,6 +129,7 @@ export class BrewShot {
     const { time = NO_TIME } = measured;
     measuredValues.take(measured);
     machineLink.takeNotes(machineNotes);
+    weightStops.hasTaught(recorder.flow);
     clock.load(time, { beganAt: shot.beganAt, canGoOn });
     if (stoppedBy !== null) {
       brewEnd.stopped(stoppedBy);

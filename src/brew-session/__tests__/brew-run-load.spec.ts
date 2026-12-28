@@ -95,6 +95,12 @@ describe('A shot that a brew session shows', () => {
       expect(seconds).toEqual([28]);
     });
 
+    it('teaches nothing about the lag any more, as it has done so when it was brewed', () => {
+      const hasTaught = spyOn(hand.run.parts.weightStops, 'hasTaught');
+      hand.run.load(anImport());
+      expect(hasTaught).toHaveBeenCalledOnceWith(hand.run.parts.recorder.flow);
+    });
+
     it('takes the place of what was brewed before, and nothing of that is left', async () => {
       await brew(3000);
       hand.run.stop('button');

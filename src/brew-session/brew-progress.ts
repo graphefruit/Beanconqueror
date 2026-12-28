@@ -23,8 +23,10 @@ export interface BrewProgressOptions {
   readonly ignored: () => boolean;
   /** Of the shot that runs, once its machine has named it. */
   readonly program: () => StopProgram | undefined;
-  /** All that the brew has by now; without a cause it was stopped by what has stopped it. */
-  readonly shot: (stoppedBy?: StopCause) => Shot;
+  /** That of the brew that has stopped. Asked for once for each stop. */
+  readonly endedShot: () => Shot;
+  /** All that a brew has by now which `stoppedBy` ends without a stop of its own. */
+  readonly shot: (stoppedBy: StopCause) => Shot;
 }
 
 /**
@@ -122,7 +124,7 @@ export class BrewProgress {
    */
   public stops(): void {
     let made: Shot | undefined;
-    const shot = () => (made ??= this.brew.shot());
+    const shot = () => (made ??= this.brew.endedShot());
     this.enter({ phase: 'done', shot });
     this.passes.tell(() => this.events.next({ kind: 'stopped', shot: shot() }));
   }

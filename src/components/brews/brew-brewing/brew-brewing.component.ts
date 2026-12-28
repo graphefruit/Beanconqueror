@@ -105,11 +105,7 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
-import {
-  lagLesson,
-  LagLesson,
-  stoppedByWeight,
-} from '../../../brew-session/rules/lag-lesson';
+import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import {
   chosenMachine,
   MACHINE_CAPABILITIES,
@@ -252,7 +248,6 @@ import {
   readSetups,
 } from '../../../stores/settings/scale-role-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
-import { webhookLearns } from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
@@ -310,7 +305,8 @@ const STARTS: readonly BrewAction[] = [
   'waitForScale',
 ];
 
-/** Why the time shown has to be reset before the start, by who records the brew. */
+/** What the form goes by of a brew that has stopped. */
+type EndedShot = Pick<Shot, 'lesson' | 'program'>;
 
 /** The field of a brew that each amount from a scale goes into. */
 const FIELD_OF_AMOUNT = {
@@ -420,8 +416,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   private machineAside: IPreparationDeviceBrew | undefined;
   /** How the beverage quantity was taken from the scale, below its field. */
   protected readonly beverageNote = signal('');
-  /** The recording that gave its lesson on the lag, see markLagTaught(). */
-  private lagTaughtBy: BrewFlow | undefined;
 
   /** Runs the brew. It is opened in ngOnInit(), as the inputs say of what kind it is. */
   public readonly session = signal<FormerFormSession | undefined>(undefined);
@@ -1198,10 +1192,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
           espresso: this.espresso(),
         };
         await this.brewBrewingGraphEl?.instance();
-        if (this.isEdit && this.brewBrewingGraphEl) {
-          // The shot of a stored graph gave its lesson when it was brewed.
-          this.markLagTaught();
-        }
 
         /** If we edit a connected preparation device, we didn't set the data we used before
          * Adding to this, we don't do this when we're in baristamode, because else the Websocket would already trigger and connect
@@ -1662,6 +1652,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     if (event.kind === 'stopped') {
       void this.timerPaused(
         this.endsForSaving ? 'saving' : event.shot.stoppedBy,
+        event.shot,
       );
     }
     if (event.kind === 'resumed' && this.liveViewReturns) {
@@ -2178,8 +2169,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** The brew is over, and `_cause` has ended it. */
-  public async timerPaused(_cause: StopCause) {
-    await this.followStop();
+  public async timerPaused(_cause: StopCause, shot: EndedShot = {}) {
+    await this.followStop(shot);
     // The barista mode goes on with the next shot, so its live view stays.
     if (!this.baristamode && _cause !== 'saving' && !this.savesItself()) {
       this.staysInForm();
@@ -2192,13 +2183,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** The lag is learned and the barista mode gets its shot. */
-  private async followStop(): Promise<void> {
-    await this.learnWebhookLag();
+  private async followStop({ lesson, program }: EndedShot): Promise<void> {
+    if (lesson?.of === 'webhook') {
+      await this.learnWebhookLag(lesson);
+    }
     if (this.baristamode) {
       const prepSanremoDeviceCall = this.machine.connection()
         .driver as SanremoYOUDevice;
 
-      const program = this.brewBrewingGraphEl.shotProgram;
       const shotData: SanremoShotData =
         prepSanremoDeviceCall.getActualShotData();
       // Before the lag is stored: that can take longer than the second after
@@ -2212,8 +2204,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
         2,
       );
       try {
-        const lesson = this.takeLagLesson();
-        if (program && lesson && lesson.lag !== lesson.used) {
+        if (lesson?.of === 'machine' && lesson.lag !== lesson.used) {
           this.uiLog.log(
             `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
           );
@@ -2255,66 +2246,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * What the recorded shot teaches about the lag, which it does once: after
-   * "Resume" it goes on as the same recording, also when its scale was away the
-   * first time. `_cup`: what it weighed, when that is not in its last frame.
+   * The next brew goes by it. Whoever stores one lag changes nothing else of the settings, which
+   * can have been read anew since the form was opened.
    */
-  private takeLagLesson(_cup?: number): LagLesson | undefined {
-    const { flow_profile_raw: recording, scaleLink } = this.brewBrewingGraphEl;
-    if (recording === this.lagTaughtBy) {
-      return undefined;
-    }
-    this.markLagTaught();
-    // Without the scale nobody knows what has dripped since its last weight.
-    return scaleLink.weighs() ? lagLesson(recording, _cup) : undefined;
-  }
-
-  /**
-   * From now on the recorded shot teaches nothing about the lag. One that its
-   * weight has not stopped still can: it may go on.
-   */
-  private markLagTaught(): void {
-    const recording = this.brewBrewingGraphEl.flow_profile_raw;
-    if (stoppedByWeight(recording)) {
-      this.lagTaughtBy = recording;
-    }
-  }
-
-  /**
-   * The webhook's predictive stop learns its lag from a new brew it stopped,
-   * by the rule the Sanremo learns with. Its frames end where it fired, so
-   * the cup is what the scale weighed last.
-   */
-  private async learnWebhookLag(): Promise<void> {
-    const webhookCfg = this.settings.brew_by_weight_webhook;
-    const flow = this.brewBrewingGraphEl.flow_profile_raw;
-    // Most users never switch the webhook on: nothing else is read then.
-    if (
-      !webhookCfg?.active ||
-      !webhookLearns({
-        webhook: webhookCfg,
-        baristaMode: this.baristamode,
-        called: this.brewBrewingGraphEl.webhookWasCalled,
-        machineHadWeight: this.brewBrewingGraphEl.machineHasWeight,
-        frames: flow?.brewbyweight?.length ?? 0,
-      })
-    ) {
+  private async learnWebhookLag({ lag, used }: LagLesson): Promise<void> {
+    if (lag === used) {
       return;
     }
-    const cup = flow.weight?.[flow.weight.length - 1]?.actual_weight;
-    if (typeof cup !== 'number') {
-      return;
-    }
+    this.uiLog.log(`[Webhook BBW] Auto-adjusting lag from ${used}s to ${lag}s`);
     try {
-      const lesson = this.takeLagLesson(cup);
-      if (lesson && lesson.lag !== lesson.used) {
-        this.uiLog.log(
-          `[Webhook BBW] Auto-adjusting lag from ${lesson.used}s to ${lesson.lag}s`,
-        );
-        await this.settingsCommands.change({
-          brew_by_weight_webhook: { learnedLagTime: lesson.lag },
-        });
-      }
+      await this.settingsCommands.change({
+        brew_by_weight_webhook: { learnedLagTime: lag },
+      });
     } catch (error) {
       this.uiLog.error('Webhook lag could not be learned', error);
     }

@@ -333,6 +333,14 @@ describe('The webhook at the weight of a brew', () => {
     const learned = () =>
       driver.result().settings.brew_by_weight_webhook.learnedLagTime;
 
+    /** What each stop of the brew has taught. */
+    const lessons = () =>
+      driver
+        .events()
+        .flatMap((event) =>
+          event.kind === 'stopped' ? [event.shot.lesson] : [],
+        );
+
     beforeEach(() => usePlug({ predictiveMode: true }));
 
     it('learns from a shot of a Sanremo YOU that is only recorded', async () => {
@@ -340,6 +348,12 @@ describe('The webhook at the weight of a brew', () => {
       await driver.press('finish');
       expect(plug.calls).toBe(1);
       expect(learned()).toBeGreaterThan(0.5);
+      expect(lessons()).toEqual([{ used: 0.5, lag: learned(), of: 'webhook' }]);
+
+      // The same recording teaches it once.
+      await driver.press('resume');
+      await driver.press('finish');
+      expect(lessons().slice(1)).toEqual([undefined]);
     });
 
     it('learns nothing from one in which a Xenia ran a script at its weight, which has a lag of its own', async () => {

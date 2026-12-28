@@ -30,7 +30,8 @@ describe('The progress of a brew', () => {
     progress = new BrewProgress({
       ignored: () => brew.ignored,
       program: () => brew.program,
-      shot: (stoppedBy = 'weightReached') => shotWith(brew.beverage, stoppedBy),
+      endedShot: () => shotWith(brew.beverage, 'weightReached'),
+      shot: (stoppedBy) => shotWith(brew.beverage, stoppedBy),
     });
     happened = [];
     events = [];

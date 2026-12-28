@@ -461,6 +461,7 @@ export class BrewParts {
         seconds: () => this.seconds(),
         ignored,
         hasScale: () => scaleLink.inRecording(),
+        weighs: () => scaleLink.weighs(),
         scaleType: () => scaleLink.type(),
         recorder: this.recorder,
       },

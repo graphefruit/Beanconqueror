@@ -1,8 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { EMPTY } from 'rxjs';
-
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
@@ -11,20 +9,16 @@ import type {
   Measured,
 } from '../../../../brew-session/brew-session';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
-import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
 import { TakenTimes } from '../../../../brew-session/taken-times';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import type { StopProgram } from '../../../../stores/preparations/stop-weight-rules';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
-import { useFakeClock } from '../../../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -63,8 +57,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     getAvgFlow: () => number;
     setLastShotInformation: () => void;
     flow_profile_raw: BrewFlow;
-    shotProgram?: StopProgram;
-    scaleLink: { weighs: () => boolean };
   };
   let showMessage: jasmine.Spy;
   let stopped: jasmine.Spy;
@@ -87,8 +79,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       getAvgFlow: () => 0,
       setLastShotInformation: () => undefined,
       flow_profile_raw: new BrewFlow(),
-      // It weighs a shot to its end, or that would teach no lag.
-      scaleLink: { weighs: () => true },
     };
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
@@ -557,58 +547,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
-  /** The webhook looks ahead by half a second. */
-  function useWebhook(): void {
-    settings.brew_by_weight_webhook.active = true;
-    settings.brew_by_weight_webhook.predictiveMode = true;
-    settings.brew_by_weight_webhook.learnedLagTime = 0.5;
-  }
-
-  /**
-   * A shot the webhook stopped 1 g before 36 g, and that weighed 37 g. It
-   * writes frames only until it fires; the cup is weighed by the scale
-   * after the drip.
-   */
-  function webhookShot(lag = 0.5): BrewFlow {
-    const flow = new BrewFlow();
-    const frame = { average_flow_rate: 2, target_weight: 36 };
-    flow.brewbyweight = [
-      {
-        ...frame,
-        calc_exceeds_weight: false,
-        actual_scale_weight: 33.8,
-        residual_lag_time: lag,
-      },
-      {
-        ...frame,
-        calc_exceeds_weight: true,
-        actual_scale_weight: 35,
-        residual_lag_time: lag,
-      },
-    ] as BrewFlow['brewbyweight'];
-    flow.weight = [
-      { actual_weight: 35 },
-      { actual_weight: 36.6 },
-      { actual_weight: 37 },
-    ] as never;
-    return flow;
-  }
-
-  /** A new brew that the webhook stopped: no machine ends it. */
-  function stoppedByWebhook(
-    settingsCommands: Pick<SettingsCommands, 'change'>,
-  ): void {
-    graph.flow_profile_raw = webhookShot();
-    Object.assign(graph, { webhookWasCalled: true });
-    Object.assign(component, {
-      baristamode: false,
-      settingsCommands,
-      brewBrewingPreparationDeviceEl: {
-        instancePreparationDevice: () => Promise.resolve(),
-      },
-    });
-  }
-
   describe('the live view over the form', () => {
     it('is told of a stop, unless the brew saves itself or is saved by hand', async () => {
       await component.timerPaused('button');
@@ -635,123 +573,47 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
-  describe('learning the lag time of a Sanremo YOU', () => {
+  describe('once a shot of the barista mode is over', () => {
+    const LESSON = { used: 0.5, lag: 0.75, of: 'machine' } as const;
     let setLag: jasmine.Spy<
       (program: number, lesson: LagLesson) => Promise<void>
     >;
+    let error: jasmine.Spy;
 
     beforeEach(() => {
       setLag = jasmine.createSpy('setResidualLagTimeByProgram');
-      settings.brew_save_automatic_active = false;
+      error = jasmine.createSpy('error');
+      data.preparationDeviceBrew.params = { stopAtWeightP2: 36 } as never;
       Object.assign(component, {
         baristamode: true,
         machine: MACHINE_AFTER_A_SHOT,
         lastShotInformation: { emit: () => undefined },
-      });
-    });
-
-    /** Stops a shot that was asked to stop at the target weight. */
-    async function stopShot(
-      oldLag: number,
-      shot: {
-        target: number;
-        flowAtStop: number;
-        finalWeight: number;
-        stopped?: boolean;
-      },
-    ): Promise<number | undefined> {
-      Object.assign(component, {
+        uiLog: { log: () => undefined, error },
         brewBrewingPreparationDeviceEl: {
           setResidualLagTimeByProgram: setLag,
         },
       });
-      graph.shotProgram = 'P2';
-      const flow = new BrewFlow();
-      flow.weight = [{ actual_weight: shot.finalWeight } as never];
-      flow.brewbyweight = [
-        {
-          calc_exceeds_weight: false,
-          average_flow_rate: shot.flowAtStop,
-          target_weight: shot.target,
-          actual_scale_weight: shot.target - 2,
-          residual_lag_time: oldLag,
-        },
-        {
-          calc_exceeds_weight: shot.stopped ?? true,
-          average_flow_rate: shot.flowAtStop,
-          target_weight: shot.target,
-          actual_scale_weight: shot.target - 1,
-          residual_lag_time: oldLag,
-        },
-        {
-          calc_exceeds_weight: false,
-          average_flow_rate: 0,
-          target_weight: shot.target,
-          actual_scale_weight: shot.finalWeight,
-          residual_lag_time: oldLag,
-        },
-      ] as never;
-      graph.flow_profile_raw = flow;
-
-      await component.timerPaused('button');
-
-      return setLag.calls.mostRecent()?.args[1].lag;
-    }
-
-    it('lengthens the lag time by half the time the shot ran over', async () => {
-      // 1 g over at 2 g/s is 0.5 s too late: half of it is learned.
-      expect(
-        await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 37 }),
-      ).toBe(0.75);
-      // Of the second program, which ran with half a second.
-      expect(setLag).toHaveBeenCalledOnceWith(2, { used: 0.5, lag: 0.75 });
     });
 
-    it('shortens the lag time by half the time the shot stayed under', async () => {
-      expect(
-        await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 35 }),
-      ).toBe(0.25);
+    it('stores what it has taught of the lag of its program', async () => {
+      await component.timerPaused('button', { program: 'P2', lesson: LESSON });
+
+      expect(setLag).toHaveBeenCalledOnceWith(2, LESSON);
     });
 
-    it('rounds the lag time to 0.05 s', async () => {
-      expect(
-        await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 36.33 }),
-      ).toBe(0.6);
-    });
+    it('stores nothing where it has taught nothing, or that the lag is right', async () => {
+      await component.timerPaused('button', { program: 'P2' });
+      const lesson = { ...LESSON, lag: LESSON.used };
+      await component.timerPaused('button', { program: 'P2', lesson });
 
-    it('keeps the lag time between 0.1 s and 2 s', async () => {
-      expect(
-        await stopShot(1.9, { target: 36, flowAtStop: 2, finalWeight: 46 }),
-      ).toBe(2);
-      expect(
-        await stopShot(0.2, { target: 36, flowAtStop: 2, finalWeight: 30 }),
-      ).toBe(0.1);
-    });
-
-    it('keeps the lag time when the shot was stopped by hand', async () => {
-      expect(
-        await stopShot(0.5, {
-          target: 36,
-          flowAtStop: 2,
-          finalWeight: 40,
-          stopped: false,
-        }),
-      ).toBeUndefined();
-    });
-
-    it('keeps the lag time when hardly anything flowed at the stop', async () => {
-      expect(
-        await stopShot(0.5, { target: 36, flowAtStop: 0.05, finalWeight: 40 }),
-      ).toBeUndefined();
+      expect(setLag).not.toHaveBeenCalled();
     });
 
     it('logs a lag time that could not be saved', async () => {
       const failure = new Error('write failed');
-      setLag.and.returnValue(Promise.reject(failure));
-      const error = jasmine.createSpy('error');
-      Object.assign(component, { uiLog: { log: () => undefined, error } });
+      setLag.and.rejectWith(failure);
 
-      await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 37 });
+      await component.timerPaused('button', { program: 'P2', lesson: LESSON });
 
       expect(error).toHaveBeenCalledWith(
         'Sanremo lag time could not be learned',
@@ -761,10 +623,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
     it('logs the last shot information that could not be handed on', async () => {
       const failure = new Error('emit failed');
-      const error = jasmine.createSpy('error');
-      data.preparationDeviceBrew.params = { stopAtWeightP2: 36 } as never;
       Object.assign(component, {
-        uiLog: { log: () => undefined, error },
         lastShotInformation: {
           emit: () => {
             throw failure;
@@ -772,39 +631,23 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         },
       });
 
-      await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 36 });
+      await component.timerPaused('button', { program: 'P2' });
 
       expect(error).toHaveBeenCalledWith(
         'Last shot information could not be handed on',
         failure,
       );
     });
-
-    it('keeps the lag time when the shot hit the target', async () => {
-      expect(
-        await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 36 }),
-      ).toBeUndefined();
-    });
-
-    it('learns from a shot once, whatever stops the timer again', async () => {
-      await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 36 });
-      // It hit the target; what comes on top now is no lag.
-      graph.flow_profile_raw.brewbyweight.at(-1).actual_scale_weight = 40;
-
-      await component.timerPaused('button');
-
-      expect(setLag).not.toHaveBeenCalled();
-    });
   });
 
-  describe('learning the lag time of the brew by weight webhook', () => {
+  describe('once the webhook has learned its lag from a shot', () => {
+    const LESSON = { used: 0.5, lag: 0.75, of: 'webhook' } as const;
     let db: MemoryDatabase;
     const storedLag = () =>
       db.entry<ISettings>('SETTINGS').brew_by_weight_webhook.learnedLagTime;
 
     beforeEach(async () => {
-      settings.brew_save_automatic_active = false;
-      useWebhook();
+      settings.brew_by_weight_webhook.learnedLagTime = 0.5;
       db = new MemoryDatabase();
       db.values.set('SETTINGS', [JSON.parse(JSON.stringify(settings))]);
       TestBed.configureTestingModule({ providers: db.providers() });
@@ -812,12 +655,14 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await storage.initializeStorage();
       await storage.storageReady();
       settings = storage.getSettings();
-      Object.assign(component, { settings });
-      stoppedByWebhook(TestBed.inject(SettingsCommands));
+      Object.assign(component, {
+        settings,
+        settingsCommands: TestBed.inject(SettingsCommands),
+      });
     });
 
-    it('learns like the machine, stores it and stops the next shot with it', async () => {
-      await component.timerPaused('button');
+    it('stores it and stops the next shot with it', async () => {
+      await component.timerPaused('button', { lesson: LESSON });
 
       expect(storedLag()).toBe(0.75);
       expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
@@ -838,7 +683,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       // As after an import.
       await TestBed.inject(UISettingsStorage).reinitializeStorage();
 
-      await component.timerPaused('button');
+      await component.timerPaused('button', { lesson: LESSON });
 
       const stored = db.entry<ISettings>('SETTINGS');
       expect(stored.wake_lock).toBeTrue();
@@ -846,156 +691,28 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(storedLag()).toBe(0.75);
     });
 
-    it('learns from what the scale weighed, not from the frame it fired at', async () => {
-      // On target in the cup: the lag stays, it must not shrink by itself.
-      graph.flow_profile_raw.weight = [
-        { actual_weight: 35 },
-        { actual_weight: 36 },
-      ] as never;
+    it('stores nothing where the lag was right', async () => {
+      await component.timerPaused('button', {
+        lesson: { ...LESSON, lag: LESSON.used },
+      });
 
-      await component.timerPaused('button');
-
-      expect(storedLag()).toBe(0.5);
       expect(db.writes('SETTINGS')).toBe(0);
     });
 
-    it('learns nothing without a weight of the scale', async () => {
-      graph.flow_profile_raw.weight = [];
-
-      await component.timerPaused('button');
-
-      expect(storedLag()).toBe(0.5);
-    });
-
-    it('learns from a shot once, whatever stops the timer again', async () => {
-      await component.timerPaused('button');
-      await component.timerPaused('button');
-      expect(storedLag()).toBe(0.75);
-
-      graph.flow_profile_raw = webhookShot(0.75);
-      await component.timerPaused('button');
-      expect(storedLag()).toBe(1);
-    });
-
-    it('learns from a shot that was paused before it was stopped', async () => {
-      const recording = graph.flow_profile_raw;
-      const [before, stop] = recording.brewbyweight;
-      recording.brewbyweight = [before];
-      await component.timerPaused('button');
-      expect(storedLag()).toBe(0.5);
-
-      recording.brewbyweight = [before, stop];
-      await component.timerPaused('button');
-
-      expect(storedLag()).toBe(0.75);
-    });
-
-    it('learns nothing from the graph of a stored brew, whose shot taught the lag when it was brewed', async () => {
-      const stored = webhookShot();
-      graph.flow_profile_raw = new BrewFlow();
-      Object.assign(graph, {
-        instance: () => {
-          graph.flow_profile_raw = stored;
-          return Promise.resolve();
-        },
-      });
-      await openToEdit();
-
-      // Without a device its clock goes on, as the same recording.
-      await component.timerPaused('button');
-      expect(storedLag()).toBe(0.5);
-
-      // Recorded anew it is another shot.
-      graph.flow_profile_raw = webhookShot();
-      await component.timerPaused('button');
-      expect(storedLag()).toBe(0.75);
-    });
-
-    it('learns from a stored brew without a graph that is brewed only now', async () => {
-      const recording = new BrewFlow();
-      graph.flow_profile_raw = recording;
-      Object.assign(graph, { instance: () => Promise.resolve() });
-      await openToEdit();
-      Object.assign(recording, webhookShot());
-
-      await component.timerPaused('button');
-
-      expect(storedLag()).toBe(0.75);
-    });
-
-    /** Opens the form on a stored brew; resolves once it has loaded. */
-    function openToEdit(): Promise<void> {
-      spyOn(component, 'setChoosenPreparation');
-      spyOn(component, 'setChoosenMill');
-      spyOn(component, 'applyBeanPreset');
-      spyOn(component, 'changedRating');
-      spyOn(component, 'getPreparation').and.returnValue(new Preparation());
-      spyOn(component, 'refractometerConnected').and.returnValue(false);
-      return new Promise((resolve) => {
-        Object.assign(component, {
-          isEdit: true,
-          allFieldsBuilt: Promise.resolve(),
-          loaded: { emit: resolve },
-          changeDetectorRef: { markForCheck: () => undefined },
-          bleManager: { attachOnEvent: () => EMPTY },
-          destroyRef: { onDestroy: () => () => undefined },
-          espresso: () => true,
-        });
-        void component.ngAfterViewInit();
-      });
-    }
-
-    it('keeps a stored lag of 0 seconds as it was', async () => {
-      // A new installation stores 0; the stop always used it as 0 s.
-      settings.brew_by_weight_webhook.learnedLagTime = 0;
-      graph.flow_profile_raw = webhookShot(0);
-      graph.flow_profile_raw.weight = [{ actual_weight: 36 }] as never;
-
-      await component.timerPaused('button');
-
-      // From 0 s on target the learning only moves up to its minimum.
-      expect(storedLag()).toBe(0.1);
-    });
-
-    it('starts learning from half a second when nothing was learned yet', async () => {
-      settings.brew_by_weight_webhook.learnedLagTime = undefined;
-
-      await component.timerPaused('button');
-
-      expect(storedLag()).toBe(0.75);
-    });
-
-    it('learns nothing in the barista mode, which does not use the webhook', async () => {
+    it('logs one that could not be saved', async () => {
+      const failure = new Error('write failed');
+      const error = jasmine.createSpy('error');
       Object.assign(component, {
-        baristamode: true,
-        machine: MACHINE_AFTER_A_SHOT,
-        lastShotInformation: { emit: () => undefined },
-        brewBrewingPreparationDeviceEl: {
-          setResidualLagTimeByProgram: () => Promise.resolve(),
-        },
+        settingsCommands: { change: () => Promise.reject(failure) },
+        uiLog: { log: () => undefined, error },
       });
 
-      await component.timerPaused('button');
+      await component.timerPaused('button', { lesson: LESSON });
 
-      expect(storedLag()).toBe(0.5);
-      expect(db.writes('SETTINGS')).toBe(0);
-    });
-
-    it('learns nothing when the machine ended the shot', async () => {
-      Object.assign(graph, { webhookWasCalled: false });
-
-      await component.timerPaused('button');
-
-      expect(storedLag()).toBe(0.5);
-    });
-
-    it('learns nothing without the predictive mode', async () => {
-      settings.brew_by_weight_webhook.predictiveMode = false;
-
-      await component.timerPaused('button');
-
-      expect(storedLag()).toBe(0.5);
-      expect(db.writes('SETTINGS')).toBe(0);
+      expect(error).toHaveBeenCalledOnceWith(
+        'Webhook lag could not be learned',
+        failure,
+      );
     });
   });
 });
