@@ -221,7 +221,11 @@ export interface BrewBusy {
 export type BrewEvent =
   /** A wait begins; the clock of a wait for the machine has not ticked yet. */
   | { readonly kind: 'waiting'; readonly for: 'scale' | 'machine' }
-  /** The brew begins; its clock has not ticked yet. */
+  /**
+   * The brew begins; its clock has not ticked yet. After a wait for the machine `by` is who has
+   * ended that, or who had asked for the start where the machine is out of reach: see
+   * countsFromZero() for what becomes of the time then.
+   */
   | {
       readonly kind: 'started';
       readonly by: StartCause;

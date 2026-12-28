@@ -1,4 +1,5 @@
 import type { ISettings } from '../../interfaces/settings/iSettings';
+import type { BrewEvent } from '../brew-session';
 import {
   ChosenMachine,
   MACHINE_CAPABILITIES,
@@ -178,6 +179,19 @@ export function timeAtStart(time: StandingTime): TimeAtStart {
   return machine && MACHINE_CAPABILITIES[machine].reportsShot
     ? 'lockedByMachine'
     : 'goesOn';
+}
+
+/**
+ * Whether the time of the brew begins anew with this event, so that what was timed since the tap is
+ * none of its shot: with the report of the machine, or by hand in the wait for that. One whose
+ * machine turned out to be out of reach goes on from the tap.
+ */
+export function countsFromZero(event: BrewEvent): boolean {
+  if (event.kind === 'started') {
+    const { by, waitedFor } = event;
+    return waitedFor === 'machine' && (by === 'machine' || by === 'startNow');
+  }
+  return event.kind === 'countsAnew';
 }
 
 /** What is known of the shot of a brew when its machine is out of reach. */

@@ -1,7 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import type { FormerForm, FormerFormSession } from '../former-form';
 import { firstDripTime } from '../rules/first-drip';
-import { scaleButtonStarts } from '../rules/start-rules';
+import { countsFromZero, scaleButtonStarts } from '../rules/start-rules';
 import type { ClockTime } from '../rules/timer-status';
 
 const nothing = () => undefined;
@@ -33,8 +33,7 @@ export class BrewByHand implements FormerForm {
         session.progress.pass(() => this.scaleButtonPressed(command)),
     });
     session.events$.subscribe((event) => {
-      const waited = event.kind === 'started' && event.waitedFor === 'machine';
-      if (waited || event.kind === 'countsAnew' || event.kind === 'reset') {
+      if (countsFromZero(event) || event.kind === 'reset') {
         this.drip = undefined;
       }
     });

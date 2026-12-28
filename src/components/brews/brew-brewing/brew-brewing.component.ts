@@ -118,6 +118,7 @@ import {
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
 import {
+  countsFromZero,
   shotStart,
   type StartCause,
 } from '../../../brew-session/rules/start-rules';
@@ -1713,13 +1714,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         true,
       );
     }
-    const waitedForMachine =
-      event.kind === 'started' && event.waitedFor === 'machine';
-    // Not where the machine is out of reach: that brew counts from the tap on.
-    if (
-      event.kind === 'countsAnew' ||
-      (waitedForMachine && (event.by === 'machine' || event.by === 'startNow'))
-    ) {
+    if (countsFromZero(event)) {
       this.countAnew();
     }
     this.followStart(event);
