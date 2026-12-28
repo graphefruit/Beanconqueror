@@ -29,16 +29,18 @@ export class BrewSources {
   private readonly held = signal<MeasureSources | undefined>(undefined);
   /** Undefined where its connection says all. */
   private readonly machineNews = signal<MachineNews | undefined>(undefined);
-  public readonly current: Signal<MeasureSources> = computed(() => {
-    const held = this.held();
+  private readonly now = computed(() => {
     const connected = this.connected();
     const news = this.machineNews();
-    const now = {
+    return {
       ...connected,
       machineAway: news ? news !== 'sends' : connected.machineAway,
       machineUnreachable: news === 'unreachable',
     };
-    return held ? recordingSources(held, now) : sourcesOf(now);
+  });
+  public readonly current: Signal<MeasureSources> = computed(() => {
+    const held = this.held();
+    return held ? recordingSources(held, this.now()) : sourcesOf(this.now());
   });
 
   /** @param connected what is connected and chosen now, read from signals */
@@ -57,7 +59,7 @@ export class BrewSources {
       // Its driver knows better by now.
       this.machineNews.set(undefined);
     }
-    this.holdAnew();
+    this.held.set(sourcesOf(untracked(this.now)));
   }
 
   /**
@@ -114,19 +116,18 @@ export class BrewSources {
     }
   }
 
-  /** It answers a moment after the start, so the recording begins with it after all. */
+  /**
+   * It answers a moment after the start, so the recording begins with it after all. It stays the
+   * kind of brew that it began as.
+   */
   public machineReachable(): void {
     this.machineNews.set('sends');
-    this.holdAnew();
+    const kind = untracked(this.held)?.kind;
+    this.held.set(sourcesOf({ ...untracked(this.now), ...kind }));
   }
 
   public release(): void {
     this.machineNews.set(undefined);
     this.held.set(undefined);
-  }
-
-  private holdAnew(): void {
-    this.held.set(undefined);
-    this.held.set(untracked(this.current));
   }
 }

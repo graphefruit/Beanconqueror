@@ -108,6 +108,12 @@ describe('BrewSources', () => {
       expect(water()).toEqual(['machine']);
     });
 
+    it('stay those of the kind of brew that has begun, also where that answers before its shot', () => {
+      connect({ espresso: false });
+      sources.machineReachable();
+      expect(sources.current().kind.espresso).toBeTrue();
+    });
+
     it('stay with a device that has gone by the time they are told so again', () => {
       connect({ pressureSensor: false });
       sources.machineUnreachable();
