@@ -86,7 +86,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     }
   });
 
-  it('says the brew weight in whole grams when chosen', async () => {
+  it('says whole grams of the weight that is shown when chosen, 18.5 g here', async () => {
     for (const styleType of [
       PREPARATION_STYLE_TYPE.POUR_OVER,
       PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -98,7 +98,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
 
       expect(textToSpeech.speak.calls.allArgs())
         .withContext(styleType)
-        .toEqual([['18']]);
+        .toEqual([['19']]);
       component.deattachToTextToSpeedChange();
     }
   });

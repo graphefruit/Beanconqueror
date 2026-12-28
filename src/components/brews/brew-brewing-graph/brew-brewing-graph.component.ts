@@ -1249,22 +1249,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /**
    * Before the brew the weight on the scale, as beans are weighed there, also beside a
    * machine that weighs the brew itself; then the one that counts for the brew. Undefined
-   * in a pause and while nothing that weighs is in reach.
+   * in a pause, while the shot is still to come and while nothing that weighs is in reach.
    */
   private weightToSay(): number | undefined {
-    if (!this.session().clock.status().started) {
-      return this.scaleLink.weighs() ? this.scaleLink.weight() : undefined;
+    const { running, started } = this.session().clock.status();
+    const { counted, onScale } = this.readings.latest();
+    if (!started) {
+      return onScale;
     }
-    const isWeighed = this.parts.inReach().weight !== null;
-    return isWeighed && this.brewRuns() ? this.weightOfBrew() : undefined;
-  }
-
-  /**
-   * Grams that the brew has taken over last, from the scale or from its machine. What the
-   * scale shows beside that is refused or ignored. Undefined before the first ones.
-   */
-  public weightOfBrew(): number | undefined {
-    return this.parts.recorder.accepted.at(-1)?.weight;
+    return running ? counted : undefined;
   }
 
   /** On the page of the barista mode. */

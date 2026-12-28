@@ -346,7 +346,8 @@ export class BrewAddComponent implements OnDestroy {
   private speakMagicTapStop(seconds: number): void {
     const time = spokenStopTime(seconds);
     const graph = this.brewBrewing.brewBrewingGraphEl;
-    const grams = graph?.weighedByScale() ? graph.weightOfBrew() : undefined;
+    const { counted } = this.brewBrewing.session().readings.latest();
+    const grams = graph?.weighedByScale() ? counted : undefined;
     this.textToSpeech.speakInFull(
       grams === undefined
         ? this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_STOPPED', { time })

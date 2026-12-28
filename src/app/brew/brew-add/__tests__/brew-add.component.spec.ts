@@ -43,6 +43,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
       offers: () => new Set(offered),
       progress: { awaitsShot: () => awaitsShot },
       state: () => ({ phase }),
+      readings: { latest: () => ({ counted: taken }) },
     });
     awaitsShot = false;
     isOver = false;
@@ -51,7 +52,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     brewing.brewBrewingGraphEl = {
       flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
       weighedByScale: () => scale.link.weighs(),
-      weightOfBrew: () => taken,
     };
     // The brew begins with it.
     brewing.press.and.callFake((_action: BrewAction, onStart?: () => void) =>

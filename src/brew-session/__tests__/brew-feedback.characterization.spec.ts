@@ -1,4 +1,5 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { pressed, weighed } from './brew-in-numbers';
@@ -33,7 +34,7 @@ const FELT_AND_HEARD: Partial<ISettings> = {
 /** What the user feels and hears of a brew, and whether the phone stays awake for it. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase } = useBrewSession(
+  const { awaitShot, openEspresso, openPourOver, phase } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -404,6 +405,23 @@ describe('Brew session', () => {
           expect(Math.max(...said)).toBeLessThanOrEqual(36);
         });
       }
+
+      it('is none while the shot is still to come, whatever lies on the scale by then', async () => {
+        const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
+        await awaitShot({ machine, scale, settings: WEIGHT_ALONE });
+        const { length } = spoken();
+        scale.put({ vessel: 160 });
+        await driver.wait(5000);
+        expect(phase()).toBe('waiting');
+        expect(spoken().slice(length)).toEqual([]);
+
+        machine.pressProgram(1);
+        await driver.wait(1000);
+        scale.put({ brew: 4.2 });
+        await driver.wait(1000);
+        expect(phase()).toBe('running');
+        expect(spoken().at(-1)).toBe('4.2');
+      });
 
       it('goes on beside a Meticulous whose scale is gone', async () => {
         await openEspresso({
