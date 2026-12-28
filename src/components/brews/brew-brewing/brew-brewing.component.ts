@@ -276,11 +276,11 @@ import {
   BrewBeanPartsComponent,
 } from '../brew-bean-parts/brew-bean-parts.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph/brew-brewing-graph.component';
-import { liveCurves } from '../brew-brewing-graph/live-series-state';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 import { BrewUnusedDevicesComponent } from '../brew-unused-devices/brew-unused-devices.component';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
+import { liveBrewOf } from '../live-brew-of';
 import { planOfForm } from './plan-of-form';
 
 declare var cordova;
@@ -1308,10 +1308,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.liveViewReturns = role === BrewFlowComponent.STOPPED;
   }
 
-  /** The brew for the live view, which gets nothing else of the form. */
   private liveBrew(): LiveBrew {
-    const graph = this.brewBrewingGraphEl;
-    return {
+    return liveBrewOf(this.session(), this.brewBrewingGraphEl, {
       title: computed(() => this.preparation()?.name ?? ''),
       bar: {
         buttons: this.barButtons,
@@ -1320,28 +1318,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         press: (action) => this.barPressed(action),
       },
       timer: this.liveTimer,
-      suppliers: graph.shownSources,
       sources: this.valueSources,
-      faults: graph.deviceSilenceHints,
-      readings$: graph.readings$,
       stopped$: this.stopped.asObservable(),
-      firstDrip: {
-        seconds: () => this.data.coffee_first_drip_time,
-        button: graph.firstDripButton,
-        locate: () => graph.firstDripBox(true),
-        correct: (tap) => graph.correctFirstDrip(tap),
-      },
-      graph: {
-        label: graph.graphLabel,
-        curves: computed(() => liveCurves(graph.seriesState())),
-        toggleCurve: (key) => graph.toggleChartLines(key),
-        chooseReference: () => void this.chooseGraphToSetAsReference(),
-        show: (host, width, height) => graph.showMaximized(host, width, height),
-        resize: (width, height) => graph.resizeMaximized(width, height),
-        close: () => graph.closeMaximized(),
-      },
-      zeroPressure: () => graph.resetPressure(),
-    };
+      firstDrip: () => this.data.coffee_first_drip_time,
+      chooseReference: () => void this.chooseGraphToSetAsReference(),
+    });
   }
 
   public ngOnDestroy() {
