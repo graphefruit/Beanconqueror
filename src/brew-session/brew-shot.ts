@@ -129,7 +129,7 @@ export class BrewShot {
     const { time = NO_TIME } = measured;
     measuredValues.take(measured);
     machineLink.takeNotes(machineNotes);
-    weightStops.hasTaught(recorder.flow);
+    weightStops.noteAsTaught(recorder.flow);
     clock.load(time, { beganAt: shot.beganAt, canGoOn });
     if (stoppedBy !== null) {
       brewEnd.stopped(stoppedBy);

@@ -768,7 +768,7 @@ describe('The weight that ends a shot', () => {
 
       it('not from one that is stored, whose shot has taught it when it was brewed', () => {
         pourInto(38);
-        stops.hasTaught(brew.recorder.flow);
+        stops.noteAsTaught(brew.recorder.flow);
         expect(stops.takeLesson()).toBeUndefined();
       });
 

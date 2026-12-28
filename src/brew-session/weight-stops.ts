@@ -262,7 +262,7 @@ export class WeightStops {
     if (lesson === undefined || flow === this.taughtBy) {
       return undefined;
     }
-    this.hasTaught(flow);
+    this.noteAsTaught(flow);
     return weighs() ? lesson() : undefined;
   }
 
@@ -270,7 +270,7 @@ export class WeightStops {
    * This recording teaches nothing about the lag any more, as one that is stored has done so when it
    * was brewed. One that its weight has not stopped still can: it may go on.
    */
-  public hasTaught(recording: BrewFlow): void {
+  public noteAsTaught(recording: BrewFlow): void {
     if (stoppedByWeight(recording)) {
       this.taughtBy = recording;
     }

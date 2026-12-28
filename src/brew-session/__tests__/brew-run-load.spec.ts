@@ -96,9 +96,11 @@ describe('A shot that a brew session shows', () => {
     });
 
     it('teaches nothing about the lag any more, as it has done so when it was brewed', () => {
-      const hasTaught = spyOn(hand.run.parts.weightStops, 'hasTaught');
+      const noteAsTaught = spyOn(hand.run.parts.weightStops, 'noteAsTaught');
       hand.run.load(anImport());
-      expect(hasTaught).toHaveBeenCalledOnceWith(hand.run.parts.recorder.flow);
+      expect(noteAsTaught).toHaveBeenCalledOnceWith(
+        hand.run.parts.recorder.flow,
+      );
     });
 
     it('takes the place of what was brewed before, and nothing of that is left', async () => {
