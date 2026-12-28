@@ -66,6 +66,7 @@ type Bare = Pick<
   | 'sources'
   | 'state'
   | 'stopsAt'
+  | 'tap'
   | 'wait'
 >;
 
@@ -125,11 +126,32 @@ class BareBrewDriver implements Bare {
     this.devices.playedFrom = Date.now();
   }
 
+  /** As in the form, it goes on once nobody has to wait for a device any more. */
   public async press(action: BrewBarAction): Promise<void> {
+    await this.tap(action);
+    while (this.session.busy()?.why === 'scale') {
+      await this.wait(100);
+    }
+    if (action === 'reset') {
+      // As long as the form takes, which shows a message until the devices are set back.
+      await this.wait(900);
+    }
+  }
+
+  public async tap(action: BrewBarAction): Promise<void> {
     switch (action) {
       case 'start':
       case 'waitForMachine':
-        await this.session.start('button');
+        void this.session.start('button');
+        break;
+      case 'waitForScale':
+        void this.session.waitForScale();
+        break;
+      case 'stopWaiting':
+        this.session.stopWaiting();
+        break;
+      case 'save':
+        this.session.endForSaving();
         break;
       case 'finish':
         this.session.stop('button');
@@ -139,8 +161,6 @@ class BareBrewDriver implements Bare {
         break;
       case 'reset':
         void this.session.reset();
-        // As long as the form takes, which shows a message until the devices are set back.
-        await this.wait(900);
         break;
       case 'tare':
         void this.session.parts.scaleLink.tare();
@@ -251,8 +271,12 @@ class BareBrewDriver implements Bare {
   }
 
   public async leave(): Promise<void> {
+    if (!this.screen) {
+      return;
+    }
     this.session.leave();
     this.screen.destroy();
+    this.screen = undefined;
     this.method.giveBack();
     await advance();
   }

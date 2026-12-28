@@ -97,6 +97,11 @@ export class BrewDevices {
     machineLink.begin();
   }
 
+  /** The scale is tared, so what lies on it is not that of the brew any more that has stopped last. */
+  public forgetBrewBefore(): void {
+    this.lastStopped = null;
+  }
+
   public stop(cause: StopCause): void {
     const { machineLink, madeUpReadings, readingPath, scaleLink, sensorLinks } =
       this.parts;

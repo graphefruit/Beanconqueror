@@ -426,7 +426,7 @@ describe('A brew session that starts', () => {
     });
   });
 
-  for (const [when, settings] of [
+  const WHILE = [
     ['the scale is tared', {}],
     [
       'it counts down',
@@ -436,19 +436,149 @@ describe('A brew session that starts', () => {
         brew_timer_start_delay_time: 3,
       },
     ],
-  ] as const) {
-    it(`begins nothing any more where it was left while ${when}`, async () => {
-      open(settings);
-      connectSanremo();
-      putCup();
+  ] as const;
+  const TAKEN_BACK: Readonly<Record<string, () => void>> = {
+    '"Stop waiting"': () => hand.run.stopWaiting(),
+    'a reset': () => void hand.run.reset(),
+    'the save': () => expect(hand.run.endForSaving()).toBeUndefined(),
+    'a form that begins to close': () => hand.run.leave(),
+    'its end': () => hand.run.dispose(),
+  };
+
+  for (const [when, settings] of WHILE) {
+    for (const [by, takeBack] of Object.entries(TAKEN_BACK)) {
+      it(`begins nothing any more once ${by} has taken it back while ${when}`, async () => {
+        open(settings);
+        connectSanremo();
+        putCup();
+        void hand.run.start('button');
+        await advance(100);
+        expect(phase()).toBe('starting');
+
+        takeBack();
+        expect(hand.run.busy()).toBeNull();
+        await advance(6000);
+        expect(happened).not.toContain('machine: start');
+        expect(happened).not.toContain('started');
+        expect(hand.run.clock.status().running).toBeFalse();
+      });
+    }
+  }
+
+  describe('and is taken back', () => {
+    const DELAYED = {
+      brew_timer_start_delay_active: true,
+      brew_timer_start_delay_time: 3,
+    };
+    const start = async () => {
       void hand.run.start('button');
       await advance(100);
       expect(phase()).toBe('starting');
+    };
 
-      hand.run.dispose();
-      await advance(6000);
-      expect(happened).not.toContain('machine: start');
-      expect(hand.run.clock.status().running).toBeFalse();
+    it('goes at once from a view, without an event, and can be asked for anew', async () => {
+      open(DELAYED);
+      await start();
+      hand.run.stopWaiting();
+      await advance();
+      expect(phase()).toBe('before');
+      expect(happened).toEqual(['covered 3', 'uncovered']);
+
+      await start();
+      await advance(2900);
+      expect(phase()).toBe('running');
     });
-  }
+
+    it('gives back the shot that was shown', async () => {
+      open(DELAYED);
+      hand.run.load({ measured: { time: { seconds: 25, milliseconds: 0 } } });
+      const before = hand.run.state();
+      await start();
+      hand.run.stopWaiting();
+      expect(hand.run.state()).toEqual(before);
+      expect(hand.run.clock.now().seconds).toBe(25);
+    });
+
+    it('gives back the time of the last brew that has made way for it', async () => {
+      open(DELAYED);
+      hand.run.clock.show({ seconds: 25, milliseconds: 300 });
+      await start();
+      expect(hand.run.clock.now().seconds).toBe(0);
+      hand.run.stopWaiting();
+      expect(hand.run.clock.now()).toEqual({ seconds: 25, milliseconds: 300 });
+
+      await start();
+      void hand.run.reset();
+      expect(hand.run.clock.now().seconds).toBe(0);
+    });
+
+    it('leaves a stored brew as it was', async () => {
+      open(DELAYED, STORED_BREW);
+      await start();
+      hand.run.stopWaiting();
+      expect(hand.run.isAsStored()).toBeTrue();
+    });
+
+    it('is before the brew where it came out of the wait for the first weight', async () => {
+      open(DELAYED);
+      hand.connect(scale);
+      hand.run.load({ measured: { time: { seconds: 25, milliseconds: 0 } } });
+      void hand.run.waitForScale();
+      await advance(SET_BACK.length * DELAY);
+      await start();
+      hand.run.stopWaiting();
+      expect(hand.run.state()).toEqual({ phase: 'before' });
+    });
+
+    it('knows its machine anew, which was out of reach for it', async () => {
+      open({ ...DELAYED, bluetooth_scale_tare_on_start_timer: false });
+      connectMeticulous();
+      hand.connect(scale);
+      isAway = true;
+      await start();
+      expect(hand.run.sources().weight).toBe('scale');
+      hand.run.stopWaiting();
+      expect(hand.run.sources().weight).toBe('machine');
+    });
+
+    it('has a brew of before not go on whose coffee it has tared away', async () => {
+      hand.connect(scale);
+      await hand.run.start('scaleButton');
+      scale.put({ brew: 20 });
+      await advance(500);
+      scale.report();
+      hand.run.stop('button');
+      const shot = hand.run.shotSoFar();
+      // As an import over it that tells no time.
+      hand.run.load({ measured: {} });
+      scale.report();
+      await start();
+      hand.run.stopWaiting();
+
+      hand.run.load(shot);
+      expect(hand.run.clock.status().started).toBeFalse();
+    });
+  });
+
+  it('is before the brew again where something went wrong with it', async () => {
+    open({ brew_timer_start_delay_active: true });
+    spyOn(hand.run.parts.brewSources, 'machineUnreachable').and.throwError(
+      'gone',
+    );
+    connectMeticulous();
+    isAway = true;
+    await expectAsync(hand.run.start('button')).toBeRejectedWithError('gone');
+    expect(phase()).toBe('before');
+    expect(hand.run.busy()).toBeNull();
+  });
+
+  it('waits for the first weight no more where it is refused', async () => {
+    hand.connect(scale);
+    void hand.run.waitForScale();
+    await advance(SET_BACK.length * DELAY);
+    hand.run.clock.show({ seconds: 25, milliseconds: 0 });
+    form.timeIsEntered = true;
+    await hand.run.start('pressure');
+    expect(phase()).toBe('before');
+  });
 });

@@ -1535,9 +1535,7 @@ export class BrewBrewingPreparationDeviceComponent
     _machine: string,
   ): void {
     const form = this.brewComponent;
-    if (!form.makeRoomForShot()) {
-      return;
-    }
+    form.makeRoomForShot();
     const data = form.data;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     if (this.beforeImport) {
@@ -1662,10 +1660,11 @@ export class BrewBrewingPreparationDeviceComponent
   public undoShotImport(): boolean {
     const before = this.beforeImport;
     const form = this.brewComponent;
-    // Another brew can have begun since, or be about to.
-    if (!before || !form.makeRoomForShot()) {
+    if (!before) {
       return false;
     }
+    // Another brew can have begun since, or be about to.
+    form.makeRoomForShot();
     this.beforeImport = undefined;
     if (before.shot) {
       form.showShot(before.shot);

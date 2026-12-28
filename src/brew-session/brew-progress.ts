@@ -40,6 +40,8 @@ export class BrewProgress {
   private waitedFor: Waiting['for'] | undefined;
   private startedBy: StartCause = 'button';
   private isTouched = false;
+  /** What a start that is under way gives back once it is taken back. */
+  private beforeStart: Stand = { phase: 'before' };
 
   public readonly state = this.told.asReadonly();
   public readonly events$ = this.events.asObservable();
@@ -98,6 +100,9 @@ export class BrewProgress {
   /** Somebody or something has asked for the start, and the devices get ready for it. */
   public starts(): void {
     const { waitedFor } = this;
+    const stand = untracked(this.stand);
+    // A wait has thrown away what was here before it.
+    this.beforeStart = stand.phase === 'done' ? stand : { phase: 'before' };
     this.enter({ phase: 'starting' });
     this.waitedFor = waitedFor;
   }
@@ -144,6 +149,18 @@ export class BrewProgress {
       : { phase: 'before' };
     this.stand.set(stand);
     this.publish(stand);
+  }
+
+  /**
+   * Nobody wants the start that is under way any more. A shot that was shown until then is there
+   * again. No event says it, as none has said that it starts.
+   */
+  public takesStartBack(): void {
+    if (this.phase() === 'starting') {
+      this.waitedFor = undefined;
+      this.stand.set(this.beforeStart);
+      this.publish(this.beforeStart);
+    }
   }
 
   /** The first weight is waited for no more. Nothing, where the brew has gone on from that by now. */

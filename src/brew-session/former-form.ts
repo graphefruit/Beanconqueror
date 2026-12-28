@@ -106,7 +106,7 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
   start(by: StartCause): Promise<void>;
   /** The first weight starts the brew. Resolves once the scale is ready for it. */
   waitForScale(): Promise<void>;
-  /** For the first weight or for the machine: the brew has not begun. */
+  /** For the first weight or for the machine, or takes a start back whose clock does not run yet. */
   stopWaiting(): void;
   /** All that a start does but for the clock, for a shot that its machine reports. */
   record(by: StartCause): void;

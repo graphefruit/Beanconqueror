@@ -330,7 +330,7 @@ describe('A shot that is imported', () => {
     });
   });
 
-  it('is none while a start gets ready, whose brew then counts from 0 as ever', async () => {
+  it('takes the place of a start that gets ready, of which nothing begins then', async () => {
     await openEspresso({
       machine: importedMachineStub('GAGGIMATE'),
       settings: {
@@ -343,12 +343,14 @@ describe('A shot that is imported', () => {
     expect(driver.state().phase).toBe('starting');
 
     await importShot(driver, SHOT);
-    expect(driver.shows('SHOT_IMPORT.ORIGIN')).toBeFalse();
-    expect(brewed()).toEqual([0, 0]);
+    expect(driver.shows('SHOT_IMPORT.ORIGIN')).toBeTrue();
+    const imported = brewed();
+    expect(imported[0]).toBe(31);
+    expect(driver.isCovered()).toBeFalse();
 
-    await driver.wait(5000);
-    expect(phase()).toBe('running');
-    expect(brewed()).toEqual([1, 0]);
+    await driver.wait(6000);
+    expect(driver.state().phase).toBe('done');
+    expect(brewed()).toEqual(imported);
   });
 
   describe('ends what is still under way', () => {

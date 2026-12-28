@@ -30,6 +30,7 @@ import type { SilentDevice } from './rules/deviceSilenceHint';
 import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StandingTime, StartCause } from './rules/start-rules';
+import type { ClockTime } from './rules/timer-status';
 
 /** So long after its stop a series looks for the next shot of its machine. */
 const NEXT_SHOT_MS = 1000;
@@ -54,6 +55,8 @@ export class BrewRun implements FormerFormSession {
   private form: Partial<FormerForm> = {};
   /** Closed once the brew was left. */
   private readonly life = new Subscription();
+  /** The time of the last brew that has made way for the start which is under way. */
+  private madeWay: ClockTime | undefined;
   /** The second after which a series throws the shot that has stopped away. */
   private untilNextShot = Subscription.EMPTY;
 
@@ -222,7 +225,8 @@ export class BrewRun implements FormerFormSession {
     if (this.progress.awaitsShot()) {
       void this.reset();
     } else {
-      this.endWaitForWeight();
+      this.takeStartBack();
+      this.progress.givesUpWait();
     }
   }
 
@@ -280,7 +284,10 @@ export class BrewRun implements FormerFormSession {
 
   public async reset(): Promise<void> {
     const hadData = this.parts.recorder.hasData();
-    const scale = this.progress.pass(() => this.throwAway());
+    const scale = this.progress.pass(() => {
+      this.brewStart.takeBack();
+      return this.throwAway();
+    });
     if (!hadData && !this.parts.hasDevice()) {
       await this.devices.setBack(scale);
       return;
@@ -288,11 +295,9 @@ export class BrewRun implements FormerFormSession {
     await this.cover(() => this.setBack(scale));
   }
 
-  /**
-   * What only waits for the first weight or gets ready for its start is still ended by the form,
-   * as it closes.
-   */
   public endForSaving(): Shot | undefined {
+    this.takeStartBack();
+    this.progress.givesUpWait();
     this.stop('saving');
     return this.shotSoFar();
   }
@@ -334,6 +339,7 @@ export class BrewRun implements FormerFormSession {
   }
 
   public leave(): void {
+    this.takeStartBack();
     // Its timer never ran along with such a brew.
     if (!this.isAsStored()) {
       void this.parts.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
@@ -362,15 +368,23 @@ export class BrewRun implements FormerFormSession {
         uncover: () => options.uncover?.() ?? Promise.resolve(),
       },
       {
-        refused: (why) => progress.tell({ kind: 'startRefused', why }),
+        refused: (why) =>
+          progress.pass(() => {
+            // Nobody waits for the first weight any more, which would be refused as well.
+            progress.givesUpWait();
+            progress.tell({ kind: 'startRefused', why });
+          }),
         starts: (makesWay) =>
           progress.pass(() => {
+            this.madeWay = makesWay ? this.clock.now() : undefined;
             if (makesWay) {
               this.clock.reset();
               this.clockIsSet();
             }
             progress.starts();
           }),
+        tares: () => this.devices.forgetBrewBefore(),
+        fails: () => this.takeStartBack(),
         begins: (by) =>
           progress.pass(() => {
             this.record(by);
@@ -403,6 +417,21 @@ export class BrewRun implements FormerFormSession {
       return thrownAway;
     });
     return () => this.setBack(scale);
+  }
+
+  /** What stood there before it is there again, and no machine hears of it. */
+  private takeStartBack(): void {
+    if (!this.brewStart.takeBack()) {
+      return;
+    }
+    this.progress.pass(() => {
+      this.parts.brewSources.release();
+      if (this.madeWay) {
+        this.clock.show(this.madeWay);
+        this.clockIsSet();
+      }
+      this.progress.takesStartBack();
+    });
   }
 
   private endWaitForWeight(): void {

@@ -320,26 +320,32 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(hand.run.state()).toEqual({ phase: 'before' });
   });
 
-  describe('while a start gets ready, whose place no shot can take', () => {
-    it('leaves the form as it is', async () => {
-      hand.run.progress.starts();
+  describe('while a start gets ready, whose place it takes', () => {
+    /** Counts down to the start for longer than this lasts. */
+    const start = () => {
+      hand.set({
+        brew_timer_start_delay_active: true,
+        brew_timer_start_delay_time: 600,
+      });
+      void hand.run.start('button');
+      expect(hand.run.progress.phase()).toBe('starting');
+    };
+
+    it('goes into the form, and nothing begins', async () => {
+      start();
       await component.importShot();
 
-      expect(formBrew.note).toBe('Old');
-      expect(brewTime()).toEqual([0, 0]);
-      expect(form.shotImport()).toBeUndefined();
-    });
-
-    it('takes nothing back, but does once that is over', async () => {
-      await component.importShot();
-      hand.run.progress.starts();
-      expect(component.undoShotImport()).toBeFalse();
       expect(formBrew.note).toBe('Sour');
       expect(form.shotImport()).toBeDefined();
+      expect(hand.run.state().phase).toBe('done');
+    });
 
-      hand.run.progress.resets();
+    it('is taken back as well', async () => {
+      await component.importShot();
+      start();
       expect(component.undoShotImport()).toBeTrue();
       expect(formBrew.note).toBe('Old');
+      expect(hand.run.state().phase).toBe('before');
     });
   });
 

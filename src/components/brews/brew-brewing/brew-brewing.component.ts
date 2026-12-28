@@ -1698,6 +1698,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.takeReset(event.shot !== undefined);
     }
     if (event.kind === 'startRefused') {
+      this.offerWaitForScale();
       this.uiAlert.showMessage(
         START_LOCKED[event.why],
         'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
@@ -1757,15 +1758,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * To call before an imported shot takes the place of what is here, or makes room again for what
-   * was before it: a brew that still runs is over then, nobody waits for one any more, and none is
-   * about to save itself. False, and nothing changes, while a start gets ready: that goes on, and no
-   * shot can take its place.
+   * was before it: a brew that still runs is over then, nobody waits for one any more, none gets
+   * ready, and none is about to save itself.
    */
-  public makeRoomForShot(): boolean {
+  public makeRoomForShot(): void {
     const session = this.session();
-    if (session.progress.phase() === 'starting') {
-      return false;
-    }
     if (session.progress.awaitsShot()) {
       void session.reset();
     } else {
@@ -1774,7 +1771,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.endForSaving();
       this.endAutomaticSave();
     }
-    return true;
   }
 
   /** What is here of a brew. Undefined where nothing was brewed or stored. */

@@ -136,6 +136,8 @@ export class BrewByHand implements FormerForm {
     }
     if (command === SCALE_TIMER_COMMAND.RESET) {
       progress.tell({ kind: 'resetAtScale' });
+      // Whoever is asked says yes, as in the form.
+      void this.session.reset();
     } else if (running && command !== SCALE_TIMER_COMMAND.START) {
       this.session.stop('scaleButton');
     } else if (

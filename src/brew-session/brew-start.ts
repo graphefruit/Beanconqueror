@@ -38,8 +38,12 @@ export interface BrewStartListener {
   refused(why: Extract<TimeAtStart, `locked${string}`>): void;
   /** The devices get ready from now on. The time that stands there `makesWay` for that of the brew. */
   starts(makesWay: boolean): void;
+  /** The scale is tared for it: what the brew before has left there does not weigh in any more. */
+  tares(): void;
   /** They are ready. */
   begins(by: StartCause): void;
+  /** Something of it went wrong, so nothing begins. */
+  fails(): void;
   /** The wait for the first weight begins. Returns what is still to be done before it can end. */
   waits(): () => Promise<void>;
   /** From now on the first weight starts the brew. */
@@ -103,6 +107,11 @@ export class BrewStart {
       if (!start.closed) {
         this.brew.begins(by);
       }
+    } catch (error) {
+      if (!start.closed) {
+        this.brew.fails();
+      }
+      throw error;
     } finally {
       if (this.underWay === start) {
         this.underWay = undefined;
@@ -170,14 +179,19 @@ export class BrewStart {
     }
   }
 
-  /** Nobody wants the start that is under way any more, nor the first weight: nothing goes on. */
-  public takeBack(): void {
+  /**
+   * Nobody wants the start that is under way any more, nor the first weight: no device is told
+   * anything of it from now on. Returns whether a start was under way.
+   */
+  public takeBack(): boolean {
     this.endWait();
-    if (this.underWay) {
-      this.underWay.unsubscribe();
-      this.underWay = undefined;
-      this.why.set(null);
+    if (!this.underWay) {
+      return false;
     }
+    this.underWay.unsubscribe();
+    this.underWay = undefined;
+    this.why.set(null);
+    return true;
   }
 
   /**
@@ -191,6 +205,7 @@ export class BrewStart {
       // beside it measures from the start on.
       brewSources.machineUnreachable();
       if (scaleLink.needsSetBack()) {
+        this.brew.tares();
         // Begun before the message comes: until then it is due for the effect, too.
         const isSetBack = scaleLink.sourcesChanged();
         await this.during(start, { why: 'scale' }, () => isSetBack);
@@ -199,9 +214,12 @@ export class BrewStart {
     if (start.closed || !isTap(by) || !this.tares()) {
       return;
     }
-    await (scaleLink.weight() === 0
-      ? this.options.uncover()
-      : this.during(start, { why: 'scale' }, () => scaleLink.settleAtZero()));
+    if (scaleLink.weight() === 0) {
+      await this.options.uncover();
+      return;
+    }
+    this.brew.tares();
+    await this.during(start, { why: 'scale' }, () => scaleLink.settleAtZero());
   }
 
   /**
@@ -210,9 +228,11 @@ export class BrewStart {
    */
   public tare(): Promise<boolean> {
     const { scaleLink } = this.parts;
-    return this.tares() && scaleLink.weight() !== 0
-      ? scaleLink.tare()
-      : Promise.resolve(true);
+    if (!this.tares() || scaleLink.weight() === 0) {
+      return Promise.resolve(true);
+    }
+    this.brew.tares();
+    return scaleLink.tare();
   }
 
   private settings(): ReturnType<AppOfBrew['settings']> {
