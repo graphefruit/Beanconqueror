@@ -115,6 +115,13 @@ describe('AutomaticSave', () => {
     });
   }
 
+  it('counts anew for a stop that comes in the same turn in which the last countdown ends', () => {
+    events$.next(STOPPED);
+    events$.next({ kind: 'resumed' });
+    events$.next(STOPPED);
+    expect(countDown).toHaveBeenCalledTimes(2);
+  });
+
   it('does not save a brew that goes on in the moment in which the time runs out', async () => {
     events$.next(STOPPED);
     close(true);

@@ -204,6 +204,25 @@ describe('BrewVoice', () => {
       expect(weights()).toEqual(['18.3']);
     });
 
+    const begins: Record<string, () => void> = {
+      'its start': () => hand.run.progress.begins('button'),
+      'the wait for its machine': () => hand.run.progress.waits('machine'),
+      '"Resume"': () => hand.run.progress.goesOn(),
+      'a reset': () => hand.run.progress.resets(),
+    };
+    for (const [what, begin] of Object.entries(begins)) {
+      it(`only a whole interval after ${what}`, async () => {
+        weigh(18.26);
+        await advance(400);
+        begin();
+        await advance(400);
+        expect(weights()).toEqual([]);
+
+        await advance(100);
+        expect(weights()).toEqual(['18.3']);
+      });
+    }
+
     it('no more once the session is over', async () => {
       weigh(18.26);
       await hand.run.start('button');
@@ -275,6 +294,30 @@ describe('BrewVoice', () => {
       await advance(2100);
 
       expect(times()).toEqual([time(1), time(2)]);
+    });
+
+    it('from 0 again once the shot of a brew that runs begins only then', async () => {
+      follow({ text_to_speech_brew_time_interval: 1 });
+      await hand.run.start('button');
+      await advance(3100);
+      hand.run.clock.reset();
+      hand.run.clock.start();
+      hand.run.progress.tell({ kind: 'countsAnew' });
+      await advance(1100);
+
+      expect(times()).toEqual([time(1), time(2), time(3), time(1)]);
+    });
+
+    it('not at once after "Resume" where somebody has entered another one in the pause', async () => {
+      follow();
+      await hand.run.start('button');
+      await advance(4100);
+      hand.run.stop('button');
+      hand.run.enterTime({ seconds: 12, milliseconds: 0 });
+      hand.run.resume('button');
+      await advance(3500);
+
+      expect(times()).toEqual([time(15)]);
     });
 
     it('from where the clock stands after "Resume"', async () => {
