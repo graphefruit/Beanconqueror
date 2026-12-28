@@ -1,5 +1,6 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { BARISTA_SERIES, STORED_BREW } from '../brew-modes';
@@ -206,6 +207,22 @@ describe('A shot that a brew session shows', () => {
       expect(hand.run.sources().weight).toBeNull();
       hand.devices.setPressureDevice(null);
       expect(hand.run.sources().pressure).toBe('pressureSensor');
+    });
+
+    it('goes by the method that is chosen as it comes back, like its devices', async () => {
+      hand.choose({ style: PREPARATION_STYLE_TYPE.POUR_OVER });
+      await brew(3000, 0);
+      hand.run.stop('button');
+      hand.choose({});
+      await bringBack(1000, anImport());
+
+      hand.run.resume('button');
+      await advance(3000);
+      scale.put({ brew: 1 });
+      scale.report();
+
+      expect(hand.run.sources().kind.espresso).toBeTrue();
+      expect(hand.run.measured().firstDrip).toBeDefined();
     });
 
     it('keeps where it was to end, its program and what its machine was told, of which a line can still change', () => {

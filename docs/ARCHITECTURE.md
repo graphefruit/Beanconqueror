@@ -1798,22 +1798,23 @@ each value of a brew comes from one device, by one rule, `sourcesOf()`
 device beside it. A pressure sensor counts for espresso only, and the barista mode
 always makes one.
 
-`BrewSources` (`src/brew-session/brew-sources.ts`) has the answer for an open brew.
-Before a recording it follows what is connected and chosen. From the start of the
-brew to its reset `recordingSources()` holds the suppliers, also when a method of
-another style is chosen meanwhile. The weights are judged by the style that the brew
-began with as well, and whether the scale finds the first drip or a tap takes it goes by
-the same (`hold()` of `ReadingPath`, `findsFirstDrip()` of `BrewParts`). A device that fails leaves a gap, which no other
-one fills; one that was missing at the start may join later, but never a machine.
-That one is held as well, as `follow()` is called for every device that comes or
-goes; without that its value would have no supplier any more once it fails. The
-temperature that a Move 2 has at the start is no live value: a thermometer that
-joins takes over from it. A machine that is out of reach as the brew begins leaves
-its values to the devices beside it. One that the brew looks for with its start in
-vain, a Sanremo YOU or a Meticulous, leaves them also to those that connect before it
-answers. Of a Move 2 and a Xenia only the connection says that they are away, and from a
-device that connects later nothing is taken in their place, which is known to be wrong
-(`one-supplier.characterization.spec.ts`). Once such a machine answers, it brings only
+`BrewSources` (`src/brew-session/brew-sources.ts`) has the answer for an open brew. Before a
+recording it follows what is connected and chosen. From the start of the brew to its reset
+`recordingSources()` holds the suppliers, also when a method of another style is chosen
+meanwhile. The weights are judged by the style that the brew began with as well, and whether
+the scale finds the first drip or a tap takes it goes by the same (`hold()` of
+`ReadingPath`, `findsFirstDrip()` of `BrewParts`). One exception: a brew that is brought
+back after another shot was shown in its place goes on with the devices and the method of
+that moment. A device that fails leaves a gap, which no other one fills; one that was
+missing at the start may join later, but never a machine. That one is held as well, as
+`follow()` is called for every device that comes or goes; without that its value would have
+no supplier any more once it fails. The temperature that a Move 2 has at the start is no
+live value: a thermometer that joins takes over from it. A machine that is out of reach as
+the brew begins leaves its values to the devices beside it. One that the brew looks for with
+its start in vain, a Sanremo YOU or a Meticulous, leaves them also to those that connect
+before it answers. Of a Move 2 and a Xenia only the connection says that they are away, and
+from a device that connects later nothing is taken in their place, which is known to be
+wrong (`one-supplier.characterization.spec.ts`). Once such a machine answers, it brings only
 what nobody else measures.
 
 The sources of a brew tell a machine that was out of reach before the start from one

@@ -196,7 +196,10 @@ export class ReadingPath {
     });
   }
 
-  /** The brew keeps the style of the method that is chosen now, as it does its sources. */
+  /**
+   * The brew keeps the style of the method that is chosen now, as it does its sources. Also one
+   * that is brought back after another shot was shown.
+   */
   public hold(): void {
     this.style = this.options.style();
   }
