@@ -57,7 +57,7 @@ export class SessionByHand {
   public readonly deviceChanges$ = new Subject<DeviceChange>();
   /** Whether the app was told last that a brew runs here. */
   public isRecording = false;
-  /** What was logged, and "webhook" for each call of that, in turn. */
+  /** What was logged, "webhook" for each call of that, and each notice after the end, in turn. */
   public readonly happened: string[] = [];
   public readonly machine: MachineAtHand;
   public readonly run: BrewRun;
@@ -80,7 +80,12 @@ export class SessionByHand {
   } & Partial<
     Pick<
       FormerFormOptions,
-      'clockSetBySession' | 'countsDown' | 'cover' | 'marks' | 'showsTime'
+      | 'clockSetBySession'
+      | 'countsDown'
+      | 'cover'
+      | 'coversUntilShot'
+      | 'marks'
+      | 'showsTime'
     >
   > = {}) {
     this.set(settings);
@@ -105,6 +110,7 @@ export class SessionByHand {
         callWebhook: () => this.happened.push('webhook'),
         noteRecording: (runs) => (this.isRecording = runs),
         words: { failed: () => 'failed', nameOfGeneral: String },
+        noticeAfterEnd: (key, tone) => this.happened.push(`${tone} ${key}`),
         log: (line) => this.happened.push(line),
         logError: (line) => this.happened.push(line),
       },

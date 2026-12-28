@@ -2082,12 +2082,9 @@ flowchart LR
   `brewComponent`.
 - The form opens the brew session (`openForFormerForm()`), as only it knows what page it
   serves and what stands in its fields (`planOfForm()`), and gives it to its graph and its
-  timer, which shows its clock. What the graph component still says and shows of a brew the
-  session tells it (`FormerForm`,
-  `src/brew-session/former-form.ts`). That file goes with the old form. The session belongs
-  to the form, so the graph ends all that it hears of it as it goes itself. After that only
-  what the user has to know still comes: a machine can answer late that it has not taken its
-  stop.
+  timer, which shows its clock. What the graph component still does with a brew the session
+  tells it (`FormerForm`, `src/brew-session/former-form.ts`). That file goes with the old form.
+  The session belongs to the form, so the graph ends all that it hears of it as it goes itself.
 - All of them have the same `Brew`, a plain object: no part is told when another one
   changed it. What devices measure only the form writes into it (`takeMeasured()`), as
   it knows what stood there before and gives that back with a reset. The graph
@@ -2393,6 +2390,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   file of it that knows the app: it gives the brew its devices, settings and words, tells it
   which of them come and go, follows what changes who measures it, and ends it with the
   screen. From then on nothing runs, is sent or told.
+- What the user hears, feels and is told of a brew comes from `BrewFeedback`
+  (`src/components/brews/brew-feedback.ts`), which a screen calls once with its session:
+  `inject(BrewFeedback).follow(session)`. It goes by the events and readings of the session
+  alone, so every screen says the same, and it ends with it. `BrewVoice` beside it speaks. Only
+  a machine can have something to say after that, as that it has not taken its stop and brews on:
+  this goes from the session to the app (`noticeAfterEnd`), as no screen is there to hear it.
 - The rules of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the

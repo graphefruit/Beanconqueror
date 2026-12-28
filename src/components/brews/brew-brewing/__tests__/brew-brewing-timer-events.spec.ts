@@ -16,7 +16,6 @@ describe('BrewBrewingComponent timer events', () => {
     unignoreWeightClicked: () => void;
   }>;
   let showMessage: jasmine.Spy;
-  let vibrate: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
   let session: SessionByHand['run'];
   let happened: readonly string[];
@@ -33,18 +32,13 @@ describe('BrewBrewingComponent timer events', () => {
       'unignoreWeightClicked',
     ]);
     showMessage = jasmine.createSpy('showMessage');
-    vibrate = jasmine.createSpy('vibrate');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     ({ run: session, happened } = new SessionByHand());
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       session: () => session,
       timer,
       brewBrewingGraphEl: graph,
-      settings: {
-        haptic_feedback_active: false,
-        haptic_feedback_brew_started: false,
-      },
-      hapticService: { vibrate },
+      settings: {},
       uiHelper: { openExternalWebpage },
       takeMeasured: () => undefined,
       checkChanges: () => undefined,
@@ -99,41 +93,29 @@ describe('BrewBrewingComponent timer events', () => {
     });
   });
 
-  it('vibrates at the start when haptic feedback for it is on, but not yet in the wait nor in the barista mode', () => {
-    component.settings.haptic_feedback_active = true;
-    component.settings.haptic_feedback_brew_started = true;
-
-    hear({ kind: 'waiting', for: 'machine' });
-    expect(vibrate).not.toHaveBeenCalled();
-    hear(STARTED);
-    expect(vibrate).toHaveBeenCalledTimes(1);
-
-    component.baristamode = true;
-    hear(STARTED);
-    expect(vibrate).toHaveBeenCalledTimes(1);
-  });
-
-  it('says why a start is refused', () => {
-    hear({ kind: 'startRefused', why: 'lockedByDevice' });
-    hear({ kind: 'startRefused', why: 'lockedByMachine' });
-    expect(showMessage.calls.allArgs().map(([text]) => text as string)).toEqual(
-      [
-        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
-      ],
-    );
-  });
-
-  it('vibrates once the app has tared the scale, and forgets what it has weighed of the beans', () => {
+  it('forgets what the scale has weighed of the beans once the app has tared it', () => {
     Object.assign(component, { beanScaleHint: 'from 9 g on' });
     hear({ kind: 'tared', by: 'app' });
-    expect(vibrate).not.toHaveBeenCalled();
     expect(component['beanScaleHint']).toBeUndefined();
+  });
 
-    component.settings.haptic_feedback_active = true;
-    component.settings.haptic_feedback_tare = true;
-    hear({ kind: 'tared', by: 'app' });
-    expect(vibrate).toHaveBeenCalledTimes(1);
+  it('takes a message off the app only once it has come, or it would stay for ever', async () => {
+    let comes: () => void;
+    const uiAlert = {
+      showLoadingSpinner: () => new Promise<void>((shown) => (comes = shown)),
+      hideLoadingSpinner: jasmine.createSpy('hideLoadingSpinner'),
+    };
+    Object.assign(component, { uiAlert });
+    component['coverUntilShot'](undefined);
+    component['coverUntilShot']('soon');
+    component['coverUntilShot'](undefined);
+    await Promise.resolve();
+    expect(uiAlert.hideLoadingSpinner).not.toHaveBeenCalled();
+
+    comes();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
   });
 
   it('reads the time from the timer, and none without it', () => {

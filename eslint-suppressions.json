@@ -2001,7 +2001,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 7
+      "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 5
@@ -2010,7 +2010,7 @@
       "count": 2
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
       "count": 3

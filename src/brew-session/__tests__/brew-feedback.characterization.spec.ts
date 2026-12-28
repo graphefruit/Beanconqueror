@@ -34,7 +34,7 @@ const FELT_AND_HEARD: Partial<ISettings> = {
 /** What the user feels and hears of a brew, and whether the phone stays awake for it. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { awaitShot, openEspresso, openPourOver, phase } = useBrewSession(
+  const { awaitShot, openEspresso, openPourOver, phase, test } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -81,7 +81,7 @@ describe('Brew session', () => {
       },
     ];
     for (const { by, setup, start } of starts) {
-      it(`is felt and said once when it comes by ${by}`, async () => {
+      test(`is felt and said once when it comes by ${by}`, async () => {
         scale = new RecordedScale();
         await openEspresso({ scale, settings: FELT_AND_HEARD, ...setup?.() });
         await start();
@@ -159,7 +159,7 @@ describe('Brew session', () => {
       },
     ];
     for (const { by, setup, end } of ends) {
-      it(`is felt and said once when it comes by ${by}`, async () => {
+      test(`is felt and said once when it comes by ${by}`, async () => {
         scale = new RecordedScale();
         await openEspresso({ scale, settings: FELT_AND_HEARD, ...setup?.() });
         await driver.press('start');
@@ -190,10 +190,10 @@ describe('Brew session', () => {
         expect(phase()).toBe('done');
       });
 
-      it('is felt once', () => expect(vibrations()).toBe(2));
+      test('is felt once', () => expect(vibrations()).toBe(2));
     });
 
-    it('is felt and said anew for a brew that went on, but its "Resume" is no start', async () => {
+    test('is felt and said anew for a brew that went on, but its "Resume" is no start', async () => {
       await openPourOver({ settings: FELT_AND_HEARD });
       await driver.press('start');
       await driver.play(filter, { to: 5000 });
@@ -240,12 +240,12 @@ describe('Brew session', () => {
         counts: [0, 0, 1, 1],
       },
     ]) {
-      it(`tells of ${name} alone where only that is switched on`, async () => {
+      test(`tells of ${name} alone where only that is switched on`, async () => {
         expect(await felt(settings)).toEqual(counts);
       });
     }
 
-    it('is left out while it is switched off as a whole', async () => {
+    test('is left out while it is switched off as a whole', async () => {
       expect(
         await felt({
           haptic_feedback_active: false,
@@ -294,12 +294,12 @@ describe('Brew session', () => {
         texts: ['3.8', '7.8', '11.8', '15.8', '19.8'],
       },
     ]) {
-      it(`tells ${name} alone where only that is switched on`, async () => {
+      test(`tells ${name} alone where only that is switched on`, async () => {
         expect(await said(settings)).toEqual(texts);
       });
     }
 
-    it('ends when the brew is left, also in the middle of a text, and what waits is not said', async () => {
+    test('ends when the brew is left, also in the middle of a text, and what waits is not said', async () => {
       await openPourOver({
         speaksFor: 6000,
         settings: { ...FELT_AND_HEARD, text_to_speech_brew_time: true },
@@ -328,7 +328,7 @@ describe('Brew session', () => {
         scale = new RecordedScale();
       });
 
-      it('begins when a scale connects, rests while it is away and goes on once it is back', async () => {
+      test('begins when a scale connects, rests while it is away and goes on once it is back', async () => {
         await openPourOver({ scale: undefined, settings: WEIGHT_ALONE });
         scale.put({ vessel: 18.3 });
         await driver.connectScale(scale);
@@ -348,7 +348,7 @@ describe('Brew session', () => {
         expect(spoken()).toEqual(['18.3', '20', '31.5']);
       });
 
-      it('is the one that counts for the brew, not that of the scale, once it is ignored', async () => {
+      test('is the one that counts for the brew, not that of the scale, once it is ignored', async () => {
         await openPourOver({
           scale,
           settings: {
@@ -370,7 +370,7 @@ describe('Brew session', () => {
         expect(spoken().slice(-2)).toEqual(['36.6', '37']);
       });
 
-      it('is the one that counts for an espresso where the brew refuses what the scale shows', async () => {
+      test('is the one that counts for an espresso where the brew refuses what the scale shows', async () => {
         await openEspresso({ scale, settings: WEIGHT_ALONE });
         await driver.press('start');
         await driver.play(weighed(10, (second) => 2 * second));
@@ -386,7 +386,7 @@ describe('Brew session', () => {
         ['without a scale', () => undefined],
         ['also with a scale beside it', () => scale],
       ] as const) {
-        it(`is that of a Meticulous while its shot runs, ${beside}`, async () => {
+        test(`is that of a Meticulous while its shot runs, ${beside}`, async () => {
           await openEspresso({
             machine: aMeticulous(),
             scale: connected(),
@@ -406,7 +406,7 @@ describe('Brew session', () => {
         });
       }
 
-      it('is none while the shot is still to come, whatever lies on the scale by then', async () => {
+      test('is none while the shot is still to come, whatever lies on the scale by then', async () => {
         const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
         await awaitShot({ machine, scale, settings: WEIGHT_ALONE });
         const { length } = spoken();
@@ -423,7 +423,7 @@ describe('Brew session', () => {
         expect(spoken().at(-1)).toBe('4.2');
       });
 
-      it('goes on beside a Meticulous whose scale is gone', async () => {
+      test('goes on beside a Meticulous whose scale is gone', async () => {
         await openEspresso({
           machine: aMeticulous(),
           scale,
@@ -437,7 +437,7 @@ describe('Brew session', () => {
         expect(spoken().length).toBeGreaterThan(length + 3);
       });
 
-      it('is told also of a brew that the button of the scale has started', async () => {
+      test('is told also of a brew that the button of the scale has started', async () => {
         await openPourOver({ scale, settings: WEIGHT_ALONE });
         const { length } = spoken();
         scale.pressButton(SCALE_TIMER_COMMAND.START);
@@ -448,14 +448,14 @@ describe('Brew session', () => {
       });
     });
 
-    it('tells nothing of a tare', async () => {
+    test('tells nothing of a tare', async () => {
       await openPourOver({ settings: FELT_AND_HEARD });
       await driver.press('tare');
       await driver.wait(2000);
       expect(spoken()).toEqual([]);
     });
 
-    it('is left out while it is switched off as a whole', async () => {
+    test('is left out while it is switched off as a whole', async () => {
       expect(
         await said({
           text_to_speech_active: false,

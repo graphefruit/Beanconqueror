@@ -865,32 +865,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       expect(hand.run.readings.latest().pressure).toBe(9);
       expect(component.flow_profile_raw.pressureFlow.length).toBe(2);
     });
-
-    it('takes the message away with which it covers the app until the shot shows', async () => {
-      let machine: MachineListener;
-      spyOn(SanremoBrewMachine.prototype, 'start').and.resolveTo();
-      spyOn(SanremoBrewMachine.prototype, 'listen').and.callFake((listener) => {
-        machine = listener;
-        return () => undefined;
-      });
-      hand.connectMachine({
-        type: SANREMO_YOU,
-        connected: true,
-        driver: {
-          hasStatus: () => true,
-          getShotReference: () => ({ kind: 'unknown' }),
-        },
-        params: { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING },
-      });
-      await start();
-      machine.awaitsShot('soon');
-      expect(hideLoadingSpinner).not.toHaveBeenCalled();
-
-      component.ngOnDestroy();
-      await Promise.resolve();
-
-      expect(hideLoadingSpinner).toHaveBeenCalledTimes(1);
-    });
   });
 
   it('mounts the chart once and lets go of it when destroyed', async () => {

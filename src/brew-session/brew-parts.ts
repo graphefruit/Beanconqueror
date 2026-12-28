@@ -71,6 +71,8 @@ export interface AppOfBrew {
   /** Texts for the note of a brew. */
   readonly words: Pick<MachineLinkOptions, 'failed' | 'nameOfGeneral'>;
   readonly log: (line: string) => void;
+  /** What the user has to know of a brew whose screen is gone: `key` is that of the text. */
+  readonly noticeAfterEnd: (key: string, tone: 'toast' | 'dialog') => void;
   readonly logError: (line: string, ...error: readonly unknown[]) => void;
 }
 
@@ -103,12 +105,7 @@ export interface BrewPartsListener
   /** A sensor has reached the value from which on it starts a brew. */
   sensorStarts(sensor: Sensor): void;
   /** See ReadingPathListener and SensorListener. */
-  silent(
-    device: SilentDevice,
-    hint: string,
-    name: string,
-    cameBack: boolean,
-  ): void;
+  silent(device: SilentDevice, hint: string, name: string): void;
 }
 
 /** For a session that nobody draws. */
@@ -350,7 +347,7 @@ export class BrewParts {
         standing: this.standingReadings,
         reached: this.inPass((sensor) => this.brew.sensorStarts(sensor)),
         silent: this.inPass((hint, name) =>
-          this.brew.silent('pressure', hint, name, false),
+          this.brew.silent('pressure', hint, name),
         ),
         failed: logError,
       },
@@ -506,8 +503,7 @@ export class BrewParts {
         firstDrip: () => brew.firstDrip(),
         ends: (cause) => brew.ends(cause),
         notice: (key) => brew.notice(key, 'toast'),
-        silent: (hint, name, cameBack) =>
-          brew.silent('scale', hint, name, cameBack),
+        silent: (hint, name) => brew.silent('scale', hint, name),
       },
     );
   }

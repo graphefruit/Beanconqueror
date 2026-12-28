@@ -420,7 +420,7 @@ describe('The scale of a brew', () => {
       await advance(DEVICE_SILENCE_MS);
 
       const hint = 'DEVICE_SILENCE_HINT.SCALE';
-      expect(hints()).toEqual([[hint, hand.scale.device_name, false]]);
+      expect(hints()).toEqual([[hint, hand.scale.device_name]]);
       expect(path.silenceHint()).toBe(hint);
 
       hand.weigh(0, 3);
@@ -485,7 +485,7 @@ describe('The scale of a brew', () => {
       path.showScale();
       await advance(DEVICE_SILENCE_MS);
       expect(hints()).toEqual([
-        ['DEVICE_SILENCE_HINT.SCALE', hand.scale.device_name, true],
+        ['DEVICE_SILENCE_HINT.SCALE', hand.scale.device_name],
       ]);
     });
 

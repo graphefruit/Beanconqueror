@@ -21,6 +21,7 @@ import {
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScaleSwitch } from '../../services/scale-switch.service';
 import { UILog } from '../../services/uiLog';
+import { UINotice } from '../../services/uiNotice.service';
 import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { DeviceState } from '../../stores/devices/device-state';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -78,9 +79,11 @@ describe('A session that a screen has opened', () => {
   let moments$: Subject<MachineMoment>;
   let bluetooth$: Subject<CoffeeBluetoothServiceEvent>;
   let scaleFor: jasmine.Spy;
+  let noticed: jasmine.Spy;
 
   beforeEach(async () => {
     bluetooth$ = new Subject();
+    noticed = jasmine.createSpy('show');
     scaleFor = jasmine.createSpy('follow');
     TestBed.configureTestingModule({
       providers: [
@@ -96,6 +99,7 @@ describe('A session that a screen has opened', () => {
         },
         { provide: TranslateService, useValue: {} },
         { provide: UILog, useValue: {} },
+        { provide: UINotice, useValue: { show: noticed } },
       ],
     });
     plan.set(AN_ESPRESSO);
@@ -123,6 +127,7 @@ describe('A session that a screen has opened', () => {
         cover: (work) => work(),
         countsDown: () => undefined,
         uncover: () => Promise.resolve(),
+        coversUntilShot: () => undefined,
         scaleStyle: () => plan().style,
         showsTime: () => true,
       }),

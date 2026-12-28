@@ -132,7 +132,6 @@ export class BrewRun implements FormerFormSession {
       },
       reset: () => this.reset(),
       timeIsEntered: () => this.isTimeEntered,
-      listensForWeight: () => this.form.listensForWeight?.(),
     });
     this.actions = new BrewActions(this.parts, this, {
       ...options,
@@ -193,8 +192,7 @@ export class BrewRun implements FormerFormSession {
     this.form = form;
     return () => {
       if (this.form === form) {
-        // A machine can say only then that it has not taken its stop, and brews on.
-        this.form = { notice: (key, tone) => form.notice(key, tone) };
+        this.form = {};
       }
     };
   }
@@ -472,7 +470,7 @@ export class BrewRun implements FormerFormSession {
     return {
       busy: (key) => {
         this.shotSoon.set(key);
-        this.form.busy?.(key);
+        this.options.coversUntilShot?.(key);
       },
       ends: (cause) => this.endsByItself(cause),
       firstDrip: () => this.times.take('firstDrip', 'scale'),
@@ -481,18 +479,20 @@ export class BrewRun implements FormerFormSession {
         this.form.named?.(program);
       },
       notice: (key, tone) => {
-        this.progress.tell({ kind: 'notice', key, tone });
-        this.form.notice?.(key, tone);
+        if (this.life.closed) {
+          // A machine can say only then that it has not taken its stop, and brews on.
+          this.app.noticeAfterEnd(key, tone);
+        } else {
+          this.progress.tell({ kind: 'notice', key, tone });
+        }
       },
       reachable: () => this.beginning.reported.isReachable(),
       sensorStarts: (sensor) => this.beginning.sensorReached(sensor),
       shotBegins: (wasToCome) =>
         this.beginning.reported.begins('machine', wasToCome),
       shotStarted: (isFirst) => this.beginning.reported.started(isFirst),
-      silent: (device, hint, name, cameBack) => {
-        this.progress.tell({ kind: 'silent', device, name, hint });
-        this.form.silent?.(device, hint, name, cameBack);
-      },
+      silent: (device, hint, name) =>
+        this.progress.tell({ kind: 'silent', device, name, hint }),
       startsLate: () => this.beginning.reported.startsLate(),
       stopIsDue: (grams, weight) => this.weightIsReached(grams, weight),
       unreachable: (type) => this.beginning.reported.isUnreachable(type),

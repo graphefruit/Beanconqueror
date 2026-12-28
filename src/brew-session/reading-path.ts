@@ -69,11 +69,8 @@ export interface ReadingPathListener extends MeasuredEndListener {
   firstDrip(): void;
   /**
    * The scale is connected but sends nothing; `hint` is the key of what to say.
-   *
-   * @param cameBack it has done so since it came back into a brew, so what it weighed before
-   *   is none of now
    */
-  silent(hint: string, scaleName: string, cameBack: boolean): void;
+  silent(hint: string, scaleName: string): void;
 }
 
 /**
@@ -464,7 +461,7 @@ export class ReadingPath {
     });
     if (hint !== null) {
       this.shownHint.set(hint);
-      this.brew.silent(hint, silent.device_name, cameBack);
+      this.brew.silent(hint, silent.device_name);
     }
   }
 }

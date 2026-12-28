@@ -33,7 +33,6 @@ import {
   IonItem,
   IonRow,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -63,10 +62,6 @@ import type {
   FormerFormSession,
 } from '../../../brew-session/former-form';
 import type { BrewMachine } from '../../../brew-session/machines/brew-machine';
-import {
-  DEVICE_SILENCE_MS,
-  SilentDevice,
-} from '../../../brew-session/rules/deviceSilenceHint';
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
@@ -88,7 +83,6 @@ import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
-import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -178,7 +172,6 @@ interface LastShot {
   ],
 })
 export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
-  private readonly platform = inject(Platform);
   private readonly deviceState = inject(DeviceState);
   private readonly translate = inject(TranslateService);
   private readonly text = appText();
@@ -189,7 +182,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly modalController = inject(ModalController);
   private readonly uiLog = inject(UILog);
-  private readonly announcer = inject(Announcer);
   private readonly theme = inject(ThemeService);
   private readonly flowReader = inject(FlowProfileReader);
   private readonly brewUsage = inject(BrewUsageStore);
@@ -340,9 +332,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private left = false;
   private graphSizes: ResizeObserver | null = null;
 
-  /** The message that the shot starts soon, as long as it covers the app. */
-  private cover: Promise<void> | undefined;
-
   public settings: Settings = undefined;
 
   @ViewChild('canvaContainer', { read: ElementRef, static: true })
@@ -450,6 +439,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (event.kind === 'countsAnew') {
       this.updateChart();
     }
+    if (event.kind === 'silent' && this.scaleCameBackSilent()) {
+      this.forgetShownWeight();
+    }
     if (event.kind === 'started') {
       this.brewComponent.rearmFirstDrip();
       if (event.waitedFor === 'machine') {
@@ -458,9 +450,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
     }
     const awaitsShot = event.kind === 'waiting' && event.for === 'machine';
-    if (awaitsShot) {
-      void this.uiToast.showInfoToast('BREW_BAR.WAITING');
-    }
     if (
       awaitsShot ||
       (event.kind === 'started' && event.waitedFor !== 'machine')
@@ -999,6 +988,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
+  /** Beside a machine that weighs the brew itself it leaves no gap in it. */
+  private scaleCameBackSilent(): boolean {
+    return this.scaleLink.unheard() && this.sources().weight === 'scale';
+  }
+
   /** The tiles and the live view as before the first weight: what they show is none of now. */
   private forgetShownWeight(): void {
     this.weightForgotten.next({ weight: undefined, flow: undefined });
@@ -1083,22 +1077,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** What the session leaves to the form of what its parts tell. */
   private transitions(): FormerForm {
     return {
-      busy: (key) => this.coverWith(key),
       deviceFollowed: (change) => this.followDevice(change),
       named: (program) => this.showProgram(program),
-      notice: (key, tone) =>
-        void (tone === 'dialog'
-          ? this.uiAlert.showMessage(key, undefined, undefined, true)
-          : this.uiToast.showInfoToast(key)),
-      silent: (device, hint, name, cameBack) => {
-        this.tellSilence(device, name, hint);
-        if (cameBack) {
-          this.forgetShownWeight();
-        }
-      },
       isSetBack: () => this.showAnew(),
-      listensForWeight: () =>
-        void this.uiToast.showInfoToast('SMART_SCALE_LISTENING_STARTED'),
       stops: () => {
         // A stopped brew is shown whole.
         this.updateChart();
@@ -1118,17 +1099,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private machineOfBrew(): BrewMachine | undefined {
     return this.parts.machineLink.part();
-  }
-
-  /** The text of `key` covers the app until the shot shows, or nobody waits for it any more. */
-  private coverWith(key: string | undefined): void {
-    if (key) {
-      this.cover = this.uiAlert.showLoadingSpinner(key);
-      return;
-    }
-    // A message that is taken away before it has come would stay for ever.
-    void this.cover?.then(() => this.uiAlert.hideLoadingSpinner());
-    this.cover = undefined;
   }
 
   /** What is recorded from now on is drawn. */
@@ -1158,18 +1128,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.session().leave();
   }
 
-  /** Said once; the first value removes the hint without a word. */
-  private tellSilence(device: SilentDevice, name: string, hint: string): void {
-    this.uiLog.warn(
-      `Device silence - ${device} "${name}" sent no value within ${DEVICE_SILENCE_MS} ms on ${this.platform.platforms().join(',')}`,
-    );
-    this.announcer.announce(
-      this.translate.instant(hint),
-      'polite',
-      `device-silence-${device}`,
-    );
-  }
-
   /** On the page of the barista mode. */
   private showProgram(program: StopProgram): void {
     const { number } = sanremoProgramNamed(program);
@@ -1187,8 +1145,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public destroy() {
     this.left = true;
     this.hears.unsubscribe();
-    // Nobody else can take it away from now on.
-    this.coverWith(undefined);
   }
 
   public ngOnDestroy() {

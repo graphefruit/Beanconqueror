@@ -72,7 +72,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
   beforeEach(() => {
     settings = new Settings();
-    settings.haptic_feedback_active = false;
     settings.brew_timer_start_delay_active = false;
     data = new Brew();
     showMessage = jasmine.createSpy('showMessage');
@@ -261,7 +260,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       }
     });
 
-    it('takes the first drip that the scale detects and says so', () => {
+    it('takes the first drip that the scale detects', () => {
       const form = component as unknown as {
         brewTells(event: BrewEvent): void;
       };
@@ -273,7 +272,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
 
       expect(data.coffee_first_drip_time).toBe(6);
-      expect(announce).toHaveBeenCalledOnceWith('LIVE.FIRST_DRIP');
     });
 
     it('marks the brew time as measured whenever the running timer ticks, also when a machine started it without an event', () => {
@@ -615,6 +613,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     let showAutomaticSaveTimer: jasmine.Spy;
     let running: boolean;
 
+    const countsDown = (_seconds: number, end: AbortSignal) =>
+      new Promise((resolve) => {
+        close = resolve;
+        end.addEventListener('abort', () => resolve('cancel'));
+      });
+
     // Fails when the form leaves a timer behind.
     useFakeClock();
 
@@ -625,13 +629,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       saved = jasmine.createSpy('automaticSave');
       showAutomaticSaveTimer = jasmine
         .createSpy('showAutomaticSaveTimer')
-        .and.callFake(
-          (_seconds: number, end: AbortSignal) =>
-            new Promise((resolve) => {
-              close = resolve;
-              end.addEventListener('abort', () => resolve('cancel'));
-            }),
-        );
+        .and.callFake(countsDown);
       settings.brew_save_automatic_active = true;
       settings.brew_save_automatic_active_delay = 4;
       Object.assign(graph, {
@@ -847,18 +845,13 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(saved).not.toHaveBeenCalled();
     });
 
-    it('counts down again after a stop that could not be followed to its end', async () => {
-      settings.haptic_feedback_active = true;
-      settings.haptic_feedback_brew_stopped = true;
-      const vibrate = jasmine
-        .createSpy('vibrate')
-        .and.throwError('it cannot vibrate');
-      Object.assign(component, { hapticService: { vibrate } });
+    it('counts down again after a stop whose countdown could not be shown', async () => {
+      showAutomaticSaveTimer.and.rejectWith(new Error('no toast'));
       await expectAsync(component.timerPaused('button')).toBeRejectedWithError(
-        'it cannot vibrate',
+        'no toast',
       );
 
-      vibrate.and.stub();
+      showAutomaticSaveTimer.and.callFake(countsDown);
       await stop('button');
       await countdownRunsOut();
 

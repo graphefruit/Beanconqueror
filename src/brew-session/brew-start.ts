@@ -49,8 +49,6 @@ export interface BrewStartListener {
   fails(): void;
   /** The wait for the first weight begins. Returns what is still to be done before it can end. */
   waits(): () => Promise<void>;
-  /** From now on the first weight starts the brew. */
-  listens(): void;
   /** Nobody waits for that weight any more, and the brew has not begun. */
   givesUpWait(): void;
 }
@@ -171,7 +169,6 @@ export class BrewStart {
       this.brew.givesUpWait();
       return;
     }
-    this.brew.listens();
     wait.add(
       scaleLink.waitFor(
         // With a machine that was chosen or connected since, a cup must not start it.

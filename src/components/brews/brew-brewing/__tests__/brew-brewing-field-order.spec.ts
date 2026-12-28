@@ -56,7 +56,6 @@ import { KeysPipe } from '../../../../pipes/keys';
 import { MillFunction } from '../../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../../pipes/toFixed';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -331,10 +330,6 @@ describe('BrewBrewingComponent field order', () => {
           useValue: jasmine.createSpyObj('EventQueueService', {
             dispatch: undefined,
           }),
-        },
-        {
-          provide: HapticService,
-          useValue: jasmine.createSpyObj('HapticService', ['vibrate']),
         },
         {
           provide: BrewFeedback,

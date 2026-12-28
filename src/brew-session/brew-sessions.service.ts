@@ -12,6 +12,7 @@ import {
 } from '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScaleSwitch } from '../services/scale-switch.service';
 import { UILog } from '../services/uiLog';
+import { UINotice } from '../services/uiNotice.service';
 import { BrewRecordings } from '../stores/brews/brew-recordings';
 import { DeviceState } from '../stores/devices/device-state';
 import { brewScaleStyle } from '../stores/settings/scale-role-rules';
@@ -125,6 +126,7 @@ function appOfBrew(): AppOfBrew {
   const bluetooth = inject(CoffeeBluetoothDevicesService);
   const translate = inject(TranslateService);
   const uiLog = inject(UILog);
+  const notices = inject(UINotice);
   const recordings = inject(BrewRecordings);
   const { settings } = inject(SettingsStore);
   /** Stands for this brew among those that are recorded. */
@@ -149,6 +151,7 @@ function appOfBrew(): AppOfBrew {
       failed: () =>
         translate.instant('PREPARATION_DEVICE.NOTED_AS_FAILED') as string,
     },
+    noticeAfterEnd: (key, tone) => notices.show(key, tone),
     log: (line) => uiLog.log(line),
     logError: (line, ...error) => uiLog.error(line, ...error),
   };

@@ -57,6 +57,8 @@ export interface FormerFormOptions extends BrewSessionOptions {
    * that its machine is looked for. Only asked for where the scale could be tared, as ever.
    */
   readonly uncover: () => Promise<void>;
+  /** Covers the app with the text of `key`, until it is called without one. */
+  readonly coversUntilShot: (key: string | undefined) => void;
   /**
    * That of the method whose scale the app looks for: also of one that was stored without a
    * style, which the plan has none of, as the fields of the form have not.
@@ -69,20 +71,21 @@ export interface FormerFormOptions extends BrewSessionOptions {
 /** What the old form still does of running a brew: the session tells it when. */
 export interface FormerForm extends Omit<
   BrewPartsListener,
+  | 'busy'
   | 'ends'
   | 'firstDrip'
+  | 'notice'
   | 'reachable'
   | 'sensorStarts'
   | 'shotBegins'
   | 'shotStarted'
+  | 'silent'
   | 'startsLate'
   | 'stopIsDue'
   | 'unreachable'
 > {
   /** A device has come or gone, and the brew goes by that. */
   deviceFollowed(change: DeviceChange): void;
-  /** The scale is set back, and the first weight on it starts the brew. */
-  listensForWeight(): void;
   /** The brew is over and recorded no more. Its devices hear of that only after this. */
   stops(): void;
   /** It goes on, and all of its devices know. */
@@ -104,8 +107,7 @@ export interface FormerFormSession extends BrewSession, WorkedBrew {
   readonly clock: SessionClock;
   readonly parts: BrewParts;
   /**
-   * From then on it hears what its brew has to do, until the returned function is called. What the
-   * user has to know it hears also after that.
+   * From then on it hears what its brew has to do, until the returned function is called.
    */
   follow(form: FormerForm): () => void;
   /** Somebody has started, stopped or set the clock: its ticks the session hears by itself. */

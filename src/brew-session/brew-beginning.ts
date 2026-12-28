@@ -2,7 +2,7 @@ import type { BrewDevices } from './brew-devices';
 import type { AppOfBrew, BrewParts } from './brew-parts';
 import type { BrewProgress } from './brew-progress';
 import { BrewStart } from './brew-start';
-import type { FormerForm, FormerFormOptions } from './former-form';
+import type { FormerFormOptions } from './former-form';
 import { ReportedShot } from './reported-shot';
 import type { StandingTime, StartCause } from './rules/start-rules';
 import type { ClockTime } from './rules/timer-status';
@@ -23,7 +23,6 @@ export interface BeginningBrew {
   readonly reset: () => Promise<void>;
   /** Somebody has entered the time that stands there. */
   readonly timeIsEntered: () => boolean;
-  readonly listensForWeight: FormerForm['listensForWeight'];
 }
 
 /**
@@ -126,8 +125,7 @@ export class BrewBeginning {
   }
 
   private prepareStart(): BrewStart {
-    const { app, cover, devices, listensForWeight, options, progress } =
-      this.brew;
+    const { app, cover, devices, options, progress } = this.brew;
     const { clock } = this.parts;
     return new BrewStart(
       this.parts,
@@ -152,7 +150,6 @@ export class BrewBeginning {
         fails: () => this.fails(),
         begins: (by) => progress.pass(() => this.begins(by)),
         waits: () => this.beginWait(),
-        listens: listensForWeight,
         givesUpWait: () => progress.givesUpWait(),
       },
     );

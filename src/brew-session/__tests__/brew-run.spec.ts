@@ -3,7 +3,7 @@ import { PreparationDeviceType } from '../../enums/preparationDevice/preparation
 import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { BARISTA_SERIES, STORED_BREW, type BrewMode } from '../brew-modes';
-import type { BrewReading } from '../brew-session';
+import type { BrewEvent, BrewReading } from '../brew-session';
 import { modeOfFormerForm, type FormerForm } from '../former-form';
 import type { MachineListener } from '../machines/brew-machine';
 import { SanremoBrewMachine } from '../machines/sanremo';
@@ -298,7 +298,6 @@ describe('A brew session', () => {
           getActualShotData: () => ({ statusPhase: 0 }),
         },
       });
-      followedBy({ notice: () => undefined });
       hand.run.events$.subscribe((event) => {
         if (event.kind === 'stopped') {
           ended.push(event.shot.stoppedBy);
@@ -372,10 +371,11 @@ describe('A brew session', () => {
 
     it('while its machine gets ready for the shot, with what to say', () => {
       const said: (string | undefined)[] = [];
-      followedBy({ busy: (key) => said.push(key) });
-      open({ mode: BARISTA_SERIES });
+      open({
+        mode: BARISTA_SERIES,
+        coversUntilShot: (key) => said.push(key),
+      });
       hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });
-      followedBy({ busy: (key) => said.push(key) });
       hand.moments$.next({ kind: 'ready' });
 
       machine.awaitsShot('soon');
@@ -384,6 +384,19 @@ describe('A brew session', () => {
       hand.moments$.next({ kind: 'goes' });
       expect(hand.run.busy()).toBeNull();
       expect(said).toEqual(['soon', undefined]);
+    });
+
+    it('and covers the app no longer than the brew is there', () => {
+      const covers: (string | undefined)[] = [];
+      open({
+        mode: BARISTA_SERIES,
+        coversUntilShot: (key) => covers.push(key),
+      });
+      hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });
+      hand.moments$.next({ kind: 'ready' });
+      machine.awaitsShot('soon');
+      hand.run.dispose();
+      expect(covers).toEqual(['soon', undefined]);
     });
   });
 
@@ -416,34 +429,45 @@ describe('A brew session', () => {
     });
   });
 
-  it('leaves a form alone that is gone, but for what the user has to know of the machine', () => {
-    open({ mode: BARISTA_SERIES });
-    hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });
+  it('leaves a form alone that is gone, also where another one follows it by then', () => {
     const [first, second]: string[][] = [[], []];
     const heardBy = (told: string[]) =>
-      followedBy({
-        busy: (key) => told.push(key),
-        notice: (key) => told.push(key),
-      });
-    const happens = () => {
-      machine.awaitsShot('soon');
-      // As the answer to its stop, which can be late.
-      machine.notice('it brews on');
+      followedBy({ stops: () => told.push('stops') });
+    const brew = () => {
+      begin();
+      hand.run.stop('button');
     };
     const letGoOfFirst = heardBy(first);
-    hand.moments$.next({ kind: 'ready' });
     letGoOfFirst();
-    happens();
-    expect(first).toEqual(['it brews on']);
+    brew();
+    expect(first).toEqual([]);
 
     const letGoOfSecond = heardBy(second);
     letGoOfFirst();
-    happens();
-    letGoOfSecond();
-    happens();
+    brew();
+    expect(second).toEqual(['stops']);
 
-    expect(first).toEqual(['it brews on']);
-    expect(second).toEqual(['soon', 'it brews on', 'it brews on']);
+    letGoOfSecond();
+    brew();
+    expect([first, second]).toEqual([[], ['stops']]);
+  });
+
+  it('hands what its machine has to say to the app once nobody shows the brew any more', () => {
+    const told: BrewEvent[] = [];
+    hand.run.events$.subscribe((event) => told.push(event));
+    hand.connectMachine({ type: SANREMO_YOU, connected: true, driver: {} });
+    hand.run.parts.machineLink.begin();
+    const heard = machine;
+
+    heard.notice('it is said here');
+    const notice = { kind: 'notice', key: 'it is said here', tone: 'toast' };
+    expect(told).toEqual([notice as BrewEvent]);
+
+    hand.run.dispose();
+    // As the answer to its stop, which can be late.
+    heard.notice('it brews on');
+    expect(told.length).toBe(1);
+    expect(hand.happened.at(-1)).toBe('toast it brews on');
   });
 
   it('listens to the machine of a series between its shots, until that goes', () => {

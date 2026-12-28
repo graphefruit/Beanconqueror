@@ -79,7 +79,6 @@ describe('A brew session that starts', () => {
     });
     hand.run.follow({
       isSetBack: () => Promise.resolve(),
-      listensForWeight: () => happened.push('it listens'),
     } as Partial<FormerForm> as FormerForm);
     scale = new RecordedScale();
     hand.run.events$.subscribe((event) => {
@@ -357,13 +356,7 @@ describe('A brew session that starts', () => {
       await advance(SET_BACK.length * DELAY);
       expect(scale.commands).toEqual(SET_BACK);
       expect(hand.run.busy()).toBeNull();
-      expect(happened).toEqual([
-        'reset',
-        'waiting',
-        'covered',
-        'uncovered',
-        'it listens',
-      ]);
+      expect(happened).toEqual(['reset', 'waiting', 'covered', 'uncovered']);
     });
 
     it('begins once at what the settings ask for', async () => {
@@ -386,7 +379,6 @@ describe('A brew session that starts', () => {
       void hand.run.waitForScale();
       await listen();
       await advance(1000);
-      expect(happened.filter((line) => line === 'it listens').length).toBe(1);
       scale.put({ brew: 5 });
       scale.report();
       await advance();
@@ -399,7 +391,6 @@ describe('A brew session that starts', () => {
       hand.connect(new RecordedScale('other'));
       await advance(SET_BACK.length * DELAY);
       expect(phase()).toBe('before');
-      expect(happened).not.toContain('it listens');
     });
 
     for (const [when, ms] of [

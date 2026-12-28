@@ -167,7 +167,6 @@ import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../../services/hapticService/haptic.service';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -311,11 +310,6 @@ const STARTS: readonly BrewAction[] = [
 ];
 
 /** Why the time shown has to be reset before the start, by who records the brew. */
-const START_LOCKED = {
-  lockedByDevice: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-  lockedByMachine:
-    'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
-};
 
 /** The field of a brew that each amount from a scale goes into. */
 const FIELD_OF_AMOUNT = {
@@ -413,7 +407,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly appClock = inject(AppClock);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
-  private readonly hapticService = inject(HapticService);
   private readonly feedback = inject(BrewFeedback);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -431,6 +424,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Runs the brew. It is opened in ngOnInit(), as the inputs say of what kind it is. */
   public readonly session = signal<FormerFormSession | undefined>(undefined);
+  /** The message that the shot starts soon, as long as it covers the app. */
+  private shotCover: Promise<void> | undefined;
   /** What whoever has asked for the start wants to say of it. */
   private tellsStart: (() => void) | undefined;
   /** The session writes each sample into it, and every graph of the brew is drawn from it. */
@@ -1399,7 +1394,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** A time of this brew goes into its field. */
-  private takeMark({ at, by, mark }: Extract<BrewEvent, { kind: 'marked' }>) {
+  private takeMark({ at, mark }: Extract<BrewEvent, { kind: 'marked' }>) {
     const { seconds, milliseconds } = at;
     const field =
       mark === 'bloom' ? 'coffee_blooming_time' : 'coffee_first_drip_time';
@@ -1411,9 +1406,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     const timer =
       mark === 'bloom' ? this.brewCoffeeBloomingTime : this.brewFirstDripTime;
     timer?.setTime(seconds, this.data[`${field}_milliseconds`]);
-    if (by === 'scale') {
-      this.announcer.announce(this.translate.instant('LIVE.FIRST_DRIP'));
-    }
     this.changeDetectorRef.markForCheck();
   }
 
@@ -1681,14 +1673,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     if (event.kind === 'reset') {
       this.takeReset(event.shot !== undefined);
     }
-    if (event.kind === 'startRefused') {
-      this.uiAlert.showMessage(
-        START_LOCKED[event.why],
-        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
-        undefined,
-        true,
-      );
-    }
     if (countsFromZero(event)) {
       this.countAnew();
     }
@@ -1727,9 +1711,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     const awaitsShot = event.kind === 'waiting' && event.for === 'machine';
     if (this.baristamode || (!isStarted && !awaitsShot)) {
       return;
-    }
-    if (isStarted) {
-      this.feelStart();
     }
     // The message over the app has taken the focus of Angular from a form that repeats a brew,
     // and its graph would not follow any more.
@@ -2077,6 +2058,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
                 this.startingIn(secondsLeft),
               ),
         uncover: () => this.uiAlert.hideLoadingSpinner(),
+        coversUntilShot: (key) => this.coverUntilShot(key),
         countsDown: (secondsLeft) =>
           this.uiAlert.setLoadingSpinnerMessage(
             this.startingIn(secondsLeft),
@@ -2092,8 +2074,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     session.readings.changes$.subscribe(() => this.takeMeasured());
     session.events$.subscribe((event) => this.brewTells(event));
     session.clock.ticks$.subscribe(() => this.clockTicked());
-    this.feedback.follow(session);
+    this.feedback.follow(session, session.mode);
     this.session.set(session);
+  }
+
+  /** A message that is taken away before it has come would stay for ever. */
+  private coverUntilShot(key: string | undefined): void {
+    if (key) {
+      this.shotCover = this.uiAlert.showLoadingSpinner(key);
+      return;
+    }
+    void this.shotCover?.then(() => this.uiAlert.hideLoadingSpinner());
+    this.shotCover = undefined;
   }
 
   public getTime(): number {
@@ -2106,16 +2098,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private startingIn(time: number): string {
     return this.translate.instant('STARTING_IN', { time }) as string;
-  }
-
-  /** The brew began: with the tap, or with the report of the machine. */
-  private feelStart(): void {
-    if (
-      this.settings.haptic_feedback_active &&
-      this.settings.haptic_feedback_brew_started
-    ) {
-      this.hapticService.vibrate();
-    }
   }
 
   /** The session has heard the tick by then, with which the brew can be over. */
@@ -2299,12 +2281,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
         this.uiLog.error('Last shot information could not be handed on', error);
       }
     }
-    if (
-      this.settings.haptic_feedback_active &&
-      this.settings.haptic_feedback_brew_stopped
-    ) {
-      this.hapticService.vibrate();
-    }
   }
 
   /**
@@ -2431,12 +2407,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
     this.beanScaleHint = undefined;
-    if (
-      this.settings.haptic_feedback_active &&
-      this.settings.haptic_feedback_tare
-    ) {
-      this.hapticService.vibrate();
-    }
   }
 
   /** The brew is saved: what the clocks of the user count until now belongs to it. */

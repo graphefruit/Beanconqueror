@@ -9,6 +9,7 @@ import { first } from 'rxjs';
 
 import { Brew } from '../../classes/brew/brew';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
+import { BrewFeedback } from '../../components/brews/brew-feedback';
 import type {
   BrewBarAction,
   BrewBarButtons,
@@ -125,6 +126,7 @@ class BareBrewDriver implements Bare {
       throw new Error('A brew without recorded devices takes the form');
     }
     await this.around.setUp(storedData(setup));
+    this.around.phone.speaksFor = setup.speaksFor ?? 0;
     this.machine = setup.machine;
     this.machine?.install();
     this.stored = this.around.db.entry<IBrew>('BREWS', STORED_BREW);
@@ -155,6 +157,9 @@ class BareBrewDriver implements Bare {
   public async tap(action: BrewBarAction): Promise<void> {
     if (action === 'save') {
       this.session.endForSaving();
+    } else if (action === 'ignore') {
+      const isIgnored = this.session.offers().has('countWeight');
+      this.session.press(isIgnored ? 'countWeight' : 'ignoreWeight');
     } else if (action in SAME_AS_IN_BAR) {
       this.session.press(SAME_AS_IN_BAR[action]);
     } else {
@@ -234,12 +239,17 @@ class BareBrewDriver implements Bare {
   /** Only what comes from the session: a brew has it laid over what was typed. */
   public result(): BrewResult {
     const { parts } = this.session;
-    const { devices } = this;
+    const { around, devices } = this;
     const known: Partial<BrewResult> = {
       brew: this.brew(),
       flow: parts.recorder.flow,
       machineNotes: parts.machineLink.notes,
       stoppedBy: parts.brewEnd.stoppedBy(),
+      messages: around.messages,
+      said: around.said,
+      spoken: around.phone.spoken,
+      saying: around.phone.saying,
+      vibrations: around.phone.vibrations,
       toScale: devices.scale?.commands ?? [],
       toSensor: devices.pressure?.commands ?? [],
       toMachine: (this.machine?.received ?? []).map(
@@ -308,10 +318,12 @@ class BareBrewDriver implements Bare {
         cover: (work) => work(),
         countsDown: () => undefined,
         uncover: () => Promise.resolve(),
+        coversUntilShot: () => undefined,
         scaleStyle: () => style,
         showsTime: () => true,
       }),
     );
+    TestBed.inject(BrewFeedback).follow(this.session, this.session.mode);
     this.session.readings.changes$.subscribe((reading) =>
       this.told.push(reading),
     );
