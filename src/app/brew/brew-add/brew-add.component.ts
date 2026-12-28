@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   forwardRef,
   HostListener,
@@ -59,6 +60,7 @@ import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIToast } from '../../../services/uiToast';
 import { savesInHead } from '../../../stores/brews/brew-bar-rules';
 import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
@@ -78,7 +80,10 @@ import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { BrewFlowComponent } from '../brew-flow/brew-flow.component';
 import { injectFooterShown } from '../brew-footer';
+import { BrewMaximizeControlsComponent } from '../brew-maximize-controls/brew-maximize-controls.component';
+import { AutomaticSave } from './automatic-save';
 
 @Component({
   selector: 'brew-add',
@@ -116,6 +121,7 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiImage = inject(UIImage);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiHelper = inject(UIHelper);
+  private readonly uiToast = inject(UIToast);
   private readonly elementRef = inject(ElementRef);
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly translate = inject(TranslateService);
@@ -161,6 +167,25 @@ export class BrewAddComponent implements OnDestroy {
   protected readonly footerShown = injectFooterShown(
     () => this.brewForm()?.barButtons().phase,
   );
+  /** The setting; one that is changed while the form is open counts with the next stop. */
+  protected readonly savesItself = (): boolean =>
+    this.settings.brew_save_automatic_active;
+  protected readonly automaticSave = new AutomaticSave({
+    delay: () =>
+      this.savesItself()
+        ? this.settings.brew_save_automatic_active_delay
+        : undefined,
+    isSaving: this.saving,
+    countDown: async (seconds, end) =>
+      (await this.uiToast.showAutomaticSaveTimer(seconds, end)) !== 'cancel',
+    save: () => {
+      // Not awaited: a view that does not close must not hold back the save.
+      void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
+      void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
+      void this.finish(true);
+    },
+    putOff: () => this.brewBrewing?.staysInForm(),
+  });
   private formStart: BrewFormState | undefined;
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
@@ -182,6 +207,13 @@ export class BrewAddComponent implements OnDestroy {
   protected readonly barShown = signal(false);
 
   constructor() {
+    effect((onCleanup) => {
+      const session = this.brewForm()?.session();
+      if (session) {
+        const hears = this.automaticSave.follow(session);
+        onCleanup(() => hears.unsubscribe());
+      }
+    });
     // Initialize to standard in drop down
     this.settings = this.uiSettingsStorage.getSettings();
 
@@ -412,7 +444,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   public async dismiss() {
-    this.brewBrewing?.endAutomaticSave();
+    this.automaticSave.stop();
     this.stopScaleTimer();
     this.modalController.dismiss(
       {
@@ -421,6 +453,14 @@ export class BrewAddComponent implements OnDestroy {
       undefined,
       BrewAddComponent.COMPONENT_ID,
     );
+  }
+
+  private async closeIfOpen(id: string): Promise<void> {
+    try {
+      await this.modalController.dismiss(undefined, undefined, id);
+    } catch {
+      // Ionic rejects when no such view is open.
+    }
   }
 
   private stopScaleTimer() {
@@ -437,7 +477,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private async storeBrew(): Promise<SavedBrew | undefined> {
-    this.brewBrewing?.endAutomaticSave();
+    this.automaticSave.stop();
     await this.uiAlert.showLoadingMessage(undefined, undefined, true);
     await sleep(50);
     await this.manageBrewBrewingTimer();
@@ -524,6 +564,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   public ngOnDestroy() {
+    this.automaticSave.stop();
     this.setMagicTapEnabled(false);
   }
 }

@@ -69,8 +69,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   let showMessage: jasmine.Spy;
   let stopped: jasmine.Spy;
   let announce: jasmine.Spy;
+  const savesItself = signal(false);
 
   beforeEach(() => {
+    savesItself.set(false);
     settings = new Settings();
     settings.brew_timer_start_delay_active = false;
     data = new Brew();
@@ -107,6 +109,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timeTicked: { next: () => undefined },
       dripTimerShown: () => false,
       stopped: { next: stopped },
+      savesItself,
       graph: () => graph,
       beverageNote: signal(''),
       vesselWords: { t: (key: string) => key, grams: String },
@@ -606,289 +609,29 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   }
 
-  describe('saving automatically when the timer stops', () => {
-    /** How the countdown closes: what was tapped, nothing when it ran out. */
-    let close: (_role?: string) => void;
-    let saved: jasmine.Spy;
-    let showAutomaticSaveTimer: jasmine.Spy;
-    let running: boolean;
-
-    const countsDown = (_seconds: number, end: AbortSignal) =>
-      new Promise((resolve) => {
-        close = resolve;
-        end.addEventListener('abort', () => resolve('cancel'));
-      });
-
-    // Fails when the form leaves a timer behind.
-    useFakeClock();
-
-    afterEach(() => hand.run.dispose());
-
-    beforeEach(() => {
-      running = false;
-      saved = jasmine.createSpy('automaticSave');
-      showAutomaticSaveTimer = jasmine
-        .createSpy('showAutomaticSaveTimer')
-        .and.callFake(countsDown);
-      settings.brew_save_automatic_active = true;
-      settings.brew_save_automatic_active_delay = 4;
-      Object.assign(graph, {
-        destroy: () => undefined,
-      });
-      Object.assign(component, {
-        uiToast: { showAutomaticSaveTimer },
-        automaticSave: { emit: saved },
-        modalController: { dismiss: jasmine.createSpy('dismiss') },
-      });
-      Object.assign(component.timer, { isTimerRunning: () => running });
-      // Only a brew whose clock has run can go on.
-      hand.run.clock.start();
-      hand.run.clock.pause();
-    });
-
-    /** Lets the pending steps of the form run. */
-    const settle = async () => {
-      for (let i = 0; i < 10; i++) {
-        await Promise.resolve();
-      }
-    };
-
-    /** The timer stops, and the countdown shows where there is one. */
-    async function stop(_by: StopCause): Promise<void> {
-      void component.timerPaused(_by);
-      await settle();
-    }
-
-    async function countdownRunsOut(): Promise<void> {
-      close();
-      await settle();
-    }
-
-    for (const by of ['button', 'flowEnded', 'weightReached'] as const) {
-      it(`saves after the delay set, whatever stopped the brew: ${by}`, async () => {
-        await stop(by);
-
-        expect(showAutomaticSaveTimer).toHaveBeenCalledOnceWith(
-          4,
-          jasmine.any(AbortSignal),
-        );
-        expect(saved).not.toHaveBeenCalled();
-
-        await countdownRunsOut();
-
-        expect(saved).toHaveBeenCalledTimes(1);
-      });
-    }
-
-    it('closes the live views over the form before it saves, and waits for none', async () => {
-      const dismiss = jasmine
-        .createSpy('dismiss')
-        .and.returnValue(new Promise(() => undefined));
-      Object.assign(component, { modalController: { dismiss } });
-
-      await stop('button');
-      await countdownRunsOut();
-
-      expect(dismiss.calls.allArgs().map(([, , id]) => id as string)).toEqual([
-        'brew-flow',
-        'brew-maximize-controls',
-      ]);
-      expect(dismiss).toHaveBeenCalledBefore(saved);
-      expect(saved).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves no error behind when no live view is open', async () => {
-      Object.assign(component, {
-        modalController: {
-          dismiss: () => Promise.reject(new Error('overlay does not exist')),
-        },
-      });
-
-      await jasmine.spyOnGlobalErrorsAsync(async (reported) => {
-        await stop('button');
-        await countdownRunsOut();
-        // The browser reports a rejection nobody caught with the next task.
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-
-        expect(reported).not.toHaveBeenCalled();
-      });
-    });
-
-    it('does not save when the user cancels in the toast', async () => {
-      await stop('button');
-      close('cancel');
-      await settle();
-
-      expect(saved).not.toHaveBeenCalled();
-    });
-
-    it('does not save when saving automatically is turned off', async () => {
-      settings.brew_save_automatic_active = false;
-
-      await stop('button');
-
-      expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
-    });
-
-    it('tells the live view of the stop unless it saves', async () => {
-      await stop('button');
-      await countdownRunsOut();
-      expect(stopped).not.toHaveBeenCalled();
-
-      await stop('button');
-      close('cancel');
-      await settle();
+  describe('the live view over the form', () => {
+    it('is told of a stop, unless the brew saves itself or is saved by hand', async () => {
+      await component.timerPaused('button');
       expect(stopped).toHaveBeenCalledTimes(1);
 
-      settings.brew_save_automatic_active = false;
-      await stop('button');
+      await component.timerPaused('saving');
+      savesItself.set(true);
+      await component.timerPaused('button');
+      expect(stopped).toHaveBeenCalledTimes(1);
+
+      component.staysInForm();
       expect(stopped).toHaveBeenCalledTimes(2);
     });
 
-    it('does not tell it of a stop while an earlier one counts down, or when the brew is saved by hand', async () => {
-      await stop('flowEnded');
-      await stop('flowEnded');
+    it('stays open for the next shot in the barista mode', async () => {
+      Object.assign(component, {
+        baristamode: true,
+        machine: MACHINE_AFTER_A_SHOT,
+        lastShotInformation: { emit: () => undefined },
+      });
+      await component.timerPaused('weightReached');
+
       expect(stopped).not.toHaveBeenCalled();
-
-      await countdownRunsOut();
-      await stop('saving');
-      expect(stopped).not.toHaveBeenCalled();
-    });
-
-    describe('in barista mode', () => {
-      beforeEach(() =>
-        Object.assign(component, {
-          baristamode: true,
-          machine: MACHINE_AFTER_A_SHOT,
-          lastShotInformation: { emit: () => undefined },
-        }),
-      );
-
-      it('does not save', async () => {
-        await stop('weightReached');
-
-        expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
-      });
-
-      it('leaves the live view open for the next shot', async () => {
-        await stop('weightReached');
-
-        expect(stopped).not.toHaveBeenCalled();
-      });
-    });
-
-    it('counts nothing down while a stored brew is edited', async () => {
-      component.isEdit = true;
-
-      await stop('button');
-
-      expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
-    });
-
-    const ways: { name: string; leave: () => unknown }[] = [
-      {
-        name: 'the brew goes on',
-        leave: () => hand.run.resume('button'),
-      },
-      { name: 'the brew is reset', leave: () => hand.run.reset() },
-      {
-        name: 'the brew is saved by hand or the form closes',
-        leave: () => component.endAutomaticSave(),
-      },
-      { name: 'the form is gone', leave: () => component.ngOnDestroy() },
-    ];
-    for (const { name, leave } of ways) {
-      it(`ends when ${name}, and the next stop counts anew`, async () => {
-        await stop('button');
-
-        void leave();
-        const end = showAutomaticSaveTimer.calls.mostRecent()
-          .args[1] as AbortSignal;
-        // At once: the time that passes until the devices follow could save.
-        expect(end.aborted).toBeTrue();
-        await countdownRunsOut();
-        expect(saved).not.toHaveBeenCalled();
-        expect(stopped).not.toHaveBeenCalled();
-
-        await stop('button');
-        await countdownRunsOut();
-        expect(showAutomaticSaveTimer).toHaveBeenCalledTimes(2);
-        expect(saved).toHaveBeenCalledTimes(1);
-      });
-
-      it(`never shows when ${name} while the lag of the webhook is still stored`, async () => {
-        let settingsStored: () => void;
-        useWebhook();
-        stoppedByWebhook({
-          change: () =>
-            new Promise((resolve) => (settingsStored = () => resolve(true))),
-        });
-        await stop('button');
-        expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
-
-        void leave();
-        settingsStored();
-        await settle();
-
-        expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
-        expect(saved).not.toHaveBeenCalled();
-      });
-    }
-
-    it('does not save when the brew goes on in the moment the toast closes', async () => {
-      await stop('button');
-
-      close('timeout');
-      hand.run.resume('button');
-      await settle();
-
-      expect(saved).not.toHaveBeenCalled();
-    });
-
-    it('counts down again after a stop whose countdown could not be shown', async () => {
-      showAutomaticSaveTimer.and.rejectWith(new Error('no toast'));
-      await expectAsync(component.timerPaused('button')).toBeRejectedWithError(
-        'no toast',
-      );
-
-      showAutomaticSaveTimer.and.callFake(countsDown);
-      await stop('button');
-      await countdownRunsOut();
-
-      expect(saved).toHaveBeenCalledTimes(1);
-    });
-
-    it('counts nothing down when a running brew is saved by hand', async () => {
-      await stop('saving');
-
-      expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
-    });
-
-    it('counts nothing down when the brew runs again by the time the lag is stored', async () => {
-      useWebhook();
-      stoppedByWebhook({
-        change: () => {
-          running = true;
-          return Promise.resolve(true);
-        },
-      });
-
-      await stop('button');
-
-      expect(running).toBeTrue();
-
-      expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
-    });
-
-    it('keeps one countdown when the machine reports the end several times', async () => {
-      await stop('flowEnded');
-      await stop('flowEnded');
-      await stop('flowEnded');
-
-      expect(showAutomaticSaveTimer).toHaveBeenCalledTimes(1);
-
-      await countdownRunsOut();
-      expect(saved).toHaveBeenCalledTimes(1);
     });
   });
 

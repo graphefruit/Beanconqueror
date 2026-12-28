@@ -60,6 +60,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       takenOver: {},
       settings: { brew_milliseconds: true },
       shotImport: signal(undefined),
+      makesRoom: { emit: () => undefined },
       creationDate: signal(''),
       uiLog: { log: () => undefined },
       changeDetectorRef: { markForCheck: () => undefined },

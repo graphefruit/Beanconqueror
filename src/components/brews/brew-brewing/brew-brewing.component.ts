@@ -12,6 +12,7 @@ import {
   EventEmitter,
   inject,
   Injector,
+  input,
   Input,
   linkedSignal,
   OnDestroy,
@@ -491,10 +492,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   public readonly baristaGraphShown = output<void>();
   /** The form has filled itself in (last brew, device, graph). */
   public readonly loaded = output<void>();
-  /** The countdown after a stop has run out: the brew is to be saved. */
-  public readonly automaticSave = output<void>();
-  /** From a stop until its countdown is over; ended, the brew is not saved. */
-  private savingCountdown: AbortController | undefined;
+  /** The page saves a brew that has stopped by itself, so the brew does not go on in the form. */
+  public readonly savesItself = input(false);
+  /** An imported shot takes the place of what is here, see makeRoomForShot(). */
+  public readonly makesRoom = output<void>();
   /**
    * A brew ends right now as it is saved by hand. The event of its stop does not say so where
    * something else has ended the shot before that.
@@ -1331,7 +1332,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   public ngOnDestroy() {
-    this.endAutomaticSave();
     this.deattachToRefractometerChange();
     try {
       this.brewBrewingGraphEl?.destroy();
@@ -1664,11 +1664,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
         this.endsForSaving ? 'saving' : event.shot.stoppedBy,
       );
     }
-    if (event.kind === 'resumed') {
-      this.endAutomaticSave();
-      if (this.liveViewReturns) {
-        void this.maximizeFlowGraph();
-      }
+    if (event.kind === 'resumed' && this.liveViewReturns) {
+      void this.maximizeFlowGraph();
     }
     if (event.kind === 'reset') {
       this.takeReset(event.shot !== undefined);
@@ -1731,7 +1728,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       return;
     }
-    this.endAutomaticSave();
     const hasRun = this.measured.has('brew_time');
     if (hasRun && !wasBrewed) {
       // The timer ran, but no brew: the times stay.
@@ -1757,7 +1753,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     } else {
       session.stopWaiting();
       this.endForSaving();
-      this.endAutomaticSave();
+      this.makesRoom.emit();
     }
   }
 
@@ -2183,41 +2179,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** The brew is over, and `_cause` has ended it. */
   public async timerPaused(_cause: StopCause) {
-    // Before the first wait: what ends the countdown can come while the lag is
-    // still stored.
-    const countdown = this.claimCountdown(_cause);
-    let ranOut: boolean;
-    try {
-      await this.followStop();
-      ranOut = !!countdown && (await this.countDown(countdown.signal));
-    } finally {
-      if (this.savingCountdown === countdown) {
-        this.savingCountdown = undefined;
-      }
-    }
-    if (ranOut) {
-      // Not awaited: a view that does not close must not hold back the save.
-      void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
-      void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
-      this.automaticSave.emit();
-    } else if (this.waitsInForm(_cause, countdown?.signal)) {
-      this.stopped.next();
+    await this.followStop();
+    // The barista mode goes on with the next shot, so its live view stays.
+    if (!this.baristamode && _cause !== 'saving' && !this.savesItself()) {
+      this.staysInForm();
     }
   }
 
-  /**
-   * Whether a brew that stopped goes on in the form. Not one that is saved, by
-   * hand or by the countdown of a stop before, nor one that went on or was
-   * reset during its own countdown. The barista mode goes on with the next
-   * shot, so its live view stays.
-   */
-  private waitsInForm(_cause: StopCause, _countdown?: AbortSignal): boolean {
-    return (
-      !this.baristamode &&
-      _cause !== 'saving' &&
-      !this.savingCountdown &&
-      !_countdown?.aborted
-    );
+  /** The brew that has stopped goes on in the form: no live view covers that any more. */
+  public staysInForm(): void {
+    this.stopped.next();
   }
 
   /** The lag is learned and the barista mode gets its shot. */
@@ -2281,54 +2252,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
         this.uiLog.error('Last shot information could not be handed on', error);
       }
     }
-  }
-
-  /**
-   * "Save brew automatically": a new brew that stopped, by hand or by itself,
-   * is saved once a countdown has run out. A brew saved by hand needs none,
-   * and a machine that reports its end several times gets no second one.
-   */
-  private claimCountdown(_cause: StopCause): AbortController | undefined {
-    if (
-      !this.settings.brew_save_automatic_active ||
-      this.baristamode ||
-      this.isEdit ||
-      _cause === 'saving' ||
-      this.savingCountdown
-    ) {
-      return undefined;
-    }
-    this.savingCountdown = new AbortController();
-    return this.savingCountdown;
-  }
-
-  /**
-   * Resolves whether the countdown ran out. Not when it was ended, nor for a
-   * brew that runs again by then.
-   */
-  private async countDown(_end: AbortSignal): Promise<boolean> {
-    if (_end.aborted || this.timer?.isTimerRunning()) {
-      return false;
-    }
-    const role = await this.uiToast.showAutomaticSaveTimer(
-      this.settings.brew_save_automatic_active_delay,
-      _end,
-    );
-    return role !== 'cancel' && !_end.aborted;
-  }
-
-  private async closeIfOpen(_id: string): Promise<void> {
-    try {
-      await this.modalController.dismiss(undefined, undefined, _id);
-    } catch {
-      // Ionic rejects when no such view is open.
-    }
-  }
-
-  /** The brew goes on, is reset, saved by hand, left or makes way for another: it saves itself no more. */
-  public endAutomaticSave(): void {
-    this.savingCountdown?.abort();
-    this.savingCountdown = undefined;
   }
 
   /**

@@ -35,10 +35,10 @@ describe('BrewAddComponent actions', () => {
       settings: { wake_lock: false, track_brew_coordinates: false },
       modalController,
       uiHelper,
+      automaticSave: { stop: () => undefined },
       uiAnalytics: { trackEvent },
       brewBrewing: {
         barPressed,
-        endAutomaticSave: () => undefined,
         brewBrewingGraphEl: { stopScaleTimer },
       },
     }) as BrewAddComponent;

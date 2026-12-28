@@ -61,7 +61,6 @@ describe('BrewAddComponent leaving the form', () => {
     component = TestBed.runInInjectionContext(() => new BrewAddComponent());
     component.data.grind_weight = 18;
     component.brewBrewing = {
-      endAutomaticSave: () => undefined,
       shotImport: () => undefined,
       timer: { isTimerRunning: () => timerRunning },
       brewBrewingGraphEl: {

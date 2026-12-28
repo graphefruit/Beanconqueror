@@ -59,6 +59,7 @@ import { BrewEditComponent } from '../brew-edit/brew-edit.component';
 })
 class BrewStandInComponent {
   public readonly phase = signal<BrewBarPhase>('before');
+  public readonly session = (): undefined => undefined;
   public readonly barButtons = computed<BrewBarButtons>(() => ({
     phase: this.phase(),
     side: [],

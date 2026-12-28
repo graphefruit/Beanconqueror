@@ -4,17 +4,16 @@ import { BrewAddComponent } from '../brew-add.component';
 /** Bar, screen, scale and leaving around a new brew. */
 describe('BrewAddComponent around the brew', () => {
   let component: BrewAddComponent;
-  let brewing: { barPressed: jasmine.Spy; endAutomaticSave: jasmine.Spy };
+  let brewing: { barPressed: jasmine.Spy };
+  let automaticSave: { stop: jasmine.Spy };
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
   let uiHelper: { deviceAllowSleepAgain: jasmine.Spy };
   let settings: Record<string, unknown>;
 
   beforeEach(() => {
     settings = { wake_lock: true };
-    brewing = jasmine.createSpyObj('BrewBrewingComponent', [
-      'barPressed',
-      'endAutomaticSave',
-    ]);
+    brewing = jasmine.createSpyObj('BrewBrewingComponent', ['barPressed']);
+    automaticSave = jasmine.createSpyObj('AutomaticSave', ['stop']);
     modalController = jasmine.createSpyObj('ModalController', [
       'dismiss',
       'create',
@@ -22,6 +21,7 @@ describe('BrewAddComponent around the brew', () => {
     uiHelper = jasmine.createSpyObj('UIHelper', ['deviceAllowSleepAgain']);
     component = Object.assign(Object.create(BrewAddComponent.prototype), {
       brewBrewing: brewing,
+      automaticSave,
       modalController,
       uiHelper,
       settings,
@@ -62,9 +62,7 @@ describe('BrewAddComponent around the brew', () => {
   it('ends the countdown of automatic saving before it closes', async () => {
     await component.dismiss();
 
-    expect(brewing.endAutomaticSave).toHaveBeenCalledBefore(
-      modalController.dismiss,
-    );
+    expect(automaticSave.stop).toHaveBeenCalledBefore(modalController.dismiss);
   });
 
   it('opens the device actions as a half sheet and waits until it closes', async () => {

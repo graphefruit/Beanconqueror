@@ -171,7 +171,6 @@ describe('BrewAddComponent finish', () => {
     } as any);
 
     brewing = {
-      endAutomaticSave: jasmine.createSpy('endAutomaticSave'),
       timer: { isTimerRunning: () => false },
       endForSaving: () => false,
       takeRunningClocks: () => undefined,
@@ -503,13 +502,13 @@ describe('BrewAddComponent finish', () => {
 
   it('ends the countdown of automatic saving before it saves by hand', async () => {
     component = createComponent(false);
-    brewing.endAutomaticSave.and.callFake(() =>
+    const stop = spyOn(component['automaticSave'], 'stop').and.callFake(() =>
       expect(mockUIStorage.set.calls.count()).toBe(0),
     );
 
     await component.finish();
 
-    expect(brewing.endAutomaticSave).toHaveBeenCalled();
+    expect(stop).toHaveBeenCalled();
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
