@@ -35,11 +35,11 @@ describe('BrewAddComponent actions', () => {
       settings: { wake_lock: false, track_brew_coordinates: false },
       modalController,
       uiHelper,
+      automaticSave: { stop: () => undefined },
       uiAnalytics: { trackEvent },
       brewBrewing: {
         barPressed,
-        endAutomaticSave: () => undefined,
-        brewBrewingGraphEl: { stopScaleTimer },
+        stopScaleTimer,
       },
     }) as BrewAddComponent;
   });
@@ -79,16 +79,16 @@ describe('BrewAddComponent actions', () => {
   });
 
   it('starts no Magic Tap action once the form was left', async () => {
-    const timerStartPressed = jasmine.createSpy('timerStartPressed');
+    const press = jasmine.createSpy('press');
     Object.assign(component, {
-      brewBrewing: { timer: {}, timerStartPressed },
+      brewBrewing: { timer: {}, press },
     });
     component.ionViewDidEnter();
     component.ionViewWillLeave();
 
     await component.handleVoiceOverMagicTap();
 
-    expect(timerStartPressed).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
   });
 
   it('stops the timer of the scale when it closes', async () => {
@@ -122,15 +122,15 @@ describe('BrewAddComponent actions', () => {
   });
 
   it('answers no Magic Tap once it is destroyed', async () => {
-    const timerStartPressed = jasmine.createSpy('timerStartPressed');
+    const press = jasmine.createSpy('press');
     Object.assign(component, {
-      brewBrewing: { timer: {}, timerStartPressed },
+      brewBrewing: { timer: {}, press },
     });
     component.ionViewDidEnter();
     component.ngOnDestroy();
 
     await component.handleVoiceOverMagicTap();
 
-    expect(timerStartPressed).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
   });
 });

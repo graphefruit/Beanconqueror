@@ -5,6 +5,7 @@ import type { IMeticulousParams } from '../../interfaces/preparationDevices/meti
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { sanremoControls } from '../../stores/brews/sanremo-brew-rules';
 import { positiveDecimal } from '../../stores/core/number-text';
+import type { ChosenAtMachine, MachineConnection } from '../brew-session';
 
 /** A value a machine sends while its shot runs. */
 export type MachineReading =
@@ -29,6 +30,23 @@ export type MachineChoice = Partial<
 export interface ChosenMachine {
   readonly type: PreparationDeviceType;
   readonly choice: MachineChoice;
+}
+
+/**
+ * The machine of a brew as the rules ask for it, also while it is out of reach. Undefined
+ * until it has answered, and for a brew that has nothing of a machine, as a stored one
+ * that was made without it.
+ */
+export function chosenMachine(
+  connection: MachineConnection | undefined,
+  chosen: ChosenAtMachine | undefined,
+): ChosenMachine | undefined {
+  if (!connection?.driver || !chosen) {
+    return undefined;
+  }
+  const { type } = connection;
+  const params = chosen.type === type ? chosen.params : undefined;
+  return { type, choice: params ?? {} };
 }
 
 /** What the app can do with a machine, as far as its driver goes. */
@@ -57,6 +75,11 @@ export interface MachineCapabilities {
    * of the settings, as the machine presses on after that into a cup that nothing weighs.
    */
   readonly stoppedWhenPressureFalls: boolean;
+  /**
+   * A brew that runs already stops when the app finds it: its scripts belong to its own
+   * start and would run in the middle of that shot.
+   */
+  readonly endsRunningBrew: boolean;
   /** The app follows none of its shots and takes them over afterwards. */
   readonly importOnly: boolean;
 }
@@ -70,6 +93,7 @@ const IMPORT_ONLY: MachineCapabilities = {
   stoppedAtWeight: () => false,
   stoppedWhenDry: 'never',
   stoppedWhenPressureFalls: false,
+  endsRunningBrew: false,
   importOnly: true,
 };
 
@@ -88,6 +112,7 @@ export const MACHINE_CAPABILITIES: Readonly<
       positiveDecimal(stopAtWeight) > 0,
     stoppedWhenDry: 'beforeWeight',
     stoppedWhenPressureFalls: false,
+    endsRunningBrew: false,
     importOnly: false,
   },
   // Ends each shot itself, by its profile.
@@ -100,6 +125,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     stoppedAtWeight: () => false,
     stoppedWhenDry: 'never',
     stoppedWhenPressureFalls: false,
+    endsRunningBrew: false,
     importOnly: false,
   },
   [PreparationDeviceType.XENIA]: {
@@ -118,6 +144,7 @@ export const MACHINE_CAPABILITIES: Readonly<
       positiveDecimal(scriptAtWeightReachedNumber) > 0,
     stoppedWhenDry: 'always',
     stoppedWhenPressureFalls: true,
+    endsRunningBrew: true,
     importOnly: false,
   },
   [PreparationDeviceType.MOVE2]: {
@@ -130,11 +157,32 @@ export const MACHINE_CAPABILITIES: Readonly<
     stoppedAtWeight: ({ stopAtWeight }) => positiveDecimal(stopAtWeight) > 0,
     stoppedWhenDry: 'beforeWeight',
     stoppedWhenPressureFalls: false,
+    endsRunningBrew: false,
     importOnly: false,
   },
   [PreparationDeviceType.GAGGIUINO]: IMPORT_ONLY,
   [PreparationDeviceType.GAGGIMATE]: IMPORT_ONLY,
 };
+
+/** The first search for the machine of a method is not over, so nobody knows what it measures. */
+export function isLookedFor(
+  connection: MachineConnection | undefined,
+): boolean {
+  return !!connection && connection.connected === undefined;
+}
+
+/**
+ * No brew begins by a tap or a sensor until it is found: nobody knows yet what that would start. One
+ * whose shots are only imported has no part in a brew.
+ */
+export function holdsUpStart(
+  connection: MachineConnection | undefined,
+): boolean {
+  return (
+    isLookedFor(connection) &&
+    MACHINE_CAPABILITIES[connection.type]?.importOnly !== true
+  );
+}
 
 /** What a machine sends while its shot runs: nothing where its shots are imported. */
 export function readingsOf(

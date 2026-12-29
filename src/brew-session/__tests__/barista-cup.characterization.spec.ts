@@ -1,4 +1,4 @@
-import { OpenBarista, useBaristaMode } from './barista-mode';
+import { OpenBarista, useBaristaShots } from './barista-mode';
 import { SET_BACK } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
 
@@ -10,7 +10,7 @@ import fastShot from './recordings/fast-shot.json';
  * what follows from them, and not judged.
  */
 describe('The cup of a barista shot', () => {
-  const open = useBaristaMode();
+  const { open, test } = useBaristaShots();
 
   /** How often the scale was tared since the page was opened. */
   const taresOf = ({ driver }: OpenBarista) =>
@@ -42,7 +42,7 @@ describe('The cup of a barista shot', () => {
     return undefined;
   };
 
-  it('is tared when the shot starts, also with "Tare on start" off', async () => {
+  test('is tared when the shot starts, also with "Tare on start" off', async () => {
     const barista = await open({
       settings: { bluetooth_scale_tare_on_start_timer: false },
     });
@@ -54,7 +54,7 @@ describe('The cup of a barista shot', () => {
     expect(barista.driver.result().flow.weight.at(-1).actual_weight).toBe(0);
   });
 
-  it('is not tared when the scale shows 0 g at the start', async () => {
+  test('is not tared when the scale shows 0 g at the start', async () => {
     const barista = await open();
     await runUntil(barista, 3);
     expect(taresOf(barista)).toBe(0);
@@ -66,7 +66,7 @@ describe('The cup of a barista shot', () => {
     { grams: 100, tares: 0 },
     { grams: 100.1, tares: 1 },
   ]) {
-    it(`is ${tares ? 'tared again' : 'left alone'} when the scale comes to show ${grams} g`, async () => {
+    test(`is ${tares ? 'tared again' : 'left alone'} when the scale comes to show ${grams} g`, async () => {
       const barista = await open();
       await runUntil(barista, 2);
       barista.scale.put({ vessel: grams });
@@ -79,7 +79,7 @@ describe('The cup of a barista shot', () => {
     { grams: 0.1, tares: 1 },
     { grams: 0.2, tares: 0 },
   ]) {
-    it(`is ${tares ? 'tared again' : 'left alone'} while the scale moves by ${grams} g from reading to reading`, async () => {
+    test(`is ${tares ? 'tared again' : 'left alone'} while the scale moves by ${grams} g from reading to reading`, async () => {
       const barista = await open();
       await runUntil(barista, 2);
       for (let reading = 0; reading < 8; reading++) {
@@ -94,7 +94,7 @@ describe('The cup of a barista shot', () => {
     { second: 6, tares: 1 },
     { second: 7, tares: 0 },
   ]) {
-    it(`is ${tares ? 'tared again' : 'left alone'} when it is lifted in second ${second}`, async () => {
+    test(`is ${tares ? 'tared again' : 'left alone'} when it is lifted in second ${second}`, async () => {
       const barista = await open();
       await runUntil(barista, second);
       barista.scale.put({ vessel: -50 });
@@ -103,7 +103,7 @@ describe('The cup of a barista shot', () => {
     });
   }
 
-  it('is tared before the brew hears the reading that shows it is lifted', async () => {
+  test('is tared before the brew hears the reading that shows it is lifted', async () => {
     const barista = await open();
     const weights = () =>
       barista.driver
@@ -117,7 +117,7 @@ describe('The cup of a barista shot', () => {
     expect(weights().slice(length)).toEqual([-50, -50, -50, 0, -50, 0, 0]);
   });
 
-  it('is left alone before and after a shot, so the scale can weigh something else', async () => {
+  test('is left alone before and after a shot, so the scale can weigh something else', async () => {
     const barista = await open();
     const { driver, scale, pull } = barista;
     const taresWhileWeighing = async () => {
@@ -138,7 +138,7 @@ describe('The cup of a barista shot', () => {
       .toBe(0);
   });
 
-  it('is tared when it is lifted in second 6, and the machine is stopped in second 7', async () => {
+  test('is tared when it is lifted in second 6, and the machine is stopped in second 7', async () => {
     const barista = await open();
     await runUntil(barista, 6);
     barista.scale.put({ vessel: -50 });
@@ -154,20 +154,20 @@ describe('The cup of a barista shot', () => {
       return barista;
     };
 
-    it('stops nothing while it is there in second 6 alone', async () => {
+    test('stops nothing while it is there in second 6 alone', async () => {
       const barista = await putDownIn(6);
       await barista.driver.wait(800);
       barista.scale.put({ vessel: 0 });
       expect(await secondOfTheStop(barista)).toBeUndefined();
     });
 
-    it('stops the machine in second 7 when it is still there', async () => {
+    test('stops the machine in second 7 when it is still there', async () => {
       const barista = await putDownIn(6);
       expect(await secondOfTheStop(barista)).toBe(7);
       expect(taresOf(barista)).toBe(0);
     });
 
-    it('stops nothing when it comes in second 7, a jump no coffee makes', async () => {
+    test('stops nothing when it comes in second 7, a jump no coffee makes', async () => {
       const barista = await putDownIn(7);
       expect(await secondOfTheStop(barista)).toBeUndefined();
     });

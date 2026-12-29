@@ -1,4 +1,5 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { bareBrewDriver } from './bare-brew-driver';
 import {
   BrewSessionDriver,
   brewSessionDriver,
@@ -20,13 +21,17 @@ type Unseen =
  * gets a driver of its own through `hand` and leaves its brew at the end. By
  * then nothing may have gone wrong without a word to the user, nor still go
  * on, unless the test is about that and says so with expectUnseen().
+ *
+ * What it hands out as test() is an it() for a case that needs nothing of a
+ * form: that is played once more on a session that nobody shows.
  */
 export function useBrewSession(hand: (driver: BrewSessionDriver) => void) {
   let driver: BrewSessionDriver;
   let unseen: Unseen;
+  let isBare = false;
 
   beforeEach(() => {
-    driver = brewSessionDriver();
+    driver = isBare ? bareBrewDriver() : brewSessionDriver();
     unseen = [];
     hand(driver);
   });
@@ -40,9 +45,18 @@ export function useBrewSession(hand: (driver: BrewSessionDriver) => void) {
   const expectUnseen = (what: Unseen) => {
     unseen = what;
   };
+  const test = (what: string, play: () => Promise<void> | void) => {
+    it(what, play);
+    describe('without a form', () => {
+      // Before all that opens the brew for the cases around it.
+      beforeAll(() => (isBare = true));
+      afterAll(() => (isBare = false));
+      it(what, play);
+    });
+  };
   const own = () => driver;
 
-  return { expectUnseen, ...waysToOpen(own), ...readings(own) };
+  return { expectUnseen, test, ...waysToOpen(own), ...readings(own) };
 }
 
 /** What the specs open, most of them on a scale. */

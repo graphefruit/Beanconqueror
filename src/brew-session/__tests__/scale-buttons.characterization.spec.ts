@@ -374,6 +374,18 @@ describe('A button of the scale', () => {
       expect(amount()).toBe(15);
     });
 
+    it('sets it back in a shot of the barista mode as well', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open('lunar', { mode: 'barista', style: ESPRESSO, machine });
+      machine.pressProgram(1);
+      await pourFrom(0, 4);
+      expect(amount()).toBeGreaterThan(5);
+
+      scale.pressButton('tare');
+      await driver.wait(100);
+      expect(amount()).toBe(0);
+    });
+
     it('leaves the amount of the last brew to one that waits for the machine', async () => {
       await withLastAmount(new SanremoStub({ mode: SanremoYOUMode.LISTENING }));
       await driver.press('waitForMachine');

@@ -71,7 +71,7 @@ const FADING = weighed(45, (second) =>
 describe('Coffee that stops flowing before the weight', () => {
   let driver: BrewSessionDriver;
   let scale: RecordedScale;
-  const { openEspresso, startEspresso, awaitShot, phase, commands } =
+  const { test, openEspresso, startEspresso, awaitShot, phase, commands } =
     useBrewSession((own) => (driver = own));
 
   beforeEach(() => (scale = new RecordedScale()));
@@ -223,7 +223,7 @@ describe('Coffee that stops flowing before the weight', () => {
       }
     });
 
-    it(`stops ${name} also where the scale reports only what changes`, async () => {
+    test(`stops ${name} also where the scale reports only what changes`, async () => {
       scale = new RecordedScale('scale', { onlyChanges: true });
       await startEspresso({ machine: make(), scale });
       const started = commands();
@@ -235,7 +235,7 @@ describe('Coffee that stops flowing before the weight', () => {
       expect(commands()).toEqual([...started, stop]);
     });
 
-    it(`stops ${name} also when somebody has started its shot there, after the button of the scale`, async () => {
+    test(`stops ${name} also when somebody has started its shot there, after the button of the scale`, async () => {
       const machine = make();
       await openEspresso({ machine, scale });
       const before = commands();
@@ -252,7 +252,7 @@ describe('Coffee that stops flowing before the weight', () => {
       expect(commands()).toEqual([...before, stop]);
     });
 
-    it(`stops ${name} no second time when it was stopped at the weight before`, async () => {
+    test(`stops ${name} no second time when it was stopped at the weight before`, async () => {
       const machine = make();
       const params = machine.brewParams as Record<string, unknown>;
       params[
@@ -270,14 +270,14 @@ describe('Coffee that stops flowing before the weight', () => {
     });
   }
 
-  it('lets the program of a Sanremo YOU run to its end that has no weight, as the form says', async () => {
+  test('lets the program of a Sanremo YOU run to its end that has no weight, as the form says', async () => {
     await startEspresso({ machine: new SanremoStub() });
     await driver.play(gap);
     await driver.wait(4000);
     expect([phase(), commands()]).toEqual(['done', [START_P1]]);
   });
 
-  it('stops a Xenia also without a weight', async () => {
+  test('stops a Xenia also without a weight', async () => {
     await startEspresso({ machine: new XeniaStub() });
     await driver.play(gap);
     expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
@@ -295,7 +295,7 @@ describe('Coffee that stops flowing before the weight', () => {
       () => undefined,
     ],
   ] as const) {
-    it(`leaves ${name} to the user`, async () => {
+    test(`leaves ${name} to the user`, async () => {
       const machine = make();
       await awaitShot({ machine });
       begin(machine);
@@ -315,7 +315,7 @@ describe('Coffee that stops flowing before the weight', () => {
       await startEspresso({ machine });
     });
 
-    it('sends none where the program has ended by itself, though the report of that is held up', async () => {
+    test('sends none where the program has ended by itself, though the report of that is held up', async () => {
       await driver.play(gap, { to: 31_000 });
       machine.holdReports();
       machine.endShot();
@@ -329,7 +329,7 @@ describe('Coffee that stops flowing before the weight', () => {
       expect(machine.brews).toBeFalse();
     });
 
-    it('sends none for another shot that somebody starts right after that', async () => {
+    test('sends none for another shot that somebody starts right after that', async () => {
       await driver.play(gap);
       expect(phase()).toBe('done');
       machine.endShot();
@@ -341,7 +341,7 @@ describe('Coffee that stops flowing before the weight', () => {
       expect(machine.brews).toBeTrue();
     });
 
-    it('sends none for another shot that somebody has started while the coffee of the first one still dripped', async () => {
+    test('sends none for another shot that somebody has started while the coffee of the first one still dripped', async () => {
       await driver.play(gap, { to: 31_000 });
       machine.endShot();
       await driver.wait(400);
@@ -354,7 +354,7 @@ describe('Coffee that stops flowing before the weight', () => {
       expect(machine.brews).toBeTrue();
     });
 
-    it('sends none any more once the brew goes on, but the one of its weight', async () => {
+    test('sends none any more once the brew goes on, but the one of its weight', async () => {
       await driver.play(gap);
       await driver.press('resume');
       await driver.play(weighed(4, (second) => 37 + 2 * second));

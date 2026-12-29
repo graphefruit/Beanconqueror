@@ -1,6 +1,7 @@
 import type { IBrewRealtimeWaterFlow } from '../../classes/brew/brewFlow';
 import { ScaleType } from '../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import type { SeenWeight } from './weight-filter';
 
 /** The flow of a brew in g/s, worked out from the weights of its scale. */
 
@@ -136,6 +137,26 @@ export function secondState(
   const riseBefore =
     weights.length > 2 ? weights[weights.length - 2] - first : rise;
   return Math.min(rise, riseBefore) < LEAST_OTHER ? 'still' : 'flowing';
+}
+
+/**
+ * Whether the first weight after a second can be the new amount of the brew, which has `amount`
+ * by then. A lower one can be of a cup that is just lifted, or be held in place of what the scale
+ * says since that. Where somebody has tared the scale, or taken off what was no coffee, it has
+ * itself shown nothing else for a whole second.
+ */
+export function replacesAmount(
+  weight: number,
+  amount: number,
+  second: readonly SeenWeight[],
+): boolean {
+  const isLower = (grams: number) => grams < amount - SWAY;
+  return (
+    !isLower(weight) ||
+    second.every(
+      (seen) => isLower(seen.weight) && seen.reported === seen.weight,
+    )
+  );
 }
 
 /**

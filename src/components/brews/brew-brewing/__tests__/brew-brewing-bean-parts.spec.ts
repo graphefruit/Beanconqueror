@@ -43,12 +43,11 @@ describe('BrewBrewingComponent with several beans', () => {
   ): BrewBrewingComponent {
     return Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
-      settings: {
-        text_to_speech_active: true,
-        text_to_speech_whole_grams: false,
-        language: 'en',
-      } as Settings,
-      textToSpeech: { speakInFull: (_text: string) => said.push(_text) },
+      settings: { language: 'en' } as Settings,
+      feedback: {
+        weightTaken: (grams: number, into = 'one bean') =>
+          said.push(`${into} ${grams}`),
+      },
       translate: { instant: (key: string) => key } as TranslateService,
       uiLog: { log },
       getActualBluetoothWeight: () => weight,
@@ -59,7 +58,10 @@ describe('BrewBrewingComponent with several beans', () => {
       modalController: {},
       bleManager: { getScale: () => scale },
       destroyRef: TestBed.inject(DestroyRef),
-      graph: () => ({ scaleLink: link.link }),
+      session: () => ({
+        parts: { scaleLink: link.link },
+        progress: { tell: () => undefined },
+      }),
       beanScaleTakes: {
         grind_weight: NO_SCALE_TAKES,
         bean_weight_in: NO_SCALE_TAKES,
@@ -104,6 +106,19 @@ describe('BrewBrewingComponent with several beans', () => {
     expect(data.bean_parts).toEqual(brewWithTwoBeans().bean_parts);
     expect(said).toEqual([]);
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes and says dose and bean weight of a single bean', () => {
+    data.bean_parts = [];
+    const form = component();
+
+    weight = 18.27;
+    form.bluetoothScaleSetGrindWeight();
+    weight = 18.3;
+    form.bluetoothScaleSetBeanWeightIn();
+
+    expect([data.grind_weight, data.bean_weight_in]).toEqual([18.27, 18.3]);
+    expect(said).toEqual(['one bean 18.27', 'one bean 18.3']);
   });
 
   describe('taking one bean of several from the scale', () => {
@@ -187,16 +202,14 @@ describe('BrewBrewingComponent with several beans', () => {
       expect(hint(form).take.note).toBe('FROM_ZERO');
     });
 
-    it('starts the next bean from 0 once the app tared the scale', async () => {
+    it('starts the next bean from 0 once the app tared the scale', () => {
       // Its 0 g can come later.
-      const tare = spyOn(link.link, 'tare').and.resolveTo(true);
       const form = component();
       takePart(form, 0, 9);
 
-      await form.tareScale(undefined);
+      (form as unknown as { scaleTared(by: 'app'): void }).scaleTared('app');
       takePart(form, 1, 18);
 
-      expect(tare).toHaveBeenCalledTimes(1);
       expect(data.bean_parts[1].grind_weight).toBe(18);
     });
 

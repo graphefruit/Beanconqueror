@@ -40,6 +40,7 @@ const AWAY_LOGGED =
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
+    test,
     expectUnseen,
     openBaristaMode,
     openEspresso,
@@ -80,7 +81,7 @@ describe('Brew session', () => {
       expect(messages).toEqual([SHOT_STARTED]);
     });
 
-    it('is recorded with pressure, temperature and water of each report', async () => {
+    test('is recorded with pressure, temperature and water of each report', async () => {
       await startEspresso({ machine: new SanremoStub(), scale: undefined });
       await driver.wait(10_000);
       expect(inNumbers(driver.result().flow)).toEqual({
@@ -93,7 +94,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('has no stop worked out for it without a weight to stop at', async () => {
+    test('has no stop worked out for it without a weight to stop at', async () => {
       await startEspresso({ machine: new SanremoStub() });
       await driver.play(stopAtWeight, { to: 20_000 });
       const { flow } = driver.result();
@@ -152,7 +153,7 @@ describe('Brew session', () => {
       leaveScreen();
     });
 
-    it('is stopped over HTTP when the form is left before its start is through', async () => {
+    test('is stopped over HTTP when the form is left before its start is through', async () => {
       const machine = new SanremoStub();
       await openEspresso({ machine });
       machine.answersAfter = 600;
@@ -177,7 +178,7 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([SHOT_STARTED]);
     });
 
-    it('is stopped by "Done" also in another shot, which was started at it after the stop at the weight', async () => {
+    test('is stopped by "Done" also in another shot, which was started at it after the stop at the weight', async () => {
       const machine = new SanremoStub({ stopAtWeight: 36 });
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 35_500 });
@@ -212,9 +213,9 @@ describe('Brew session', () => {
         await driver.wait(3000);
       });
 
-      it('is recorded until then', () => expect(phase()).toBe('done'));
+      test('is recorded until then', () => expect(phase()).toBe('done'));
 
-      it('is stopped', () => expect(commands()).toEqual([START_P1, STOP_P1]));
+      test('is stopped', () => expect(commands()).toEqual([START_P1, STOP_P1]));
     });
 
     it('takes a rinse for no shot, but the paddle for one', async () => {
@@ -232,7 +233,7 @@ describe('Brew session', () => {
       expect(received()).toEqual([]);
     });
 
-    it('is sent nothing by "Done" when the app only records', async () => {
+    test('is sent nothing by "Done" when the app only records', async () => {
       const machine = new SanremoStub({ mode: LISTENING });
       await awaitShot({ machine });
       machine.pressProgram(2);
@@ -242,7 +243,7 @@ describe('Brew session', () => {
       expect(received()).toEqual([]);
     });
 
-    it('is read no more after "Done" when the app only records', async () => {
+    test('is read no more after "Done" when the app only records', async () => {
       const machine = new SanremoStub({ mode: LISTENING });
       await awaitShot({ machine });
       machine.pressProgram(2);
@@ -253,7 +254,7 @@ describe('Brew session', () => {
       expect(pressures().length).toBe(length);
     });
 
-    it('leaves a finished brew alone with its next shot when the app only records', async () => {
+    test('leaves a finished brew alone with its next shot when the app only records', async () => {
       const machine = new SanremoStub({ mode: LISTENING });
       await awaitShot({ machine });
       machine.pressProgram(2);
@@ -296,7 +297,7 @@ describe('Brew session', () => {
       ]);
     });
 
-    it('is sent nothing by "Resume"', async () => {
+    test('is sent nothing by "Resume"', async () => {
       await startEspresso({ machine: new SanremoStub(), scale: undefined });
       await driver.wait(5000);
       await driver.press('finish');
@@ -306,7 +307,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([START_P1, STOP_P1]);
     });
 
-    it('is read on after "Resume"', async () => {
+    test('is read on after "Resume"', async () => {
       await startEspresso({ machine: new SanremoStub(), scale: undefined });
       await driver.wait(5000);
       await driver.press('finish');
@@ -355,7 +356,7 @@ describe('Brew session', () => {
       leaveScreen();
     });
 
-    it('does not end the brew with its pressure right after "Resume"', async () => {
+    test('does not end the brew with its pressure right after "Resume"', async () => {
       const machine = new SanremoStub();
       await startEspresso({
         machine,
@@ -371,7 +372,7 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
-    it('brews twice over one socket, each time with its program', async () => {
+    test('brews twice over one socket, each time with its program', async () => {
       const machine = new SanremoStub({ stopAtWeight: 36 });
       const scale = new RecordedScale();
       await startEspresso({ machine, scale });
@@ -409,6 +410,24 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
       expect(pressures().at(-1)).toBe(9);
       expect(driver.result().messages).toEqual([SHOT_STARTED]);
+    });
+
+    it('stops where its brew is thrown away with the button of the scale, and brews the next one', async () => {
+      const machine = new SanremoStub();
+      const scale = new RecordedScale();
+      await startEspresso({ machine, scale });
+      await driver.wait(5000);
+      scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+      await driver.wait(5000);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      expect(machine.brews).toBeFalse();
+      expect(phase()).toBe('before');
+
+      await driver.press('start');
+      await driver.wait(5000);
+      expect(commands()).toEqual([START_P1, STOP_P1, START_P1]);
+      expect(machine.brews).toBeTrue();
+      expect(phase()).toBe('running');
     });
 
     describe('that is started again right after "Done" and "Reset"', () => {
@@ -544,7 +563,7 @@ describe('Brew session', () => {
         expect(phase()).toBe('done');
       });
 
-      it('adds nothing to the graph meanwhile', async () => {
+      test('adds nothing to the graph meanwhile', async () => {
         const machine = new SanremoStub();
         await startEspresso({ machine, scale: undefined });
         await driver.wait(5000);
@@ -666,7 +685,7 @@ describe('Brew session', () => {
         ]);
       });
 
-      it('is read in the next brew as soon as it is back, also when that began without it', async () => {
+      test('is read in the next brew as soon as it is back, also when that began without it', async () => {
         expectUnseen([AWAY_LOGGED]);
         const machine = new SanremoStub();
         await startEspresso({ machine, scale: undefined });
@@ -713,7 +732,7 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual(told);
       });
 
-      it('is sent nothing more by "Done" after a stop at the weight that got through', async () => {
+      test('is sent nothing more by "Done" after a stop at the weight that got through', async () => {
         const machine = new SanremoStub({ stopAtWeight: 36 });
         await startEspresso({ machine });
         await driver.play(stopAtWeight, { to: 32_000 });
@@ -852,9 +871,10 @@ describe('Brew session', () => {
           await driver.wait(5000);
         });
 
-        it('is connected by then', () => expect(machine.connected).toBeTrue());
+        test('is connected by then', () =>
+          expect(machine.connected).toBeTrue());
 
-        it('is read from then on', () =>
+        test('is read from then on', () =>
           expect(pressures().length).toBeGreaterThan(0));
 
         it('leaves the time to the brew, which began with the tap', () => {
@@ -961,7 +981,7 @@ describe('Brew session', () => {
     });
 
     describe('that has not answered yet when the form is left', () => {
-      it('is connected to no more', async () => {
+      test('is connected to no more', async () => {
         const machine = new SanremoStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -971,7 +991,7 @@ describe('Brew session', () => {
         expect(received()).toEqual([]);
       });
 
-      it('lets the brew use no other device afterwards', async () => {
+      test('lets the brew use no other device afterwards', async () => {
         const machine = new SanremoStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -981,7 +1001,7 @@ describe('Brew session', () => {
         expect(driver.result().toScale).toEqual(left);
       });
 
-      it('is read no more when its socket opens late', async () => {
+      test('is read no more when its socket opens late', async () => {
         const machine = new SanremoStub();
         await openEspresso({ machine });
         await driver.press('start');
@@ -1008,7 +1028,7 @@ describe('Brew session', () => {
       [3, 32068],
       [4, 33060],
     ] as const) {
-      it(`stops program ${program} at its own weight with its own number`, async () => {
+      test(`stops program ${program} at its own weight with its own number`, async () => {
         const machine = new SanremoStub({ stored });
         await openBaristaMode({ machine });
         machine.pressProgram(program);
@@ -1106,7 +1126,7 @@ describe('Brew session', () => {
     });
 
     describe('that nobody waits for any more', () => {
-      it('leaves the machine alone when its answer comes after the page was left', async () => {
+      test('leaves the machine alone when its answer comes after the page was left', async () => {
         const machine = new SanremoStub({ stored });
         machine.answersAfter = 5000;
         await openBaristaMode({ machine, unanswered: true });

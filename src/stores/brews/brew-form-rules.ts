@@ -1,6 +1,8 @@
 import { PreparationDeviceBrew } from '../../classes/brew/preparationDeviceBrew';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
+import type { IXeniaParams } from '../../interfaces/preparationDevices/iXeniaParams';
+import { deviceParams } from '../preparations/preparation-device-rules';
 
 /**
  * Whether a brew form holds input of the user. The form fills itself while
@@ -85,4 +87,36 @@ export function machineForMethod(
   const data =
     aside && aside.type === machine ? aside : new PreparationDeviceBrew();
   return { data, aside: kept === data ? undefined : kept };
+}
+
+/** The scripts that a brew chooses at a Xenia, each by its number. */
+export const CHOSEN_SCRIPTS = [
+  'scriptStartId',
+  'scriptAtFirstDripId',
+  'scriptAtWeightReachedId',
+] as const satisfies readonly (keyof IXeniaParams)[];
+
+/** What the form writes into a brew for a Xenia. */
+const CHOSEN_AT_XENIA = [
+  ...CHOSEN_SCRIPTS,
+  'scriptAtWeightReachedNumber',
+  // Stored with such brews, but not declared.
+  'brew_by_weight_active',
+] as const satisfies readonly (keyof IXeniaParams | 'brew_by_weight_active')[];
+
+/**
+ * The machine data of a stored brew that is recorded anew on a Xenia. The form has written there
+ * what was chosen for that, beside the settings of the machine the brew was made with before.
+ */
+export function recordedOnXenia({
+  params,
+}: IPreparationDeviceBrew): IPreparationDeviceBrew {
+  const chosen = CHOSEN_AT_XENIA.filter((name) => params?.[name] !== undefined);
+  return {
+    type: PreparationDeviceType.XENIA,
+    params: {
+      ...deviceParams(PreparationDeviceType.XENIA),
+      ...Object.fromEntries(chosen.map((name) => [name, params[name]])),
+    },
+  };
 }

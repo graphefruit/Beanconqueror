@@ -1,0 +1,41 @@
+@use '../../../components/brews/trace-card';
+
+:host {
+  display: block;
+
+  ion-item {
+    --border-width: 0px;
+    margin-inline: var(--bq-space-4);
+  }
+
+  @include trace-card.cards($small: true);
+
+  .brew-information-panel-barista {
+    ion-icon {
+      position: relative;
+      top: 2px;
+    }
+    ion-card-header {
+      min-height: 30px !important;
+      height: 40px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      span {
+        margin-left: 3px;
+      }
+    }
+    .trace-card {
+      ion-card-header {
+        background-color: white !important;
+        border: 2px solid var(--card-color);
+      }
+      ion-icon {
+        color: var(--card-color) !important;
+      }
+    }
+
+    span {
+      color: black;
+    }
+  }
+}

@@ -138,6 +138,18 @@ export class RenderedBaristaScreen implements BaristaScreen {
     };
   }
 
+  public async toggleGraph(): Promise<void> {
+    tap(this.page, 'A11Y.BARISTA_GRAPH');
+    await advance();
+  }
+
+  public liveWeight(): string | undefined {
+    const tiles = this.find('.brew-information-panel', 'values of the graph');
+    return tiles.closest('[hidden]')
+      ? undefined
+      : tiles.querySelector('ion-card-header > div').textContent;
+  }
+
   public async toggleDiagnosis(): Promise<void> {
     const machine = this.find(
       '[role=button][aria-label^=PREPARATION_DEVICE_CONNECTION]',

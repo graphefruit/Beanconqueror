@@ -186,6 +186,31 @@ describe('Move2BrewMachine', () => {
       expect(brew.frames().at(-1)).toEqual({ pressure: 0, temperature: 93 });
     });
 
+    it('are there for whoever asks also while nobody listens, but not while it is out of reach', async () => {
+      await connect();
+      expect(machine.standing()).toEqual({ pressure: 0, temperature: 93 });
+      await machine.start();
+      await advance(5000);
+      const { pressure, temperature } = machine.standing();
+      expect(pressure).toBe(9);
+      expect(temperature)
+        .withContext('that of the boiler by now')
+        .toBeLessThan(93);
+
+      stub.goAway();
+      await advance(100);
+      expect(driver.getPressure()).toBe(9);
+      expect(machine.standing()).toBeUndefined();
+    });
+
+    it('are none for whoever asks before its first report', () => {
+      stub = new Move2Stub();
+      stub.install();
+      make();
+      isInReach = true;
+      expect(machine.standing()).toBeUndefined();
+    });
+
     it('take the temperature anew for the next shot, but not after a pause', async () => {
       await connect();
       await start();

@@ -7,6 +7,7 @@ import {
   sanremoPlaceDetailKey,
   sanremoPlaceGroups,
   sanremoPlaceName,
+  sanremoPlaceNames,
   sanremoProgramKey,
   sanremoProgramOptions,
   sanremoProgramTarget,
@@ -182,6 +183,15 @@ describe('the places after the slot journal', () => {
     });
     expect(groups.own[2].detailKey).toBe('SANREMO_BREW.PLACE_OWN');
     expect(sanremoPlaceName(12, BUILTIN, slots)).toBe('Bloom long');
+    const names = sanremoPlaceNames(BUILTIN, slots);
+    expect([1, 2, 12, 13].map((place) => names.get(place))).toEqual([
+      'Blooming',
+      'Turbo 6 bar',
+      'Bloom long',
+      'Lever',
+    ]);
+    // Nobody knows what is on the others of the own places.
+    expect(names.size).toBe(13);
     expect(sanremoPlaceDetailKey(2, slots)).toBe('SANREMO_BREW.PLACE_SENT');
   });
 });

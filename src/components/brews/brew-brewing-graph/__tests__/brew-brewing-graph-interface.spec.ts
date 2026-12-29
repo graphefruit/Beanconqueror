@@ -1,109 +1,52 @@
-import { ChangeDetectorRef, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
-import { NEVER } from 'rxjs';
-
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type {
+  BrewEvent,
+  LoadedShot,
+} from '../../../../brew-session/brew-session';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { Preparation } from '../../../../classes/preparation/preparation';
-import { PreparationDeviceType } from '../../../../classes/preparationDevice';
-import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
-import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
-import { DeviceState } from '../../../../stores/devices/device-state';
-import { SettingsStore } from '../../../../stores/settings/settings.store';
+import type { LiveReading } from '../../../../stores/brews/live-view-rules';
+import {
+  FakePressure,
+  FakeThermometer,
+} from '../../../../stores/devices/__tests__/fake-devices';
 import type { Viewport } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
 import { UplotRenderer } from '../../graph/uplot-renderer';
 import { ReferenceChoiceSheetComponent } from '../../reference-choice/reference-choice-sheet.component';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-
-/** A brew file with a custom metric whose axis hides it at first. */
-function flowWithMetric(): BrewFlow {
-  const flow = new BrewFlow();
-  flow.weight = [
-    {
-      timestamp: '08:00:00.000',
-      brew_time: '0.0',
-      actual_weight: 0,
-      old_weight: 0,
-      actual_smoothed_weight: 0,
-      old_smoothed_weight: 0,
-      calculated_real_flow: 0,
-      not_mutated_weight: 0,
-    },
-    {
-      timestamp: '08:00:01.000',
-      brew_time: '1.0',
-      actual_weight: 2.5,
-      old_weight: 0,
-      actual_smoothed_weight: 2.4,
-      old_smoothed_weight: 0,
-      calculated_real_flow: 0,
-      not_mutated_weight: 2.6,
-    },
-  ];
-  flow.customMetrics = {
-    boiler: [{ timestamp: '08:00:00.500', brew_time: '0.5', value: 92 }],
-  };
-  flow.customAxes = [
-    {
-      key: 'boiler',
-      name: 'Boiler',
-      unit: '°C',
-      colorLight: '#00aa00',
-      colorDark: '#00ff00',
-      hiddenDefault: true,
-    },
-  ];
-  return flow;
-}
-
-/** A Meticulous shot stored before its samples had brew times. */
-function legacyMeticulousFlow(): BrewFlow {
-  const flow = MeticulousDevice.returnBrewFlowForShotData(
-    [100, 1350, 30125].map((time, index) => ({
-      time,
-      shot: { weight: index * 12, pressure: 9, gravimetric_flow: 2 },
-    })),
-  );
-  for (const samples of [flow.weight, flow.pressureFlow, flow.realtimeFlow]) {
-    samples.forEach((sample) => (sample.brew_time = ''));
-  }
-  return flow;
-}
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { flowWithMetric } from './flow-with-metric';
+import { configureGraph, espressoOf, graphOn } from './graph-on';
 
 /**
  * The maximized view, the barista page and the brew forms only talk to the
  * live graph through this interface; the chart behind it is the uPlot port.
  */
 describe('BrewBrewingGraphComponent interface for its hosts', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let settings: Settings;
   let dark: ReturnType<typeof signal<boolean>>;
-  let container: HTMLDivElement;
-  let plot: HTMLDivElement;
+  let fixture: ComponentFixture<BrewBrewingGraphComponent>;
+  let data: Brew;
+  let container: HTMLElement;
+  let plot: HTMLElement;
   let port: {
     mount: jasmine.Spy;
     setSeries: jasmine.Spy;
@@ -116,18 +59,12 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     setPaused: jasmine.Spy;
     destroy: jasmine.Spy;
   };
-  let timerRunning: boolean;
   let readInternalJSONFile: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
-  let logError: jasmine.Spy;
   let modalResult: unknown;
   let storedBrews: Record<string, Brew>;
   /** The stored brews of the preparation method of the form. */
   let methodBrews: unknown[];
-
-  function internals(): Record<string, unknown> {
-    return component as unknown as Record<string, unknown>;
-  }
 
   const lastDefs = (): SeriesDef[] =>
     port.setSeries.calls.mostRecent().args[0] as SeriesDef[];
@@ -136,6 +73,12 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   const lastViewport = (): Viewport =>
     port.setViewport.calls.mostRecent().args[0] as Viewport;
 
+  /** The brew runs and its clock with it, as the timer of the form starts both. */
+  async function start(): Promise<void> {
+    settings.bluetooth_scale_maximize_on_start_timer = false;
+    await hand.run.start('button');
+  }
+
   /** Lets the chart library load and the renderer take the series. */
   async function draw(): Promise<void> {
     component.redrawGraph();
@@ -143,29 +86,17 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   }
 
   beforeEach(() => {
+    hand = new SessionByHand();
     settings = new Settings();
     dark = signal(false);
-    timerRunning = false;
     readInternalJSONFile = jasmine.createSpy('readInternalJSONFile');
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
-    logError = jasmine.createSpy('error');
     modalResult = undefined;
     storedBrews = {};
     methodBrews = [];
-    const preparation = new Preparation();
-    preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
-
-    const stubs = [
-      ChangeDetectorRef,
-      TextToSpeechService,
-      UIBrewHelper,
-      UIGraphStorage,
-      UIPreparationHelper,
-      UIPreparationStorage,
-    ].map((provide) => ({ provide, useValue: {} }));
-    TestBed.configureTestingModule({
-      providers: [
-        ...stubs,
+    configureGraph(
+      () => hand,
+      [
         { provide: UIToast, useValue: { showInfoToast } },
         {
           provide: UIAlert,
@@ -195,27 +126,12 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           useValue: { storedBrewsOf: () => methodBrews },
         },
         {
-          provide: TranslateService,
-          useValue: { instant: (key: string) => key },
-        },
-        {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
         },
-        { provide: SettingsStore, useValue: { settings: signal(settings) } },
         { provide: UIFileHelper, useValue: { readInternalJSONFile } },
-        { provide: UIHelper, useValue: {} },
-        { provide: UILog, useValue: { error: logError } },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            getScale: () => undefined,
-            scaleTarget: () => '',
-            attachOnEvent: () => NEVER,
-          },
-        },
       ],
-    });
+    );
 
     port = {
       mount: spyOn(UplotRenderer.prototype, 'mount').and.resolveTo(),
@@ -230,34 +146,22 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       destroy: spyOn(UplotRenderer.prototype, 'destroy'),
     };
 
-    component = TestBed.runInInjectionContext(
-      () => new BrewBrewingGraphComponent(),
-    );
-    container = document.createElement('div');
-    plot = document.createElement('div');
-    container.append(plot);
-    document.body.append(container);
-    const data = new Brew();
+    data = espressoOf();
     data.config.uuid = 'brew-1';
-    spyOn(data, 'getPreparation').and.returnValue(preparation);
-    Object.assign(internals(), {
-      canvaContainer: { nativeElement: container },
-      profileDiv: { nativeElement: plot },
-      data,
-      brewComponent: {
-        maximizeFlowGraphIsShown: false,
-        timer: { isTimerRunning: () => timerRunning },
-        getTime: () => 0,
-        choosenPreparation: preparation,
-      },
-    });
-    component.ngOnInit();
+    fixture = graphOn(hand, { data });
+    component = fixture.componentInstance;
+    const element = fixture.nativeElement as HTMLElement;
+    container = element.querySelector('.graph-host');
+    plot = container.querySelector('[role=img]');
   });
 
-  afterEach(() => {
-    component.ngOnDestroy();
-    container.remove();
-  });
+  afterEach(() => hand.run.dispose());
+
+  /** As the form shows one that is imported. */
+  function showShot(shot: LoadedShot): void {
+    hand.run.load(shot);
+    component.shotLoaded();
+  }
 
   describe('seriesState', () => {
     it('is empty until the graph is set up', () => {
@@ -266,7 +170,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     it('names and colours every series from the settings, hiding what they hide', async () => {
       settings.graph.ESPRESSO.calc_flow = false;
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
 
       await draw();
       const state = component.seriesState();
@@ -320,27 +224,42 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   describe('readings', () => {
     it('keeps a reading that came before the graph was set up', async () => {
       const sensor = new FakePressure();
-      TestBed.inject(DeviceState).setPressureDevice(sensor);
-      settings.bluetooth_scale_maximize_on_start_timer = false;
-      await component.timerStarted('button');
-      timerRunning = true;
+      hand.devices.setPressureDevice(sensor);
+      await start();
       sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
 
       await draw();
 
-      expect(component.flow_profile_raw.pressureFlow.length).toBe(1);
       expect(Array.from(attached().view('pressure').y)).toEqual([9]);
       // The form offers the download while the brew is still running.
-      expect(component.hasFlowProfile()).toBeTrue();
+      expect(hand.run.hasData()).toBeTrue();
+    });
+
+    it('hands them on for the maximized view, each time all that somebody sends', async () => {
+      const [sensor, scale] = [new FakePressure(), new SayingScale()];
+      hand.devices.setPressureDevice(sensor);
+      hand.connect(scale);
+      const shown: LiveReading[] = [];
+      component.readings$.subscribe((reading) => shown.push(reading));
+      await start();
+
+      sensor.pressureChange.emit({ actual: 8.5, old: 0, date: new Date() });
+      scale.weigh(18.34);
+      sensor.pressureChange.emit({ actual: 9, old: 8.5, date: new Date() });
+
+      expect(shown).toEqual([
+        { pressure: 8.5 },
+        { weight: 18.3, flow: 0, pressure: 8.5 },
+        { weight: 18.3, flow: 0, pressure: 9 },
+      ]);
     });
 
     it('draws an imported shot in place of what was drawn', async () => {
       await draw();
 
       const shot = flowWithMetric();
-      component.showShot(shot);
+      showShot({ measured: {}, flow: shot });
 
-      expect(component.flow_profile_raw).toBe(shot);
       expect(Array.from(attached().view('weight').y)).toEqual([0, 2.5]);
       expect(attached().has('custom:boiler')).toBeTrue();
       expect(lastDefs().map((d) => d.id)).toContain('custom:boiler');
@@ -399,70 +318,49 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('shows the whole brew once the timer is paused, without any device', async () => {
-      component.showShot(flowWithMetric());
+      showShot({
+        measured: {},
+        stoppedBy: 'button',
+        flow: flowWithMetric(),
+      });
       await draw();
-      await component.timerResumed('button');
+      hand.run.resume('button');
       expect(lastViewport().mode).toBe('grow');
 
-      await component.timerPaused('button');
+      hand.run.stop('button');
 
       expect(lastViewport()).toEqual({ mode: 'fitAll' });
+    });
+
+    it('is set anew with each step of the brew, and leaves the curves of an imported shot behind', () => {
+      const tell = (event: BrewEvent) => {
+        port.setViewport.calls.reset();
+        hand.run.progress.tell(event);
+        return port.setViewport.calls.count();
+      };
+      const chips = () => component.liveChips().map(({ key }) => key);
+      const forgetsImport = (event: BrewEvent) => {
+        showShot({ measured: {}, flow: flowWithMetric() });
+        expect(chips()).toContain('weight');
+        const count = tell(event);
+        expect(chips()).not.toContain('weight');
+        return count;
+      };
+      expect(forgetsImport({ kind: 'countsAnew' })).toBe(1);
+      forgetsImport({ kind: 'reset' });
+      expect(tell({ kind: 'waiting', for: 'machine' })).toBe(1);
+      expect(tell({ kind: 'waiting', for: 'scale' })).toBe(0);
+      expect(tell({ kind: 'started', by: 'button' })).toBe(1);
+      expect(tell({ kind: 'resumed' })).toBe(1);
     });
 
     it('shows a stored brew whole while the timer stands', async () => {
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
 
       await draw();
 
       expect(lastViewport()).toEqual({ mode: 'fitAll' });
     });
-  });
-
-  describe('editing', () => {
-    for (const [name, stored] of [
-      ['a brew with custom metrics', flowWithMetric()],
-      ['a legacy Meticulous shot', legacyMeticulousFlow()],
-    ] as const) {
-      it(`saves ${name} unchanged after showing it`, async () => {
-        const file = JSON.stringify(stored);
-        readInternalJSONFile.and.callFake(() =>
-          Promise.resolve(JSON.parse(file) as BrewFlow),
-        );
-        component.isEdit = true;
-
-        await component.readFlowProfile();
-        await draw();
-        component.toggleChartLines('weight');
-        component.updateChart();
-
-        expect(readInternalJSONFile).toHaveBeenCalledWith(
-          'brews/brew-1_flow_profile.json',
-        );
-        expect(attached().length('weight')).toBe(stored.weight.length);
-        expect(JSON.stringify(component.flow_profile_raw)).toBe(file);
-      });
-    }
-
-    it('reports the curve of the stored brew once it is read', async () => {
-      readInternalJSONFile.and.resolveTo(flowWithMetric());
-      component.isEdit = true;
-      expect(component.hasFlowProfile()).toBeFalse();
-
-      await component.readFlowProfile();
-
-      expect(component.hasFlowProfile()).toBeTrue();
-    });
-  });
-
-  it('reports a stored graph that cannot be read and keeps it out of the save', async () => {
-    readInternalJSONFile.and.rejectWith(new Error('not found'));
-    component.isEdit = true;
-
-    await component.readFlowProfile();
-
-    expect(showInfoToast).toHaveBeenCalledOnceWith('BREW_GRAPH_NOT_READ');
-    expect(component.flow_profile_raw).toEqual(new BrewFlow());
-    expect(component.hasFlowProfile()).toBeFalse();
   });
 
   describe('reference', () => {
@@ -495,7 +393,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         'brews/ref-1_flow_profile.json',
       );
       expect(component.reference_profile_raw).toBe(file);
-      expect(internals().data).toEqual(
+      expect(data).toEqual(
         jasmine.objectContaining({
           reference_flow_profile: jasmine.objectContaining({
             type: REFERENCE_GRAPH_TYPE.BREW,
@@ -509,7 +407,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     it('reports a chosen reference that cannot be read and keeps the current one', async () => {
       const current = flowWithMetric();
       component.reference_profile_raw = current;
-      const data = internals().data as Brew;
       data.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.BREW;
       data.reference_flow_profile.uuid = 'old';
       const link = data.reference_flow_profile;
@@ -531,21 +428,16 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       );
     });
 
-    it('reports the reference of an edited brew when its brew was deleted', async () => {
-      const data = internals().data as Brew;
-      data.flow_profile = 'brews/brew-1_flow_profile.json';
+    it('reports the reference of an edited brew when the brew of that was deleted', async () => {
       data.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.BREW;
       data.reference_flow_profile.uuid = 'deleted';
-      readInternalJSONFile.and.resolveTo(flowWithMetric());
-      component.isEdit = true;
 
-      await component.instance();
+      await component.readReference();
 
       expect(showInfoToast).toHaveBeenCalledOnceWith(
         'REFERENCE_GRAPH_NOT_READ',
       );
       expect(component.reference_profile_raw).toEqual(new BrewFlow());
-      expect(component.flow_profile_raw.weight.length).toBe(2);
     });
   });
 
@@ -587,7 +479,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     }
 
     it('draws a second graph from the same buffer and keeps the graph of the form in place', async () => {
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
       await draw();
       const formBuffer = attached();
 
@@ -602,10 +494,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('starts with the maximized time there and with the time of the form in the form', async () => {
-      component.showShot(flowWithMetric());
+      showShot({ measured: {}, flow: flowWithMetric() });
       await draw();
       await component.showMaximized(host, 800, 400);
-      timerRunning = true;
+      hand.run.clock.start();
       port.setViewport.calls.reset();
 
       component.updateChart();
@@ -671,21 +563,29 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('leaves the covered tiles of the form alone while maximized and brings them up to date when closed', async () => {
-      const pressure = document.createElement('span');
-      const temperature = document.createElement('span');
-      Object.assign(internals(), {
-        pressureEl: { nativeElement: pressure },
-        temperatureEl: { nativeElement: temperature },
-      });
+      const sensor = new FakePressure();
+      const thermometer = new FakeThermometer();
+      hand.devices.setPressureDevice(sensor);
+      hand.devices.setTemperatureDevice(thermometer);
+      fixture.detectChanges();
+      const { nativeElement: pressure } = component.pressureEl;
+      const { nativeElement: temperature } = component.temperatureEl;
+      const press = (actual: number) =>
+        sensor.pressureChange.emit({ actual, old: 0, date: new Date() });
+      await start();
       await draw();
-      component.setActualPressureInformation(1);
+      press(1);
       await component.showMaximized(host, 800, 400);
 
-      component.setActualPressureInformation(8.5);
-      component.setActualTemperatureInformation(92);
-      component.setActualPressureInformation(9);
+      press(8.5);
+      thermometer.temperatureChange.emit({
+        actual: 92,
+        old: 0,
+        date: new Date(),
+      });
+      press(9);
       expect(pressure.textContent).toBe('1 bar');
-      expect(temperature.textContent).toBe('');
+      expect(temperature.textContent).toBe('? °C');
 
       component.closeMaximized();
       expect(pressure.textContent).toBe('9 bar');
@@ -744,69 +644,57 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     expect(component.graphBox()).toEqual({ top: 42, width: 300 });
   });
 
-  it('tells the barista page when its graph is opened', () => {
-    const tiles = document.createElement('div');
-    const graph = document.createElement('div');
-    Object.assign(internals(), {
-      baristamode: true,
-      tileContainerEl: { nativeElement: tiles },
-      graphContainerEl: { nativeElement: graph },
-    });
-    const shown = jasmine.createSpy('baristaGraphShown').and.callFake(() => {
-      // Sized only once the graph takes room on the page.
-      expect(graph.style.display).toBe('block');
-    });
-    component.baristaGraphShown.subscribe(shown);
+  it('forgets the weight that it has shown, for the live view as well', async () => {
+    const scale = new SayingScale();
+    hand.connect(scale);
+    fixture.detectChanges();
+    const shown: LiveReading[] = [];
+    component.readings$.subscribe((reading) => shown.push(reading));
+    await start();
+    scale.weigh(14.5);
+    const { nativeElement: tile } = component.smartScaleWeightEl;
+    expect(tile.textContent).toBe('14.5 g');
 
-    component.toggleGraphOnBaristaMode();
-    component.toggleGraphOnBaristaMode();
-
-    expect(shown).toHaveBeenCalledTimes(1);
-    expect(graph.style.display).toBe('none');
+    component.forgetWeight();
+    expect(tile.textContent).toBe('? g');
+    expect(shown.at(-1)).toEqual({ weight: undefined, flow: undefined });
   });
 
-  it('leaves the Sanremo YOU connection to the method, which may share it with the machine page', () => {
-    const disconnectSocket = jasmine.createSpy('disconnectSocket');
-    Object.assign(internals(), {
-      brewComponent: {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
-          getPreparationDeviceType: () => PreparationDeviceType.SANREMO_YOU,
-          preparationDevice: { disconnectSocket },
-        },
-      },
-    });
-
-    component.destroy();
-
-    expect(disconnectSocket).not.toHaveBeenCalled();
+  it('writes no weight where a page does not show it', async () => {
+    const scale = new SayingScale();
+    hand.connect(scale);
+    fixture.componentRef.setInput('shown', false);
+    fixture.detectChanges();
+    await start();
+    scale.weigh(14.5);
+    expect(component.smartScaleWeightEl.nativeElement.textContent).toBe('? g');
   });
 
-  it('logs a pressure sensor that refuses to stop sending when the form closes', async () => {
+  it('hears nothing more of a brew that goes on once it is gone', async () => {
     const sensor = new FakePressure();
-    const stop = spyOn(sensor, 'disableValueTransmission').and.rejectWith(
-      new Error('write failed'),
-    );
-    TestBed.inject(DeviceState).setPressureDevice(sensor);
-    await component.instance();
+    hand.devices.setPressureDevice(sensor);
+    fixture.detectChanges();
+    const { nativeElement: tile } = component.pressureEl;
+    await start();
+    const press = (actual: number) =>
+      sensor.pressureChange.emit({ actual, old: 0, date: new Date() });
+    press(8);
+    expect(tile.textContent).toBe('8 bar');
 
-    component.ngOnDestroy();
-    // By then the browser has reported what nobody caught.
-    await new Promise((resolve) => setTimeout(resolve));
-
-    expect(stop).toHaveBeenCalled();
-    expect(logError).toHaveBeenCalledWith(
-      'Pressure device - disable transmission failed',
-      new Error('write failed'),
-    );
+    fixture.destroy();
+    port.setViewport.calls.reset();
+    press(9);
+    hand.run.stop('button');
+    expect(tile.textContent).toBe('8 bar');
+    expect(port.setViewport).not.toHaveBeenCalled();
+    expect(hand.run.readings.latest().pressure).toBe(9);
   });
 
   it('mounts the chart once and lets go of it when destroyed', async () => {
-    spyOn(component, 'destroy').and.stub();
     await draw();
     await draw();
 
-    component.ngOnDestroy();
+    fixture.destroy();
 
     expect(port.mount).toHaveBeenCalledOnceWith(
       plot,

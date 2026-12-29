@@ -129,7 +129,7 @@ async function startTimer(
 
 /**
  * A device ends the brew, as a machine does that reports the end of its shot.
- * The browser has no such device, so the timer is stopped as the graph would
+ * The browser has no such device, so the brew is stopped as its session would
  * stop it, through Angular's development hooks.
  */
 async function endByDevice(page: Page): Promise<void> {
@@ -138,9 +138,9 @@ async function endByDevice(page: Page): Promise<void> {
       ng: { getComponent(element: Element): unknown };
     };
     const timer = ng.getComponent(document.querySelector('brew-timer')!) as {
-      pauseTimer(cause: string): void;
+      session(): { stop(cause: string): void };
     };
-    timer.pauseTimer('machineEnded');
+    timer.session().stop('machineEnded');
   });
 }
 

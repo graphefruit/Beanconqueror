@@ -12,6 +12,7 @@ import {
   flowOfReading,
   flowOfSecond,
   lastAmount,
+  replacesAmount,
   secondState,
   type TimedWeight,
 } from './rules/flow-rules';
@@ -26,6 +27,12 @@ export interface RecorderTime {
   readonly seconds: () => number;
   /** The time of the device in milliseconds, as Date.now() gives it. */
   readonly now: () => number;
+}
+
+/** A moment of a brew: the seconds of its clock, and the time of the device in milliseconds. */
+export interface BrewMoment {
+  readonly seconds: number;
+  readonly now: number;
 }
 
 /** The series that are drawn. */
@@ -71,7 +78,7 @@ export interface RecordedWeight {
   readonly weight: number;
   /**
    * The brew takes it as its amount: it is the first one after a second whose
-   * weights can be right.
+   * weights can be right, and of no cup that was lifted.
    */
   readonly isAmount: boolean;
 }
@@ -134,7 +141,7 @@ export class FlowRecorder {
     private readonly chart: ChartSink,
   ) {}
 
-  /** The graph so far, in the format of its file; another object after load() and clear(). */
+  /** The graph so far, in the format of its file; another object after load(). */
   public get flow(): BrewFlow {
     return this.recording;
   }
@@ -170,21 +177,27 @@ export class FlowRecorder {
    * first one of a new second ends the second before, which then has its flow.
    *
    * @param reported what the scale said, where that is another weight
+   * @param at when it did, where that was before now, see startEarlier()
    */
   public weight(
     reading: Partial<ScaleReading>,
     source: WeightSource,
     reported = reading.actual,
+    { seconds, now }: BrewMoment = {
+      seconds: this.time.seconds(),
+      now: this.time.now(),
+    },
   ): RecordedWeight {
     const taken = inTenths(reading);
-    const seconds = this.time.seconds();
     this.currentSecond ??= seconds;
     this.weighedSecond ??= this.currentSecond;
-    const now = this.time.now();
     const at = this.sampleTime(now);
     let isAmount = false;
     if (seconds !== this.weighedSecond) {
-      isAmount = this.endSecond(seconds, at.timestamp, source);
+      const second = this.accepted.slice(-this.weightsOfSecond.length);
+      isAmount =
+        this.endSecond(seconds, at.timestamp, source) &&
+        replacesAmount(taken.actual, this.amountTaken, second);
       this.weighedSecond = seconds;
     }
     this.moveOnTo(seconds);
@@ -196,6 +209,15 @@ export class FlowRecorder {
     this.recorded.set(true);
     this.tick++;
     return { weight: taken.actual, isAmount };
+  }
+
+  /**
+   * The first weights are recorded only now, and each is of a moment before. To call while there
+   * is none: a sensor has moved on from the second of the first one by then.
+   */
+  public startEarlier(): void {
+    this.currentSecond = undefined;
+    this.tick = 0;
   }
 
   /**
@@ -316,9 +338,10 @@ export class FlowRecorder {
    * The clock of the brew stands still; the time of the samples runs on.
    *
    * @param start its seconds; see wholeSecondPauseStart() where it shows whole ones
+   * @param at when it has stopped, for a graph that was loaded only after that
    */
-  public openPause(start: number): void {
-    this.openedPause = { start, at: this.time.now() };
+  public openPause(start: number, at = this.time.now()): void {
+    this.openedPause = { start, at };
   }
 
   /** The clock runs again, and the graph keeps where it stood still. */
@@ -342,7 +365,7 @@ export class FlowRecorder {
   }
 
   /**
-   * Takes a stored or imported graph in place of its own. The next sample is
+   * Takes a stored or imported graph in place of its own, or an empty one. The next sample is
    * added to it and is the first of another brew: nothing counts on from the
    * one before.
    */
@@ -370,12 +393,6 @@ export class FlowRecorder {
     this.amountTaken = 0;
     this.paused = 0;
     this.openedPause = undefined;
-  }
-
-  /** Forgets all that was recorded and drawn. */
-  public clear(): void {
-    this.load(new BrewFlow());
-    this.redraw();
   }
 
   /** Has the whole graph drawn anew; load() leaves that to its caller. */

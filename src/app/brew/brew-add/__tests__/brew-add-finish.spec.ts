@@ -159,23 +159,17 @@ describe('BrewAddComponent finish', () => {
     } as any);
 
     brewing = {
-      endAutomaticSave: jasmine.createSpy('endAutomaticSave'),
       timer: { isTimerRunning: () => false },
+      endForSaving: () => false,
       takeRunningClocks: () => undefined,
       measured: new Map(),
       shotImport: () => undefined,
       customCreationDate: CUSTOM_DATE,
       startedAt: () => undefined,
-      brewBrewingGraphEl: {
-        flow_profile_raw: {
-          weight: [1],
-          pressureFlow: [],
-          temperatureFlow: [],
-        },
-        reference_profile_raw: { weight: [2] },
-        stopScaleTimer: () => undefined,
-        sources: () => MEASURED_BY,
-      },
+      flowProfile: { weight: [1], pressureFlow: [], temperatureFlow: [] },
+      stopScaleTimer: () => undefined,
+      session: () => ({ sources: () => MEASURED_BY }),
+      brewBrewingGraphEl: { reference_profile_raw: { weight: [2] } },
     };
   });
 
@@ -195,10 +189,9 @@ describe('BrewAddComponent finish', () => {
     const [stored] = brewStorage.getAllEntries();
     const uuid = stored.config.uuid;
     expect(uuid).toBeTruthy();
-    const { flow_profile_raw, reference_profile_raw } =
-      brewing.brewBrewingGraphEl;
+    const { reference_profile_raw } = brewing.brewBrewingGraphEl;
     expect([...disk.files]).toEqual([
-      [`brews/${uuid}_flow_profile.json`, JSON.stringify(flow_profile_raw)],
+      [`brews/${uuid}_flow_profile.json`, JSON.stringify(brewing.flowProfile)],
       [
         `importedGraph/${uuid}_flow_profile.json`,
         JSON.stringify(reference_profile_raw),
@@ -234,7 +227,7 @@ describe('BrewAddComponent finish', () => {
   });
 
   it('uploads nothing to the Visualizer for a brew without a graph', async () => {
-    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    brewing.flowProfile.weight = [];
     component = createComponent(false);
     const upload = service(VisualizerService).uploadToVisualizer;
     component.settings.visualizer_active = true;
@@ -246,18 +239,17 @@ describe('BrewAddComponent finish', () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
-  it('pauses a running timer before it stores the brew', async () => {
-    let running = true;
-    const pauseTimer = jasmine.createSpy('pauseTimer').and.callFake(() => {
-      running = false;
+  it('ends a brew that runs before it stores it', async () => {
+    const endForSaving = jasmine.createSpy('endForSaving').and.callFake(() => {
       expect(brewStorage.getAllEntries().length).toBe(0);
+      return true;
     });
-    brewing.timer = { isTimerRunning: () => running, pauseTimer };
+    Object.assign(brewing, { endForSaving });
     component = createComponent(false);
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
+    expect(endForSaving).toHaveBeenCalledTimes(1);
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
@@ -370,7 +362,7 @@ describe('BrewAddComponent finish', () => {
   });
 
   it('keeps the save time and an empty flow profile when nothing else is set', async () => {
-    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    brewing.flowProfile.weight = [];
     component = createComponent(false);
     const savedAfter = Math.floor(Date.now() / 1000);
 
@@ -444,7 +436,7 @@ describe('BrewAddComponent finish', () => {
     component = createComponent(true);
     mockUIStorage.set.and.resolveTo(false);
     await component.finish();
-    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    brewing.flowProfile.weight = [];
     mockUIStorage.set.and.resolveTo(true);
 
     await component.finish();
@@ -486,13 +478,13 @@ describe('BrewAddComponent finish', () => {
 
   it('ends the countdown of automatic saving before it saves by hand', async () => {
     component = createComponent(false);
-    brewing.endAutomaticSave.and.callFake(() =>
+    const stop = spyOn(component['automaticSave'], 'stop').and.callFake(() =>
       expect(mockUIStorage.set.calls.count()).toBe(0),
     );
 
     await component.finish();
 
-    expect(brewing.endAutomaticSave).toHaveBeenCalled();
+    expect(stop).toHaveBeenCalled();
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
@@ -824,20 +816,19 @@ describe('BrewAddComponent finish', () => {
     });
   });
 
-  it('pauses a running timer before it stores the brew', async () => {
-    let writesBeforePause = -1;
-    const pauseTimer = jasmine
-      .createSpy('pauseTimer')
-      .and.callFake(
-        () => (writesBeforePause = mockUIStorage.set.calls.count()),
-      );
-    brewing.timer = { isTimerRunning: () => true, pauseTimer };
+  it('ends a brew that runs before it writes anything', async () => {
+    let writesBeforeEnd = -1;
+    const endForSaving = jasmine.createSpy('endForSaving').and.callFake(() => {
+      writesBeforeEnd = mockUIStorage.set.calls.count();
+      return true;
+    });
+    Object.assign(brewing, { endForSaving });
     component = createComponent(false);
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
-    expect(writesBeforePause).toBe(0);
+    expect(endForSaving).toHaveBeenCalledTimes(1);
+    expect(writesBeforeEnd).toBe(0);
     expect(mockUIStorage.set.calls.count()).toBe(1);
   });
 
@@ -864,7 +855,7 @@ describe('BrewAddComponent finish', () => {
     });
 
     it('uploads nothing for a brew without a graph', async () => {
-      brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+      brewing.flowProfile.weight = [];
       withUpload();
 
       await component.finish();

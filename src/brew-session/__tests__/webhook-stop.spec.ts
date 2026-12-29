@@ -125,7 +125,7 @@ const AT_WEIGHT = [STOP_P1, STOP_SCRIPT, runScript(5), MOVE2.STOP];
 /** A webhook, e.g. of a smart plug, stops what neither the app nor the machine ends at a weight. */
 describe('The webhook at the weight of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openBaristaMode, commands } = useBrewSession(
+  const { test, openEspresso, openBaristaMode, commands } = useBrewSession(
     (own) => (driver = own),
   );
   let plug: PlugStub;
@@ -216,7 +216,7 @@ describe('The webhook at the weight of a brew', () => {
     expect(commands()).toEqual([]);
   });
 
-  it('is not called by a cup that is put on the scale while the app waits for the shot, but by its coffee', async () => {
+  test('is not called by a cup that is put on the scale while the app waits for the shot, but by its coffee', async () => {
     const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
     const scale = new RecordedScale('scale', { tareTakes: 400 });
     await open(machine, {
@@ -239,7 +239,7 @@ describe('The webhook at the weight of a brew', () => {
     expect(plug.calls).toBe(1);
   });
 
-  it('is not called by a cup that is put on the scale while the start of a Sanremo YOU has to wait, but by its coffee', async () => {
+  test('is not called by a cup that is put on the scale while the start of a Sanremo YOU has to wait, but by its coffee', async () => {
     const machine = new SanremoStub();
     const scale = new RecordedScale('scale', { tareTakes: 300 });
     await open(machine, {
@@ -262,6 +262,21 @@ describe('The webhook at the weight of a brew', () => {
     expect(plug.calls).withContext('by then').toBe(0);
 
     await driver.play(POUR);
+    expect(plug.calls).toBe(1);
+  });
+
+  test('is called once in a brew, also when that goes on after a pause', async () => {
+    await open(undefined);
+    await driver.press('start');
+    await driver.play(POUR);
+    await driver.press('finish');
+    expect(plug.calls).toBe(1);
+
+    await driver.press('resume');
+    await driver.play(weighed(4, (second) => 40 + 5 * second));
+    expect(driver.result().flow.weight.at(-1).actual_weight).toBeGreaterThan(
+      55,
+    );
     expect(plug.calls).toBe(1);
   });
 
@@ -318,6 +333,14 @@ describe('The webhook at the weight of a brew', () => {
     const learned = () =>
       driver.result().settings.brew_by_weight_webhook.learnedLagTime;
 
+    /** What each stop of the brew has taught. */
+    const lessons = () =>
+      driver
+        .events()
+        .flatMap((event) =>
+          event.kind === 'stopped' ? [event.shot.lesson] : [],
+        );
+
     beforeEach(() => usePlug({ predictiveMode: true }));
 
     it('learns from a shot of a Sanremo YOU that is only recorded', async () => {
@@ -325,6 +348,12 @@ describe('The webhook at the weight of a brew', () => {
       await driver.press('finish');
       expect(plug.calls).toBe(1);
       expect(learned()).toBeGreaterThan(0.5);
+      expect(lessons()).toEqual([{ used: 0.5, lag: learned(), of: 'webhook' }]);
+
+      // The same recording teaches it once.
+      await driver.press('resume');
+      await driver.press('finish');
+      expect(lessons().slice(1)).toEqual([undefined]);
     });
 
     it('learns nothing from one in which a Xenia ran a script at its weight, which has a lag of its own', async () => {

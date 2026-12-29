@@ -10,7 +10,15 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import type {
+  BrewEvent,
+  BrewReading,
+  BrewState,
+  Measured,
+  WeightStop,
+} from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
+import type { MeasureSources } from '../rules/measure-sources';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
@@ -60,6 +68,10 @@ export interface BrewSetup {
   readonly devices?: NearbyDevices;
   /** Values of the brew before, which a new one takes over as the settings say. */
   readonly before?: Partial<IBrew>;
+  /** What differs from the brew that mode 'edit' opens: one of yesterday, made without a machine. */
+  readonly stored?: Partial<IBrew>;
+  /** The graph of that brew, which has none otherwise. */
+  readonly storedGraph?: BrewFlow;
   /** A graph to compare with, as a link to a shot on Visualizer brings it. */
   readonly compareWith?: BrewFlow;
   /** What differs from the settings of a new installation. */
@@ -76,6 +88,8 @@ export interface BrewSetup {
   readonly unanswered?: boolean;
   /** Milliseconds in which the form still moves out of sight once it is left; without them it is gone at once. */
   readonly closingTakes?: number;
+  /** Milliseconds until a message to wait covers the app, which goes on meanwhile; without them it does so at once. */
+  readonly messageTakes?: number;
 }
 
 /** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */
@@ -177,8 +191,12 @@ export interface BrewSessionDriver {
   shown(field: BrewField): Promise<string>;
   /** The form shows the text with this key. */
   shows(key: string): boolean;
-  /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
-  changeMethod(): Promise<void>;
+  /** Chooses the other method, or the first one again, whose machine then has a second to connect, or so many ms. */
+  changeMethod(connectsFor?: number): Promise<void>;
+  /** How the machine of the method stands, as far as what runs the brew knows it; undefined where it has none. */
+  machineIs(): 'looked for' | 'there' | 'away' | undefined;
+  /** Taps "Connect again" at a machine that is out of reach; the form goes on meanwhile. */
+  connectMachineAgain(): Promise<void>;
   /**
    * Plays the readings between `from` and `to`; the clock runs with them, and
    * those of `devices` it has none of go on reporting what they last had.
@@ -237,6 +255,27 @@ export interface BrewSessionDriver {
   running(): readonly string[];
   /** A message to wait covers the app. */
   isCovered(): boolean;
+  /** Who measures the brew, as a view shows it. */
+  sources(): MeasureSources;
+  /** All that is measured at this moment, as a view reads it that opens in the middle. */
+  reading(): BrewReading;
+  /** Each change of that since the brew was opened. */
+  readings(): readonly BrewReading[];
+  /** What devices have measured of the brew, as a view shows it: the same object while nothing changes. */
+  measured(): Measured;
+  /** Where the brew stands, as a view shows it. */
+  state(): BrewState;
+  /** Where the app ends its shot, as a view shows it. */
+  stopsAt(): WeightStop | null;
+  /** What a view was told of the brew since that was opened, in turn. */
+  events(): readonly BrewEvent[];
+  /** Somebody who listens asks for it the moment that he hears of the next such event. */
+  askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void;
+  /**
+   * The fields of the brew that are written from now on by what runs it, and not by the form,
+   * to which they belong: there have to be none. The list goes on with the brew.
+   */
+  writtenPastForm(): readonly string[];
   /** What has come out up to now. */
   result(): BrewResult;
   /**

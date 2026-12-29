@@ -1,7 +1,10 @@
 import type { LiveBrew } from '../../../../app/brew/brew-flow/live-brew';
 import { weighed } from '../../../../brew-session/__tests__/brew-in-numbers';
 import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
-import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
+import {
+  aMeticulous,
+  SanremoStub,
+} from '../../../../brew-session/__tests__/machine-stubs';
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -158,6 +161,24 @@ describe('BrewBrewingComponent full-screen views', () => {
       form.send(6);
 
       expect(form.recorded()).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+
+    it('has the last weight with the next reading of any device when it is opened in the middle', async () => {
+      // This one says no more until something is poured again.
+      const scale = new RecordedScale('scale', { onlyChanges: true });
+      await form.open({
+        scale,
+        settings: { bluetooth_scale_maximize_on_start_timer: false },
+      });
+      await driver.press('start');
+      scale.put({ brew: 18 });
+      await driver.wait(1000);
+
+      await form.openLiveView();
+      form.send(9);
+
+      expect(inLiveView('[data-value=weight]').textContent).toBe('18.0');
+      expect(inLiveView('[data-value=pressure]').textContent).toBe('9.0');
     });
   });
 
@@ -510,10 +531,10 @@ describe('BrewBrewingComponent full-screen views', () => {
   });
 
   describe('the large controls', () => {
-    beforeEach(async () => {
-      await form.open({ pressure: undefined });
+    const openWith = async (setup: Parameters<typeof form.open>[0] = {}) => {
+      await form.open({ pressure: undefined, ...setup });
       await form.openLargeControls();
-    });
+    };
 
     const controls = (): HTMLElement =>
       form.largeControls.querySelector('#informationContainer');
@@ -526,6 +547,7 @@ describe('BrewBrewingComponent full-screen views', () => {
     }
 
     it('start, stop, resume and reset the timer of the brew', async () => {
+      await openWith();
       const takes = ['SET_BLOOM_TIME', 'SET_FIRST_DRIP_TIME'];
       expect(names()).toEqual(['START_TIMER']);
 
@@ -547,7 +569,30 @@ describe('BrewBrewingComponent full-screen views', () => {
       expect(names()).toEqual(['START_TIMER']);
     });
 
+    it('wait for a machine that is found only while they are open, and take that back', async () => {
+      await openWith({
+        machine: Object.assign(aMeticulous({ chosen: false }), {
+          connectsAfter: 3000,
+        }),
+        unanswered: true,
+      });
+      await tapControl('START_TIMER');
+      expect(driver.state().phase).toBe('before');
+      expect(driver.result().messages).toEqual([
+        jasmine.stringContaining('BREW_BAR.LOOKING_FOR_MACHINE'),
+      ]);
+
+      await driver.wait(4000);
+      await tapControl('START_TIMER');
+      expect(driver.state()).toEqual({ phase: 'waiting', for: 'machine' });
+
+      await tapControl('PAUSE_TIMER');
+      expect(driver.state().phase).toBe('before');
+      expect(names()).toEqual(['START_TIMER']);
+    });
+
     it('take the bloom and the first drip time, each once and without a word', async () => {
+      await openWith();
       await tapControl('START_TIMER');
       await driver.wait(8000);
       await tapControl('SET_BLOOM_TIME');

@@ -1,12 +1,20 @@
 import { Settings } from '../../classes/settings/settings';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { madeWith } from '../../test-utils/brew-form-data';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import { aMeticulous, MachineStub, SanremoStub } from './machine-stubs';
+import { Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import gap from './recordings/gap.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import {
+  chooseStartScript,
   OVERVIEW,
   runScript,
   SCRIPTS,
@@ -29,6 +37,7 @@ const STOPPED_AT_WEIGHT = `Stop script (Weight reached) - ${TEXT}.SCRIPT_LIST_GE
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
+    test,
     openEspresso,
     startEspresso,
     phase,
@@ -84,7 +93,22 @@ describe('Brew session', () => {
       expect(messages).toEqual([]);
     });
 
-    it('keeps the temperature of the brew when the machine is set to less than 70 degrees', async () => {
+    for (const [when, brew_milliseconds, ms] of [
+      ['the next second', false, 3000],
+      ['the next tick where the clock counts milliseconds', true, 2600],
+    ] as const) {
+      it(`shows the temperature that the machine is set to in its field with ${when}`, async () => {
+        const machine = new XeniaStub({ celsius: 93.4 });
+        const settings = { brew_milliseconds };
+        await startEspresso({ machine, scale: undefined, settings });
+        await driver.wait(2400);
+        expect(await driver.shown('temperature')).toBe('0');
+        await driver.wait(ms - 2400);
+        expect(await driver.shown('temperature')).toBe('93.4');
+      });
+    }
+
+    test('keeps the temperature of the brew when the machine is set to less than 70 degrees', async () => {
       await startEspresso({ machine: new XeniaStub({ celsius: 65 }) });
       await driver.wait(3000);
       expect(driver.result().brew.brew_temperature).toBe(0);
@@ -145,7 +169,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), runScript(4)]);
     });
 
-    it('runs no script for the first drip once it was told to stop, also when the brew goes on', async () => {
+    test('runs no script for the first drip once it was told to stop, also when the brew goes on', async () => {
       await startEspresso({ machine: new XeniaStub({ firstDrip: 4 }) });
       await driver.play(stopAtWeight, { to: 4000 });
       await driver.press('finish');
@@ -249,7 +273,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('is stopped once at the weight when no script is chosen for it', async () => {
+    test('is stopped once at the weight when no script is chosen for it', async () => {
       await startEspresso({ machine: new XeniaStub({ grams: 34 }) });
       await driver.play(stopAtWeight);
 
@@ -261,7 +285,7 @@ describe('Brew session', () => {
       expect(note().at(-1)).toBe(`32: ${STOPPED_AT_WEIGHT}`);
     });
 
-    it('is stopped earlier by its lag with "Brew by weight"', async () => {
+    test('is stopped earlier by its lag with "Brew by weight"', async () => {
       await startEspresso({
         machine: new XeniaStub({ grams: 34, brewByWeight: true }),
       });
@@ -292,7 +316,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3)]);
     });
 
-    it('ends the recording with its stop when the setting is off', async () => {
+    test('ends the recording with its stop when the setting is off', async () => {
       const machine = new XeniaStub({ grams: 34 });
       await startEspresso({ machine, settings: {} });
       await driver.play(stopAtWeight);
@@ -331,13 +355,13 @@ describe('Brew session', () => {
         await driver.press('finish');
       });
 
-      it('is stopped no second time', () =>
+      test('is stopped no second time', () =>
         expect(received()).toEqual([
           [0, runScript(3)],
           [32968, STOP_SCRIPT],
         ]));
 
-      it('is asked no more', async () => {
+      test('is asked no more', async () => {
         const { length } = machine.asked;
         await driver.wait(2000);
         expect(machine.asked.length).toBe(length);
@@ -360,7 +384,7 @@ describe('Brew session', () => {
         await driver.wait(3000);
       };
 
-      it('gets the start and then the stop', async () => {
+      test('gets the start and then the stop', async () => {
         await startWithCup({});
         expect(received().slice(0, 2)).toEqual([
           [0, runScript(3)],
@@ -368,18 +392,18 @@ describe('Brew session', () => {
         ]);
       });
 
-      it('is not started again after two seconds', async () => {
+      test('is not started again after two seconds', async () => {
         await startWithCup({});
         expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
       });
 
-      it('runs no script for the first drip afterwards, which the cup is as well', async () => {
+      test('runs no script for the first drip afterwards, which the cup is as well', async () => {
         await startWithCup({ firstDrip: 4 });
         expect(commands()).not.toContain(runScript(4));
       });
     });
 
-    it('is stopped when the coffee stops flowing before the target', async () => {
+    test('is stopped when the coffee stops flowing before the target', async () => {
       await startEspresso({ machine: new XeniaStub({ grams: 60 }) });
       await driver.play(gap);
       await driver.wait(2000);
@@ -387,7 +411,7 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
     });
 
-    it('is only read without a script for the start, and stopped with "Done"', async () => {
+    test('is only read without a script for the start, and stopped with "Done"', async () => {
       const machine = new XeniaStub({
         start: 0,
         firstDrip: 4,
@@ -426,7 +450,7 @@ describe('Brew session', () => {
           await driver.enter('note', 'Sweet');
         }
         await driver.press('start');
-        await driver.wait(6200);
+        await driver.wait(6050);
         await driver.press('drip');
         await driver.wait(1000);
         await driver.press('finish');
@@ -453,9 +477,9 @@ describe('Brew session', () => {
       it('is told with milliseconds where the app shows them', async () => {
         await brewAndSave({ brew_milliseconds: true });
         expect(note()).toEqual([
-          '0.0: Start script - Bloom (3)',
-          '6.200: First drip script - Long pull (4)',
-          `7.200: ${STOPPED_BY_HAND}`,
+          '0.000: Start script - Bloom (3)',
+          '6.050: First drip script - Long pull (4)',
+          `7.050: ${STOPPED_BY_HAND}`,
         ]);
       });
 
@@ -480,7 +504,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('is sent nothing by "Resume"', async () => {
+    test('is sent nothing by "Resume"', async () => {
       await startEspresso({ machine: new XeniaStub() });
       await driver.wait(5000);
       await driver.press('finish');
@@ -489,7 +513,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
-    it('is read on after "Resume", twice a second and with no other question', async () => {
+    test('is read on after "Resume", twice a second and with no other question', async () => {
       const machine = new XeniaStub();
       await startEspresso({ machine });
       await driver.wait(5200);
@@ -509,7 +533,7 @@ describe('Brew session', () => {
       expect(machine.asked.length).toBe(7);
     });
 
-    it('brews twice, each time with its scripts', async () => {
+    test('brews twice, each time with its scripts', async () => {
       const machine = new XeniaStub({ firstDrip: 4, grams: 34 });
       const scale = new RecordedScale();
       await startEspresso({ machine, scale });
@@ -561,7 +585,84 @@ describe('Brew session', () => {
       });
     });
 
-    it('is asked for nothing more when the form is left before it has answered', async () => {
+    describe('that the method of a stored brew has by now', () => {
+      const edit = (made?: MachineStub) =>
+        driver.open({
+          mode: 'edit',
+          style: PREPARATION_STYLE_TYPE.ESPRESSO,
+          machine: new XeniaStub(),
+          scale: new RecordedScale(),
+          stored: made && {
+            preparationDeviceBrew: madeWith(made).preparationDeviceBrew,
+          },
+        });
+      const recordAnew = async () => {
+        await driver.press('reset');
+        await driver.press('start');
+        await driver.play(stopAtWeight, { to: 34_000 });
+      };
+
+      // The form shows the settings of the brew as those of the Xenia, and changes them there.
+      for (const [name, other] of [
+        ['a Sanremo YOU', () => new SanremoStub()],
+        ['a Meticulous', () => aMeticulous()],
+        ['a Move 2', () => new Move2Stub()],
+        ['a GaggiMate', () => importedMachineStub('GAGGIMATE')],
+      ] as const) {
+        it(`runs what is chosen for it there, though the brew was made with ${name}`, async () => {
+          await edit(other());
+          await chooseStartScript(driver, 3);
+          await driver.enter('stopWeightOfXenia', '34');
+          await recordAnew();
+
+          expect(received()).toEqual([
+            [0, runScript(3)],
+            [32968, STOP_SCRIPT],
+          ]);
+          expect(pressures().slice(0, 7)).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
+        });
+      }
+
+      it('is what a brew is stored with once it was recorded anew on it', async () => {
+        await edit(new SanremoStub());
+        await chooseStartScript(driver, 3);
+        await driver.enter('stopWeightOfXenia', '34');
+        await recordAnew();
+        await driver.press('save');
+
+        const [{ brew }] = driver.result().brews;
+        expect({ ...brew.preparationDeviceBrew }).toEqual({
+          type: PreparationDeviceType.XENIA,
+          params: {
+            scriptStartId: 3,
+            scriptAtFirstDripId: 0,
+            scriptAtWeightReachedId: 0,
+            scriptAtWeightReachedNumber: 34,
+            residualLagTime: 0,
+          },
+        });
+      });
+
+      it('is none of a brew that is stored as it was made', async () => {
+        await edit(new SanremoStub());
+        await driver.press('save');
+        const [{ brew }] = driver.result().brews;
+        expect(brew.preparationDeviceBrew.type).toBe(
+          PreparationDeviceType.SANREMO_YOU,
+        );
+      });
+
+      it('is neither started nor read by one that was made without a machine', async () => {
+        await edit();
+        await recordAnew();
+
+        expect(commands()).toEqual([]);
+        expect(pressures()).toEqual([]);
+        expect(driver.result().flow.weight.length).toBeGreaterThan(300);
+      });
+    });
+
+    test('is asked for nothing more when the form is left before it has answered', async () => {
       const machine = new XeniaStub();
       machine.answersAfter = 5000;
       await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -575,7 +676,7 @@ describe('Brew session', () => {
       [', though the brew goes on', () => driver.press('resume')],
       [', though the brew was reset', () => driver.press('reset')],
     ] as const) {
-      it(`stays stopped after a "Done" within two seconds of the start${then}`, async () => {
+      test(`stays stopped after a "Done" within two seconds of the start${then}`, async () => {
         await startEspresso({ machine: new XeniaStub(), scale: undefined });
         await driver.wait(1000);
         await driver.press('finish');
@@ -585,7 +686,7 @@ describe('Brew session', () => {
       });
     }
 
-    it('is not started again once the form is left', async () => {
+    test('is not started again once the form is left', async () => {
       const machine = new XeniaStub();
       machine.ignoresScripts = true;
       await startEspresso({ machine });
@@ -595,7 +696,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3)]);
     });
 
-    it('is not started again when its answer to the look comes only after the stop', async () => {
+    test('is not started again when its answer to the look comes only after the stop', async () => {
       const machine = new XeniaStub();
       machine.ignoresScripts = true;
       await startEspresso({ machine, scale: undefined });
@@ -607,7 +708,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
-    it('is asked for nothing once the form is left within two seconds of the start', async () => {
+    test('is asked for nothing once the form is left within two seconds of the start', async () => {
       const machine = new XeniaStub();
       await startEspresso({ machine });
       await driver.wait(1000);
@@ -617,7 +718,7 @@ describe('Brew session', () => {
       expect(machine.asked.length).toBe(length);
     });
 
-    it('adds nothing to a finished brew with an answer that comes late', async () => {
+    test('adds nothing to a finished brew with an answer that comes late', async () => {
       const machine = new XeniaStub();
       await startEspresso({ machine });
       await driver.wait(5000);
@@ -629,7 +730,7 @@ describe('Brew session', () => {
       expect(pressures().length).toBe(before);
     });
 
-    it('is left alone, and not stopped, when the form is left in the middle of a shot', async () => {
+    test('is left alone, and not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new XeniaStub({ firstDrip: 4, grams: 34 });
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 20_000 });

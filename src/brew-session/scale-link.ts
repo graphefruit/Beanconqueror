@@ -12,6 +12,7 @@ import {
   scan,
   share,
   skip,
+  Subject,
   Subscription,
   switchMap,
   take,
@@ -38,6 +39,11 @@ const ZERO_READINGS = 3;
 const MOST_READINGS = 21;
 /** So it does when the scale falls silent: some report only what changes. */
 const LONGEST_SILENCE_MS = 3000;
+/** One that also sends at rest does so more often than that, also a slow one. */
+const MOST_BETWEEN_MS = 1500;
+/** So many whole seconds of a brew without a weight, and one that also sends at rest is away. */
+const QUIET_SECONDS = DEVICE_SILENCE_MS / 1000;
+const NOTHING_REPEATED = { grams: Number.NaN, since: 0, at: 0 };
 /** A Varia AKU still shows the cup once it has taken the commands after a tare. */
 const VARIA_TARE_MS = 500;
 
@@ -62,6 +68,9 @@ export interface ScaleLinkOptions {
   readonly isSource: () => boolean;
 }
 
+/** What is told of a scale that sends nothing: how it is called, and that some wait for a change. */
+export type SilentScale = Pick<BluetoothScale, 'device_name' | 'getScaleType'>;
+
 /** What someone wants to hear of the scale. */
 export interface ScaleListener {
   readonly weight?: (reading: ScaleReading) => void;
@@ -72,10 +81,11 @@ export interface ScaleListener {
   /** Someone tared it with its own button. */
   readonly tared?: () => void;
   /**
-   * It is there, but has sent no weight within DEVICE_SILENCE_MS since this
-   * listener began or, if that was later, since it connected.
+   * It is there, as far as the link was told, but has sent no weight within
+   * DEVICE_SILENCE_MS since this listener began or, if that was later, since it
+   * connected. The same where it has fallen silent in a recording, see secondPassed().
    */
-  readonly silent?: () => void;
+  readonly silent?: (scale: SilentScale) => void;
 }
 
 /** Which of its commands setBack() sends. */
@@ -116,11 +126,15 @@ export class ScaleLink {
   });
   /**
    * It connected in the middle of a recording, perhaps again, and has sent no
-   * weight since: its own program can hang although it is connected. What it
-   * weighed before is no weight of now. That holds until its first one, however
-   * many recordings end and begin meanwhile.
+   * weight since, or has fallen silent in one: its own program can hang although
+   * it is connected. What it weighed before is no weight of now. That holds until
+   * its next one, however many recordings end and begin meanwhile.
    */
   public readonly unheard = this.joinedSilent.asReadonly();
+  /** The brew lacks its weight then. Not beside a machine that weighs the brew itself. */
+  public readonly leavesGap = computed(
+    () => this.unheard() && this.options.isSource(),
+  );
   /**
    * The brew has its weight from it. What is shown, said or decided by a weight
    * asks this: until its first one, a scale that came back is as good as away.
@@ -151,6 +165,8 @@ export class ScaleLink {
       true,
   );
   public readonly type = computed(() => this.options.scale()?.getScaleType());
+  /** A recording keeps the scale it began with, until its release. */
+  public readonly isHeld = computed(() => this.recordingScale() !== undefined);
   /** The recording has read a scale, which can be away by now. */
   public readonly inRecording = computed(() => !!this.lastOfRecording());
 
@@ -169,7 +185,12 @@ export class ScaleLink {
   /** Not shared like the others, so that each listener gets its own time. */
   private readonly silent$ = this.source.pipe(
     switchMap((scale) =>
-      scale ? after(DEVICE_SILENCE_MS).pipe(takeUntil(this.weight$)) : EMPTY,
+      scale
+        ? after(DEVICE_SILENCE_MS).pipe(
+            takeUntil(this.weight$),
+            map((): SilentScale => scale),
+          )
+        : EMPTY,
     ),
   );
   /** As in scaleJoinsRecording(): undefined without a recording, null for one without a scale. */
@@ -178,6 +199,13 @@ export class ScaleLink {
   );
   /** The connection it read last since the recording began. */
   private readonly lastOfRecording = signal<BluetoothScale | null>(null);
+  private readonly fellSilent = new Subject<SilentScale>();
+  /** The scales, by their id, that were heard to send also what has not changed. */
+  private readonly sendAtRest = new Set<string>();
+  /** The weight that the scale repeats, since when, and when it did so last. */
+  private repeated = NOTHING_REPEATED;
+  /** Seconds of the recording that have passed since the last weight. */
+  private quietFor = 0;
   private waiting = Subscription.EMPTY;
   private firstWeight = Subscription.EMPTY;
   /** Tares that the driver has not answered yet; counted until the first weight of the scale. */
@@ -217,6 +245,7 @@ export class ScaleLink {
         source?.smoothFromNextWeight();
       }
       this.leftOut = undefined;
+      this.repeated = NOTHING_REPEATED;
       this.source.next(source);
       this.awaitFirstWeight(!!source && this.recordingScale() !== undefined);
     }
@@ -235,6 +264,7 @@ export class ScaleLink {
   public holdForRecording(): void {
     this.waiting.unsubscribe();
     this.leftOut = undefined;
+    this.quietFor = 0;
     this.recordingScale.update(
       (kept) =>
         kept ??
@@ -269,12 +299,10 @@ export class ScaleLink {
    * waitFor() and settleAtZero() among them. Whoever is added by a reading hears
    * the next one; whoever is ended by it does not hear it any more. The brew
    * relies on this order:
-   * - The barista page is the first, so that all others hear the 0 g of its tare
-   *   before the reading it answers with that tare.
-   * - Before a brew the view follows, and then who waits for a weight.
-   * - In a brew the recording follows, and then the view, which shows the flow
-   *   of this very reading: with every recording that begins, the view has to be
-   *   added anew behind it.
+   * - The watch over the cup of a barista shot (CupWatch) is the first, so that all
+   *   others hear the 0 g of its tare before the reading it answers with that tare.
+   * - The brew follows, which records the reading and shows it with its flow.
+   * - Last is who waits for a weight to start it.
    */
   public read(listener: ScaleListener): () => void {
     this.followScale();
@@ -288,7 +316,7 @@ export class ScaleLink {
     pass(this.secondWeight$, listener.secondWeight);
     pass(this.button$, listener.button);
     pass(this.tared$, listener.tared);
-    pass(this.silent$, listener.silent);
+    pass(merge(this.silent$, this.fellSilent), listener.silent);
     return () => listening.unsubscribe();
   }
 
@@ -304,6 +332,30 @@ export class ScaleLink {
   public heardFor(): number {
     const since = untracked(this.firstWeightAt);
     return since === undefined ? 0 : Date.now() - since;
+  }
+
+  /**
+   * To call with each second of a recording that runs. A scale that also sends what has not
+   * changed is as good as away once it is silent for five of them. Of the others nobody knows.
+   * By seconds of the clock, not by the time that has passed: after a while in the background,
+   * when nothing was heard, there is only one more.
+   */
+  public secondPassed(): void {
+    const scale = this.source.value;
+    this.quietFor++;
+    if (
+      this.quietFor > QUIET_SECONDS &&
+      scale &&
+      this.sendAtRest.has(scale.device_id) &&
+      this.isHeld() &&
+      !this.unheard() &&
+      this.options.isSource()
+    ) {
+      // What flows until it is heard again has not come at once, as with a new connection.
+      scale.smoothFromNextWeight();
+      this.awaitFirstWeight(true);
+      this.fellSilent.next(scale);
+    }
   }
 
   public tare(): Promise<boolean> {
@@ -475,9 +527,8 @@ export class ScaleLink {
     this.firstWeightAt.set(undefined);
     this.joinedSilent.set(joinsRecording);
     if (joinsRecording) {
-      this.firstWeight = this.weight$
-        .pipe(take(1))
-        .subscribe(() => this.joinedSilent.set(false));
+      // passes() notes it, which it only does while someone listens.
+      this.firstWeight = this.weight$.pipe(take(1)).subscribe();
     }
   }
 
@@ -489,14 +540,32 @@ export class ScaleLink {
    */
   private passes(grams: number): boolean {
     if (this.firstWeightAt() !== undefined) {
+      this.noteSign(grams);
       return true;
     }
     if (grams === 0 && this.unanswered > 0) {
       this.unanswered--;
       return !this.unheard();
     }
+    this.noteSign(grams);
     this.firstWeightAt.set(Date.now());
+    this.joinedSilent.set(false);
     return true;
+  }
+
+  /** The scale has sent something. Once it has repeated that for long enough, it sends at rest. */
+  private noteSign(grams: number): void {
+    const now = Date.now();
+    const { repeated } = this;
+    this.quietFor = 0;
+    if (grams !== repeated.grams || now - repeated.at > MOST_BETWEEN_MS) {
+      this.repeated = { grams, since: now, at: now };
+      return;
+    }
+    this.repeated = { ...repeated, at: now };
+    if (now - repeated.since >= DEVICE_SILENCE_MS) {
+      this.sendAtRest.add(this.source.value.device_id);
+    }
   }
 
   /** What the scale reports: one subscription there, however many listen here. */

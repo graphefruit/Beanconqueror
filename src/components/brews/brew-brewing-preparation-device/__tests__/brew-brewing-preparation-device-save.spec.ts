@@ -139,9 +139,6 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
     component = fixture.componentInstance;
     fixture.componentRef.setInput('baristamode', true);
     fixture.componentRef.setInput('data', data);
-    fixture.componentRef.setInput('brewComponent', {
-      brewBrewingGraphEl: { sanremoYOUModeSelected: () => undefined },
-    });
     await fixture.whenStable();
     await component.instancePreparationDevice();
     await fixture.whenStable();

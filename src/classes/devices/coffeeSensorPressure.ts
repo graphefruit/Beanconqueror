@@ -26,6 +26,8 @@ export class CoffeeSensorPressure extends PressureDevice {
   //   uint8   flags                    (offset 17, 1 byte, bit 0 = chargingBit)
   public static COMBINED_CHAR = '11282dae-6e9c-4223-b6d7-c67878832826';
 
+  public override readonly supportsZeroing = false;
+
   private logger: Logger;
 
   constructor(data: PeripheralData) {

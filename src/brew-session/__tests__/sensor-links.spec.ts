@@ -263,6 +263,119 @@ describe('SensorLinks', () => {
     }
   });
 
+  describe('whose readings a view shows before the brew', () => {
+    beforeEach(
+      () => (brew = new BrewWithSensors(undefined, { isShown: true })),
+    );
+
+    const both = () => {
+      brew.report('pressure', 8.42);
+      brew.report('temperature', 93.5);
+      return brew.news();
+    };
+    const SHOWN = [
+      ['pressure stands at', 8.42],
+      ['temperature stands at', 93.5],
+    ];
+    const RECORDED = [
+      ['pressure', { actual: 8.42, old: 0 }],
+      ['temperature', { actual: 93.5, old: 0 }],
+    ];
+
+    it('hands those on from the opening to the start and from the reset on, apart from those of the brew', () => {
+      expect(both()).withContext('before it opens').toEqual([]);
+      brew.links.open();
+      expect(both()).toEqual(SHOWN);
+      brew.waitsForWeight = true;
+      expect(both()).withContext('in the wait for a weight').toEqual(SHOWN);
+      brew.start();
+      expect(both()).toEqual(RECORDED);
+      brew.pause();
+      expect(both()).toEqual([]);
+      brew.reset();
+      expect(both()).toEqual(SHOWN);
+      brew.links.dispose();
+      expect(both()).toEqual([]);
+    });
+
+    it('hands on none between the start and the first second', () => {
+      brew.links.open();
+      brew.links.start('button');
+      expect(both()).toEqual([]);
+    });
+
+    it('hands on only those of a sensor that will measure the brew', () => {
+      brew.espresso = false;
+      brew.links.open();
+      expect(both()).toEqual(SHOWN.slice(1));
+
+      brew.machine = true;
+      void brew.links.sourcesChanged();
+      expect(both()).toEqual([]);
+      expect(brew.listeners()).toEqual([0, 0]);
+    });
+
+    it('hands on none of a sensor that only starts the brew', () => {
+      brew.machine = true;
+      brew.startsAt = { temperature: 90 };
+      brew.links.open();
+      expect(both()).toEqual([['temperature', 'reached']]);
+    });
+
+    it('takes a pressure above 15 bar as none', () => {
+      brew.links.open();
+      brew.report('pressure', 451);
+      expect(brew.news()).toEqual([['pressure stands at', 0]]);
+    });
+
+    it('starts the brew by them as well, and goes on where it did not begin', () => {
+      brew.startsAt = { pressure: 3 };
+      brew.links.open();
+      [2, 3, 4].forEach((bar) => brew.report('pressure', bar));
+      expect(brew.news()).toEqual([
+        ['pressure stands at', 2],
+        ['pressure stands at', 3],
+        ['pressure', 'reached'],
+        ['pressure stands at', 4],
+      ]);
+    });
+
+    it('hears a sensor that comes later, and no more of one that has gone', async () => {
+      brew.links.open();
+      const { sensor } = brew;
+      brew.links.disconnected('pressure');
+      expect(sensor.pressureChange.observed).toBeFalse();
+
+      void brew.links.connected('pressure');
+      await advance(RESTART_MS);
+      expect(both()).toEqual(SHOWN);
+    });
+
+    it('tells of a pressure sensor that sends nothing, though its pressure starts no brew', async () => {
+      const hint = 'DEVICE_SILENCE_HINT.PRESSURE';
+      brew.links.open();
+      await advance(DEVICE_SILENCE_MS);
+      expect(brew.news()).toEqual([[hint, 'Fake pressure', hint]]);
+      brew.report('pressure', 0);
+      expect(brew.links.silenceHint()).toBeNull();
+    });
+
+    it('tells the pressure sensor no more than without a view', async () => {
+      const told = async (isShown: boolean) => {
+        const other = new BrewWithSensors(undefined, { isShown });
+        other.links.open();
+        void other.links.connected('pressure');
+        await advance(2 * DEVICE_SILENCE_MS);
+        other.start();
+        other.pause();
+        other.reset();
+        other.links.dispose();
+        return other.commands();
+      };
+      expect(await told(true)).toEqual(await told(false));
+    });
+  });
+
   describe('a reset', () => {
     it('leaves the next brew a sensor that connected during it', () => {
       brew.thermometer = null;

@@ -80,14 +80,16 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
   describe('waits for the brew to get ready as well', () => {
     let late: ReturnType<typeof startAgain>;
     let asked: jasmine.Spy<NotedBrew['startsLate']>;
-    let ready: () => void;
+    let ready: (isWanted?: boolean) => void;
 
     beforeEach(async () => {
       await brewAndStop(new SanremoStub());
       await advance(700);
       late = startAgain();
       asked = spyOn(brew, 'startsLate').and.returnValue(
-        new Promise((resolve) => (ready = resolve)),
+        new Promise((resolve) => {
+          ready = (isWanted = true) => resolve(isWanted);
+        }),
       );
     });
 
@@ -120,6 +122,15 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
         expect(stub.brews).toBeFalse();
       });
     }
+
+    it('and is not started any more where the brew does not want it by then', async () => {
+      await advance(1500);
+      ready(false);
+      await settle(late.started);
+      await advance(10_000);
+      expect(received()).toEqual([START_P1, STOP_P1]);
+      expect(machine.startWaits()).toBeFalse();
+    });
   });
 
   it('says that its shot is still to come as long as the start waits, and names the weight of the brew all the time', async () => {

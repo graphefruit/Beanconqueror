@@ -1,3 +1,4 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BaristaSetup, useBaristaMode } from './barista-mode';
 import { ENDS_WHEN_DRY } from './brew-session-driver';
@@ -156,6 +157,39 @@ describe('The page of the barista mode', () => {
     expect(driver.barista.runningProgram()).toBe('P1');
   });
 
+  it('stops the shot that is thrown away with the button of the scale, and marks its program no more', async () => {
+    const { driver, machine, scale } = await open();
+    driver.answerQuestions('yes');
+    machine.pressProgram(1);
+    await driver.play(fastShot, { to: 5000 });
+    expect(driver.barista.runningProgram()).toBe('P1');
+    scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+    await driver.wait(3000);
+    expect(driver.result().toMachine.map(([, command]) => command)).toEqual([
+      stopOf(1),
+    ]);
+    expect(machine.brews).toBeFalse();
+    expect(driver.barista.runningProgram()).toBeUndefined();
+  });
+
+  it('tares its scale once for a shot, stops it once and stores it once', async () => {
+    const { driver, scale, pull } = await open();
+    scale.put({ vessel: 84 });
+    await driver.wait(500);
+    const before = driver.result().toScale.length;
+    await pull(1, fastShot);
+
+    const { shots, toScale, toMachine } = driver.result();
+    expect(shots.length).toBe(1);
+    expect(toMachine.length).toBe(1);
+    expect(toScale.slice(before)).toEqual([
+      'TARE',
+      'START',
+      'STOP',
+      ...SET_BACK,
+    ]);
+  });
+
   it('shows the values of the last shot, and none before the first', async () => {
     const { driver, pull } = await open();
     expect(driver.barista.lastShot()).toBeUndefined();
@@ -167,6 +201,20 @@ describe('The page of the barista mode', () => {
       seconds: 37,
       millilitres: 78.5,
     });
+  });
+
+  it('shows the graph and what is measured only once that is asked for, also in the middle of a shot', async () => {
+    const { driver, machine } = await open();
+    machine.pressProgram(1);
+    await driver.play(stopAtWeight, { to: 15_000 });
+    expect(driver.barista.liveWeight()).toBeUndefined();
+
+    await driver.barista.toggleGraph();
+    await driver.play(stopAtWeight, { from: 15_000, to: 20_000 });
+    expect(driver.barista.liveWeight()).toMatch(/^\d+(\.\d+)? g$/);
+
+    await driver.barista.toggleGraph();
+    expect(driver.barista.liveWeight()).toBeUndefined();
   });
 
   describe('with a long press on the machine', () => {

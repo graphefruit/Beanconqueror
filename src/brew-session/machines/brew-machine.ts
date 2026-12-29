@@ -59,9 +59,10 @@ export interface MachineListener {
   /**
    * The start that was asked for had to wait and can go out only now, so nothing that was
    * timed and measured since belongs to the shot. The brew gets ready as for any other
-   * start and begins anew; the start goes out once this resolves.
+   * start and begins anew. Resolves then, and says whether the start may go out: not where
+   * the brew was stopped, reset or left meanwhile.
    */
-  startsLate?(): Promise<void>;
+  startsLate?(): Promise<boolean>;
   /**
    * A line for the note of the brew, which puts its time before it: what the machine was
    * told. `taken` rejects where the machine did not take that, and the line then says so.
@@ -134,6 +135,13 @@ export interface BrewMachine {
    * change only with the next look at it.
    */
   runningShot?(): ReportedShot | undefined;
+  /**
+   * What it measures at this moment, also where no brew listens and no shot runs: as its driver
+   * holds it, without a word to the machine. Undefined while nothing is known, as its connection
+   * is away. Only of a machine that reports all the time. A Xenia has to be asked for each value,
+   * and its driver holds those of the last shot.
+   */
+  standing?(): MachineFrame | undefined;
   /**
    * Its shot was told to stop, and its connection is away. Nobody hears of the end
    * then, so only the coffee shows it. Of a machine that reports its shots.

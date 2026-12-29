@@ -10,9 +10,9 @@ import { useBrewSession } from './use-brew-session';
  */
 describe('A machine at a filter preparation', () => {
   let driver: BrewSessionDriver;
-  const { openPourOver, phase } = useBrewSession((own) => (driver = own));
+  const { test, openPourOver, phase } = useBrewSession((own) => (driver = own));
 
-  it('is recorded until a tap, also once nothing flows any more', async () => {
+  test('is recorded until a tap, also once nothing flows any more', async () => {
     await openPourOver({
       machine: new SanremoStub(),
       settings: ENDS_WHEN_DRY,

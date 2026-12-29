@@ -11,12 +11,11 @@ describe('firstDripReached', () => {
     weight: 0.5,
     threshold: 0.5,
     seconds: 4,
-    firstDripSec: 0,
-    fieldShown: () => true,
+    wanted: () => true,
     baristamode: false,
   };
 
-  it('is so once an espresso weighs the threshold and has no first drip yet', () => {
+  it('is so once an espresso weighs the threshold and still wants its first drip', () => {
     expect(firstDripReached(due)).toBeTrue();
     expect(firstDripReached({ ...due, weight: 0.4 })).toBeFalse();
   });
@@ -26,22 +25,17 @@ describe('firstDripReached', () => {
     expect(firstDripReached({ ...due, seconds: 1 })).toBeTrue();
   });
 
-  it('is never so again once there is a first drip, so a detected one stays', () => {
-    expect(firstDripReached({ ...due, firstDripSec: 4 })).toBeFalse();
-  });
-
-  it('is not so for a filter brew, a hidden field or in the barista mode', () => {
+  it('is not so for a filter brew, in the barista mode or where the brew wants none', () => {
     expect(firstDripReached({ ...due, style: POUR_OVER })).toBeFalse();
-    expect(firstDripReached({ ...due, fieldShown: () => false })).toBeFalse();
     expect(firstDripReached({ ...due, baristamode: true })).toBeFalse();
+    expect(firstDripReached({ ...due, wanted: () => false })).toBeFalse();
   });
 
-  it('asks for the field only once the weight is there, as that runs with every reading', () => {
-    const fieldShown = jasmine.createSpy('fieldShown').and.returnValue(true);
-    firstDripReached({ ...due, weight: 0.4, fieldShown });
-    firstDripReached({ ...due, seconds: 0, fieldShown });
-    firstDripReached({ ...due, firstDripSec: 4, fieldShown });
-    expect(fieldShown).not.toHaveBeenCalled();
+  it('asks the brew only once the weight is there, as that runs with every reading', () => {
+    const wanted = jasmine.createSpy('wanted').and.returnValue(true);
+    firstDripReached({ ...due, weight: 0.4, wanted });
+    firstDripReached({ ...due, seconds: 0, wanted });
+    expect(wanted).not.toHaveBeenCalled();
   });
 
   it('finds the first drip of a recorded espresso, and none of a pour-over', () => {

@@ -23,7 +23,7 @@ describe('BrewBrewingComponent with one of two cups on the scale', () => {
 
   const graph = () => document.querySelector('brew-brewing-graph');
   const chooseOneCup = async () => {
-    graph().querySelector('ion-checkbox').click();
+    document.querySelector('ion-checkbox').click();
     await advance();
   };
   const brewUntil = async (to: number) => {

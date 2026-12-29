@@ -1,6 +1,9 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { ScaleSwitch } from '../../services/scale-switch.service';
 import { BleScale } from './ble-scales';
+import { BlePressureSensor } from './ble-sensors';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import { RecordedScale } from './recorded-devices';
@@ -27,6 +30,19 @@ describe('The connection of a scale', () => {
     await driver.press('start');
   };
   const canTare = () => driver.buttons().side.includes('tare');
+
+  it('is looked for by the kind of a method that was stored without its style', async () => {
+    const follow = spyOn(ScaleSwitch.prototype, 'follow');
+    await driver.open({
+      mode: 'form',
+      style: undefined,
+      method: { type: PREPARATION_TYPES.V60 },
+    });
+    expect(follow).toHaveBeenCalledOnceWith(
+      PREPARATION_STYLE_TYPE.POUR_OVER,
+      true,
+    );
+  });
 
   describe('that comes late', () => {
     beforeEach(() => scale.switchOff());
@@ -61,6 +77,34 @@ describe('The connection of a scale', () => {
       expect([weights().length, weights().at(-1)]).toEqual([30, 14.5]);
       expect(scale.commands).toEqual([]);
     });
+  });
+
+  it('whose first weight is waited for is waited for on, also in the bar, when another device comes or goes', async () => {
+    const sensor = new BlePressureSensor();
+    sensor.switchOff();
+    await openWith(
+      { scale, pressure: sensor },
+      { settings: { bluetooth_scale_listening_threshold_active: true } },
+    );
+    await driver.press('waitForScale');
+    const waits = () => {
+      const { main, phase: shown, side } = driver.buttons();
+      return [driver.state().phase, shown, main, side.includes('stopWaiting')];
+    };
+    expect(waits()).toEqual(['waiting', 'waiting', 'startNow', true]);
+
+    sensor.switchOn();
+    await driver.wait(1000);
+    expect(waits()).toEqual(['waiting', 'waiting', 'startNow', true]);
+    sensor.switchOff();
+    await driver.wait(1000);
+    expect(waits()).toEqual(['waiting', 'waiting', 'startNow', true]);
+
+    scale.put({ brew: 5 });
+    await driver.wait(1000);
+    expect(phase()).toBe('running');
+    // The app looks for the sensor for a moment.
+    await driver.wait(5000);
   });
 
   describe('that is lost while the form still opens', () => {
@@ -196,6 +240,20 @@ describe('The connection of a scale', () => {
 
       expect(told).toEqual([[0, 'START']]);
       expect([weights().length, weights().at(-1)]).toEqual([70, 34.5]);
+    });
+
+    it('adds nothing to a brew that was stopped by the time it is back', async () => {
+      await start();
+      await driver.play(STEADY_POUR, { to: 5000 });
+      scale.switchOff();
+      await driver.wait(1000);
+      await driver.press('finish');
+      scale.switchOn();
+      await driver.play(STEADY_POUR, { from: 6000, to: 15_000 });
+
+      expect(driver.reading().onScale).withContext('it is back').toBe(74.5);
+      expect([weights().length, weights().at(-1)]).toEqual([50, 24.5]);
+      expect(driver.result().brew.brew_quantity).toBe(24.5);
     });
 
     it('leaves nothing behind when the brew is left while the app looks for it', async () => {

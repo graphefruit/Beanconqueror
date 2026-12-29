@@ -1,9 +1,10 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ScaleType } from '../../classes/devices/types';
 import { averageScaleFlow } from '../../stores/brews/flow-stats-rules';
+import { BREW_FORM } from '../brew-modes';
 import { FlowRecorder, type WeightSource } from '../flow-recorder';
 import type { ScaleReading } from '../rules/scale-reading';
-import { filterWeight, MAX_RISE } from '../rules/weight-filter';
+import { filterWeight } from '../rules/weight-filter';
 import { predictStop } from '../rules/weight-stop';
 import { inNumbers, rounded } from './brew-in-numbers';
 import type { Recording } from './brew-session-driver';
@@ -48,7 +49,7 @@ describe('FlowRecorder with weights', () => {
       scale.flowChange.subscribe((reported) => {
         const { reading, effect } = filterWeight(reported, recorder.accepted, {
           ...source,
-          maxRise: MAX_RISE,
+          maxRise: BREW_FORM.cup.maxRise,
           settled: true,
         });
         if (effect.resetSmoothing) {
@@ -310,7 +311,7 @@ describe('FlowRecorder with weights', () => {
 
         it('leaves nothing of that to the next brew', () => {
           brew.weigh(14_700, [29.4]);
-          recorder.clear();
+          brew.throwAway();
           brew.pour(0, 1, 0.2);
           brew.weigh(1000, [2]);
           expect(recorder.readingsPerSecond).toBe(10);
@@ -355,12 +356,36 @@ describe('FlowRecorder with weights', () => {
       ]);
     });
 
+    it('makes a weight that is lower than the amount the new one only once the scale has shown it for a second', () => {
+      const amounts = (ms: number, grams: number[], source = ESPRESSO) =>
+        brew
+          .weigh(ms, grams, source)
+          .filter(({ isAmount }) => isAmount)
+          .map(({ weight }) => weight);
+      expect(amounts(0, [20, 20])).toEqual([]);
+      expect(amounts(1000, [20, 20])).toEqual([20]);
+      // On its way down as the second begins, then somebody has tared it.
+      expect(amounts(2000, [12, 12])).toEqual([]);
+      expect(amounts(3000, [12.5, 13])).toEqual([12.5]);
+      expect(recorder.amount).toBe(12.5);
+    });
+
+    it('makes none of a weight that is held in place of what the scale says', () => {
+      brew.weigh(0, [20, 20], ESPRESSO);
+      brew.weigh(1000, [20, 20], ESPRESSO);
+      for (const ms of [2000, 2100, 3000, 3100, 4000]) {
+        brew.at(ms);
+        recorder.weight(steady(12), ESPRESSO, -80);
+      }
+      expect(recorder.amount).toBe(20);
+    });
+
     it('is judged by the scale and the kind of brew there are at its end', () => {
       const jumpingBack = [21, 22, 23, 22.9, 24, 25];
       const lunar = { ...POUR_OVER, scaleType: ScaleType.LUNAR };
       brew.weigh(0, jumpingBack);
       expect(brew.weigh(1000, [26])[0].isAmount).toBeFalse();
-      recorder.clear();
+      brew.throwAway();
       brew.weigh(0, jumpingBack);
       expect(brew.weigh(1000, [26], lunar)[0].isAmount).toBeTrue();
 
@@ -369,7 +394,7 @@ describe('FlowRecorder with weights', () => {
         [ESPRESSO, true],
         [POUR_OVER, false],
       ] as const) {
-        recorder.clear();
+        brew.throwAway();
         brew.weigh(0, [1, 1.1, 1.2, 1.3]);
         brew.weigh(1000, [1.4], source);
         expect(recorder.flow.waterFlow[0].value > 0).toBe(flowing);
@@ -397,7 +422,7 @@ describe('FlowRecorder with weights', () => {
       expect(recorder.lastAmount()).toBeUndefined();
 
       brew.weigh(1100, [3]);
-      recorder.clear();
+      brew.throwAway();
       expect(recorder.lastAmount()).toBeUndefined();
       brew.weigh(0, [0, 1]);
       expect(recorder.lastAmount()).toBe(1);
@@ -514,7 +539,7 @@ describe('FlowRecorder with weights', () => {
 
       recorder.weight(before, POUR_OVER);
       recorder.secondWeight(before);
-      recorder.clear();
+      brew.throwAway();
       expect(recorder.heldWeight(sent)).toBeUndefined();
       expect(recorder.heldSecondWeight(sent)).toBeUndefined();
     });
@@ -533,7 +558,7 @@ describe('FlowRecorder with weights', () => {
     recorder.closePause();
     brew.at(9100);
     expect(recorder.quietMs).toBe(4000);
-    recorder.clear();
+    brew.throwAway();
     expect(recorder.quietMs).toBe(0);
   });
 

@@ -26,9 +26,9 @@ describe('BrewBrewingComponent small helpers', () => {
 
   it('exports the recorded graph', async () => {
     const flow = new BrewFlow();
-    component.brewBrewingGraphEl = {
-      flow_profile_raw: flow,
-    } as BrewBrewingComponent['brewBrewingGraphEl'];
+    Object.assign(component, {
+      session: () => ({ parts: { recorder: { flow } } }),
+    });
 
     await component.downloadFlowProfile();
 

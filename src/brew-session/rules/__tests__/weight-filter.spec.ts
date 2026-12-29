@@ -6,11 +6,10 @@ import filterBrew from '../../__tests__/recordings/filter.json';
 import loadPutOn from '../../__tests__/recordings/load-put-on.json';
 import { ScaleType } from '../../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { BARISTA_SERIES, BREW_FORM } from '../../brew-modes';
 import type { ScaleReading } from '../scale-reading';
 import {
   filterWeight,
-  MAX_RISE,
-  MAX_RISE_BARISTA,
   scaleHasSettled,
   type AcceptedWeight,
   type WeightFilter,
@@ -21,10 +20,10 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 const AN_ESPRESSO: WeightFilter = {
   style: ESPRESSO,
   scaleType: ScaleType.DECENT,
-  maxRise: MAX_RISE,
+  maxRise: BREW_FORM.cup.maxRise,
   settled: true,
 };
-const BARISTA = { maxRise: MAX_RISE_BARISTA };
+const BARISTA = { maxRise: BARISTA_SERIES.cup.maxRise };
 
 const weights = (grams: readonly number[]): AcceptedWeight[] =>
   grams.map((weight) => ({ weight }));
@@ -283,12 +282,13 @@ describe('filterWeight', () => {
 
 describe('scaleHasSettled', () => {
   it('is not so up to and including second 6 of the barista mode', () => {
-    expect(scaleHasSettled(true, 0)).toBeFalse();
-    expect(scaleHasSettled(true, 6)).toBeFalse();
-    expect(scaleHasSettled(true, 7)).toBeTrue();
+    const { settleSeconds } = BARISTA_SERIES.cup;
+    expect(scaleHasSettled(settleSeconds, 0)).toBeFalse();
+    expect(scaleHasSettled(settleSeconds, 6)).toBeFalse();
+    expect(scaleHasSettled(settleSeconds, 7)).toBeTrue();
   });
 
   it('is so from the start in the brew form', () => {
-    expect(scaleHasSettled(false, 0)).toBeTrue();
+    expect(scaleHasSettled(BREW_FORM.cup.settleSeconds, 0)).toBeTrue();
   });
 });

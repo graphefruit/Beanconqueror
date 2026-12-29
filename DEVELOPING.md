@@ -265,16 +265,16 @@ end, each with its own switch;
 | Android                    | `@capacitor-community/text-to-speech` | TalkBack, from the live region of `Announcer` (assertive) |
 | Browser (web build, tests) | `speechSynthesis`                     | `speechSynthesis` (the state is not known there)          |
 
-- The graph says the weight (needs a scale or a machine that weighs) and the brew start and end.
-  `brew-brewing` says the
-  time from the brew timer's own ticks (`brewTimeToSay`), also without a scale, so the time said is
-  the one shown and falls on the multiples of the interval. The graph says the weight with one decimal;
-  "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a decimal
-  (`spokenWeightDecimals` in `speech-options.ts`). Before the timer has started, the graph says the
-  scale weight to weigh the beans; the brew start ends this and a reset starts it again. While the
-  brew runs, it says the weight that counts for it (`weightOfBrew()`): that of a Meticulous, not of
-  the scale beside it, and nothing that the user ignores or the filter refuses.
-  `spokenWeight` writes the decimal separator of the app language (German "18,3"). Settings of
+- `BrewVoice` (`src/components/brews/brew-voice.ts`) says the weight (needs a scale or a machine that
+  weighs), the time and the brew start and end; `BrewFeedback.follow(session, mode)` begins it, and it ends
+  with the session. The time comes from the ticks of the clock (`brewTimeToSay`), also without a scale,
+  so the time said is the one shown and falls on the multiples of the interval. The weight has one
+  decimal; "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a
+  decimal (`spokenWeight` in `speech-options.ts`). Before the brew the weight on the scale is
+  said (`onScale` of `readings.latest()`), to weigh the beans; while it runs the one that counts for it
+  (`counted`): that of a Meticulous, not of the scale beside it, nothing that the user ignores or the
+  filter refuses, and no cup in the wait for a machine.
+  `spokenWeight` also writes the decimal separator of the app language (German "18,3"). Settings of
   "Speak the brew time only" are moved to the switches by `migrateSpeechSettings`.
 - Values never pile up: a weight or time due while the last one is still said replaces the one
   waiting (`enqueueAnnouncement`), in the native queue and in the live region; other messages are
@@ -1024,7 +1024,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `translate.instant`/`get`/`stream` and of the message calls, as the text value of `key`, `label`
   or `title` properties, and given to the functions in `KEY_COMPOSERS` (with their plural endings).
   A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
-  appends an ending to a key goes into `KEY_COMPOSERS`.
+  appends an ending to a key goes into `KEY_COMPOSERS`. Wherever else a text begins like a key, as
+  far as its first dot, it has to be one or the start of one: the brew session hands its keys on in
+  tables and calls of its own.
 
 ### Rebuilding brews and beans
 
@@ -1051,14 +1053,21 @@ change that rebuilds one of them, in addition to the rules above.
   saving and of the live view build on it, so what a test needs beside a brew is added there.
   A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
   front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
-  is what the machine would get. A new spec there begins with `useBrewSession()`
-  (`use-brew-session.ts`), which hands each test its driver, opens a brew and leaves it at the end.
+  is what the machine would get. All that goes to any of them stands in one order in what `tapWire()`
+  returns (`fake-network.ts`), and what each kind gets to be found and let go in `MACHINE_KINDS`
+  (`machine-kinds.ts`). A new spec there begins with `useBrewSession()` (`use-brew-session.ts`), which
+  hands each test its driver, opens a brew and leaves it at the end. What it hands out as `test()` is an
+  `it()` for a case that asks for nothing of a form: that is played once more on a session that nobody
+  shows (`bare-brew-driver.ts`). A spec about the machine alone begins with a
+  `ScreenWithMachine` (`screen-with-machine.ts`), which has nothing else of a brew.
   Scales and sensors come in two kinds there: `recorded-devices.ts` gives readings without a driver,
   for tests about the recording; those in `devices` of the setup are connected by the Bluetooth service
   of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
   what a device is told, its buttons and a connection that comes and goes. These begin with
   `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices, and those
   about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`).
+  A brew session with nothing of the app around it is a `SessionByHand` (`session-by-hand.ts`): the
+  spec says what is connected, set and chosen.
 
 **R17. What happens after saving a brew lives in the runner.**
 
@@ -1150,10 +1159,31 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Month name, time of day in the app language                             | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)         | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | Average and highest flow of a stored brew, average of its scale alone   | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
+| Run a brew without a view; opened for a screen, ends with it            | `BrewSessions.open()`, `openForFormerForm()`: `BrewRun`, `BrewParts`   | `src/brew-session/`                                           |
+| The screen of a brew: what it opens, reads and has to leave alone       | "Build a screen on a session"                                          | `docs/ARCHITECTURE.md`                                        |
+| What the live graph of the form draws besides what the session tells    | `DrawnBrew`, an input of `brew-brewing-graph`                          | `src/components/brews/brew-brewing-graph/drawn-brew.ts`       |
+| Where a brew stands; what is told of it (started, stopped, marked …)    | `BrewProgress`: `state`, `events$`; what happens to it: `begins()` …   | `src/brew-session/brew-progress.ts`                           |
+| Do all that one reading sets off as one, and tell of it at its end      | `Passes`: `run()`, `tell()`, `tellNow()`, `next()`                     | `src/brew-session/passes.ts`                                  |
+| The shot of an open brew out of what all parts have; another in place   | `BrewShot`: `soFar()`, `atItsEnd()`, `ends()`, `goesOn()`, `show()`    | `src/brew-session/brew-shot.ts`                               |
+| What the devices of a brew are told as it opens, stops, goes on, ends   | `BrewDevices`: `open()`, `begin()`, `stop()`, `goOn()`, `setBack()` …  | `src/brew-session/brew-devices.ts`                            |
+| Start a brew or wait for the first weight; take the start back          | `BrewBeginning`: `ask()`, `waitForWeight()`, `takeBack()`, `drop()`    | `src/brew-session/brew-beginning.ts`                          |
+| What a device that comes or goes means for an open brew                 | `DeviceWatch`, by `deviceChanges$` of `AppOfBrew`                      | `src/brew-session/device-watch.ts`                            |
+| What the buttons of a scale do to an open brew                          | `ScaleButtons`                                                         | `src/brew-session/scale-buttons.ts`                           |
+| Tare a cup that is changed in the first seconds of a barista shot       | `CupWatch`                                                             | `src/brew-session/cup-watch.ts`                               |
+| What lies between the tap and the clock: tare, delay, the wait          | `BrewStart`, a part of that one; `getReadyLate()` in a running brew    | `src/brew-session/brew-start.ts`                              |
+| Ask something of an open brew; what can be asked of it now              | `press()`, `offers`, `enterTime()` of the session, by `BrewActions`    | `src/brew-session/brew-actions.ts`, `rules/brew-offers.ts`    |
+| Take the bloom time or the first drip of a running brew                 | `TakenTimes`; for a view `press('bloom')`                              | `src/brew-session/taken-times.ts`                             |
+| Whether a brew has to wait until its machine was looked for             | `isLookedFor()`, `holdsUpStart()`                                      | `src/brew-session/rules/machine-capabilities.ts`              |
+| Whether the time of a brew begins anew with one of its events           | `countsFromZero()`                                                     | `src/brew-session/rules/start-rules.ts`                       |
+| What the report of a machine means for the times and curve of a brew    | `ReportedShot`: `begins()`, `startsLate()`, `isUnreachable()` …        | `src/brew-session/reported-shot.ts`                           |
 | Record a brew: its graph as it is stored and drawn, average flow        | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
+| What becomes of a reading of an open brew; what is measured of it now   | `ReadingPath`: `recordScale()`, `frame()` …, `latest()`, `changes$`    | `src/brew-session/reading-path.ts`                            |
+| What devices have measured of an open brew so far, once a second        | `MeasuredValues`: `measured`, `weighed()`, `tared()`, `take()` …       | `src/brew-session/measured-values.ts`                         |
+| Show what sensors and machine measure before a brew begins              | `StandingReadings`: `open()`; it is the `standing` of `SensorLinks`    | `src/brew-session/standing-readings.ts`                       |
 | What a reading of the scale means: weight, flow, amount, stop, drip     | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Read the scale of a brew, tare it, run its timer, wait for a weight     | `ScaleLink`: `read()`, `weighs()`, `tare()`, `setBack()` …             | `src/brew-session/scale-link.ts`                              |
 | Read the pressure sensor and the thermometer of a brew; zero, on, off   | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |
+| Whether the pressure of a brew can be set to zero                       | `SensorLinks.canZeroPressure()`, by `supportsZeroing` of the driver    | `src/brew-session/sensor-links.ts`                            |
 | Count the time of a brew or one of its steps (start, pause, resume)     | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
 | When a brew was started                                                 | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
 | The time of a timer as shown, milliseconds as the settings say          | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |
@@ -1161,10 +1191,20 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Whether a shot ends at its weight without the webhook                   | `endsAtWeight()`                                                       | `src/brew-session/rules/machine-capabilities.ts`              |
 | Who delivers each value of a brew as devices come and go; what ends it  | `BrewSources`: `hold()` to `release()`, `follow()` with each of them   | `src/brew-session/`, `rules/measure-sources.ts`               |
 | Whether anything measures a brew; who of them is in reach               | `somethingDelivers()`, `suppliersInReach()`                            | `src/brew-session/rules/measure-sources.ts`                   |
-| Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, e.g. `SanremoBrewMachine`                               | `src/brew-session/machines/`                                  |
+| What is connected for a brew; that a machine is found or goes           | `MachineAtHand`: `connection`, `moments$`                              | `src/brew-session/brew-session.ts`                            |
+| Connect the machine of a method for a screen; what can be chosen there  | `MachineConnections.of()`: `names`, `connectAgain()` …                 | `src/brew-session/machine-connections.service.ts`             |
+| How a machine of each kind is found, asked what it has, and let go      | `accessTo()`, used by `MachineConnections` alone                       | `src/brew-session/machines/machine-access.ts`                 |
+| The driver for the machine of a method                                  | `deviceOfMethod()`                                                     | `src/classes/preparationDevice/index.ts`                      |
+| The machine of an open brew: start, reports, stops, lines of the note   | `MachineLink`: `prepareStart()`, `begin()`, `mayStopAt()`, `notes` …   | `src/brew-session/machine-link.ts`                            |
+| The weights at which machine and webhook end the shot of an open brew   | `WeightStops`: `start()`, `follow()`, `program`, `takeLesson()` …      | `src/brew-session/weight-stops.ts`                            |
+| What the user hears, feels and is told of an open brew                  | `BrewFeedback`: `follow()`, `weightTaken()`; `BrewVoice` speaks for it | `src/components/brews/brew-feedback.ts`, `brew-voice.ts`      |
+| Save a brew by itself a while after its stop, with a countdown          | `AutomaticSave`: `follow()`, `stop()`                                  | `src/app/brew/brew-add/automatic-save.ts`                     |
+| Show a message as a toast or a dialog, by how much it matters           | `UINotice`: `show(key, tone)`                                          | `src/services/uiNotice.service.ts`                            |
+| A weight as it is said, in tenths or whole grams                        | `spokenWeight()`                                                       | `src/services/textToSpeech/speech-options.ts`                 |
+| Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, made by `machineFor()` for the one that is connected    | `src/brew-session/machines/`                                  |
 | What a machine is told for a cause that starts or stops a brew          | `startTriggers()`, `isTap()`, `startAtMachine()`, `machineStopFor()`   | `src/brew-session/rules/`                                     |
 | What has ended a brew; whether its machine is done and it only drips    | `BrewEnd`: `stoppedBy`, `machineIsDone`                                | `src/brew-session/brew-end.ts`                                |
-| Whether a brew is over: by weight, by pressure or with its machine      | `hasShotEndedByWeight()`, `isOverWithMachine()` …                      | `src/stores/brews/shot-end-rules.ts`                          |
+| Whether a brew is over: by weight, by pressure or with its machine      | `MeasuredEnd`, by `hasShotEndedByWeight()`, `isOverWithMachine()` …    | `src/brew-session/`, `src/stores/brews/shot-end-rules.ts`     |
 | What runs for a brew that listens to a machine, and ends with it        | `MachineListening`: `current`, `follow()`, `untilEnd()`, `onEnd()` …   | `src/brew-session/machines/machine-listening.ts`              |
 | A stop that goes out once, and again only if the machine may brew on    | `ShotStop`: `ask()`, `insist()`, `next()` …; `mayBrewOn()`             | `src/brew-session/machines/shot-stop.ts`                      |
 | Rating, heart (a toggle), snowflake and flame in the head of a card     | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |

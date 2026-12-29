@@ -14,6 +14,7 @@ import {
   machinePageSections,
   machineSettingsOf,
   powerOutdated,
+  sanremoLag,
   secondsText,
   stopEntries,
   withLag,
@@ -473,6 +474,26 @@ describe('lagEntries', () => {
     expect(
       lagEntries(device(PreparationDeviceType.GAGGIMATE), [], 'm1'),
     ).toEqual([]);
+  });
+});
+
+describe('sanremoLag', () => {
+  const params = {
+    residualLagTime: 1.1,
+    brewResidualLagTimeP2: 0.7,
+    residualLagTimeP1: 0.4,
+  };
+
+  it('is as it is set for a new brew, by the value for all programs where one has none', () => {
+    expect(sanremoLag(params, 'P2', false)).toBe(0.7);
+    expect(sanremoLag(params, 'P1', false)).toBe(1.1);
+    expect(sanremoLag(params, 'single', false)).toBe(1.1);
+  });
+
+  it('is as the barista mode has learned it, and for a place, which learns none, as in a new brew', () => {
+    expect(sanremoLag(params, 'P1', true)).toBe(0.4);
+    expect(sanremoLag(params, 'P2', true)).toBe(0.9);
+    expect(sanremoLag(params, 'single', true)).toBe(1.1);
   });
 });
 

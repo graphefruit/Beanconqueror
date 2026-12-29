@@ -8,6 +8,7 @@ import {
 
 const NEW_BREW: BrewBarInput = {
   started: false,
+  canResume: false,
   running: false,
   hasTime: false,
   listening: false,
@@ -25,7 +26,12 @@ const NEW_BREW: BrewBarInput = {
 
 const SCALE = { scale: true, canTare: true } as const;
 const RUNNING = { started: true, running: true, hasTime: true } as const;
-const DONE = { started: true, running: false, hasTime: true } as const;
+const DONE = {
+  started: true,
+  canResume: true,
+  running: false,
+  hasTime: true,
+} as const;
 
 describe('brew bar rules', () => {
   describe('brewBarPhase', () => {
@@ -194,6 +200,12 @@ describe('brew bar rules', () => {
         side: ['tare', 'reset', 'resume', 'rate'],
         main: 'save',
       });
+    });
+
+    it('does not go on with a brew that cannot', () => {
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...DONE, canResume: false }).side,
+      ).toEqual(['reset']);
     });
 
     it('leaves out the rating when its field is hidden', () => {

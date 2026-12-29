@@ -3,10 +3,10 @@ import type { ClockTime } from './timer-status';
 
 /**
  * Whether a weight sets the first drip of an espresso: the threshold is
- * reached and the brew has no first drip yet, so a time once set is never
- * overwritten. Not within the first second: 0 s stands for none, and a scale
- * may still report the cup then, as a start by pressure or temperature does not
- * wait until it is tared. The barista page records no first drip.
+ * reached, and the brew still wants one. Not within the first second: 0 s
+ * stands for none, and a scale may still report the cup then, as a start by
+ * pressure or temperature does not wait until it is tared. The barista page
+ * records no first drip.
  */
 export function firstDripReached(input: {
   style: PREPARATION_STYLE_TYPE | undefined;
@@ -14,18 +14,20 @@ export function firstDripReached(input: {
   threshold: number;
   /** Whole seconds of the clock of the brew. */
   seconds: number;
-  firstDripSec: number;
-  /** Asked last: it runs for every weight that reaches the threshold. */
-  fieldShown: () => boolean;
+  /**
+   * Its field is shown, and no time stands in it: one that is set is never
+   * overwritten. Asked last, as it runs for every weight that reaches the
+   * threshold.
+   */
+  wanted: () => boolean;
   baristamode: boolean;
 }): boolean {
   return (
     input.style === PREPARATION_STYLE_TYPE.ESPRESSO &&
     input.weight >= input.threshold &&
     input.seconds > 0 &&
-    input.firstDripSec <= 0 &&
     !input.baristamode &&
-    input.fieldShown()
+    input.wanted()
   );
 }
 

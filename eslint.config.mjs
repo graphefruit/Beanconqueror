@@ -6,6 +6,11 @@ import playwright from 'eslint-plugin-playwright';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+const BLUETOOTH_IMPORTS = {
+  group: ['**/coffeeBluetoothDevices/**', 'cordova-plugin-ble-central'],
+  message: 'Device state comes from DeviceState (R3).',
+};
+
 /** Imports the redesigned screens and building blocks do without (DEVELOPING.md, R2-R4, R12). */
 const REDESIGN_IMPORTS = [
   {
@@ -17,10 +22,7 @@ const REDESIGN_IMPORTS = [
     ],
     message: 'Read a store and write through its commands (R2).',
   },
-  {
-    group: ['**/coffeeBluetoothDevices/**', 'cordova-plugin-ble-central'],
-    message: 'Device state comes from DeviceState (R3).',
-  },
+  BLUETOOTH_IMPORTS,
   {
     group: ['**/queueService/**', '**/appEvent/**'],
     message: 'Changes come from store signals, not from a bus (R3).',
@@ -91,9 +93,8 @@ const REDESIGN_SYNTAX = [
   },
 ];
 
-/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4). */
-const SESSION_IMPORTS = [
-  ...REDESIGN_IMPORTS,
+/** What stands above the brew session, a layer below the screens (DEVELOPING.md, R4). */
+const ABOVE_SESSION = [
   {
     group: [
       '**/app/**',
@@ -109,6 +110,12 @@ const SESSION_IMPORTS = [
     group: ['**/native/**'],
     message: 'The brew session runs without native plugins.',
   },
+];
+
+/** Imports the brew session does without. */
+const SESSION_IMPORTS = [
+  ...REDESIGN_IMPORTS,
+  ...ABOVE_SESSION,
   {
     // Every package but these: a list of the plugins would let the next one pass.
     regex: '^(?!\\.|src/|@angular/|(rxjs|moment)(/|$))',
@@ -121,6 +128,41 @@ const SESSION_IMPORTS = [
     allowTypeImports: true,
     message:
       'Of Angular the brew session uses signals only; import a type with "import type".',
+  },
+];
+
+const FOR_THE_SERVICE =
+  'The service gives a brew what it has of the app and its end; all else is a part of the session.';
+
+/** The same for the one file in which a brew session meets the app around it. */
+const SESSION_SERVICE_IMPORTS = [
+  ...REDESIGN_IMPORTS.filter((imports) => imports !== BLUETOOTH_IMPORTS),
+  ...ABOVE_SESSION,
+  {
+    regex:
+      '^(?!\\.|src/|@angular/core$|@ionic/angular$|@ngx-translate/core$|rxjs(/|$))',
+    message: FOR_THE_SERVICE,
+  },
+  {
+    regex: '^@angular/core$',
+    allowImportNames: [
+      'DestroyRef',
+      'effect',
+      'inject',
+      'Service',
+      'untracked',
+    ],
+    message: FOR_THE_SERVICE,
+  },
+  {
+    regex: '^@ionic/angular$',
+    allowImportNames: ['Platform'],
+    message: FOR_THE_SERVICE,
+  },
+  {
+    regex: '^@ngx-translate/core$',
+    allowImportNames: ['TranslateService'],
+    message: FOR_THE_SERVICE,
   },
 ];
 
@@ -146,6 +188,11 @@ const SESSION_SYNTAX = [
       'What the brew session needs comes in as a parameter, not from a static instance (R4).',
   },
 ];
+
+/** The file that holds the machine of a brew takes it from the app and ends it with the screen, so it injects. */
+const SESSION_MACHINE_IMPORTS = SESSION_IMPORTS.filter(
+  ({ regex }) => regex !== '^@angular/',
+);
 
 /** UI files from before the redesign rules. Whoever rebuilds one takes it out here; no file is added. */
 const OLD_UI_FILES = [
@@ -488,6 +535,12 @@ export default defineConfig(
     },
   },
   {
+    files: ['src/brew-session/brew-sessions.service.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_SERVICE_IMPORTS }],
+    },
+  },
+  {
     // Rules calculate with plain data (R4, R19).
     files: ['src/brew-session/rules/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
@@ -567,6 +620,12 @@ export default defineConfig(
           message: 'A rule only calculates: no storage, no timer, no DOM (R4).',
         })),
       ],
+    },
+  },
+  {
+    files: ['src/brew-session/machine-connections.service.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_MACHINE_IMPORTS }],
     },
   },
   {
