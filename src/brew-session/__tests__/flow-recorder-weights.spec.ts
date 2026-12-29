@@ -51,6 +51,7 @@ describe('FlowRecorder with weights', () => {
           ...source,
           maxRise: BREW_FORM.cup.maxRise,
           settled: true,
+          now: recorder.now,
         });
         if (effect.resetSmoothing) {
           scale.resetSmoothedValue();
@@ -62,10 +63,11 @@ describe('FlowRecorder with weights', () => {
             accepted,
             readingsPerSecond,
             { grams: target, lag: 0.9, ahead: true },
+            BREW_FORM.cup.maxRise,
           );
           recorder.prediction(sample, scale.getScaleType());
         }
-        recorder.weight(reading, source);
+        recorder.weight(reading, source, reported.actual);
       });
       const begin = brew.now;
       for (const [ms, grams] of readings) {

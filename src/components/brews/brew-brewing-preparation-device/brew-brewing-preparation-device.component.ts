@@ -69,6 +69,7 @@ import { Brew } from '../../../classes/brew/brew';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { BluetoothPreparationDevice } from '../../../classes/preparationDevice/bluetoothPreparationDevice';
 import {
   GaggimateDevice,
   GaggimateParams,
@@ -103,6 +104,8 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { AppNumberPipe } from '../../../pipes/app-number';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
+import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
@@ -342,6 +345,7 @@ export class BrewBrewingPreparationDeviceComponent
   private readonly modalController = inject(ModalController);
   // Taken when a sheet opens: the tests of the other machines provide neither.
   private readonly injector = inject(Injector);
+  private readonly network = inject(LocalNetworkAccess);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brew = signal<Brew | undefined>(undefined);
   @Input() public set data(value: Brew) {
@@ -362,6 +366,9 @@ export class BrewBrewingPreparationDeviceComponent
   public readonly moments = output<MachineMoment>();
 
   private readonly machine = inject(MachineConnections).open();
+  private webhookAsked = false;
+  /** Counts the connections begun; one that waited for the user may be outdated. */
+  private connectRun = 0;
   private readonly shownMachine = signal<ShownMachine>({
     type: undefined,
     deviceSet: undefined,
@@ -802,6 +809,7 @@ export class BrewBrewingPreparationDeviceComponent
     /**
      * If we change the preparation device, we may have the previous device still connected, so disconnect it.
      */
+    const run = ++this.connectRun;
     await this.disconnectCurrentDevice();
     this.startsStop = !this.isEdit && !this.baristamode && !repeat;
     // New settings have none yet; they take theirs while the machine connects.
@@ -816,26 +824,17 @@ export class BrewBrewingPreparationDeviceComponent
     this.setUIParams();
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
-    // None either where the form was left meanwhile: it follows its method a moment later.
-    const search =
-      connectedDevice &&
-      this.machine.look({
-        method: this.preparation,
-        driver: connectedDevice,
-      });
-    if (search) {
-      try {
-        await this.instanceConnectedDevice(search, connectedDevice, _brew);
-      } catch (error) {
-        this.uiLog.error('Preparation device could not be connected', error);
-        search.drop();
-        await this.uncover(search);
-        this.reportNotConnected();
-      }
-      if (search.isGivenBack) {
-        // The form was left, or another search has begun and says itself how that goes.
-        return;
-      }
+    const allowed = await this.mayConnect(connectedDevice);
+    // The form was left, or has another method, while the user was asked.
+    if (run !== this.connectRun) {
+      return;
+    }
+    const search = allowed
+      ? await this.connectMachine(connectedDevice, _brew)
+      : undefined;
+    if (search?.isGivenBack) {
+      // The form was left, or another search has begun and says itself how that goes.
+      return;
     }
     const { type, params } = this.data.preparationDeviceBrew;
     if (
@@ -849,6 +848,57 @@ export class BrewBrewingPreparationDeviceComponent
     }
     this.setUIParams();
     search?.settle();
+    // One refusal is told once, not for the machine and the webhook.
+    if (allowed) {
+      void this.askForWebhook();
+    }
+  }
+
+  /** Undefined where the method has none, or where the form was left: it follows its method a moment later. */
+  private async connectMachine(
+    driver: PreparationDevice | undefined,
+    _brew: Brew,
+  ): Promise<MachineSearch | undefined> {
+    const search =
+      driver && this.machine.look({ method: this.preparation, driver });
+    if (search) {
+      try {
+        await this.instanceConnectedDevice(search, driver, _brew);
+      } catch (error) {
+        this.uiLog.error('Preparation device could not be connected', error);
+        search.drop();
+        await this.uncover(search);
+        this.reportNotConnected();
+      }
+    }
+    return search;
+  }
+
+  private mayConnect(device: PreparationDevice | undefined): Promise<boolean> {
+    return !device || device instanceof BluetoothPreparationDevice
+      ? Promise.resolve(true)
+      : this.network.allowedOrTold(
+          this.preparation.connectedPreparationDevice.url,
+          'unasked',
+        );
+  }
+
+  /**
+   * The webhook stops the shot, when it is too late for a question: it comes
+   * with the form. A refusal is told once, not again with every method.
+   */
+  private async askForWebhook(): Promise<void> {
+    const { active, url } = this.settings?.brew_by_weight_webhook ?? {};
+    if (this.isEdit || this.preparationDeviceConnected()) {
+      return;
+    }
+    const run = this.connectRun;
+    const wanted = () =>
+      run === this.connectRun && !this.brewComponent?.timer?.isTimerRunning();
+    if (active && url && !this.webhookAsked && wanted()) {
+      this.webhookAsked = true;
+      await this.network.allowedOrTold(url, 'unasked', wanted);
+    }
   }
 
   private async instanceConnectedDevice(
@@ -1172,6 +1222,7 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   public ngOnDestroy(): void {
+    this.connectRun++;
     this.machine.dispose();
   }
 

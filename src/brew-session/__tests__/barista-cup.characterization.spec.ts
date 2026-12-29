@@ -138,11 +138,11 @@ describe('The cup of a barista shot', () => {
       .toBe(0);
   });
 
-  test('is tared when it is lifted in second 6, and the machine is stopped in second 7', async () => {
+  test('is tared when it is lifted in second 6, which stops nothing: the jump back to 0 g is no flow', async () => {
     const barista = await open();
     await runUntil(barista, 6);
     barista.scale.put({ vessel: -50 });
-    expect(await secondOfTheStop(barista)).toBe(7);
+    expect(await secondOfTheStop(barista)).toBeUndefined();
     expect(taresOf(barista)).toBe(1);
   });
 

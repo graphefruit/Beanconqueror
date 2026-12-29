@@ -16,6 +16,7 @@ import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { advance, withMockClock } from '../../test-utils/fake-clock';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { LocalNetworkAccess } from '../local-network-access.service';
 import { MACHINE_ANSWER_MS, MachineLink } from '../machine-link.service';
 import { UILog } from '../uiLog';
 import { UIPreparationHelper } from '../uiPreparationHelper';
@@ -42,6 +43,7 @@ describe('MachineLink', () => {
   let getConnectedDevice: jasmine.Spy;
   let bluetooth: jasmine.SpyObj<CoffeeBluetoothDevicesService>;
   let link: MachineLink;
+  let allowed: jasmine.Spy;
 
   beforeEach(() => {
     device = null;
@@ -60,8 +62,13 @@ describe('MachineLink', () => {
         'scanForDevicesAndReport',
       ],
     );
+    allowed = jasmine.createSpy('allowed').and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: LocalNetworkAccess,
+          useValue: { allowed, allowedOrTold: allowed },
+        },
         { provide: UIPreparationHelper, useValue: { getConnectedDevice } },
         { provide: CoffeeBluetoothDevicesService, useValue: bluetooth },
         { provide: Platform, useValue: { is: () => false } },
@@ -85,6 +92,33 @@ describe('MachineLink', () => {
       PreparationDeviceType.XENIA,
     );
     expect(legacy.connectedPreparationDevice.url).toBe('http://xenia.local');
+  });
+
+  it('asks no machine the phone keeps the app away from', async () => {
+    const deviceConnected = jasmine.createSpy('deviceConnected');
+    const turnOnMachine = jasmine.createSpy('turnOnMachine');
+    device = fake(SanremoYOUDevice, { deviceConnected, turnOnMachine });
+    allowed.and.resolveTo(false);
+
+    expect(await link.reachable(method())).toBe('blocked');
+    expect(await link.readPower(method())).toBe('offline');
+    expect(await link.switchPower(method(), 'on')).toBeFalse();
+    expect(deviceConnected).not.toHaveBeenCalled();
+    expect(turnOnMachine).not.toHaveBeenCalled();
+    // The state shown in a menu is no reason to ask a user again who refused.
+    expect(allowed.calls.allArgs()).toEqual([
+      ['http://10.0.0.2', 'always'],
+      ['http://10.0.0.2', 'unasked'],
+      ['http://10.0.0.2', 'always'],
+    ]);
+  });
+
+  it('needs no access to the network for a Bluetooth machine', async () => {
+    const move2 = method();
+    move2.connectedPreparationDevice.type = PreparationDeviceType.MOVE2;
+    await link.allowed(move2, 'always');
+
+    expect(allowed).toHaveBeenCalledOnceWith(undefined, 'always');
   });
 
   describe('reachable', () => {

@@ -505,21 +505,24 @@ for (const language of ['en', 'de'] as const) {
     test('the statistics work by keyboard', async ({ page }) => {
       await start(page, language);
       await show(page, '/home/profile/statistic');
-      const brews = statisticScreen(page, 'overview').getByRole('button', {
+      const overview = statisticScreen(page, 'overview');
+      // A key pressed before a screen has come in is lost: its title takes the
+      // focus as it does.
+      await expect(
+        overview.getByRole('heading', { level: 1, name: t('NAV_STATISTICS') }),
+      ).toBeFocused();
+      const brews = overview.getByRole('button', {
         name: startsWith(`${t('STATISTIC_TAB_BREWS')} `),
       });
       await brews.focus();
       await page.keyboard.press('Enter');
       const shown = statisticScreen(page, 'page');
-      // The page comes in when its title gets the focus. A row that has it
-      // before that loses it again, and on a busy runner the page waits a
-      // while behind the first one of the start.
       await expect(
         shown.getByRole('heading', {
           level: 1,
           name: t('STATISTIC_TAB_BREWS'),
         }),
-      ).toBeFocused({ timeout: 10_000 });
+      ).toBeFocused();
 
       // The period: a row that opens a sheet; the arrow keys only move the focus.
       const period = shown.getByRole('button', {
@@ -536,9 +539,7 @@ for (const language of ['en', 'de'] as const) {
       const allTime = periods.getByRole('radio', {
         name: startsWith(t('STATISTIC_RANGE_ALL_TIME')),
       });
-      // The focus comes once the sheet is in. Opened while the page is still
-      // coming in, on a busy runner that took longer than one check waits.
-      await expect(allTime).toBeFocused({ timeout: 10_000 });
+      await expect(allTime).toBeFocused();
       await page.keyboard.press('ArrowDown');
       const thisMonth = periods.getByRole('radio', {
         name: startsWith(t('STATISTIC_RANGE_THIS_MONTH')),

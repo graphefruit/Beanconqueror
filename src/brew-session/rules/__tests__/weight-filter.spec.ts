@@ -11,7 +11,7 @@ import type { ScaleReading } from '../scale-reading';
 import {
   filterWeight,
   scaleHasSettled,
-  type AcceptedWeight,
+  type SeenWeight,
   type WeightFilter,
 } from '../weight-filter';
 
@@ -22,11 +22,12 @@ const AN_ESPRESSO: WeightFilter = {
   scaleType: ScaleType.DECENT,
   maxRise: BREW_FORM.cup.maxRise,
   settled: true,
+  now: 0,
 };
 const BARISTA = { maxRise: BARISTA_SERIES.cup.maxRise };
 
-const weights = (grams: readonly number[]): AcceptedWeight[] =>
-  grams.map((weight) => ({ weight }));
+const weights = (grams: readonly number[]): SeenWeight[] =>
+  grams.map((weight) => ({ weight, reported: weight, unixTime: 0 }));
 
 /** Filters one reading after the given weights were taken over. */
 function filtered(
@@ -69,7 +70,7 @@ function weigh(
   filter: Partial<WeightFilter> = {},
 ): ScaleReading[] {
   const scale = new RecordedScale();
-  const accepted: (ScaleReading & AcceptedWeight)[] = [];
+  const accepted: (ScaleReading & SeenWeight)[] = [];
   scale.flowChange.subscribe((reported) => {
     const { reading, effect } = filterWeight(reported, accepted, {
       ...AN_ESPRESSO,
@@ -78,7 +79,12 @@ function weigh(
     if (effect.resetSmoothing) {
       scale.resetSmoothedValue();
     }
-    accepted.push({ ...reading, weight: reading.actual });
+    accepted.push({
+      ...reading,
+      weight: reading.actual,
+      reported: reported.actual,
+      unixTime: 0,
+    });
   });
   for (const [, brew] of readings) {
     scale.put({ brew });
@@ -225,6 +231,46 @@ describe('filterWeight', () => {
       smoothed: 20.1,
       oldSmoothed: 20,
       notMutatedWeight: 20,
+    });
+  });
+
+  describe('after a gap in the connection', () => {
+    /** Filters a reading every 100 ms, `gap` ms after a weight of 20.4 g. */
+    function afterGap(gap: number, grams: readonly number[]): number[] {
+      const accepted: SeenWeight[] = [20.2, 20.4].map((weight, i) => ({
+        weight,
+        reported: weight,
+        unixTime: i * 100,
+      }));
+      return grams.map((reported, i) => {
+        const now = 100 + gap + (i + 1) * 100;
+        const { actual: weight } = filterWeight(
+          { actual: reported, notMutatedWeight: reported },
+          accepted,
+          { ...AN_ESPRESSO, now },
+        ).reading;
+        accepted.push({ weight, reported, unixTime: now });
+        return weight;
+      });
+    }
+
+    it('takes the weight over again once it ran on steadily for a second', () => {
+      expect(afterGap(8000, Array(12).fill(36.4))).toEqual([
+        ...Array(10).fill(20.4),
+        36.4,
+        36.4,
+      ]);
+    });
+
+    it('still takes none over that no coffee explains', () => {
+      expect(new Set(afterGap(0, Array(600).fill(259)))).toEqual(
+        new Set([20.4]),
+      );
+    });
+
+    it('goes on from the weight that it has taken over', () => {
+      const [last] = afterGap(8000, [...Array(11).fill(36.4), 36.6]).slice(-1);
+      expect(last).toBe(36.6);
     });
   });
 

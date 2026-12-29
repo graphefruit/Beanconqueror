@@ -8,6 +8,7 @@ const TEMPERATURE_REJECTION_PATTERNS: readonly RegExp[] = [
   /\b(?:unsupported|not supported|deprecated)\b(?:\s+(?:parameter|setting|value))?[\s:'"`-]*\btemperature\b["'`]?/i,
   /\btemperature\b[\s\S]{0,160}\bonly\s+(?:the\s+)?default\b/i,
   /\bonly\s+(?:the\s+)?default\b[\s\S]{0,160}\btemperature\b/i,
+  /\btemperature\b\s+is\s+controlled\s+by\b/i,
 ];
 const temperatureRejectingIdentities = new Set<string>();
 
@@ -87,6 +88,17 @@ function dig(obj: unknown, ...keys: (string | number)[]): unknown {
   return cur;
 }
 
+/**
+ * The text of an answer. A Mistral model that thinks answers with a list of
+ * blocks instead of a text; its thoughts are blocks without a text of their own.
+ */
+function answerText(content: unknown): string {
+  const texts: unknown[] = Array.isArray(content)
+    ? content.map((block: unknown) => dig(block, 'text'))
+    : [content];
+  return texts.filter((text) => typeof text === 'string').join('');
+}
+
 // ── OpenAI-compatible protocol ───────────────────────────────────────
 //
 // Used by OpenAI, Google (Gemini), Mistral, OpenRouter, and Custom.
@@ -133,7 +145,7 @@ class OpenAICompatibleProtocol implements ProviderProtocol {
     const usage = dig(body, 'usage') as
       { prompt_tokens: number; completion_tokens: number } | undefined;
     return {
-      content: String(dig(body, 'choices', 0, 'message', 'content') ?? ''),
+      content: answerText(dig(body, 'choices', 0, 'message', 'content')),
       model: String(dig(body, 'model') ?? ''),
       usage,
     };

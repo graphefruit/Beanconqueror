@@ -43,6 +43,7 @@ import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { LocalNetworkAccess } from '../../services/local-network-access.service';
 import { ScreenLoader } from '../../services/screenLoader/screen-loader.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -188,6 +189,10 @@ function storedBrew({ stored, storedGraph }: BrewSetup): Brew {
 /** What a brew calls, but nothing a test looks at. */
 const WITHOUT_A_PART: readonly Provider[] = [
   { provide: HttpClient, useValue: {} },
+  {
+    provide: LocalNetworkAccess,
+    useValue: { allowedOrTold: () => Promise.resolve(true) },
+  },
   { provide: NavController, useValue: {} },
   { provide: ThemeService, useValue: { dark: signal(false) } },
   {

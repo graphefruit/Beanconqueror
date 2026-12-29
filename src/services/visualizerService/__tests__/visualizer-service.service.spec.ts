@@ -6,6 +6,7 @@ import { BrewFlow, IBrewWeightFlow } from '../../../classes/brew/brewFlow';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { LocalNetworkAccess } from '../../local-network-access.service';
 import { UIAlert } from '../../uiAlert';
 import { UIBaristamodeBrewStorage } from '../../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../../uiBeanStorage';
@@ -513,6 +514,22 @@ describe('VisualizerService', () => {
       expect(sent.water.name).toBe('');
       expect(sent.brewFlow.weight).toEqual([{ actual_weight: 36 }]);
       expect(storedBrews()[1].customInformation.visualizer_id).toBe('shot-1');
+    });
+
+    it('uploads nothing to an own server the phone keeps the app away from', async () => {
+      const allowed = spyOn(
+        TestBed.inject(LocalNetworkAccess),
+        'allowed',
+      ).and.resolveTo(false);
+      const brew = await storedBrew();
+
+      await expectAsync(service.uploadToVisualizer(brew)).toBeRejected();
+
+      expect(allowed).toHaveBeenCalledOnceWith(
+        'https://visualizer.example/',
+        'unasked',
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('uploads nothing, tells so and logs the cause when the brew cannot be put together', async () => {

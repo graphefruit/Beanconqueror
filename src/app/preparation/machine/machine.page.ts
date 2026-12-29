@@ -5,6 +5,7 @@ import {
   inject,
   input,
   OnInit,
+  signal,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -29,6 +30,8 @@ import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
 import { appText } from '../../../services/i18n/app-language';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
+import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
   deviceRowView,
@@ -112,6 +115,8 @@ function testReading(type: PreparationDeviceType): TestReading {
 export class MachinePage implements OnInit {
   private readonly store = inject(PreparationStore);
   private readonly menu = inject(PreparationMenu);
+  private readonly link = inject(MachineLink);
+  private readonly network = inject(LocalNetworkAccess);
   private readonly writes = inject(MachineWrites);
   private readonly text = appText();
   private readonly modalController = inject(ModalController);
@@ -164,9 +169,14 @@ export class MachinePage implements OnInit {
   protected readonly row = computed(() =>
     deviceRowView(this.power(), this.switchable()),
   );
+  /** The sections talk to the machine as they open, so they wait for the permission. */
+  protected readonly access = signal<'asking' | 'allowed' | 'blocked'>(
+    this.network.needed ? 'asking' : 'allowed',
+  );
   // A Sanremo YOU that does not answer may have a new address in the Wi-Fi.
   protected readonly lost = computed(
     () =>
+      this.access() === 'allowed' &&
       this.power() === 'offline' &&
       this.type() === PreparationDeviceType.SANREMO_YOU,
   );
@@ -187,8 +197,17 @@ export class MachinePage implements OnInit {
   private async readPower(): Promise<void> {
     const preparation = this.preparation();
     if (preparation) {
+      const allowed =
+        !this.network.needed ||
+        (await this.link.allowed(preparation, 'unasked'));
+      this.access.set(allowed ? 'allowed' : 'blocked');
       await this.menu.readPower(preparation);
     }
+  }
+
+  protected async openSettings(): Promise<void> {
+    await this.network.openSettings();
+    await this.readPower();
   }
 
   /** The Sanremo part reached the machine, or lost it: the device row follows. */

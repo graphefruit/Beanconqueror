@@ -64,7 +64,13 @@ export function knownDevices({
 /** The events of a device that someone listens to. */
 export function heardEvents(device: object): string[] {
   return Object.entries(device)
-    .filter(([, event]) => event instanceof EventEmitter && event.observed)
+    .filter(
+      ([name, event]) =>
+        event instanceof EventEmitter &&
+        event.observed &&
+        // The service of the app hears that as long as the scale is connected, with or without a brew.
+        name !== 'connectionLost',
+    )
     .map(([name]) => name);
 }
 

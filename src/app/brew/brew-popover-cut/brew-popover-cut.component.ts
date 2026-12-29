@@ -45,23 +45,41 @@ import {
   RangeNameDirective,
   spokenValueText,
 } from '../../../directive/range-name.directive';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
   calculateCutBounds,
-  cutPreviewWeight,
+  cutWeights,
   FlowCutSave,
+  FlowCutWeights,
   performFlowCut,
+  replacedAmounts,
+  WeighedAmount,
+  weighedAmounts,
 } from '../../../stores/brews/flow-cut-rules';
 
 const CHART_HEIGHT = 200;
 /** An arrow key moves a knob by 0.1 s, PageUp/PageDown by 1 s; a finger keeps ms. */
 export const CUT_KEY_STEP = 0.1;
 
+const AMOUNT_NAMES: Readonly<Record<WeighedAmount, string>> = {
+  brew_quantity: 'BREW_DATA_BREW_QUANTITY',
+  brew_beverage_quantity: 'BREW_DATA_BREW_BEVERAGE_QUANTITY',
+};
+
 interface CutRange {
   lower: number;
   upper: number;
+}
+
+/** A weighed amount of the brew after the cut. */
+interface NewWeight {
+  /** The text key of its name, as in the brew form. */
+  readonly name: string;
+  /** Undefined where the brew keeps the amount it has. */
+  readonly grams: number | undefined;
 }
 
 @Component({
@@ -111,8 +129,8 @@ export class BrewPopoverCutComponent {
     lower: 0,
     upper: this.maxTime(),
   }));
-  public readonly newFinalWeight = computed(() =>
-    cutPreviewWeight(this.flowProfile(), this.cutRange().upper),
+  public readonly newWeights = computed(() =>
+    this.newWeightsAt(this.cutRange().upper),
   );
   public readonly duration = computed(
     () => this.cutRange().upper - this.cutRange().lower,
@@ -127,19 +145,23 @@ export class BrewPopoverCutComponent {
   /** Ionic draws two knobs wrong while the modal still moves in. */
   public readonly loaded = signal(false);
 
-  /** What the knobs say after their value: the result of the cut. */
-  public readonly cutSummary = (range: CutRange): string => {
-    return String(
-      this.translate.instant('A11Y.CUT_FLOW_PROFILE_RESULT', {
-        duration: spokenValueText(range.upper - range.lower, 0.01, 's'),
-        weight: spokenValueText(
-          cutPreviewWeight(this.flowProfile(), range.upper),
-          0.01,
-          'g',
-        ),
+  /** What the knobs say after their value: the result of the cut, as shown. */
+  public readonly cutSummary = ({ lower, upper }: CutRange): string =>
+    [
+      this.translate.instant('A11Y.CUT_FLOW_PROFILE_NEW_DURATION', {
+        duration: spokenValueText(upper - lower, 0.01, 's'),
       }),
-    );
-  };
+      ...this.newWeightsAt(upper).map(({ name, grams }) =>
+        String(
+          this.translate.instant('A11Y.CELL_VALUE', {
+            label: this.translate.instant(name),
+            value: grams
+              ? spokenValueText(grams, 0.01, 'g')
+              : this.translate.instant('CUT_FLOW_PROFILE_WEIGHT_UNCHANGED'),
+          }),
+        ),
+      ),
+    ].join(', ');
 
   private readonly width = signal(0);
   private renderer: UplotRenderer | null = null;
@@ -220,6 +242,29 @@ export class BrewPopoverCutComponent {
     this.renderer?.setCutMarkers([lower, upper]);
   }
 
+  private weightsAt(upper: number): FlowCutWeights {
+    const brew = this.brew();
+    return cutWeights(this.flowProfile(), upper, {
+      espresso:
+        brew.getPreparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+      handedOver: !!brew.customInformation?.imported,
+    });
+  }
+
+  /**
+   * One for each weighed amount wherever the knobs are: a row that came and
+   * went would move the slider below it under the finger.
+   */
+  private newWeightsAt(upper: number): NewWeight[] {
+    const brew = this.brew();
+    const weights = this.weightsAt(upper);
+    const replaced = replacedAmounts(brew, weights);
+    return weighedAmounts(brew, weights).map((amount) => ({
+      name: AMOUNT_NAMES[amount],
+      grams: replaced.includes(amount) ? weights[amount] : undefined,
+    }));
+  }
+
   public onRangeInput(event: Event): void {
     const value = (event as RangeCustomEvent).detail.value;
     if (typeof value === 'object') {
@@ -232,6 +277,7 @@ export class BrewPopoverCutComponent {
     const { lower, upper } = this.cutRange();
     const ms = Math.round((upper - lower) * 1000);
     const cut: FlowCutSave = {
+      ...this.weightsAt(upper),
       ...performFlowCut(this.flowProfile(), lower, upper, this.brew()),
       // Readers add the two, so the seconds are cut and only the rest follows.
       brew_time: Math.floor(ms / 1000),

@@ -83,7 +83,7 @@ sequenceDiagram
     App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s)
     App->>Helper: setAppReady(1)
     App->>App: __checkStartupView(): start view, without the form of a new brew<br/>when a link opened the app
-    App->>App: after the first frame: BrewReferencesService.logMissingReferences(),<br/>UIBrewHelper.loadBrewForm(), AttachmentManifestService.start() (background, native only)
+    App->>App: after the first frame: BrewReferencesService.logMissingReferences(),<br/>UIBrewHelper.loadBrewForm(), AttachmentManifestService.start() (background, native only),<br/>initialDataTrackings() (background)
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,

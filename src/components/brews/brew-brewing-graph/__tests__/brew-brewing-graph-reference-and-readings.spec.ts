@@ -1,5 +1,3 @@
-import { ModalController } from '@ionic/angular';
-
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import type { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';

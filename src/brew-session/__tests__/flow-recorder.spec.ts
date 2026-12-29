@@ -145,11 +145,13 @@ describe('FlowRecorder', () => {
     brew.weigh(0, [30, 31, 32]);
     brew.at(300);
     const { accepted, now } = recorder;
-    const { sample } = predictStop({ weight: 33, unixTime: now }, accepted, 3, {
-      grams: 36,
-      lag: 0.9,
-      ahead: true,
-    });
+    const { sample } = predictStop(
+      { weight: 33, unixTime: now },
+      accepted,
+      3,
+      { grams: 36, lag: 0.9, ahead: true },
+      10,
+    );
     recorder.prediction(sample, ScaleType.LUNAR);
     brew.weigh(300, [33]);
 
@@ -266,7 +268,7 @@ describe('FlowRecorder', () => {
       const { accepted, now } = recorder;
       const target = { grams: 36, lag: 0.9, ahead: true };
       const next = { weight: 9, unixTime: now };
-      const { sample } = predictStop(next, accepted, 2, target);
+      const { sample } = predictStop(next, accepted, 2, target, 10);
       recorder.prediction(sample, ScaleType.LUNAR);
 
       const lengths = Object.entries(recorder.flow).map(

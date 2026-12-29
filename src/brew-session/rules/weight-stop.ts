@@ -1,5 +1,6 @@
 import type { IBrewByWeight } from '../../classes/brew/brewFlow';
 import type { CupWeight } from './weight-filter';
+import { firstAfterJump } from './weight-jump';
 
 /** The weight at which a machine or the webhook has to end a shot. */
 export interface WeightStopTarget {
@@ -43,21 +44,23 @@ const MISCOUNTED = 3000;
  * `recorded` ends with the one before it.
  *
  * @param perSecond how many readings the last whole second had, or those so far
+ * @param maxRise more grams than that from one weight to the next are no flow, see BrewMode
  */
 export function predictStop(
   last: CupWeight,
   recorded: readonly CupWeight[],
   perSecond: number,
   target: WeightStopTarget,
+  maxRise: number,
 ): { readonly hit: boolean; readonly sample: StopSample } {
   const { weight } = last;
   // One weight a second makes no line, either.
   const byTime =
     perSecond < 2 || wasHeldUp(last, recorded)
-      ? paceByTime(last, recorded, perSecond)
+      ? paceByTime(last, recorded, perSecond, maxRise)
       : undefined;
   const { flow, untilNextReading } = byTime ?? {
-    flow: flowByCount(weight, recorded, perSecond),
+    flow: flowByCount(weight, recorded, perSecond, maxRise),
     untilNextReading: +(1 / perSecond).toFixed(2),
   };
   const flowsOn = untilNextReading + target.lag;
@@ -102,12 +105,14 @@ function flowByCount(
   weight: number,
   recorded: readonly CupWeight[],
   perSecond: number,
+  maxRise: number,
 ): number {
   const points: Point[] = [];
   const before = perSecond > 1 ? recorded.slice(1 - perSecond) : [];
+  const start = firstAfterJump(gramsUpTo(weight, before), maxRise);
   before.forEach(({ weight: grams }, i) => {
     // At 0 g no coffee has reached the cup yet.
-    if (grams) {
+    if (grams && i >= start) {
       points.push([i, grams]);
     }
   });
@@ -133,12 +138,14 @@ function wasHeldUp(
 
 /**
  * Since the last weight that is a second old, by the time between the two.
- * Undefined where there is none, or where the clock of the device was set back.
+ * Undefined where there is none, where the weight has jumped since, or where the clock of the
+ * device was set back.
  */
 function paceByTime(
   last: CupWeight,
   recorded: readonly CupWeight[],
   perSecond: number,
+  maxRise: number,
 ): Pace | undefined {
   for (let i = recorded.length - 1; i >= 0; i--) {
     const { weight, unixTime } = recorded[i];
@@ -147,6 +154,9 @@ function paceByTime(
       return undefined;
     }
     if (seconds >= 1) {
+      if (firstAfterJump(gramsUpTo(last.weight, recorded.slice(i)), maxRise)) {
+        return undefined;
+      }
       const between = seconds / (recorded.length - i);
       return {
         flow: +((last.weight - weight) / seconds).toFixed(2),
@@ -156,6 +166,11 @@ function paceByTime(
   }
   return undefined;
 }
+
+const gramsUpTo = (last: number, before: readonly CupWeight[]): number[] => [
+  ...before.map(({ weight }) => weight),
+  last,
+];
 
 /**
  * The slope of the line that fits the points best (least squares). It is rounded

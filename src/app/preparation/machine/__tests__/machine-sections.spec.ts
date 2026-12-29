@@ -242,6 +242,29 @@ describe('machine sections', () => {
       expect(element.textContent).not.toContain('STATISTICS');
     });
 
+    it('leaves a Sanremo alone until the phone lets the app reach it, then asks once', () => {
+      const getDoses = jasmine.createSpy('getDoses').and.resolveTo(null);
+      const use = jasmine
+        .createSpy('use')
+        .and.returnValue({ device: { getDoses } });
+      TestBed.overrideProvider(SanremoMachines, { useValue: { use } });
+      const fixture = TestBed.createComponent(MachineStopSectionComponent);
+      fixture.componentRef.setInput(
+        'preparation',
+        method(PreparationDeviceType.SANREMO_YOU, {}),
+      );
+      fixture.componentRef.setInput('reachable', false);
+      fixture.detectChanges();
+      expect(use).not.toHaveBeenCalled();
+
+      for (const reachable of [true, false, true]) {
+        fixture.componentRef.setInput('reachable', reachable);
+        fixture.detectChanges();
+      }
+      expect(use).toHaveBeenCalledTimes(1);
+      expect(getDoses).toHaveBeenCalledTimes(1);
+    });
+
     it('parts the barista mode and new brews of a Sanremo, its statistics under the barista mode', () => {
       TestBed.overrideProvider(SanremoMachines, {
         useValue: { use: () => undefined },

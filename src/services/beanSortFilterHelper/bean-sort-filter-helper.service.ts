@@ -12,8 +12,13 @@ import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { beanSearchTexts } from '../../stores/beans/bean-list-rules';
-import { beanAgeInDays, isSelfRoasted } from '../../stores/beans/bean-rules';
+import {
+  beanAgeInDays,
+  isSelfRoasted,
+  storedTime,
+} from '../../stores/beans/bean-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
+import { AppClock } from '../../stores/core/app-clock';
 import { asText } from '../../stores/core/stored-entry-fields';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIHelper } from '../uiHelper';
@@ -25,6 +30,7 @@ export class BeanSortFilterHelperService {
   private readonly uiHelper = inject(UIHelper);
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly beanUsageStore = inject(BeanUsageStore);
+  private readonly clock = inject(AppClock);
 
   public async showSort(_sort: IBeanPageSort) {
     const beanSort: IBeanPageSort = this.uiHelper.cloneData(_sort);
@@ -149,48 +155,19 @@ export class BeanSortFilterHelperService {
           filterBeans = this.sortByText(filterBeans, (bean) => bean.roaster);
           break;
         case BEAN_SORT_AFTER.ROASTING_DATE:
-          filterBeans = filterBeans.sort((a, b) => {
-            if (a.roastingDate < b.roastingDate) {
-              return -1;
-            }
-            if (a.roastingDate > b.roastingDate) {
-              return 1;
-            }
-            return 0;
-          });
+          filterBeans = this.sortByDate(
+            filterBeans,
+            (bean) => bean.roastingDate,
+          );
           break;
         case BEAN_SORT_AFTER.BUY_DATE:
-          filterBeans = filterBeans.sort((a, b) => {
-            if (a.buyDate < b.buyDate) {
-              return -1;
-            }
-            if (a.buyDate > b.buyDate) {
-              return 1;
-            }
-            return 0;
-          });
+          filterBeans = this.sortByDate(filterBeans, (bean) => bean.buyDate);
           break;
         case BEAN_SORT_AFTER.OPEN_DATE:
-          filterBeans = filterBeans.sort((a, b) => {
-            if (a.openDate < b.openDate) {
-              return -1;
-            }
-            if (a.openDate > b.openDate) {
-              return 1;
-            }
-            return 0;
-          });
+          filterBeans = this.sortByDate(filterBeans, (bean) => bean.openDate);
           break;
         case BEAN_SORT_AFTER.BEST_DATE:
-          filterBeans = filterBeans.sort((a, b) => {
-            if (a.bestDate < b.bestDate) {
-              return -1;
-            }
-            if (a.bestDate > b.bestDate) {
-              return 1;
-            }
-            return 0;
-          });
+          filterBeans = this.sortByDate(filterBeans, (bean) => bean.bestDate);
           break;
         case BEAN_SORT_AFTER.RATING:
           filterBeans = filterBeans.sort((a, b) => {
@@ -205,10 +182,10 @@ export class BeanSortFilterHelperService {
           break;
         case BEAN_SORT_AFTER.BEAN_AGE: {
           const usage = this.beanUsageStore.usage();
-          const now = Date.now();
+          const today = this.clock.today();
           // As Bean.beanAgeInDays()
           filterBeans = this.sortByNumber(filterBeans, (bean) =>
-            beanAgeInDays(bean, now, usage.get(bean.config.uuid)?.lastBrewAt),
+            beanAgeInDays(bean, today, usage.get(bean.config.uuid)?.lastBrewAt),
           );
           break;
         }
@@ -313,6 +290,17 @@ export class BeanSortFilterHelperService {
   private sortByNumber(beans: Bean[], numberOf: (bean: Bean) => number) {
     const numbers = new Map(beans.map((bean) => [bean, numberOf(bean)]));
     return beans.sort((a, b) => numbers.get(a) - numbers.get(b));
+  }
+
+  /** Beans without a readable date come first, as the oldest. */
+  private sortByDate(
+    beans: Bean[],
+    dateOf: (bean: Bean) => string | undefined,
+  ): Bean[] {
+    return this.sortByNumber(
+      beans,
+      (bean) => storedTime(dateOf(bean)) ?? Number.MIN_SAFE_INTEGER,
+    );
   }
 
   private manageRoastingDateEnd(filter: IBeanPageFilter, filterBeans: Bean[]) {

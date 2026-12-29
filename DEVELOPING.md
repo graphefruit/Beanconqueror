@@ -1207,6 +1207,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Whether a brew is over: by weight, by pressure or with its machine      | `MeasuredEnd`, by `hasShotEndedByWeight()`, `isOverWithMachine()` …    | `src/brew-session/`, `src/stores/brews/shot-end-rules.ts`     |
 | What runs for a brew that listens to a machine, and ends with it        | `MachineListening`: `current`, `follow()`, `untilEnd()`, `onEnd()` …   | `src/brew-session/machines/machine-listening.ts`              |
 | A stop that goes out once, and again only if the machine may brew on    | `ShotStop`: `ask()`, `insist()`, `next()` …; `mayBrewOn()`             | `src/brew-session/machines/shot-stop.ts`                      |
+| Access to an address in the user's Wi-Fi (Android 17 asks for it)       | `LocalNetworkAccess`: `allowed()`, `allowedOrTold()`                   | `src/services/local-network-access.service.ts`                |
 | Rating, heart (a toggle), snowflake and flame in the head of a card     | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
 | Compact line of a brew card                                             | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said              | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |

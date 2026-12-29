@@ -103,6 +103,7 @@ export class LunarScale extends BluetoothScale {
         ' ' +
         JSON.stringify(data),
     );
+    this.hasSentData ||= eventType !== EventType.CONNECTION_LOST;
     switch (eventType) {
       case EventType.WEIGHT:
         const weight = data as number;
@@ -127,6 +128,8 @@ export class LunarScale extends BluetoothScale {
       case EventType.SETTINGS:
       case EventType.BATTERY:
         return this.setBattery(data);
+      case EventType.CONNECTION_LOST:
+        return this.connectionLost.emit();
     }
   }
 }

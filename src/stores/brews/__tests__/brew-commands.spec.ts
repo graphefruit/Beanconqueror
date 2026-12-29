@@ -207,7 +207,7 @@ describe('BrewCommands', () => {
         flowProfile: new BrewFlow(),
         brew_time: 25,
         brew_time_milliseconds: 300,
-        finalWeight: 36,
+        brew_beverage_quantity: 36,
       });
 
     beforeEach(async () => {

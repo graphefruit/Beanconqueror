@@ -400,6 +400,7 @@ export class ReadingPath {
       scaleType: scale.type(),
       maxRise,
       settled: scaleHasSettled(settleSeconds, seconds),
+      now: recorder.now,
     });
   }
 

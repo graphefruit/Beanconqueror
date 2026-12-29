@@ -41,6 +41,7 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BrewSaveRunner } from '../../../stores/brews/brew-save-runner';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { BrewAddComponent } from '../brew-add/brew-add.component';
 import { BrewEditComponent } from '../brew-edit/brew-edit.component';
@@ -126,6 +127,7 @@ for (const [doing, type] of [
             provide: UIHelper,
             useValue: { cloneData: (value: unknown[]) => [...value] },
           },
+          { provide: AppClock, useValue: { today: () => Date.now() } },
           {
             provide: UISettingsStorage,
             useValue: { getSettings: () => new Settings() },

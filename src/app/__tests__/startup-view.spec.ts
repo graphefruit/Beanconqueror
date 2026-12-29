@@ -195,7 +195,6 @@ describe('AppComponent start view', () => {
         __checkPleaseActivateAnalyticsPage: stub(),
         __attachOnDevicePause: stub(),
         __attachOnDeviceResume: stub(),
-        initialDataTrackings: stub(),
       }) as StartView;
 
       let finished = false;

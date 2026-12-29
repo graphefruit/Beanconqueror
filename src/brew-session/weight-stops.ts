@@ -477,6 +477,7 @@ export class WeightStops {
       accepted,
       readingsPerSecond,
       target,
+      mode.cup.maxRise,
     );
     recorder.prediction(sample, scaleType());
     return hit;

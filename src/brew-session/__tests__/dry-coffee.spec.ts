@@ -114,17 +114,6 @@ describe('Coffee that stops flowing before the weight', () => {
       },
     ],
     [
-      'the scale was away while so much flowed that the brew takes no weight any more',
-      async () => {
-        const shot = weighed(36, (second) => coffee(second, 30));
-        await driver.play(shot, { to: 18_000 });
-        await driver.disconnectScale();
-        await driver.wait(8000);
-        await driver.connectScale(scale.connectedAgain());
-        await driver.play(shot, { from: 26_000 });
-      },
-    ],
-    [
       'the scale was away, and shows the same weight once it is back',
       async () => {
         await driver.play(weighed(24, slowCoffee));
@@ -162,17 +151,6 @@ describe('Coffee that stops flowing before the weight', () => {
       'a scale that reports only what changes was held up',
       () => driver.play(heldUp()),
       { onlyChanges: true },
-    ],
-    [
-      'the scale was ignored for as long',
-      async () => {
-        const shot = weighed(36, (second) => coffee(second, 30));
-        await driver.play(shot, { to: 18_000 });
-        await driver.press('ignore');
-        await driver.play(shot, { from: 18_000, to: 26_000 });
-        await driver.press('ignore');
-        await driver.play(shot, { from: 26_000 });
-      },
     ],
   ];
 
@@ -376,6 +354,58 @@ describe('Coffee that stops flowing before the weight', () => {
       );
     });
   });
+
+  /** Whatever flowed meanwhile, the brew takes the weight again, and so sees the end. */
+  const WITHOUT_WEIGHT: readonly [
+    name: string,
+    begins: () => Promise<void>,
+    ends: () => Promise<void>,
+  ][] = [
+    [
+      'the scale was away',
+      () => driver.disconnectScale(),
+      () => driver.connectScale(scale.connectedAgain()),
+    ],
+    [
+      'the scale was ignored',
+      () => driver.press('ignore'),
+      () => driver.press('ignore'),
+    ],
+  ];
+
+  for (const [name, make] of CONTROLLED) {
+    for (const [what, begins, ends] of WITHOUT_WEIGHT) {
+      it(`stops ${name} where more than ten grams flowed while ${what}, but only once the coffee is dry`, async () => {
+        scale = new RecordedScale();
+        await startEspresso({
+          machine: make(),
+          scale,
+          settings: {
+            ...ENDS_WHEN_DRY,
+            bluetooth_scale_ignore_weight_button_active: true,
+          },
+        });
+        const told = commands();
+        const shot = weighed(36, (second) => coffee(second, 30));
+        await driver.play(shot, { to: 18_000 });
+        await begins();
+        await driver.play(shot, { from: 18_000, to: 26_000 });
+        await ends();
+        await driver.play(shot, { from: 26_000, to: 30_000 });
+        expect(phase()).withContext('while it flows').toBe('running');
+        expect(commands()).toEqual(told);
+
+        await driver.play(shot, { from: 30_000 });
+        await driver.wait(3000);
+        expect(phase()).toBe('done');
+        expect(commands().length).toBe(told.length + 1);
+        expect(driver.result().flow.weight.at(-1).actual_weight).toBeCloseTo(
+          coffee(36, 30),
+          1,
+        );
+      });
+    }
+  }
 
   for (const [name, make] of CONTROLLED) {
     for (const [seeming, play, kind] of SEEMING_ENDS) {

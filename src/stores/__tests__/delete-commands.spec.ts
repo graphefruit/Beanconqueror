@@ -1528,13 +1528,40 @@ describe('DeleteCommands', () => {
 
     it('resolves that it failed instead of rejecting', async () => {
       await start(seed());
-      spyOn(storages.BREWS, 'getAllEntries').and.throwError('unexpected');
+      spyOn(storages.BREWS, 'getRawEntries').and.throwError('unexpected');
 
       await expectAsync(run('doomed')).toBeResolvedTo('failed');
 
       expect(database.set).not.toHaveBeenCalled();
     });
   });
+
+  // Building a Brew for each of 30,000 entries freezes the app.
+  for (const { command, key, brew } of [
+    { command: 'deleteWater', key: 'WATER', brew: { water: 'doomed' } },
+    { command: 'deleteVessel', key: 'VESSEL', brew: { vessel: 'doomed' } },
+    {
+      command: 'deleteGraph',
+      key: 'GRAPH',
+      brew: { reference_flow_profile: { type: 'GRAPH', uuid: 'doomed' } },
+    },
+  ] as const) {
+    it(`${command} does not build the brews, nor stumble over a damaged one`, async () => {
+      await start({
+        [key]: [stored('doomed')],
+        BREWS: [stored('brew-1', brew, 2), null, stored('other')],
+      });
+      const built = spyOn(storages.BREWS, 'getAllEntries').and.callThrough();
+
+      expect(await commands[command]('doomed')).toBe('deleted');
+
+      expect(built).not.toHaveBeenCalled();
+      expect(JSON.stringify(database.values.get('BREWS'))).not.toContain(
+        'doomed',
+      );
+      expect(database.uuids(key)).toEqual([]);
+    });
+  }
 
   describe('a brew, on which nothing depends', () => {
     const seed = (): Record<string, Stored[]> => ({

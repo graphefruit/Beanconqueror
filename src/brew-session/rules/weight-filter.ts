@@ -2,6 +2,7 @@ import { ScaleType } from '../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { TimedWeight } from './flow-rules';
 import { inTenths, type ScaleReading } from './scale-reading';
+import { judgeJump, type WatchedJump } from './weight-jump';
 
 /** A Lunar reports more now and then, which is never right. */
 const LUNAR_MAX = 5000;
@@ -25,6 +26,8 @@ export interface WeightFilter {
   readonly maxRise: number;
   /** See scaleHasSettled(). */
   readonly settled: boolean;
+  /** When the reading came, by the time that the accepted weights have. */
+  readonly now: number;
 }
 
 /** What has to be done at the scale before its next reading. */
@@ -52,12 +55,12 @@ export function scaleHasSettled(
 /**
  * The reading as the brew takes it over. An espresso gains little at a time: a
  * weight that jumps, up or below zero, comes from an error of the scale or a
- * hand at the cup, and the last one stays. Every other brew takes over what the
- * scale means. Only the last three of the accepted weights count.
+ * hand at the cup, and the last one stays, unless coffee explains the rise, as
+ * after a gap in the connection. Every other brew takes over what the scale means.
  */
 export function filterWeight(
   reported: Partial<ScaleReading>,
-  accepted: readonly AcceptedWeight[],
+  accepted: readonly SeenWeight[],
   filter: WeightFilter,
 ): { readonly reading: ScaleReading; readonly effect: ScaleEffect } {
   const reading = inTenths(reported);
@@ -69,9 +72,7 @@ export function filterWeight(
     return { reading: { ...reading, actual: weight }, effect: NO_EFFECT };
   }
   const refused =
-    weight < 0
-      ? dropsAtOnce(accepted)
-      : jumpsUp(weight, accepted, filter.maxRise);
+    weight < 0 ? dropsAtOnce(accepted) : jumpsUp(weight, accepted, filter);
   const actual = refused ? accepted[accepted.length - 1].weight : weight;
   const empty = actual <= 0;
   return {
@@ -121,11 +122,28 @@ function dropsAtOnce(accepted: readonly AcceptedWeight[]): boolean {
 
 function jumpsUp(
   weight: number,
-  accepted: readonly AcceptedWeight[],
-  maxRise: number,
+  accepted: readonly SeenWeight[],
+  { maxRise, now }: WeightFilter,
 ): boolean {
-  return (
-    accepted.length >= 2 &&
-    weight > accepted[accepted.length - 1].weight + maxRise
-  );
+  if (
+    accepted.length < 2 ||
+    weight <= accepted[accepted.length - 1].weight + maxRise
+  ) {
+    return false;
+  }
+  // Those after it were refused, and tell how the scale has gone on since then.
+  let at = accepted.length - 1;
+  while (at > 0 && accepted[at].reported !== accepted[at].weight) {
+    at--;
+  }
+  const last = accepted[at];
+  const recorded = { weight: last.weight, at: last.unixTime };
+  let watched: WatchedJump | undefined;
+  for (const { reported, unixTime } of accepted.slice(at + 1)) {
+    if (reported > recorded.weight + maxRise) {
+      const judged = judgeJump(recorded, watched, reported, unixTime, maxRise);
+      watched = judged === 'taken' ? watched : judged;
+    }
+  }
+  return judgeJump(recorded, watched, weight, now, maxRise) !== 'taken';
 }

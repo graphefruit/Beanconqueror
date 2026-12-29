@@ -13,6 +13,7 @@ import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import type { ProductPageResult } from '../../stores/beans/bean-ai-import-rules';
+import { LocalNetworkAccess } from '../local-network-access.service';
 import { UIAnalytics } from '../uiAnalytics';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -42,6 +43,7 @@ export class CloudFieldExtractionService {
   private uiSettingsStorage = inject(UISettingsStorage, { optional: true });
   private uiLog = inject(UILog, { optional: true });
   private uiAnalytics = inject(UIAnalytics, { optional: true });
+  private readonly network = inject(LocalNetworkAccess);
 
   /**
    * Extract all bean fields from OCR text using a cloud LLM.
@@ -151,6 +153,9 @@ export class CloudFieldExtractionService {
     log.log('[Cloud LLM] model: ' + config.model);
     log.log('[Cloud LLM] prompt: ' + textSummary(userPrompt));
 
+    if (!(await this.network.allowedOrTold(config.baseUrl, 'always'))) {
+      throw new Error('No access to the local network');
+    }
     const response = await sendCloudLLMPrompt(
       config,
       [

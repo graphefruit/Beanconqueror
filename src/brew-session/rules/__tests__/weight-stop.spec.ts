@@ -4,6 +4,7 @@ import fastShot from '../../__tests__/recordings/fast-shot.json';
 import gap from '../../__tests__/recordings/gap.json';
 import slowScale from '../../__tests__/recordings/slow-scale.json';
 import stopAtWeight from '../../__tests__/recordings/stop-at-weight.json';
+import { BREW_FORM } from '../../brew-modes';
 import type { CupWeight } from '../weight-filter';
 import {
   predictStop,
@@ -14,6 +15,7 @@ import {
 import { inSeconds } from './in-seconds';
 
 const TARGET: WeightStopTarget = { grams: 36, lag: 0.9, ahead: true };
+const MAX_RISE = BREW_FORM.cup.maxRise;
 /** Milliseconds from the tap until the machine of these shots reported them and the clock began. */
 const REPORTED_AFTER = 620;
 
@@ -27,10 +29,13 @@ const askWith = (
   perSecond: number,
   target: Partial<WeightStopTarget> = {},
 ) =>
-  predictStop(weights.at(-1), weights.slice(0, -1), perSecond, {
-    ...TARGET,
-    ...target,
-  });
+  predictStop(
+    weights.at(-1),
+    weights.slice(0, -1),
+    perSecond,
+    { ...TARGET, ...target },
+    MAX_RISE,
+  );
 
 /** Asks with each reading of a shot whether it has to end, as a brew does: before the reading is recorded. */
 function asked(recording: Recording, target: Partial<WeightStopTarget>) {
@@ -43,7 +48,13 @@ function asked(recording: Recording, target: Partial<WeightStopTarget>) {
       const all = { ...TARGET, ...target };
       answers.push({
         ms,
-        ...predictStop(weight, before, perSecond || before.length, all),
+        ...predictStop(
+          weight,
+          before,
+          perSecond || before.length,
+          all,
+          MAX_RISE,
+        ),
       });
     }
     perSecond = ended?.length ?? perSecond;
@@ -260,12 +271,33 @@ describe('predictStop', () => {
     expect(sample.average_flow_rate).toBe(0);
   });
 
+  it('takes no jump of the weight for a flow', () => {
+    // Taken over again after a gap: only the weights since then tell how the coffee flows.
+    expect(askWith(evenly(3, 12, 12, 31, 32), 3).sample.average_flow_rate).toBe(
+      3,
+    );
+    expect(askWith(evenly(3, 12, 12, 12, 32), 3).sample.average_flow_rate).toBe(
+      0,
+    );
+  });
+
+  it('takes none for a flow either where it goes by the time', () => {
+    const heldUp = [
+      { weight: 20, unixTime: 0 },
+      ...[20, 20, 20, 20, 36, 36.2].map((weight, i) => ({
+        weight,
+        unixTime: 2000 + i * 250,
+      })),
+    ];
+    expect(askWith(heldUp, 4).sample.average_flow_rate).toBeLessThan(1);
+  });
+
   it('changes none of the weights it is given', () => {
     const [last, ...before] = evenly(3, 29, 30, 31, 32)
       .reverse()
       .map((weight) => Object.freeze(weight));
     Object.freeze(before.reverse());
-    expect(() => predictStop(last, before, 3, TARGET)).not.toThrow();
+    expect(() => predictStop(last, before, 3, TARGET, MAX_RISE)).not.toThrow();
   });
 });
 
