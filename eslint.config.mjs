@@ -188,7 +188,7 @@ const SESSION_IMPORTS = [
 const FOR_THE_SERVICE =
   'The service gives a brew what it has of the app and its end; all else is a part of the session.';
 
-/** The same for the one file in which a brew session meets the app around it. */
+/** The same where a brew session meets the app around it. */
 const SESSION_SERVICE_IMPORTS = [
   ...REDESIGN_IMPORTS.filter((imports) => imports !== BLUETOOTH_IMPORTS),
   ...ABOVE_SESSION,
@@ -619,7 +619,10 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/brew-session/brew-sessions.service.ts'],
+    files: [
+      'src/brew-session/brew-sessions.service.ts',
+      'src/brew-session/run-brew.ts',
+    ],
     rules: {
       'no-restricted-imports': ['error', { patterns: SESSION_SERVICE_IMPORTS }],
     },

@@ -2827,9 +2827,10 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   with the brew, not by the ticks.
 - What that folder imports is limited, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
-  packages only `rxjs`, `moment` and the signals of Angular. Two files are the
+  packages only `rxjs`, `moment` and the signals of Angular. Three files are the
   exceptions, as they inject: the one that opens a session for a screen
-  (`brew-sessions.service.ts`) and the one that holds the machine of a method for it
+  (`brew-sessions.service.ts`), the one that gives it what it has of the app
+  (`run-brew.ts`) and the one that holds the machine of a method for it
   (`machine-connections.service.ts`). They know no screen either. ESLint checks this
   (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with the packages
   and folders of the app.

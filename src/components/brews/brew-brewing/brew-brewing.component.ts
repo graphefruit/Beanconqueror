@@ -86,7 +86,6 @@ import type {
   Measured,
   Shot,
 } from '../../../brew-session/brew-session';
-import { openForFormerForm } from '../../../brew-session/brew-sessions.service';
 import {
   modeOfFormerForm,
   type FormerFormSession,
@@ -130,6 +129,7 @@ import {
   NEW_TIMER_STATUS,
   type ClockTime,
 } from '../../../brew-session/rules/timer-status';
+import { openForFormerForm } from '../../../brew-session/run-brew';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';

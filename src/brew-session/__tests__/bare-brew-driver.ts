@@ -28,8 +28,8 @@ import type {
   Measured,
   WeightStop,
 } from '../brew-session';
-import { openForFormerForm } from '../brew-sessions.service';
 import { modeOfFormerForm, type FormerFormSession } from '../former-form';
+import { openForFormerForm } from '../run-brew';
 import type {
   BrewResult,
   BrewSessionDriver,

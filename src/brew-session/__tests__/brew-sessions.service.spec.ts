@@ -38,8 +38,9 @@ import type {
   MachineConnection,
   MachineMoment,
 } from '../brew-session';
-import { BrewSessions, openForFormerForm } from '../brew-sessions.service';
+import { BrewSessions } from '../brew-sessions.service';
 import type { FormerFormSession } from '../former-form';
+import { openForFormerForm } from '../run-brew';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { AN_ESPRESSO } from './session-by-hand';
 
