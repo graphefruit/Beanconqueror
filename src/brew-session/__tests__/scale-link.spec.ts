@@ -344,6 +344,21 @@ describe('ScaleLink', () => {
       expect(listenersOf(back)).toEqual(NOBODY);
     });
 
+    for (const isSource of [true, false]) {
+      const whose = isSource ? 'its weight' : 'nothing, as its machine weighs';
+      it(`and lacks ${whose}, where one has come back silent`, () => {
+        begin(null);
+        app.isSource = isSource;
+        connect(scale);
+        link.holdForRecording();
+        expect(link.leavesGap()).toBeFalse();
+        connect(null);
+        connect(new SayingScale());
+        expect(link.unheard()).toBeTrue();
+        expect(link.leavesGap()).toBe(isSource);
+      });
+    }
+
     it('for whoever hears that first one already', () => {
       connect(null);
       link.holdForRecording();
@@ -642,6 +657,108 @@ describe('ScaleLink', () => {
       watchSilence()();
       await advance(DEVICE_SILENCE_MS);
       expect(silences()).toBe(0);
+    });
+
+    describe('that has fallen silent in a recording', () => {
+      const RESTS_MS = DEVICE_SILENCE_MS + 100;
+      /** It weighs the same, ten times a second. */
+      const rest = async (ms = RESTS_MS, used = scale) => {
+        for (let passed = 0; passed < ms; passed += 100) {
+          used.weigh(20);
+          await advance(100);
+        }
+      };
+      const pass = (seconds: number) => {
+        for (let second = 0; second < seconds; second++) {
+          link.secondPassed();
+        }
+      };
+
+      beforeEach(() => watchSilence());
+
+      it('once, where it also sends at rest, and counts as away until its next weight', async () => {
+        await rest();
+        link.holdForRecording();
+        pass(5);
+        expect([silences(), link.weighs()]).toEqual([0, true]);
+        pass(5);
+        expect([silences(), link.leavesGap(), link.hasWeighed()]).toEqual([
+          1,
+          true,
+          false,
+        ]);
+
+        scale.weigh(31);
+        expect(link.weighs()).toBeTrue();
+        expect(scale.getSmoothedWeight()).toBe(31);
+
+        pass(6);
+        void link.tare();
+        expect(link.weighs()).withContext('its driver answers').toBeFalse();
+      });
+
+      for (const [which, speak] of [
+        ['only sends what changes', () => scale.weigh(1, 2, 3)],
+        ['has repeated a weight for a moment only', () => rest(3000)],
+        [
+          'says something now and then',
+          async () => {
+            for (let i = 0; i < 5; i++) {
+              scale.weigh(20);
+              await advance(2000);
+            }
+          },
+        ],
+      ] as const) {
+        it(`not of one that ${which}`, async () => {
+          await speak();
+          link.holdForRecording();
+          pass(60);
+          expect([silences(), link.weighs()]).toEqual([0, true]);
+        });
+      }
+
+      it('not without a recording, nor where a machine weighs the brew', async () => {
+        await rest();
+        pass(10);
+        app.isSource = false;
+        link.holdForRecording();
+        pass(10);
+        expect([silences(), link.weighs()]).toEqual([0, true]);
+      });
+
+      it('no sooner after a pause than after a weight', async () => {
+        await rest();
+        link.holdForRecording();
+        pass(4);
+        link.holdForRecording();
+        pass(5);
+        expect(silences()).toBe(0);
+        scale.weigh(20);
+        pass(5);
+        expect(silences()).toBe(0);
+      });
+
+      it('also on a new connection, of which it is known by then', async () => {
+        await rest();
+        link.holdForRecording();
+        connect(null);
+        const back = new SayingScale();
+        connect(back);
+        back.weigh(21);
+        pass(6);
+        expect(silences()).toBe(1);
+      });
+
+      it('not of one that says once what the scale before it has repeated', async () => {
+        await rest();
+        link.holdForRecording();
+        const other = new SayingScale('other');
+        connect(other);
+        other.weigh(20);
+        pass(60);
+        expect([silences(), link.weighs()]).toEqual([0, true]);
+      });
     });
 
     it('with each connection anew, and never without one', async () => {

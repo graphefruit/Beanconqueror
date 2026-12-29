@@ -4,35 +4,49 @@ import { ModalController } from '@ionic/angular';
 
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
-import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { ShotImport } from '../../stores/brews/shot-import-rules';
 import { BrewSessionDriver } from './brew-session-driver';
+import { answerAt, jsonResponse, unreachable } from './fake-network';
 import { MachineStub } from './machine-stubs';
+
+const IMPORTED_URL = 'http://machine.test';
+
+export interface ImportedMachineStub extends MachineStub {
+  /** Milliseconds until it answers, also that nobody is there. */
+  answersAfter: number;
+  /** Nobody answers its address. */
+  unreachable: boolean;
+}
 
 /**
  * A machine whose shots the app only imports. It is told nothing and reports
- * nothing during a brew, so its driver only has to find it.
+ * nothing during a brew, so it only has to be found.
  */
 export function importedMachineStub(
   type: 'GAGGIMATE' | 'GAGGIUINO',
-): MachineStub {
-  const driver = type === 'GAGGIMATE' ? GaggimateDevice : GaggiuinoDevice;
-  return {
+): ImportedMachineStub {
+  const answer = async () => {
+    if (machine.answersAfter > 0) {
+      await new Promise((resolve) => setTimeout(resolve, machine.answersAfter));
+    }
+    return machine.unreachable ? unreachable() : jsonResponse({ mode: 'brew' });
+  };
+  const machine: ImportedMachineStub = {
     type: PREPARATION_TYPES[type],
     connection: {
       type: PreparationDeviceType[type],
-      url: 'http://machine.test',
+      url: IMPORTED_URL,
       customParams: {},
     },
     brewParams: {},
     received: [],
-    install: () => {
-      spyOn(driver.prototype, 'deviceConnected').and.resolveTo(true);
-    },
+    answersAfter: 0,
+    unreachable: false,
+    install: () => answerAt(IMPORTED_URL, answer),
   };
+  return machine;
 }
 
 /**
@@ -45,8 +59,9 @@ export async function importShot(
     ms,
     beverageQuantity,
     flow = new BrewFlow(),
+    firstDripMs,
   }: Pick<ShotImport, 'ms' | 'beverageQuantity'> &
-    Partial<Pick<ShotImport, 'flow'>>,
+    Partial<Pick<ShotImport, 'flow' | 'firstDripMs'>>,
 ): Promise<void> {
   const shot: ShotImport = {
     source: 'GAGGIMATE',
@@ -56,9 +71,11 @@ export async function importShot(
     flow,
     ms,
     beverageQuantity,
+    firstDripMs,
   };
   if (driver.buttons().main === 'import') {
-    await driver.press('import');
+    // Whatever covers the app by then: the list can have been open before that.
+    await driver.tap('import');
   } else {
     document.querySelector<HTMLElement>('.import-row').click();
     await driver.wait(200);

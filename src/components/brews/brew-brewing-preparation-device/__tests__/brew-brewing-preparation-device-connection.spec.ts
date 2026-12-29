@@ -32,15 +32,8 @@ import { UIToast } from '../../../../services/uiToast';
 import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
+import { driverDouble } from '../../../../test-utils/driver-double';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
-
-/** A machine of the given class whose network calls the test answers. */
-function machine<T extends PreparationDevice>(
-  kind: { prototype: T },
-  calls: Partial<Record<keyof T, unknown>>,
-): T {
-  return Object.assign(Object.create(kind.prototype) as T, calls);
-}
 
 describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () => {
   let component: BrewBrewingPreparationDeviceComponent;
@@ -117,7 +110,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
   });
 
   it('publishes a reachable machine as signals, read without a change detection', async () => {
-    const sanremo = machine(SanremoYOUDevice, {
+    const sanremo = driverDouble(SanremoYOUDevice, {
       deviceConnected: () => Promise.resolve(true),
       disconnectSocket: () => undefined,
     });
@@ -152,7 +145,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     for (const turnedOff of [true, false]) {
       await connect(
         PreparationDeviceType.SANREMO_YOU,
-        machine(SanremoYOUDevice, {
+        driverDouble(SanremoYOUDevice, {
           deviceConnected: () => Promise.resolve(true),
           isTurnedOff: () => turnedOff,
           disconnectSocket: () => undefined,
@@ -169,7 +162,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     const turnedOff = signal(true);
     await connect(
       PreparationDeviceType.SANREMO_YOU,
-      machine(SanremoYOUDevice, {
+      driverDouble(SanremoYOUDevice, {
         deviceConnected: () => Promise.resolve(true),
         isTurnedOff: () => turnedOff(),
         disconnectSocket: () => undefined,
@@ -182,7 +175,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
   });
 
   it('shows the section of the connected kind of machine only', async () => {
-    const sanremo = machine(SanremoYOUDevice, {
+    const sanremo = driverDouble(SanremoYOUDevice, {
       deviceConnected: () => Promise.resolve(true),
       disconnectSocket: () => undefined,
     });
@@ -190,7 +183,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
 
     await connect(PreparationDeviceType.SANREMO_YOU, sanremo);
 
-    expect(view['sanremoYOU']()).toBe(sanremo);
+    expect(view.sanremoYOU()).toBe(sanremo);
     for (const other of [
       'xenia',
       'meticulous',
@@ -201,14 +194,14 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       expect(view[other]()).withContext(other).toBeUndefined();
     }
 
-    await component.ngOnDestroy();
+    component.ngOnDestroy();
 
     expect(component.preparationDevice).toBeUndefined();
-    expect(view['sanremoYOU']()).toBeUndefined();
+    expect(view.sanremoYOU()).toBeUndefined();
   });
 
   const xenia = () =>
-    machine(XeniaDevice, {
+    driverDouble(XeniaDevice, {
       deviceConnected: () => Promise.resolve(true),
       getScripts: () => Promise.resolve([]),
       mapScriptsAndSaveTemp: () => undefined,
@@ -228,7 +221,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       view: 'meticulous',
       type: PreparationDeviceType.METICULOUS,
       device: () =>
-        machine(MeticulousDevice, {
+        driverDouble(MeticulousDevice, {
           connectToSocket: () => Promise.resolve(true),
           disconnectSocket: () => undefined,
           loadProfiles: () => Promise.resolve(),
@@ -239,7 +232,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       view: 'gaggiuino',
       type: PreparationDeviceType.GAGGIUINO,
       device: () =>
-        machine(GaggiuinoDevice, {
+        driverDouble(GaggiuinoDevice, {
           deviceConnected: () => Promise.resolve(true),
         }),
     },
@@ -247,7 +240,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       view: 'gaggimate',
       type: PreparationDeviceType.GAGGIMATE,
       device: () =>
-        machine(GaggimateDevice, {
+        driverDouble(GaggimateDevice, {
           deviceConnected: () => Promise.resolve(true),
         }),
     },
@@ -255,7 +248,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       view: 'move2',
       type: PreparationDeviceType.MOVE2,
       device: () =>
-        machine(Move2Device, {
+        driverDouble(Move2Device, {
           connect: (connected: () => void) => connected(),
           destroy: () => undefined,
         }),
@@ -279,7 +272,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       ].includes(kind.type);
       expect(component.importOffered()).toBe(imported);
 
-      await component.ngOnDestroy();
+      component.ngOnDestroy();
 
       expect(component.importOffered()).toBeFalse();
     });
@@ -307,7 +300,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
         await connect(type, reachableOne());
         expect(told).toEqual([`comes ${type} not there`]);
 
-        await component.ngOnDestroy();
+        component.ngOnDestroy();
         expect(told.slice(1)).toEqual(['goes  there']);
       });
     }
@@ -316,7 +309,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       component.baristamode = true;
       await connect(
         PreparationDeviceType.SANREMO_YOU,
-        machine(SanremoYOUDevice, {
+        driverDouble(SanremoYOUDevice, {
           deviceConnected: () => Promise.resolve(true),
           disconnectSocket: () => undefined,
         }),
@@ -328,13 +321,13 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     it('nothing of a machine that did not answer but that its driver goes', async () => {
       await connect(
         PreparationDeviceType.GAGGIUINO,
-        machine(GaggiuinoDevice, {
+        driverDouble(GaggiuinoDevice, {
           deviceConnected: () => Promise.reject(new Error('not reachable')),
         }),
       );
       expect(told).toEqual([]);
 
-      await component.ngOnDestroy();
+      component.ngOnDestroy();
       expect(told).toEqual(['goes  not there']);
     });
   });
@@ -343,7 +336,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     component.isEdit = true;
     await connect(
       PreparationDeviceType.XENIA,
-      machine(XeniaDevice, {
+      driverDouble(XeniaDevice, {
         deviceConnected: () => Promise.resolve(true),
         getScripts: () => Promise.resolve([]),
         mapScriptsAndSaveTemp: () => undefined,
@@ -362,7 +355,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
   it('reports a Sanremo YOU that cannot be reached and counts it as not connected', async () => {
     await connect(
       PreparationDeviceType.SANREMO_YOU,
-      machine(SanremoYOUDevice, {
+      driverDouble(SanremoYOUDevice, {
         deviceConnected: () => Promise.reject(new Error('not reachable')),
       }),
     );
@@ -382,7 +375,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     it(`shows the machine of a newly chosen method as not connected until it answered (${reachable ? 'answers' : 'unreachable'})`, async () => {
       await connect(
         PreparationDeviceType.SANREMO_YOU,
-        machine(SanremoYOUDevice, {
+        driverDouble(SanremoYOUDevice, {
           deviceConnected: () => Promise.resolve(true),
           disconnectSocket: () => undefined,
         }),
@@ -398,7 +391,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       const checked = new Promise<void>((resolve) => (checking = resolve));
       const switching = connect(
         PreparationDeviceType.SANREMO_YOU,
-        machine(SanremoYOUDevice, {
+        driverDouble(SanremoYOUDevice, {
           deviceConnected: () => {
             checking();
             return answered;
@@ -430,7 +423,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     const asked = new Promise<void>((resolve) => (askedForProfiles = resolve));
     const connecting = connect(
       PreparationDeviceType.METICULOUS,
-      machine(MeticulousDevice, {
+      driverDouble(MeticulousDevice, {
         connectToSocket: () => Promise.resolve(true),
         disconnectSocket: () => undefined,
         loadProfiles: () => {
@@ -457,7 +450,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
   it('reports a Meticulous whose socket does not connect', async () => {
     await connect(
       PreparationDeviceType.METICULOUS,
-      machine(MeticulousDevice, {
+      driverDouble(MeticulousDevice, {
         connectToSocket: () => Promise.resolve(false),
       }),
     );
@@ -476,7 +469,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
 
     await connect(
       PreparationDeviceType.MOVE2,
-      machine(Move2Device, {
+      driverDouble(Move2Device, {
         connect: () => {
           throw failure;
         },
@@ -520,7 +513,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
 
     it('shows a Meticulous profile that no longer exists as none, read without a change detection', async () => {
       const shown = shownTargets();
-      const meticulous = machine(MeticulousDevice, {
+      const meticulous = driverDouble(MeticulousDevice, {
         connectToSocket: () => Promise.resolve(true),
         loadProfiles: () => Promise.resolve(),
         getProfiles: () => [{ id: 'kept', name: 'Kept' }],

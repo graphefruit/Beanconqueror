@@ -66,8 +66,9 @@ export interface Shot {
   readonly averageFlow: number;
   /**
    * Null for a stored or an imported one, and as long as it runs. One that was thrown
-   * away keeps it, so it can go on once load() has brought it back; a reset of a
-   * running brew counts as 'button'.
+   * away keeps it, so it can go on once load() has brought it back, unless the scale that
+   * has weighed it was set back since: offers() says so. A reset of a running brew counts
+   * as 'button'.
    */
   readonly stoppedBy: StopCause | null;
   /** Milliseconds since 1970. */
@@ -89,8 +90,8 @@ export interface Shot {
    */
   readonly machineNotes: readonly string[];
   /**
-   * What it teaches about the lag. Only in the one 'stopped' that teaches it, so it is
-   * stored from there.
+   * What it teaches about the lag. To store with 'stopped' alone, which brings it once: the
+   * shot keeps it afterwards, in state(), in 'reset' and where it is loaded again.
    */
   readonly lesson?: LagLesson & { readonly of: 'machine' | 'webhook' };
 }
@@ -102,8 +103,9 @@ export interface Shot {
 export type LoadedShot = Partial<Shot> & Pick<Shot, 'measured'>;
 
 /**
- * All that is measured at one moment. A value that nothing sends now is left out: show
- * "–".
+ * All that is measured at one moment, before the brew as well. A value that nothing sends
+ * now is left out: show "–". Outside of a shot nobody tells that of a Xenia, and that of a
+ * Sanremo YOU only once a brew has opened its connection.
  */
 export interface BrewReading {
   /** Of the clock of the brew, whole. */
@@ -194,6 +196,7 @@ export type BrewAction =
   | 'countWeight'
   | 'bloom'
   | 'firstDrip'
+  /** Only for a sensor that can: a Bookoo and a CoffeeSensor cannot. */
   | 'zeroPressure';
 
 /**
@@ -218,7 +221,11 @@ export interface BrewBusy {
 export type BrewEvent =
   /** A wait begins; the clock of a wait for the machine has not ticked yet. */
   | { readonly kind: 'waiting'; readonly for: 'scale' | 'machine' }
-  /** The brew begins; its clock has not ticked yet. */
+  /**
+   * The brew begins; its clock has not ticked yet. After a wait for the machine `by` is who has
+   * ended that, or who had asked for the start where the machine is out of reach: see
+   * countsFromZero() for what becomes of the time then.
+   */
   | {
       readonly kind: 'started';
       readonly by: StartCause;
@@ -292,15 +299,15 @@ export interface BrewSession {
     'status' | 'seconds' | 'now' | 'elapsed' | 'ticks$'
   >;
   /**
-   * Who delivers each value, who of them is away, and who is connected but not used,
-   * with the reason.
+   * Who delivers each value, who of them is away, whether the machine has been so since
+   * before the brew, and who is connected but not used, with the reason.
    */
   readonly sources: Signal<MeasureSources>;
   /** Connected devices that send nothing, each with the key of its hint. */
   readonly silent: Signal<Readonly<Partial<Record<SilentDevice, string>>>>;
   /**
-   * Where the app ends the shot: before the start as set, then as held. Null where
-   * nothing does.
+   * Where the app ends the shot: before the start as set, then as held, and once it is
+   * over as it was at the stop, whatever is set for the next one. Null where nothing does.
    */
   readonly stopsAt: Signal<WeightStop | null>;
   readonly busy: Signal<BrewBusy | null>;
@@ -313,8 +320,8 @@ export interface BrewSession {
     /** For a view that opens in the middle; `changes$` tells only what comes. */
     readonly latest: () => BrewReading;
     /**
-     * One for each reading of a device and each full second. Never put it into a
-     * signal.
+     * One for each reading of a device and each full second, and one a second for a machine
+     * whose shot is still to come. Never put it into a signal.
      */
     readonly changes$: Observable<BrewReading>;
   };
@@ -326,8 +333,14 @@ export interface BrewSession {
    */
   enterTime(time: ClockTime): void;
   /**
+   * Somebody has emptied the field of the first drip: the scale finds it anew. Where that
+   * does not look for it nothing happens, so its button does not come back.
+   */
+  clearFirstDrip(): void;
+  /**
    * Shows a shot in place of the recorded one, or none: back to 'before', time 0. Tells
-   * no device anything. False, and nothing happens, while a brew waits, starts or runs.
+   * no device anything. False, and nothing happens, while a brew waits, starts or runs, and
+   * in a series, whose machine can begin the next shot at any time.
    */
   load(shot: LoadedShot | undefined): boolean;
   /**
@@ -381,7 +394,9 @@ export interface BrewPlan {
   /**
    * Undefined without a machine, and for one whose shots are only imported: then none is
    * read or started. A stored brew can have settings of another kind than its method has by
-   * now; hand out new ones of the connected kind then.
+   * now; hand out new ones of the connected kind then. The weight to stop at counts at once in a
+   * brew that runs, so hand out another one only when its field is left: "3" of "36" would stop
+   * the shot.
    */
   readonly choice?: ChosenAtMachine;
   /** Grams; an espresso ends by itself only above it. */
@@ -403,14 +418,15 @@ export interface BrewPlan {
 export interface MachineConnection {
   readonly type: PreparationDeviceType;
   /**
-   * Undefined until the first search is over, with all that a start depends on, as the
-   * profiles of a Meticulous. False while it is out of reach, also while it is looked for
-   * again.
+   * Undefined from the turn in which its method is chosen until the first search is over,
+   * with all that a start depends on, as the profiles of a Meticulous. False while it is out
+   * of reach, also while it is looked for again.
    */
   readonly connected: boolean | undefined;
   /**
-   * There from the first answer on, also while `connected` is false. A start then goes to
-   * it and tells when it fails. Undefined during the first search and after one in vain.
+   * There from the first answer on, or from "Connect again", also while `connected` is false.
+   * A start then goes to it and tells when it fails. Undefined during the first search and
+   * after one in vain.
    */
   readonly driver: PreparationDevice | undefined;
   /**
@@ -429,8 +445,9 @@ export type MachineMoment =
    */
   | { readonly kind: 'comes'; readonly type: PreparationDeviceType }
   /**
-   * A series of shots can listen to it: told once it is set up for one, and when another mode
-   * is chosen. A single brew never gets it for a machine that comes: it waits for `connected`.
+   * A series of shots can listen to it: told each time that a search has found it, once
+   * `connected` says so. A single brew goes by `connected` alone: the form of before tells
+   * this only for the barista mode and when another mode is chosen.
    */
   | { readonly kind: 'ready' }
   /** Its driver is about to be given back, also one that has never answered. */
@@ -445,6 +462,36 @@ export interface MachineAtHand {
    * machine has to end by then.
    */
   readonly moments$: Observable<MachineMoment>;
+}
+
+/**
+ * The profiles, scripts or places of a machine by what a brew stores of them, each with its
+ * name.
+ */
+export type MachineNames = ReadonlyMap<string | number, string>;
+
+/** The machine of a method as `MachineConnections` connects it: what a screen shows of it. */
+export interface MachineOfMethod extends MachineAtHand {
+  /**
+   * What can be chosen at it, known in the turn in which it counts as connected. Undefined as
+   * long as nobody knows that: before it has answered, also after "Connect again", where it
+   * has answered without it, and for a kind of machine that has nothing to choose. A Sanremo
+   * YOU has places only with YOUmod, which can show later; one whose profile nobody knows is
+   * left out, though it can be chosen.
+   */
+  readonly names: Signal<MachineNames | undefined>;
+  /**
+   * It answers, but is switched off. Only a Sanremo YOU tells that, whose module in the
+   * network stays on.
+   */
+  readonly isOff: Signal<boolean>;
+  /** Also again; only once that is over does `connection` say how it went. */
+  readonly isLookedFor: Signal<boolean>;
+  /**
+   * "Connect again": a new search, at the address that is stored now. The machine of before
+   * goes, so offer it only where no brew runs. Does nothing while it is looked for.
+   */
+  connectAgain(): void;
 }
 
 export interface BrewSessionOptions {

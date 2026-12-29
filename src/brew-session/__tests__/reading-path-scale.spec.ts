@@ -2,6 +2,7 @@ import { ScaleType } from '../../classes/devices/types';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { BARISTA_SERIES, BREW_FORM } from '../brew-modes';
 import type { ReadingPath } from '../reading-path';
 import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
 import { listenersOf, NOBODY, SayingScale } from './linked-scale';
@@ -35,7 +36,10 @@ describe('The scale of a brew', () => {
   afterEach(() => path.dispose());
 
   /** The scale is read as from the start of a brew on. */
-  const read = () => path.recordScale();
+  const read = () => {
+    path.hold();
+    path.recordScale();
+  };
   const recorded = () =>
     brew.recorder.flow.weight.map(({ actual_weight }) => actual_weight);
   const followed = () => hand.heardOf('follow').map(([grams]) => grams);
@@ -77,7 +81,7 @@ describe('The scale of a brew', () => {
       expect(hand.heard).toEqual([
         ['follow', 0.5],
         ['amount', 'beverage', 0.5],
-        ['firstDrip'],
+        ['firstDrip', undefined],
         ['ends', 'machineEnded'],
         [0.5],
       ]);
@@ -209,12 +213,12 @@ describe('The scale of a brew', () => {
         .withContext('form')
         .toEqual([...jump]);
 
-      brew.recorder.clear();
-      hand.is.barista = true;
+      brew.throwAway();
+      Object.assign(hand.mode, BARISTA_SERIES);
       hand.weigh(7000, ...jump);
       expect(recorded()).withContext('second 7').toEqual([20, 20, 20]);
 
-      brew.recorder.clear();
+      brew.throwAway();
       hand.weigh(6000, 20, 20, 300);
       expect(recorded()).withContext('second 6').toEqual([20, 20, 300]);
     });
@@ -229,15 +233,28 @@ describe('The scale of a brew', () => {
       expect(recorded()).toEqual([10, 10.1, 10.1]);
     });
 
-    it('goes by the method that the brew began with, but looks for a first drip by that of now', () => {
+    it('goes by the method that the brew began with, as does its first drip, also once its scale is back', () => {
       hand.style = POUR_OVER;
       hand.weigh(2000, 10, 10.4, 30);
       expect(recorded()).toEqual([10, 10.4, 10.4]);
-      expect(hand.heardOf('firstDrip')).toEqual([]);
+      expect(hand.heardOf('firstDrip').length).toBe(3);
 
+      path.leaveScale();
+      path.recordScale();
+      hand.weigh(3000, 30);
+      expect(recorded()).toEqual([10, 10.4, 10.4, 10.4]);
+    });
+
+    it('has no first drip in a filter brew, also once an espresso is chosen, nor its flow', () => {
+      hand.style = POUR_OVER;
+      read();
       hand.style = ESPRESSO;
-      hand.weigh(3000, 10.5);
-      expect(hand.heardOf('firstDrip').length).toBe(1);
+      // Of an espresso the same weight four times is still a flow.
+      hand.weigh(2000, 10, 10, 10, 10, 10, 10, 10.3);
+      hand.weigh(3000, 10.3);
+
+      expect(hand.heardOf('firstDrip')).toEqual([]);
+      expect(brew.recorder.flow.waterFlow.at(-1)?.value).toBe(0);
     });
 
     it('smooths what comes after an empty scale from 0 g', () => {
@@ -339,9 +356,10 @@ describe('The scale of a brew', () => {
     });
 
     it('neither in the barista mode nor where the brew wants none', () => {
-      hand.is.barista = true;
+      Object.assign(hand.mode, BARISTA_SERIES);
       hand.weigh(7000, 3);
-      Object.assign(hand.is, { barista: false, wantsFirstDrip: false });
+      Object.assign(hand.mode, BREW_FORM);
+      hand.is.wantsFirstDrip = false;
       hand.weigh(7100, 3.1);
       expect(drips()).toBe(0);
     });
@@ -418,7 +436,7 @@ describe('The scale of a brew', () => {
       await advance(DEVICE_SILENCE_MS);
 
       const hint = 'DEVICE_SILENCE_HINT.SCALE';
-      expect(hints()).toEqual([[hint, hand.scale.device_name, false]]);
+      expect(hints()).toEqual([[hint, hand.scale.device_name]]);
       expect(path.silenceHint()).toBe(hint);
 
       hand.weigh(0, 3);
@@ -483,7 +501,7 @@ describe('The scale of a brew', () => {
       path.showScale();
       await advance(DEVICE_SILENCE_MS);
       expect(hints()).toEqual([
-        ['DEVICE_SILENCE_HINT.SCALE', hand.scale.device_name, true],
+        ['DEVICE_SILENCE_HINT.SCALE', hand.scale.device_name],
       ]);
     });
 

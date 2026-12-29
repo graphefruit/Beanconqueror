@@ -181,6 +181,14 @@ export class StandInSession implements BrewSession {
     }
   }
 
+  public clearFirstDrip(): void {
+    this.measured.update((measured) =>
+      Object.fromEntries(
+        Object.entries(measured).filter(([name]) => name !== 'firstDrip'),
+      ),
+    );
+  }
+
   public load(shot: LoadedShot | undefined): boolean {
     const { phase } = untracked(this.state);
     if (phase !== 'before' && phase !== 'done') {

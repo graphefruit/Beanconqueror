@@ -30,10 +30,26 @@ describe('Brew session in a browser', () => {
     await brewFor(5000);
 
     expect(samples()).toEqual([50, 50, 50]);
-    expect(weights().every((grams, i, all) => i === 0 || grams > all[i - 1]))
-      .withContext('it only rises')
+    // The smallest step is a tenth, which two of them in a row can lose as they are rounded.
+    expect(weights().every((grams, i, all) => i === 0 || grams >= all[i - 1]))
+      .withContext('it never falls')
       .toBeTrue();
+    expect(new Set(weights()).size).toBeGreaterThan(40);
     expect(driver.result().brew.brew_beverage_quantity).toBe(weights().at(-1));
+  });
+
+  it('can wait for a first weight that never comes, and be started all the same', async () => {
+    await openPourOver({
+      ...IN_BROWSER,
+      settings: { bluetooth_scale_listening_threshold_active: true },
+    });
+    await driver.press('waitForScale');
+    expect(driver.state()).toEqual({ phase: 'waiting', for: 'scale' });
+    expect(driver.buttons().main).toBe('startNow');
+
+    await driver.press('startNow');
+    await brewFor(2000);
+    expect(weights().length).toBe(20);
   });
 
   it('has no pressure where it is no espresso', async () => {

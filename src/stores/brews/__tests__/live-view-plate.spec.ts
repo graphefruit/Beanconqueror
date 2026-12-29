@@ -684,19 +684,20 @@ describe('the number plate of a brew', () => {
         }
       });
 
-      itKnownWrong(
-        'has none for them in the brew either',
-        'they get places with a dash as it begins, as the sources do not tell this machine from one that fails in the shot',
-        () => {
-          const brewing = sourcesWith(devices, { machineMissing: true });
-          for (const phase of ['waiting', 'running'] as const) {
-            expect(plateWith(brewing, { phase }).cells).toEqual([
-              'flow',
-              'ratio',
-            ]);
-          }
-        },
-      );
+      it('has none for them in the brew either, but keeps those of a scale that goes', () => {
+        const brewing = sourcesWith(devices, {});
+        const without = sourcesWith(devices, { scale: false });
+        for (const phase of ['waiting', 'running'] as const) {
+          expect(plateWith(brewing, { phase }).cells).toEqual([
+            'flow',
+            'ratio',
+          ]);
+          expect(plateWith(without, { phase }).cells).toEqual([
+            'flow',
+            'ratio',
+          ]);
+        }
+      });
     });
 
     it('shows a sensor that joins the brew, and one that a screen still awaits', () => {

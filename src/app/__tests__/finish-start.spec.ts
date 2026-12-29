@@ -39,6 +39,10 @@ function start(initApp: () => Promise<void>) {
         return Promise.resolve();
       },
     },
+    initialDataTrackings: () => {
+      steps.push('first data');
+      return Promise.reject(new Error('offline'));
+    },
     startSplash: { shown: new Promise<void>(() => undefined) },
     uiBrewHelper: {
       loadBrewForm: () => {
@@ -100,7 +104,7 @@ describe('AppComponent finishing the start', () => {
   });
 
   it('logs and starts background work only after the first frame', async () => {
-    const { component, steps } = start(() => Promise.resolve());
+    const { component, steps, uiLog } = start(() => Promise.resolve());
     let splashGone: () => void = () => undefined;
     component.startSplash = {
       shown: new Promise<void>((resolve) => {
@@ -122,6 +126,11 @@ describe('AppComponent finishing the start', () => {
       'missing references',
       'brew form',
       'attachment manifest',
+      'first data',
     ]);
+    expect(uiLog.error).toHaveBeenCalledOnceWith(
+      'First data could not be tracked',
+      jasmine.objectContaining({ message: 'offline' }),
+    );
   });
 });

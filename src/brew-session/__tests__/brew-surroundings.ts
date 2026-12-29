@@ -43,6 +43,7 @@ import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { LocalNetworkAccess } from '../../services/local-network-access.service';
 import { ScreenLoader } from '../../services/screenLoader/screen-loader.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -80,8 +81,6 @@ import { heardEvents, knownDevices, PhoneBluetooth } from './phone-bluetooth';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
-/** A message to wait is there only after a moment, in which the app goes on. */
-const MESSAGE_COMES_MS = 20;
 /** Where the graph of the brew lies that is opened to edit it. */
 export const STORED_GRAPH = `brews/${STORED_BREW}_flow_profile.json`;
 /** The uuid of the stored method, and of the one to change to. */
@@ -190,6 +189,10 @@ function storedBrew({ stored, storedGraph }: BrewSetup): Brew {
 /** What a brew calls, but nothing a test looks at. */
 const WITHOUT_A_PART: readonly Provider[] = [
   { provide: HttpClient, useValue: {} },
+  {
+    provide: LocalNetworkAccess,
+    useValue: { allowedOrTold: () => Promise.resolve(true) },
+  },
   { provide: NavController, useValue: {} },
   { provide: ThemeService, useValue: { dark: signal(false) } },
   {
@@ -279,6 +282,8 @@ export interface SurroundingsOptions {
   readonly screen?: DialogScreen;
   /** The Bluetooth of devices that are reached through their drivers. */
   readonly radio?: PhoneBluetooth;
+  /** See BrewSetup. */
+  readonly messageTakes?: number;
 }
 
 /** What the app looks for in a dialog; nothing before it is shown. */
@@ -598,10 +603,13 @@ export class BrewSurroundings {
   }
 
   private alert() {
+    const { messageTakes = 0 } = this.options;
     const wait = (message = 'PLEASE_WAIT') => {
       this.busy = true;
       this.waits.push(message);
-      return Promise.resolve();
+      return messageTakes > 0
+        ? new Promise<void>((resolve) => setTimeout(resolve, messageTakes))
+        : Promise.resolve();
     };
     const tell = (message: string) => {
       this.messages.push(message);
@@ -624,9 +632,11 @@ export class BrewSurroundings {
         this.waits.push(message);
       },
       hideLoadingSpinner: goOn,
-      withLoadingSpinner: async <T>(action: () => Promise<T>) => {
-        await wait();
-        await new Promise((resolve) => setTimeout(resolve, MESSAGE_COMES_MS));
+      withLoadingSpinner: async <T>(
+        action: () => Promise<T>,
+        message?: string,
+      ) => {
+        await wait(message);
         return action().finally(goOn);
       },
       presentCustomPopover: tell,

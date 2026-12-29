@@ -1,4 +1,5 @@
 import type { ISettings } from '../../interfaces/settings/iSettings';
+import type { BrewEvent } from '../brew-session';
 import {
   ChosenMachine,
   MACHINE_CAPABILITIES,
@@ -69,6 +70,8 @@ export function startAtMachine(
 export interface StartInput {
   /** That of the brew; undefined while none is connected. */
   readonly machine: ChosenMachine | undefined;
+  /** See holdsUpStart(). */
+  readonly looksForMachine: boolean;
   readonly barista: boolean;
   readonly espresso: boolean;
   readonly devices: {
@@ -100,12 +103,13 @@ export type StartTriggers = Readonly<
  * a shot the app starts, or the machine reports, the first weight is too late,
  * and a start from it would reach the machine in the middle of the shot. Nor does
  * a pressure sensor where the machine tells the pressure itself, as a Xenia does
- * that tells nobody of its shot: the brew takes nothing from that sensor.
+ * that tells nobody of its shot: the brew takes nothing from that sensor. While the machine is
+ * looked for nobody knows which of these it is.
  */
 export function startTriggers(input: StartInput): StartTriggers {
-  const { machine, devices, settings } = input;
+  const { looksForMachine, machine, devices, settings } = input;
   const shot = shotStart(machine);
-  const unseen = !input.barista && shot === 'unseen';
+  const unseen = !input.barista && !looksForMachine && shot === 'unseen';
   return {
     machine: shot === 'machine',
     scaleWeight:
@@ -178,6 +182,19 @@ export function timeAtStart(time: StandingTime): TimeAtStart {
   return machine && MACHINE_CAPABILITIES[machine].reportsShot
     ? 'lockedByMachine'
     : 'goesOn';
+}
+
+/**
+ * Whether the time of the brew begins anew with this event, so that what was timed since the tap is
+ * none of its shot: with the report of the machine, or by hand in the wait for that. One whose
+ * machine turned out to be out of reach goes on from the tap.
+ */
+export function countsFromZero(event: BrewEvent): boolean {
+  if (event.kind === 'started') {
+    const { by, waitedFor } = event;
+    return waitedFor === 'machine' && (by === 'machine' || by === 'startNow');
+  }
+  return event.kind === 'countsAnew';
 }
 
 /** What is known of the shot of a brew when its machine is out of reach. */

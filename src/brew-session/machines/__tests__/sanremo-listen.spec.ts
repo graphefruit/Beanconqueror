@@ -35,6 +35,42 @@ describe('SanremoBrewMachine, listened to', () => {
     expect(reading()).toBe(0);
   });
 
+  describe('while no shot runs', () => {
+    it('measures what it reports, for whoever asks, as soon as a brew has opened its connection', async () => {
+      const machine = await brewAt(stub);
+      expect(machine.standing()).toBeUndefined();
+
+      const end = await listenTo(machine, brew);
+      await advance(1000);
+      expect(machine.standing()).toEqual({
+        pressure: 0,
+        temperature: 93,
+        water: { volume: 0, flow: 0 },
+      });
+      expect(brew.told).withContext('it tells the brew nothing').toEqual([]);
+
+      end();
+      // It rinses, which is no shot.
+      stub.pressProgram(5);
+      await advance(5000);
+      expect(machine.standing().pressure).toBe(9);
+      expect(reading()).toBe(0);
+      expect(received()).toEqual([]);
+    });
+
+    it('measures nothing as long as its connection is away', async () => {
+      const machine = await brewAt(stub);
+      await listenTo(machine);
+      await advance(1000);
+      stub.dropSocket();
+      expect(machine.standing()).toBeUndefined();
+
+      stub.takeSockets();
+      await advance(5000);
+      expect(machine.standing().temperature).toBe(93);
+    });
+  });
+
   it('tells a shot with its program, then ten times a second what it measures', async () => {
     await listenTo(await brewAt(stub), brew);
     await advance(2000);

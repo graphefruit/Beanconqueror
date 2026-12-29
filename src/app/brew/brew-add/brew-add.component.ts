@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   forwardRef,
   HostListener,
@@ -25,7 +26,6 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import type { StartCause } from '../../../brew-session/rules/start-rules';
 import { afterFrame } from '../../../classes/angular/after-frame';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -47,10 +47,7 @@ import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
-import {
-  spokenWeight,
-  spokenWeightDecimals,
-} from '../../../services/textToSpeech/speech-options';
+import { spokenWeight } from '../../../services/textToSpeech/speech-options';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -61,6 +58,7 @@ import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIToast } from '../../../services/uiToast';
 import { savesInHead } from '../../../stores/brews/brew-bar-rules';
 import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
@@ -80,7 +78,10 @@ import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { BrewFlowComponent } from '../brew-flow/brew-flow.component';
 import { injectFooterShown } from '../brew-footer';
+import { BrewMaximizeControlsComponent } from '../brew-maximize-controls/brew-maximize-controls.component';
+import { AutomaticSave } from './automatic-save';
 
 @Component({
   selector: 'brew-add',
@@ -118,6 +119,7 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiImage = inject(UIImage);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiHelper = inject(UIHelper);
+  private readonly uiToast = inject(UIToast);
   private readonly elementRef = inject(ElementRef);
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly translate = inject(TranslateService);
@@ -125,14 +127,14 @@ export class BrewAddComponent implements OnDestroy {
   private magicTapBusy = false;
 
   public static readonly COMPONENT_ID: string = 'brew-add';
-  @Input('brew_template') public brew_template: Brew;
+  @Input() public brew_template: Brew;
   public data: Brew = new Brew();
   public settings: Settings;
 
   @Input() public brew_flow_preset: BrewFlow;
   @Input() public bean_preset: Bean;
 
-  @Input('loadSpecificLastPreparation')
+  @Input()
   public loadSpecificLastPreparation: Preparation;
 
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
@@ -163,6 +165,25 @@ export class BrewAddComponent implements OnDestroy {
   protected readonly footerShown = injectFooterShown(
     () => this.brewForm()?.barButtons().phase,
   );
+  /** The setting; one that is changed while the form is open counts with the next stop. */
+  protected readonly savesItself = (): boolean =>
+    this.settings.brew_save_automatic_active;
+  protected readonly automaticSave = new AutomaticSave({
+    delay: () =>
+      this.savesItself()
+        ? this.settings.brew_save_automatic_active_delay
+        : undefined,
+    isSaving: this.saving,
+    countDown: async (seconds, end) =>
+      (await this.uiToast.showAutomaticSaveTimer(seconds, end)) !== 'cancel',
+    save: () => {
+      // Not awaited: a view that does not close must not hold back the save.
+      void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
+      void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
+      void this.finish(true);
+    },
+    putOff: () => this.brewBrewing?.staysInForm(),
+  });
   private formStart: BrewFormState | undefined;
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
@@ -184,6 +205,13 @@ export class BrewAddComponent implements OnDestroy {
   protected readonly barShown = signal(false);
 
   constructor() {
+    effect((onCleanup) => {
+      const session = this.brewForm()?.session();
+      if (session) {
+        const hears = this.automaticSave.follow(session);
+        onCleanup(() => hears.unsubscribe());
+      }
+    });
     // Initialize to standard in drop down
     this.settings = this.uiSettingsStorage.getSettings();
 
@@ -231,10 +259,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private formState(): BrewFormState {
-    return brewFormState(
-      this.data,
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw,
-    );
+    return brewFormState(this.data, this.brewBrewing?.flowProfile);
   }
 
   private formChanged(): boolean {
@@ -285,47 +310,46 @@ export class BrewAddComponent implements OnDestroy {
         return;
       }
 
-      const timer = this.brewBrewing.timer;
-      const awaitsShot = () =>
-        this.brewBrewing.brewBrewingGraphEl?.awaitsShot() === true;
-      const action = magicTapAction({
-        awaitsShot: awaitsShot(),
-        running: timer.isTimerRunning(),
-        started: timer.status().started,
-        flowPoints: flowPoints(
-          this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
-        ),
-      });
-      if (action === 'stopWaiting') {
-        this.brewBrewing.barPressed(action);
-        return;
-      }
-      if (action === 'stop') {
-        // Pausing says the brew end first, so this follows it.
-        timer.pauseTimer('button');
-        this.speakMagicTapStop(timer.getSeconds());
-        return;
-      }
-      if (action === 'resetFirst') {
-        this.speakResetFirst(timer.getSeconds());
-        return;
-      }
-      await this.brewBrewing.timerStartPressed(this.causeOfTap());
-      // A wait for the machine says itself what to do there.
-      if (timer.isTimerRunning() && !awaitsShot()) {
-        this.textToSpeech.speakInFull(
-          this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
-        );
-      }
+      this.doMagicTap();
     } finally {
       this.magicTapBusy = false;
     }
   }
 
-  /** The double tap starts a brew as the main button of the bar does. */
-  private causeOfTap(): StartCause {
-    const { main } = this.brewBrewing.barButtons();
-    return main === 'startNow' ? main : 'button';
+  private doMagicTap(): void {
+    const form = this.brewBrewing;
+    const { clock, progress, state } = form.session();
+    if (state().phase === 'starting') {
+      return;
+    }
+    const { running, started } = clock.status();
+    const action = magicTapAction({
+      awaitsShot: progress.awaitsShot(),
+      running,
+      started: started || form.isOver(),
+      flowPoints: flowPoints(form.flowProfile),
+    });
+    switch (action) {
+      case 'stopWaiting':
+        form.barPressed(action);
+        break;
+      case 'stop':
+        // The end of the brew is said with it, so this follows that.
+        form.press('finish');
+        this.speakMagicTapStop(clock.seconds());
+        break;
+      case 'resetFirst':
+        this.speakResetFirst(clock.seconds());
+        break;
+      case 'start':
+        // As the main button of the bar does; a wait for the machine says itself what to do there.
+        form.pressStart(() =>
+          this.textToSpeech.speakInFull(
+            this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
+          ),
+        );
+        break;
+    }
   }
 
   private speakResetFirst(seconds: number): void {
@@ -337,8 +361,8 @@ export class BrewAddComponent implements OnDestroy {
 
   private speakMagicTapStop(seconds: number): void {
     const time = spokenStopTime(seconds);
-    const graph = this.brewBrewing.brewBrewingGraphEl;
-    const grams = graph?.weighedByScale() ? graph.weightOfBrew() : undefined;
+    const { counted } = this.brewBrewing.session().readings.latest();
+    const grams = this.brewBrewing.weighedByScale() ? counted : undefined;
     this.textToSpeech.speakInFull(
       grams === undefined
         ? this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_STOPPED', { time })
@@ -346,11 +370,7 @@ export class BrewAddComponent implements OnDestroy {
             'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT',
             {
               time,
-              weight: spokenWeight(
-                grams,
-                spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
-                this.settings.language,
-              ),
+              weight: spokenWeight(grams, this.settings),
             },
           ),
     );
@@ -403,7 +423,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   public async dismiss() {
-    this.brewBrewing?.endAutomaticSave();
+    this.automaticSave.stop();
     this.stopScaleTimer();
     this.modalController.dismiss(
       {
@@ -414,11 +434,19 @@ export class BrewAddComponent implements OnDestroy {
     );
   }
 
-  private stopScaleTimer() {
-    this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
+  private async closeIfOpen(id: string): Promise<void> {
+    try {
+      await this.modalController.dismiss(undefined, undefined, id);
+    } catch {
+      // Ionic rejects when no such view is open.
+    }
   }
 
-  public finish(_automaticSave: boolean = false): Promise<void> {
+  private stopScaleTimer() {
+    this.brewBrewing?.stopScaleTimer();
+  }
+
+  public finish(_automaticSave = false): Promise<void> {
     return this.saveRunner.saveForm({
       way: _automaticSave ? 'automatic' : 'byHand',
       saving: this.saving,
@@ -428,7 +456,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private async storeBrew(): Promise<SavedBrew | undefined> {
-    this.brewBrewing?.endAutomaticSave();
+    this.automaticSave.stop();
     await this.uiAlert.showLoadingMessage(undefined, undefined, true);
     await sleep(50);
     await this.manageBrewBrewingTimer();
@@ -438,16 +466,18 @@ export class BrewAddComponent implements OnDestroy {
       new Set(this.brewBrewing?.measured.keys()),
     );
     this.brewUuid ??= crypto.randomUUID();
-    const graph = this.brewBrewing.brewBrewingGraphEl;
+    const { brewBrewing } = this;
     return this.saveRunner.add({
       brew: this.data,
       uuid: this.brewUuid,
       unixTimestamp: this.getCustomBrewTime(),
-      flow: graph?.flow_profile_raw,
-      machineNotes: graph?.machineNotes,
-      reference: this.brew_flow_preset && graph?.reference_profile_raw,
+      flow: brewBrewing.flowProfile,
+      machineNotes: brewBrewing.machineNotes,
+      reference:
+        this.brew_flow_preset &&
+        brewBrewing.brewBrewingGraphEl?.reference_profile_raw,
       readMachineLog: this.machineLogReader(),
-      suppliers: graph?.sources(),
+      suppliers: brewBrewing.session()?.sources(),
     });
   }
 
@@ -485,9 +515,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private async manageBrewBrewingTimer() {
-    if (this.brewBrewing?.timer?.isTimerRunning()) {
-      this.brewBrewing.timer.pauseTimer('saving');
-
+    if (this.brewBrewing?.endForSaving()) {
       //Don't ask we why we sleep here, but looks like we need it
       await sleep(100);
     }
@@ -518,6 +546,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   public ngOnDestroy() {
+    this.automaticSave.stop();
     this.setMagicTapEnabled(false);
   }
 }

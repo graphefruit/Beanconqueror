@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { roundedNumber } from '../stores/core/rounded-number';
 import type { Measured } from './brew-session';
 import type { WeighedAmount } from './rules/measured-weight';
+import type { ClockTime } from './rules/timer-status';
 
 /** What the values ask the brew each time they need it. */
 export interface MeasuredValuesOptions {
@@ -14,17 +15,24 @@ export interface MeasuredValuesOptions {
   readonly awaitsShot: () => boolean;
 }
 
-/** Whoever owns the brew. */
-export interface MeasuredValuesListener {
-  /** These have been measured just now, also where they are the same as before. */
-  taken(values: Measured): void;
-}
+/** The times that are taken while the brew runs. */
+type MarkedTimes = Pick<Measured, 'bloom' | 'firstDrip'>;
 
 const NOTHING: Measured = {};
 
+function without(
+  names: readonly (keyof MarkedTimes)[],
+  measured: Measured,
+): Measured {
+  const others = { ...measured };
+  names.forEach((name) => delete others[name]);
+  return others;
+}
+
 /**
- * What devices have measured of a brew. Nobody else writes that down, and it goes into no brew
- * by itself: whoever owns the brew lays it over what stands there, and takes it off again.
+ * What devices have measured of a brew, and once that has stopped its time. Nobody else writes that
+ * down, and it goes into no brew by itself: whoever owns the brew lays it over what stands there,
+ * and takes it off again.
  */
 export class MeasuredValues {
   private readonly told = signal(NOTHING);
@@ -38,10 +46,7 @@ export class MeasuredValues {
   /** The second in which it changed last; undefined before that. */
   private toldIn: number | undefined;
 
-  constructor(
-    private readonly options: MeasuredValuesOptions,
-    private readonly brew: MeasuredValuesListener,
-  ) {}
+  constructor(private readonly options: MeasuredValuesOptions) {}
 
   /**
    * An empty scale leaves the amount as it was, and so does the cup in the wait for the
@@ -54,7 +59,6 @@ export class MeasuredValues {
   }
 
   public take(values: Measured): void {
-    this.brew.taken(values);
     this.note(values);
     if (!this.options.runs() || this.options.seconds() !== this.toldIn) {
       this.tell();
@@ -75,6 +79,27 @@ export class MeasuredValues {
   }
 
   /**
+   * Somebody or the scale has taken a time of the brew. A view has it at once, and no other value
+   * comes sooner by that.
+   */
+  public mark(times: MarkedTimes): void {
+    this.values = { ...this.values, ...times };
+    this.told.set({ ...this.told(), ...times });
+  }
+
+  /** Those that were taken so far. */
+  public takenTimes(): MarkedTimes {
+    const { bloom, firstDrip } = this.values;
+    return { ...(bloom && { bloom }), ...(firstDrip && { firstDrip }) };
+  }
+
+  /** They are none of the shot, as its time counts anew, or somebody has taken one back. */
+  public forgetTimes(names: readonly (keyof MarkedTimes)[]): void {
+    this.values = without(names, this.values);
+    this.told.set(without(names, this.told()));
+  }
+
+  /**
    * To call with each tick of the clock: a value that none has followed is told as well, two
    * seconds later at the latest. Not with the first tick after it, which comes before the
    * weight of its second: that would wait for the next one then, and so would all after it.
@@ -85,13 +110,30 @@ export class MeasuredValues {
     }
   }
 
-  /** To call when the brew stops: `measured` has all of it from now on. */
+  /**
+   * To call when nothing more follows, as before the recording is thrown away: `measured` has all
+   * of it from now on, and with it the shot of the brew.
+   */
   public tell(): void {
     if (this.hasNews) {
       this.hasNews = false;
       this.toldIn = this.options.seconds();
       this.told.set(this.values);
     }
+  }
+
+  /** All of it is there, and the clock of the brew stands at that time. */
+  public stopped(time: ClockTime): void {
+    this.tell();
+    this.values = { ...this.values, time };
+    this.told.set(this.values);
+  }
+
+  /** The brew goes on, and its clock says how long it has run. */
+  public resumed(): void {
+    const { time, ...others } = this.values;
+    this.values = others;
+    this.told.set(others);
   }
 
   /** The recording is thrown away, or another one takes its place. */

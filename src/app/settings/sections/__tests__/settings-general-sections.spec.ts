@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../../enums/settings/webhookAuthType';
 import { environment } from '../../../../environments/environment';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -264,6 +265,19 @@ describe('settings sections of the general tab', () => {
       ]);
     });
 
+    it('asks no server the phone keeps the app away from', async () => {
+      visualizer.checkConnection.calls.reset();
+      const told = spyOn(
+        TestBed.inject(LocalNetworkAccess),
+        'allowedOrTold',
+      ).and.resolveTo(false);
+      await harness.call('checkConnection');
+
+      expect(told).toHaveBeenCalledOnceWith('http://own', 'always');
+      expect(visualizer.checkConnection.calls.any()).toBeFalse();
+      expect(harness.showMessage).not.toHaveBeenCalled();
+    });
+
     it('uploads the brews and tells when one could not be uploaded', async () => {
       visualizer.uploadToVisualizer.and.resolveTo();
       await harness.call('uploadBrews');
@@ -365,6 +379,22 @@ describe('settings sections of the general tab', () => {
         undefined,
         true,
       ]);
+    });
+
+    it('calls no address the phone keeps the app away from', async () => {
+      get.calls.reset();
+      const told = spyOn(
+        TestBed.inject(LocalNetworkAccess),
+        'allowedOrTold',
+      ).and.resolveTo(false);
+      await harness.call('testWebhook');
+
+      expect(told).toHaveBeenCalledOnceWith(
+        harness.stored().brew_by_weight_webhook.url,
+        'always',
+      );
+      expect(get).not.toHaveBeenCalled();
+      expect(harness.showMessage).not.toHaveBeenCalled();
     });
 
     it('says the address answered with an error and names the status', async () => {

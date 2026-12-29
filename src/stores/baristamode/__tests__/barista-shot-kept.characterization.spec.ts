@@ -16,10 +16,10 @@ describe('The page of the barista mode', () => {
     const keeps = (kept: KeptShot) => async () =>
       expectKept(await open(shot.setup), kept);
     if (today) {
-      const { instead, values } = today;
+      const { instead, ...kept } = today;
       itKnownWrong(shot.title, instead, keeps(shot));
       // So that nothing else of such a shot changes unnoticed.
-      it(`${shot.title} [today: ${instead}]`, keeps({ ...shot, values }));
+      it(`${shot.title} [today: ${instead}]`, keeps({ ...shot, ...kept }));
     } else {
       it(shot.title, keeps(shot));
     }

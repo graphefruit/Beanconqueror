@@ -22,11 +22,7 @@ function start(
     settingsStore: store,
     uiSettingsStorage: { getSettings: () => settings },
     uiLog: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),
-    uiAlert: {
-      showMessage,
-      showLoadingSpinner: () => steps.push('spinner'),
-      hideLoadingSpinner: () => steps.push('spinner hidden'),
-    },
+    uiAlert: { showMessage },
     uiAnalytics: {
       trackBulkContentImpressions: () => {
         steps.push('track');
@@ -59,7 +55,7 @@ describe('AppComponent settings written at the start', () => {
     await component.initialDataTrackings();
 
     expect(store.writes).toEqual([{ matomo_initial_data_tracked: true }]);
-    expect(steps).toEqual(['spinner', 'track', 'spinner hidden']);
+    expect(steps).toEqual(['track']);
   });
 
   it('does not mark the first data as tracked when it was not sent', async () => {
@@ -70,13 +66,13 @@ describe('AppComponent settings written at the start', () => {
     expect(store.writes).toEqual([]);
   });
 
-  it('tells after the spinner when the mark was not saved', async () => {
+  it('tells when the mark was not saved', async () => {
     const { component, store, steps, showMessage } = start(toTrack());
     store.fail = true;
 
     await component.initialDataTrackings();
 
-    expect(steps).toEqual(['spinner', 'track', 'spinner hidden', 'message']);
+    expect(steps).toEqual(['track', 'message']);
     expect(showMessage).toHaveBeenCalledOnceWith(
       'STORAGE_SAVE_FAILED',
       undefined,

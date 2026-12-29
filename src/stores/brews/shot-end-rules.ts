@@ -9,10 +9,18 @@ import {
  * series of the brew (flow_profile_raw), never the drawn graph.
  */
 
+/** The weights that a brew had, and its seconds, as it last went on after a pause. */
+export interface WentOn {
+  readonly weights: number;
+  readonly seconds: number;
+}
+export const NEVER_WENT_ON: WentOn = { weights: 0, seconds: 0 };
+
 export interface ShotEndByWeight {
   stopOnSteadyWeight: boolean;
   minFlow: number;
   brewTime: number;
+  wentOn: WentOn;
   /** The most that the cup has held, see heaviestCup(). */
   heaviest: number;
   /** Weight the cup must have held, see shotEndMinimumWeight. */
@@ -68,16 +76,23 @@ export function heaviestCup(
   return place >= 15 && grams > before ? grams : before;
 }
 
-/** Nothing flows onto the scale with its last weight, and it has had the time to say so. */
+/**
+ * Nothing flows onto the scale with its last weight, and it has had the time to say so: as
+ * much after a pause as at the start, for the coffee has stood still before that.
+ */
 function hasStoppedFlowing(
   weights: readonly IBrewWeightFlow[],
   flows: readonly IBrewRealtimeWaterFlow[],
-  { minFlow, brewTime }: Pick<ShotEndByWeight, 'minFlow' | 'brewTime'>,
+  {
+    minFlow,
+    brewTime,
+    wentOn,
+  }: Pick<ShotEndByWeight, 'minFlow' | 'brewTime' | 'wentOn'>,
 ): boolean {
   return (
     // At least 50 readings (about 5 s) and 5 s of brew time.
-    weights.length >= 50 &&
-    brewTime > 5 &&
+    weights.length - wentOn.weights >= 50 &&
+    brewTime - wentOn.seconds > 5 &&
     // The flow of the first 25 readings never counts.
     flows.length > 25 &&
     flows[flows.length - 1].flow_value <= minFlow
@@ -149,7 +164,7 @@ export function hasShotEndedByPressure(
 /** What is known of a brew whose machine may be done with the shot. */
 export interface BrewWithMachine extends Pick<
   ShotEndByWeight,
-  'minFlow' | 'brewTime'
+  'minFlow' | 'brewTime' | 'wentOn'
 > {
   /** It is: whatever comes now drips. */
   machineIsDone: boolean;

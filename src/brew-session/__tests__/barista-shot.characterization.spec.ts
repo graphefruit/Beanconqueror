@@ -26,7 +26,7 @@ import { YoumodStub } from './youmod-stub';
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openBaristaMode } = useBrewSession((own) => (driver = own));
+  const { test, openBaristaMode } = useBrewSession((own) => (driver = own));
 
   describe('a shot in the barista mode', () => {
     let scale: RecordedScale;
@@ -194,6 +194,19 @@ describe('Brew session', () => {
       });
     }
 
+    it('is stopped as before when it begins while its weight and its lag are set anew, until that page is closed', async () => {
+      const stored = { stopAtWeightP1: 36, residualLagTimeP1: 1.5 };
+      const machine = new SanremoStub({ stored });
+      await open({ machine });
+      await driver.openMachinePage();
+      await driver.setProgram('P1', { weight: 30, lag: 0.9 });
+
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      // With the new lag alone that would be at 8257 ms.
+      expect(driver.result().toMachine).toEqual([[7672, STOP_P1]]);
+    });
+
     /** What comes of a shot of the manual program, which has no target. */
     const withoutTarget = async (stored: Record<string, unknown> = {}) => {
       const machine = new SanremoStub({ stored });
@@ -232,7 +245,7 @@ describe('Brew session', () => {
       expect(flow.brewbyweight).toEqual([]);
     });
 
-    it('works out no stop as long as the machine names no program', async () => {
+    test('works out no stop as long as the machine names no program', async () => {
       const machine = new YoumodStub({
         stored: { stopAtWeightP1: 36 },
         placeReports: 0,
@@ -246,7 +259,7 @@ describe('Brew session', () => {
       expect(toMachine.filter(([ms]) => ms > 0)).toEqual([]);
     });
 
-    it('is stopped by no weight in its first six seconds', async () => {
+    test('is stopped by no weight in its first six seconds', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });
       machine.pressProgram(1);
@@ -260,7 +273,7 @@ describe('Brew session', () => {
       expect(driver.result().toMachine).toEqual([[24000, STOP_P1]]);
     });
 
-    it('records every weight in them, as the cup may only go on then', async () => {
+    test('records every weight in them, as the cup may only go on then', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });
       machine.pressProgram(1);
@@ -273,7 +286,7 @@ describe('Brew session', () => {
       ).toEqual(Array<number>(40).fill(60));
     });
 
-    it('takes no jump of more than five grams after them', async () => {
+    test('takes no jump of more than five grams after them', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });
       machine.pressProgram(1);
@@ -321,7 +334,7 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.at(-1).actual_weight).toBe(0);
     });
 
-    it('is over once the page is left in the middle of it', async () => {
+    test('is over once the page is left in the middle of it', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine, pressure: new RecordedPressure() });
       machine.pressProgram(1);

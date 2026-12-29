@@ -45,9 +45,7 @@ import { KeysPipe } from '../../../../pipes/keys';
 import { MillFunction } from '../../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../../pipes/toFixed';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -72,6 +70,8 @@ import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
+import { BrewFeedback } from '../../brew-feedback';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** The graph of the blocks, which the form reads; inert here. */
@@ -85,15 +85,10 @@ class BrewBrewingGraphStubComponent {
   public readonly isEdit = input<boolean>();
   public readonly brewComponent = input<unknown>();
   public readonly data = model<unknown>();
-  public readonly hasFlowProfile = signal(false);
-  public uiSmartScaleConnected = false;
-  public readonly weightDelivered = signal(false);
   public readonly weighedByScale = signal(false);
   public readonly sources = signal({ unused: [] });
   public readonly shownSources = signal(NO_SUPPLIERS);
-  public readonly startTriggers = signal({ scaleWeight: false });
   public readonly awaitsShot = signal(false);
-  public readonly deattachToScaleListening = jasmine.createSpy();
 
   public shallFlowProfileBeHidden(): boolean {
     return true;
@@ -195,6 +190,7 @@ describe('BrewBrewingComponent mill visibility', () => {
         { provide: MillStore, useValue: { entries: () => [] } },
         { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: FlowProfileReader, useValue: {} },
         { provide: BrewPrefillStore, useValue: {} },
         {
           provide: UIBeanStorage,
@@ -260,12 +256,8 @@ describe('BrewBrewingComponent mill visibility', () => {
           useValue: jasmine.createSpyObj('EventQueueService', ['dispatch']),
         },
         {
-          provide: HapticService,
-          useValue: jasmine.createSpyObj('HapticService', ['vibrate']),
-        },
-        {
-          provide: TextToSpeechService,
-          useValue: jasmine.createSpyObj('TextToSpeechService', ['speak']),
+          provide: BrewFeedback,
+          useValue: jasmine.createSpyObj('BrewFeedback', ['follow']),
         },
         {
           provide: ModalController,

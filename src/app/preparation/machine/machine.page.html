@@ -55,6 +55,14 @@
         (act)="act()"
       />
     </section>
+    @if (access() === 'blocked') {
+      <app-machine-problem
+        [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
+        [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
+        [action]="'SCAN_OPEN_SETTINGS' | translate"
+        (act)="openSettings()"
+      />
+    }
     @if (lost()) {
       <app-machine-problem
         [title]="'SANREMO_MACHINE_AWAY_TITLE' | translate"
@@ -105,24 +113,29 @@
     </div>
 
     @if (sections().stop) {
-      <app-machine-stop-section [preparation]="method" />
+      <app-machine-stop-section
+        [preparation]="method"
+        [reachable]="access() === 'allowed'"
+      />
     }
 
-    @switch (type()) {
-      @case ('SANREMO_YOU') {
-        <app-machine-sanremo-section
-          [preparation]="method"
-          (reached)="sanremoReached($event)"
-        />
-      }
-      @case ('METICULOUS') {
-        <app-machine-meticulous-section [preparation]="method" />
-      }
-      @case ('XENIA') {
-        <app-machine-xenia-section [preparation]="method" />
-      }
-      @case ('GAGGIMATE') {
-        <app-machine-gaggimate-section [preparation]="method" />
+    @if (access() === 'allowed') {
+      @switch (type()) {
+        @case ('SANREMO_YOU') {
+          <app-machine-sanremo-section
+            [preparation]="method"
+            (reached)="sanremoReached($event)"
+          />
+        }
+        @case ('METICULOUS') {
+          <app-machine-meticulous-section [preparation]="method" />
+        }
+        @case ('XENIA') {
+          <app-machine-xenia-section [preparation]="method" />
+        }
+        @case ('GAGGIMATE') {
+          <app-machine-gaggimate-section [preparation]="method" />
+        }
       }
     }
 

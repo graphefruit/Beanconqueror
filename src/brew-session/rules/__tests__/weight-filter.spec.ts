@@ -6,13 +6,12 @@ import filterBrew from '../../__tests__/recordings/filter.json';
 import loadPutOn from '../../__tests__/recordings/load-put-on.json';
 import { ScaleType } from '../../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { BARISTA_SERIES, BREW_FORM } from '../../brew-modes';
 import type { ScaleReading } from '../scale-reading';
 import {
   filterWeight,
-  MAX_RISE,
-  MAX_RISE_BARISTA,
   scaleHasSettled,
-  type AcceptedWeight,
+  type SeenWeight,
   type WeightFilter,
 } from '../weight-filter';
 
@@ -21,13 +20,14 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 const AN_ESPRESSO: WeightFilter = {
   style: ESPRESSO,
   scaleType: ScaleType.DECENT,
-  maxRise: MAX_RISE,
+  maxRise: BREW_FORM.cup.maxRise,
   settled: true,
+  now: 0,
 };
-const BARISTA = { maxRise: MAX_RISE_BARISTA };
+const BARISTA = { maxRise: BARISTA_SERIES.cup.maxRise };
 
-const weights = (grams: readonly number[]): AcceptedWeight[] =>
-  grams.map((weight) => ({ weight }));
+const weights = (grams: readonly number[]): SeenWeight[] =>
+  grams.map((weight) => ({ weight, reported: weight, unixTime: 0 }));
 
 /** Filters one reading after the given weights were taken over. */
 function filtered(
@@ -70,7 +70,7 @@ function weigh(
   filter: Partial<WeightFilter> = {},
 ): ScaleReading[] {
   const scale = new RecordedScale();
-  const accepted: (ScaleReading & AcceptedWeight)[] = [];
+  const accepted: (ScaleReading & SeenWeight)[] = [];
   scale.flowChange.subscribe((reported) => {
     const { reading, effect } = filterWeight(reported, accepted, {
       ...AN_ESPRESSO,
@@ -79,7 +79,12 @@ function weigh(
     if (effect.resetSmoothing) {
       scale.resetSmoothedValue();
     }
-    accepted.push({ ...reading, weight: reading.actual });
+    accepted.push({
+      ...reading,
+      weight: reading.actual,
+      reported: reported.actual,
+      unixTime: 0,
+    });
   });
   for (const [, brew] of readings) {
     scale.put({ brew });
@@ -229,6 +234,46 @@ describe('filterWeight', () => {
     });
   });
 
+  describe('after a gap in the connection', () => {
+    /** Filters a reading every 100 ms, `gap` ms after a weight of 20.4 g. */
+    function afterGap(gap: number, grams: readonly number[]): number[] {
+      const accepted: SeenWeight[] = [20.2, 20.4].map((weight, i) => ({
+        weight,
+        reported: weight,
+        unixTime: i * 100,
+      }));
+      return grams.map((reported, i) => {
+        const now = 100 + gap + (i + 1) * 100;
+        const { actual: weight } = filterWeight(
+          { actual: reported, notMutatedWeight: reported },
+          accepted,
+          { ...AN_ESPRESSO, now },
+        ).reading;
+        accepted.push({ weight, reported, unixTime: now });
+        return weight;
+      });
+    }
+
+    it('takes the weight over again once it ran on steadily for a second', () => {
+      expect(afterGap(8000, Array(12).fill(36.4))).toEqual([
+        ...Array(10).fill(20.4),
+        36.4,
+        36.4,
+      ]);
+    });
+
+    it('still takes none over that no coffee explains', () => {
+      expect(new Set(afterGap(0, Array(600).fill(259)))).toEqual(
+        new Set([20.4]),
+      );
+    });
+
+    it('goes on from the weight that it has taken over', () => {
+      const [last] = afterGap(8000, [...Array(11).fill(36.4), 36.6]).slice(-1);
+      expect(last).toBe(36.6);
+    });
+  });
+
   it('counts a weight that is missing as 0', () => {
     expect(weightOf({ actual: undefined }, [3, 3, 3])).toBe(0);
     expect(weightOf({ actual: undefined }, [])).toBe(0);
@@ -283,12 +328,13 @@ describe('filterWeight', () => {
 
 describe('scaleHasSettled', () => {
   it('is not so up to and including second 6 of the barista mode', () => {
-    expect(scaleHasSettled(true, 0)).toBeFalse();
-    expect(scaleHasSettled(true, 6)).toBeFalse();
-    expect(scaleHasSettled(true, 7)).toBeTrue();
+    const { settleSeconds } = BARISTA_SERIES.cup;
+    expect(scaleHasSettled(settleSeconds, 0)).toBeFalse();
+    expect(scaleHasSettled(settleSeconds, 6)).toBeFalse();
+    expect(scaleHasSettled(settleSeconds, 7)).toBeTrue();
   });
 
   it('is so from the start in the brew form', () => {
-    expect(scaleHasSettled(false, 0)).toBeTrue();
+    expect(scaleHasSettled(BREW_FORM.cup.settleSeconds, 0)).toBeTrue();
   });
 });

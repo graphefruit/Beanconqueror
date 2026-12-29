@@ -6,10 +6,12 @@ import {
   heaviestCup,
   isOverWithMachine,
   isPressed,
+  NEVER_WENT_ON,
   NO_WEIGHT,
   shotEndMinimumWeight,
   type PressureCourse,
 } from '../stores/brews/shot-end-rules';
+import type { BrewMode } from './brew-modes';
 import type { FlowRecorder } from './flow-recorder';
 import type { BrewMachine } from './machines/brew-machine';
 import type { StopCause } from './rules/machine-stop-rules';
@@ -38,8 +40,7 @@ export interface MeasuredEndOptions {
   readonly runs: () => boolean;
   /** It waits for a shot that somebody starts at its machine; the clock runs already. */
   readonly awaitsShot: () => boolean;
-  /** It records the shots of its machine, one after the other. */
-  readonly barista: () => boolean;
+  readonly mode: Pick<BrewMode, 'shots' | 'endsAbove'>;
   /** Who measures each value, and which of them can end the shot, see BrewSources. */
   readonly sources: () => MeasureSources;
   /** The user has the brew ignore the scale, so its last weight counts on. */
@@ -76,6 +77,7 @@ export class MeasuredEnd {
   private course: PressureCourse = 'toRise';
   /** Of this recording, see heaviestCup(). */
   private heaviest = NO_WEIGHT;
+  private wentOn = NEVER_WENT_ON;
   /** The listening in which the machine was asked whether it brews on, until it answers. */
   private askedIn: object | undefined;
 
@@ -111,7 +113,7 @@ export class MeasuredEnd {
    * and the scale may say nothing.
    */
   public withMachine(): void {
-    const { barista, machineHasEnded, recorder, runs, seconds } = this.options;
+    const { machineHasEnded, mode, recorder, runs, seconds } = this.options;
     const { flow, quietMs } = recorder;
     const weighed = this.isWeighed();
     const isOver = isOverWithMachine(flow.weight, flow.realtimeFlow, {
@@ -121,25 +123,33 @@ export class MeasuredEnd {
       quietMs,
       minFlow: this.leastFlow(),
       brewTime: seconds(),
+      wentOn: this.wentOn,
     });
     if (!isOver) {
       return;
     }
     this.brew.ends(machineHasEnded() ? 'machineEnded' : 'flowEnded');
-    if (barista() && !weighed) {
+    if (mode.shots === 'series' && !weighed) {
       this.brew.notice('PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED');
     }
   }
 
-  /** The brew goes on after a pause, without pressure at first. */
+  /** The brew goes on after a pause, at first without pressure, and with a coffee that stands still. */
   public resumed(): void {
+    const { recorder, seconds } = this.options;
     this.course = 'toRise';
+    this.wentOn = {
+      // The files of the first graphs lack the series.
+      weights: recorder.flow.weight?.length ?? 0,
+      seconds: seconds(),
+    };
   }
 
   /** Another recording begins. A stored one that the brew goes on in counts as well. */
   public recordingChanged(): void {
     const { weight, pressureFlow } = this.options.recorder.flow;
     this.course = 'toRise';
+    this.wentOn = NEVER_WENT_ON;
     // The files of the first graphs lack some of the series, a damaged one some of the samples.
     for (const sample of pressureFlow ?? []) {
       this.follow(sample?.actual_pressure);
@@ -181,9 +191,9 @@ export class MeasuredEnd {
   private isFlowGone(): boolean {
     const {
       awaitsShot,
-      barista,
       dose,
       ignored,
+      mode,
       programWeight,
       recorder,
       seconds,
@@ -193,8 +203,9 @@ export class MeasuredEnd {
     if (awaitsShot() || ignored()) {
       return false;
     }
-    // Do not end the shot if the machine is still actively extracting in the barista mode.
-    const machine = barista() ? this.options.machine() : undefined;
+    // The machine of a series says whether it still brews: no coffee is dry as long as it does.
+    const machine =
+      mode.shots === 'series' ? this.options.machine() : undefined;
     if (machine?.runningShot?.()) {
       return false;
     }
@@ -204,8 +215,13 @@ export class MeasuredEnd {
         settings().bluetooth_scale_espresso_stop_on_no_weight_change,
       minFlow: this.leastFlow(),
       brewTime: seconds(),
+      wentOn: this.wentOn,
       heaviest: this.heaviest,
-      minimumWeight: shotEndMinimumWeight(dose(), barista(), programWeight()),
+      minimumWeight: shotEndMinimumWeight(
+        dose(),
+        mode.endsAbove === 'target',
+        programWeight(),
+      ),
       // A machine that stopped ends the shot below the minimum weight.
       endsBelowMinimumWeight: () => machine !== undefined,
     });

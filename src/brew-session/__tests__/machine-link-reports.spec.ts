@@ -5,6 +5,7 @@ import { PreparationDeviceType } from '../../enums/preparationDevice/preparation
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { drainMicrotasks } from '../../test-utils/fake-clock';
+import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import { MachineLink } from '../machine-link';
 import type {
   MachineListener,
@@ -34,7 +35,8 @@ describe('What a machine reports', () => {
   /** The part tells it. */
   let machine: MachineListener;
   let selectedMode: WritableSignal<SanremoYOUMode>;
-  let barista: boolean;
+  /** That of the form, until a test makes it that of the barista mode. */
+  let mode: BrewMode;
   let awaitsShot: boolean;
   let records: boolean;
   let answerStop: (result: MachineStopResult) => void;
@@ -45,7 +47,7 @@ describe('What a machine reports', () => {
   beforeEach(() => {
     told = [];
     selectedMode = signal(PROFILE_P1_CONTROLLING);
-    barista = false;
+    mode = { ...BREW_FORM };
     awaitsShot = false;
     records = false;
     seconds = 0;
@@ -71,7 +73,7 @@ describe('What a machine reports', () => {
           type: SANREMO_YOU,
           params: { selectedMode: selectedMode() } as ISanremoYOUParams,
         }),
-        barista: () => barista,
+        mode,
         awaitsShot: () => awaitsShot,
         records: () => records,
         time: () => `${seconds}`,
@@ -86,7 +88,7 @@ describe('What a machine reports', () => {
     records = true;
     awaitsShot = link.prepareStart(cause) === 'awaited';
     link.begin();
-    if (barista) {
+    if (mode.shots === 'series') {
       link.listenBetweenShots();
     }
   }
@@ -114,7 +116,7 @@ describe('What a machine reports', () => {
       [
         'of the barista mode',
         () => {
-          barista = true;
+          Object.assign(mode, BARISTA_SERIES);
           begin('machine');
         },
       ],
@@ -260,6 +262,25 @@ describe('What a machine reports', () => {
     expect(told).toEqual([['startsLate']]);
   });
 
+  it('are awaited from the moment on in which the brew listens until the first that tells what the machine measures', () => {
+    expect(link.awaitsReadings()).withContext('before the brew').toBeFalse();
+    begin('scaleButton');
+    expect(link.awaitsReadings()).toBeTrue();
+    machine.shotStarted({}, STARTED);
+    expect(link.awaitsReadings()).toBeTrue();
+    machine.frame({ pressure: 9 });
+    expect(link.awaitsReadings()).toBeFalse();
+    machine.lost();
+    expect(link.awaitsReadings()).withContext('once lost').toBeFalse();
+
+    link.leave();
+    expect(link.awaitsReadings()).withContext('after the brew').toBeFalse();
+    link.resume();
+    expect(link.awaitsReadings()).withContext('resumed').toBeTrue();
+    link.leave();
+    expect(link.awaitsReadings()).toBeFalse();
+  });
+
   describe('of its connection', () => {
     const lost = () => machine.lost();
     const unreachable = () => machine.unreachable();
@@ -273,13 +294,13 @@ describe('What a machine reports', () => {
       link.resume();
       expect(heard(lost)).toEqual([['lost']]);
 
-      link.reset();
+      link.forget();
       begin('button');
       expect(heard(lost)).toEqual(first);
     });
 
     it('says nothing of that between two shots, where the page shows it', () => {
-      barista = true;
+      Object.assign(mode, BARISTA_SERIES);
       begin('machine');
       records = false;
 
@@ -330,7 +351,7 @@ describe('What a machine reports', () => {
           'begins each brew of the barista mode',
           true,
           () => {
-            barista = true;
+            Object.assign(mode, BARISTA_SERIES);
             begin('machine');
           },
         ],
@@ -364,7 +385,6 @@ describe('What a machine reports', () => {
     const ends: Readonly<Record<string, () => void>> = {
       'the connection is lost': () => machine.lost(),
       'the brew leaves the machine': () => link.leave(),
-      'the brew is reset': () => link.reset(),
       'the brew is left': () => link.dispose(),
     };
     for (const [name, does] of Object.entries(ends)) {
@@ -406,7 +426,7 @@ describe('What a machine reports', () => {
         'Stop script',
         new Promise((_, reject) => (refuse = reject)),
       );
-      link.reset();
+      link.forget();
       begin('button');
       expect(link.notes).toEqual([]);
 
@@ -416,13 +436,13 @@ describe('What a machine reports', () => {
       expect(before).toEqual(['0: Stop script - failed']);
     });
 
-    it('goes as well where another recording takes its place', () => {
+    it('goes as well where another shot takes its place, which has its own', () => {
       begin('button');
       machine.note('Start script', Promise.resolve());
 
-      link.forgetNotes();
+      link.takeNotes(['31: Stop script - done']);
 
-      expect(link.notes).toEqual([]);
+      expect(link.notes).toEqual(['31: Stop script - done']);
     });
   });
 });

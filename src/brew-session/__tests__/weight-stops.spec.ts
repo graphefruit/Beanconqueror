@@ -1,10 +1,13 @@
+import { signal, type WritableSignal } from '@angular/core';
+
 import { ScaleType } from '../../classes/devices/types';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import type { BrewMachine } from '../machines/brew-machine';
 import type { MachineChoice } from '../rules/machine-capabilities';
 import type { WeightStopTarget } from '../rules/weight-stop';
-import { WeightStops } from '../weight-stops';
+import { WeightStops, type WeightStopsOptions } from '../weight-stops';
 import { ESPRESSO, RecorderByHand, steady } from './recorder-by-hand';
 
 const { SANREMO_YOU, METICULOUS, MOVE2, XENIA } = PreparationDeviceType;
@@ -38,16 +41,18 @@ describe('The weight that ends a shot', () => {
   let beverage: number;
   let runs: boolean;
   let records: boolean;
-  let barista: boolean;
+  /** That of the old form, until a test makes it another one. */
+  let mode: BrewMode;
   let mayStop: boolean;
   /** The settings let the brew end with the stop, without its last drips. */
   let endsWithStop: boolean;
   let isToCome: boolean;
-  let settled: boolean;
   let ignored: boolean;
   let hasScale: boolean;
+  let weighs: boolean;
   /** What the brew was told, in turn. */
   let told: unknown[][];
+  let options: WeightStopsOptions;
   let stops: WeightStops;
 
   beforeEach(() => {
@@ -57,45 +62,47 @@ describe('The weight that ends a shot', () => {
     beverage = 0;
     runs = true;
     records = true;
-    barista = false;
+    mode = { ...BREW_FORM, stopWeight: 'heldAtStart' };
     mayStop = true;
     endsWithStop = false;
     isToCome = false;
-    settled = true;
     ignored = false;
     hasScale = true;
+    weighs = true;
     told = [];
-    stops = new WeightStops(
-      {
-        machine: () => machine && part(),
-        chosen: () =>
-          machine && { type: machine.type, choice: machine.choice ?? {} },
-        barista: () => barista,
-        runs: () => runs,
-        records: () => records,
-        webhook: () => webhook,
-        beverage: () => beverage,
-        shotIsToCome: () => isToCome,
-        mayStopAt: () => mayStop,
-        settled: () => settled,
-        ignored: () => ignored,
-        hasScale: () => hasScale,
-        scaleType: () => ScaleType.DECENT,
-        recorder: brew.recorder,
-      },
-      {
-        due: (by, grams, weight) => {
-          told.push([by, grams, weight]);
-          if (by === 'machine') {
-            // It is stopped once, see MachineLink.
-            mayStop = false;
-            runs = !endsWithStop;
-          }
-        },
-        named: (program) => told.push(['named', program]),
-      },
-    );
+    options = {
+      machine: () => machine && part(),
+      chosen: () =>
+        machine && { type: machine.type, choice: machine.choice ?? {} },
+      mode,
+      runs: () => runs,
+      records: () => records,
+      webhook: () => webhook,
+      beverage: () => beverage,
+      shotIsToCome: () => isToCome,
+      mayStopAt: () => mayStop,
+      seconds: () => brew.seconds,
+      ignored: () => ignored,
+      hasScale: () => hasScale,
+      weighs: () => weighs,
+      scaleType: () => ScaleType.DECENT,
+      recorder: brew.recorder,
+    };
+    stops = stopsOf(options);
   });
+
+  const stopsOf = (asked: WeightStopsOptions) =>
+    new WeightStops(asked, {
+      due: (by, grams, weight) => {
+        told.push([by, grams, weight]);
+        if (by === 'machine') {
+          // It is stopped once, see MachineLink.
+          mayStop = false;
+          runs = !endsWithStop;
+        }
+      },
+      named: (program) => told.push(['named', program]),
+    });
 
   /** What the stops ask of the machine as it is now. */
   const part = () =>
@@ -177,22 +184,22 @@ describe('The weight that ends a shot', () => {
 
       expect(told).toEqual([]);
       expect(worked()).toEqual([]);
-      expect(stops.machineHasWeight).toBeFalse();
       expect(stops.isStoppedAtWeight()).toBeFalse();
     });
 
     it('is not worked out while the shot is still to come, nor while the scale shows no coffee yet', () => {
+      // At 40 g the brew is 20 s old.
+      Object.assign(mode, { cup: { ...BREW_FORM.cup, settleSeconds: 20 } });
       machine = stoppedAt(36);
       stops.start();
       isToCome = true;
       pourUpTo(20);
-      [isToCome, settled] = [false, false];
-      pourUpTo(40);
+      isToCome = false;
+      pourUpTo(41);
       expect(worked()).toEqual([]);
 
-      settled = true;
-      pourUpTo(41);
-      expect(told).toEqual([['machine', 36, 40.2]]);
+      pourUpTo(43);
+      expect(told).toEqual([['machine', 36, 42]]);
     });
 
     it('goes by the last weight of the brew while that ignores its scale', () => {
@@ -274,10 +281,10 @@ describe('The weight that ends a shot', () => {
     it('goes with the recording', () => {
       machine = stoppedAt(36);
       stops.start();
-      expect(stops.machineHasWeight).toBeTrue();
+      expect(stops.isStoppedAtWeight()).toBeTrue();
 
       stops.forget();
-      expect(stops.machineHasWeight).toBeFalse();
+      expect(stops.isStoppedAtWeight()).toBeFalse();
     });
 
     it('is that of no program', () => {
@@ -288,6 +295,113 @@ describe('The weight that ends a shot', () => {
       expect(told).toEqual([]);
       expect(stops.program).toBeUndefined();
       expect(stops.programWeight).toBeUndefined();
+    });
+  });
+
+  describe('of a plan, which has another weight only once its field is left,', () => {
+    beforeEach(() => {
+      Object.assign(mode, BREW_FORM);
+      machine = stoppedAt(36);
+      stops.start();
+      pourUpTo(20);
+    });
+
+    it('is the one that it has by now', () => {
+      machine = stoppedAt(30);
+      pourUpTo(40);
+
+      expect(told).toEqual([['machine', 30, 27.8]]);
+    });
+
+    it('stops the shot at once where the cup is over it already', () => {
+      machine = stoppedAt(15);
+      weigh(20.2);
+
+      expect(told).toEqual([['machine', 15, 20.2]]);
+    });
+
+    it('comes into a shot that has begun without one', () => {
+      machine = { type: MOVE2, stop: null };
+      stops.start();
+      weigh(20.2);
+      expect(stops.isStoppedAtWeight()).toBeFalse();
+
+      machine = stoppedAt(30);
+      expect(stops.isStoppedAtWeight()).toBeTrue();
+      pourUpTo(40);
+      expect(told).toEqual([['machine', 30, 27.8]]);
+    });
+
+    it('is taken back at once, and another one set again', () => {
+      machine.stop = null;
+      pourUpTo(38);
+      expect(told).toEqual([]);
+
+      machine = stoppedAt(45);
+      pourUpTo(50);
+      expect(told).toEqual([['machine', 45, 42.8]]);
+    });
+
+    it('keeps the lag of the program that brews, whatever is chosen for the next shot', () => {
+      machine.stop = { grams: 30, lag: 3, ahead: true };
+      pourUpTo(40);
+
+      expect(told).toEqual([['machine', 30, 27.8]]);
+    });
+
+    it('is that of the stop once that has gone out, as the lag is learned from what drips after it', () => {
+      pourUpTo(34);
+      expect(told.length).toBe(1);
+
+      machine = stoppedAt(50);
+      pourUpTo(38);
+      expect(worked().at(-1).target_weight).toBe(36);
+
+      mayStop = true;
+      stops.resume();
+      pourUpTo(50);
+      expect(told.slice(1)).toEqual([['machine', 50, 47.8]]);
+    });
+
+    it('stops no other machine, as of another method that is chosen in the shot', () => {
+      machine = stoppedAt(30, XENIA);
+      pourUpTo(40);
+      expect(told).toEqual([]);
+
+      machine = { type: MOVE2, stop: null };
+      stops.start();
+      machine = stoppedAt(30, XENIA);
+      weigh(40.2);
+      expect(told).toEqual([]);
+    });
+
+    it('is seen as soon as it is set', () => {
+      const at = signal(machine);
+      stops = stopsOf({
+        ...options,
+        machine: () => {
+          machine = at();
+          return options.machine();
+        },
+      });
+      stops.start();
+      expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+
+      at.set(stoppedAt(30));
+      expect(stops.stopsAt()).toEqual({ grams: 30, by: 'machine' });
+    });
+
+    it('leaves nothing to learn for a webhook that was called before it', () => {
+      webhook = { ...WEBHOOK, predictiveMode: true };
+      beverage = 24;
+      machine = { type: MOVE2, stop: null };
+      stops.start();
+      pourUpTo(26);
+      expect(told.map(([by]) => by)).toEqual(['webhook']);
+
+      machine = stoppedAt(40);
+      pourUpTo(30);
+      expect(stops.takeLesson()).toBeUndefined();
     });
   });
 
@@ -306,7 +420,6 @@ describe('The weight that ends a shot', () => {
 
       expect(told).toEqual([['webhook', 36, 36]]);
       expect(stops.webhookWeight).toBe(36);
-      expect(stops.webhookWasCalled).toBeTrue();
       // Only a prediction writes something into the graph.
       expect(worked()).toEqual([]);
     });
@@ -355,7 +468,6 @@ describe('The weight that ends a shot', () => {
       // The graph marks it until the next start.
       expect(stops.webhookWeight).toBe(36);
       stops.start();
-      expect(stops.webhookWasCalled).toBeFalse();
       weigh(43);
       expect(called().length).toBe(2);
     });
@@ -369,7 +481,7 @@ describe('The weight that ends a shot', () => {
     });
 
     it('is none in the barista mode', () => {
-      barista = true;
+      Object.assign(mode, BARISTA_SERIES);
       stops.start();
       pourUpTo(40);
 
@@ -415,7 +527,6 @@ describe('The weight that ends a shot', () => {
           ['machine', 30, 30],
           ['webhook', 36, 36],
         ]);
-        expect(stops.machineHasWeight).toBeTrue();
       });
 
       it('goes by what is held for the shot: a weight that is set only then stops the next one', () => {
@@ -485,8 +596,163 @@ describe('The weight that ends a shot', () => {
     });
   });
 
+  describe('is shown', () => {
+    /** What is set by now, as a view follows it. */
+    let set: WritableSignal<{ at?: typeof machine; beverage?: number }>;
+
+    beforeEach(() => {
+      set = signal({});
+      stops = stopsOf({
+        ...options,
+        machine: () => {
+          machine = set().at;
+          return options.machine();
+        },
+        chosen: () => {
+          machine = set().at;
+          return options.chosen();
+        },
+        beverage: () => set().beverage ?? 0,
+      });
+    });
+
+    it('as it is set before the start, and then as it is held until the recording is thrown away', () => {
+      expect(stops.stopsAt()).toBeNull();
+      set.set({ at: stoppedAt(36) });
+      expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+
+      stops.start();
+      set.set({ at: stoppedAt(40) });
+      expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+      stops.resume();
+      expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+
+      set.set({ at: stoppedAt(42) });
+      stops.forget();
+      expect(stops.stopsAt()).toEqual({ grams: 42, by: 'machine' });
+    });
+
+    it('as none once it is taken back in the shot, or its machine is gone', () => {
+      set.set({ at: stoppedAt(36) });
+      stops.start();
+      expect(stops.stopsAt()).not.toBeNull();
+      set.set({ at: { type: MOVE2, stop: null } });
+      expect(stops.stopsAt()).toBeNull();
+      set.set({});
+      expect(stops.stopsAt()).toBeNull();
+    });
+
+    it('as that of the webhook where no machine ends the shot', () => {
+      webhook = WEBHOOK;
+      set.set({ beverage: 38 });
+      expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+
+      // The live amount takes the place of what was typed.
+      stops.start();
+      set.set({ beverage: 12.5 });
+      expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+
+      set.set({ at: { type: METICULOUS, stop: null } });
+      expect(stops.stopsAt()).toBeNull();
+    });
+
+    describe('as it was at the stop once the shot is over,', () => {
+      const stop = () => {
+        runs = false;
+        records = false;
+        stops.stop();
+      };
+
+      it('also where the weight of its machine is cleared or another method chosen for the next one', () => {
+        set.set({ at: stoppedAt(36) });
+        stops.start();
+        stop();
+        for (const at of [
+          { type: MOVE2, stop: null },
+          stoppedAt(40, XENIA),
+          undefined,
+        ]) {
+          set.set({ at });
+          expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+        }
+      });
+
+      it('also where a machine that ends the shot is chosen after a stop by the webhook', () => {
+        webhook = WEBHOOK;
+        set.set({ at: { type: MOVE2, stop: null }, beverage: 38 });
+        stops.start();
+        stop();
+        for (const at of [stoppedAt(40), { type: METICULOUS, stop: null }]) {
+          set.set({ at, beverage: 37.6 });
+          expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+        }
+      });
+
+      it('as none where it was taken back in the shot', () => {
+        set.set({ at: stoppedAt(36) });
+        stops.start();
+        set.set({ at: { type: MOVE2, stop: null } });
+        stop();
+        set.set({ at: stoppedAt(36) });
+
+        expect(stops.stopsAt()).toBeNull();
+      });
+
+      it('as that of the stop also where the weight was changed without a signal, as the old form does', () => {
+        stops = stopsOf(options);
+        machine = stoppedAt(36);
+        stops.start();
+        expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+        machine.stop = null;
+        expect(stops.stopNow()).toBeNull();
+        stop();
+
+        expect(stops.stopsAt()).toBeNull();
+      });
+
+      it('until the brew goes on or is thrown away', () => {
+        set.set({ at: stoppedAt(36) });
+        stops.start();
+        stop();
+        set.set({ at: stoppedAt(40) });
+        stops.resume();
+        expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+
+        stop();
+        set.set({ at: stoppedAt(42) });
+        expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+        stops.forget();
+        expect(stops.stopsAt()).toEqual({ grams: 42, by: 'machine' });
+
+        stops.start();
+        stop();
+        set.set({ at: stoppedAt(44) });
+        stops.start();
+        expect(stops.stopsAt()).toEqual({ grams: 44, by: 'machine' });
+      });
+    });
+
+    it('as that of its program for a barista shot, once the machine has named that', () => {
+      Object.assign(mode, BARISTA_SERIES);
+      webhook = WEBHOOK;
+      set.set({ at: { type: SANREMO_YOU, stop: null }, beverage: 38 });
+      expect(stops.stopsAt()).toBeNull();
+
+      stops.start();
+      name('P2', { grams: 40, lag: 1, ahead: true });
+      expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+    });
+
+    it('as the same object while it is the same weight, so that nothing renders anew', () => {
+      set.set({ at: stoppedAt(36) });
+      const before = stops.stopsAt();
+      set.set({ at: stoppedAt(36), beverage: 30 });
+      expect(stops.stopsAt()).toBe(before);
+    });
+  });
+
   describe('of the barista mode', () => {
-    beforeEach(() => (barista = true));
+    beforeEach(() => Object.assign(mode, BARISTA_SERIES));
 
     it('comes with the program that the machine names, and with its lag', () => {
       machine = stoppedAt(50, SANREMO_YOU);
@@ -557,6 +823,115 @@ describe('The weight that ends a shot', () => {
       name('P2', { grams: 40, lag: 1, ahead: true });
       expect(stops.program).toBe('P2');
       expect(stops.programWeight).toBe(40);
+    });
+  });
+
+  describe('teach the lag', () => {
+    /** 2 g/s up to the target, and what is in the cup in the end. */
+    const pourInto = (grams: number) => {
+      pourUpTo(36);
+      brew.at(10_000);
+      weigh(grams);
+    };
+
+    describe('of the webhook', () => {
+      beforeEach(() => {
+        webhook = { ...WEBHOOK, predictiveMode: true, learnedLagTime: 0.5 };
+        beverage = 36;
+        stops.start();
+      });
+
+      it('from what the scale has weighed last, once for each recording', () => {
+        pourInto(38);
+        const { lag, ...lesson } = stops.takeLesson();
+        expect(lesson).toEqual({ used: 0.5, of: 'webhook' });
+        // 2 g more than wanted at 2 g/s are a second, and it goes half way.
+        expect(lag).toBe(1);
+        // It goes on as the same recording.
+        stops.resume();
+        expect(stops.takeLesson()).toBeUndefined();
+
+        brew.throwAway();
+        stops.start();
+        pourInto(38);
+        expect(stops.takeLesson()?.lag).toBe(1);
+      });
+
+      it('also from one that was stopped before, until its weight has stopped it', () => {
+        pourUpTo(10);
+        expect(stops.takeLesson()).toBeUndefined();
+        stops.resume();
+        pourInto(38);
+        expect(stops.takeLesson()?.lag).toBe(1);
+      });
+
+      it('not where the scale was away at its stop, nor after that', () => {
+        pourInto(38);
+        weighs = false;
+        expect(stops.takeLesson()).toBeUndefined();
+        weighs = true;
+        expect(stops.takeLesson()).toBeUndefined();
+      });
+
+      it('not from one that is stored, whose shot has taught it when it was brewed', () => {
+        pourInto(38);
+        stops.noteAsTaught(brew.recorder.flow);
+        expect(stops.takeLesson()).toBeUndefined();
+      });
+
+      it('not where it was not called', () => {
+        pourUpTo(20);
+        expect(stops.takeLesson()).toBeUndefined();
+      });
+
+      it('not from one in which the app held a weight for a machine as well', () => {
+        machine = {
+          type: XENIA,
+          stop: { grams: 30, lag: 1, ahead: false },
+          choice: {
+            scriptStartId: 1,
+            scriptAtWeightReachedId: 5,
+            scriptAtWeightReachedNumber: 30,
+          },
+        };
+        stops.start();
+        pourInto(38);
+        expect(told.map(([by]) => by)).toEqual(['machine', 'webhook']);
+        expect(stops.takeLesson()).toBeUndefined();
+      });
+
+      it('not once it looks ahead no more', () => {
+        pourInto(38);
+        webhook = { ...webhook, predictiveMode: false };
+        expect(stops.takeLesson()).toBeUndefined();
+      });
+
+      it('not without a weight in the recording', () => {
+        pourInto(38);
+        brew.recorder.flow.weight = [];
+        expect(stops.takeLesson()).toBeUndefined();
+      });
+    });
+
+    it('of its program from a barista shot, from the last weight that was worked out', () => {
+      Object.assign(mode, BARISTA_SERIES);
+      stops.start();
+      name('P2', { grams: 36, lag: 1, ahead: true });
+      brew.at(7000);
+      pourUpTo(33);
+      pourInto(38);
+      expect(stops.takeLesson()).toEqual(
+        jasmine.objectContaining({ of: 'machine', used: 1 }),
+      );
+      expect(stops.takeLesson()).toBeUndefined();
+    });
+
+    it('not from a shot that the app stops in the form, as nobody learns there yet', () => {
+      machine = stoppedAt(36);
+      stops.start();
+      pourInto(38);
+      expect(told.map(([by]) => by)).toEqual(['machine']);
+      expect(stops.takeLesson()).toBeUndefined();
     });
   });
 });

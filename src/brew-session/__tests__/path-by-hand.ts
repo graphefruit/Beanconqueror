@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { BREW_FORM, type BrewMode } from '../brew-modes';
 import type { BrewReading } from '../brew-session';
+import { BrewSources } from '../brew-sources';
 import { ReadingPath } from '../reading-path';
-import { sourcesOf, type ConnectedForBrew } from '../rules/measure-sources';
+import type { ConnectedForBrew } from '../rules/measure-sources';
 import { linkScale, SayingScale } from './linked-scale';
 import { RecorderByHand } from './recorder-by-hand';
 
@@ -32,7 +34,6 @@ export class PathByHand {
   /** What the brew answers. It is recorded, and its field still wants a first drip. */
   public readonly is = {
     awaitsShot: false,
-    barista: false,
     ignored: false,
     machineHasEnded: false,
     records: true,
@@ -41,6 +42,8 @@ export class PathByHand {
     wantsFirstDrip: true,
   };
   public style = PREPARATION_STYLE_TYPE.ESPRESSO;
+  /** That of the form, until a test makes it another one. */
+  public readonly mode: BrewMode = { ...BREW_FORM };
   /** Nothing ends a brew by itself but its machine. */
   public readonly settings = {
     bluetooth_scale_first_drip_threshold: 0.5,
@@ -60,6 +63,8 @@ export class PathByHand {
   };
   public readonly path: ReadingPath;
   private readonly connected = signal(NO_DEVICES);
+  /** By what is connected; nothing is held. */
+  public readonly sources = new BrewSources(this.connected);
 
   constructor(cells: { twoCells?: boolean } = {}) {
     this.scale = new SayingScale('scale', cells);
@@ -71,6 +76,7 @@ export class PathByHand {
   /** These devices, and no others, are there now. */
   public connect(devices: Partial<ConnectedForBrew>): void {
     this.connected.set({ ...NO_DEVICES, ...devices });
+    this.link.app.isSource = this.sources.current().weight === 'scale';
     this.link.connect(devices.scale ? this.scale : null);
   }
 
@@ -102,16 +108,17 @@ export class PathByHand {
   }
 
   private openPath(): ReadingPath {
-    const { brew, is, link, settings, stops } = this;
+    const { brew, is, link, mode, settings, stops } = this;
     return new ReadingPath(
       {
+        pass: (work) => work(),
         seconds: () => brew.seconds,
-        sources: () => sourcesOf(this.connected()),
+        sources: () => this.sources.current(),
         runs: () => is.runs,
         records: () => is.records,
         awaitsShot: () => is.awaitsShot,
         shotIsToCome: () => is.shotToCome,
-        barista: () => is.barista,
+        mode,
         ignored: () => is.ignored,
         wantsFirstDrip: () => is.wantsFirstDrip,
         style: () => this.style,
@@ -131,6 +138,7 @@ export class PathByHand {
         ends: this.note('ends'),
         notice: this.note('notice'),
         silent: this.note('silent'),
+        coffeeBesideLost: this.note('coffeeBesideLost'),
       },
     );
   }

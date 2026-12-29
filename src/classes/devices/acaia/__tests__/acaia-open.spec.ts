@@ -259,6 +259,67 @@ describe('Acaia Open Protocol scale', () => {
       await settle(0);
     }
 
+    describe('weight of a Pyxis or Cinco, whose decimals depend on the unit', () => {
+      // 0.3625 oz with the wrong decimals these models send.
+      const OUNCES = event(weightOf(3625, 1));
+      const status = (unit: number) =>
+        frame(0x08, [0x05, 0x50, unit, 0x00, 0x00]);
+      const weights = () =>
+        events.filter(([type]) => type === EventType.WEIGHT).map(([, g]) => g);
+
+      for (const name of ['PYXIS89A81F', 'CINCO1A2B']) {
+        it(`waits for the unit (${name})`, async () => {
+          await connect(name);
+          await receive(OUNCES);
+          expect(weights()).toEqual([]);
+
+          await receive(status(5));
+          await receive(OUNCES);
+
+          expect(weights().length).toBe(1);
+          expect(weights()[0]).toBeCloseTo(10.277, 3);
+        });
+      }
+
+      it('asks for the status every 500 ms until the unit is known', async () => {
+        await connect('PYXIS89A81F');
+        const asked = () => sent().filter((w) => w === STATUS_REQUEST).length;
+        for (let i = 0; i < 3; i++) {
+          await receive(OUNCES);
+          await settle(450);
+        }
+        expect(asked()).toBeGreaterThanOrEqual(2);
+
+        await receive(status(2));
+        writes = [];
+        for (let i = 0; i < 3; i++) {
+          await receive(OUNCES);
+          await settle(450);
+        }
+        expect(asked()).toBe(0);
+      });
+
+      it('reads grams after 3 s without a status', async () => {
+        await connect('PYXIS89A81F');
+        for (let i = 0; i < 5; i++) {
+          await receive(event(weightOf(1000, 2)));
+          await settle(450);
+        }
+        expect(weights()).toEqual([]);
+
+        await settle(700);
+        await receive(event(weightOf(1000, 2)));
+        expect(weights()).toEqual([10]);
+      });
+
+      it('holds no weight back of a model that sends its decimals', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(1000, 2)));
+
+        expect(weights()).toEqual([10]);
+      });
+    });
+
     describe('connection sequence', () => {
       it('subscribes, identifies and asks for notifications and the status 150 ms later', async () => {
         const subscribe = spyOn(api, 'startNotification').and.callThrough();
@@ -308,6 +369,57 @@ describe('Acaia Open Protocol scale', () => {
           NOTIFICATION_REQUEST,
           STATUS_REQUEST,
         ]);
+      });
+
+      const lost = () =>
+        events.filter(([type]) => type === EventType.CONNECTION_LOST).length;
+
+      it('reports the connection as lost once after 5 s without a valid frame', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(10, 1)));
+
+        await settle(4500);
+        expect(lost()).toBe(0);
+
+        await settle(1500);
+        expect(lost()).toBe(1);
+
+        await settle(20000);
+        expect(lost()).toBe(1);
+      });
+
+      it('counts the silence anew after every valid frame', async () => {
+        await connect('ACAIAS-P1A2B');
+        for (let i = 0; i < 4; i++) {
+          await receive(event(weightOf(10, 1)));
+          await settle(3500);
+        }
+
+        expect(lost()).toBe(0);
+      });
+
+      it('reports a scale as lost once that never sends anything', async () => {
+        await connect('ACAIAS-P1A2B');
+
+        await settle(4000);
+        expect(lost()).toBe(0);
+
+        await settle(20000);
+        expect(lost()).toBe(1);
+      });
+
+      it('takes no scale as lost because the app was asleep', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(10, 1)));
+
+        // The clock went on while no timer ran.
+        jasmine.clock().mockDate(new Date(Date.now() + 60_000));
+        await settle(1200);
+        expect(lost()).toBe(0);
+
+        await receive(event(weightOf(10, 1)));
+        await settle(3500);
+        expect(lost()).toBe(0);
       });
 
       it('sends no heartbeat to a Pyxis2', async () => {
@@ -386,6 +498,10 @@ describe('Acaia Open Protocol scale', () => {
 
         expect(scale.isConnected()).toBeFalse();
         expect(sent()).toEqual([]);
+        expect(lost()).toBe(0);
+
+        await settle(20000);
+        expect(lost()).toBe(1);
       });
 
       it('disconnects when subscribing throws', async () => {
@@ -396,6 +512,36 @@ describe('Acaia Open Protocol scale', () => {
 
         expect(scale.isConnected()).toBeFalse();
         expect(sent()).toEqual([]);
+
+        await settle(5000);
+        expect(lost()).toBe(1);
+      });
+
+      it('reports nothing lost when the ended notifications belong to a disconnect', async () => {
+        await connect('ACAIAS-P1A2B');
+
+        // As on iOS: the notifications end just before the disconnect is told.
+        ble.endNotifications();
+        scale.disconnectTriggered();
+        await settle(20000);
+
+        expect(lost()).toBe(0);
+      });
+
+      it('goes on when Android never answers the MTU request', async () => {
+        spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+        api.requestMtu = () => undefined;
+
+        start('ACAIAS-P1A2B');
+        await settle(1500);
+        expect(sent()).toEqual([]);
+
+        await settle(1000);
+        expect(sent()).toEqual([
+          IDENTIFY,
+          NOTIFICATION_REQUEST,
+          STATUS_REQUEST,
+        ]);
       });
 
       it('logs a failing write and goes on', async () => {

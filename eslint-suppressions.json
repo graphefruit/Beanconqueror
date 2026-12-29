@@ -471,7 +471,7 @@
   },
   "src/app/baristamode/barista/barista.page.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 12
+      "count": 11
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
@@ -503,13 +503,10 @@
   },
   "src/app/brew/brew-add/__tests__/brew-add.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 3
     }
   },
   "src/app/brew/brew-add/brew-add.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
@@ -596,11 +593,6 @@
   "src/app/graph-section/graph/graph-edit/graph-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    }
-  },
-  "src/app/home/home.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
     }
   },
   "src/app/info/about/about.component.ts": {
@@ -729,7 +721,7 @@
   },
   "src/classes/devices/acaia/decoder.ts": {
     "@typescript-eslint/restrict-plus-operands": {
-      "count": 5
+      "count": 4
     },
     "max-lines-per-function": {
       "count": 1
@@ -1753,30 +1745,11 @@
     }
   },
   "src/components/brew-timer/brew-timer.component.ts": {
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 8
-    },
     "@angular-eslint/prefer-signals": {
-      "count": 3
-    },
-    "@typescript-eslint/adjacent-overload-signatures": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 5
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
-  "src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-pressure.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-reset.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 2
     }
   },
   "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts": {
@@ -1784,19 +1757,7 @@
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
-      "count": 21
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
+      "count": 12
     }
   },
   "src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts": {
@@ -1810,19 +1771,16 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 5
-    },
-    "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-field-order.spec.ts": {
@@ -1830,7 +1788,7 @@
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
-      "count": 3
+      "count": 1
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-mill-visibility.spec.ts": {
@@ -1844,13 +1802,7 @@
     }
   },
   "src/components/brews/brew-brewing/brew-brewing.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-output-emitter-ref": {
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
@@ -1860,7 +1812,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
+      "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 5
@@ -1869,13 +1821,10 @@
       "count": 2
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
-      "count": 3
-    },
-    "no-var": {
-      "count": 1
+      "count": 2
     },
     "prefer-const": {
       "count": 1
@@ -2225,7 +2174,7 @@
   },
   "src/services/aiBeanImport/cloud-llm-communication.service.ts": {
     "@typescript-eslint/no-base-to-string": {
-      "count": 4
+      "count": 3
     },
     "eqeqeq": {
       "count": 1
@@ -2343,7 +2292,7 @@
       "count": 20
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 16
+      "count": 15
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 10

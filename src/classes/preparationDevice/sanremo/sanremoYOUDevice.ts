@@ -125,6 +125,8 @@ export class SanremoYOUDevice extends PreparationDevice {
   private readonly turnedOff = signal(false);
   /** Detected again on every connection: the tags pause during shots and uploads. */
   private readonly youmod = signal<YoumodState>(YOUMOD_NOT_SEEN);
+  /** It was detected on one of them. */
+  private readonly youmodShown = signal(false);
   private readonly youmodQueue = new YoumodWriteQueue({
     write: (value, timeoutMs) =>
       this.api(youmodKeyTeaPath(value), parseYoumodWrite, timeoutMs),
@@ -235,7 +237,7 @@ export class SanremoYOUDevice extends PreparationDevice {
       }
       this.turnedOff.set(response.data?.status === 0);
       // The runtime carries the same keyTea as the socket, so a slot can start before it opens.
-      this.youmod.update((state) => noteYoumodFrame(state, response.data));
+      this.noteFirmware(response.data);
       return true;
     } catch (error) {
       this.logError('Error in deviceConnected():', error);
@@ -564,7 +566,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   private onStatusFrame(responseJSON: SanremoShotData): void {
     // Kept over a reconnect, so a shot running on does not count as new.
     const previousPhase = this.sanremoShotData.statusPhase;
-    this.youmod.update((state) => noteYoumodFrame(state, responseJSON));
+    this.noteFirmware(responseJSON);
     //Valid sanremo shot data
     const currentShotData: SanremoShotData = responseJSON;
 
@@ -1094,9 +1096,24 @@ export class SanremoYOUDevice extends PreparationDevice {
     });
   }
 
+  private noteFirmware(frame: unknown): void {
+    this.youmod.update((state) => noteYoumodFrame(state, frame));
+    if (this.youmod().detected) {
+      this.youmodShown.set(true);
+    }
+  }
+
   /** The custom firmware has reported itself on this connection. */
   public isYoumodDetected(): boolean {
     return this.youmod().detected;
+  }
+
+  /**
+   * It has done so since the app has this driver, also on a connection that is lost by now. For
+   * what is shown of the machine: whether it can be told something, isYoumodDetected() says.
+   */
+  public hasShownYoumod(): boolean {
+    return this.youmodShown();
   }
 
   /** What YOUmod last reported: group temperature and energy mode. */

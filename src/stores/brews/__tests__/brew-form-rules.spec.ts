@@ -4,6 +4,7 @@ import {
   brewFormChanged,
   brewFormState,
   machineForMethod,
+  recordedOnXenia,
 } from '../brew-form-rules';
 
 const IDLE = { timerRunning: false, enteredWhileLoading: false };
@@ -153,5 +154,29 @@ describe('machine data of a brew form', () => {
 
     expect(data.type).toBe(PreparationDeviceType.NONE);
     expect(aside).toBe(sanremo);
+  });
+
+  it('leaves of a machine before only what was chosen for the Xenia on which a brew is recorded anew', () => {
+    const params = {
+      selectedMode: 'LISTENING',
+      stopAtWeight: 40,
+      residualLagTime: 0.9,
+      scriptStartId: 3,
+      scriptAtWeightReachedNumber: 36,
+      brew_by_weight_active: true,
+    };
+    expect(
+      recordedOnXenia({ type: PreparationDeviceType.SANREMO_YOU, params }),
+    ).toEqual({
+      type: PreparationDeviceType.XENIA,
+      params: {
+        scriptStartId: 3,
+        scriptAtFirstDripId: 0,
+        scriptAtWeightReachedId: 0,
+        scriptAtWeightReachedNumber: 36,
+        residualLagTime: 0,
+        brew_by_weight_active: true,
+      },
+    });
   });
 });

@@ -2,21 +2,10 @@ import { ScaleType } from '../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { TimedWeight } from './flow-rules';
 import { inTenths, type ScaleReading } from './scale-reading';
-
-/**
- * Grams an espresso may gain from one reading to the next. A turbo shot gains
- * 7 to 8 g a second, 2.3 g at once on a scale with three readings a second. It
- * is 10 and no longer 5, as a shot that went from 0 to 5.5 g was recorded no
- * further.
- */
-export const MAX_RISE = 10;
-/** The Sanremo YOU of the barista mode brews no turbo shots. */
-export const MAX_RISE_BARISTA = 5;
+import { judgeJump, type WatchedJump } from './weight-jump';
 
 /** A Lunar reports more now and then, which is never right. */
 const LUNAR_MAX = 5000;
-
-const LAST_UNSETTLED_SECOND = 6;
 
 /** A weight the brew has taken over. */
 export interface AcceptedWeight {
@@ -33,9 +22,12 @@ export type SeenWeight = CupWeight & { readonly reported: number };
 export interface WeightFilter {
   readonly style: PREPARATION_STYLE_TYPE;
   readonly scaleType: ScaleType | undefined;
+  /** Grams an espresso may gain from one reading to the next, see BrewMode. */
   readonly maxRise: number;
   /** See scaleHasSettled(). */
   readonly settled: boolean;
+  /** When the reading came, by the time that the accepted weights have. */
+  readonly now: number;
 }
 
 /** What has to be done at the scale before its next reading. */
@@ -47,27 +39,28 @@ export interface ScaleEffect {
 const NO_EFFECT: ScaleEffect = { resetSmoothing: false };
 
 /**
- * Whether the weight is that of the coffee yet. In the barista mode the cup may
- * go on the scale when the shot already runs, and the weight then jumps up from
- * far below zero: up to and including second 6 of the clock it is not filtered
- * and stops no shot.
+ * Whether the weight is that of the coffee yet. Where the cup may go on the scale when
+ * the shot already runs, the weight jumps up from far below zero then: up to and including
+ * second `settleSeconds` of the clock it is not filtered and stops no shot.
+ *
+ * @param settleSeconds null where it is the coffee from the start on, see BrewMode
  */
 export function scaleHasSettled(
-  baristaMode: boolean,
+  settleSeconds: number | null,
   seconds: number,
 ): boolean {
-  return !(baristaMode && seconds <= LAST_UNSETTLED_SECOND);
+  return settleSeconds === null || seconds > settleSeconds;
 }
 
 /**
  * The reading as the brew takes it over. An espresso gains little at a time: a
  * weight that jumps, up or below zero, comes from an error of the scale or a
- * hand at the cup, and the last one stays. Every other brew takes over what the
- * scale means. Only the last three of the accepted weights count.
+ * hand at the cup, and the last one stays, unless coffee explains the rise, as
+ * after a gap in the connection. Every other brew takes over what the scale means.
  */
 export function filterWeight(
   reported: Partial<ScaleReading>,
-  accepted: readonly AcceptedWeight[],
+  accepted: readonly SeenWeight[],
   filter: WeightFilter,
 ): { readonly reading: ScaleReading; readonly effect: ScaleEffect } {
   const reading = inTenths(reported);
@@ -79,9 +72,7 @@ export function filterWeight(
     return { reading: { ...reading, actual: weight }, effect: NO_EFFECT };
   }
   const refused =
-    weight < 0
-      ? dropsAtOnce(accepted)
-      : jumpsUp(weight, accepted, filter.maxRise);
+    weight < 0 ? dropsAtOnce(accepted) : jumpsUp(weight, accepted, filter);
   const actual = refused ? accepted[accepted.length - 1].weight : weight;
   const empty = actual <= 0;
   return {
@@ -131,11 +122,28 @@ function dropsAtOnce(accepted: readonly AcceptedWeight[]): boolean {
 
 function jumpsUp(
   weight: number,
-  accepted: readonly AcceptedWeight[],
-  maxRise: number,
+  accepted: readonly SeenWeight[],
+  { maxRise, now }: WeightFilter,
 ): boolean {
-  return (
-    accepted.length >= 2 &&
-    weight > accepted[accepted.length - 1].weight + maxRise
-  );
+  if (
+    accepted.length < 2 ||
+    weight <= accepted[accepted.length - 1].weight + maxRise
+  ) {
+    return false;
+  }
+  // Those after it were refused, and tell how the scale has gone on since then.
+  let at = accepted.length - 1;
+  while (at > 0 && accepted[at].reported !== accepted[at].weight) {
+    at--;
+  }
+  const last = accepted[at];
+  const recorded = { weight: last.weight, at: last.unixTime };
+  let watched: WatchedJump | undefined;
+  for (const { reported, unixTime } of accepted.slice(at + 1)) {
+    if (reported > recorded.weight + maxRise) {
+      const judged = judgeJump(recorded, watched, reported, unixTime, maxRise);
+      watched = judged === 'taken' ? watched : judged;
+    }
+  }
+  return judgeJump(recorded, watched, weight, now, maxRise) !== 'taken';
 }

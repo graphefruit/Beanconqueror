@@ -8,6 +8,7 @@ import {
   PENDING_DELETION_STORAGE_KEY,
 } from '../classes/changeTracking/localStorageKeys';
 import { StorageClass } from '../classes/storageClass';
+import { IBrew } from '../interfaces/brew/iBrew';
 import { IRestoreNote } from '../interfaces/changeTracking/iRestoreNote';
 import { UIBeanStorage } from '../services/uiBeanStorage';
 import { UIBrewStorage } from '../services/uiBrewStorage';
@@ -22,6 +23,7 @@ import { UIStorage } from '../services/uiStorage';
 import { UIVesselStorage } from '../services/uiVesselStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import { referencedGraph } from './brews/brew-usage-rules';
+import { isStoredObject } from './core/stored-entry-fields';
 import {
   beansRoastedFrom,
   brewsAfterBeanDeleted,
@@ -272,16 +274,10 @@ export class DeleteCommands {
     }
     const brewField = this.keptWithout.get(_storage);
     if (brewField) {
-      // Copies: the brews in memory stay as they are when the save fails.
-      const brews = this.uiBrewStorage
-        .getAllEntries()
-        .filter((_brew) => _brew[brewField] === _uuid)
-        .map((_brew) => {
-          const changed = new Brew();
-          changed.initializeByObject(_brew);
-          changed[brewField] = '';
-          return changed;
-        });
+      const brews = this.changedBrews(
+        (_brew) => _brew[brewField] === _uuid,
+        (_changed) => (_changed[brewField] = ''),
+      );
       return [[this.uiBrewStorage, { update: brews }]];
     }
     const owner = this.owners.get(_storage);
@@ -305,21 +301,31 @@ export class DeleteCommands {
 
   /**
    * Copies of the brews brewed against the reference curve, with none as
-   * their reference: the brews in memory stay as they are when the save
-   * fails.
+   * their reference.
    */
   private brewsWithoutGraph(_uuid: string): Brew[] {
+    return this.changedBrews(
+      (_brew) => referencedGraph(_brew) === _uuid,
+      (_changed) => (_changed.reference_flow_profile = new ReferenceGraph()),
+    );
+  }
+
+  /**
+   * Changed copies of the stored brews that match: the brews in memory stay
+   * as they are when the save fails. Only the matching ones are built.
+   */
+  private changedBrews(
+    _matches: (_brew: Record<string, unknown>) => boolean,
+    _change: (_changed: Brew) => void,
+  ): Brew[] {
     return this.uiBrewStorage
-      .getAllEntries()
-      .filter(
-        (_brew) =>
-          referencedGraph(_brew as unknown as Record<string, unknown>) ===
-          _uuid,
-      )
+      .getRawEntries()
+      .filter(isStoredObject)
+      .filter(_matches)
       .map((_brew) => {
         const changed = new Brew();
-        changed.initializeByObject(_brew);
-        changed.reference_flow_profile = new ReferenceGraph();
+        changed.initializeByObject(_brew as unknown as IBrew);
+        _change(changed);
         return changed;
       });
   }

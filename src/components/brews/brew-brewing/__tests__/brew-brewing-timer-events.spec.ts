@@ -1,106 +1,151 @@
-import { signal } from '@angular/core';
-
 import { Subscription } from 'rxjs';
 
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { BrewEvent } from '../../../../brew-session/brew-session';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** The form hands the timer's events on to the graph and the device. */
 describe('BrewBrewingComponent timer events', () => {
   let component: BrewBrewingComponent;
-  let running: boolean;
   let timer: jasmine.SpyObj<{
-    isTimerRunning: () => boolean;
     getSeconds: () => number;
-    resumeTimer: () => void;
+    isTimerRunning: () => boolean;
   }>;
   let graph: jasmine.SpyObj<{
-    timerStarted: (_event: unknown) => void;
-    timerResumed: (_event: unknown) => Promise<void>;
-    startListeningToScaleChange: (_event: unknown) => void;
     ignoreWeightClicked: () => void;
     unignoreWeightClicked: () => void;
   }>;
-  let vibrate: jasmine.Spy;
+  let showMessage: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
-  let scaleRecording: ReturnType<typeof signal<boolean>>;
+  let session: SessionByHand['run'];
+  let happened: readonly string[];
 
   beforeEach(() => {
-    running = false;
     timer = jasmine.createSpyObj('BrewTimerComponent', [
-      'isTimerRunning',
       'getSeconds',
-      'resumeTimer',
+      'isTimerRunning',
     ]);
-    timer.isTimerRunning.and.callFake(() => running);
     timer.getSeconds.and.returnValue(27);
+    timer.isTimerRunning.and.returnValue(false);
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
-      'timerStarted',
-      'awaitsShot',
-      'timerResumed',
-      'startListeningToScaleChange',
       'ignoreWeightClicked',
       'unignoreWeightClicked',
     ]);
-    graph.timerResumed.and.resolveTo();
-    vibrate = jasmine.createSpy('vibrate');
+    showMessage = jasmine.createSpy('showMessage');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
-    scaleRecording = signal(false);
+    ({ run: session, happened } = new SessionByHand());
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
+      session: () => session,
       timer,
       brewBrewingGraphEl: graph,
-      settings: {
-        haptic_feedback_active: false,
-        haptic_feedback_brew_started: false,
-      },
-      hapticService: { vibrate },
+      settings: {},
       uiHelper: { openExternalWebpage },
-      scaleRecording,
+      takeMeasured: () => undefined,
+      checkChanges: () => undefined,
+      uiAlert: { showMessage },
     }) as BrewBrewingComponent;
   });
 
-  it('starts the graph recording when the timer starts', async () => {
-    await component.timerStarted('button');
+  const hear = (event: BrewEvent) =>
+    (component as unknown as { brewTells(event: BrewEvent): void }).brewTells(
+      event,
+    );
+  const STARTED: BrewEvent = { kind: 'started', by: 'button' };
 
-    expect(graph.timerStarted).toHaveBeenCalledOnceWith('button');
-    expect(scaleRecording()).toBeTrue();
-    expect(vibrate).not.toHaveBeenCalled();
+  describe('asked for a reset at the scale', () => {
+    let reset: jasmine.Spy;
+    let answer: 'YES' | 'NO';
+
+    beforeEach(() => {
+      reset = spyOn(session, 'reset').and.resolveTo();
+      answer = 'YES';
+      Object.assign(component, {
+        uiAlert: { showConfirm: () => Promise.resolve(answer) },
+        changeDetectorRef: { markForCheck: () => undefined },
+      });
+    });
+
+    const ask = async () => {
+      hear({ kind: 'resetAtScale' });
+      await Promise.resolve();
+    };
+
+    it('throws the brew away with a yes alone', async () => {
+      answer = 'NO';
+      await ask();
+      expect(reset).not.toHaveBeenCalled();
+      answer = 'YES';
+      await ask();
+      expect(reset).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs one that fails', async () => {
+      reset.and.rejectWith(new Error('no scale'));
+      await ask();
+      await Promise.resolve();
+      expect(happened).toEqual(['Brew - Reset failed']);
+    });
+
+    it('does nothing in a form that does not show the time', async () => {
+      component.timer = undefined;
+      await ask();
+      expect(reset).not.toHaveBeenCalled();
+    });
   });
 
-  it('vibrates at the start when haptic feedback for it is on', async () => {
-    component.settings.haptic_feedback_active = true;
-    component.settings.haptic_feedback_brew_started = true;
-
-    await component.timerStarted('button');
-
-    expect(vibrate).toHaveBeenCalledTimes(1);
+  it('forgets what the scale has weighed of the beans once the app has tared it', () => {
+    Object.assign(component, { beanScaleHint: 'from 9 g on' });
+    hear({ kind: 'tared', by: 'app' });
+    expect(component['beanScaleHint']).toBeUndefined();
   });
 
-  // Weight, pressure and temperature thresholds may each start the brew.
-  it('ignores a second start while the timer already runs', async () => {
-    running = true;
-
-    await component.timerStarted('pressure');
-
-    expect(graph.timerStarted).not.toHaveBeenCalled();
-    expect(scaleRecording()).toBeFalse();
+  it('has the graph begin anew once all is through that a shot of the machine has set off', () => {
+    const updateChart = jasmine.createSpy('updateChart');
+    Object.assign(component, {
+      graph: () => ({ updateChart }),
+      rearmFirstDrip: () => undefined,
+      countAnew: () => undefined,
+    });
+    session.progress.pass(() => {
+      hear({ kind: 'started', by: 'machine', waitedFor: 'machine' });
+      expect(updateChart).not.toHaveBeenCalled();
+    });
+    expect(updateChart).toHaveBeenCalledTimes(1);
   });
 
-  it('resumes the graph before the timer', async () => {
-    await component.timerResumedPressed('button');
+  it('forgets the shown weight with the silence of the scale alone, where the brew lacks its weight', () => {
+    const forgetWeight = jasmine.createSpy('forgetWeight');
+    Object.assign(component, { graph: () => ({ forgetWeight }) });
+    let leavesGap = false;
+    Object.assign(session.parts.scaleLink, { leavesGap: () => leavesGap });
+    const isSilent = (device: 'scale' | 'pressure') =>
+      hear({ kind: 'silent', device, name: '', hint: '' });
 
-    expect(graph.timerResumed).toHaveBeenCalledOnceWith('button');
-    expect(graph.timerResumed).toHaveBeenCalledBefore(timer.resumeTimer);
-    expect(timer.resumeTimer).toHaveBeenCalledTimes(1);
+    isSilent('scale');
+    leavesGap = true;
+    isSilent('pressure');
+    expect(forgetWeight).not.toHaveBeenCalled();
+    isSilent('scale');
+    expect(forgetWeight).toHaveBeenCalledTimes(1);
   });
 
-  it('hands listening to the scale and ignoring its weight on to the graph', async () => {
-    await component.startListeningToScaleChange('scale');
-    component.ignoreWeightClicked();
-    component.unignoreWeightClicked();
+  it('takes a message off the app only once it has come, or it would stay for ever', async () => {
+    let comes: () => void;
+    const uiAlert = {
+      showLoadingSpinner: () => new Promise<void>((shown) => (comes = shown)),
+      hideLoadingSpinner: jasmine.createSpy('hideLoadingSpinner'),
+    };
+    Object.assign(component, { uiAlert });
+    component['coverUntilShot'](undefined);
+    component['coverUntilShot']('soon');
+    component['coverUntilShot'](undefined);
+    await Promise.resolve();
+    expect(uiAlert.hideLoadingSpinner).not.toHaveBeenCalled();
 
-    expect(graph.startListeningToScaleChange).toHaveBeenCalledOnceWith('scale');
-    expect(graph.ignoreWeightClicked).toHaveBeenCalledTimes(1);
-    expect(graph.unignoreWeightClicked).toHaveBeenCalledTimes(1);
+    comes();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
   });
 
   it('reads the time from the timer, and none without it', () => {

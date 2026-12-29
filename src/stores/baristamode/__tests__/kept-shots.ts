@@ -47,7 +47,8 @@ interface Kept {
 export interface KeptShot extends Kept {
   readonly title: string;
   /** Where the page of today keeps other values of the shot: what it does, and which they are. */
-  readonly today?: Pick<Kept, 'values'> & { readonly instead: string };
+  readonly today?: Pick<Kept, 'values'> &
+    Partial<Pick<Kept, 'storedAfter'>> & { readonly instead: string };
   /** What is different from a page that stops P1 at 36 g. */
   readonly setup?: BaristaSetup;
   /** From the button at the machine until all of it is kept. */
@@ -268,9 +269,9 @@ export const KEPT_SHOTS: readonly KeptShot[] = [
     title:
       'keeps a shot also when it is left right after its end, while the phone still stores its lag',
     today: {
-      instead:
-        'it is stored only after the lag, and by then nobody takes it any more',
-      values: undefined,
+      instead: 'it has the time at which its lag was stored',
+      values: STOPPED_BY_APP.values,
+      storedAfter: STOPPED_BY_APP.storedAfter + 2,
     },
     act: async ({ driver, machine }) => {
       driver.storeSlowly(1500);

@@ -153,7 +153,8 @@ export class PlayedSession extends StandInSession {
 
   public override reset(): void {
     super.reset();
-    this.recorder.clear();
+    this.recorder.load(new BrewFlow());
+    this.recorder.redraw();
     this.scale.put({ brew: 0 });
     void this.scale.tare();
     this.sensor.put(0);
@@ -222,7 +223,8 @@ export class PlayedSession extends StandInSession {
       this.tell({ kind: 'startRefused', why: 'lockedByDevice' });
       return;
     }
-    this.recorder.clear();
+    this.recorder.load(new BrewFlow());
+    this.recorder.redraw();
     this.beganAt = Date.now();
     this.start();
   }
@@ -299,6 +301,7 @@ export class PlayedSession extends StandInSession {
       ...source,
       maxRise: this.options.mode.cup.maxRise,
       settled: true,
+      now: this.recorder.now,
     });
     if (effect.resetSmoothing) {
       this.scale.resetSmoothedValue();

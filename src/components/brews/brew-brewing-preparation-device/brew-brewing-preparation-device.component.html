@@ -56,7 +56,7 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale())"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.weighedByScale())"
           lines="none">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT' | translate" label-placement="stacked"
                      [(ngModel)]="params.scriptAtWeightReachedNumber"
@@ -64,7 +64,7 @@
                      prevent-characters remove-empty-number type="text" />
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.CHOOSE_SCRIPT_AT_WEIGHT' | translate"
                       label-placement="stacked"
@@ -82,7 +82,7 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
           <ion-checkbox [(ngModel)]="params.brew_by_weight_active">{{
               "PREPARATION_DEVICE.TYPE_XENIA.BREW_BY_WEIGHT_ACTIVE" | translate
@@ -131,7 +131,7 @@
         @if (params.selectedMode !== SanremoYOUMode.LISTENING) {
             <ion-grid class="ion-no-margin sanremo-group-statusbuttons">
               <ion-row>
-                <ion-col size="6" size-md="3" id="statusPhase1" class="">
+                <ion-col size="6" size-md="3" id="statusPhase1" [class.active]="runningProgram() === 'P1'">
                  <ion-card class="ion-no-margin ">
                     <ion-card-header>
                       P1
@@ -151,7 +151,7 @@
                    <div id="sanremo_dose_key1" class="sanremo-ml-unit">-&nbsp;ml</div>
                   </ion-card>
                 </ion-col>
-                <ion-col size="6" size-md="3" id="statusPhase3" class="">
+                <ion-col size="6" size-md="3" id="statusPhase3" [class.active]="runningProgram() === 'P3'">
                   <ion-card class="ion-no-margin">
                     <ion-card-header>
                       P3
@@ -170,7 +170,7 @@
                     <div id="sanremo_dose_key3" class="sanremo-ml-unit">-&nbsp;ml</div>
                   </ion-card>
                 </ion-col>
-                <ion-col size="6" size-md="3" id="statusPhase2" class="">
+                <ion-col size="6" size-md="3" id="statusPhase2" [class.active]="runningProgram() === 'P2'">
                   <ion-card class="ion-no-margin">
                     <ion-card-header>
                       P2
@@ -189,7 +189,7 @@
                     <div id="sanremo_dose_key2" class="sanremo-ml-unit">-&nbsp;ml</div>
                   </ion-card>
                 </ion-col>
-                <ion-col size="6" size-md="3" id="statusPhase4" class="">
+                <ion-col size="6" size-md="3" id="statusPhase4" [class.active]="runningProgram() === 'M'">
 
                   <ion-card class="ion-no-margin">
                     <ion-card-header>
@@ -258,7 +258,7 @@
                 </ion-label>
               </ion-item>
             }
-            <ion-item lines="none" [disabled]="!(brewComponent?.brewBrewingGraphEl?.weighedByScale())">
+            <ion-item lines="none" [disabled]="!(brewComponent?.weighedByScale())">
               <ion-input [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate"
                          label-placement="stacked"
                          [(ngModel)]="params.stopAtWeight" inputmode="decimal"
@@ -327,7 +327,7 @@
                        prevent-characters remove-empty-number type="text" />
           </ion-item>
         }
-        <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.weighedByScale())" lines="inset">
+        <ion-item [disabled]="!(brewComponent?.weighedByScale())" lines="inset">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT' | translate"
                      label-placement="stacked"
                      [(ngModel)]="params.stopAtWeight" inputmode="decimal"
@@ -351,7 +351,7 @@
       </ion-item>
       @if (canConnectAgain()) {
         <ion-item button [detail]="false" [lines]="stop ? 'full' : 'none'" (click)="connectAgain()">
-          <ion-label class="bq-action">{{ (connectingAgain() ? 'PREPARATION_MACHINE_STATE_CHECKING' : 'PREPARATION_MACHINE_RECONNECT') | translate }}</ion-label>
+          <ion-label class="bq-action">{{ (isLookedFor() ? 'PREPARATION_MACHINE_STATE_CHECKING' : 'PREPARATION_MACHINE_RECONNECT') | translate }}</ion-label>
         </ion-item>
       }
       @if (stop) {

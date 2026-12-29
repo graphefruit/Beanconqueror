@@ -14,10 +14,7 @@ import type { BrewEvent, Shot } from '../../../brew-session/brew-session';
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { pluginMethods } from '../../../services/capacitorPlugin/plugin-methods';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
-import {
-  spokenWeight,
-  spokenWeightDecimals,
-} from '../../../services/textToSpeech/speech-options';
+import { spokenWeight } from '../../../services/textToSpeech/speech-options';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UILog } from '../../../services/uiLog';
 import { clockText } from '../../../stores/core/clock-text';
@@ -147,7 +144,6 @@ export class DoubleTap {
   }
 
   private spoken(grams: number): string {
-    const { text_to_speech_whole_grams: areWhole } = this.settings();
-    return spokenWeight(grams, spokenWeightDecimals(areWhole), this.language());
+    return spokenWeight(grams, this.settings());
   }
 }

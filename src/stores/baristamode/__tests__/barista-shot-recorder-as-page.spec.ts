@@ -2,57 +2,31 @@ import { TestBed } from '@angular/core/testing';
 
 import { BaristaPage } from '../../../app/baristamode/barista/barista.page';
 import { useBaristaMode } from '../../../brew-session/__tests__/barista-mode';
-import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
-import { BrewBrewingPreparationDeviceComponent } from '../../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
-import type { StopProgram } from '../../preparations/stop-weight-rules';
+import type { Shot } from '../../../brew-session/brew-session';
+import type { MeasureSources } from '../../../brew-session/rules/measure-sources';
+import type { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { BaristaShotRecorder } from '../barista-shot-recorder.service';
 import { expectKept, KEPT_SHOTS } from './kept-shots';
 
-/**
- * Lets the recorder keep the shots of the page of today in place of what the page does itself. It
- * gets what the session of a brew tells of a shot; here that is asked of what runs the brew today.
- */
+/** What the page of today does with a shot by itself; it is no part of its face. */
+interface TakesShots {
+  data: { method_of_preparation: string };
+  machine(): SanremoYOUDevice;
+  takeShot(shot: Shot): Promise<void>;
+}
+
+/** Lets the recorder keep the shots of the page of today in place of what the page does itself. */
 function keepWithRecorder(): void {
-  let lesson: LagLesson | undefined;
-  spyOn(
-    BrewBrewingPreparationDeviceComponent.prototype,
-    'setResidualLagTimeByProgram',
-  ).and.callFake((_, taught) => {
-    lesson = taught;
-    return Promise.resolve();
-  });
-  spyOn(BaristaPage.prototype, 'lastShotInformation').and.callFake(function (
-    this: BaristaPage,
-    { brew, flowProfile, shotData, shotWeight, avgFlow, usedProfile, ...ended },
+  const page = BaristaPage.prototype as unknown as TakesShots;
+  spyOn(page, 'takeShot').and.callFake(async function (
+    this: TakesShots,
+    shot: Shot,
   ) {
-    const graph = this.brewBrewing.brewBrewingGraphEl;
-    // That of the shot, also once another one is typed for the next.
-    const grams = graph.baristaModeTargetWeight ?? ended.desiredWeight;
-    void TestBed.inject(BaristaShotRecorder).record(
-      {
-        measured: {
-          time: {
-            seconds: brew.brew_time,
-            milliseconds: brew.brew_time_milliseconds,
-          },
-          beverage: shotWeight,
-          temperature: brew.brew_temperature,
-        },
-        flow: flowProfile,
-        averageFlow: avgFlow,
-        stoppedBy: graph.stoppedBy(),
-        program: usedProfile === '' ? undefined : (usedProfile as StopProgram),
-        target: grams > 0 ? { grams, by: 'machine' } : undefined,
-        machineNotes: [],
-        lesson: lesson && { ...lesson, of: 'machine' },
-      },
-      {
-        preparation: brew.method_of_preparation,
-        water: shotData.counterVol,
-        away: graph.sources().away,
-      },
-    );
-    lesson = undefined;
+    await TestBed.inject(BaristaShotRecorder).record(shot, {
+      preparation: this.data.method_of_preparation,
+      water: this.machine().getActualShotData().counterVol,
+      away: (shot.suppliers as MeasureSources).away,
+    });
   });
 }
 

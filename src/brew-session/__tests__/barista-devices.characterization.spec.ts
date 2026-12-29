@@ -110,7 +110,7 @@ describe('A barista shot', () => {
       ]);
     });
 
-    it('takes no weight that lies more than five grams above the last one once it is back', async () => {
+    it('takes a weight that lies more than five grams above the last one a second after it is back', async () => {
       const { driver, machine, scale } = await open();
       machine.pressProgram(1);
       await driver.play(stopAtWeight, { to: 20_000 });
@@ -122,9 +122,14 @@ describe('A barista shot', () => {
 
       const after = driver.result().flow.weight.slice(before.length);
       expect(after.length).toBeGreaterThan(30);
-      expect(new Set(after.map(({ actual_weight }) => actual_weight))).toEqual(
-        new Set([before.at(-1).actual_weight]),
+      const held = before.at(-1).actual_weight;
+      const taken = after.findIndex(
+        ({ actual_weight }) => actual_weight > held,
       );
+      expect(taken).toBeGreaterThanOrEqual(10);
+      expect(taken).toBeLessThan(15);
+      expect(after.at(-1).actual_weight).toBeGreaterThan(held + 5);
+      expect(driver.result().toMachine).toEqual([]);
     });
 
     it('teaches no lag when that happens while the coffee still drips', async () => {

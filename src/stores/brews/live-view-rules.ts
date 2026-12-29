@@ -76,6 +76,21 @@ export function liveViewOnStart(
 }
 
 /**
+ * Whether the graph of the form has nothing to draw. A device counts also while
+ * it is away: the buttons above would change under a finger.
+ */
+export function graphIsEmpty(
+  _suppliers: Suppliers,
+  _brew: {
+    /** An edited brew has a graph. */
+    readonly stored: boolean;
+    readonly recorded: boolean;
+  },
+): boolean {
+  return !somethingDelivers(_suppliers) && !_brew.stored && !_brew.recorded;
+}
+
+/**
  * The weight first, without a scale the next value there is. Below it flow,
  * pressure and temperature, and the coffee extraction time once the first
  * drip is taken.
@@ -265,15 +280,18 @@ const BARISTA_CELLS: readonly Cell[] = ['flow', 'pressure'];
 
 /**
  * Who fills the lines of a live chart. In its brew a device keeps its place while it is
- * away, as its values go on once it is back. At any other time only one in reach counts.
+ * away, as its values go on once it is back, but for a machine that has been so since
+ * before it: nobody waits for that. At any other time only one in reach counts.
  */
 export function chartSuppliers(
   phase: BrewState['phase'],
   sources: MeasureSources,
 ): Suppliers {
-  return phase === 'waiting' || phase === 'running'
-    ? sources
-    : suppliersInReach(sources);
+  if (phase === 'waiting' || phase === 'running') {
+    const away = sources.machineMissing ? (['machine'] as const) : [];
+    return suppliersInReach({ ...sources, away });
+  }
+  return suppliersInReach(sources);
 }
 
 /**

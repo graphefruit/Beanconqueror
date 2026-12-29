@@ -66,7 +66,7 @@ export class RenderedBrewForm implements BrewFormPage {
 
   public record(flow: BrewFlow): void {
     const { brewBrewing } = this.form;
-    brewBrewing.brewBrewingGraphEl.showShot(flow);
+    brewBrewing.session().load({ measured: {}, flow });
     brewBrewing.checkChanges();
   }
 

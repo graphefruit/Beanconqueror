@@ -123,7 +123,7 @@ function running(
     state: STATES.running,
     sources: recordingSources(sourcesOf(start), {
       ...rest,
-      machineMissing: start.machineAway && rest.machineAway,
+      machineUnreachable: start.machineAway && rest.machineAway,
     }),
     ...changes,
   });
@@ -1319,6 +1319,8 @@ describe('whatever is set up', () => {
 
   it('each sentence has its text in both languages, and none is left over', () => {
     everyOne();
+    // Said of a machine that came late alone, which is no setup of its own here.
+    asked.add('BREW_DEVICE.MISSING.WEIGHT');
     for (const key of asked) {
       expect(() => ENGLISH.t(key))
         .withContext(key)

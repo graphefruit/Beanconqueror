@@ -10,10 +10,9 @@ import { Brew } from '../classes/brew/brew';
 import { Preparation } from '../classes/preparation/preparation';
 import { PreparationTool } from '../classes/preparation/preparationTool';
 import {
-  makePreparationDevice,
+  deviceOfMethod,
   PreparationDeviceType,
 } from '../classes/preparationDevice';
-import { BluetoothPreparationDevice } from '../classes/preparationDevice/bluetoothPreparationDevice';
 import { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import PREPARATION_TRACKING from '../data/tracking/preparationTracking';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
@@ -22,6 +21,7 @@ import {
   PreparationStore,
   toLegacyPreparation,
 } from '../stores/preparations/preparation.store';
+import { LocalNetworkAccess } from './local-network-access.service';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAnalytics } from './uiAnalytics';
 import { UISettingsStorage } from './uiSettingsStorage';
@@ -221,29 +221,7 @@ export class UIPreparationHelper {
   }
 
   public getConnectedDevice(_preparation: Preparation): PreparationDevice {
-    if (
-      _preparation.connectedPreparationDevice.type !==
-      PreparationDeviceType.NONE
-    ) {
-      // For HTTP-based devices: require a URL
-      // For Bluetooth-based devices: require a bluetoothId (first-class field
-      //   or backwards-compatible location in customParams)
-      const candidate = makePreparationDevice(
-        _preparation.connectedPreparationDevice.type,
-        this.httpClient,
-        _preparation,
-      );
-      if (!candidate) {
-        return null;
-      }
-      if (candidate instanceof BluetoothPreparationDevice) {
-        // Bluetooth device is ready when it has an ID
-        return candidate.getBluetoothId() ? candidate : null;
-      }
-      // HTTP device is ready when it has a URL
-      return _preparation.connectedPreparationDevice.url ? candidate : null;
-    }
-    return null;
+    return deviceOfMethod(this.httpClient, _preparation);
   }
 
   /**
@@ -263,6 +241,14 @@ export class UIPreparationHelper {
       }
       const device = this.getConnectedDevice(preparation);
       if (!device) {
+        return;
+      }
+      const { bluetoothId, url } = preparation.connectedPreparationDevice;
+      // Refused: the brew form has told so, and trying again would not help.
+      if (
+        !bluetoothId &&
+        !(await this.injector.get(LocalNetworkAccess).allowed(url, 'unasked'))
+      ) {
         return;
       }
       const messageKey = await device.syncBrew(

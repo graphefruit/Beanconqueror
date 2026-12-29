@@ -9,6 +9,7 @@ import {
   pendingTimers,
   useFakeClock,
 } from '../../test-utils/fake-clock';
+import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import type { ChosenAtMachine, MachineConnection } from '../brew-session';
 import { MachineLink } from '../machine-link';
 import { NotedBrew } from '../machines/__tests__/noted-brew';
@@ -26,7 +27,8 @@ const { LISTENING, PROFILE_P1_CONTROLLING } = SanremoYOUMode;
 describe('The link of a brew to its machine', () => {
   let connection: WritableSignal<MachineConnection | undefined>;
   let chosen: WritableSignal<ChosenAtMachine | undefined>;
-  let barista: boolean;
+  /** That of the form, until a test makes it that of the barista mode. */
+  let mode: BrewMode;
   /** What the machine was told and what was logged and noticed, in turn. */
   let happened: string[];
   /** The brew as it listens, one for each time it began to. */
@@ -38,7 +40,7 @@ describe('The link of a brew to its machine', () => {
   beforeEach(() => {
     connection = signal(undefined);
     chosen = signal(undefined);
-    barista = false;
+    mode = { ...BREW_FORM };
     happened = [];
     brews = [];
     noteListening(Move2BrewMachine.prototype);
@@ -47,7 +49,7 @@ describe('The link of a brew to its machine', () => {
       asksBrew({
         connection,
         choice: chosen,
-        barista: () => barista,
+        mode,
         log: (line) => happened.push(line),
       }),
       {
@@ -318,7 +320,7 @@ describe('The link of a brew to its machine', () => {
     }
 
     it('goes on listening in the barista mode, where the shot has begun the brew', () => {
-      barista = true;
+      Object.assign(mode, BARISTA_SERIES);
       connect(SANREMO_YOU, sanremo(), {
         selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
       });
@@ -396,19 +398,19 @@ describe('The link of a brew to its machine', () => {
       link.listenBetweenShots();
       expect(link.listening).toBeUndefined();
 
-      barista = true;
+      Object.assign(mode, BARISTA_SERIES);
       link.listenBetweenShots();
       expect(link.listening).toBeDefined();
     });
 
     it('to nothing any more once the brew is left, and starts nothing, whatever was under way', async () => {
-      barista = true;
+      Object.assign(mode, BARISTA_SERIES);
       link.listenBetweenShots();
       link.prepareStart('button');
       link.dispose();
       link.begin();
       link.listenBetweenShots();
-      barista = false;
+      Object.assign(mode, BREW_FORM);
       link.resume();
       await advance(1000);
 

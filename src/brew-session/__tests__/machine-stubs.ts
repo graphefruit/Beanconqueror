@@ -5,7 +5,12 @@ import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { BrewByWeightWebhookConfig } from '../../interfaces/settings/iSettings';
-import { answerAt, jsonResponse, unreachable } from './fake-network';
+import {
+  answerAt,
+  jsonResponse,
+  noteOnWire,
+  unreachable,
+} from './fake-network';
 
 /** A command with the time it reached the machine. */
 export interface Command {
@@ -36,6 +41,10 @@ export interface MachineStub {
   /** Takes back at the end of the test what is no spy. */
   uninstall?(): void;
 }
+
+/** On the wire: a connection over which a machine reports is opened and closed, see tapWire(). */
+export const OPENS_SOCKET = 'opens a socket';
+export const CLOSES_SOCKET = 'closes the socket';
 
 /** What the app sends a Sanremo YOU to start a program and to stop it. */
 export const startOf = (button: 'p1' | 'p2' | 'p3' | 'man') =>
@@ -83,8 +92,12 @@ export class SanremoStub implements MachineStub {
   public unreachable = false;
   /** Milliseconds until it answers over HTTP. */
   public answersAfter = 0;
+  /** It is switched off, while its module in the network goes on. */
+  public isOff = false;
   /** Takes a socket, but reports nothing over it. */
   public silent = false;
+  /** The temperature of its boiler. */
+  public celsius = 93;
   /** How often a socket was opened. */
   public connections = 0;
   /** How well it hears the network, in dBm; older versions do not tell. */
@@ -205,7 +218,11 @@ export class SanremoStub implements MachineStub {
         this.end(SANREMO_STOP_MS);
       }
     }
-    return jsonResponse({ status: 1, result: true, doses: this.doses() });
+    return jsonResponse({
+      status: this.isOff ? 0 : 1,
+      result: true,
+      doses: this.doses(),
+    });
   }
 
   protected teaDose(): number {
@@ -222,6 +239,7 @@ export class SanremoStub implements MachineStub {
 
   private openSocket(): WebSocket {
     this.connections++;
+    noteOnWire(OPENS_SOCKET);
     if (this.heldBack) {
       // It is lost with the connection it was sent on.
       this.heldBack = [];
@@ -230,6 +248,7 @@ export class SanremoStub implements MachineStub {
       readyState: 0,
       send: (data) => this.take(data as string),
       close: () => {
+        noteOnWire(CLOSES_SOCKET);
         // Another connection may have taken its place.
         if (this.socket === socket) {
           this.socket = undefined;
@@ -313,13 +332,13 @@ export class SanremoStub implements MachineStub {
     this.volume += (flow * SANREMO_FRAME_MS) / 1000;
     const status = JSON.stringify({
       wifiSignal: this.wifiSignal,
-      status: 1,
+      status: this.isOff ? 0 : 1,
       groupStatus: shot?.program ?? 0,
       statusPhase: shot ? 1 : 0,
       counterVol: Math.round(this.volume),
       realtimeFlow: flow,
       pumpPress: shot ? Math.round(this.bar(seconds) * 10) : 0,
-      tempBoilerCoffe: 93,
+      tempBoilerCoffe: this.celsius,
       doses: this.doses(),
     });
     if (this.heldBack) {
@@ -339,6 +358,8 @@ export class SanremoStub implements MachineStub {
 }
 
 const METICULOUS_STATUS_MS = 100;
+/** On the wire, see tapWire(). */
+export const LISTS_PROFILES = 'lists the profiles';
 
 /** What the app listens to on a connection to the Meticulous. */
 type MeticulousListeners = Map<string, (data?: unknown) => void>;
@@ -443,6 +464,7 @@ export class MeticulousStub implements MachineStub {
     );
     spyOn(Api.prototype, 'connectToSocket').and.callFake(() => {
       this.connections++;
+      noteOnWire(OPENS_SOCKET);
       const listeners: MeticulousListeners = new Map();
       this.listeners = listeners;
       const socket = {
@@ -461,14 +483,15 @@ export class MeticulousStub implements MachineStub {
       }, this.connectsAfter);
     });
     spyOn(Api.prototype, 'disconnectSocket').and.callFake(() => {
+      if (this.socket) {
+        noteOnWire(CLOSES_SOCKET);
+      }
       clearTimeout(this.attempt);
       clearTimeout(this.nextStatus);
       this.socket = undefined;
       this.listeners = undefined;
     });
-    spyOn(Api.prototype, 'listProfiles').and.resolveTo({
-      data: this.profiles,
-    } as unknown as Awaited<ReturnType<Api['listProfiles']>>);
+    spyOn(Api.prototype, 'listProfiles').and.callFake(() => this.list());
     spyOn(Api.prototype, 'loadProfileByID').and.callFake(async (id) => {
       await this.receive(`load ${id}`);
       if (this.loadsFor > 0) {
@@ -537,10 +560,22 @@ export class MeticulousStub implements MachineStub {
     this.loaded = this.profiles.find((profile) => profile.id === id);
   }
 
+  /** Something stands on its scale. */
+  public put(grams: number): void {
+    this.grams = grams;
+  }
+
   /** The shot starts, by the app or at the machine. */
   public brew(): void {
     this.from = Date.now() + 1000;
     this.grams = 0;
+  }
+
+  private list(): ReturnType<Api['listProfiles']> {
+    noteOnWire(LISTS_PROFILES);
+    return Promise.resolve({ data: this.profiles } as unknown as Awaited<
+      ReturnType<Api['listProfiles']>
+    >);
   }
 
   private receive(command: string): Promise<void> {

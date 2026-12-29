@@ -1,3 +1,4 @@
+import { BREW_FORM } from '../brew-modes';
 import type { MachineLinkListener, MachineLinkOptions } from '../machine-link';
 
 /** What a link asks a brew that has no machine, but for what a spec is about. */
@@ -7,7 +8,7 @@ export function asksBrew(
   return {
     connection: () => undefined,
     choice: () => undefined,
-    barista: () => false,
+    mode: BREW_FORM,
     awaitsShot: () => false,
     records: () => true,
     hasWeighed: () => false,
@@ -37,7 +38,7 @@ export function notedInto(told: ToldOfMachine): MachineLinkListener {
     /** Ready at once, as on a scale that shows 0 g. */
     startsLate: () => {
       told.push(['startsLate']);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
     unreachable: (type) => told.push(['unreachable', type]),
     reachable: () => told.push(['reachable']),

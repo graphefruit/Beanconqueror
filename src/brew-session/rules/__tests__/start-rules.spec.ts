@@ -4,6 +4,7 @@ import { NO_SUPPLIERS } from '../../../test-utils/no-suppliers';
 import { MachineChoice } from '../machine-capabilities';
 import {
   countsFromTap,
+  countsFromZero,
   scaleButtonStarts,
   ShotStart,
   shotStart,
@@ -116,6 +117,7 @@ describe('start rules', () => {
   describe('startTriggers', () => {
     const ALL: StartInput = {
       machine: undefined,
+      looksForMachine: false,
       barista: false,
       espresso: true,
       devices: { scale: true, pressureSensor: true, thermometer: true },
@@ -174,6 +176,10 @@ describe('start rules', () => {
 
     it('lets no device start a shot of the barista mode', () => {
       expect(startTriggers({ ...ALL, barista: true })).toEqual(NOTHING);
+    });
+
+    it('starts nothing by a device while the machine is looked for, as nobody knows what it can do', () => {
+      expect(startTriggers({ ...ALL, looksForMachine: true })).toEqual(NOTHING);
     });
 
     it('takes the pressure for espresso only', () => {
@@ -321,6 +327,38 @@ describe('start rules', () => {
             .toBe('goesOn');
         }
       }
+    });
+  });
+
+  describe('countsFromZero', () => {
+    for (const [name, event] of [
+      ['the report of its machine', { by: 'machine', waitedFor: 'machine' }],
+      [
+        'a start by hand in that wait',
+        { by: 'startNow', waitedFor: 'machine' },
+      ],
+    ] as const) {
+      it(`has the time of a brew begin with ${name}`, () => {
+        expect(countsFromZero({ kind: 'started', ...event })).toBeTrue();
+      });
+    }
+
+    for (const [name, event] of [
+      ['whose machine is out of reach', { by: 'button', waitedFor: 'machine' }],
+      [
+        'that waited for the first weight',
+        { by: 'startNow', waitedFor: 'scale' },
+      ],
+      ['of a series, whose clock was reset before', { by: 'machine' }],
+    ] as const) {
+      it(`leaves the time of a brew ${name}`, () => {
+        expect(countsFromZero({ kind: 'started', ...event })).toBeFalse();
+      });
+    }
+
+    it('has it begin anew as a machine reports its shot in the brew, but not as that goes on', () => {
+      expect(countsFromZero({ kind: 'countsAnew' })).toBeTrue();
+      expect(countsFromZero({ kind: 'resumed' })).toBeFalse();
     });
   });
 

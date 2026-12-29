@@ -84,7 +84,9 @@
   }
 
   <ion-card [hidden]="!machineConnected()" style="margin-top:0px;margin-bottom:0px;">
-    <brew-brewing #brewBrewing [baristamode]="true" (lastShotInformation)="lastShotInformation($event)"
-                  (baristaGraphShown)="resizeGraph()" [data]="data" />
+    <brew-brewing [baristamode]="true" [graphShown]="graphShown()" [data]="data">
+      <app-last-shot [shot]="lastShot()" [curves]="brewBrewing?.graph()?.seriesState() ?? {}"
+                     [graphShown]="graphShown()" (graphToggled)="toggleGraph()" />
+    </brew-brewing>
   </ion-card>
 </ion-content>

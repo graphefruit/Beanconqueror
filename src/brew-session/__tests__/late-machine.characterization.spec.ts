@@ -1,9 +1,9 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
-import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { jsonCopy } from '../../stores/core/read-only';
+import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import {
   aMeticulous,
@@ -12,7 +12,7 @@ import {
   SanremoStub,
 } from './machine-stubs';
 import { MOVE2, Move2Stub } from './move2-stub';
-import { RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
@@ -24,21 +24,14 @@ import {
   XeniaStub,
 } from './xenia-stub';
 
+const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+
 /** One whose shots are only imported, and which the app knows to be there or away after three seconds. */
-const importedLate = (type: 'GAGGIMATE' | 'GAGGIUINO', isThere = true) => {
-  const driver = type === 'GAGGIMATE' ? GaggimateDevice : GaggiuinoDevice;
-  return {
-    ...importedMachineStub(type),
-    install: () => {
-      spyOn(driver.prototype, 'deviceConnected').and.callFake(
-        () =>
-          new Promise((resolve, reject) =>
-            setTimeout(isThere ? () => resolve(true) : reject, 3000),
-          ),
-      );
-    },
-  };
-};
+const importedLate = (type: 'GAGGIMATE' | 'GAGGIUINO', isThere = true) =>
+  Object.assign(importedMachineStub(type), {
+    answersAfter: 3000,
+    unreachable: !isThere,
+  });
 const xeniaLate = (isThere = true) => {
   const machine = new XeniaStub({ start: 3 });
   machine.answersAfter = 3000;
@@ -76,12 +69,24 @@ const AWAY: Readonly<Record<string, () => MachineStub>> = {
   Gaggiuino: () => importedLate('GAGGIUINO', false),
 };
 
+/** What the drivers log of a machine that does not answer, a line for each. */
+const LOGGED: Readonly<Record<string, readonly string[]>> = {
+  Xenia: ['getOverview', 'deviceConnected'],
+  'Sanremo YOU': ['deviceConnected'],
+  GaggiMate: ['Gaggimate device'],
+  Gaggiuino: ['GaggiuinoDevice'],
+};
+
 /** A machine that is not there yet, or not completely, when its brew begins. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
+  const expectLogged = (name: string) =>
+    expectUnseen(
+      (LOGGED[name] ?? []).map((what) => jasmine.stringContaining(what)),
+    );
 
   for (const [name, answersLate, asked = 0] of [
     ['Xenia', () => xeniaLate()],
@@ -125,12 +130,7 @@ describe('Brew session', () => {
     ['Gaggiuino', () => importedLate('GAGGIUINO', false)],
   ] as const) {
     it(`says nothing of a ${name} that is away once the form is left`, async () => {
-      if (name === 'Xenia') {
-        expectUnseen([
-          jasmine.stringContaining('getOverview'),
-          jasmine.stringContaining('deviceConnected'),
-        ]);
-      }
+      expectLogged(name);
       await openEspresso({
         machine: away(),
         unanswered: true,
@@ -162,9 +162,7 @@ describe('Brew session', () => {
 
     for (const [name, away] of Object.entries(AWAY)) {
       it(`stores which one it was and what is chosen at it: ${name}`, async () => {
-        if (name === 'Sanremo YOU') {
-          expectUnseen([jasmine.stringContaining('deviceConnected')]);
-        }
+        expectLogged(name);
         const machine = away();
 
         const { type, params } = await brewWithout(machine);
@@ -177,10 +175,7 @@ describe('Brew session', () => {
     }
 
     it('stores no Xenia, whose scripts only the machine itself knows', async () => {
-      expectUnseen([
-        jasmine.stringContaining('getOverview'),
-        jasmine.stringContaining('deviceConnected'),
-      ]);
+      expectLogged('Xenia');
 
       const { type } = await brewWithout(xeniaLate(false));
 
@@ -227,6 +222,59 @@ describe('Brew session', () => {
 
     await driver.play(stopAtWeight, { from: 20_000 });
     expect(commands().at(-1)).toBe(MOVE2.STOP);
+  });
+
+  describe('with another method that is chosen while a Meticulous is still looked for', () => {
+    let sensor: RecordedPressure;
+    let scale: RecordedScale;
+
+    /** No message covers the form by then. The scale goes on before the machine of that method is let go. */
+    const change = async (
+      from: PREPARATION_STYLE_TYPE,
+      to: PREPARATION_STYLE_TYPE,
+    ) => {
+      sensor = new RecordedPressure();
+      scale = new RecordedScale();
+      await driver.open({
+        mode: 'form',
+        style: from,
+        otherMethod: { style: to },
+        machine: Object.assign(aMeticulous(), { connectsAfter: 60_000 }),
+        scale,
+        pressure: sensor,
+        unanswered: true,
+      });
+      await driver.changeMethod(50);
+    };
+
+    for (const [from, to, amounts] of [
+      [ESPRESSO, POUR_OVER, { water: 49.5, beverage: 0 }],
+      [POUR_OVER, ESPRESSO, { water: 0, beverage: 49.5 }],
+    ] as const) {
+      it(`brews what is chosen then and not ${from}: ${to}`, async () => {
+        await change(from, to);
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
+        await driver.play(STEADY_POUR, { to: 10_000 });
+        await driver.press('finish');
+
+        const { brew } = driver.result();
+        expect({
+          water: brew.brew_quantity,
+          beverage: brew.brew_beverage_quantity,
+        }).toEqual(amounts);
+      });
+    }
+
+    it('takes no pressure for a filter method, and tells its sensor nothing', async () => {
+      await change(ESPRESSO, POUR_OVER);
+      sensor.put(9);
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.wait(1000);
+
+      expect(phase()).toBe('running');
+      expect(driver.result().flow.pressureFlow).toEqual([]);
+      expect(driver.result().toSensor).toEqual([]);
+    });
   });
 
   describe('a Xenia that answers only once the timer runs', () => {

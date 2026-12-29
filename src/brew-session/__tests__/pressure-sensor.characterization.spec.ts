@@ -417,22 +417,33 @@ describe('A pressure sensor in a brew', () => {
   });
 
   describe('in a brew that begins before its form is ready', () => {
+    let scale: BleScale;
+
+    beforeEach(() => (scale = new BleScale(SCALES.lunar)));
+
+    /** While the machine is looked for only the scale can start one. */
+    const begin = async () => {
+      scale.pressButton('start');
+      await driver.wait(0);
+    };
+    const openWithScale = (setup: Partial<BrewSetup> = {}) =>
+      openBesideSlowMachine({ devices: { pressure: sensor, scale }, ...setup });
     /** Opens the form, which then takes longer than the test to be ready. */
     const waysToWait: Record<string, () => Promise<void>> = {
       'sets a scale back': () =>
         open({
-          devices: { pressure: sensor, scale: new BleScale() },
+          devices: { pressure: sensor, scale },
           settings: { bluetooth_command_delay: 1500 },
           unanswered: true,
         }),
-      'waits for its machine': openBesideSlowMachine,
+      'waits for its machine': openWithScale,
     };
     for (const [waits, openSlowly] of Object.entries(waysToWait)) {
       it(`is recorded from the start, and set to zero only then, while the form still ${waits}`, async () => {
         await openSlowly();
         sensor.put(9);
         const toSensor = await told(async () => {
-          await driver.tap('start');
+          await begin();
           await driver.wait(8000);
         });
         expect(toSensor).toEqual(['ZERO', 'ON']);
@@ -442,7 +453,7 @@ describe('A pressure sensor in a brew', () => {
       it(`is recorded also when it connects only after the start, while the form still ${waits}`, async () => {
         sensor.switchOff();
         await openSlowly();
-        await driver.tap('start');
+        await begin();
         sensor.put(9);
         const joining = await sensor.toldDuring(async () => {
           sensor.switchOn();
@@ -457,18 +468,18 @@ describe('A pressure sensor in a brew', () => {
     }
 
     describe('and is given another method while the form still waits for its machine', () => {
-      const begin = async (
+      const beginAndChange = async (
         style: PREPARATION_STYLE_TYPE,
         next: PREPARATION_STYLE_TYPE,
       ) => {
-        await openBesideSlowMachine({ style, otherMethod: { style: next } });
+        await openWithScale({ style, otherMethod: { style: next } });
         sensor.put(9);
-        await driver.tap('start');
+        await begin();
         await driver.changeMethod();
       };
 
       it('has no part in a brew that began as a filter brew, until the next one', async () => {
-        await begin(POUR_OVER, ESPRESSO);
+        await beginAndChange(POUR_OVER, ESPRESSO);
         expect(await told(() => driver.wait(8000))).toEqual([]);
         expect(pressures()).toEqual([]);
 
@@ -483,7 +494,7 @@ describe('A pressure sensor in a brew', () => {
       });
 
       it('goes on with a brew that began as an espresso, and is turned off with its reset', async () => {
-        await begin(ESPRESSO, POUR_OVER);
+        await beginAndChange(ESPRESSO, POUR_OVER);
         expect(await told(() => driver.wait(8000))).toEqual([]);
         const { length } = pressures();
         await driver.wait(1000);

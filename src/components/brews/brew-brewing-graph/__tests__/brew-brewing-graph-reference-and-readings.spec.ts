@@ -1,11 +1,16 @@
-import { Brew } from '../../../../classes/brew/brew';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../../classes/brew/referenceGraph';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
+import { UIGraphHelper } from '../../../../services/uiGraphHelper';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
 import { ReferenceChoiceSheetComponent } from '../../reference-choice/reference-choice-sheet.component';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { configureGraph, espressoOf, graphOn } from './graph-on';
 
 describe('BrewBrewingGraphComponent reference graph', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let data: Brew;
   let redrawGraph: jasmine.Spy;
@@ -15,7 +20,7 @@ describe('BrewBrewingGraphComponent reference graph', () => {
   let open: jasmine.Spy;
 
   beforeEach(() => {
-    data = new Brew();
+    data = espressoOf();
     data.config.uuid = 'now';
     redrawGraph = jasmine.createSpy('redrawGraph');
     loadReference = jasmine.createSpy('loadReference').and.resolveTo(true);
@@ -24,22 +29,27 @@ describe('BrewBrewingGraphComponent reference graph', () => {
     open = spyOn(ReferenceChoiceSheetComponent, 'open').and.callFake(() =>
       Promise.resolve(answers.shift() as undefined),
     );
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        data,
-        redrawGraph,
-        loadReference,
-        modalController: {},
-        platform: { is: () => false },
-        uiGraphHelper: { addGraph },
-        flowReader: {
-          referencePath: (reference: { uuid: string }) =>
-            `graphs/${reference.uuid}.json`,
+    hand = new SessionByHand();
+    configureGraph(
+      () => hand,
+      [
+        { provide: UIGraphHelper, useValue: { addGraph } },
+        {
+          provide: FlowProfileReader,
+          useValue: {
+            referencePath: (reference: { uuid: string }) =>
+              `graphs/${reference.uuid}.json`,
+          },
         },
-      },
-    ) as BrewBrewingGraphComponent;
+      ],
+    );
+    component = Object.assign(graphOn(hand, { data }).componentInstance, {
+      redrawGraph,
+      loadReference,
+    });
   });
+
+  afterEach(() => hand.run.dispose());
 
   it('takes a saved graph as the reference at once', async () => {
     answers = [{ role: 'chosen', key: 'graph:graph-1', name: 'Turbo' }];

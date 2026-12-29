@@ -1,4 +1,3 @@
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import { BleThermometer } from './ble-sensors';
 import { inNumbers, STEADY_POUR } from './brew-in-numbers';
@@ -171,19 +170,15 @@ describe('A thermometer in a brew', () => {
     expect(driver.running()).not.toContain('temperatureChange');
   });
 
-  itKnownWrong(
-    'leaves the app waiting for the first weight when it connects',
-    'the bar offers to wait anew, although the first weight still starts the brew',
-    async () => {
-      thermometer.switchOff();
-      await openWith(
-        { thermometer, scale: new BleScale() },
-        { settings: { bluetooth_scale_listening_threshold_active: true } },
-      );
-      await driver.press('waitForScale');
-      thermometer.switchOn();
-      await driver.wait(500);
-      expect(phase()).toBe('waiting');
-    },
-  );
+  it('leaves the app waiting for the first weight when it connects', async () => {
+    thermometer.switchOff();
+    await openWith(
+      { thermometer, scale: new BleScale() },
+      { settings: { bluetooth_scale_listening_threshold_active: true } },
+    );
+    await driver.press('waitForScale');
+    thermometer.switchOn();
+    await driver.wait(500);
+    expect(phase()).toBe('waiting');
+  });
 });
