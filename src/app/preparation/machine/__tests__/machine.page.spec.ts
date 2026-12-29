@@ -202,6 +202,32 @@ describe('MachinePage', () => {
     expect(element.querySelector('app-machine-xenia-section')).not.toBeNull();
   });
 
+  for (const [sheet, button] of [
+    ['test', 'PREPARATION_MACHINE_TEST'],
+    ['cancelled address', 'PREPARATION_MACHINE_ADDRESS'],
+  ]) {
+    it(`goes on once the user allowed the Wi-Fi in the ${sheet} sheet`, async () => {
+      const { fixture, element } = setup(method(PreparationDeviceType.XENIA), [
+        { provide: LocalNetworkAccess, useValue: { needed: true } },
+      ]);
+      link.allowed.and.resolveTo(false);
+      await fixture.componentInstance['readPower']();
+      fixture.detectChanges();
+      expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+      link.allowed.and.resolveTo(true);
+      [...element.querySelectorAll<HTMLButtonElement>('button')]
+        .find((entry) => entry.textContent?.trim().startsWith(button))
+        .click();
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('app-machine-problem')).toBeNull();
+      expect(element.querySelector('app-machine-xenia-section')).not.toBeNull();
+    });
+  }
+
   it('leads back to the list when the method is not there', async () => {
     const other = {
       ...method(PreparationDeviceType.XENIA),
