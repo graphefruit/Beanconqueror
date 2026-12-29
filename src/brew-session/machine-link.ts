@@ -286,6 +286,16 @@ export class MachineLink {
   }
 
   /**
+   * The brew is thrown away while it runs, which nobody would stop at its weight any more. What is
+   * in the cup by then teaches the machine nothing.
+   */
+  public brewThrownAway(): void {
+    if (this.part()) {
+      this.stop('brewOver');
+    }
+  }
+
+  /**
    * What the machine was told in this recording, a line each. A line can still change: that
    * the machine did not take the order.
    */

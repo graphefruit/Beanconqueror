@@ -157,15 +157,18 @@ describe('The page of the barista mode', () => {
     expect(driver.barista.runningProgram()).toBe('P1');
   });
 
-  it('marks no program any more once its shot was thrown away with the button of the scale', async () => {
+  it('stops the shot that is thrown away with the button of the scale, and marks its program no more', async () => {
     const { driver, machine, scale } = await open();
     driver.answerQuestions('yes');
     machine.pressProgram(1);
     await driver.play(fastShot, { to: 5000 });
     expect(driver.barista.runningProgram()).toBe('P1');
     scale.pressButton(SCALE_TIMER_COMMAND.RESET);
-    machine.endShot();
     await driver.wait(3000);
+    expect(driver.result().toMachine.map(([, command]) => command)).toEqual([
+      stopOf(1),
+    ]);
+    expect(machine.brews).toBeFalse();
     expect(driver.barista.runningProgram()).toBeUndefined();
   });
 

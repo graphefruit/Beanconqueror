@@ -412,6 +412,24 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([SHOT_STARTED]);
     });
 
+    it('stops where its brew is thrown away with the button of the scale, and brews the next one', async () => {
+      const machine = new SanremoStub();
+      const scale = new RecordedScale();
+      await startEspresso({ machine, scale });
+      await driver.wait(5000);
+      scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+      await driver.wait(5000);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      expect(machine.brews).toBeFalse();
+      expect(phase()).toBe('before');
+
+      await driver.press('start');
+      await driver.wait(5000);
+      expect(commands()).toEqual([START_P1, STOP_P1, START_P1]);
+      expect(machine.brews).toBeTrue();
+      expect(phase()).toBe('running');
+    });
+
     describe('that is started again right after "Done" and "Reset"', () => {
       let machine: SanremoStub;
 

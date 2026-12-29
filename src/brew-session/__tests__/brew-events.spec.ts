@@ -5,7 +5,7 @@ import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOU
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { BrewEvent, Shot } from '../brew-session';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
-import { aMeticulous, SanremoStub, START_P1 } from './machine-stubs';
+import { aMeticulous, SanremoStub, START_P1, STOP_P1 } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import filter from './recordings/filter.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
@@ -377,14 +377,15 @@ describe('What a brew tells', () => {
       );
     });
 
-    test('with a reset, which comes only once the machine has its start', async () => {
+    test('with a reset, which comes only once the machine has its start, and stops it again', async () => {
       const machine = new SanremoStub();
       await openEspresso({ machine, scale: undefined });
       driver.askAt('started', 'reset');
       await driver.press('start');
       await driver.wait(3000);
 
-      expect(commands()).toEqual([START_P1]);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      expect(machine.brews).toBeFalse();
       expect(kinds()).toEqual(['started', 'reset']);
       expect(driver.state()).toEqual({ phase: 'before' });
       expect(driver.result().brew.brew_time).toBe(0);

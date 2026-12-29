@@ -709,6 +709,8 @@ describe('A brew session that starts', () => {
     hand.connect(scale);
     connectSanremo();
     (SanremoBrewMachine.prototype.start as jasmine.Spy).and.throwError('gone');
+    const stop = spyOn(SanremoBrewMachine.prototype, 'stop');
+    stop.and.resolveTo('notRunning');
 
     await expectAsync(hand.run.start('button')).toBeRejectedWithError('gone');
     await advance(SET_BACK.length * DELAY);
@@ -721,6 +723,7 @@ describe('A brew session that starts', () => {
     ]);
     expect(told).toContain(jasmine.objectContaining(START_FAILED));
     expect(scale.commands).toEqual(['START', ...SET_BACK]);
+    expect(stop).toHaveBeenCalledOnceWith('brewOver');
 
     (SanremoBrewMachine.prototype.start as jasmine.Spy).and.resolveTo();
     await hand.run.start('button');

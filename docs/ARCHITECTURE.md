@@ -1280,8 +1280,9 @@ connected or went, from the start of the form on.
   they answer.
 - Its buttons do what those of the app do (`ScaleButtons`, `scale-buttons.ts`): start, go
   on, stop. One that sets its timer back only asks (event `resetAtScale`), as the scale
-  counts from 0 already: the form throws the brew away with a "yes". A tare with its own
-  button sets the amount of the brew to 0.
+  counts from 0 already: the form throws the brew away with a "yes". A machine that the app
+  controls is stopped with a brew that still runs, or nobody would stop it at its weight.
+  A tare with its own button sets the amount of the brew to 0.
 - Where two scales are set up, only that of the recording is read until the reset.
   Another one that connects meanwhile is neither read nor told anything, and is
   left as it is by the reset. For what a Sanremo YOU is told, for the end of a

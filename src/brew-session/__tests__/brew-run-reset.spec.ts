@@ -23,6 +23,7 @@ describe('A brew session that throws its brew away', () => {
   let scale: RecordedScale;
   /** The machine reports with it, once the brew listens. */
   let machine: MachineListener | undefined;
+  let stopOfMachine: jasmine.Spy<SanremoBrewMachine['stop']>;
   let told: BrewEvent[];
   /** What happens, in turn. */
   let happened: string[];
@@ -36,7 +37,7 @@ describe('A brew session that throws its brew away', () => {
       machine = listener;
       return () => (machine = undefined);
     });
-    spyOn(part, 'stop').and.resolveTo('confirmed');
+    stopOfMachine = spyOn(part, 'stop').and.resolveTo('confirmed');
     open();
   });
 
@@ -321,6 +322,26 @@ describe('A brew session that throws its brew away', () => {
 
     expect(machine).toBeUndefined();
     expect(hand.run.busy()).toBeNull();
+  });
+
+  it('stops its machine as "Done" does, or that would brew on with nobody to stop it at its weight', async () => {
+    connectSanremo();
+    await run(3000);
+
+    void hand.run.reset();
+
+    expect(stopOfMachine.calls.allArgs()).toEqual([['brewOver']]);
+    expect(told.map(({ kind }) => kind)).not.toContain('stopped');
+  });
+
+  it('tells its machine nothing more where the brew had stopped before', async () => {
+    connectSanremo();
+    await brew(3000);
+    stopOfMachine.calls.reset();
+
+    void hand.run.reset();
+
+    expect(stopOfMachine).not.toHaveBeenCalled();
   });
 
   describe('for the next shot of a series', () => {
