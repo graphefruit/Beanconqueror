@@ -342,17 +342,6 @@ describe('BeanFreezeSheetComponent', () => {
     expect(text('#bean-freeze-date')).not.toMatch(/^Heute/);
   });
 
-  it('holds the button while no date is chosen', async () => {
-    await render();
-    picker.answer = { ok: true, value: { kind: 'cleared' } };
-
-    element.querySelector<HTMLElement>('#bean-freeze-date').click();
-    await fixture.whenStable();
-
-    expect(text('#bean-freeze-date')).toBe('Datum wählen');
-    expect(mainAria('aria-disabled')).toBe('true');
-  });
-
   it('starts with the storage and note of the bean, older entries without them', async () => {
     await render(
       stored({

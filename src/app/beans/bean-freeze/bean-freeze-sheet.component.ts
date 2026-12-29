@@ -300,19 +300,14 @@ export class BeanFreezeSheetComponent {
   });
 
   protected readonly blocked = computed(
-    () =>
-      !this.date() ||
-      (this.portions() && (this.totals().left < 0 || !this.totals().count)),
+    () => this.portions() && (this.totals().left < 0 || !this.totals().count),
   );
   /** Why the button is held: the id of what describes it, or 'saving'; null when free. */
   protected readonly heldBy = computed(() => {
     if (this.saving()) {
       return 'saving';
     }
-    if (!this.blocked()) {
-      return null;
-    }
-    return this.date() ? 'bean-freeze-line' : 'bean-freeze-date';
+    return this.blocked() ? 'bean-freeze-line' : null;
   });
   protected readonly saveText = computed(() =>
     this.portions()
@@ -324,11 +319,7 @@ export class BeanFreezeSheetComponent {
   );
 
   protected readonly dateText = computed(() => {
-    const date = this.date();
-    if (!date) {
-      return '';
-    }
-    const at = moment(date);
+    const at = moment(this.date());
     const day = dayText(
       at.unix(),
       {
@@ -396,8 +387,9 @@ export class BeanFreezeSheetComponent {
   }
 
   protected async chooseDate(): Promise<void> {
-    const start = this.date() ? new Date(this.date()) : new Date();
-    const picked = pickedDateValue(await this.valuePicker.pickDate(start));
+    const picked = pickedDateValue(
+      await this.valuePicker.pickDate(new Date(this.date())),
+    );
     if (picked !== undefined) {
       this.date.set(picked);
     }

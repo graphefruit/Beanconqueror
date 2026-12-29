@@ -70,11 +70,7 @@
         [attr.aria-labelledby]="dateRow.labelId + ' bean-freeze-date'"
         (click)="chooseDate()"
       >
-        @if (dateText()) {
-          {{ dateText() }}
-        } @else {
-          <span class="choose">{{ 'BEAN_FREEZE_CHOOSE_DATE' | translate }}</span>
-        }
+        {{ dateText() }}
       </button>
     </app-field-row>
     <button type="button" class="bq-pick row" aria-haspopup="dialog" id="bean-freeze-storage" (click)="chooseStorage()">
@@ -125,9 +121,6 @@
       @switch (heldBy()) {
         @case ('bean-freeze-line') {
           <ion-button class="bq-primary off" color="accent" expand="block" aria-disabled="true" aria-describedby="bean-freeze-line" (click)="freeze()">{{ saveText() }}</ion-button>
-        }
-        @case ('bean-freeze-date') {
-          <ion-button class="bq-primary off" color="accent" expand="block" aria-disabled="true" aria-describedby="bean-freeze-date" (click)="freeze()">{{ saveText() }}</ion-button>
         }
         @case ('saving') {
           <ion-button class="bq-primary off" color="accent" expand="block" aria-disabled="true" (click)="freeze()">{{ saveText() }}</ion-button>
