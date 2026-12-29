@@ -62,6 +62,7 @@
     "@capacitor/share": "^9.0.2",
     "@capacitor/splash-screen": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
+    "@capawesome-team/capacitor-datetime-picker": "9.0.1",
     "@capawesome/capacitor-android-edge-to-edge-support": "^8.0.8",
     "@capawesome/capacitor-file-picker": "^8.1.1",
     "@capgo/camera-preview": "^8.15.6",

@@ -162,6 +162,35 @@ describe('BeanFilterComponent', () => {
     expect(dismiss).toHaveBeenCalledOnceWith({ bean_filter: undefined });
   });
 
+  it('removes one roast date and hands the focus to its field', async () => {
+    const from = '2026-02-10T10:00:00.000Z';
+    const to = '2026-02-20T10:00:00.000Z';
+    await open({ roastingDateStart: from, roastingDateEnd: to });
+    document.body.append(element());
+    const [field] = Array.from(
+      element().querySelectorAll<HTMLElement>('ion-input'),
+    );
+    await until(() => field.querySelector('input') !== null);
+    const removes = Array.from(
+      element().querySelectorAll<HTMLElement>('.date-remove'),
+    );
+    expect(removes.map((each) => each.getAttribute('aria-label'))).toEqual([
+      'Roast date from: Remove date',
+      'Roast date to: Remove date',
+    ]);
+
+    removes[0].click();
+    fixture.detectChanges();
+    await until(() => document.activeElement === field.querySelector('input'));
+
+    expect(document.activeElement).toBe(field.querySelector('input'));
+    expect(field.querySelector('input').value).toBe('');
+    expect(fixture.componentInstance.filter.roastingDateStart).toBe('');
+    expect(fixture.componentInstance.filter.roastingDateEnd).toBe(to);
+    expect(element().querySelectorAll('.date-remove').length).toBe(1);
+    expect(given.roastingDateStart).toBe(from);
+  });
+
   it('sets the roast date from yesterday in the web build, shown in the date format', async () => {
     jasmine.clock().install();
     jasmine.clock().mockDate(NOW);

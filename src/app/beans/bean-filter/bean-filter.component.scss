@@ -4,3 +4,28 @@
     background-color: var(--ion-color-light);
   }
 }
+
+// Beside the fields, also when a button below them makes the row higher.
+.date-separator {
+  line-height: var(--bq-touch-target);
+  text-align: center;
+}
+
+// Below its field at any text size, as the button of the dates of the bean page.
+.date-remove {
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
