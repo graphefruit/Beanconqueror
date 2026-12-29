@@ -149,7 +149,7 @@ describe('MachineWizardComponent', () => {
     known.connectedPreparationDevice.url = 'http://192.168.1.40';
     const { fixture, element } = open(known);
 
-    await until(fixture, () => !!element.querySelector('[name=sanremo-found]'));
+    await until(fixture, () => !!element.querySelector('[name=machine-found]'));
     await until(
       fixture,
       () => !element.textContent.includes('SANREMO_MACHINE_STOP_SEARCH'),
@@ -157,7 +157,7 @@ describe('MachineWizardComponent', () => {
     expect(element.textContent).toContain('SANREMO_MACHINE_FOUND_IN_WIFI');
     expect(element.textContent).toContain('Küche');
     const radio = element.querySelector<HTMLInputElement>(
-      'input[name=sanremo-found]',
+      'input[name=machine-found]',
     );
     expect(radio.checked).toBeTrue();
 
@@ -236,6 +236,40 @@ describe('MachineWizardComponent', () => {
       bluetooth_scale_stay_connected: false,
       bluetooth_scale_espresso_stop_on_no_weight_change: false,
     });
+  });
+
+  it('finds a Meticulous in the Wi-Fi and stores its address only at Done', async () => {
+    spyOn(window, 'fetch').and.callFake((input) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url === 'http://192.168.1.40/api/v1/machine'
+        ? Promise.resolve(
+            Response.json({ name: 'MeticulousFierceFox', serial: '1234' }),
+          )
+        : Promise.reject(new Error('silent'));
+    });
+    const known = method('METICULOUS');
+    known.connectedPreparationDevice.url = 'http://192.168.1.7';
+    const { fixture, element } = open(known);
+    await until(
+      fixture,
+      () => !!element.querySelector('[name=machine-found]:checked'),
+    );
+    const row = element.querySelector('.m-row.radio');
+    expect(row?.querySelector('.m-plain')?.textContent).toBe(
+      'MeticulousFierceFox',
+    );
+    expect(row?.querySelector('.m-value')?.textContent).toBe('192.168.1.40');
+
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await settle(fixture);
+    expect(element.querySelector('app-sanremo-firmware')).toBeNull();
+    expect(writes.connection.calls.count()).toBe(0);
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+
+    const stored = written(writes);
+    expect(stored.type).toBe(PreparationDeviceType.METICULOUS);
+    expect(stored.url).toBe('http://192.168.1.40');
   });
 
   /** The rows of a list that go on when pressed, named by the list. */

@@ -128,7 +128,10 @@
           />
         }
         @case ('METICULOUS') {
-          <app-machine-meticulous-section [preparation]="method" />
+          <app-machine-meticulous-section
+            [preparation]="method"
+            (reached)="silent.set(!$event)"
+          />
         }
         @case ('XENIA') {
           <app-machine-xenia-section [preparation]="method" />

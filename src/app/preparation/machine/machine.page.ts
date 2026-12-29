@@ -28,6 +28,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
 import { appText } from '../../../services/i18n/app-language';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
@@ -185,12 +186,14 @@ export class MachinePage implements OnInit {
   protected readonly access = signal<'asking' | 'allowed' | 'blocked'>(
     this.network.needed ? 'asking' : 'allowed',
   );
-  // A Sanremo YOU that does not answer may have a new address in the Wi-Fi.
+  /** A Meticulous has no power control; its section tells whether it answers. */
+  protected readonly silent = signal(false);
+  // A machine that does not answer may have a new address in the Wi-Fi.
   protected readonly lost = computed(
     () =>
       this.access() === 'allowed' &&
-      this.power() === 'offline' &&
-      this.type() === PreparationDeviceType.SANREMO_YOU,
+      (this.power() === 'offline' || this.silent()) &&
+      WIFI_FINDERS[this.type()] !== undefined,
   );
 
   public constructor() {
