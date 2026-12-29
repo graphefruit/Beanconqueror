@@ -6,6 +6,7 @@ import {
   input,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -30,11 +31,13 @@ import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { appText } from '../../../services/i18n/app-language';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   deviceRowView,
   machinePageSections,
@@ -188,6 +191,7 @@ export class MachinePage implements OnInit {
   );
   /** A Meticulous has no power control; its section tells whether it answers. */
   protected readonly silent = signal(false);
+  private readonly meticulous = viewChild(MachineMeticulousSectionComponent);
   // A machine that does not answer may have a new address in the Wi-Fi.
   protected readonly lost = computed(
     () =>
@@ -266,13 +270,7 @@ export class MachinePage implements OnInit {
       { preparation },
       this.text('PREPARATION_MACHINE_ADDRESS'),
     );
-    if (url !== undefined) {
-      await this.writes.connection(preparation, (device) => ({
-        ...device,
-        url,
-      }));
-      await this.readPower();
-    }
+    await this.takeAddress(preparation, url);
   }
 
   /** Searches the Wi-Fi for the machine; only its address changes. */
@@ -288,13 +286,22 @@ export class MachinePage implements OnInit {
       { preparation },
       this.text('SANREMO_MACHINE_FIND'),
     );
-    if (url !== undefined) {
-      await this.writes.connection(preparation, (device) => ({
-        ...device,
-        url,
-      }));
-      await this.readPower();
+    await this.takeAddress(preparation, url);
+  }
+
+  private async takeAddress(
+    preparation: DeepReadonly<IPreparation>,
+    url: string | undefined,
+  ): Promise<void> {
+    if (url === undefined) {
+      return;
     }
+    await this.writes.connection(preparation, (device) => ({ ...device, url }));
+    // The section reads a new address by itself, but not the same one again.
+    if (url === preparation.connectedPreparationDevice.url) {
+      void this.meticulous()?.refresh();
+    }
+    await this.readPower();
   }
 
   protected async test(): Promise<void> {

@@ -208,7 +208,7 @@ describe('machine sections', () => {
     await fixture.whenStable();
     expect(reached).toEqual([true]);
 
-    const refreshed = fixture.componentInstance['refresh']();
+    const refreshed = fixture.componentInstance.refresh();
     fixture.destroy();
     answers[2](undefined);
     await expectAsync(refreshed).toBeResolved();

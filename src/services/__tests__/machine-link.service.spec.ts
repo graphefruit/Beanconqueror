@@ -358,8 +358,15 @@ describe('MachineLink', () => {
     device = fake(MeticulousDevice, {
       loadProfiles: () => Promise.resolve(),
       getProfiles: () => [],
+      deviceConnected: () => Promise.reject(new Error('silent')),
     });
     expect(await link.profileCount(method())).toBeUndefined();
+    device = fake(MeticulousDevice, {
+      loadProfiles: () => Promise.resolve(),
+      getProfiles: () => [],
+      deviceConnected: () => Promise.resolve(true),
+    });
+    expect(await link.profileCount(method())).toBe(0);
   });
 
   describe('searchProblem', () => {

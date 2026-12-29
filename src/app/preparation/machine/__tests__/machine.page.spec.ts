@@ -314,6 +314,28 @@ describe('MachinePage', () => {
     expect(element.querySelector('app-machine-problem')).toBeNull();
   });
 
+  it('asks a Meticulous again that is found at the address it had', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.METICULOUS),
+    );
+    await settle(fixture);
+    link.profileCount.and.resolveTo(undefined);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-meticulous-section button')
+      .click();
+    await settle(fixture);
+
+    sheetAnswer = { data: 'http://10.0.0.2', role: SHEET_DONE };
+    link.profileCount.and.resolveTo(40);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-problem button')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
   it('asks the machine again once the Sanremo part reaches it', async () => {
     const { fixture, element } = setup(
       method(PreparationDeviceType.SANREMO_YOU),

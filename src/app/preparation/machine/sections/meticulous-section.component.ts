@@ -116,7 +116,7 @@ export class MachineMeticulousSectionComponent {
     });
   }
 
-  protected async refresh(): Promise<void> {
+  public async refresh(): Promise<void> {
     const url = this.url();
     this.state.set({ kind: 'loading' });
     const count = await this.link.profileCount(this.preparation());
