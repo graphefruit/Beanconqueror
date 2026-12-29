@@ -205,6 +205,13 @@ export class MachinePage implements OnInit {
     }
   }
 
+  /** A sheet asks for the Wi-Fi as well, and the user may have allowed it there. */
+  private async readAccessAgain(): Promise<void> {
+    if (this.access() === 'blocked') {
+      await this.readPower();
+    }
+  }
+
   protected async openSettings(): Promise<void> {
     await this.network.openSettings();
     await this.readPower();
@@ -248,6 +255,8 @@ export class MachinePage implements OnInit {
         url,
       }));
       await this.readPower();
+    } else {
+      await this.readAccessAgain();
     }
   }
 
@@ -286,6 +295,7 @@ export class MachinePage implements OnInit {
       { preparation, name, reading: testReading(this.type()) },
       this.text('PREPARATION_MACHINE_TEST_TITLE', { name }),
     );
+    await this.readAccessAgain();
   }
 
   protected async disconnect(): Promise<void> {
