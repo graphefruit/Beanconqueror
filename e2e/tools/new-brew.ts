@@ -169,6 +169,15 @@ export const WAITING_SPECS: readonly string[] = [
   'src/stores/baristamode/__tests__/barista-shot-recorder-as-page.spec.ts',
   'src/stores/brews/__tests__/brew-entry-open-as-today.spec.ts',
   'src/stores/brews/__tests__/brew-entry-save-as-today.spec.ts',
+  'src/brew-session/__tests__/brew-events.spec.ts',
+  'src/brew-session/__tests__/brew-import.spec.ts',
+  'src/brew-session/__tests__/machine-connecting.characterization.spec.ts',
+  'src/brew-session/__tests__/machine-connections.service.spec.ts',
+  'src/brew-session/__tests__/standing-readings.spec.ts',
+  'src/brew-session/__tests__/start-taken-back.spec.ts',
+  'src/components/brews/brew-brewing/__tests__/brew-brewing-first-drip.spec.ts',
+  'src/components/brews/brew-brewing/__tests__/brew-brewing-graph-reset.spec.ts',
+  'src/components/brews/brew-brewing/__tests__/brew-brewing-webhook-target.spec.ts',
 ];
 
 /** The same for the browser tests, by file: one test in it that needs the form is enough. */
