@@ -428,7 +428,7 @@ describe('UIBeanHelper', () => {
         {
           component: BeanFormComponent,
           id: 'bean-form',
-          componentProps: { template: bean },
+          componentProps: { template: { ...bean, roastingDate: '' } },
         },
       ],
       [
