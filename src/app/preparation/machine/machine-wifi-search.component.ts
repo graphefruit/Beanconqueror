@@ -14,40 +14,43 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import {
-  probeSanremoHost,
-  readSanremoInfo,
-  SanremoInfo,
-  sanremoSearchCandidates,
-  scanSanremoSubnet,
-} from '../../../../classes/preparationDevice/sanremo/sanremo-discovery';
-import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
-import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
-import { wifiAddress } from '../../../../native/local-network-plugin';
-import { Announcer } from '../../../../services/a11y/announcer.service';
-import { appText } from '../../../../services/i18n/app-language';
-import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
-import { pluralKey } from '../../../../stores/core/plural-key';
-import { DeepReadonly } from '../../../../stores/core/read-only';
-import { MachineAddressComponent } from '../machine-address.component';
-import { MachineProblemComponent } from '../machine-problem.component';
+  byIp,
+  scanSubnet,
+  searchCandidates,
+  WifiMachine,
+} from '../../../classes/preparationDevice/wifi-discovery';
+import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import { wifiAddress } from '../../../native/local-network-plugin';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { appText } from '../../../services/i18n/app-language';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
+import { pluralKey } from '../../../stores/core/plural-key';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { MachineAddressComponent } from './machine-address.component';
+import { MachineProblemComponent } from './machine-problem.component';
 
 interface Found {
   readonly ip: string;
-  readonly info: SanremoInfo;
+  readonly machine: WifiMachine;
 }
 
 type Mode = 'search' | 'nothing' | 'blocked' | 'manual';
 
 /**
- * Step 2 of the wizard for a Sanremo YOU: the Wi-Fi of the phone is searched, the
- * machines found are listed as they answer, and when none answers the
- * address is typed by hand. The wizard's main button calls `act`.
+ * Step 2 of the wizard for a machine the app can search: the Wi-Fi of the
+ * phone is searched, the machines found are listed as they answer, and when
+ * none answers the address is typed by hand. The wizard's main button calls `act`.
  */
 @Component({
-  selector: 'app-sanremo-wifi-search',
+  selector: 'app-machine-wifi-search',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, MachineAddressComponent, MachineProblemComponent],
-  styleUrls: ['./sanremo-rows.scss', './sanremo-wifi-search.component.scss'],
+  styleUrls: [
+    './sanremo/sanremo-rows.scss',
+    './machine-wifi-search.component.scss',
+  ],
   template: `
     @if (mode() === 'search') {
       @if (searching()) {
@@ -76,7 +79,7 @@ type Mode = 'search' | 'nothing' | 'blocked' | 'manual';
         </div>
       }
       @if (found().length > 0 || !searching()) {
-        <h2 class="bq-section-title" id="sanremo-found">
+        <h2 class="bq-section-title" id="machine-found">
           {{
             (searching()
               ? 'SANREMO_MACHINE_FOUND_SO_FAR'
@@ -86,12 +89,12 @@ type Mode = 'search' | 'nothing' | 'blocked' | 'manual';
         </h2>
       }
       @if (found().length > 0) {
-        <div class="m-card" role="radiogroup" aria-labelledby="sanremo-found">
+        <div class="m-card" role="radiogroup" aria-labelledby="machine-found">
           @for (row of rows(); track row.ip) {
             <label class="m-row radio">
               <input
                 type="radio"
-                name="sanremo-found"
+                name="machine-found"
                 [value]="row.ip"
                 [checked]="row.ip === selected()"
                 (change)="selected.set(row.ip)"
@@ -155,7 +158,7 @@ type Mode = 'search' | 'nothing' | 'blocked' | 'manual';
     }
   `,
 })
-export class SanremoWifiSearchComponent implements OnInit {
+export class MachineWifiSearchComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly text = appText();
   private readonly announcer = inject(Announcer);
@@ -190,15 +193,17 @@ export class SanremoWifiSearchComponent implements OnInit {
     () => `${this.text('SANREMO_MACHINE_SEARCH_WIFI')}, ${this.progressText()}`,
   );
   protected readonly rows = computed(() =>
-    this.found().map(({ ip, info }) => ({
+    this.found().map(({ ip, machine }) => ({
       ip,
-      name: info.name || this.text('PREPARATION_DEVICE.TYPE.SANREMO_YOU'),
+      name:
+        machine.name ||
+        this.text(`PREPARATION_DEVICE.TYPE.${this.connection().type}`),
       line: [
         ip,
-        info.board &&
-          this.text('SANREMO_MACHINE_BOARD', { version: info.board }),
-        info.display &&
-          this.text('SANREMO_MACHINE_DISPLAY', { version: info.display }),
+        machine.board &&
+          this.text('SANREMO_MACHINE_BOARD', { version: machine.board }),
+        machine.display &&
+          this.text('SANREMO_MACHINE_DISPLAY', { version: machine.display }),
       ]
         .filter(Boolean)
         .join(' · '),
@@ -245,10 +250,7 @@ export class SanremoWifiSearchComponent implements OnInit {
     this.selected.set(undefined);
     this.done.set(0);
     this.searching.set(true);
-    const candidates = sanremoSearchCandidates(
-      await wifiAddress(),
-      this.address(),
-    );
+    const candidates = searchCandidates(await wifiAddress(), this.address());
     if (search.signal.aborted) {
       return;
     }
@@ -263,26 +265,11 @@ export class SanremoWifiSearchComponent implements OnInit {
       return;
     }
     this.total.set(candidates.length);
-    const pending: Promise<void>[] = [];
-    await scanSanremoSubnet(
-      candidates,
-      async (ip) => {
-        const hit = await probeSanremoHost(ip);
-        if (hit) {
-          pending.push(this.add(ip, search.signal));
-        }
-        return hit;
-      },
-      {
-        signal: search.signal,
-        onProgress: (done) => {
-          if (!search.signal.aborted) {
-            this.done.set(done);
-          }
-        },
-      },
-    );
-    await Promise.all(pending);
+    await scanSubnet(candidates, WIFI_FINDERS[this.connection().type], {
+      signal: search.signal,
+      onFound: (ip, machine) => this.add(ip, machine),
+      onProgress: (done) => this.done.set(done),
+    });
     if (this.search !== search) {
       return;
     }
@@ -292,15 +279,9 @@ export class SanremoWifiSearchComponent implements OnInit {
     }
   }
 
-  private async add(ip: string, signal: AbortSignal): Promise<void> {
-    const info = await readSanremoInfo(`http://${ip}`);
-    if (signal.aborted) {
-      return;
-    }
+  private add(ip: string, machine: WifiMachine): void {
     this.found.update((found) =>
-      [...found, { ip, info }].sort((a, b) =>
-        a.ip.localeCompare(b.ip, undefined, { numeric: true }),
-      ),
+      [...found, { ip, machine }].sort((a, b) => byIp(a.ip, b.ip)),
     );
     this.selected.update((selected) => selected ?? ip);
     this.announcer.announce(

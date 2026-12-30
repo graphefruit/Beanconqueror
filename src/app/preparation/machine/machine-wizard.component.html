@@ -145,8 +145,8 @@
             />
           }
         }
-      } @else if (sanremo()) {
-        <app-sanremo-wifi-search
+      } @else if (searchable()) {
+        <app-machine-wifi-search
           [preparation]="preparation()"
           [connection]="draft()"
           [address]="keptAddress()"
@@ -234,7 +234,7 @@
       {{ 'PREPARATION_MACHINE_DONE' | translate }}
     </button>
   </ion-footer>
-} @else if (step() === 'connect' && sanremo()) {
+} @else if (step() === 'connect' && searchable()) {
   <ion-footer class="m-foot ion-no-border">
     <button
       type="button"

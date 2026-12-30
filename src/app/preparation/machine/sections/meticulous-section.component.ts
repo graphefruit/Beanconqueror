@@ -2,10 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   inject,
   input,
-  OnInit,
+  output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -23,7 +26,8 @@ type ProfilesState =
 
 /**
  * The profiles of a Meticulous: how many the machine holds, read when the
- * page opens and on "Refresh". The profile of a shot is chosen in the brew.
+ * page opens, for a new address and on "Refresh". The profile of a shot is
+ * chosen in the brew.
  */
 @Component({
   selector: 'app-machine-meticulous-section',
@@ -60,12 +64,19 @@ type ProfilesState =
     </div>
   `,
 })
-export class MachineMeticulousSectionComponent implements OnInit {
+export class MachineMeticulousSectionComponent {
   private readonly link = inject(MachineLink);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
+  /** Whether the machine answered. */
+  public readonly reached = output<boolean>();
+
+  private readonly url = computed(
+    () => this.preparation().connectedPreparationDevice.url,
+  );
   private readonly state = signal<ProfilesState>({ kind: 'loading' });
   protected readonly loading = computed(() => this.state().kind === 'loading');
   protected readonly count = computed(() => {
@@ -98,13 +109,22 @@ export class MachineMeticulousSectionComponent implements OnInit {
     }
   });
 
-  public ngOnInit(): void {
-    void this.refresh();
+  public constructor() {
+    effect(() => {
+      this.url();
+      untracked(() => void this.refresh());
+    });
   }
 
-  protected async refresh(): Promise<void> {
+  public async refresh(): Promise<void> {
+    const url = this.url();
     this.state.set({ kind: 'loading' });
     const count = await this.link.profileCount(this.preparation());
+    // The answer of an address left behind, or of a page left behind.
+    if (this.destroyRef.destroyed || url !== this.url()) {
+      return;
+    }
+    this.reached.emit(count !== undefined);
     this.state.set(
       count === undefined
         ? { kind: 'unreachable' }

@@ -280,8 +280,12 @@ export class MachineLink {
     await this.answer(async () => {
       if (device instanceof MeticulousDevice) {
         await device.loadProfiles();
-        const profiles = device.getProfiles();
-        count = profiles.length > 0 ? profiles.length : undefined;
+        const { length } = device.getProfiles();
+        // An empty list is also what a machine without an answer leaves behind.
+        if (length === 0) {
+          await device.deviceConnected();
+        }
+        count = length;
       }
     });
     return count;

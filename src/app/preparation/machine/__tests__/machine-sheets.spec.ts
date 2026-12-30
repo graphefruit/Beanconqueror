@@ -576,7 +576,7 @@ describe('machine sheets', () => {
       const { fixture, element } = open();
       for (
         let i = 0;
-        i < 200 && !element.querySelector('[name=sanremo-found]');
+        i < 200 && !element.querySelector('[name=machine-found]');
         i++
       ) {
         await new Promise((resolve) => setTimeout(resolve));

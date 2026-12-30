@@ -321,6 +321,60 @@ describe('MachinePage', () => {
     expect(element.querySelector('app-machine-problem')).toBeNull();
   });
 
+  it('finds a Meticulous that does not answer again in the Wi-Fi', async () => {
+    const known = method(PreparationDeviceType.METICULOUS);
+    const { fixture, element } = setup(known);
+    await settle(fixture);
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+    link.profileCount.and.resolveTo(undefined);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-meticulous-section button')
+      .click();
+    await settle(fixture);
+    const problem = element.querySelector('app-machine-problem');
+    expect(problem?.querySelector('h3')?.textContent).toBe(
+      'SANREMO_MACHINE_AWAY_TITLE',
+    );
+
+    sheetAnswer = { data: 'http://10.0.0.57', role: SHEET_DONE };
+    link.profileCount.and.resolveTo(40);
+    writes.connection.and.callFake(() => {
+      entries.set([{ ...known, connectedPreparationDevice: written(writes) }]);
+      return Promise.resolve(true);
+    });
+    problem.querySelector<HTMLButtonElement>('button').click();
+    await settle(fixture);
+
+    expect(create.calls.mostRecent().args[0].component).toBe(
+      MachineSearchSheetComponent,
+    );
+    expect(written(writes).url).toBe('http://10.0.0.57');
+    expect(link.profileCount.calls.count()).toBe(3);
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
+  it('asks a Meticulous again that is found at the address it had', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.METICULOUS),
+    );
+    await settle(fixture);
+    link.profileCount.and.resolveTo(undefined);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-meticulous-section button')
+      .click();
+    await settle(fixture);
+
+    sheetAnswer = { data: 'http://10.0.0.2', role: SHEET_DONE };
+    link.profileCount.and.resolveTo(40);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-problem button')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
   it('asks the machine again once the Sanremo part reaches it', async () => {
     const { fixture, element } = setup(
       method(PreparationDeviceType.SANREMO_YOU),
