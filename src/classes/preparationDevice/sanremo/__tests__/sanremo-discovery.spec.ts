@@ -79,6 +79,24 @@ describe('Finding a Sanremo YOU', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     });
 
+    it('is still told when one of its answers never comes', async () => {
+      spyOn(window, 'fetch').and.returnValue(new Promise(() => undefined));
+      jasmine.clock().install();
+      try {
+        const info = readSanremoInfo('http://192.168.1.57');
+        jasmine.clock().tick(3000);
+
+        expect(await info).toEqual({
+          name: '',
+          board: '',
+          display: '',
+          youmod: false,
+        });
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
     it('leaves out what it does not answer', async () => {
       answers({ '/api/runtime': { status: 1, doses: { keyTea: 40 } } });
 

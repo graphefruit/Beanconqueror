@@ -1,5 +1,4 @@
-import { CapacitorHttp } from '@capacitor/core';
-
+import { wifiGet } from '../wifi-get';
 import { SanremoApiError } from './sanremo-api';
 
 /** A machine on the local network answers within milliseconds; the YOUmod app waits 2 s. */
@@ -16,11 +15,7 @@ export async function sanremoRequest(
   timeoutMs: number,
 ): Promise<SanremoAnswer> {
   try {
-    const response = await CapacitorHttp.get({
-      url,
-      connectTimeout: timeoutMs,
-      readTimeout: timeoutMs,
-    });
+    const response = await wifiGet(url, timeoutMs);
     return { status: response.status, data: json(response.data) };
   } catch (error) {
     throw new SanremoApiError(
