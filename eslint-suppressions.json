@@ -1331,9 +1331,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "no-var": {
-      "count": 1
     }
   },
   "src/classes/devices/inkbirdIbbqThermometer.ts": {
@@ -2582,9 +2579,6 @@
     }
   },
   "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts": {
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-empty-function": {
       "count": 10
     },
@@ -2605,12 +2599,6 @@
     },
     "no-empty": {
       "count": 4
-    },
-    "no-var": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "src/services/currencyService/currency.service.ts": {

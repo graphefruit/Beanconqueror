@@ -129,6 +129,14 @@ const REFRACTOMETERS: Devices<RefractometerType, RefractometerDevice> = [
   [RefractometerType.R2, DiFluidR2Refractometer],
 ];
 
+/**
+ * A device that is a pressure sensor and a thermometer at once, over one
+ * connection. Not the ESPROFILE, which sends both values in one characteristic.
+ */
+export function isSensorPair(type: string): boolean {
+  return type === String(PressureType.GEISINGER);
+}
+
 function typeIn<T, D>(
   devices: Devices<T, D>,
   advertised: LimitedPeripheralData,

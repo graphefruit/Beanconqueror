@@ -447,6 +447,9 @@ export type ConnectProblem =
   | 'timeout'
   | 'failed'
   | 'no-pressure'
+  | 'thermometer-set-up'
+  | 'thermometer-already'
+  | 'model-unread'
   | 'paused';
 
 /** What the search for one picked device reported. */

@@ -1649,9 +1649,22 @@
             "PERMISSION": "BeanConqueror may not use Bluetooth or the location, so it cannot find {{name}}. Allow both for BeanConqueror in the system settings, then try again.",
             "TIMEOUT": "{{name}} was found but did not connect in time. Please try again.",
             "FAILED": "{{name}} could not be connected. Please try again.",
-            "NO_PRESSURE": "{{name}} has no pressure sensor, this model only measures the temperature. Connect it as a thermometer instead.",
+            "NO_PRESSURE": "{{name}} does not measure pressure and cannot be used as a pressure sensor.",
+            "THERMOMETER_SET_UP": "{{name}} does not measure pressure and cannot be used as a pressure sensor. It is now set up as a thermometer.",
+            "THERMOMETER_ALREADY": "{{name}} does not measure pressure and cannot be used as a pressure sensor. It is already set up as a thermometer.",
+            "MODEL_UNREAD": "{{name}} did not answer whether it measures pressure.",
             "PAUSED": "The search for {{name}} stopped because the app went to the background. Please try again."
         }
+    },
+    "SENSOR_PAIR": {
+        "MODEL_UNREAD": "{{name}} did not answer whether it measures pressure. Ask again?",
+        "PRESSURE": "{{name}} measures pressure too. Use it as a pressure sensor as well?",
+        "PRESSURE_INSTEAD": "{{name}} measures pressure too. Use it as the pressure sensor instead of {{other}}?",
+        "PRESSURE_FAILED": "The pressure sensor was not set up. Try again under pressure sensor.",
+        "TEMPERATURE": "{{name}} measures the temperature too. Use it as a thermometer as well?",
+        "TEMPERATURE_INSTEAD": "{{name}} measures the temperature too. Use it as the thermometer instead of {{other}}?",
+        "TEMPERATURE_FAILED": "The thermometer was not set up. Try again under thermometer.",
+        "NO_PRESSURE_INSTEAD": "{{name}} does not measure pressure, only the temperature. Use it as the thermometer instead of {{other}}?"
     },
     "KNOWN_DEVICES": {
         "RENAME": "Rename {{name}}",

@@ -19,6 +19,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { DeviceState } from '../../../stores/devices/device-state';
+import { SensorPairs } from '../../../stores/devices/sensor-pairs';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -96,6 +97,8 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
   let showMessage: jasmine.Spy;
   let dismiss: jasmine.Spy;
   let announce: jasmine.Spy;
+  let offerOther: jasmine.Spy;
+  let useAsThermometer: jasmine.Spy;
   let pause: Subject<void>;
   let platformName: string;
 
@@ -159,6 +162,8 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce');
+    offerOther = jasmine.createSpy('offerOther').and.resolveTo();
+    useAsThermometer = jasmine.createSpy('useAsThermometer');
 
     TestBed.configureTestingModule({
       providers: [
@@ -189,6 +194,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         { provide: SettingsStore, useValue: { settings } },
         { provide: SettingsCommands, useValue: { change, connected } },
         { provide: CoffeeBluetoothDevicesService, useValue: fake },
+        { provide: SensorPairs, useValue: { offerOther, useAsThermometer } },
       ],
     });
   });
@@ -450,6 +456,79 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       expect(chooser.problem()?.reason).toBe('permission');
       expect(fake.requestBluetoothPermissions).toHaveBeenCalled();
       expect(scans.length).toBe(1);
+    }),
+  );
+
+  it(
+    'offers a sensor as the other kind once it is stored, and closes then',
+    withClock(async () => {
+      const chooser = await openChooser(BluetoothTypes.TEMPERATURE);
+      const hit = { id: NEW_ID, type: 'GEISINGER', name: 'G' };
+      scans[0].next(hit);
+      await pick(chooser, NEW_ID);
+      offerOther.and.callFake(() => {
+        expect(connected).toHaveBeenCalledTimes(1);
+        expect(dismiss).not.toHaveBeenCalled();
+        return Promise.resolve();
+      });
+      connections[0]('connected');
+      await drainMicrotasks();
+
+      expect(offerOther.calls.mostRecent().args[0]).toBe(
+        BluetoothTypes.TEMPERATURE,
+      );
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    }),
+  );
+
+  it(
+    'says what became of a device without a pressure sensor, and leaves it as one only then',
+    withClock(async () => {
+      settings.update((current) => ({
+        ...current,
+        pressure_id: OLD_ID,
+        pressure_type: 'PRS' as never,
+      }));
+      const chooser = await openChooser(BluetoothTypes.PRESSURE);
+      scans[0].next({ id: NEW_ID, type: 'GEISINGER', name: 'G' });
+      await pick(chooser, NEW_ID);
+      useAsThermometer.and.callFake(() => {
+        expect(order).not.toContain(`disconnect by id ${NEW_ID}`);
+        return Promise.resolve('thermometer-set-up');
+      });
+      connections[0]('no-pressure');
+      await drainMicrotasks();
+
+      expect(order).toContain(`disconnect by id ${NEW_ID}`);
+      expect(chooser.problem()?.reason).toBe('thermometer-set-up');
+      // The pressure sensor it was to replace can be connected again.
+      expect(chooser.problem()?.previous?.id).toBe(OLD_ID);
+      expect(chooser.canRetry()).toBeFalse();
+      expect(connected).not.toHaveBeenCalled();
+    }),
+  );
+
+  it(
+    'shows nothing more of a device without a pressure sensor once cancelled',
+    withClock(async () => {
+      const chooser = await openChooser(BluetoothTypes.PRESSURE);
+      scans[0].next({ id: NEW_ID, type: 'GEISINGER', name: 'G' });
+      await pick(chooser, NEW_ID);
+      let done: (result: string) => void = () => undefined;
+      useAsThermometer.and.returnValue(
+        new Promise((resolve) => (done = resolve)),
+      );
+      connections[0]('no-pressure');
+      await drainMicrotasks();
+      chooser.cancel();
+      done('no-pressure');
+      await drainMicrotasks();
+
+      expect(fake.disconnectById).toHaveBeenCalledOnceWith(
+        NEW_ID,
+        BluetoothTypes.PRESSURE,
+      );
+      expect(chooser.problem()).toBeUndefined();
     }),
   );
 

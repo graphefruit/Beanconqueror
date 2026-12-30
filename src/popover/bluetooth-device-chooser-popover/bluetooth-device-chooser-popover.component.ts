@@ -37,7 +37,12 @@ import { refreshOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, Subscription, tap } from 'rxjs';
 
-import { BluetoothTypes, ScaleType, sleep } from '../../classes/devices';
+import {
+  BluetoothTypes,
+  isSensorPair,
+  ScaleType,
+  sleep,
+} from '../../classes/devices';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
@@ -51,6 +56,7 @@ import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDev
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { DeviceState } from '../../stores/devices/device-state';
+import { SensorPairs } from '../../stores/devices/sensor-pairs';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import {
   activeId,
@@ -140,6 +146,9 @@ const PROBLEM_KEYS: Record<ConnectProblem, string> = {
   timeout: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.TIMEOUT',
   failed: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.FAILED',
   'no-pressure': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.NO_PRESSURE',
+  'thermometer-set-up': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.THERMOMETER_SET_UP',
+  'thermometer-already': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.THERMOMETER_ALREADY',
+  'model-unread': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.MODEL_UNREAD',
   paused: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PAUSED',
 };
 
@@ -231,6 +240,7 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
   private readonly deviceState = inject(DeviceState);
+  private readonly sensorPairs = inject(SensorPairs);
   private readonly injector = inject(Injector);
 
   public static POPOVER_ID: string = 'bluetooth-device-chooser-popover';
@@ -352,6 +362,16 @@ export class BluetoothDeviceChooserPopoverComponent
     return busy ? STEP_KEYS[busy.step] : '';
   });
 
+  /** Trying again would not give the device a pressure sensor. */
+  public readonly canRetry = computed(() => {
+    const reason = this.problem()?.reason;
+    return (
+      reason !== 'no-pressure' &&
+      reason !== 'thermometer-set-up' &&
+      reason !== 'thermometer-already'
+    );
+  });
+
   public readonly problemKey = computed(() => {
     const problem = this.problem();
     return problem ? PROBLEM_KEYS[problem.reason] : '';
@@ -364,6 +384,8 @@ export class BluetoothDeviceChooserPopoverComponent
   private attempt = 0;
   private endPickedSearch?: () => void;
   private connectingId?: string;
+  /** Ends what a device of two sensors is set up as besides the pick. */
+  private pairing?: AbortController;
   private current?: { device: PickedDevice; previous?: PickedDevice };
   /** The chooser asked the Bluetooth service to try a scale; see ngOnDestroy. */
   private scaleTrial = false;
@@ -632,6 +654,7 @@ export class BluetoothDeviceChooserPopoverComponent
   /** Ends the search or connecting of the current pick; nothing is connected after it. */
   private stopAttempt() {
     this.attempt++;
+    this.pairing?.abort();
     this.current = undefined;
     this.endPickedSearch?.();
     if (this.connectingId) {
@@ -657,6 +680,7 @@ export class BluetoothDeviceChooserPopoverComponent
     this.stopAttempt();
     const attempt = this.attempt;
     const stale = () => attempt !== this.attempt;
+    const pairing = (this.pairing = new AbortController());
     this.current = { device, previous };
     this.problem.set(undefined);
     this.destroySearchSubscription();
@@ -747,6 +771,19 @@ export class BluetoothDeviceChooserPopoverComponent
     if (stale()) {
       return;
     }
+    if (connection === 'no-pressure') {
+      const instead = await this.sensorPairs.useAsThermometer(
+        { ...hit, title: device.title },
+        pairing.signal,
+      );
+      if (stale()) {
+        return;
+      }
+      this.connectingId = undefined;
+      await this.bleManager.disconnectById(hit.id, kind);
+      this.showProblem(instead, device, previous);
+      return;
+    }
     this.connectingId = undefined;
     if (connection !== 'connected') {
       this.showProblem(connection, device, previous);
@@ -761,6 +798,16 @@ export class BluetoothDeviceChooserPopoverComponent
     if (kind === BluetoothTypes.SCALE) {
       this.bleManager.useScale(hit.id);
       this.handedOver = true;
+    }
+    if (isSensorPair(hit.type)) {
+      await this.sensorPairs.offerOther(
+        kind,
+        { ...hit, title: device.title },
+        pairing.signal,
+      );
+      if (stale()) {
+        return;
+      }
     }
     this.busy.set(undefined);
     await this.close();

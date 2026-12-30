@@ -1649,9 +1649,22 @@
             "PERMISSION": "BeanConqueror darf Bluetooth oder den Standort nicht nutzen und findet {{name}} deshalb nicht. Erlaube beides für BeanConqueror in den Systemeinstellungen und versuche es dann erneut.",
             "TIMEOUT": "{{name}} wurde gefunden, hat sich aber nicht rechtzeitig verbunden. Bitte erneut versuchen.",
             "FAILED": "{{name}} konnte nicht verbunden werden. Bitte erneut versuchen.",
-            "NO_PRESSURE": "{{name}} hat keinen Drucksensor, dieses Modell misst nur die Temperatur. Verbinde es stattdessen als Thermometer.",
+            "NO_PRESSURE": "{{name}} misst keinen Druck und kann nicht als Drucksensor verwendet werden.",
+            "THERMOMETER_SET_UP": "{{name}} misst keinen Druck und kann nicht als Drucksensor verwendet werden. Es ist jetzt als Thermometer eingerichtet.",
+            "THERMOMETER_ALREADY": "{{name}} misst keinen Druck und kann nicht als Drucksensor verwendet werden. Als Thermometer ist es schon eingerichtet.",
+            "MODEL_UNREAD": "{{name}} hat nicht geantwortet, ob es Druck misst.",
             "PAUSED": "Die Suche nach {{name}} wurde abgebrochen, weil die App in den Hintergrund ging. Bitte erneut versuchen."
         }
+    },
+    "SENSOR_PAIR": {
+        "MODEL_UNREAD": "{{name}} hat nicht geantwortet, ob es Druck misst. Erneut fragen?",
+        "PRESSURE": "{{name}} misst auch Druck. Auch als Drucksensor verwenden?",
+        "PRESSURE_INSTEAD": "{{name}} misst auch Druck. Statt {{other}} als Drucksensor verwenden?",
+        "PRESSURE_FAILED": "Der Drucksensor wurde nicht eingerichtet. Unter Drucksensor erneut versuchen.",
+        "TEMPERATURE": "{{name}} misst auch die Temperatur. Auch als Thermometer verwenden?",
+        "TEMPERATURE_INSTEAD": "{{name}} misst auch die Temperatur. Statt {{other}} als Thermometer verwenden?",
+        "TEMPERATURE_FAILED": "Das Thermometer wurde nicht eingerichtet. Unter Thermometer erneut versuchen.",
+        "NO_PRESSURE_INSTEAD": "{{name}} misst keinen Druck, nur die Temperatur. Statt {{other}} als Thermometer verwenden?"
     },
     "KNOWN_DEVICES": {
         "RENAME": "{{name}} umbenennen",

@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+
 import { PeripheralData } from '../../classes/devices/ble.types';
 import { Logger } from '../../classes/devices/common/logger';
 import { BluetoothTypes } from '../../classes/devices/types';
@@ -6,7 +8,7 @@ import { messageOf } from '../ports/port-result';
 type Connect = (
   deviceId: string,
   connected: (data: PeripheralData) => void,
-  lost: () => void,
+  lost: (reason: unknown) => void,
 ) => void;
 
 declare const ble: {
@@ -23,8 +25,14 @@ export interface ConnectedSensor {
   readonly lost: () => void | Promise<void>;
 }
 
+interface Listening {
+  readonly sensor: ConnectedSensor;
+  /** Knows of the loss, so another failed attempt is no news to it. */
+  toldLost: boolean;
+}
+
 interface SensorConnection {
-  readonly sensors: Map<SensorKind, ConnectedSensor>;
+  readonly sensors: Map<SensorKind, Listening>;
   startedBy: SensorKind;
   /** The plugin connects, is connected or connects again on its own. */
   live: boolean;
@@ -32,6 +40,19 @@ interface SensorConnection {
   data?: PeripheralData;
   /** The app has ended it. */
   left: boolean;
+}
+
+function connectNatively(
+  deviceId: string,
+  kind: SensorKind,
+  connected: (data: PeripheralData) => void,
+  lost: (reason: unknown) => void,
+): void {
+  if (kind === BluetoothTypes.TEMPERATURE) {
+    ble.autoConnect(deviceId, connected, lost);
+  } else {
+    ble.connect(deviceId, connected, lost);
+  }
 }
 
 /**
@@ -43,12 +64,26 @@ export class SensorConnections {
   private readonly connections = new Map<string, SensorConnection>();
   private readonly logger = new Logger('SensorConnections');
 
-  /** Throws where the plugin refuses to start; then neither callback follows. */
+  /**
+   * Throws where the plugin refuses to start; then neither callback follows.
+   * `shared` only for a device that sends each value in a characteristic of its
+   * own: the plugin keeps one listener for each.
+   */
   public connect(
     deviceId: string,
     kind: SensorKind,
+    shared: boolean,
     sensor: ConnectedSensor,
   ): void {
+    if (!shared) {
+      connectNatively(
+        deviceId,
+        kind,
+        (data) => void sensor.connected(data),
+        () => void sensor.lost(),
+      );
+      return;
+    }
     const key = deviceId.toLowerCase();
     let connection = this.connections.get(key);
     if (!connection || connection.left) {
@@ -60,21 +95,36 @@ export class SensorConnections {
       };
       this.connections.set(key, connection);
     }
-    connection.sensors.set(kind, sensor);
+    const listening = { sensor, toldLost: false };
+    connection.sensors.set(kind, listening);
     if (
       connection.live &&
+      !this.mayBeDead(connection) &&
       (connection.sensors.size > 1 || connection.startedBy !== kind)
     ) {
-      this.join(connection, kind, sensor);
+      this.join(connection, kind, listening);
       return;
     }
     try {
-      this.start(deviceId, connection, kind);
+      this.start(
+        deviceId,
+        connection,
+        connection.sensors.has(BluetoothTypes.TEMPERATURE) &&
+          this.mayBeDead(connection)
+          ? BluetoothTypes.TEMPERATURE
+          : kind,
+      );
     } catch (error) {
       connection.live = false;
       connection.sensors.delete(kind);
       throw error;
     }
+  }
+
+  /** Whether leaving the device as one kind may leave it connected as the other. */
+  public isShared(deviceId: string): boolean {
+    const connection = this.connections.get(deviceId.toLowerCase());
+    return !!connection && !connection.left;
   }
 
   /** Ends the connection, unless the device is still used as the other kind. */
@@ -105,10 +155,25 @@ export class SensorConnections {
     );
   }
 
+  /** What the plugin told of the device when it connected; undefined while it is not. */
+  public connectedData(deviceId: string): PeripheralData | undefined {
+    return this.connections.get(deviceId.toLowerCase())?.data;
+  }
+
+  /** Android drops a waiting `ble.autoConnect` without a word when Bluetooth is turned off. */
+  private mayBeDead(connection: SensorConnection): boolean {
+    return (
+      connection.live &&
+      !connection.data &&
+      connection.startedBy === BluetoothTypes.TEMPERATURE &&
+      Capacitor.getPlatform() === 'android'
+    );
+  }
+
   private join(
     connection: SensorConnection,
     kind: SensorKind,
-    sensor: ConnectedSensor,
+    listening: Listening,
   ): void {
     const { data } = connection;
     if (data) {
@@ -116,9 +181,9 @@ export class SensorConnections {
       queueMicrotask(() => {
         if (
           connection.data === data &&
-          connection.sensors.get(kind) === sensor
+          connection.sensors.get(kind) === listening
         ) {
-          void sensor.connected(data);
+          void listening.sensor.connected(data);
         }
       });
     }
@@ -131,35 +196,48 @@ export class SensorConnections {
   ): void {
     connection.startedBy = kind;
     connection.live = true;
-    const connected = (data: PeripheralData) => {
-      connection.data = data;
-      [...connection.sensors.values()].forEach((sensor) => {
-        void sensor.connected(data);
-      });
-    };
-    if (kind === BluetoothTypes.TEMPERATURE) {
-      ble.autoConnect(deviceId, connected, () => {
+    connectNatively(
+      deviceId,
+      kind,
+      (data) => {
+        connection.data = data;
+        for (const listening of [...connection.sensors.values()]) {
+          listening.toldLost = false;
+          void listening.sensor.connected(data);
+        }
+      },
+      (reason) => {
+        const auto = kind === BluetoothTypes.TEMPERATURE;
+        // Where it could not even start, as Bluetooth is off, no device is named.
+        const refused = !(reason as { id?: string } | undefined)?.id;
         connection.data = undefined;
-        [...connection.sensors.values()].forEach((sensor) => {
-          void sensor.lost();
-        });
-      });
-      return;
-    }
-    ble.connect(deviceId, connected, () => {
-      connection.data = undefined;
-      connection.live = false;
-      const sensors = [...connection.sensors.values()];
-      // A pressure sensor asks for its next connection itself.
-      connection.sensors.delete(BluetoothTypes.PRESSURE);
-      sensors.forEach((sensor) => {
-        void sensor.lost();
-      });
-      this.keepThermometer(deviceId, connection);
-    });
+        connection.live =
+          auto && !refused && Capacitor.getPlatform() !== 'android';
+        this.tellLost(connection);
+        if (!auto || !refused) {
+          this.keepThermometer(deviceId, connection);
+        }
+      },
+    );
   }
 
-  /** A thermometer relies on the plugin to connect again, which `ble.connect` does not. */
+  private tellLost(connection: SensorConnection): void {
+    const all = [...connection.sensors.values()];
+    // A pressure sensor asks for its next connection itself.
+    connection.sensors.delete(BluetoothTypes.PRESSURE);
+    for (const listening of all) {
+      if (!listening.toldLost) {
+        listening.toldLost = true;
+        void listening.sensor.lost();
+      }
+    }
+  }
+
+  /**
+   * A thermometer relies on the plugin to connect again. `ble.connect` does not,
+   * and on Android `ble.autoConnect` is asked anew: the next scan makes the
+   * plugin forget a device that is neither connected nor asked for.
+   */
   private keepThermometer(
     deviceId: string,
     connection: SensorConnection,
