@@ -198,7 +198,8 @@ export class UIBeanHelper {
   }
 
   public async repeatBean(_bean: Bean) {
-    await this.openBeanForm({ template: _bean });
+    // The new bag has a roast of its own; the old date would give it a wrong age.
+    await this.openBeanForm({ template: { ..._bean, roastingDate: '' } });
   }
 
   public async addUserSharedBean(_compressedJson: string) {
