@@ -1,4 +1,5 @@
 import {
+  probeAnnounced,
   scanSubnet,
   searchCandidates,
   subnetCandidates,
@@ -77,5 +78,71 @@ describe('Searching the Wi-Fi for a machine', () => {
 
     expect(found).toEqual([]);
     expect(progress.length).toBe(253);
+  });
+});
+
+describe('Probing announced addresses', () => {
+  /** Runs a search in which `ips` are announced and collects the machines reported. */
+  async function search(
+    ips: string[],
+    find: WifiFinder,
+    controller = new AbortController(),
+  ) {
+    const found: string[] = [];
+    await probeAnnounced(
+      (onAddress) => {
+        ips.forEach(onAddress);
+        return Promise.resolve();
+      },
+      find,
+      {
+        signal: controller.signal,
+        onFound: (ip, { name }) => found.push(`${ip} ${name}`),
+      },
+    );
+    return found;
+  }
+
+  it('probes each address once and reports only the machines', async () => {
+    const find = jasmine
+      .createSpy('find')
+      .and.callFake((ip: string) =>
+        Promise.resolve(ip.endsWith('.40') ? { name: 'Xenia' } : null),
+      );
+
+    expect(
+      await search(['192.168.1.7', '192.168.1.40', '192.168.1.40'], find),
+    ).toEqual(['192.168.1.40 Xenia']);
+    expect(find).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a failed request only once', async () => {
+    const find = jasmine
+      .createSpy('find')
+      .and.returnValues(
+        Promise.reject(new Error('lost')),
+        Promise.resolve({ name: 'Xenia' }),
+      );
+    expect(await search(['192.168.1.40'], find)).toEqual([
+      '192.168.1.40 Xenia',
+    ]);
+
+    find.calls.reset();
+    find.and.rejectWith(new Error('silent'));
+    expect(await search(['192.168.1.40'], find)).toEqual([]);
+    expect(find).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports nothing once the search is cancelled', async () => {
+    const controller = new AbortController();
+    const find = jasmine.createSpy('find').and.callFake(() => {
+      controller.abort();
+      return Promise.resolve({ name: 'Xenia' });
+    });
+
+    expect(
+      await search(['192.168.1.40', '192.168.1.41'], find, controller),
+    ).toEqual([]);
+    expect(find).toHaveBeenCalledTimes(1);
   });
 });

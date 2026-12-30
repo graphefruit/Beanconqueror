@@ -1,9 +1,11 @@
 package com.beanconqueror;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.net.nsd.NsdManager;
 import android.os.Build;
 import android.provider.Settings;
 
@@ -145,6 +147,24 @@ public class LocalNetworkPlugin extends Plugin {
     JSObject result = new JSObject();
     result.put("address", find());
     call.resolve(result);
+  }
+
+  /** Emits `serviceFound` for each `type` service on the local network; resolves when the search ends. */
+  @PluginMethod()
+  public void findServices(PluginCall call) {
+    String type = call.getString("type");
+    NsdManager nsd = (NsdManager) getContext().getSystemService(Context.NSD_SERVICE);
+    if (type == null || nsd == null) {
+      call.reject("Missing type or NSD unavailable");
+      return;
+    }
+    new ServiceSearch(nsd, this::serviceFound, call::resolve).start(type);
+  }
+
+  private void serviceFound(String address) {
+    JSObject service = new JSObject();
+    service.put("address", address);
+    notifyListeners("serviceFound", service);
   }
 
   /** The Wi-Fi interface first; another private address only without one. */
