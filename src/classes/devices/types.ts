@@ -36,6 +36,7 @@ export enum PressureType {
   PRS = 'PRS',
   BOKOOPRESSURE = 'BOKOOPRESSURE',
   COFFEESENSOR = 'COFFEESENSOR',
+  GEISINGER = 'GEISINGER',
 }
 
 export enum TemperatureType {

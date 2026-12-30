@@ -21,7 +21,9 @@
     <ion-card class="chooser-problem" role="alertdialog" aria-labelledby="chooser-problem-text">
       <ion-card-content>
         <div #problemText id="chooser-problem-text" tabindex="-1" class="field-label ion-padding-bottom">{{ problemKey() | translate: { name: problem.device.title } }}</div>
-        <ion-button (click)="retry()" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN" | translate }}</ion-button>
+        @if (problem.reason !== "no-pressure") {
+          <ion-button (click)="retry()" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN" | translate }}</ion-button>
+        }
         @if (problem.previous; as previous) {
           <ion-button (click)="reconnectPrevious()" fill="outline" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.RECONNECT_PREVIOUS" | translate: { name: previous.title } }}</ion-button>
         }

@@ -79,6 +79,7 @@ const KINDS: readonly Kind[] = [
       [PressureType.PRS, named('PRS')],
       [PressureType.BOKOOPRESSURE, named('BOOKOO_EM 1')],
       [PressureType.COFFEESENSOR, named('ESPROFILE')],
+      [PressureType.GEISINGER, named('Geisinger Bruehthermometer')],
     ],
     make: makePressureDevice,
   },

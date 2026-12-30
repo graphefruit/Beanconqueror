@@ -360,7 +360,7 @@ describe('DeviceCommands', () => {
       expect(harness.stored()[id]).toBe('');
       // Ends a native connecting that still waits for the forgotten device.
       expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([
-        ['device-1'],
+        ['device-1', type],
       ]);
       // Forgotten first, so that the reconnect chain ends.
       expect(storedWhenDisconnected).toBe('');

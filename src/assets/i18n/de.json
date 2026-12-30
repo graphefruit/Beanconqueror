@@ -1649,6 +1649,7 @@
             "PERMISSION": "BeanConqueror darf Bluetooth oder den Standort nicht nutzen und findet {{name}} deshalb nicht. Erlaube beides für BeanConqueror in den Systemeinstellungen und versuche es dann erneut.",
             "TIMEOUT": "{{name}} wurde gefunden, hat sich aber nicht rechtzeitig verbunden. Bitte erneut versuchen.",
             "FAILED": "{{name}} konnte nicht verbunden werden. Bitte erneut versuchen.",
+            "NO_PRESSURE": "{{name}} hat keinen Drucksensor, dieses Modell misst nur die Temperatur. Verbinde es stattdessen als Thermometer.",
             "PAUSED": "Die Suche nach {{name}} wurde abgebrochen, weil die App in den Hintergrund ging. Bitte erneut versuchen."
         }
     },

@@ -842,6 +842,19 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       expect(problem?.textContent).toContain(
         'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN',
       );
+
+      // Trying again would not give the device a pressure sensor.
+      fixture.componentInstance.problem.update((shown) => ({
+        ...shown,
+        reason: 'no-pressure',
+      }));
+      await fixture.whenStable();
+      expect(problem?.textContent).toContain(
+        'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.NO_PRESSURE',
+      );
+      expect(problem?.textContent).not.toContain(
+        'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN',
+      );
       fixture.destroy();
     });
   });

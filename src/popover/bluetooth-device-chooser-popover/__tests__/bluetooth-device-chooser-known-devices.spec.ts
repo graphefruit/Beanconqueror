@@ -498,7 +498,10 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       await pick(chooser, NEW_ID);
 
       chooser.cancel();
-      expect(fake.disconnectById).toHaveBeenCalledOnceWith(NEW_ID);
+      expect(fake.disconnectById).toHaveBeenCalledOnceWith(
+        NEW_ID,
+        BluetoothTypes.SCALE,
+      );
 
       connections[0]('connected');
       await drainMicrotasks();
@@ -819,7 +822,10 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         chooser.ngOnDestroy();
 
         expect(fake.endScaleTrial).toHaveBeenCalledTimes(1);
-        expect(fake.disconnectById).toHaveBeenCalledWith(NEW_ID);
+        expect(fake.disconnectById).toHaveBeenCalledWith(
+          NEW_ID,
+          BluetoothTypes.SCALE,
+        );
         expect(settings().scale_id).toBe(OLD_ID);
       }),
     );
