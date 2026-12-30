@@ -1,8 +1,9 @@
 /**
- * Finding a machine in the Wi-Fi: every address of the phone's /24 network is
- * asked whether it is one, on Android and iOS alike. Announcements of the
- * machines (mDNS, UDP) would need a native plugin and, on iOS, declared
- * services or Apple's multicast entitlement.
+ * Finds machines on the local network, on Android and iOS alike. Those that
+ * announce themselves over mDNS are contacted at the announced address first; for
+ * the others, and where no announcement led to a machine, every address in the
+ * phone's /24 is probed. UDP broadcasts would
+ * need Apple's multicast entitlement on iOS.
  */
 
 /** Addresses asked at a time (254 hosts in a few seconds). */
@@ -86,6 +87,35 @@ export async function scanSubnet(
       worker,
     ),
   );
+}
+
+/**
+ * Probes each address from `discover` once per search and reports the machines
+ * found. There are only a few, so a failed request is retried once.
+ */
+export async function probeAnnounced(
+  discover: (onAddress: (ip: string) => void) => Promise<void>,
+  find: WifiFinder,
+  options: {
+    readonly signal: AbortSignal;
+    readonly onFound: (ip: string, machine: WifiMachine) => void;
+  },
+): Promise<void> {
+  const probes = new Map<string, Promise<void>>();
+  const probe = async (ip: string) => {
+    const machine = await find(ip)
+      .catch(() => find(ip))
+      .catch(() => null);
+    if (machine && !options.signal.aborted) {
+      options.onFound(ip, machine);
+    }
+  };
+  await discover((ip) => {
+    if (!options.signal.aborted && !probes.has(ip)) {
+      probes.set(ip, probe(ip));
+    }
+  });
+  await Promise.all(probes.values());
 }
 
 /**

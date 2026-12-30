@@ -248,8 +248,24 @@ class LocalNetworkPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "LocalNetworkPlugin"
     let jsName = "LocalNetwork"
     let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "wifiAddress", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "wifiAddress", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "findServices", returnType: CAPPluginReturnPromise)
     ]
+
+    /// Emits `serviceFound` for each `type` service on the local network; resolves when the search ends.
+    @objc func findServices(_ call: CAPPluginCall) {
+        guard let type = call.getString("type") else {
+            call.reject("Missing type")
+            return
+        }
+        BonjourSearch(
+            type: type,
+            onFound: { [weak self] address in
+                self?.notifyListeners("serviceFound", data: ["address": address])
+            },
+            onFinish: { call.resolve() }
+        ).start()
+    }
 
     @objc func wifiAddress(_ call: CAPPluginCall) {
         if let address = LocalNetworkPlugin.wifiAddress() {

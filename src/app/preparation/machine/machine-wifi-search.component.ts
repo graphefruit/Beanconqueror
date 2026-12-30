@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  InjectionToken,
   input,
   OnInit,
   output,
@@ -15,14 +16,21 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import {
   byIp,
+  probeAnnounced,
   scanSubnet,
   searchCandidates,
   WifiMachine,
 } from '../../../classes/preparationDevice/wifi-discovery';
-import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
+import {
+  WIFI_FINDERS,
+  WIFI_SERVICES,
+} from '../../../classes/preparationDevice/wifi-finders';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
-import { wifiAddress } from '../../../native/local-network-plugin';
+import {
+  discoverServices,
+  wifiAddress,
+} from '../../../native/local-network-plugin';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
@@ -37,6 +45,14 @@ interface Found {
 }
 
 type Mode = 'search' | 'nothing' | 'blocked' | 'manual';
+
+/** Any local hostname works; it is only used to ask for Android's local network permission. */
+const LOCAL_NETWORK_HOST = 'machine.local';
+
+/** The phone's service discovery, replaced in tests. */
+export const DISCOVER_SERVICES = new InjectionToken('DiscoverServices', {
+  factory: () => discoverServices,
+});
 
 /**
  * Step 2 of the wizard for a machine the app can search: the Wi-Fi of the
@@ -63,20 +79,24 @@ type Mode = 'search' | 'nothing' | 'blocked' | 'manual';
               <span class="m-plain">{{
                 'SANREMO_MACHINE_SEARCHING' | translate
               }}</span>
-              <span class="m-value">{{ progressText() }}</span>
+              @if (counting()) {
+                <span class="m-value">{{ progressText() }}</span>
+              }
             </span>
           </div>
         </div>
-        <div
-          class="progress"
-          role="progressbar"
-          aria-valuemin="0"
-          [attr.aria-valuemax]="total()"
-          [attr.aria-valuenow]="done()"
-          [attr.aria-label]="progressName()"
-        >
-          <span [style.width.%]="percent()"></span>
-        </div>
+        @if (counting()) {
+          <div
+            class="progress"
+            role="progressbar"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="total()"
+            [attr.aria-valuenow]="done()"
+            [attr.aria-label]="progressName()"
+          >
+            <span [style.width.%]="percent()"></span>
+          </div>
+        }
       }
       @if (found().length > 0 || !searching()) {
         <h2 class="bq-section-title" id="machine-found">
@@ -163,6 +183,7 @@ export class MachineWifiSearchComponent implements OnInit {
   private readonly text = appText();
   private readonly announcer = inject(Announcer);
   private readonly network = inject(LocalNetworkAccess);
+  private readonly discover = inject(DISCOVER_SERVICES);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly connection =
@@ -171,6 +192,8 @@ export class MachineWifiSearchComponent implements OnInit {
   public readonly address = input('');
   public readonly taken = output<string>();
 
+  /** Every address is being probed, so there is progress to show. */
+  protected readonly counting = signal(false);
   protected readonly mode = signal<Mode>('search');
   protected readonly searching = signal(false);
   protected readonly done = signal(0);
@@ -250,12 +273,17 @@ export class MachineWifiSearchComponent implements OnInit {
     this.selected.set(undefined);
     this.done.set(0);
     this.searching.set(true);
+    const serviceType = WIFI_SERVICES[this.connection().type];
+    this.counting.set(!serviceType);
     const candidates = searchCandidates(await wifiAddress(), this.address());
     if (search.signal.aborted) {
       return;
     }
     // Any of them tells: all are in the network of the phone.
-    const allowed = await this.network.allowed(candidates[0] ?? '', 'always');
+    const allowed = await this.network.allowed(
+      serviceType ? LOCAL_NETWORK_HOST : (candidates[0] ?? ''),
+      'always',
+    );
     if (search.signal.aborted) {
       return;
     }
@@ -265,11 +293,24 @@ export class MachineWifiSearchComponent implements OnInit {
       return;
     }
     this.total.set(candidates.length);
-    await scanSubnet(candidates, WIFI_FINDERS[this.connection().type], {
+    const find = WIFI_FINDERS[this.connection().type];
+    const options = {
       signal: search.signal,
-      onFound: (ip, machine) => this.add(ip, machine),
-      onProgress: (done) => this.done.set(done),
-    });
+      onFound: (ip: string, machine: WifiMachine) => this.add(ip, machine),
+      onProgress: (done: number) => this.done.set(done),
+    };
+    if (serviceType) {
+      await probeAnnounced(
+        (onAddress) => this.discover(serviceType, onAddress),
+        find,
+        options,
+      );
+    }
+    // Some routers block announcements, so if none led to a machine every address is probed.
+    if (!search.signal.aborted && this.found().length === 0) {
+      this.counting.set(true);
+      await scanSubnet(candidates, find, options);
+    }
     if (this.search !== search) {
       return;
     }
