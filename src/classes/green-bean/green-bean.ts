@@ -2,7 +2,7 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { numberField } from '../../stores/core/stored-entry-fields';
 import { Config } from '../objectConfig/objectConfig';
-import { storedFields } from '../storedFields';
+import { storedFields, storedYesNo } from '../storedFields';
 
 export class GreenBean implements IGreenBean {
   public name: string;
@@ -51,5 +51,8 @@ export class GreenBean implements IGreenBean {
         );
       }
     }
+    // The Excel import once kept the text of its cells ("no").
+    this.finished = storedYesNo(this.finished) ?? false;
+    this.decaffeinated = storedYesNo(this.decaffeinated) ?? false;
   }
 }

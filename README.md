@@ -164,7 +164,7 @@ Before publishing, test the signed, optimized release on a device as an update
 over an existing installation without clearing data. Verify existing storage,
 BLE scanning/connections/notifications/reconnection, NFC reading/writing and
 pause/resume, camera/barcode scanning, and file import/export. Keep the WebView
-hostname, scheme, database name, and storage driver order unchanged to retain
+hostname, scheme, database name, and storage driver unchanged to retain
 access to existing data.
 
 ## Statistics

@@ -2,7 +2,6 @@ import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import {
   aiProviderChoices,
   aiProviderLabel,
-  apiKeyEnd,
   canRunAppleIntelligence,
   canRunGeminiNano,
   isAiImportOffered,
@@ -213,23 +212,6 @@ describe('aiProviderLabel', () => {
 
   it('shows an unknown stored value as it is', () => {
     expect(aiProviderLabel('OLLAMA' as AI_PROVIDER_ENUM)).toBe('OLLAMA');
-  });
-});
-
-describe('apiKeyEnd', () => {
-  it('is the last four characters, by which one tells a key', () => {
-    expect(apiKeyEnd('sk-proj-4fTq9xV27Qx2')).toBe('7Qx2');
-  });
-
-  it('is nothing for a key of four characters or fewer, so it is never shown whole', () => {
-    expect(apiKeyEnd('abcd')).toBe('');
-    expect(apiKeyEnd('ab')).toBe('');
-    expect(apiKeyEnd('')).toBe('');
-  });
-
-  it('is nothing for a missing key of old data', () => {
-    expect(apiKeyEnd(null)).toBe('');
-    expect(apiKeyEnd(undefined)).toBe('');
   });
 });
 

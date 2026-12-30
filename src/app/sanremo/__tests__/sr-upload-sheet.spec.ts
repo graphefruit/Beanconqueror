@@ -30,7 +30,7 @@ describe('SrUploadSheetComponent', () => {
     dismissed.calls.reset();
   });
 
-  async function render(profile = RECIPE.profile) {
+  async function render(profile = RECIPE.profile, powerRev?: number) {
     const fixture = TestBed.createComponent(SrUploadSheetComponent);
     const element = fixture.nativeElement as HTMLElement;
     inModal(element);
@@ -38,6 +38,7 @@ describe('SrUploadSheetComponent', () => {
     fixture.componentRef.setInput('machineUuid', 'you');
     fixture.componentRef.setInput('machine', {
       detected: () => true,
+      youmod: () => ({ detected: true, powerRev }),
       upload: bed.upload,
     });
     fixture.componentRef.setInput('profileId', 'own');
@@ -222,6 +223,27 @@ describe('SrUploadSheetComponent', () => {
     expect(textOf(element.querySelector('.visually-hidden'))).toBe(
       'Slot 13, there now: not known',
     );
+  });
+
+  it('loads a pulse profile only onto a firmware that knows it', async () => {
+    const [first] = RECIPE.profile.stages;
+    const pulse = {
+      ...RECIPE.profile,
+      stages: [{ ...first, mode: 3, shape: 10 }],
+    };
+
+    const old = await render(pulse, 158);
+    expect(old.element.querySelector('.sr-note').textContent).toContain(
+      'YOUmod Power 12.53',
+    );
+    expect(
+      (old.button('Load onto') as HTMLIonButtonElement).disabled,
+    ).toBeTrue();
+
+    const current = await render(pulse, 181);
+    expect(
+      (current.button('Load onto') as HTMLIonButtonElement).disabled,
+    ).toBeFalse();
   });
 
   it('keeps a profile the machine would refuse from being loaded', async () => {

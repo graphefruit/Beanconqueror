@@ -97,6 +97,21 @@ describe('AiImportProblemSheetComponent', () => {
     ]);
   });
 
+  it('sends to the address and the connection when the website is not readable', async () => {
+    const element = await show(
+      aiImportProblemView({ kind: 'pageUnreadable' }),
+      'Website not readable',
+    );
+
+    expect(words(element, '#ai-import-problem-text')).toEqual([
+      'Check the address and the internet connection. The page has to show a coffee.',
+    ]);
+    expect(words(element, 'ion-button')).toEqual([
+      'Try again',
+      'Fill in by hand',
+    ]);
+  });
+
   it('lists the steps to switch Apple Intelligence on, without photos to keep', async () => {
     const element = await show(
       aiImportProblemView({ kind: 'appleOff' }),

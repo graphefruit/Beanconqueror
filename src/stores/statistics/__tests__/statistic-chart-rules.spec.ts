@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { IStatisticDateRange } from '../../../services/statistic/statistic-date-range';
 import {
+  barLength,
   beanStock,
   CHART_SCALES,
   chartSummary,
@@ -60,6 +61,16 @@ describe('statistic chart rules', () => {
           (values) => values,
         ),
       ).toEqual({ rows: [{ label: 'Kenya', value: 1 }], without: 1 });
+    });
+  });
+
+  describe('barLength', () => {
+    it('is the share of the largest in percent, a value over 0 at least 2 so it shows', () => {
+      expect(barLength(11, 11)).toBe(100);
+      expect(barLength(1, 4)).toBe(25);
+      expect(barLength(1, 1000)).toBe(2);
+      expect(barLength(0, 4)).toBe(0);
+      expect(barLength(3, 0)).toBe(0);
     });
   });
 
@@ -610,6 +621,35 @@ describe('statistic chart rules', () => {
       expect(
         perDayTable([], { mode: 'ALL', start: null, end: null }, now),
       ).toEqual([]);
+    });
+
+    it('groups days and checks oneYear using native Date without moment allocations across DST months', () => {
+      const unixSpy = spyOn(moment, 'unix').and.callThrough();
+      const dstDays = [
+        { at: at('2026-03-10T10:00:00'), count: 31 },
+        { at: at('2026-10-20T10:00:00'), count: 62 },
+      ];
+      const range: IStatisticDateRange = {
+        mode: 'THIS_YEAR',
+        start: at('2026-03-01T00:00:00'),
+        end: at('2026-10-31T23:59:59'),
+      };
+      const rows = perDayTable(dstDays, range, at('2026-11-05T12:00:00'));
+
+      expect(oneYear(dstDays.map((d) => d.at))).toBe('2026');
+      expect(rows[0]).toEqual({
+        at: at('2026-03-01T00:00:00'),
+        unit: 'month',
+        sum: 31,
+        mean: 1,
+      });
+      expect(rows[rows.length - 1]).toEqual({
+        at: at('2026-10-01T00:00:00'),
+        unit: 'month',
+        sum: 62,
+        mean: 2,
+      });
+      expect(unixSpy).not.toHaveBeenCalled();
     });
   });
 

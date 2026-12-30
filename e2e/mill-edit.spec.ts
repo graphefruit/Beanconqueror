@@ -12,6 +12,7 @@ import {
   storedMill,
   storedMills,
 } from './support/mills';
+import { photoGallery } from './support/overlays';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
@@ -217,10 +218,10 @@ test('the photo made the cover photo comes first once the grinder is saved', asy
   await page
     .getByRole('button', { name: 'Photo 2 of 2, open', exact: true })
     .click();
-  await expect(
-    page.getByRole('heading', { name: 'Photo 2 of 2' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Make cover photo' }).click();
+  // The photo in full is titled after the grinder, its place below it.
+  const photo = photoGallery(page, MILLS.electric);
+  await expect(photo.getByText('Photo 2 of 2', { exact: true })).toBeVisible();
+  await photo.getByRole('button', { name: 'Make cover photo' }).click();
   await expect(
     page.getByRole('button', {
       name: 'Photo 1 of 2, cover photo, open',

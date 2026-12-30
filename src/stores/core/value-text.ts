@@ -15,6 +15,7 @@ import {
 } from '../preparations/preparation-card-rules';
 import { ratingDisplay } from '../settings/settings-view-rules';
 import { currencySymbol } from './currency';
+import { storedSeconds } from './local-day';
 import { decimalSign, languageTag, numberText } from './number-text';
 import { pluralKey } from './plural-key';
 
@@ -383,6 +384,7 @@ export function ratingText(
 /**
  * The day of unix seconds `at` in `formats`, the year only outside the year
  * of `now`; said with the month written out. In the locale moment is set to.
+ * Empty for the time of a date that is missing or cannot be read (NaN).
  */
 export function dayText(
   at: number,
@@ -390,6 +392,9 @@ export function dayText(
   now: moment.Moment,
 ): ValueText {
   const day = moment.unix(at);
+  if (!day.isValid()) {
+    return { shown: '', spoken: '' };
+  }
   return {
     shown: day.format(formatOfYear(at, formats, now)),
     spoken: day.format(formatOfYear(at, spokenFormats(formats), now)),
@@ -447,9 +452,14 @@ const timeFormats = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * The time of day of `at` (seconds) with 24 hours in every language, "08:14",
- * as the app has always written it; only the digits follow the language.
+ * as the app has always written it; only the digits follow the language. ''
+ * for imported data without a time, which `Intl` would throw on.
  */
-export function timeText(at: number, language: string): string {
+export function timeText(at: number | undefined, language: string): string {
+  const seconds = storedSeconds(at);
+  if (seconds === undefined) {
+    return '';
+  }
   let format = timeFormats.get(language);
   if (!format) {
     format = new Intl.DateTimeFormat(languageTag(language), {
@@ -459,7 +469,7 @@ export function timeText(at: number, language: string): string {
     });
     timeFormats.set(language, format);
   }
-  return format.format(at * 1000);
+  return format.format(seconds * 1000);
 }
 
 /** What a roast lost: "16,67 % (200 g)", the grams with at most one decimal. */

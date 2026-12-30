@@ -20,6 +20,7 @@ import {
   MILLS,
   startWithMills,
 } from './support/mills';
+import { tallScreen } from './support/virtual-list';
 
 /**
  * The grinder detail: a page of its own on a phone with the values of the card, the
@@ -57,6 +58,8 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
     (brew) => brew.mill === hand.config.uuid,
   ).length;
   await startWithMills(page, data);
+  // All its brews at once: a list renders only those near the screen.
+  await tallScreen(page);
 
   await millBarAction(page, MILLS.hand, 'Details');
   await expect(

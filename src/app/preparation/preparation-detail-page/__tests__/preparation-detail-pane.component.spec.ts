@@ -34,6 +34,7 @@ describe('PreparationDetailPaneComponent', () => {
       'pick',
       'run',
       'readPower',
+      'powerOf',
       'switchPower',
     ]);
     editCustomParameters = jasmine
@@ -108,24 +109,16 @@ describe('PreparationDetailPaneComponent', () => {
     expect(editCustomParameters.calls.allArgs()).toEqual([[v60]]);
   });
 
-  it('asks again for another method, and keeps the state of the method shown', async () => {
-    let answerFirst: (power: MachinePower) => void = () => undefined;
-    actions.readPower.and.returnValues(
-      new Promise<MachinePower>((resolve) => (answerFirst = resolve)),
-      Promise.resolve('on'),
-    );
+  it('asks again for another method, and shows the state of its machine', async () => {
+    actions.powerOf.and.callFake((uuid) => (uuid === 'b' ? 'on' : 'off'));
     fixture.componentRef.setInput('preparation', { ...v60, note: 'other' });
     await fixture.whenStable();
     expect(actions.readPower.calls.count()).toBe(1);
+    expect(pane.power()).toBe('off');
 
     fixture.componentRef.setInput('preparation', storedPreparation('b'));
     await fixture.whenStable();
-    fixture.componentRef.setInput('preparation', storedPreparation('c'));
-    await fixture.whenStable();
-    answerFirst('offline');
-    await Promise.resolve();
-
-    expect(actions.readPower.calls.count()).toBe(3);
+    expect(actions.readPower.calls.count()).toBe(2);
     expect(pane.power()).toBe('on');
   });
 });

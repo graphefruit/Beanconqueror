@@ -935,7 +935,7 @@ describe('BrewInformationComponent', () => {
       expect(share).toEqual(
         jasmine.objectContaining({ translationKey: 'SHARE_CARD.MENU' }),
       );
-      expect(open).toHaveBeenCalledOnceWith(jasmine.anything(), brew);
+      expect(open).toHaveBeenCalledOnceWith(jasmine.anything(), brew, false);
     });
   });
 
@@ -1006,7 +1006,7 @@ describe('BrewInformationComponent', () => {
         'POPOVER_BREWS_OPTION_CUPPING',
         'beanconqueror-cupping',
       ],
-      [BREW_ACTION.SHARE, 'SHARE_CARD.MENU', 'share-social-outline'],
+      [BREW_ACTION.SHARE, 'SHARE_CARD.MENU', 'share-outline'],
       [
         BREW_ACTION.SHOW_MAP_COORDINATES,
         'POPOVER_BREWS_OPTION_MAP_COORDINATES',

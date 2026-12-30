@@ -88,7 +88,8 @@ export interface BeanDetailFacts {
   readonly has: (key: BeanDetailKey) => boolean;
 }
 
-const VARIETY: readonly VarietyKey[] = [
+/** The values of an origin, in the order of the form. */
+export const VARIETY: readonly VarietyKey[] = [
   'country',
   'region',
   'farm',

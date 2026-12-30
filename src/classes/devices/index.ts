@@ -20,6 +20,7 @@ import { ETITemperature } from './etiTemperature';
 import { EurekaPrecisaScale } from './eurekaPrecisaScale';
 import { FelicitaScale } from './felicitaScale';
 import { FutulaScale } from './futulaScale';
+import { GeisingerPressure } from './geisingerPressure';
 import { GeisingerThermometer } from './geisingerThermometer';
 import { InkbirdIbbqThermometer } from './inkbirdIbbqThermometer';
 import { InkbirdIht2pbThermometer } from './inkbirdIht2pbThermometer';
@@ -105,6 +106,7 @@ const PRESSURE_DEVICES: Devices<PressureType, PressureDevice> = [
   [PressureType.PRS, PrsPressure],
   [PressureType.BOKOOPRESSURE, BookooPressure],
   [PressureType.COFFEESENSOR, CoffeeSensorPressure],
+  [PressureType.GEISINGER, GeisingerPressure],
 ];
 
 const TEMPERATURE_DEVICES: Devices<TemperatureType, TemperatureDevice> = [

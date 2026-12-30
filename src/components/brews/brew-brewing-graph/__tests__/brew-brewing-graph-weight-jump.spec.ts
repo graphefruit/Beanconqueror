@@ -84,6 +84,40 @@ describe('BrewBrewingGraphComponent filter of the scale weights', () => {
     expect(record([259, 259, 259, 259, 21])).toEqual([20, 20, 20, 20, 21]);
   });
 
+  describe('after a gap in the connection', () => {
+    beforeEach(() => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate();
+    });
+    afterEach(() => jasmine.clock().uninstall());
+
+    /** Records a reading every 100 ms. */
+    function recordOver(readings: number[]): number[] {
+      return readings.flatMap((reading) => {
+        jasmine.clock().tick(100);
+        return record([reading]);
+      });
+    }
+
+    it('records the weight again once it ran on steadily for a second', () => {
+      recordOver([20.2, 20.4]);
+      jasmine.clock().tick(8000);
+
+      const weights = recordOver(Array(12).fill(36.4));
+
+      expect(weights.slice(0, 10)).toEqual(Array(10).fill(20.4));
+      expect(weights.slice(10)).toEqual([36.4, 36.4]);
+    });
+
+    it('still records no weight that no coffee explains', () => {
+      recordOver([20.2, 20.4]);
+
+      expect(new Set(recordOver(Array(600).fill(259)))).toEqual(
+        new Set([20.4]),
+      );
+    });
+  });
+
   it('ignores a single spike', () => {
     expect(record([259, 21, 22])).toEqual([20, 21, 22]);
   });

@@ -155,7 +155,11 @@ for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme);
 
     await expectFocusRing(page, page.getByRole('button', { name: 'New brew' }));
-    await expectFocusRing(page, page.getByRole('link', { name: /Brews/ }));
+    // Home without a brew: after the floating "New brew" its empty state leads to the setup.
+    await expectFocusRing(
+      page,
+      page.getByRole('button', { name: 'Set up', exact: true }),
+    );
 
     await expectFocusRing(
       page,

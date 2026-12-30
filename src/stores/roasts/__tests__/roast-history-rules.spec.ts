@@ -282,14 +282,16 @@ describe('roast history rules', () => {
       expect(roastHistory(many ?? [], 2).rows.length).toBe(2);
     });
 
-    it('has no loss for a roasted weight not below the green one', () => {
-      const [row] = roastHistory(
-        roastIndex([
-          roast('r', 'kenya', 'nano', DAY(1), { green: 100, roasted: 100 }),
-        ]).byGreenBean.get('kenya') ?? [],
-      ).rows;
+    it('has no loss for a roasted weight above the green one, and 0 for the same weight, as the bean itself shows it', () => {
+      const lossOf = (roasted: number) =>
+        roastHistory(
+          roastIndex([
+            roast('r', 'kenya', 'nano', DAY(1), { green: 100, roasted }),
+          ]).byGreenBean.get('kenya') ?? [],
+        ).rows[0].loss;
 
-      expect(row.loss).toBeNull();
+      expect(lossOf(101)).toBeNull();
+      expect(lossOf(100)).toBe(0);
     });
   });
 

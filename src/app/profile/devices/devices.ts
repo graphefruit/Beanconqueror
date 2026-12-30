@@ -57,14 +57,6 @@ export const DEVICE_KIND_TITLE: Readonly<Record<KnownDeviceKind, string>> = {
   [BluetoothTypes.TDS]: 'DEVICES.KIND.REFRACTOMETER',
 };
 
-/** The icon at the start of the row of each kind in the overview. */
-export const DEVICE_KIND_ICON: Readonly<Record<KnownDeviceKind, string>> = {
-  [BluetoothTypes.SCALE]: 'beanconqueror-scale-outline',
-  [BluetoothTypes.PRESSURE]: 'beanconqueror-pressure',
-  [BluetoothTypes.TEMPERATURE]: 'thermometer-outline',
-  [BluetoothTypes.TDS]: 'beanconqueror-refractometer-outline',
-};
-
 /** The page of each of two scales, in the order they are set up. */
 export const SCALE_SETUP_PAGES: readonly DevicePage[] = ['waage-1', 'waage-2'];
 

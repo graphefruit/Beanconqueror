@@ -9,7 +9,7 @@ import {
 
 /** The screens of Unwrapped, for `pnpm e2e:screens` (see playwright.screens.config.ts). */
 
-test('the dashboard card and every slide', async ({ page }) => {
+test('the recap row on Home and every slide', async ({ page }) => {
   await startWithUnwrapped(page);
   await expect(unwrappedButton(page)).toBeVisible();
   await expect(page).toHaveScreenshot('dashboard.png');

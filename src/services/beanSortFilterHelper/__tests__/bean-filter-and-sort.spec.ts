@@ -68,6 +68,7 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
         '',
         { sort_after: sort.after, sort_order: sort.order },
         { ...noFilter(), ...filter },
+        5,
       )
       .map((entry) => entry.name);
   }
@@ -116,6 +117,27 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
         'Rated 2',
         'Rated 3',
         'Rated 4',
+      ]);
+    });
+
+    it('keeps beans rated above the scale maximum while the rating filter covers the full scale', () => {
+      const beans = [
+        bean('Unrated', { rating: 0 }),
+        bean('In scale', { rating: 5 }),
+        bean('Old ten scale', { rating: 8 }),
+        bean('Imported high', { rating: 100 }),
+      ];
+
+      expect(shown(beans, { rating: { lower: 0, upper: 5 } })).toEqual([
+        'Unrated',
+        'In scale',
+        'Old ten scale',
+        'Imported high',
+      ]);
+
+      // Narrowing the rating filter still filters strictly to the chosen range.
+      expect(shown(beans, { rating: { lower: 2, upper: 5 } })).toEqual([
+        'In scale',
       ]);
     });
 
@@ -329,6 +351,26 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
   });
 
   describe('sort', () => {
+    for (const [field, after] of [
+      ['roastingDate', BEAN_SORT_AFTER.ROASTING_DATE],
+      ['buyDate', BEAN_SORT_AFTER.BUY_DATE],
+      ['openDate', BEAN_SORT_AFTER.OPEN_DATE],
+      ['bestDate', BEAN_SORT_AFTER.BEST_DATE],
+    ] as const) {
+      it(`sorts ${field} by time, however it was stored, and beans without a date first`, () => {
+        const beans = [
+          bean('Later', { [field]: '2026-12-25T00:00:00-05:00' }),
+          bean('Unreadable', { [field]: 'Invalid date' }),
+          bean('Earlier', { [field]: '2026-12-25T01:00:00.000Z' }),
+          bean('Without', { [field]: '' }),
+        ];
+
+        expect(
+          shown(beans, {}, { after, order: BEAN_SORT_ORDER.ASCENDING }),
+        ).toEqual(['Unreadable', 'Without', 'Earlier', 'Later']);
+      });
+    }
+
     function sorted(
       beans: Bean[],
       after: BEAN_SORT_AFTER,

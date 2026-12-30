@@ -1,13 +1,9 @@
 import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
-import {
-  cardFieldCount,
-  CardSwitch,
-  cardSwitch,
-} from '../core/card-field-rules';
-import { brewCardParams } from './brew-card-rules';
+import { CardSwitch, cardSwitch } from '../core/card-field-rules';
+import { cardLevelSections } from '../core/card-level-rules';
+import { brewCardParams, brewCardSource } from './brew-card-rules';
 import {
   BrewOrderField,
-  isBrewOrderField,
   readBrewFieldOrder,
   StoredBrewOrder,
 } from './brew-field-order-rules';
@@ -171,7 +167,7 @@ export interface BrewFieldRow {
   readonly repeated: boolean;
   /** "Preset": only while presetting from the last brew is on. */
   readonly preset?: BrewFieldSwitch;
-  /** "Show on the card": the values the user chooses, at most six. */
+  /** "Show on the card": the values the user chooses, at most six in standard. */
   readonly card?: CardSwitch;
   /** Taken over when repeating a brew: only while that is on. */
   readonly repeat?: BrewFieldSwitch;
@@ -186,22 +182,23 @@ function presetSwitch(
     : { on: switchedOn(set, key) };
 }
 
-/** The note has a line of its own on the card, with no place of the six. */
+/** The note has a line of its own on the card, with no place in a view. */
 const OWN_CARD_LINE: readonly BrewOrderField[] = ['note'];
 
 /**
- * How many values are on the card, of those the user chooses; a field out of
- * the form takes no place.
+ * How many values standard holds of its own, where a value switched on goes;
+ * compact has its own room. A field out of the form keeps its place, as in
+ * the editor of the views, so switched on again it never pushes the card
+ * over its limit.
  */
 export function brewFieldCardCount(
   sets: BrewFieldListSets,
   espresso: boolean,
 ): number {
-  return cardFieldCount(
-    sets.visible_list_view_parameters,
-    brewCardParams(espresso).filter(
-      (key) => !isBrewOrderField(key) || brewFieldInForm(sets, key, espresso),
-    ),
+  return (
+    cardLevelSections(brewCardSource(sets, espresso)).find(
+      (section) => section.group === 'standard',
+    )?.count ?? 0
   );
 }
 

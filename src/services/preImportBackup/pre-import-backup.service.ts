@@ -65,6 +65,11 @@ const CHANGE_FILE_NAME_PATTERN = new RegExp(
   `^${CHANGE_FILE_NAME_PREFIX}${TIMESTAMP.source}\\.zip$`,
 );
 
+/** Whether the file named `_name` is a backup written before an import. */
+export function isImportBackup(_name: string): boolean {
+  return FILE_NAME_PATTERN.test(_name);
+}
+
 /**
  * Whether the file named `_name` is a backup written before a change of many
  * brews (writeBeforeChange()).
@@ -324,6 +329,20 @@ export class PreImportBackupService {
   }
 
   /**
+   * Like writeDeclined() for the internal backup at `_path`, which cannot be
+   * read as a backup: it is copied as it is.
+   */
+  public async copyDeclined(
+    _path: string,
+    _now: Date = new Date(),
+  ): Promise<string> {
+    return this.writeComplete(
+      `${PRE_IMPORT_BACKUP_FOLDER}/${DECLINED_FILE_NAME_PREFIX}${fileTimestamp(_now)}.zip`,
+      _path,
+    );
+  }
+
+  /**
    * Writes `_zip`, all data before a change of many brews: deleting an
    * entry together with its brews, merging or splitting grinders. Resolves
    * its path; rejects when the file could not be written. It is written like
@@ -360,11 +379,17 @@ export class PreImportBackupService {
     }
   }
 
-  private async writeComplete(path: string, _zip: Blob): Promise<string> {
+  /** `_zip` is the content, or the path of the file to copy. */
+  private async writeComplete(
+    path: string,
+    _zip: Blob | string,
+  ): Promise<string> {
     const unfinished = `${path}${UNFINISHED_SUFFIX}`;
     await this.removeUnfinishedBackups();
     try {
-      await this.files.write(unfinished, _zip);
+      await (typeof _zip === 'string'
+        ? this.files.copy(_zip, unfinished)
+        : this.files.write(unfinished, _zip));
       await this.files.rename(unfinished, path);
     } catch (ex) {
       await this.removeUnfinishedBackups();

@@ -5,6 +5,7 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
@@ -18,7 +19,10 @@ import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UILog } from '../../../../services/uiLog';
 import { UIToast } from '../../../../services/uiToast';
-import type { AiImportStage } from '../../../../stores/beans/bean-ai-import-rules';
+import type {
+  AiImportStage,
+  ProductPageResult,
+} from '../../../../stores/beans/bean-ai-import-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { AiImportProblemSheetComponent } from '../ai-import-problem-sheet.component';
 import { AiImportPage } from '../ai-import.page';
@@ -27,6 +31,7 @@ type Extract = (
   paths: string[],
   progress?: (stage: AiImportStage) => void,
   signal?: AbortSignal,
+  pageUrl?: string,
 ) => Promise<Bean>;
 
 /** Resolves later, when the test says so. */
@@ -68,9 +73,16 @@ describe('AiImportPage', () => {
     cloud_ai_model: 'gpt-4o-mni',
   });
   let ask: jasmine.Spy;
-  const bean = new Bean();
+  let bean: Bean;
+  /** What the cloud made of the product page. */
+  let pageResult: ProductPageResult | undefined;
+  /** No photo held text, the page gave the bean. */
+  let pageOnly: true | undefined;
 
   beforeEach(() => {
+    bean = new Bean();
+    pageResult = undefined;
+    pageOnly = undefined;
     provider = AI_PROVIDER_ENUM.OPENAI;
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce').and.returnValue(true);
@@ -102,7 +114,14 @@ describe('AiImportPage', () => {
         { provide: UIToast, useValue: { showUndoToast, announceUndone } },
         {
           provide: CloudAIBeanImportService,
-          useValue: { extractBeanDataFromImages: cloudExtract },
+          useValue: {
+            extractBeanDataFromImages: (...args: Parameters<Extract>) =>
+              cloudExtract(...args).then((read) => ({
+                bean: read,
+                ...(pageResult ? { page: pageResult } : {}),
+                ...(pageOnly ? { pageOnly } : {}),
+              })),
+          },
         },
         {
           provide: OnDeviceAIBeanImportService,
@@ -217,7 +236,7 @@ describe('AiImportPage', () => {
 
       expect(text('#ai-import-title')).toBe('AI import');
       expect(text('.bq-lead')).toBe(
-        'Photograph the label front and back – the AI finds more that way.',
+        'Photograph the label, enter a product page, or combine both.',
       );
       expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
       expect(
@@ -338,7 +357,9 @@ describe('AiImportPage', () => {
       start?.dispatchEvent(new Event('click'));
       await settle();
 
-      expect(said()).toContain('Take or choose a photo first.');
+      expect(said()).toContain(
+        'Take or choose a photo or enter a product page first.',
+      );
       expect(cloudExtract).not.toHaveBeenCalled();
     });
 
@@ -458,6 +479,7 @@ describe('AiImportPage', () => {
         ['a.jpg', 'b.jpg'],
         jasmine.any(Function),
         jasmine.any(AbortSignal),
+        undefined,
       );
       expect(dismiss).toHaveBeenCalledOnceWith(
         { kind: 'bean', bean, photos: ['a.jpg', 'b.jpg'], photoCount: 2 },
@@ -488,6 +510,276 @@ describe('AiImportPage', () => {
         AiImportPage.COMPONENT_ID,
       );
       expect(deleted()).toEqual(['a.jpg']);
+    });
+
+    describe('with a product page', () => {
+      function field(): HTMLElement | null {
+        return element().querySelector('#ai-import-page');
+      }
+
+      function type(value: string): void {
+        field()?.dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value } }),
+        );
+      }
+
+      it('starts analysis with only a product page and no photos', async () => {
+        pageResult = 'read';
+        await open([]);
+        type('roaster.example/kiambu');
+        await settle();
+
+        const startBtn = element().querySelector('.foot ion-button.start');
+        expect(
+          startBtn?.shadowRoot
+            ?.querySelector('button')
+            ?.getAttribute('aria-disabled'),
+        ).toBeNull();
+
+        start();
+        await settle();
+
+        const url = 'https://roaster.example/kiambu';
+        expect(cloudExtract).toHaveBeenCalledTimes(1);
+        expect(cloudExtract.calls.mostRecent().args[0]).toEqual([]);
+        expect(cloudExtract.calls.mostRecent().args[3]).toBe(url);
+        expect(bean.url).toBe(url);
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'bean',
+            bean,
+            photos: [],
+            photoCount: 0,
+            page: 'read',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      it('hands its address to the cloud and the bean, with what came of it', async () => {
+        pageResult = 'read';
+        await open(['a.jpg']);
+        type('roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        const url = 'https://roaster.example/kiambu';
+        expect(cloudExtract.calls.mostRecent().args[3]).toBe(url);
+        expect(bean.url).toBe(url);
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'bean',
+            bean,
+            photos: ['a.jpg'],
+            photoCount: 1,
+            page: 'read',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      it('attaches photos without text, but claims nothing from them', async () => {
+        pageResult = 'read';
+        pageOnly = true;
+        await open(['a.jpg']);
+        type('roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'bean',
+            bean,
+            photos: ['a.jpg'],
+            photoCount: 0,
+            page: 'read',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      for (const result of ['read', 'unreadable'] as const) {
+        it(`keeps the typed address over one read from the label when the page is ${result}`, async () => {
+          pageResult = result;
+          bean.url = 'https://label.example/';
+          await open(['a.jpg']);
+          type('https://roaster.example/kiambu#notes');
+
+          start();
+          await settle();
+
+          expect(bean.url).toBe('https://roaster.example/kiambu#notes');
+        });
+      }
+
+      it('shows reading it as a step of its own', async () => {
+        const answer = later<Bean>();
+        cloudExtract.and.callFake((_paths, progress) => {
+          progress?.('page');
+          return answer.promise;
+        });
+        await open(['a.jpg']);
+        type('https://roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(text('app-step-list')).toContain('Reading website Running …');
+        answer.resolve(bean);
+        await settle();
+      });
+
+      it('says when it is no address and starts once it is corrected', async () => {
+        await open(['a.jpg']);
+        type('my coffee');
+
+        start();
+        await settle();
+
+        expect(cloudExtract).not.toHaveBeenCalled();
+        expect(text('#ai-import-page-hint')).toBe(en.AI_IMPORT_PAGE_INVALID);
+        expect(announce).toHaveBeenCalledWith(en.AI_IMPORT_PAGE_INVALID);
+        expect(field()?.classList).toContain('ion-invalid');
+
+        type('');
+        await settle();
+        expect(text('#ai-import-page-hint')).toBe(en.AI_IMPORT_PAGE_HINT);
+        expect(field()?.classList).not.toContain('ion-invalid');
+        start();
+        await settle();
+        expect(cloudExtract).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the address when the bean is filled in by hand', async () => {
+        cloudExtract.and.rejectWith(new Error('no JSON'));
+        ask.and.resolveTo('manual');
+        await open(['a.jpg']);
+        type('https://roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'manual',
+            photos: ['a.jpg'],
+            url: 'https://roaster.example/kiambu',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      it('says that it could not be read when it was the only source, and hands on its address', async () => {
+        cloudExtract.and.rejectWith(
+          createAIBeanImportError('[page] none', 'page', new Error('none')),
+        );
+        ask.and.resolveTo('manual');
+        await open([]);
+        type('https://roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(ask).toHaveBeenCalledOnceWith(
+          jasmine.anything(),
+          false,
+          jasmine.objectContaining({
+            title: 'AI_IMPORT_PAGE_UNREADABLE_TITLE',
+          }),
+          'Website not readable',
+          jasmine.anything(),
+        );
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          { kind: 'manual', photos: [], url: 'https://roaster.example/kiambu' },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      for (const [language, texts, hint] of [
+        [
+          'en',
+          en,
+          'Name, roaster, origin, aromas and notes then come from the website, roast date and weight from the bag.',
+        ],
+        [
+          'de',
+          de,
+          'Name, Röster, Herkunft, Aromen und Notizen kommen dann von der Webseite, Röstdatum und Gewicht von der Packung.',
+        ],
+      ] as const) {
+        it(`says under its field what then comes from it, in "${language}"`, async () => {
+          const translate = TestBed.inject(TranslateService);
+          translate.setTranslation(language, texts);
+          translate.use(language);
+
+          await open(['a.jpg']);
+
+          expect(text('#ai-import-page-hint')).toBe(hint);
+        });
+      }
+
+      for (const photos of [['a.jpg'], []]) {
+        const kept = photos.length > 0;
+
+        it(`${kept ? 'says' : 'does not say'} with ${photos.length} photos in the sheet of a problem that they are kept`, async () => {
+          cloudExtract.and.rejectWith(new Error('Failed to fetch'));
+          await open(photos);
+          type('https://roaster.example/kiambu');
+
+          start();
+          await settle();
+
+          expect(ask).toHaveBeenCalledOnceWith(
+            jasmine.anything(),
+            false,
+            jasmine.objectContaining({
+              title: 'AI_IMPORT_NO_ANSWER_TITLE',
+              kept,
+            }),
+            'No response',
+            jasmine.anything(),
+          );
+        });
+      }
+
+      it('cancels without a word about photos when there are none', async () => {
+        cloudExtract.and.returnValue(new Promise(() => undefined));
+        await open([]);
+        type('https://roaster.example/kiambu');
+        start();
+        await settle();
+
+        element()
+          .querySelector('.foot ion-button')
+          ?.dispatchEvent(new Event('click'));
+        await settle();
+
+        expect(said().at(-1)).toBe('Cancelled.');
+      });
+
+      it('closes the keyboard on Enter without starting', async () => {
+        await open(['a.jpg']);
+        const blur = spyOn(field(), 'blur');
+
+        field()?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+
+        expect(blur).toHaveBeenCalledTimes(1);
+        expect(cloudExtract).not.toHaveBeenCalled();
+      });
+
+      it('is not offered for the model on the device', async () => {
+        provider = AI_PROVIDER_ENUM.APPLE_INTELLIGENCE;
+        await open(['a.jpg']);
+
+        expect(field()).toBeNull();
+      });
     });
 
     it('cancels back to the photos, which stay; the answer is dropped', async () => {

@@ -25,7 +25,12 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   template: `
-    <div class="stars" role="radiogroup" [attr.aria-label]="label()">
+    <div
+      class="stars"
+      role="radiogroup"
+      [attr.aria-label]="label()"
+      [attr.aria-describedby]="describedBy()"
+    >
       @for (star of stars; track star) {
         <button
           #star
@@ -103,6 +108,8 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
 export class StarRatingComponent {
   /** The name of the group, already translated, e.g. "Rating". */
   public readonly label = input.required<string>();
+  /** Id of a text that describes the rating, e.g. where a suggestion comes from. */
+  public readonly describedBy = input<string | null>(null);
   /** 0 for none. */
   public readonly value = model(0);
 

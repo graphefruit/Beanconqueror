@@ -54,11 +54,12 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
 
 /**
  * The values of a list card in its views, compact within standard within
- * detailed, and those not on the card: per group a heading with its count
- * ("Standard 6 of 6 · full"), the button "All one level down" ("Remove
- * all" in detailed, "Add all" off the card) while the group
- * has a value in the form, and the values in the order of the card. A value
- * out of the form stays grey at its place and counts nothing. A tap on a
+ * detailed, and those not on the card: per group a heading with the count
+ * of its rows and the room left beside the smaller views ("Standard 4 of 4 ·
+ * full"), the button "All one level down" ("Remove all" in detailed, "Add
+ * all" off the card) while the group has a value, and the values in the
+ * order of the card. A value out of the
+ * form stays grey at its place, counts and moves with "all". A tap on a
  * value asks the page for its sheet, which changes its group and moves it
  * without dragging; the handle moves it within its group. The headings are
  * `idPrefix` and the group, the rows `idPrefix` and the key.
@@ -126,17 +127,12 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
         @if (section.note) {
           <p class="note">{{ section.note | translate }}</p>
         }
-        @if (section.over) {
-          <p class="over">
-            {{
-              'CARD_LEVEL_OVER'
-                | translate
-                  : { count: section.over.count, max: section.over.max }
-            }}
-          </p>
+        @if (section.over; as over) {
+          <p class="over">{{ over.key | translate: over.params }}</p>
         }
         @if (section.rows.length === 0) {
-          <p class="note">{{ 'CARD_LEVEL_EMPTY' | translate }}</p>
+          <!-- An empty view keeps the place of a row, so it reads as a slot. -->
+          <p class="empty">{{ 'CARD_LEVEL_EMPTY' | translate }}</p>
         } @else {
           <ion-list
             class="bq-rows level-rows"
@@ -226,16 +222,14 @@ export class CardLevelListComponent<K extends string> {
           section.group === 'compact'
             ? this.compactNote()
             : GROUP_NOTES[section.group],
-        over:
-          section.max !== undefined && section.count > section.max
-            ? { count: section.count, max: section.max }
+        over: section.over,
+        all:
+          section.rows.length > 0
+            ? {
+                to: CARD_GROUP_NAMES[cardLevelAllTo(section.group)],
+                ...ALL_TEXTS[section.group],
+              }
             : undefined,
-        all: section.rows.some((row) => row.inForm)
-          ? {
-              to: CARD_GROUP_NAMES[cardLevelAllTo(section.group)],
-              ...ALL_TEXTS[section.group],
-            }
-          : undefined,
         rows: section.rows.map((row) => ({
           key: row.key,
           name: names.get(row.key)?.name ?? row.key,

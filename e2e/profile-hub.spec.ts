@@ -293,7 +293,7 @@ test('the hint of a Sanremo graph is readable and the log switch fills in ink', 
   await expectNoAxeViolations(page);
 
   await devicePage(page)
-    .getByRole('button', { name: 'Back', exact: true })
+    .getByRole('button', { name: 'Back to Devices', exact: true })
     .click();
   const log = settingsPage(page).getByRole('switch', {
     name: /^Bluetooth log file active/,

@@ -7,6 +7,7 @@ import {
 } from '../support/synthetic-data';
 import type { PerfTier } from './budgets';
 import {
+  HOME_SHOWN,
   installPerfObserver,
   measureMachineLoad,
   seedDatabase,
@@ -52,10 +53,6 @@ export async function startWithData(
   await seedDatabase(page, data, json);
   await throttleCpu(page);
   await page.goto('/');
-  const start = await waitUntilSettled(
-    page,
-    { selector: '.card-title-text', text: String(tier) },
-    'navigation',
-  );
+  const start = await waitUntilSettled(page, HOME_SHOWN, 'navigation');
   return { data, start };
 }

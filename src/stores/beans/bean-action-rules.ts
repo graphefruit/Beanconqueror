@@ -1,3 +1,4 @@
+import { SHARE_ICON } from '../../components/ui/share-icon';
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
@@ -54,11 +55,7 @@ function entry(
 const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
 const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'cafe-outline');
 const FREEZE = entry(A.FREEZE, 'BEAN_ACTION_FREEZE', 'snow-outline');
-const UNFREEZE = entry(
-  A.UNFREEZE,
-  'POPOVER_UNFREEZE_COFFEE_BEAN',
-  'thermometer-outline',
-);
+const UNFREEZE = entry(A.UNFREEZE, 'BEAN_ACTION_THAW', 'thermometer-outline');
 const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
 
 /** Whether a bean is brewed with: any not archived, a frozen one too. */
@@ -173,7 +170,7 @@ export function beanMenu(
       ),
       bean.attachments.length > 0,
     ],
-    [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', 'share-social-outline'), true],
+    [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', SHARE_ICON), true],
     [UNARCHIVE, bean.finished === true],
     [
       entry(A.BEANS_CONSUMED, 'BEANS_CONSUMED', 'archive-outline'),
@@ -195,7 +192,7 @@ export function beanShareMenu(
   bean: Pick<MenuBean, 'frozenId'>,
 ): BeanActionEntry[] {
   return [
-    entry(A.SHARE, 'SHARE_BEAN_URL', 'share-social-outline'),
+    entry(A.SHARE, 'SHARE_BEAN_URL', SHARE_ICON),
     entry(A.SHARE_IMAGE, 'SHARE_CARD.MENU', 'image-outline'),
     entry(
       A.GENERATE_INTERNAL_SHARE_CODE,

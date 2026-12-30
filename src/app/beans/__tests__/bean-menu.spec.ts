@@ -12,6 +12,7 @@ import { BeanShareComponent } from '../../../components/bean-share/bean-share.co
 import {
   ActionSheetComponent,
   ActionSheetOptions,
+  SHEET_BACK,
 } from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
@@ -36,6 +37,9 @@ import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-sourc
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
 import { ChangeBackup } from '../../../stores/settings/change-backup';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BeanArchiveFlow } from '../bean-archive/bean-archive-flow';
+import { BeanFreezeFlow } from '../bean-freeze/bean-freeze-flow';
+import { BeanThawFlow } from '../bean-freeze/bean-thaw-flow';
 import { BeanMenu } from '../bean-menu';
 
 const NOW = Date.parse('2026-03-01T08:00:00.000Z');
@@ -116,6 +120,7 @@ describe('BeanMenu', () => {
   let settings: Settings;
   let storedSettings: ReturnType<typeof signal<Settings>>;
   let helper: Record<string, jasmine.Spy>;
+  let archiveFlow: Record<string, jasmine.Spy>;
   let alert: Record<string, jasmine.Spy>;
   let toast: Record<string, jasmine.Spy>;
   let brewHelper: Record<string, jasmine.Spy>;
@@ -125,6 +130,8 @@ describe('BeanMenu', () => {
   let share: Record<string, jasmine.Spy>;
   let image: Record<string, jasmine.Spy>;
   let uiHelper: Record<string, jasmine.Spy>;
+  let freezeFlow: Record<string, jasmine.Spy>;
+  let thawFlow: Record<string, jasmine.Spy>;
 
   const alpha = storedBean('alpha', {
     name: 'Alpha',
@@ -166,14 +173,14 @@ describe('BeanMenu', () => {
       'getAllBrewsForThisBean',
       'detailBean',
       'cupBean',
-      'archiveBeanWithRatingQuestion',
       'generateQRCode',
-      'freezeBean',
-      'unfreezeBean',
       'editBean',
       'repeatBean',
     ]);
     helper.getAllBrewsForThisBean.and.returnValue([]);
+    archiveFlow = spies(['archive', 'unarchive']);
+    archiveFlow.archive.and.resolveTo(true);
+    archiveFlow.unarchive.and.resolveTo(true);
     alert = spies([
       'showConfirm',
       'showConfirmOfTexts',
@@ -198,6 +205,10 @@ describe('BeanMenu', () => {
     share = spies(['shareBean']);
     image = spies(['viewPhotos']);
     uiHelper = spies(['toFixedIfNecessary', 'copyToClipboard']);
+    freezeFlow = spies(['freeze']);
+    freezeFlow.freeze.and.resolveTo(undefined);
+    thawFlow = spies(['thaw']);
+    thawFlow.thaw.and.resolveTo(undefined);
     uiHelper.toFixedIfNecessary.and.callFake((value: number, dp: number) =>
       UIHelper.prototype.toFixedIfNecessary(value, dp),
     );
@@ -211,6 +222,7 @@ describe('BeanMenu', () => {
         { provide: UISettingsStorage, useValue: settingsStorage },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
         { provide: UIBeanHelper, useValue: helper },
+        { provide: BeanArchiveFlow, useValue: archiveFlow },
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: toast },
         { provide: UIBrewHelper, useValue: brewHelper },
@@ -223,12 +235,18 @@ describe('BeanMenu', () => {
         { provide: UIAnalytics, useValue: analytics },
         { provide: DeleteCommands, useValue: commands },
         { provide: ChangeBackup, useValue: backup },
+        { provide: BeanFreezeFlow, useValue: freezeFlow },
+        { provide: BeanThawFlow, useValue: thawFlow },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       SHARE: 'Teilen',
       BEAN_SHEET_ROASTED: 'Geröstet am {{date}}',
+      BEAN_CARD_PORTION: 'Portion {{number}}',
+      BEAN_CARD_FROZEN_SINCE: 'seit {{date}}',
+      BEAN_DATA_FROZEN_ID: 'Gefrier-ID',
+      FROZEN_BEANS: 'Gefroren',
       BEAN_AGE: {
         DAYS_OLD_ONE: '{{count}} day old',
         DAYS_OLD_OTHER: '{{count}} days old',
@@ -400,6 +418,42 @@ describe('BeanMenu', () => {
       }
     });
 
+    it('name a frozen bean by its portion, its frozen id or since when it is frozen', async () => {
+      const frozenAt = '2026-02-20T10:00:00.000Z';
+      const portion = (uuid: string, at: number) =>
+        storedBean(uuid, {
+          ...alpha,
+          name: 'Gesha',
+          weight: 60,
+          frozenDate: frozenAt,
+          frozenId: `id${at}`,
+          frozenGroupId: 'bag',
+          config: { ...alpha.config, uuid, unix_timestamp: at },
+        });
+      beans.change([alpha, portion('p1', 1), portion('p2', 2)]);
+      const p2 = TestBed.inject(BeanStore).byUuid().get('p2');
+      choose(undefined);
+
+      await beanMenu.pick(p2, { portion: true });
+      expect(opened.subtitle).toEqual(['Portion 2 · 60\u00a0g']);
+
+      await beanMenu.pick(p2);
+      expect(opened.subtitle).toEqual(['Gefroren · id2']);
+      expect(opened.subtitleSaid).toBe('Gefroren, Gefrier-ID i d 2');
+
+      settings.date_format = 'YYYY-MM-DD';
+      beans.change([
+        storedBean('old', {
+          ...alpha,
+          frozenDate: frozenAt,
+          frozenId: '',
+          config: { ...alpha.config },
+        }),
+      ]);
+      await beanMenu.pick(TestBed.inject(BeanStore).byUuid().get('old'));
+      expect(opened.subtitle).toEqual(['Gefroren · seit 2026-02-20']);
+    });
+
     it('offer the favourite on a portion of a bag, which has no heart', async () => {
       choose(undefined);
       await beanMenu.pick(alpha, { portion: true });
@@ -438,6 +492,31 @@ describe('BeanMenu', () => {
         ],
       ]);
       expect(uiHelper.copyToClipboard).toHaveBeenCalledWith('F1');
+    });
+
+    it('return from the choice to the sheet with "Back", which opens it again as it was', async () => {
+      const sheets: ActionSheetOptions[] = [];
+      const picks = ['SHARE_CHOICE', SHEET_BACK, A.SHARE_IMAGE];
+      (ActionSheetComponent.pick as jasmine.Spy).and.callFake(
+        (_modals: unknown, options: ActionSheetOptions) => {
+          sheets.push(options);
+          return Promise.resolve(picks.shift());
+        },
+      );
+
+      expect(await beanMenu.pick(alpha, { inDetail: true })).toBe(
+        A.SHARE_IMAGE,
+      );
+
+      expect(sheets.map((sheet) => [sheet.id, sheet.back])).toEqual([
+        ['bean-actions', undefined],
+        ['bean-share', true],
+        ['bean-actions', undefined],
+      ]);
+      // The details edit in their head, also once the sheet is back.
+      expect(
+        sheets[2].groups().flatMap((group) => group.actions.map((e) => e.role)),
+      ).not.toContain(A.EDIT);
     });
 
     it('share nothing when the choice is closed', async () => {
@@ -502,10 +581,11 @@ describe('BeanMenu', () => {
       [BEAN_ACTION.CUPPING, () => helper.cupBean],
       [BEAN_ACTION.PHOTO_GALLERY, () => image.viewPhotos],
       [BEAN_ACTION.SHARE, () => share.shareBean],
-      [BEAN_ACTION.FREEZE, () => helper.freezeBean],
-      [BEAN_ACTION.UNFREEZE, () => helper.unfreezeBean, frozen],
+      [BEAN_ACTION.FREEZE, () => freezeFlow.freeze],
+      [BEAN_ACTION.UNFREEZE, () => thawFlow.thaw, frozen],
       [BEAN_ACTION.GENERATE_INTERNAL_SHARE_CODE, () => helper.generateQRCode],
-      [BEAN_ACTION.BEANS_CONSUMED, () => helper.archiveBeanWithRatingQuestion],
+      [BEAN_ACTION.BEANS_CONSUMED, () => archiveFlow.archive],
+      [BEAN_ACTION.UNARCHIVE, () => archiveFlow.unarchive, { finished: true }],
     ];
     for (const [action, spy, fields] of delegated) {
       it(`hand the bean on for ${action}`, async () => {
@@ -516,6 +596,15 @@ describe('BeanMenu', () => {
         expect(handed(spy()).config.uuid).toBe('alpha');
       });
     }
+
+    it('hand the freezing the way to show its card', async () => {
+      const show = jasmine.createSpy('show');
+      choose(BEAN_ACTION.FREEZE);
+      await beanMenu.run(alpha, BEAN_ACTION.FREEZE, gone, show);
+
+      expect(freezeFlow.freeze.calls.mostRecent().args[1]).toBe(show);
+      expect(gone).not.toHaveBeenCalled();
+    });
 
     it('copy the frozen id and show the brews', async () => {
       choose(BEAN_ACTION.COPY_FROZEN_ID);
@@ -562,43 +651,45 @@ describe('BeanMenu', () => {
       ]);
     });
 
-    it('take an archived bean back with the same toast and tracking', async () => {
+    it('lets an archived or taken back bean leave the list only once it is stored', async () => {
       beans.change([storedBean('alpha', { ...alpha, finished: true })]);
       choose(BEAN_ACTION.UNARCHIVE);
       await open();
-
-      expect((beans.entries[0] as IBean).finished).toBeFalse();
-      expect(beanWrites).toHaveBeenCalledTimes(1);
-      expect(toast.showInfoToast.calls.allArgs()).toEqual([
-        ['TOAST_BEAN_UNARCHIVED_SUCCESSFULLY'],
-      ]);
-      expect(analytics.trackEvent).toHaveBeenCalledWith(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.UNARCHIVE,
-      );
       expect(gone).toHaveBeenCalledTimes(1);
+
+      archiveFlow.unarchive.and.resolveTo(false);
+      archiveFlow.archive.and.resolveTo(false);
+      gone.calls.reset();
+      await open();
+      beans.change([storedBean('alpha', alpha)]);
+      choose(BEAN_ACTION.BEANS_CONSUMED);
+      await open();
+
+      expect(archiveFlow.archive).toHaveBeenCalledTimes(1);
+      expect(gone).not.toHaveBeenCalled();
     });
 
-    it('say so when taking back or the favourite was not stored', async () => {
-      beans.change([storedBean('alpha', { ...alpha, finished: true })]);
+    it('say so when the favourite was not stored', async () => {
       beanWrites.and.resolveTo({ saved: false, added: [] });
-      choose(BEAN_ACTION.UNARCHIVE);
-      await open();
       choose(BEAN_ACTION.TOGGLE_FAVOURITE);
       await open();
 
       expect(toast.showInfoToast).not.toHaveBeenCalled();
-      expect(alert.showMessage).toHaveBeenCalledTimes(2);
+      expect(alert.showMessage).toHaveBeenCalledTimes(1);
       expect(gone).not.toHaveBeenCalled();
     });
 
-    it('thaw a bean without weight at once', async () => {
-      beans.change([storedBean('alpha', { ...alpha, ...frozen, weight: 0 })]);
-      choose(BEAN_ACTION.UNFREEZE);
-      await open();
+    it('show the card of what was thawed, and keep the focus when nothing was', async () => {
+      const show = jasmine.createSpy('show');
+      beans.change([storedBean('alpha', { ...alpha, ...frozen })]);
+      await beanMenu.run(alpha, BEAN_ACTION.UNFREEZE, gone, show);
+      expect(show).not.toHaveBeenCalled();
 
-      expect(handed(beans.update).unfrozenDate).toMatch(/^\d{4}-/);
-      expect(helper.unfreezeBean).not.toHaveBeenCalled();
+      thawFlow.thaw.and.resolveTo('part');
+      await beanMenu.run(alpha, BEAN_ACTION.UNFREEZE, gone, show);
+
+      expect(show).toHaveBeenCalledOnceWith('part');
+      expect(gone).not.toHaveBeenCalled();
     });
 
     describe('delete the bean and its brews', () => {
@@ -712,9 +803,7 @@ describe('BeanMenu', () => {
         sheet.and.resolveTo('archive');
         await open();
 
-        expect(handed(helper.archiveBeanWithRatingQuestion).config.uuid).toBe(
-          'alpha',
-        );
+        expect(handed(archiveFlow.archive).config.uuid).toBe('alpha');
         expect(gone).toHaveBeenCalledTimes(1);
         expect(backup.backupBeforeChange).not.toHaveBeenCalled();
         expect(commands.deleteBean).not.toHaveBeenCalled();

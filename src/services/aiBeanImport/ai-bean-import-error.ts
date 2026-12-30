@@ -9,6 +9,7 @@ export type AIImportStep =
   | 'camera_permission'
   | 'take_photo'
   | 'ocr'
+  | 'page'
   | 'processing'
   | 'cloud_api';
 

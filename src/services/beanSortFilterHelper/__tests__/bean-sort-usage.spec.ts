@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -152,6 +153,21 @@ describe('BeanSortFilterHelperService - sort by last use and by age', () => {
         ),
       ).toEqual(['b', 'c', 'a', 'fresh', 'old', 'none']);
     });
+  });
+
+  it('sorts by age anew once the day has changed', () => {
+    const today = new Date((MARCH_1 + 40 * DAY) * 1000).toISOString();
+    const beans = [bean('a', { roastingDate: today }), bean('undated')];
+    const uuids = computed(() =>
+      sortedUuids(BEAN_SORT_AFTER.BEAN_AGE, BEAN_SORT_ORDER.ASCENDING, [
+        ...beans,
+      ]),
+    );
+    expect(uuids()).toEqual(['a', 'undated']);
+
+    jasmine.clock().tick(DAY * 1000);
+
+    expect(uuids()).toEqual(['undated', 'a']);
   });
 
   it('gives the order of Bean.getLastUsed() and Bean.beanAgeInDays()', () => {

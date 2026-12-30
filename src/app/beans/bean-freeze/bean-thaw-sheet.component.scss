@@ -1,0 +1,34 @@
+// What stays frozen, the cost and the age as rows on the sheet, each under a
+// line: term on the start, value on the end, below it once it does not fit.
+.figures {
+  margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-3);
+}
+
+.figure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(var(--bq-space-1) / 2) var(--bq-space-3);
+  min-height: var(--bq-space-12);
+  padding-block: var(--bq-space-2);
+  border-top: 1px solid var(--bq-border-subtle);
+
+  dt {
+    flex: 1 1 12em;
+    min-width: 0;
+    color: var(--bq-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.figure-sub {
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}

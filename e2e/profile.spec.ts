@@ -108,8 +108,8 @@ test('graphs and roasting join the hub once switched on', async ({ page }) => {
   await openProfile(page);
 
   await page.getByRole('button', { name: /^General/ }).click();
-  for (const name of ['Graphs', 'Bean Roasting']) {
-    // Once on, graphs add "Show archived graphs" to the same page.
+  for (const name of ['Reference curves', 'Bean Roasting']) {
+    // Once on, graphs add "Show archived reference curves" to the same page.
     const toggle = settingSwitch(page, name);
     await toggle.click();
     await expect(toggle).toBeChecked();
@@ -126,7 +126,7 @@ test('graphs and roasting join the hub once switched on', async ({ page }) => {
     'Roasting Machines None added yet',
   );
   await expect(entries(page).nth(7)).toHaveAccessibleName(
-    'Graphs Reference curves for brewing',
+    'Reference curves Curves to brew again',
   );
 });
 

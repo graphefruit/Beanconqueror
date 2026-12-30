@@ -72,7 +72,20 @@ describe('BeanOriginsComponent', () => {
       await new Promise((resolve) => setTimeout(resolve));
       await render();
     };
-    return { element, render, click };
+    /** Types into the field `key` of the first origin. */
+    const type = async (key: string, text: string) => {
+      const field = element.querySelector<HTMLInputElement>(
+        `[id$="-0-${key}"] input`,
+      );
+      field.value = text;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await render();
+    };
+    const set = (changed: Record<string, unknown>) =>
+      Object.entries(changed).forEach(([name, value]) =>
+        fixture.componentRef.setInput(name, value),
+      );
+    return { element, render, click, type, set };
   }
 
   const labels = (element: HTMLElement) =>
@@ -104,6 +117,25 @@ describe('BeanOriginsComponent', () => {
       'Farm',
       'Farmer',
     ]);
+  });
+
+  it('opens and folds anew once another part of the page changed the mix', async () => {
+    const { element, render, click, set } = await show({
+      part: 'origins',
+      origins: [KENYA],
+      mix: 'BLEND',
+    });
+    await click('Add another origin');
+    await click('More details');
+
+    set({ mix: 'SINGLE_ORIGIN', origins: [KENYA] });
+    await render();
+    set({ mix: 'BLEND' });
+    await render();
+    // The one origin that is left is open, and the next one starts folded.
+    expect(labels(element)).toContain('Country');
+    await click('Add another origin');
+    expect(labels(element)).not.toContain('Elevation');
   });
 
   it('keeps a detail typed into in its place until the details close', async () => {
@@ -142,6 +174,38 @@ describe('BeanOriginsComponent', () => {
       'Harvested',
       'Farmer',
     ]);
+  });
+
+  it('keeps a detail emptied in the grid there, one emptied in "More details" goes back', async () => {
+    const { element, click, type } = await show({
+      origins: [KENYA],
+      mix: 'SINGLE_ORIGIN',
+    });
+    await click('More details');
+    await type('farm', 'Gatomboya');
+    await type('farmer', 'Cooperative');
+    await type('farmer', '');
+    await click('More details');
+
+    const closed = ['Country', 'Region', 'Variety', 'Processing', 'Farm'];
+    expect(labels(element)).toEqual(closed);
+    await type('farm', '');
+    expect(labels(element)).toEqual(closed);
+  });
+
+  it('keeps the share of a blend switched off in the bean fields while it is typed anew', async () => {
+    const { element, type } = await show({
+      set: { ...factory(), percentage: false },
+      origins: [{ ...KENYA, percentage: 60 }],
+      mix: 'BLEND',
+    });
+    const before = labels(element);
+    expect(before[0]).toBe('Percentage');
+
+    await type('percentage', '');
+    expect(labels(element)).toEqual(before);
+    await type('percentage', '55');
+    expect(emitted.origins.at(-1)?.[0].percentage).toBe(55);
   });
 
   it('suggests own and known countries in the country field', async () => {

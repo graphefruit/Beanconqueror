@@ -66,6 +66,13 @@ export const MIX_OPTIONS: readonly ChoiceOption<string>[] = [
   { value: 'BLEND', label: 'BEAN_MIX_BLEND' },
 ];
 
+/**
+ * The fields typed into in the grid of an origin: they stay there, also
+ * emptied for a new value. Kept by the origin itself, as its index changes,
+ * another bean may be edited next and the form has these parts twice.
+ */
+const typedInGrid = new WeakMap<IBeanInformation, ReadonlySet<OriginKey>>();
+
 /** A cell of an origin, all it shows worked out. */
 export interface OriginCell {
   readonly key: OriginKey;
@@ -150,8 +157,15 @@ export class BeanOriginsComponent {
   private readonly shown = computed<readonly IBeanInformation[]>(() =>
     this.origins().length > 0 ? this.origins() : [{} as IBeanInformation],
   );
-  /** Chosen by a tap; until then several origins show as rows, one stays open. */
-  private readonly chosenOpen = signal<ReadonlySet<number> | null>(null);
+  /**
+   * Chosen by a tap; until then several origins show as rows, one stays open.
+   * Like all that is held per index it starts anew with another mix, which
+   * may be chosen in the other part of the page.
+   */
+  private readonly chosenOpen = linkedSignal<
+    string,
+    ReadonlySet<number> | null
+  >({ source: () => this.mix(), computation: () => null });
   private readonly opened = computed(
     () => this.chosenOpen() ?? new Set(this.origins().length > 1 ? [] : [0]),
   );
@@ -159,10 +173,15 @@ export class BeanOriginsComponent {
    * The places of the fields of each origin with its details open, as they
    * were on opening: a detail typed into keeps its place until they close.
    */
-  private readonly detailsOpened = signal<ReadonlyMap<number, OriginLayout>>(
-    new Map(),
-  );
-  /** What was typed into a number, until it is a number to show again. */
+  private readonly detailsOpened = linkedSignal<
+    string,
+    ReadonlyMap<number, OriginLayout>
+  >({ source: () => this.mix(), computation: () => new Map() });
+  /**
+   * What was typed into a number, shown while it says the number stored: the
+   * form has these parts twice, and the other one may have removed or copied
+   * an origin.
+   */
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
 
   protected readonly blend = computed(() => isBlendMix(this.mix()));
@@ -246,7 +265,13 @@ export class BeanOriginsComponent {
   }
 
   private layoutOf(origin: IBeanInformation | undefined): OriginLayout {
-    return originLayout(this.set(), origin ?? {}, this.blend(), this.green());
+    return originLayout(
+      this.set(),
+      origin ?? {},
+      this.blend(),
+      this.green(),
+      typedInGrid.get(origin),
+    );
   }
 
   private cell(
@@ -256,17 +281,25 @@ export class BeanOriginsComponent {
   ): OriginCell {
     const number = NUMBERS.includes(key);
     const stored: unknown = origin?.[key];
-    const typed = this.typed().get(`${index}.${key}`);
     return {
       key,
       label: LABELS.get(key) ?? key,
-      value:
-        typed ??
-        (number ? cellNumberText(stored, this.language()) : storedText(stored)),
+      value: number
+        ? this.numberShown(`${index}.${key}`, stored)
+        : storedText(stored),
       kind: number ? 'decimal' : 'text',
       unit: key === 'percentage' ? '%' : '',
       recognised: index === 0 && this.recognised().has(`origin.${key}`),
     };
+  }
+
+  private numberShown(place: string, stored: unknown): string {
+    const language = this.language();
+    const typed = this.typed().get(place);
+    return typed !== undefined &&
+      positiveDecimal(typed, language) === positiveDecimal(stored)
+      ? typed
+      : cellNumberText(stored, language);
   }
 
   protected setValue(index: number, key: OriginKey, text: string): void {
@@ -275,10 +308,20 @@ export class BeanOriginsComponent {
       this.typed.update((typed) => new Map(typed).set(`${index}.${key}`, text));
     }
     const origins = [...this.shown()];
+    const before = origins[index];
     origins[index] = {
-      ...(origins[index] ?? ({} as IBeanInformation)),
+      ...(before ?? ({} as IBeanInformation)),
       [key]: number ? positiveDecimal(text, this.language()) : text,
     };
+    const typedInto = new Set(typedInGrid.get(before));
+    // A field of "More details" or "More fields" has its place there.
+    if (
+      this.withOrigins() &&
+      !this.detailsOpened().get(index)?.more.includes(key)
+    ) {
+      typedInto.add(key);
+    }
+    typedInGrid.set(origins[index], typedInto);
     this.originsChange.emit(origins);
   }
 

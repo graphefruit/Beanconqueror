@@ -311,31 +311,6 @@ for (const language of ['en', 'de'] as const) {
       }
     });
 
-    // Roles and names of the card: its unit test.
-    test('a tap on the archive mark of a brew card on Home opens the brew', async ({
-      page,
-    }) => {
-      await start(page, language, (data) => {
-        const latest = data.BREWS.reduce((a, b) =>
-          a.config.unix_timestamp > b.config.unix_timestamp ? a : b,
-        );
-        data.BEANS.find((bean) => bean.config.uuid === latest.bean)!.finished =
-          true;
-      });
-      const cards = page.locator('dashboard brew-information');
-      // Home shows the cards in their own layout.
-      await expect(
-        cards.first().getByRole('heading', { level: 3 }),
-      ).toBeVisible();
-      const box = await cards
-        .first()
-        .locator('ion-icon[name="archive"]')
-        .boundingBox();
-      await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-      await expect(page).toHaveURL(/\/home\/dashboard$/);
-      await expect(openDialog(page)).toHaveCount(1);
-    });
-
     test('settings: analytics is turned on only through the question, off at once', async ({
       page,
     }) => {

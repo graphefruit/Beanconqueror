@@ -21,6 +21,7 @@ import { brewCards } from './support/brew-list';
 import { detailDefinition, detailValue } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { NativeError } from './support/native';
+import { dialogTitled } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
 
 /**
@@ -156,14 +157,15 @@ test('a user is told when the camera refuses to take a brew photo', async ({
 
   await openAddBrew(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Take photo' }).click();
+  await page.getByRole('menuitem', { name: 'Take photo' }).click();
 
-  await expect(page.getByText('An error occurred')).toBeVisible();
+  const denied = dialogTitled(page, 'No access to camera and photos');
   await expect(
-    page.getByText(
-      'Beanconqueror is not allowed to use the camera or your photos. You can allow access in the settings of your device.',
+    denied.getByText(
+      'BeanConqueror is not allowed to use the camera or your photos. You can allow access in the settings of your device.',
     ),
   ).toBeVisible();
+  await expect(page.getByText('An error occurred')).toHaveCount(0);
   // The technical cause is for the log only.
   await expect(page.getByText(/User denied access to camera/)).toHaveCount(0);
   expect(await native.calls()).toContainEqual({

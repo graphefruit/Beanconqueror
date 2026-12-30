@@ -9,6 +9,7 @@ import { BrewFlow } from '../../classes/brew/brewFlow';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import {
   initiallyVisible,
+  SeriesDef,
   seriesDefsFor,
 } from '../../components/brews/graph/series-def';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
@@ -18,6 +19,25 @@ import { readableLine } from './line-contrast';
 
 /** Bitmap pixels per CSS pixel of a picture of the graph, sharp on any screen. */
 const IMAGE_SCALE = 3;
+
+/** A picture of a graph and the curves on it, for their names beside it. */
+export interface BrewGraphPicture {
+  readonly image: string;
+  readonly curves: readonly {
+    readonly name: string;
+    readonly colour: string;
+  }[];
+}
+
+function namedCurves(
+  defs: readonly SeriesDef[],
+  dark: boolean,
+): BrewGraphPicture['curves'] {
+  return defs.map((def) => ({
+    name: def.label,
+    colour: dark ? def.colour.dark : def.colour.light,
+  }));
+}
 
 @Service()
 export class GraphHelperService {
@@ -33,7 +53,8 @@ export class GraphHelperService {
    * is drawn light or dark as asked, not as the app is, with the axes in
    * `ink` and a clear ground, so it takes the colour of whatever it is laid
    * on. Lines too faint on `ground` are darkened (or lightened) to 3:1; the
-   * app's own graph keeps the colours as they were chosen.
+   * app's own graph keeps the colours as they were chosen. The curves come
+   * with the picture in the order they are drawn, named and coloured as on it.
    */
   public async brewGraphImage(
     brew: Pick<Brew, 'flow_profile'>,
@@ -44,7 +65,7 @@ export class GraphHelperService {
       readonly ink: string;
       readonly ground: string;
     },
-  ): Promise<string | undefined> {
+  ): Promise<BrewGraphPicture | undefined> {
     if (!brew.flow_profile) {
       return undefined;
     }
@@ -73,10 +94,13 @@ export class GraphHelperService {
       });
       renderer.setSeries(defs);
       renderer.attach(buffer);
+      const shown = defs.filter(
+        (def) => initiallyVisible(def, null) && buffer.has(def.id),
+      );
       for (const def of defs) {
-        renderer.setVisible(def.id, initiallyVisible(def, null));
+        renderer.setVisible(def.id, shown.includes(def));
       }
-      return await renderer.exportImage({
+      const image = await renderer.exportImage({
         width,
         height,
         theme: look.dark ? 'dark' : 'light',
@@ -84,6 +108,7 @@ export class GraphHelperService {
         transparent: true,
         scale: IMAGE_SCALE,
       });
+      return { image, curves: namedCurves(shown, look.dark) };
     } finally {
       renderer.destroy();
     }

@@ -22,7 +22,7 @@
         <p class="hint">{{ waitHint() | translate }}</p>
       </div>
     } @else {
-      <p class="bq-lead">{{ 'AI_IMPORT_LEAD' | translate }}</p>
+      <p class="bq-lead">{{ leadKey() | translate }}</p>
       @if (empty()) {
         <app-empty-state
           icon="camera-outline"
@@ -69,6 +69,37 @@
           <p class="hint full">{{ 'AI_IMPORT_MAX_PHOTOS' | translate: counted() }}</p>
         }
       }
+      @if (cloud()) {
+        <div class="bq-card group page">
+          <div class="bq-field-group">
+            <span class="bq-field-label" id="ai-import-page-label">{{ 'AI_IMPORT_PAGE' | translate }}</span>
+            <ion-input
+              id="ai-import-page"
+              class="bq-field"
+              dir="ltr"
+              [class.ion-invalid]="pageRefused()"
+              [class.ion-touched]="pageRefused()"
+              [class.ng-invalid]="pageRefused()"
+              [class.ng-touched]="pageRefused()"
+              aria-labelledby="ai-import-page-label"
+              aria-describedby="ai-import-page-hint"
+              type="url"
+              inputmode="url"
+              placeholder="https://"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              enterkeyhint="done"
+              (keyup.enter)="leavePage($event)"
+              [value]="pageTyped()"
+              (ionInput)="typePage($event.detail.value)"
+            />
+            <p class="page-hint" id="ai-import-page-hint" [class.refused]="pageRefused()">{{
+              (pageRefused() ? 'AI_IMPORT_PAGE_INVALID' : 'AI_IMPORT_PAGE_HINT') | translate
+            }}</p>
+          </div>
+        </div>
+      }
       <div class="bq-card group">
         <ion-toggle
           class="toggle bq-form-toggle"
@@ -90,9 +121,9 @@
     </div>
   } @else {
     <div class="foot">
-      <!-- Only marked off without a photo: it stays reachable and says why. Ionic reads
+      <!-- Only marked off without input: it stays reachable and says why. Ionic reads
            aria-disabled once, so each state has its own button. -->
-      @if (empty()) {
+      @if (!canStart()) {
         <ion-button class="bq-primary start off" color="accent" expand="block" aria-disabled="true" (click)="analyse()">{{
           'AI_IMPORT_MULTI_START_ANALYSIS' | translate
         }}</ion-button>

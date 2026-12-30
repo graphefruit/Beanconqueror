@@ -195,10 +195,13 @@ describe('WaterPage', () => {
   });
 
   it(
-    'says the status of the archive politely once the list has settled, and nothing without a chip (V4 2.1)',
+    'says the status of the archive politely once the list has settled, and which filter went with the count left',
     withMockClock(async () => {
       TestBed.inject(TranslateService).setTranslation('en', {
         WATER_LIST_STATUS_OTHER: '{{shown}} of {{total}} waters',
+        WATER_LIST_COUNT_ONE: '1 water',
+        PREPARATION_LIST_SHOW_ARCHIVE: 'Archive',
+        LIST_FILTER_REMOVED: 'Filter {{name}} removed, {{count}}',
       });
       TestBed.inject(TranslateService).use('en');
       const announce = spyOn(TestBed.inject(Announcer), 'announce');
@@ -216,7 +219,7 @@ describe('WaterPage', () => {
       expect(announce).toHaveBeenCalledOnceWith(
         '1 of 2 waters',
         'polite',
-        'WATER_LIST-status',
+        'equipment-list-status',
       );
 
       // What changes within the pause is said once, as it ends.
@@ -232,14 +235,20 @@ describe('WaterPage', () => {
       expect(announce).toHaveBeenCalledOnceWith(
         '1 of 2 waters',
         'polite',
-        'WATER_LIST-status',
+        'equipment-list-status',
       );
 
+      // Without a filter left: the count that shows, without "of".
       announce.calls.reset();
       fixture.componentInstance.removeChip();
       fixture.detectChanges();
       await advance(600);
-      expect(announce).not.toHaveBeenCalled();
+      expect(announce).toHaveBeenCalledOnceWith(
+        'Filter Archive removed, 1 water',
+        'polite',
+        'equipment-list-status',
+      );
+      announce.calls.reset();
 
       // Leaving the page drops a status still waiting.
       fixture.componentInstance.showArchive();

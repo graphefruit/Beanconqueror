@@ -543,26 +543,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-website.svg',
   },
   {
-    name: 'beanconqueror-welcome-bean-package',
-    path: 'beanconqueror-welcome-bean-package.svg',
-  },
-  {
-    name: 'beanconqueror-welcome-grinder',
-    path: 'beanconqueror-welcome-grinder.svg',
-  },
-  {
-    name: 'beanconqueror-welcome-preparation',
-    path: 'beanconqueror-welcome-preparation.svg',
-  },
-  {
-    name: 'beanconqueror-welcome-start-last-page',
-    path: 'beanconqueror-welcome-start-last-page.svg',
-  },
-  {
-    name: 'beanconqueror-welcome-start',
-    path: 'beanconqueror-welcome-start.svg',
-  },
-  {
     name: 'beanconqueror-wifi',
     path: 'beanconqueror-wifi.svg',
   },

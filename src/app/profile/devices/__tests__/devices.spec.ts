@@ -1,18 +1,23 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { AlertController, NavController } from '@ionic/angular';
+import { NavController } from '@ionic/angular';
 
 import { BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { StorageClass } from '../../../../classes/storageClass';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import {
   FakePressure,
@@ -21,6 +26,7 @@ import {
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { setupValues } from '../../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   nameOf,
@@ -73,7 +79,6 @@ function known(fields: Partial<IKnownBluetoothDevice>): IKnownBluetoothDevice {
 describe('devices group', () => {
   let harness: SectionHarness<unknown>;
   let preparations: ReturnType<typeof signal<Partial<IPreparation>[]>>;
-  let connectDevice: jasmine.Spy;
   let confirm: jasmine.Spy;
   let undo: jasmine.Spy;
   let infoToast: jasmine.Spy;
@@ -87,13 +92,14 @@ describe('devices group', () => {
     options: {
       platforms?: string[];
       page?: string;
+      /** The query of the route, e.g. a setting to focus. */
+      query?: Record<string, string>;
       pane?: boolean;
       language?: 'en' | 'de';
       inputs?: Record<string, unknown>;
     } = {},
   ): Promise<HTMLElement> {
     preparations = signal([]);
-    connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
     confirm = jasmine.createSpy('confirm').and.resolveTo('YES');
     undo = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     infoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
@@ -104,7 +110,6 @@ describe('devices group', () => {
       { provide: UIHelper, useValue: { openExternalWebpage } },
       provideRouter([]),
       { provide: PreparationStore, useValue: { entries: preparations } },
-      { provide: UIPreparationHelper, useValue: { connectDevice } },
       {
         provide: UIToast,
         useValue: {
@@ -117,7 +122,12 @@ describe('devices group', () => {
       { provide: NavController, useValue: {} },
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { data: { page: options.page ?? 'waage' } } },
+        useValue: {
+          snapshot: {
+            data: { page: options.page ?? 'waage' },
+            queryParamMap: convertToParamMap(options.query ?? {}),
+          },
+        },
       },
       // Beside the hub on a wide tablet, the profile page provides the pane.
       ...(options.pane ? [ProfilePane] : []),
@@ -170,8 +180,16 @@ describe('devices group', () => {
     );
   }
 
+  /** Ionic hands the name of Back on to the button in its shadow root. */
+  function backName(): string {
+    return harness.element
+      .querySelector('ion-back-button')
+      .shadowRoot.querySelector('button')
+      .getAttribute('aria-label');
+  }
+
   describe('overview', () => {
-    it('lists each kind with its state as text, a dot when connected and a ring when saved', async () => {
+    it('lists each kind with its device as in its sheet and its state as a word, without a dot', async () => {
       await show(DevicesOverviewComponent, {
         scale_id: 'S1',
         pressure_id: 'P1',
@@ -181,26 +199,21 @@ describe('devices group', () => {
       TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
       await harness.settle();
 
-      expect(nameOf(item('Scale'))).toContain('Decent Scale connected');
-      expect(
-        item('Scale').querySelector('.state-dot.connected'),
-      ).not.toBeNull();
+      expect(nameOf(item('Scale'))).toContain('Decent Scale · S1 · connected');
       expect(nameOf(item('Pressure sensor'))).toContain(
-        'POPSICLE saved, not connected',
+        'POPSICLE · P1 · not connected',
       );
-      const ring = item('Pressure sensor').querySelector('.state-dot');
-      expect(ring.classList).not.toContain('connected');
-      expect(ring.getAttribute('aria-hidden')).toBe('true');
       expect(nameOf(item('Thermometer'))).toContain('Not set up');
-      expect(item('Thermometer').querySelector('.state-dot')).toBeNull();
-      expect(nameOf(item('Known devices'))).toContain(
-        '2 saved · up to 10 per kind',
-      );
-      expect(headings()).toEqual([
-        'Bluetooth devices',
-        'Machines',
-        'For all devices',
-      ]);
+      // The word of the state in bold, not the name or the id.
+      expect(
+        [...harness.element.querySelectorAll('.bq-state-word')].map((each) =>
+          each.textContent.trim(),
+        ),
+      ).toEqual(['connected', 'not connected']);
+      expect(harness.element.querySelector('.state-dot')).toBeNull();
+      // No count below the known devices.
+      expect(nameOf(item('Known devices')).trim()).toBe('Known devices');
+      expect(headings()).toEqual(['Bluetooth devices', 'For all devices']);
     });
 
     it('names the connected one of two scales and says that there are two', async () => {
@@ -216,7 +229,7 @@ describe('devices group', () => {
         ],
       });
       expect(nameOf(item('Scale'))).toContain(
-        'Decent Scale saved, not connected',
+        'Decent Scale · S1 · not connected',
       );
       expect(nameOf(item('Scale'))).toContain('2 scales');
 
@@ -224,11 +237,8 @@ describe('devices group', () => {
       await harness.settle();
 
       expect(nameOf(item('Scale')).replace(/\s+/g, ' ')).toContain(
-        'LUNAR-2 connected 2 scales',
+        'LUNAR-2 · S2 · connected 2 scales',
       );
-      expect(
-        item('Scale').querySelector('.state-dot.connected'),
-      ).not.toBeNull();
     });
 
     it('links each kind to its page in the devices group', async () => {
@@ -259,7 +269,7 @@ describe('devices group', () => {
       ]);
     });
 
-    it('lists the machines of the methods and opens their connection on the method', async () => {
+    it('lists no machines: a machine is connected on its method', async () => {
       await show(DevicesOverviewComponent);
       preparations.set([
         method('Espresso', PreparationDeviceType.MOVE2),
@@ -267,43 +277,16 @@ describe('devices group', () => {
       ]);
       await harness.settle();
 
-      expect(nameOf(item('Move 2'))).toContain('Bluetooth · on “Espresso”');
-      expect(nameOf(item('Sanremo YOU'))).toContain('Wi-Fi · on “Sanremo”');
-      // The picture of the method, not a cup for every machine.
-      expect(
-        item('Move 2').querySelector('app-thumb ion-icon').getAttribute('name'),
-      ).toBe('beanconqueror-preparation-custom');
-
-      item('Move 2').click();
-      await harness.settle();
-
-      expect(connectDevice).toHaveBeenCalledOnceWith(preparations()[0]);
-    });
-
-    it('says when no machine is connected, with the note on connecting in the same card', async () => {
-      await show(DevicesOverviewComponent);
-
-      const empty = item('No machine connected');
-      expect(empty.parentElement).toBe(
-        item('connected on its preparation').parentElement,
+      expect(items().map(nameOf).join(' ')).not.toMatch(
+        /Move 2|Sanremo|machine/i,
       );
+      expect(harness.element.querySelector('app-thumb')).toBeNull();
     });
 
-    it('marks the rows that open a page with their kind and a chevron', async () => {
+    it('starts each row with its name, rows that open a page end in a chevron', async () => {
       await show(DevicesOverviewComponent);
 
-      const icon = (text: string) =>
-        item(text)
-          .querySelector('.bq-iconcircle ion-icon')
-          .getAttribute('name');
-      expect(
-        ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'].map(icon),
-      ).toEqual([
-        'beanconqueror-scale-outline',
-        'beanconqueror-pressure',
-        'thermometer-outline',
-        'beanconqueror-refractometer-outline',
-      ]);
+      expect(harness.element.querySelector('[slot="start"]')).toBeNull();
       for (const text of ['Scale', 'Known devices', 'Live graph']) {
         expect(item(text).getAttribute('detail'))
           .withContext(text)
@@ -342,7 +325,7 @@ describe('devices group', () => {
     function actions(): string[] {
       return [
         ...harness.element.querySelectorAll<HTMLElement>(
-          'app-device-connection .device-buttons ion-button.bq-secondary',
+          'app-device-connection .device-buttons .device-pill',
         ),
       ].map((each) => nameOf(each).trim());
     }
@@ -363,7 +346,49 @@ describe('devices group', () => {
         ?.getAttribute('aria-label');
     }
 
-    it('lists one saved scale as the one for everything, with the offer of a second one below it', async () => {
+    /** The text below the row of the control `id`. */
+    function textBelow(id: string): string | undefined {
+      return harness.element
+        .querySelector(`[id="${id}"]`)
+        ?.closest('ion-item')
+        ?.nextElementSibling?.textContent.trim();
+    }
+
+    const MODE_HINT =
+      'V3 uses the official Acaia Open Protocol and is recommended for all Acaia scales. Only switch to an older mode if your scale has connection issues.';
+
+    it('shows the Acaia connection mode on Android without scales and hides the heartbeat in the open protocol mode', async () => {
+      await show(
+        ScaleDeviceComponent,
+        { bluetooth_scale_acaia_connection_mode: 'V3' },
+        { platforms: ['android'] },
+      );
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '4 rarely used',
+      );
+      expect(textBelow('scale.acaiaConnectionMode')).toBe(MODE_HINT);
+      expect(
+        harness.element.querySelector('[id="scale.acaiaHeartbeat"]'),
+      ).toBeNull();
+    });
+
+    it('shows the heartbeat timer on Android without scales in legacy mode', async () => {
+      await show(
+        ScaleDeviceComponent,
+        { bluetooth_scale_acaia_connection_mode: 'V1' },
+        { platforms: ['android'] },
+      );
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '5 rarely used',
+      );
+      expect(
+        harness.element.querySelector('[id="scale.acaiaHeartbeat"]'),
+      ).not.toBeNull();
+    });
+
+    it('lists one saved scale with the end of its id, its role only beside a second one, with the offer of a second one below it', async () => {
       await show(ScaleDeviceComponent, {
         scale_id: 'S1',
         known_bluetooth_devices: [known({})],
@@ -373,15 +398,8 @@ describe('devices group', () => {
       const rows = scaleRows();
       expect(
         rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
-      ).toEqual(['Decent Scale for everything · not connected']);
-      // The separator sticks to the state, whose words may still wrap: a
-      // state kept in one line would run out of the row at 200 %.
-      expect(rows[0].querySelector('.bq-state')?.textContent).toBe(
-        'for everything · not connected',
-      );
-      expect(rowName(rows[0])).toBe(
-        'Decent Scale, for everything, not connected',
-      );
+      ).toEqual(['Decent Scale S1']);
+      expect(rowName(rows[0])).toBe('Decent Scale, S1');
       const add = item('Add a second scale');
       expect(add.closest('ion-list')).toBe(rows[0].closest('ion-list'));
       // Its values are on its own page, as with two scales.
@@ -408,11 +426,27 @@ describe('devices group', () => {
       TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
       await harness.settle();
 
-      expect(rowName(scaleRows()[0])).toBe('S1, for everything, connected');
+      expect(rowName(scaleRows()[0])).toBe('S1, S1, connected');
     });
 
     describe('the page of the one scale', () => {
       const one = { scale_id: 'S1', known_bluetooth_devices: [known({})] };
+
+      /** The status card, which opens renaming and forgetting. */
+      function status(): HTMLElement {
+        return harness.element.querySelector('[id="scale.setup.status"]');
+      }
+
+      function statusLine(): string {
+        return status().querySelector('.scale-status').textContent.trim();
+      }
+
+      /** Ionic hands the name on to the button in its shadow root. */
+      function statusName(): string {
+        return status()
+          .shadowRoot.querySelector('button')
+          .getAttribute('aria-label');
+      }
 
       async function showOne(extra: object = {}, platforms: string[] = []) {
         await show(
@@ -425,12 +459,12 @@ describe('devices group', () => {
       function pills(): string[] {
         return [
           ...harness.element.querySelectorAll<HTMLElement>(
-            '.device-buttons ion-button.bq-secondary',
+            '.device-buttons .device-pill',
           ),
         ].map((each) => each.textContent.trim());
       }
 
-      it('says when it last connected, not once connected, and shows its role "Everything" without a choice', async () => {
+      it('says the end of its id and its state in the status card, no date and no role alone', async () => {
         await showOne({
           date_format: 'YYYY-MM-DD',
           known_bluetooth_devices: [
@@ -439,42 +473,37 @@ describe('devices group', () => {
             }),
           ],
         });
-        const state = () =>
-          nameOf(item('Decent Scale')).replace(/\s+/g, ' ').trim();
 
-        expect(state()).toBe(
-          'Decent Scale saved, not connected last connected on 2025-11-24',
+        expect(statusLine()).toBe('S1 · not connected');
+        expect(statusName()).toBe(
+          'Decent Scale, S1, not connected, Rename · Forget',
         );
+        expect(status().getAttribute('aria-haspopup')).toBe('dialog');
+        expect(harness.element.textContent).not.toContain('2025');
         expect(pills()).toEqual(['Connect', 'Switch device']);
         // Alone, connecting it disconnects nothing else.
         expect(harness.element.querySelector('.connect-note')).toBeNull();
         expect(
           harness.element
             .querySelector('[id="scale.setup.connect"]')
-            .shadowRoot.querySelector('button')
             .hasAttribute('aria-description'),
         ).toBeFalse();
-        // Its role shows as in the concept, as a value: there is nothing to choose.
-        const role = item('Use for');
-        expect(role.textContent.replace(/\s+/g, ' ').trim()).toBe(
-          'Use for Everything',
-        );
-        expect(role.hasAttribute('button')).toBeFalse();
-        expect(role.getAttribute('aria-haspopup')).toBeNull();
+        // Alone it is for everything: nothing to choose, nothing to say.
+        expect(harness.element.querySelector('[id="scale.useFor"]')).toBeNull();
 
         TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
         await harness.settle();
 
-        expect(state()).toBe('Decent Scale connected');
+        expect(statusLine()).toBe('S1 · connected');
       });
 
-      it('disconnects it and keeps it saved; forgetting is its own row', async () => {
+      it('disconnects it and keeps it saved; forgetting is in the sheet of its status card', async () => {
         await showOne();
         TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
         await harness.settle();
 
         expect(pills()).toEqual(['Disconnect', 'Switch device']);
-        [...harness.element.querySelectorAll<HTMLElement>('ion-button')]
+        [...harness.element.querySelectorAll<HTMLElement>('.device-pill')]
           .find((each) => each.textContent.includes('Disconnect'))
           .click();
         await harness.settle();
@@ -482,28 +511,35 @@ describe('devices group', () => {
         expect(harness.bluetooth.leaveScale.calls.allArgs()).toContain(['S1']);
         expect(harness.stored().scale_id).toBe('S1');
         expect(harness.stored().scale_setups).toBeUndefined();
-        expect(item('Forget Decent Scale')).toBeDefined();
+        expect(
+          items().some((each) => nameOf(each).includes('Forget')),
+        ).toBeFalse();
       });
 
       it('renames the scale in use that older versions did not list, by its type', async () => {
         await showOne({ scale_type: 'LUNAR', known_bluetooth_devices: [] });
-        const create = spyOn(
-          TestBed.inject(AlertController),
-          'create',
-        ).and.resolveTo({
-          present: () => Promise.resolve(),
-          onDidDismiss: () =>
-            Promise.resolve({
-              role: 'confirm',
-              data: { values: { label: ' Pearl ' } },
-            }),
-        } as unknown as HTMLIonAlertElement);
+        harness.modal.onWillDismiss.and.resolveTo({
+          data: { action: 'rename', label: 'Pearl' },
+          role: 'chosen',
+        });
 
-        item('Rename').click();
+        status().click();
         await harness.settle();
         await harness.fixture.whenStable();
 
-        expect(create.calls.mostRecent().args[0].message).toContain('LUNAR');
+        expect(
+          (
+            harness.modalCtrl.create.calls.mostRecent().args[0] as {
+              componentProps: object;
+            }
+          ).componentProps,
+        ).toEqual({
+          title: 'LUNAR',
+          deviceId: 'S1',
+          label: '',
+          placeholder: 'LUNAR',
+          asks: false,
+        });
         expect(harness.stored().known_bluetooth_devices).toEqual([
           jasmine.objectContaining({
             kind: BluetoothTypes.SCALE,
@@ -512,6 +548,7 @@ describe('devices group', () => {
             label: 'Pearl',
           }),
         ]);
+        expect(announce).toHaveBeenCalledWith('Saved: Pearl');
       });
 
       it('keeps its values in the global settings, as before two scales', async () => {
@@ -519,23 +556,22 @@ describe('devices group', () => {
           'ios',
         ]);
 
-        toggle('Keep scale connected').dispatchEvent(
+        toggle('Stay connected in the background').dispatchEvent(
           new CustomEvent('ionChange', { detail: { checked: true } }),
         );
         await harness.settle();
 
         expect(harness.stored().bluetooth_scale_stay_connected).toBeTrue();
         expect(harness.stored().scale_setups).toBeUndefined();
-        // An Acaia shows its values on its page as well.
-        for (const id of [
-          'commandDelay',
-          'acaiaConnectionMode',
-          'acaiaHeartbeat',
-        ]) {
+        // An Acaia in the open protocol mode shows the connection mode, without the legacy heartbeat timer.
+        for (const id of ['commandDelay', 'acaiaConnectionMode']) {
           expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
             .withContext(id)
             .not.toBeNull();
         }
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).toBeNull();
       });
     });
 
@@ -630,8 +666,8 @@ describe('devices group', () => {
         expect(
           rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
         ).toEqual([
-          'Decent Scale for everything · not connected',
-          'LUNAR-2 for Filter · connected',
+          'Decent Scale S1 · for everything',
+          'LUNAR-2 S2 · for Filter · connected',
         ]);
         expect(
           harness.element.querySelector('[id="scale.commandDelay"]'),
@@ -647,42 +683,31 @@ describe('devices group', () => {
         ]);
       });
 
-      it('adds the battery to the row of the connected scale once it reported it, 0 % too', async () => {
+      it('leaves the battery to the page of the scale', async () => {
         await show(ScaleDeviceComponent, two);
         const scale = new FakeScale('s2');
         TestBed.inject(DeviceState).setScale(scale);
-        await harness.settle();
-        const texts = () =>
-          scaleRows().map((row) => row.textContent.replace(/\s+/g, ' ').trim());
-        expect(texts()[1]).toBe('LUNAR-2 for Filter · connected');
-
         scale.reportBattery(80);
         await harness.settle();
-        expect(texts()).toEqual([
-          'Decent Scale for everything · not connected',
-          'LUNAR-2 for Filter · connected · Battery 80%',
+
+        expect(
+          scaleRows().map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
+        ).toEqual([
+          'Decent Scale S1 · for everything',
+          'LUNAR-2 S2 · for Filter · connected',
         ]);
         expect(rowName(scaleRows()[1])).toBe(
-          'LUNAR-2, for Filter, connected, Battery 80%',
+          'LUNAR-2, S2, for Filter, connected',
         );
-        expect(rowName(scaleRows()[0])).toBe(
-          'Decent Scale, for everything, not connected',
-        );
-
-        scale.reportBattery(0);
-        await harness.settle();
-        expect(texts()[1]).toBe('LUNAR-2 for Filter · connected · Battery 0%');
-
-        TestBed.inject(DeviceState).setScale(null);
-        await harness.settle();
-        expect(texts()[1]).toBe('LUNAR-2 for Filter · not connected');
       });
 
       it('names the page of a scale after the scale and shows its setup', async () => {
         await show(DevicePageComponent, two, { page: 'waage-2' });
 
-        const title = harness.element.querySelector('[role="heading"]');
+        const title = harness.element.querySelector('app-list-head h1');
         expect(title.textContent.trim()).toBe('LUNAR-2');
+        // Back leads to the scale page and is named after it.
+        expect(backName()).toBe('Back to Scale');
         expect(harness.element.querySelector('app-scale-setup')).not.toBeNull();
       });
     });
@@ -710,10 +735,53 @@ describe('devices group', () => {
 
       function button(text: string): HTMLElement {
         const found = [
-          ...harness.element.querySelectorAll<HTMLElement>('ion-button'),
+          ...harness.element.querySelectorAll<HTMLElement>(
+            'ion-button, .device-pill',
+          ),
         ].find((each) => (each.textContent ?? '').includes(text));
         expect(found).withContext(text).toBeDefined();
         return found;
+      }
+
+      function status(): HTMLElement {
+        return harness.element.querySelector('[id="scale.setup.status"]');
+      }
+
+      function statusLine(): string {
+        return status().querySelector('.scale-status').textContent.trim();
+      }
+
+      function statusName(): string {
+        return status()
+          .shadowRoot.querySelector('button')
+          .getAttribute('aria-label');
+      }
+
+      /** Opens the sheet of the scale and chooses `data` there, then `then` in a question. */
+      async function choose(data: unknown, ...then: unknown[]) {
+        harness.modal.onWillDismiss.and.returnValues(
+          ...[data, ...then].map((answer) =>
+            Promise.resolve(
+              answer === undefined
+                ? { role: 'cancel' }
+                : { data: answer, role: 'chosen' },
+            ),
+          ),
+        );
+        status().click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+        await harness.settle();
+      }
+
+      function sheets(): Record<string, unknown>[] {
+        return harness.modalCtrl.create.calls
+          .allArgs()
+          .map(
+            (args) =>
+              (args[0] as { componentProps: Record<string, unknown> })
+                .componentProps,
+          );
       }
 
       it('says its state, what it is used for, and connects it now', async () => {
@@ -721,14 +789,13 @@ describe('devices group', () => {
         // The same pills below the card as on the page of one scale.
         expect(
           [
-            ...harness.element.querySelectorAll(
-              '.device-buttons ion-button.bq-secondary',
-            ),
+            ...harness.element.querySelectorAll('.device-buttons .device-pill'),
           ].map((each) => each.textContent.trim()),
         ).toEqual(['Connect', 'Switch device']);
 
-        expect(nameOf(item('LUNAR-2')).replace(/\s+/g, ' ').trim()).toContain(
-          'LUNAR-2 saved, not connected',
+        expect(statusLine()).toBe('S2 · not connected');
+        expect(statusName()).toBe(
+          'LUNAR-2, S2, not connected, Rename · Forget',
         );
         expect(nameOf(item('Use for'))).toContain('Filter');
         button('Connect').click();
@@ -752,33 +819,22 @@ describe('devices group', () => {
         const scale = new FakeScale('S2');
         TestBed.inject(DeviceState).setScale(scale);
         await harness.settle();
-        const state = () => nameOf(item('LUNAR-2')).replace(/\s+/g, ' ').trim();
-        expect(state()).toBe('LUNAR-2 connected');
+        expect(statusLine()).toBe('S2 · connected');
 
-        // The text nodes as a screen reader joins them: no space is added
-        // between spans, so the pause before the battery must be in the text.
-        const spoken = () =>
-          [...harness.element.querySelectorAll('.scale-status span')]
-            .filter((each) => !each.closest('[aria-hidden="true"]'))
-            .map((each) => each.textContent)
-            .join('')
-            .replace(/\s+/g, ' ')
-            .trim();
         scale.reportBattery(80);
         await harness.settle();
-        expect(spoken()).toBe('LUNAR-2 connected, Battery 80%');
-        expect(
-          harness.element.querySelector('.scale-status [aria-hidden="true"]')
-            .textContent,
-        ).toBe(' ·\u00a0');
+        expect(statusLine()).toBe('S2 · connected · Battery 80%');
+        expect(statusName()).toBe(
+          'LUNAR-2, S2, connected, Battery 80%, Rename · Forget',
+        );
 
         scale.reportBattery(0);
         await harness.settle();
-        expect(spoken()).toBe('LUNAR-2 connected, Battery 0%');
+        expect(statusLine()).toBe('S2 · connected · Battery 0%');
 
         TestBed.inject(DeviceState).setScale(null);
         await harness.settle();
-        expect(state()).not.toContain('Battery');
+        expect(statusLine()).not.toContain('Battery');
       });
 
       it('says no battery on the page of the scale that is not connected', async () => {
@@ -810,19 +866,12 @@ describe('devices group', () => {
 
       it('says below the pills that connecting it disconnects the other scale, and gives it to Connect', async () => {
         await showSetup(1);
-        const hint =
-          'Connecting disconnects the other scale. Only one scale is connected at a time.';
+        const hint = 'Connecting disconnects the other scale.';
         const note = () =>
           harness.element.querySelector<HTMLElement>('.connect-note');
 
         expect(note()?.textContent.trim()).toBe(hint);
-        // Ionic moves the description into the button of its shadow root, where an id
-        // below the pills could not be found.
-        expect(
-          button('Connect')
-            .shadowRoot.querySelector('button')
-            .getAttribute('aria-description'),
-        ).toBe(hint);
+        expect(button('Connect').getAttribute('aria-description')).toBe(hint);
 
         // Connected, there is nothing to connect: the note goes with the pill.
         TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
@@ -836,14 +885,14 @@ describe('devices group', () => {
 
         state.setScaleSearch({ id: 'S2', state: 'searching' });
         await harness.settle();
-        expect(nameOf(item('LUNAR-2'))).toContain('searching …');
+        expect(statusLine()).toBe('S2 · searching …');
         expect(button('Connect').getAttribute('aria-disabled')).toBe('true');
         button('Connect').click();
         expect(harness.bluetooth.connectScale.calls.any()).toBeFalse();
 
         state.setScaleSearch({ id: 'S2', state: 'not-found' });
         await harness.settle();
-        expect(nameOf(item('LUNAR-2'))).toContain('not found');
+        expect(statusLine()).toBe('S2 · not found');
         expect(announce).toHaveBeenCalledWith('LUNAR-2, not found');
         expect(button('Connect').hasAttribute('aria-disabled')).toBeFalse();
 
@@ -851,19 +900,204 @@ describe('devices group', () => {
         await harness.settle();
         state.setScaleSearch({ id: 'S2', state: 'permission' });
         await harness.settle();
-        const why =
-          'BeanConqueror may not use Bluetooth or the location, so it cannot find LUNAR-2.';
-        expect(nameOf(item('LUNAR-2'))).toContain(why);
-        expect(announce.calls.mostRecent().args[0]).toContain(why);
+        expect(statusLine()).toBe('S2 · no access allowed');
+        expect(announce.calls.mostRecent().args[0]).toBe(
+          'LUNAR-2, no access allowed',
+        );
+
+        state.setScaleSearch({ id: 'S2', state: 'searching' });
+        await harness.settle();
+        state.setScaleSearch({ id: 'S2', state: 'bluetooth-off' });
+        await harness.settle();
+        expect(statusLine()).toBe('S2 · Bluetooth is off');
       });
 
-      it('shows the values of Acaia for an Acaia scale', async () => {
+      it('shows the connection mode for an Acaia on Android and hides the heartbeat in the open protocol mode', async () => {
         await show(ScaleSetupComponent, two, {
           inputs: { index: 1 },
-          platforms: ['ios'],
+          platforms: ['android'],
         });
 
-        for (const id of ['acaiaHeartbeat', 'acaiaConnectionMode']) {
+        const modeRow = harness.element.querySelector(
+          '[id="scale.setup.acaiaConnectionMode"]',
+        );
+        expect(modeRow).not.toBeNull();
+        expect(modeRow?.textContent).toContain(
+          'V3 - Acaia Open Protocol (recommended)',
+        );
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).toBeNull();
+      });
+
+      it('explains the connection mode below its row, as the scale page does before a scale is set up', async () => {
+        await showSetup(1);
+
+        expect(textBelow('scale.setup.acaiaConnectionMode')).toBe(MODE_HINT);
+      });
+
+      it('shows the old mode and the heartbeat timer on Android when an existing setup stored the former default, and switches to the open protocol mode', async () => {
+        await show(
+          ScaleSetupComponent,
+          { ...two, bluetooth_scale_acaia_connection_mode: 'V2' },
+          {
+            inputs: { index: 1 },
+            platforms: ['android'],
+          },
+        );
+
+        const modeRow = harness.element.querySelector<HTMLElement>(
+          '[id="scale.setup.acaiaConnectionMode"]',
+        );
+        expect(modeRow?.textContent).toContain('V1 - Old connection mode');
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).not.toBeNull();
+
+        await harness.choose('Acaia connection mode', 'V3');
+
+        const offered = harness.offered();
+        expect(offered.options.map((o) => o.value)).toEqual(['V3', 'V1']);
+        expect(offered.value).toBe('V1');
+        expect(
+          harness.stored().scale_setups?.find((s) => s.id === 'S2')?.acaia_mode,
+        ).toBe('V3');
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).toBeNull();
+      });
+
+      describe('choosing another connection mode', () => {
+        /** The calls to the connection in their order, each with the mode stored by then. */
+        let calls: string[];
+
+        async function given(connectedId?: string): Promise<void> {
+          await show(
+            ScaleSetupComponent,
+            { ...two, bluetooth_scale_acaia_connection_mode: 'V2' },
+            { inputs: { index: 1 }, platforms: ['android'] },
+          );
+          if (connectedId) {
+            TestBed.inject(DeviceState).setScale(new FakeScale(connectedId));
+            await harness.settle();
+          }
+          calls = [];
+          const note = (call: string, id: string) =>
+            calls.push(
+              `${call} ${id} in ${setupValues(harness.stored(), id).acaiaMode}`,
+            );
+          harness.bluetooth.leaveScale.and.callFake((id) => {
+            note('leave', id);
+            return Promise.resolve(true);
+          });
+          harness.bluetooth.connectScale.and.callFake((id) => {
+            note('connect', id);
+            return Promise.resolve('connected' as never);
+          });
+        }
+
+        it('connects the connected scale again once the mode is stored, as a connection keeps the mode it began with', async () => {
+          await given('s2');
+
+          await harness.choose('Acaia connection mode', 'V3');
+
+          expect(calls).toEqual(['leave S2 in V3', 'connect S2 in V3']);
+        });
+
+        for (const [which, connectedId] of [
+          ['no scale is', undefined],
+          ['only the other scale is', 'S1'],
+        ] as const) {
+          it(`only stores the mode while ${which} connected`, async () => {
+            await given(connectedId);
+
+            await harness.choose('Acaia connection mode', 'V3');
+
+            expect(setupValues(harness.stored(), 'S2').acaiaMode).toBe('V3');
+            expect(calls).toEqual([]);
+          });
+        }
+
+        it('keeps the connection when the mode could not be stored', async () => {
+          await given('S2');
+          spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
+          harness.db.failingWrites.add('SETTINGS');
+
+          await harness.choose('Acaia connection mode', 'V3');
+
+          expect(harness.showMessage.calls.mostRecent().args[0]).toBe(
+            'STORAGE_SAVE_FAILED',
+          );
+          expect(calls).toEqual([]);
+        });
+
+        it('keeps the connection when the same mode is chosen again', async () => {
+          await given('S2');
+
+          await harness.choose('Acaia connection mode', 'V1');
+
+          expect(calls).toEqual([]);
+        });
+      });
+
+      it('shows the heartbeat timer for an Acaia on iOS in legacy modes', async () => {
+        await show(
+          ScaleSetupComponent,
+          { ...two, bluetooth_scale_acaia_connection_mode: 'V2' },
+          {
+            inputs: { index: 1 },
+            platforms: ['ios'],
+          },
+        );
+
+        const modeRow = harness.element.querySelector(
+          '[id="scale.setup.acaiaConnectionMode"]',
+        );
+        expect(modeRow?.textContent).toContain('V2 - Previous connection mode');
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).not.toBeNull();
+      });
+
+      for (const [platform, name] of [
+        ['android', 'ACAIAS-P1A2B'],
+        ['ios', 'UMBRA-1A2B'],
+      ] as const) {
+        it(`shows no values of Acaia for ${name} on ${platform}, which always uses the open protocol`, async () => {
+          await show(
+            ScaleSetupComponent,
+            {
+              ...two,
+              bluetooth_scale_acaia_connection_mode: 'V2',
+              known_bluetooth_devices: [
+                known({}),
+                known({ id: 'S2', type: 'LUNAR', name, label: 'Kitchen' }),
+              ],
+            },
+            { inputs: { index: 1 }, platforms: [platform] },
+          );
+
+          for (const id of ['acaiaConnectionMode', 'acaiaHeartbeat']) {
+            expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
+              .withContext(id)
+              .toBeNull();
+          }
+          expect(
+            harness.element.querySelector('[id="scale.setup.commandDelay"]'),
+          ).not.toBeNull();
+        });
+      }
+
+      it('shows the values of Acaia for a scale whose name is not known', async () => {
+        await showSetup(1, {
+          bluetooth_scale_acaia_connection_mode: 'V2',
+          known_bluetooth_devices: [
+            known({}),
+            known({ id: 'S2', type: 'LUNAR', name: '' }),
+          ],
+        });
+
+        for (const id of ['acaiaConnectionMode', 'acaiaHeartbeat']) {
           expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
             .withContext(id)
             .not.toBeNull();
@@ -879,6 +1113,11 @@ describe('devices group', () => {
         });
 
         expect(
+          harness.element.querySelector(
+            '[id="scale.setup.acaiaConnectionMode"]',
+          ),
+        ).toBeNull();
+        expect(
           harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
         ).toBeNull();
         expect(
@@ -886,19 +1125,24 @@ describe('devices group', () => {
         ).not.toBeNull();
       });
 
-      it('renames and forgets the scale on its page, then goes back to the scale page', async () => {
+      it('forgets the scale from the sheet of its status card at once, then goes back to the scale page', async () => {
         await show(ScaleSetupComponent, two, {
           inputs: { index: 1 },
           pane: true,
         });
         const back = spyOn(TestBed.inject(ProfilePane), 'back');
 
-        expect(item('Rename LUNAR-2')).toBeDefined();
-        item('Forget LUNAR-2').click();
-        await harness.settle();
-        await harness.fixture.whenStable();
+        await choose({ action: 'forget' });
 
-        expect(harness.showConfirm).toHaveBeenCalled();
+        // Not connected: no question.
+        expect(sheets().length).toBe(1);
+        expect(sheets()[0]).toEqual({
+          title: 'LUNAR-2',
+          deviceId: 'S2',
+          label: '',
+          placeholder: 'LUNAR-2',
+          asks: false,
+        });
         expect(
           harness.stored().known_bluetooth_devices.map((each) => each.id),
         ).toEqual(['S1']);
@@ -910,6 +1154,35 @@ describe('devices group', () => {
         expect(
           harness.bluetooth.connectScale.calls.allArgs().map((args) => args[0]),
         ).toEqual(['S1']);
+        expect(undo.calls.mostRecent().args).toEqual([
+          'KNOWN_DEVICES.FORGOTTEN',
+          { name: 'LUNAR-2 · S2' },
+          { said: undefined },
+        ]);
+      });
+
+      it('takes the roles of before back on Undo', async () => {
+        await show(ScaleSetupComponent, two, {
+          inputs: { index: 0 },
+          pane: true,
+        });
+        spyOn(TestBed.inject(ProfilePane), 'back');
+        undo.and.resolveTo(true);
+
+        await choose({ action: 'forget' });
+        await harness.settle();
+
+        expect(undo.calls.mostRecent().args[2]).toEqual({
+          said: 'Decent Scale · S1 forgotten. LUNAR-2 is now used for: Everything',
+        });
+        expect(harness.stored().scale_setups).toEqual(
+          two.scale_setups as never,
+        );
+        expect(harness.stored().scale_id).toBe('S1');
+        expect(
+          harness.stored().known_bluetooth_devices.map((each) => each.id),
+        ).toEqual(['S2', 'S1']);
+        expect(announceUndone).toHaveBeenCalled();
       });
 
       /** Forgets the first scale on a phone; the arguments of going back. */
@@ -921,9 +1194,7 @@ describe('devices group', () => {
           .createSpy('navigateBack')
           .and.resolveTo(true);
         Object.assign(TestBed.inject(NavController), { navigateBack });
-        item('Forget Decent Scale').click();
-        await harness.settle();
-        await harness.fixture.whenStable();
+        await choose({ action: 'forget' });
         return navigateBack.calls.mostRecent().args as unknown[];
       }
 
@@ -946,31 +1217,29 @@ describe('devices group', () => {
         ]);
       });
 
-      it('does not ask to disconnect a scale that is not connected when it is forgotten', async () => {
+      it('does not ask before forgetting a scale that is not connected', async () => {
         // The scale for everything (scale_id) is not connected, the other one is.
         await showSetup(0);
         TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
         await harness.settle();
-        harness.showConfirm.and.resolveTo('NO');
 
-        item('Forget Decent Scale').click();
-        await harness.settle();
-        expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
-          'KNOWN_DEVICES.FORGET_QUESTION',
-        );
+        await choose(undefined);
+        expect(sheets()[0].asks).toBeFalse();
       });
 
-      it('asks to disconnect the connected scale when it is forgotten', async () => {
+      it('asks before forgetting the connected scale, and keeps it when not answered', async () => {
         await showSetup(1);
         TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
         await harness.settle();
-        harness.showConfirm.and.resolveTo('NO');
 
-        item('Forget LUNAR-2').click();
-        await harness.settle();
-        expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
-          'KNOWN_DEVICES.FORGET_ACTIVE_QUESTION',
-        );
+        await choose({ action: 'forget' }, undefined);
+
+        expect(sheets()[0].asks).toBeTrue();
+        expect(sheets()[1]).toEqual({
+          question: 'LUNAR-2 · S2 will be disconnected and no longer used.',
+        });
+        expect(harness.stored().known_bluetooth_devices.length).toBe(2);
+        expect(harness.bluetooth.leaveScale.calls.any()).toBeFalse();
       });
 
       it('swaps the roles and offers to undo it', async () => {
@@ -1009,10 +1278,52 @@ describe('devices group', () => {
         expect(announceUndone).toHaveBeenCalled();
       });
 
+      it('gives both scales their own values back when the swap is undone', async () => {
+        await showSetup(1, {
+          bluetooth_scale_stay_connected: true,
+          bluetooth_command_delay: 120,
+          bluetooth_scale_acaia_connection_mode: 'V2',
+          acaia_heartbeat_command_delay: 700,
+          scale_setups: [
+            { id: 'S1', role: 'all' },
+            {
+              id: 'S2',
+              role: 'filter',
+              stay_connected: false,
+              command_delay: 300,
+              acaia_mode: 'V3',
+              acaia_heartbeat: 500,
+            },
+          ],
+        });
+        const values = () =>
+          ['S1', 'S2'].map((id) => setupValues(harness.stored(), id));
+        const before = values();
+        harness.modal.onWillDismiss.and.resolveTo({
+          data: 'all',
+          role: 'choose',
+        });
+        let swappedDelay: number;
+        undo.and.callFake(() => {
+          swappedDelay = harness.stored().bluetooth_command_delay;
+          return Promise.resolve(true);
+        });
+
+        item('Use for').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+        await harness.settle();
+
+        // The values of the scale for everything are the global ones.
+        expect(swappedDelay).toBe(300);
+        expect(announceUndone).toHaveBeenCalled();
+        expect(values()).toEqual(before);
+      });
+
       it('keeps its own values, and switches its device keeping the role', async () => {
         await showSetup(1);
 
-        toggle('Keep scale connected').dispatchEvent(
+        toggle('Stay connected in the background').dispatchEvent(
           new CustomEvent('ionChange', { detail: { checked: true } }),
         );
         await harness.settle();
@@ -1075,14 +1386,15 @@ describe('devices group', () => {
       expect(liveWeightRole()).toBe('listitem');
     });
 
-    it('keeps the connection in the background in the card of the connection', async () => {
+    it('offers to keep the connection in the background only once a scale is set up', async () => {
       await show(ScaleDeviceComponent);
 
       expect(
-        harness.element.querySelector(
-          'app-device-connection ion-list [id="scale.stayConnected"]',
-        ),
-      ).not.toBeNull();
+        harness.element.querySelector('app-device-connection').textContent,
+      ).toContain('Not set up');
+      expect(
+        harness.element.querySelector('[id="scale.stayConnected"]'),
+      ).toBeNull();
     });
 
     it('stores a switch at once', async () => {
@@ -1105,7 +1417,7 @@ describe('devices group', () => {
       expect(nameOf(item('Live graph'))).toContain('Full screen on');
     });
 
-    it('counts the rarely used rows off iOS: two values, the log and the reset', async () => {
+    it('counts the rarely used rows in the open protocol mode: two values, the log and the reset', async () => {
       await show(ScaleDeviceComponent);
 
       expect(nameOf(item('Troubleshooting & expert'))).toContain(
@@ -1113,8 +1425,12 @@ describe('devices group', () => {
       );
     });
 
-    it('counts the connection mode on iOS as a fifth', async () => {
-      await show(ScaleDeviceComponent, {}, { platforms: ['ios'] });
+    it('counts the heartbeat timer in a legacy mode as a fifth', async () => {
+      await show(
+        ScaleDeviceComponent,
+        { bluetooth_scale_acaia_connection_mode: 'V2' },
+        { platforms: ['ios'] },
+      );
 
       expect(nameOf(item('Troubleshooting & expert'))).toContain(
         '5 rarely used',
@@ -1365,6 +1681,23 @@ describe('devices group', () => {
       ).toEqual([]);
     });
 
+    it('heads the status card with the device in use in bold, its state word in bold below, and pills of 40 below the card', async () => {
+      await show(PressureDeviceComponent, {
+        pressure_id: 'P1',
+        pressure_type: 'POPSICLE',
+      });
+      const card = harness.element.querySelector('app-device-connection');
+
+      const name = card.querySelector('.status-name');
+      expect(name.textContent.trim()).toBe('POPSICLE');
+      expect(getComputedStyle(name).fontWeight).toBe('600');
+      const word = card.querySelector('.bq-state-word');
+      expect(word.textContent.trim()).toBe('not connected');
+      const pill = card.querySelector<HTMLElement>('.device-pill');
+      expect(pill.tagName).toBe('BUTTON');
+      expect(pill.classList).toContain('bq-outline-pill');
+    });
+
     it('says the battery of the connected pressure sensor once it reported it, 0 % too', async () => {
       await show(PressureDeviceComponent, {
         pressure_id: 'P1',
@@ -1372,7 +1705,7 @@ describe('devices group', () => {
       });
       const status = () =>
         harness.element
-          .querySelector('.bq-status')
+          .querySelector('app-device-connection .bq-state')
           .textContent.replace(/\s+/g, ' ')
           .trim();
       const sensor = new FakePressure('P1');
@@ -1382,7 +1715,7 @@ describe('devices group', () => {
 
       sensor.reportBattery(80);
       await harness.settle();
-      expect(status()).toMatch(/POPSICLE connected\s?,.*Battery 80%$/);
+      expect(status()).toMatch(/Battery 80% · connected$/);
 
       sensor.reportBattery(0);
       await harness.settle();
@@ -1500,11 +1833,8 @@ describe('devices group', () => {
         ],
       });
 
-      expect(headings()).toEqual([
-        'Bluetooth devices',
-        'Scale',
-        'Refractometer',
-      ]);
+      // The page title says what they are; no heading "Bluetooth devices" above the kinds.
+      expect(headings()).toEqual(['Scale', 'Refractometer']);
       expect(harness.element.textContent).not.toContain('No devices saved.');
     });
 
@@ -1560,15 +1890,34 @@ describe('devices group', () => {
   });
 
   describe('page', () => {
-    it('shows the page of the route with its title as the heading', async () => {
+    it('shows the page of the route with its large title below Back to the devices', async () => {
       await show(DevicePageComponent, {}, { page: 'drucksensor' });
 
-      const title = harness.element.querySelector('[role="heading"]');
-      expect(title.getAttribute('aria-level')).toBe('1');
-      expect(title.textContent.trim()).toBe('Pressure sensor');
+      const headings = harness.element.querySelectorAll('h1, [role="heading"]');
+      expect(headings.length).toBe(1);
+      expect(headings[0].closest('app-list-head')).not.toBeNull();
+      expect(headings[0].textContent.trim()).toBe('Pressure sensor');
+      const back = harness.element.querySelector('ion-back-button');
+      expect(back.classList).toContain('bq-backlink');
+      expect(backName()).toBe('Back to Devices');
       expect(
         harness.element.querySelector('app-pressure-device'),
       ).not.toBeNull();
+    });
+
+    it('leaves Back unnamed where a setting to focus opened the page, as Back returns to where that was', async () => {
+      await show(
+        DevicePageComponent,
+        {},
+        { page: 'waage', query: { focus: 'scale.tareOnOpen' } },
+      );
+
+      expect(backName()).toBe('Back');
+      expect(
+        harness.element.querySelector<HTMLIonBackButtonElement>(
+          'ion-back-button',
+        ).text,
+      ).toBe('');
     });
 
     it('holds the sliders while the page scrolls', async () => {

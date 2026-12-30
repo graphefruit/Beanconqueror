@@ -20,7 +20,7 @@ describe('SanremoLibraryStore', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
 
-    expect(library.profiles().length).toBe(56);
+    expect(library.profiles().length).toBe(58);
     expect(library.builtinNames()[0]).toBe('Damian LRv3');
     expect(library.builtinNames().length).toBe(11);
     const [first] = library.profiles();

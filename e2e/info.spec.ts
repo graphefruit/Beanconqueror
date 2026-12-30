@@ -37,6 +37,12 @@ const PAGES = [
     url: /\/home\/profile\/info\/about$/,
   },
   {
+    link: "What's new Version 8.8",
+    title: "What's new",
+    url: /\/home\/profile\/info\/whats-new$/,
+    heading: 'Version 8.8',
+  },
+  {
     link: 'Impressum',
     title: 'Impressum',
     url: /\/home\/profile\/info\/impressum$/,

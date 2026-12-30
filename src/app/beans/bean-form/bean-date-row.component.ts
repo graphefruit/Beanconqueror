@@ -26,8 +26,8 @@ let nextId = 0;
 
 /**
  * A date of the bean page as a row: while empty "Today · Yesterday · Date …",
- * then the date, which opens the date picker to change or clear it. After a
- * quick choice the focus stays on the date that replaced the buttons.
+ * then the date, which opens the date picker to change it, and a button to
+ * remove it. The focus goes along when the buttons and the date change places.
  */
 @Component({
   selector: 'app-bean-date-row',
@@ -42,17 +42,33 @@ let nextId = 0;
       }
     </span>
     @if (shown()) {
-      <button
-        type="button"
-        class="date"
-        [attr.aria-label]="
-          'A11Y.CELL_VALUE'
-            | translate: { label: (label() | translate), value: shown() }
-        "
-        (click)="pick()"
-      >
-        {{ shown() }}
-      </button>
+      <span class="chosen">
+        <button
+          type="button"
+          class="date"
+          [attr.aria-label]="
+            'A11Y.CELL_VALUE'
+              | translate: { label: (label() | translate), value: shown() }
+          "
+          (click)="pick()"
+        >
+          {{ shown() }}
+        </button>
+        <button
+          type="button"
+          [attr.aria-label]="
+            'A11Y.CELL_VALUE'
+              | translate
+                : {
+                    label: (label() | translate),
+                    value: ('DATE_REMOVE' | translate),
+                  }
+          "
+          (click)="set('')"
+        >
+          {{ 'DATE_REMOVE' | translate }}
+        </button>
+      </span>
     } @else {
       <span class="quick" role="group" [attr.aria-labelledby]="labelId">
         <button type="button" (click)="choose(0)">
@@ -120,7 +136,7 @@ export class BeanDateRowComponent {
     }
   }
 
-  private set(value: string): void {
+  protected set(value: string): void {
     this.valueChange.emit(value);
     // The buttons give way to the date, or back: the focus goes along.
     focusAfterRender(this.injector, () =>

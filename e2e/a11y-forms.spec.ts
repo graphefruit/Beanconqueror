@@ -44,7 +44,7 @@ async function start(
   await expect(page.locator('html')).toHaveAttribute('lang', language);
   await expect(page).toHaveURL(/\/home\/dashboard$/);
   await expect(
-    page.getByRole('heading', { level: 1, name: text(language, 'OVERVIEW') }),
+    page.getByRole('heading', { level: 1, name: text(language, 'NAV_HOME') }),
   ).toBeVisible();
 }
 
@@ -297,9 +297,12 @@ for (const language of ['en', 'de'] as const) {
       });
       await quick.getByRole('button', { name: t('TODAY') }).focus();
       await page.keyboard.press('Enter');
-      const roastDate = bean.getByRole('button', {
-        name: startsWith(`${t('BEAN_DATA_ROASTING_DATE')}: `),
-      });
+      const roastDate = bean
+        .getByRole('button', {
+          name: startsWith(`${t('BEAN_DATA_ROASTING_DATE')}: `),
+        })
+        // The button beside it removes the date.
+        .filter({ hasNotText: t('DATE_REMOVE') });
       await expect(roastDate).toBeFocused();
     });
 

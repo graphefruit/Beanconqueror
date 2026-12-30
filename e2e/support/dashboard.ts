@@ -12,8 +12,8 @@ import type { SyntheticBrew } from './synthetic-data';
 
 /**
  * Data and helpers for the Home tab (the dashboard). The data set is the one of the bean tests
- * with seven more brews, so that there are more than the ten newest the dashboard shows, and one
- * of the newest brews belongs to an archived bean.
+ * with seven more brews, so that there are more than the three newest Home shows, and one of the
+ * newest brews belongs to an archived bean.
  */
 
 const DAY_MS = 86_400_000;
@@ -84,7 +84,7 @@ export function createDashboardDataSet(
 
 /**
  * Starts the app as an installation that holds `data`, with the browser clock at `BEAN_TEST_NOW`,
- * and waits for the dashboard, the page the app opens on.
+ * and waits for Home, the page the app opens on.
  */
 export async function startOnDashboard(
   page: Page,
@@ -94,56 +94,70 @@ export async function startOnDashboard(
   await seedDatabase(page, data);
   await page.goto('/');
   await expect(page).toHaveURL(/\/home\/dashboard$/);
-  await expect(dashboardHeading(page)).toBeVisible();
+  await expect(homeHeading(page)).toBeVisible();
 }
 
 function dashboard(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- the page of the tab, as long as Ionic keeps it in its stack
   return page.locator('dashboard');
 }
 
-/** The heading above the newest brews. */
-export function dashboardHeading(page: Page): Locator {
+/** The title of Home. */
+export function homeHeading(page: Page): Locator {
   return dashboard(page).getByRole('heading', {
-    name: 'Last brews',
+    level: 1,
+    name: 'Home',
     exact: true,
   });
 }
 
-type Counter = 'brews' | 'withoutCoffee' | 'beans' | 'beansLeft';
-
-/**
- * One of the four cards at the top: brews, time without coffee, beans explored and beans left.
- * The card has no role or name of its own, so it is found by its class.
- */
-function counterCard(page: Page, counter: Counter): Locator {
-  const index = ['brews', 'withoutCoffee', 'beans', 'beansLeft'].indexOf(
-    counter,
-  );
-  return dashboard(page).locator('ion-card.dashboard').nth(index);
+/** A block of Home by its heading: "Repeat", "Last brews", "Almost empty", "Statistics". */
+export function homeBlock(page: Page, name: string): Locator {
+  return dashboard(page).getByRole('region', { name, exact: true });
 }
 
-/** The link of a counter card, named by what the card shows. */
-export function dashboardCounter(page: Page, counter: Counter): Locator {
-  return counterCard(page, counter).getByRole('link');
-}
-
-/** The text of a counter in one line, as a sighted user reads it. */
-export async function counterText(
-  page: Page,
-  counter: Counter,
-): Promise<string> {
-  const text = await counterCard(page, counter).innerText();
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-/** The brew cards below "Last brews". */
+/** The cards below "Last brews". */
 export function dashboardBrews(page: Page): Locator {
-  return dashboard(page).locator('brew-information');
+  // eslint-disable-next-line playwright/no-raw-locators -- a card is a group of buttons without a role of its own
+  return homeBlock(page, 'Last brews').locator('app-brew-card');
 }
 
-/** Each brew card in one line, "28. February 2026 Alpha Filter", from top to bottom. */
-export async function dashboardBrewLines(page: Page): Promise<string[]> {
-  return (await dashboardBrews(page).allInnerTexts()).map((text) =>
-    text.split('\n').slice(0, 4).join(' ').replace(/\s+/g, ' ').trim(),
+/** The card of the brew `uuid` below "Last brews". */
+export function dashboardBrew(page: Page, uuid: string): Locator {
+  return homeBlock(page, 'Last brews').locator(
+    `app-brew-card[data-brew="${uuid}"]`,
   );
+}
+
+/** The uuids of the brews below "Last brews", from top to bottom. */
+export function dashboardBrewUuids(page: Page): Promise<string[]> {
+  return dashboardBrews(page).evaluateAll((cards) =>
+    cards.map((card) => card.getAttribute('data-brew') ?? ''),
+  );
+}
+
+/** The link below "Last brews" that names the count of all brews, "All 7,000 brews". */
+export function homeBrewCount(page: Page, brews: number): Locator {
+  return homeBlock(page, 'Last brews').getByRole('link', {
+    name: `All ${brews.toLocaleString('en-US')} brews`,
+    exact: true,
+  });
+}
+
+/** The rows of "Repeat", each one button named "Repeat: V60, …". */
+export function repeatRows(page: Page): Locator {
+  return homeBlock(page, 'Repeat').getByRole('button', { name: /^Repeat: / });
+}
+
+/** The one card of the statistics block, a link named with its figures. */
+export function homeFigures(page: Page): Locator {
+  return homeBlock(page, 'Statistics').getByRole('link', {
+    name: /^Open statistics, /,
+  });
+}
+
+/** What Home shows without a brew: its title, the steps still missing and one button. */
+export function homeEmptyState(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- the empty state has no role; its button shares the name of the floating one
+  return dashboard(page).locator('app-empty-state');
 }

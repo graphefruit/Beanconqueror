@@ -2,9 +2,10 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../classes/settings/settings';
+import { WhatsNewNews } from '../../../popover/whats-new/whats-new-news';
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { ProfilePane } from '../../profile/profile-pane';
@@ -36,6 +37,10 @@ describe('InfoHelpComponent', () => {
         provideRouter([]),
         { provide: ShareService, useValue: { shareLogs } },
         { provide: SettingsStore, useValue: { settings } },
+        {
+          provide: WhatsNewNews,
+          useValue: { upToApp: () => Promise.resolve(['9.0.0', '8.8.0']) },
+        },
       ],
     });
     fixture = TestBed.createComponent(InfoHelpComponent);
@@ -57,12 +62,26 @@ describe('InfoHelpComponent', () => {
       'INFO_HELP.SHARE_LOGS',
       'NAV_LOGS',
       'INFO_HELP.ABOUT',
+      'WHATS_NEW.TITLE',
       'NAV_IMPRESSUM',
       'NAV_PRIVACY',
       'NAV_TERMS',
       'NAV_COOKIE',
       'NAV_LICENCES',
     ]);
+  });
+
+  it("names the newest version with news under what's new", async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      WHATS_NEW: { VERSION: 'Version {{version}}' },
+    });
+    translate.use('en');
+    await fixture.whenStable();
+    const row = element().querySelectorAll('ion-item')[4];
+    expect(row.querySelector('.bq-state')?.textContent.trim()).toBe(
+      'Version 9.0',
+    );
   });
 
   it('says whether the Bluetooth log is on', async () => {
@@ -98,6 +117,10 @@ describe('InfoHelpComponent beside the hub on a wide tablet', () => {
         {
           provide: SettingsStore,
           useValue: { settings: signal(new Settings()) },
+        },
+        {
+          provide: WhatsNewNews,
+          useValue: { upToApp: () => Promise.resolve([]) },
         },
       ],
     });

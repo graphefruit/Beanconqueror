@@ -67,6 +67,7 @@ import { ScaleSwitch } from '../../../services/scale-switch.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIImage } from '../../../services/uiImage';
+import type { ProductPageResult } from '../../../stores/beans/bean-ai-import-rules';
 import {
   beanFormLayout,
   cellNumberText,
@@ -85,6 +86,7 @@ import {
   roastValues,
   storedText as textOf,
 } from '../../../stores/beans/bean-page-rules';
+import { beanRatingControl } from '../../../stores/beans/bean-sheet-rules';
 import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
 import {
   originPool,
@@ -184,6 +186,11 @@ const LABELS: Readonly<Record<string, string>> = {
   bestDate: 'BEAN_DATA_BEST_DATE',
   frozenDate: 'BEAN_DATA_FROZEN_DATE',
   unfrozenDate: 'BEAN_DATA_UNFROZEN_DATE',
+};
+
+const PRODUCT_PAGE_TEXTS: Readonly<Record<ProductPageResult, string>> = {
+  read: 'AI_IMPORT_PAGE_READ',
+  unreadable: 'AI_IMPORT_PAGE_UNREADABLE',
 };
 
 const ROASTING_TYPES: readonly ChoiceOption<string>[] = [
@@ -290,6 +297,8 @@ export class BeanFormComponent {
   public readonly recognised = input(false);
   /** How many photos of the pack the import read; 0 where it is not known. */
   public readonly photoCount = input(0);
+  /** What the import made of the product page, where one was given. */
+  public readonly productPage = input<ProductPageResult | undefined>(undefined);
   /** "Scan · AI import" at the top of a new bean; `aiImport` where the import is offered. */
   public readonly quickStart = input(false);
   public readonly aiImport = input(false);
@@ -337,7 +346,11 @@ export class BeanFormComponent {
   public readonly draft = linkedSignal<BeanDraft>(() =>
     structuredClone(this.opened()),
   );
-  private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
+  /** Reset with the draft: beside a list the form stays for the entry edited next. */
+  private readonly typed = linkedSignal<ReadonlyMap<string, string>>(() => {
+    this.opened();
+    return new Map();
+  });
   protected readonly nameMissing = signal(false);
 
   protected readonly frozenOpen = linkedSignal(() =>
@@ -426,12 +439,17 @@ export class BeanFormComponent {
       })),
     };
   });
-  protected readonly originPart = computed(() =>
-    this.layout().sections.origin.includes('beanMix') ? 'all' : 'origins',
+  protected readonly showOrigins = computed(
+    () => this.layout().sections.origin.length > 0,
   );
-  protected readonly showOrigins = computed(() =>
-    this.layout().sections.origin.includes('bean_information'),
-  );
+  /** The mix and the origins have a switch each. */
+  protected readonly originPart = computed(() => {
+    const { origin } = this.layout().sections;
+    if (!origin.includes('bean_information')) {
+      return 'mix';
+    }
+    return origin.includes('beanMix') ? 'all' : 'origins';
+  });
   protected readonly moreLabelled = computed(
     () => this.layout().more.length > 1,
   );
@@ -470,6 +488,11 @@ export class BeanFormComponent {
       { count },
     );
     return `${from} ${fields}`;
+  });
+
+  protected readonly productPageText = computed(() => {
+    const result = this.productPage();
+    return result ? this.text(PRODUCT_PAGE_TEXTS[result]) : '';
   });
 
   private readonly roasterSuggest = computed<Suggest>(() => {
@@ -577,20 +600,13 @@ export class BeanFormComponent {
     };
   });
   protected readonly rating = computed(() => {
-    const value = positiveDecimal(this.draft().rating);
-    const stored = positiveDecimal(this.start().rating);
     const { scale, step } = this.ratingScale();
-    // A stored rating above today's scale is shown as it is, not cut.
-    return {
-      value,
-      max: Math.max(scale, value),
+    return beanRatingControl(
+      positiveDecimal(this.draft().rating),
+      positiveDecimal(this.start().rating),
+      scale,
       step,
-      // Whole stars on the scale 5; any other scale, or a stored rating
-      // between or beyond the stars, steps with − and +. Decided by what
-      // was stored, so the control and its focus stay while stepping.
-      stars:
-        scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
-    };
+    );
   });
 
   /** "Self-roasted from …" with the roast to read, for a bean roasted here. */

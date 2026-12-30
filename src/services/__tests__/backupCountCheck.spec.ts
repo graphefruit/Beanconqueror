@@ -93,9 +93,7 @@ async function startApp(
   });
   await TestBed.inject(UIStorage).init();
   const helper = TestBed.inject(UIExportImportHelper);
-  const popover = spyOn(helper, 'showDataCorruptionPopover').and.resolveTo(
-    false,
-  );
+  const popover = spyOn(helper, 'askAboutDataLoss').and.resolveTo();
   return { helper, popover };
 }
 

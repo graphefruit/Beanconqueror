@@ -132,7 +132,7 @@ describe('AssociatedBrewsComponent', () => {
     ).removeNarrowing();
 
     expect(shown('m', 'mill')).toEqual(['ssp', 'other', 'old']);
-    expect(announce).toHaveBeenCalledOnceWith('BREWS_FILTER_REMOVED');
+    expect(announce).toHaveBeenCalledOnceWith('LIST_FILTER_REMOVED');
   });
 
   it('counts the opening and closes', () => {

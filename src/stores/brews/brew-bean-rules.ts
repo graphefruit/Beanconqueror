@@ -1,3 +1,4 @@
+import { storedYesNo } from '../../classes/storedFields';
 import { IBrewBeanPart } from '../../interfaces/brew/iBrewBeanPart';
 import { usedBeanWeight } from '../../services/beanUsage/used-bean-weight';
 import { isStoredObject } from '../core/stored-entry-fields';
@@ -304,6 +305,7 @@ export function beansFromPreviousBrew(
  * Whether the beans of a brew let it be repeated as it is: 'gone' when one
  * was deleted, 'archived' when one is archived, else 'open'. An empty place
  * counts as archived: older repeats left one where the bean was archived.
+ * `beanOf` gives a bean as it is stored, whose mark can be a text ("no").
  */
 export function repeatBeansState(
   brew: BrewBeanFields,
@@ -315,7 +317,9 @@ export function repeatBeansState(
   if (beans.includes(undefined)) {
     return 'gone';
   }
-  return beans.some((_bean) => !!_bean?.finished) ? 'archived' : 'open';
+  return beans.some((_bean) => storedYesNo(_bean?.finished))
+    ? 'archived'
+    : 'open';
 }
 
 /**

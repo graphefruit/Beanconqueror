@@ -107,3 +107,18 @@ describe('Mill stored by older versions with null or numbers for text', () => {
     expect(stored.note).toBeNull();
   });
 });
+
+describe('Mill with an archive mark that is no yes or no', () => {
+  function finished(mark: unknown): boolean {
+    const mill = new Mill();
+    mill.initializeByObject({ finished: mark } as unknown as IMill);
+    return mill.finished;
+  }
+
+  it('is current; only a real yes archives it', () => {
+    for (const mark of ['x', 'true', 1, null]) {
+      expect(finished(mark)).withContext(String(mark)).toBeFalse();
+    }
+    expect(finished(true)).toBeTrue();
+  });
+});

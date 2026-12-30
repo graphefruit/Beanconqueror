@@ -610,7 +610,7 @@ export class Settings implements ISettings {
     this.bluetooth_scale_ignore_weight_button_active = false;
     this.bluetooth_scale_first_drip_threshold = 0.1;
     this.bluetooth_scale_espresso_just_one_cup = false;
-    this.bluetooth_scale_acaia_connection_mode = 'V2';
+    this.bluetooth_scale_acaia_connection_mode = 'V3';
 
     this.maximize_hide_value_cards_on_maximize_screen = false;
 
@@ -693,6 +693,12 @@ export class Settings implements ISettings {
     // need one, so a device without its own gets the default server again.
     if (!this.visualizer_url) {
       this.visualizer_url = 'https://visualizer.coffee/';
+    }
+    // Settings stored without a mode are from a version before it could be
+    // chosen: they keep the routine their scales connect with, only a new
+    // installation starts with the open protocol.
+    if (!settingsObj.bluetooth_scale_acaia_connection_mode) {
+      this.bluetooth_scale_acaia_connection_mode = 'V2';
     }
     // Safety check if graph_colors is missing (e.g. old backup)
     if (!this.graph_colors) {

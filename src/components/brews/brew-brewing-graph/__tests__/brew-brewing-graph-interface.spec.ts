@@ -34,6 +34,7 @@ import type { Viewport } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
 import { UplotRenderer } from '../../graph/uplot-renderer';
+import { ReferenceChoiceSheetComponent } from '../../reference-choice/reference-choice-sheet.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 /** A brew file with a custom metric whose axis hides it at first. */
@@ -277,7 +278,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         name: 'BREW_FLOW_WEIGHT',
       });
       expect(state.calc_flow.visible).toBeFalse();
-      expect(state.custom['boiler']).toEqual({
+      expect(state.custom.boiler).toEqual({
         visible: false,
         color: '#00aa00',
         name: 'Boiler',
@@ -472,10 +473,20 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       return brew;
     }
 
+    /** The choice of a reference closes with `brew`, stored as it is. */
+    function chooseReference(brew: Brew): void {
+      storedBrews[brew.config.uuid] = brew;
+      spyOn(ReferenceChoiceSheetComponent, 'open').and.resolveTo({
+        role: 'chosen',
+        key: `brew:${brew.config.uuid}`,
+        name: '',
+      });
+    }
+
     it('draws the chosen brew as reference', async () => {
       const file = flowWithMetric();
       readInternalJSONFile.and.resolveTo(file);
-      modalResult = { brew: referenceBrew() };
+      chooseReference(referenceBrew());
       await draw();
 
       await component.chooseGraphToSetAsReference();
@@ -484,7 +495,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         'brews/ref-1_flow_profile.json',
       );
       expect(component.reference_profile_raw).toBe(file);
-      expect(internals()['data']).toEqual(
+      expect(internals().data).toEqual(
         jasmine.objectContaining({
           reference_flow_profile: jasmine.objectContaining({
             type: REFERENCE_GRAPH_TYPE.BREW,
@@ -498,12 +509,12 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     it('reports a chosen reference that cannot be read and keeps the current one', async () => {
       const current = flowWithMetric();
       component.reference_profile_raw = current;
-      const data = internals()['data'] as Brew;
+      const data = internals().data as Brew;
       data.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.BREW;
       data.reference_flow_profile.uuid = 'old';
       const link = data.reference_flow_profile;
       readInternalJSONFile.and.rejectWith(new Error('not found'));
-      modalResult = { brew: referenceBrew() };
+      chooseReference(referenceBrew());
 
       await component.chooseGraphToSetAsReference();
 
@@ -521,7 +532,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('reports the reference of an edited brew when its brew was deleted', async () => {
-      const data = internals()['data'] as Brew;
+      const data = internals().data as Brew;
       data.flow_profile = 'brews/brew-1_flow_profile.json';
       data.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.BREW;
       data.reference_flow_profile.uuid = 'deleted';

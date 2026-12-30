@@ -89,12 +89,12 @@ describe('Sanremo profile pages', () => {
       expect(lines(element, 'h2 [aria-hidden=true]')).toEqual([
         'Own · 2',
         'Built in · 11',
-        'Library · 45',
+        'Library · 47',
       ]);
       expect(lines(element, 'h2 .visually-hidden')).toEqual([
         'Own, 2 profiles',
         'Built in, 11 profiles',
-        'Library, 45 profiles',
+        'Library, 47 profiles',
       ]);
       const rows = lines(element, 'ion-item ion-label');
       expect(rows).toContain(
@@ -108,7 +108,7 @@ describe('Sanremo profile pages', () => {
       expect(rows).toContain('All 11 built-in profiles');
       expect(rows).toContain('Meticulous11 profiles');
       expect(textOf(element.querySelector('p.sr-note'))).toContain(
-        'Shipped: 11 built-in and 45 from the YOUmod library',
+        'Shipped: 11 built-in and 47 from the YOUmod library',
       );
     });
 

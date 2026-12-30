@@ -169,7 +169,9 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
 
   await page.getByRole('button', { name: /^Archive, 2 vessels$/ }).click();
   // The archive as in the other lists: its chip with the count, and "+".
-  await expect(page.getByText('2 of 4 vessels')).toBeVisible();
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: '2 of 4 vessels' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Add vessel', exact: true }),
   ).toBeVisible();
