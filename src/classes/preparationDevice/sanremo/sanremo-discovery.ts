@@ -1,10 +1,14 @@
-import { WifiMachine } from '../wifi-discovery';
+import { inTime, WifiMachine } from '../wifi-discovery';
 import {
   parseSanremoIdInfo,
   parseSanremoName,
   SANREMO_PATH,
 } from './sanremo-api';
-import { sanremoGet, sanremoRequest } from './sanremo-http';
+import {
+  SANREMO_HTTP_TIMEOUT_MS,
+  sanremoGet,
+  sanremoRequest,
+} from './sanremo-http';
 import { noteYoumodFrame, YOUMOD_NOT_SEEN } from './youmod-telemetry';
 
 /**
@@ -29,8 +33,8 @@ export function isSanremoProbeHit(status: number, data: unknown): boolean {
 
 export async function probeSanremoHost(ip: string): Promise<boolean> {
   try {
-    const answer = await sanremoRequest(
-      `http://${ip}${SANREMO_PATH.runtime}`,
+    const answer = await inTime(
+      sanremoRequest(`http://${ip}${SANREMO_PATH.runtime}`, SCAN_TIMEOUT_MS),
       SCAN_TIMEOUT_MS,
     );
     return isSanremoProbeHit(answer.status, answer.data);
@@ -54,11 +58,12 @@ export interface SanremoInfo extends WifiMachine {
 
 /** What a machine tells about itself; what it does not answer stays empty. */
 export async function readSanremoInfo(url: string): Promise<SanremoInfo> {
+  const read = <T>(path: string, parse: (data: unknown) => T) =>
+    inTime(sanremoGet(url, path, parse), SANREMO_HTTP_TIMEOUT_MS);
   const [name, id, youmod] = await Promise.all([
-    sanremoGet(url, SANREMO_PATH.name, parseSanremoName).catch(() => ''),
-    sanremoGet(url, SANREMO_PATH.id, parseSanremoIdInfo).catch(() => null),
-    sanremoGet(
-      url,
+    read(SANREMO_PATH.name, parseSanremoName).catch(() => ''),
+    read(SANREMO_PATH.id, parseSanremoIdInfo).catch(() => null),
+    read(
       SANREMO_PATH.runtime,
       (data) => noteYoumodFrame(YOUMOD_NOT_SEEN, data).detected,
     ).catch(() => false),
