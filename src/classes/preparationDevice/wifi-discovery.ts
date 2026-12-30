@@ -1,7 +1,8 @@
 /**
  * Finds machines on the local network, on Android and iOS alike. Those that
- * announce themselves over mDNS are contacted at the announced address only; for
- * the others, every address in the phone's /24 is probed. UDP broadcasts would
+ * announce themselves over mDNS are contacted at the announced address first; for
+ * the others, and where no announcement led to a machine, every address in the
+ * phone's /24 is probed. UDP broadcasts would
  * need Apple's multicast entitlement on iOS.
  */
 

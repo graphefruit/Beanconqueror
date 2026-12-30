@@ -324,6 +324,33 @@ describe('MachineWizardComponent', () => {
     expect(stored.url).toBe('http://192.168.1.40');
   });
 
+  it('asks all addresses for a Xenia where no announcement comes through', async () => {
+    spyOn(window, 'fetch').and.callFake((input) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url === 'http://192.168.1.40/api/v2/status'
+        ? Promise.resolve(Response.json({ MA_STATUS: 0 }))
+        : Promise.reject(new Error('silent'));
+    });
+    let end: () => void = () => undefined;
+    TestBed.overrideProvider(DISCOVER_SERVICES, {
+      useValue: () => new Promise<void>((resolve) => (end = resolve)),
+    });
+    const known = method('XENIA');
+    known.connectedPreparationDevice.url = 'http://192.168.1.7';
+    const { fixture, element } = open(known);
+    await settle(fixture);
+    expect(element.querySelector('[role=progressbar]')).toBeNull();
+
+    end();
+    await until(
+      fixture,
+      () => !!element.querySelector('[name=machine-found]:checked'),
+    );
+    expect(element.querySelector('.m-row.radio .m-value')?.textContent).toBe(
+      '192.168.1.40',
+    );
+  });
+
   /** The rows of a list that go on when pressed, named by the list. */
   function rowsOf(element: HTMLElement, list: string): HTMLButtonElement[] {
     return [

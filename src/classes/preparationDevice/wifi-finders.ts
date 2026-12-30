@@ -14,8 +14,8 @@ export const WIFI_FINDERS: Readonly<
 };
 
 /**
- * The mDNS service type each machine announces. Only addresses announcing it are
- * probed, not the whole network. iOS also needs each type listed under
+ * The mDNS service type each machine announces. Addresses announcing it are
+ * probed first, the whole network only if no machine is among them. iOS also needs each type listed under
  * NSBonjourServices in Info.plist.
  */
 export const WIFI_SERVICES: Readonly<

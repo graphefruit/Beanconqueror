@@ -79,13 +79,13 @@ export const DISCOVER_SERVICES = new InjectionToken('DiscoverServices', {
               <span class="m-plain">{{
                 'SANREMO_MACHINE_SEARCHING' | translate
               }}</span>
-              @if (!serviceType()) {
+              @if (counting()) {
                 <span class="m-value">{{ progressText() }}</span>
               }
             </span>
           </div>
         </div>
-        @if (!serviceType()) {
+        @if (counting()) {
           <div
             class="progress"
             role="progressbar"
@@ -192,10 +192,8 @@ export class MachineWifiSearchComponent implements OnInit {
   public readonly address = input('');
   public readonly taken = output<string>();
 
-  /** The machine's mDNS service type; without one, every address is probed and progress is shown. */
-  protected readonly serviceType = computed(
-    () => WIFI_SERVICES[this.connection().type],
-  );
+  /** Every address is being probed, so there is progress to show. */
+  protected readonly counting = signal(false);
   protected readonly mode = signal<Mode>('search');
   protected readonly searching = signal(false);
   protected readonly done = signal(0);
@@ -275,10 +273,9 @@ export class MachineWifiSearchComponent implements OnInit {
     this.selected.set(undefined);
     this.done.set(0);
     this.searching.set(true);
-    const serviceType = this.serviceType();
-    const candidates = serviceType
-      ? []
-      : searchCandidates(await wifiAddress(), this.address());
+    const serviceType = WIFI_SERVICES[this.connection().type];
+    this.counting.set(!serviceType);
+    const candidates = searchCandidates(await wifiAddress(), this.address());
     if (search.signal.aborted) {
       return;
     }
@@ -302,13 +299,18 @@ export class MachineWifiSearchComponent implements OnInit {
       onFound: (ip: string, machine: WifiMachine) => this.add(ip, machine),
       onProgress: (done: number) => this.done.set(done),
     };
-    await (serviceType
-      ? probeAnnounced(
-          (onAddress) => this.discover(serviceType, onAddress),
-          find,
-          options,
-        )
-      : scanSubnet(candidates, find, options));
+    if (serviceType) {
+      await probeAnnounced(
+        (onAddress) => this.discover(serviceType, onAddress),
+        find,
+        options,
+      );
+    }
+    // Some routers block announcements, so if none led to a machine every address is probed.
+    if (!search.signal.aborted && this.found().length === 0) {
+      this.counting.set(true);
+      await scanSubnet(candidates, find, options);
+    }
     if (this.search !== search) {
       return;
     }
