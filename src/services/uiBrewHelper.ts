@@ -15,6 +15,7 @@ import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
 import { BluetoothScale } from '../classes/devices';
+import { sleep } from '../classes/devices/common/util';
 import { PressureDevice } from '../classes/devices/pressureBluetoothDevice';
 import { Preparation } from '../classes/preparation/preparation';
 import { PreparationDeviceType } from '../classes/preparationDevice';
@@ -37,6 +38,7 @@ import {
 } from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import { prefillIndex } from '../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../stores/brews/brew-prefill.store';
 import { BrewRecordings } from '../stores/brews/brew-recordings';
 import {
   brewFieldVisible,
@@ -414,6 +416,10 @@ export class UIBrewHelper {
       if (!form) {
         return false;
       }
+      // Goes through all brews after each change of them: apart from building the form, so that no
+      // frame has to wait for both.
+      this.injector.get(BrewPrefillStore).index();
+      await sleep(0);
       const modal = await this.modalController.create({
         component: form,
         id: form.COMPONENT_ID,

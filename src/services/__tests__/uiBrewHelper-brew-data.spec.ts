@@ -25,6 +25,8 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { BeanStore } from '../../stores/beans/bean.store';
 import { EMPTY_VALUES } from '../../stores/brews/brew-draft';
 import { valuesOfBrew } from '../../stores/brews/brew-draft-rules';
+import { prefillIndex } from '../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../stores/brews/brew-prefill.store';
 import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -259,6 +261,10 @@ describe('UIBrewHelper brew data', () => {
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: UIBrewStorage, useValue: brews },
+        {
+          provide: BrewPrefillStore,
+          useValue: { index: () => prefillIndex([]) },
+        },
         { provide: UIWaterStorage, useValue: { getByUUID: () => undefined } },
         { provide: BeanStore, useValue: { entries: () => beans.entries } },
         { provide: MillStore, useValue: { entries: () => mills.entries } },

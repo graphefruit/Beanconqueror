@@ -11,6 +11,11 @@ import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
+import {
+  prefillIndex,
+  type PrefillIndex,
+} from '../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../stores/brews/brew-prefill.store';
 import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { advance, withMockClock } from '../../test-utils/fake-clock';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
@@ -109,6 +114,7 @@ describe('UIBrewHelper opening the brew form', () => {
   let modalController: FakeModalController;
   let showInfoToast: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let prefill: jasmine.Spy<() => PrefillIndex>;
 
   const bean = {
     config: { uuid: 'bean-1' },
@@ -136,6 +142,7 @@ describe('UIBrewHelper opening the brew form', () => {
     modalController = new FakeModalController();
     showInfoToast = jasmine.createSpy('showInfoToast');
     trackEvent = jasmine.createSpy('trackEvent');
+    prefill = jasmine.createSpy('index').and.returnValue(prefillIndex([]));
     spyOn(UIBeanHelper, 'getInstance').and.returnValue({
       getAllBrewsForThisBean: () => [lastBrew],
     } as unknown as UIBeanHelper);
@@ -171,6 +178,7 @@ describe('UIBrewHelper opening the brew form', () => {
         },
         { provide: UIHelper, useValue: {} },
         { provide: CoffeeBluetoothDevicesService, useValue: {} },
+        { provide: BrewPrefillStore, useValue: { index: prefill } },
       ],
     });
     helper = TestBed.inject(UIBrewHelper);
@@ -207,6 +215,22 @@ describe('UIBrewHelper opening the brew form', () => {
       { brew_template: lastBrew },
       { loadSpecificLastPreparation: preparation },
     ]);
+  });
+
+  it('goes through the brews before it builds the form, a step apart', async () => {
+    const steps: string[] = [];
+    prefill.and.callFake(() => {
+      steps.push('index');
+      setTimeout(() => steps.push('frame'));
+      return prefillIndex([]);
+    });
+    modalController.prepareNextModal = () => steps.push('form');
+
+    void helper.addBrew();
+    await settle();
+    await settle();
+
+    expect(steps).toEqual(['index', 'frame', 'form']);
   });
 
   it('keeps the open brew form when a quick action, NFC tag or link asks for another one', async () => {
