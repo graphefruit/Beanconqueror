@@ -123,10 +123,19 @@ describe('Geisinger with a pressure sensor', () => {
     expect(await GeisingerPressure.hasSensor(measuring)).toBeTrue();
     values[MODEL] = '1';
     expect(await GeisingerPressure.hasSensor(measuring)).toBeFalse();
+    values[MODEL] = '?';
+    await expectAsync(GeisingerPressure.hasSensor(measuring)).toBeRejected();
     delete values[MODEL];
-    expect(await GeisingerPressure.hasSensor(measuring)).toBeTrue();
+    await expectAsync(GeisingerPressure.hasSensor(measuring)).toBeRejected();
     // Older firmware has neither characteristic.
     expect(await GeisingerPressure.hasSensor(device())).toBeFalse();
+  });
+
+  it('does not wait for ever for an answer', async () => {
+    (scope.ble as { read: () => void }).read = () => undefined;
+    const asked = GeisingerPressure.hasSensor(device(Property.READ));
+    jasmine.clock().tick(5000);
+    await expectAsync(asked).toBeRejected();
   });
 
   it('reads a charge of one digit as text', async () => {

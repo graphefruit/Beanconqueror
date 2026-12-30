@@ -2,7 +2,10 @@ import { PeripheralData } from './ble.types';
 import { Logger } from './common/logger';
 import { TemperatureDevice } from './temperatureBluetoothDevice';
 
-declare var ble: any;
+declare let ble: any;
+
+/** A read the device never answers would otherwise hold up whoever waits for it. */
+const READ_TIMEOUT_MS = 5000;
 
 /** The device sends every value as the characters of a text, e.g. "20.76". */
 export function readGeisingerText(
@@ -10,12 +13,22 @@ export function readGeisingerText(
   characteristic: string,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('No answer')),
+      READ_TIMEOUT_MS,
+    );
     ble.read(
       deviceId,
       GeisingerThermometer.SERVICE_UUID,
       characteristic,
-      (data: ArrayBuffer) => resolve(new TextDecoder().decode(data)),
-      reject,
+      (data: ArrayBuffer) => {
+        clearTimeout(timer);
+        resolve(new TextDecoder().decode(data));
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(new Error(JSON.stringify(error)));
+      },
     );
   });
 }
