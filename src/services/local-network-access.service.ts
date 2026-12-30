@@ -12,7 +12,10 @@ import { UILog } from './uiLog';
 /** The plugin, replaced in tests. */
 export const LOCAL_NETWORK = new InjectionToken('LocalNetwork', {
   // No plugin itself: it answers to every name, also to the ngOnDestroy Angular looks for.
-  factory: (): Omit<LocalNetworkPlugin, 'wifiAddress'> => ({
+  factory: (): Pick<
+    LocalNetworkPlugin,
+    'access' | 'requestAccess' | 'openSettings'
+  > => ({
     access: (options) => LocalNetwork.access(options),
     requestAccess: () => LocalNetwork.requestAccess(),
     openSettings: () => LocalNetwork.openSettings(),
