@@ -25,6 +25,7 @@
           unit="g"
           [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
           [language]="language()"
+          (typed)="setGrams($event)"
           (valueChange)="setGrams($event)"
           (announce)="sayChange($event)"
         />

@@ -26,6 +26,7 @@ import {
     [start]="start()"
     [stepMin]="stepMin()"
     [fixedDecimals]="fixed()"
+    (typed)="follows() && changed($event)"
     (valueChange)="changed($event)"
     (announce)="heard.push($event)"
   />`,
@@ -36,6 +37,7 @@ class HostComponent {
   public readonly start = signal<number | null>(null);
   public readonly stepMin = signal<number | null>(null);
   public readonly fixed = signal(false);
+  public readonly follows = signal(false);
   public readonly heard: string[] = [];
 
   public changed(next: number | null): void {
@@ -245,6 +247,56 @@ describe('StepperComponent', () => {
     expect(host().weight()).toBe(0.5);
     expect(field().value).toBe('0,5');
     expect(host().heard).toEqual([]);
+  });
+
+  describe('while a number is typed', () => {
+    async function press(text: string): Promise<void> {
+      field().value = text;
+      field().dispatchEvent(new Event('input'));
+      await settle();
+    }
+
+    beforeEach(() => host().follows.set(true));
+
+    it('tells the number so far without touching the text, and says it once at the end', async () => {
+      await press('0,');
+      expect(field().value).toBe('0,');
+      await press('0,8');
+      expect(host().weight()).toBe(0.8);
+      await press('7');
+      expect(host().weight()).toBe(1);
+      expect(field().value).toBe('7');
+      expect(host().heard).toEqual([]);
+
+      await type('7');
+      expect(field().value).toBe('1');
+      expect(host().heard).toEqual(['Timer-Start ab 1 Gramm']);
+    });
+
+    it('goes back to the value before when the text ends as no number', async () => {
+      await press('0,8');
+      await type('');
+      expect(host().weight()).toBe(0.5);
+      expect(field().value).toBe('0,5');
+      expect(host().heard).toEqual([]);
+    });
+
+    it('shows a step after the field was left as it was', async () => {
+      await press('0,8');
+      await press('0,5');
+      field().dispatchEvent(new Event('blur'));
+      buttons()[1].click();
+      await settle();
+      expect(field().value).toBe('0,6');
+    });
+
+    it('changes nothing before the end where nobody follows', async () => {
+      host().follows.set(false);
+      await press('0,8');
+      expect(host().weight()).toBe(0.5);
+      await type('0,8');
+      expect(host().weight()).toBe(0.8);
+    });
   });
 
   describe('not set', () => {
