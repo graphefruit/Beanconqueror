@@ -33,6 +33,7 @@
             [min]="1"
             [max]="maxPortions"
             [language]="language()"
+            (typed)="setCount(index, $event)"
             (valueChange)="setCount(index, $event)"
             (announce)="sayChange($event)"
           />
@@ -48,6 +49,7 @@
             unit="g"
             [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
             [language]="language()"
+            (typed)="setGrams(index, $event)"
             (valueChange)="setGrams(index, $event)"
             (announce)="sayChange($event)"
           />

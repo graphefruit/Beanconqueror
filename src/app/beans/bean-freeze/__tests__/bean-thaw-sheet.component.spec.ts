@@ -195,6 +195,19 @@ describe('BeanThawSheetComponent', () => {
     expect(THAWED_ROLE).toBe('thawed');
   });
 
+  it('names the typed grams on the button while the field still has the focus', async () => {
+    await render();
+    await choosePart();
+
+    const field = element.querySelector<HTMLInputElement>('app-stepper input');
+    field.value = '10';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(clean(main().textContent)).toBe('10 g auftauen');
+    expect(figures()[0]).toBe('Von Portion 2 bleiben eingefroren | 50 g');
+  });
+
   it('says what stays frozen when the stepper changes', async () => {
     await render();
     await choosePart();
