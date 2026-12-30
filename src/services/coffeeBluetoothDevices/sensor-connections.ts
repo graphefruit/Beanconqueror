@@ -34,6 +34,7 @@ interface Listening {
 interface SensorConnection {
   readonly sensors: Map<SensorKind, Listening>;
   startedBy: SensorKind;
+  startedAt: number;
   /** The plugin connects, is connected or connects again on its own. */
   live: boolean;
   /** Set while connected. */
@@ -41,6 +42,9 @@ interface SensorConnection {
   /** The app has ended it. */
   left: boolean;
 }
+
+/** Android gives up a direct connection after 30 s. */
+const ANDROID_CONNECT_MS = 35_000;
 
 function connectNatively(
   deviceId: string,
@@ -90,6 +94,7 @@ export class SensorConnections {
       connection = {
         sensors: new Map(),
         startedBy: kind,
+        startedAt: 0,
         live: false,
         left: false,
       };
@@ -160,13 +165,17 @@ export class SensorConnections {
     return this.connections.get(deviceId.toLowerCase())?.data;
   }
 
-  /** Android drops a waiting `ble.autoConnect` without a word when Bluetooth is turned off. */
+  /**
+   * Android drops a waiting connection without a word when Bluetooth is turned
+   * off. A `ble.connect` has its answer within ANDROID_CONNECT_MS, else it is gone.
+   */
   private mayBeDead(connection: SensorConnection): boolean {
     return (
       connection.live &&
       !connection.data &&
-      connection.startedBy === BluetoothTypes.TEMPERATURE &&
-      Capacitor.getPlatform() === 'android'
+      Capacitor.getPlatform() === 'android' &&
+      (connection.startedBy === BluetoothTypes.TEMPERATURE ||
+        Date.now() - connection.startedAt > ANDROID_CONNECT_MS)
     );
   }
 
@@ -195,6 +204,7 @@ export class SensorConnections {
     kind: SensorKind,
   ): void {
     connection.startedBy = kind;
+    connection.startedAt = Date.now();
     connection.live = true;
     connectNatively(
       deviceId,
