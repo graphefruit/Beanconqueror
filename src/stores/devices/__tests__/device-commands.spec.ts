@@ -9,9 +9,15 @@ import {
 } from '../../../classes/devices';
 import { Logger } from '../../../classes/devices/common/logger';
 import { StorageClass } from '../../../classes/storageClass';
+import { IKnownBluetoothDevice } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { SectionHarness } from '../../../test-utils/settings-section-harness';
-import { rolePatch, scaleValuesPatch } from '../../settings/scale-role-rules';
+import {
+  rolePatch,
+  scaleValuesPatch,
+  setupValues,
+} from '../../settings/scale-role-rules';
 import { DeviceCommands } from '../device-commands';
 
 const E = 'AA:BB:CC:DD:EE:0E';
@@ -80,7 +86,19 @@ describe('DeviceCommands', () => {
     );
 
     it('lets the chooser connect a scale', async () => {
+      const title = document.createElement('h1');
+      title.tabIndex = -1;
+      document.body.append(title);
+      harness.modal.querySelector.and.returnValue(title);
+
       await devices.connect(BluetoothTypes.SCALE);
+
+      // Shown, the chooser starts on its title.
+      expect(harness.modal.querySelector).toHaveBeenCalledWith(
+        'app-sheet-head h1',
+      );
+      expect(document.activeElement).toBe(title);
+      title.remove();
 
       expect(harness.modalCtrl.create.calls.mostRecent().args).toEqual([
         jasmine.objectContaining({
@@ -88,6 +106,23 @@ describe('DeviceCommands', () => {
         }),
       ]);
       expect(harness.modal.onWillDismiss.calls.any()).toBeTrue();
+      // On a phone it fills the screen.
+      expect(
+        harness.modalCtrl.create.calls.mostRecent().args[0].cssClass,
+      ).toBeUndefined();
+    });
+
+    it('opens the chooser as a dialog on a tablet', async () => {
+      const layout = TestBed.inject(TabletLayoutService) as {
+        tablet: () => boolean;
+      };
+      layout.tablet = () => true;
+
+      await devices.connect(BluetoothTypes.SCALE);
+
+      expect(
+        harness.modalCtrl.create.calls.mostRecent().args[0].cssClass,
+      ).toEqual(['bq-sheet', 'bq-device-chooser']);
     });
 
     it('disconnects the connected scale before it forgets it', async () => {
@@ -246,10 +281,11 @@ describe('DeviceCommands', () => {
       harness.bluetooth.getScale.and.returnValue({
         device_id: E,
       } as BluetoothScale);
-      const before = devices.scaleState();
+      const before = devices.inUseState(BluetoothTypes.SCALE);
       const entry = devices.known(BluetoothTypes.SCALE, F);
 
       expect(await devices.forget(BluetoothTypes.SCALE, F)).toBeTrue();
+      const after = devices.inUseState(BluetoothTypes.SCALE);
 
       expect(steps).toEqual([`disconnectById ${F} (scale_id ${E})`]);
       expect(harness.stored().scale_setups).toEqual([{ id: E, role: 'all' }]);
@@ -257,13 +293,95 @@ describe('DeviceCommands', () => {
         harness.stored().known_bluetooth_devices.map((each) => each.id),
       ).toEqual([E]);
 
-      await devices.restore(entry, before);
+      await devices.restore(entry, before, after);
       expect(harness.stored().scale_setups).toEqual(
         TWO_SCALES.scale_setups as never,
       );
       expect(
         harness.stored().known_bluetooth_devices.map((each) => each.id),
       ).toEqual([E, F]);
+    });
+
+    it('gives both scales their own values back when forgetting one is undone', async () => {
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+      await editor.change({
+        bluetooth_scale_stay_connected: true,
+        bluetooth_command_delay: 120,
+        bluetooth_scale_acaia_connection_mode: 'V2',
+        acaia_heartbeat_command_delay: 700,
+        scale_setups: [
+          { id: E, role: 'all' },
+          {
+            id: F,
+            role: 'filter',
+            stay_connected: false,
+            command_delay: 300,
+            acaia_mode: 'V3',
+            acaia_heartbeat: 500,
+          },
+        ],
+      });
+      const values = () =>
+        [E, F].map((id) => setupValues(harness.stored(), id));
+      const before = values();
+      const scales = devices.inUseState(BluetoothTypes.SCALE);
+      const entry = devices.known(BluetoothTypes.SCALE, E);
+
+      expect(await devices.forget(BluetoothTypes.SCALE, E)).toBeTrue();
+      // The scale left over is for everything, so its values are the global ones.
+      expect(harness.stored().bluetooth_command_delay).toBe(300);
+
+      expect(
+        await devices.restore(
+          entry,
+          scales,
+          devices.inUseState(BluetoothTypes.SCALE),
+        ),
+      ).toBeTrue();
+      expect(values()).toEqual(before);
+    });
+
+    it('keeps a value of the other scale that was changed while the undo was offered', async () => {
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+      const before = devices.inUseState(BluetoothTypes.SCALE);
+      const entry = devices.known(BluetoothTypes.SCALE, F);
+      expect(await devices.forget(BluetoothTypes.SCALE, F)).toBeTrue();
+      const after = devices.inUseState(BluetoothTypes.SCALE);
+      await editor.change({ bluetooth_scale_acaia_connection_mode: 'V1' });
+
+      expect(await devices.restore(entry, before, after)).toBeTrue();
+
+      expect(harness.stored().bluetooth_scale_acaia_connection_mode).toBe('V1');
+      expect(harness.stored().scale_setups).toEqual(
+        TWO_SCALES.scale_setups as never,
+      );
+    });
+
+    it('leaves the scales as they are when forgetting a device of another kind is undone', async () => {
+      const thermometer: IKnownBluetoothDevice = {
+        ...scale('T1'),
+        kind: BluetoothTypes.TEMPERATURE,
+        type: 'MEATER',
+      };
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+      await editor.change((current) => ({
+        known_bluetooth_devices: [
+          ...(current.known_bluetooth_devices as IKnownBluetoothDevice[]),
+          thermometer,
+        ],
+      }));
+      const scales = devices.inUseState(BluetoothTypes.TEMPERATURE);
+
+      expect(await devices.forget(BluetoothTypes.TEMPERATURE, 'T1')).toBeTrue();
+      const after = devices.inUseState(BluetoothTypes.TEMPERATURE);
+      // Changed while the undo was offered.
+      await editor.change({ bluetooth_command_delay: 400 });
+
+      expect(await devices.restore(thermometer, scales, after)).toBeTrue();
+      expect(
+        harness.stored().known_bluetooth_devices.map((each) => each.id),
+      ).toEqual([E, F, 'T1']);
+      expect(harness.stored().bluetooth_command_delay).toBe(400);
     });
 
     it('keeps the connected scale listed when it could not be disconnected', async () => {
@@ -337,6 +455,65 @@ describe('DeviceCommands', () => {
     });
   });
 
+  describe('undoing forgetting the device in use', () => {
+    const POPSICLE = {
+      kind: BluetoothTypes.PRESSURE,
+      type: 'POPSICLE',
+      id: 'P1',
+      name: 'Popsicle',
+      label: '',
+      last_connected: 100,
+      platform: 'android' as const,
+    };
+
+    beforeEach(() =>
+      given({
+        pressure_id: 'P1',
+        pressure_type: 'POPSICLE',
+        known_bluetooth_devices: [POPSICLE],
+      } as Partial<ISettings>),
+    );
+
+    async function forgetPopsicle() {
+      const before = devices.inUseState(BluetoothTypes.PRESSURE);
+      const entry = devices.known(BluetoothTypes.PRESSURE, 'P1');
+      expect(await devices.forget(BluetoothTypes.PRESSURE, 'P1')).toBeTrue();
+      expect(harness.stored().pressure_id).toBe('');
+      return {
+        before,
+        entry,
+        after: devices.inUseState(BluetoothTypes.PRESSURE),
+      };
+    }
+
+    it('makes it the device in use again, so that it connects on the next start', async () => {
+      const { before, entry, after } = await forgetPopsicle();
+
+      expect(await devices.restore(entry, before, after)).toBeTrue();
+
+      expect(harness.stored().pressure_id).toBe('P1');
+      expect(harness.stored().pressure_type).toBe('POPSICLE');
+      expect(harness.stored().known_bluetooth_devices).toEqual([
+        POPSICLE,
+      ] as never);
+      // It stays disconnected until then.
+      expect(harness.bluetooth.disconnectById.calls.count()).toBe(1);
+    });
+
+    it('keeps a device connected in the meantime in use', async () => {
+      const { before, entry, after } = await forgetPopsicle();
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+      await editor.change({ pressure_id: 'P2' });
+
+      await devices.restore(entry, before, after);
+
+      expect(harness.stored().pressure_id).toBe('P2');
+      expect(
+        harness.stored().known_bluetooth_devices.map((each) => each.id),
+      ).toEqual(['P1']);
+    });
+  });
+
   for (const [type, id, disconnect] of [
     [BluetoothTypes.PRESSURE, 'pressure_id', 'disconnectPressureDevice'],
     [
@@ -360,7 +537,7 @@ describe('DeviceCommands', () => {
       expect(harness.stored()[id]).toBe('');
       // Ends a native connecting that still waits for the forgotten device.
       expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([
-        ['device-1'],
+        ['device-1', type],
       ]);
       // Forgotten first, so that the reconnect chain ends.
       expect(storedWhenDisconnected).toBe('');

@@ -57,7 +57,8 @@ backups would otherwise replace it with the stored data within seconds of the
 next change, so the next start can offer the restore again. The automatic
 backup of the day is still written.
 
-When the database could not be read at start-up, it is not taken for an
+When the database could not be read at start-up, on iOS also after the app
+loaded its page again once, it is not taken for an
 empty one: nothing is imported by itself and the start does not go on. The
 app asks to close it and start it again, which mostly helps, or to choose a
 backup (see "Going back"); `Beanconqueror.zip` comes first, as it normally
@@ -73,7 +74,22 @@ current data could not be read at start-up`). When the data can be read by
 then, the import is one like any other: the file is written first, and
 nothing is imported when that fails. Without a copy in memory nothing can be rolled back either: when
 storing the import fails, the app says that the data can be incomplete and
-that no backup of it was saved, and asks again.
+that no backup of it was saved, and asks again. Into a database that takes no
+writes either, as one that could not be opened, nothing is imported: the app
+only says that the import was not successful, and asks again.
+
+A database that does not open at all takes no import. The first time it only asks to start the app again. When the next
+start fails as well and the device still stores other things (so its storage
+is neither full nor out of reach), it offers a new one: it shows what
+`Beanconqueror.zip` holds and when it was written, and once the user agrees,
+the old database is deleted and the page loaded again. That start finds no
+data and restores `Beanconqueror.zip` by itself, also when the app was closed
+in between. What was entered after that backup is lost with the old database,
+as are the values no backup holds: passwords, API keys, tokens and webhook
+addresses. Photos and flow profile files are not in the database and stay.
+When nothing helps, as while the database gives no answer or could not be
+deleted, the app offers the list of backups to share one: only a new
+installation is left then, which deletes photos and flow profile files too.
 
 The file is the same ZIP an export writes. It holds no passwords, API keys,
 tokens or webhook addresses (they stay on the device, and an import keeps

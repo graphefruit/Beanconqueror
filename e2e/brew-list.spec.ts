@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
-import { chooseInBrewSelect } from './support/brew-form';
+import { chooseInBrewSelect, tapAddBrew } from './support/brew-form';
 import {
   BREW_MILLS,
   brewCard,
@@ -31,7 +31,7 @@ import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { toast } from './support/toast';
-import { isUncovered, scrollToEnd } from './support/virtual-list';
+import { isUncovered, scrollToEnd, tallScreen } from './support/virtual-list';
 
 /**
  * The brew list: the current brews newest first, the archive as
@@ -79,6 +79,8 @@ test('the current brews come newest first, the archive row adds the archived one
   page,
 }) => {
   await startWithBrews(page);
+  // All its brews at once: a list renders only those near the screen.
+  await tallScreen(page);
   await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
   await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
 
@@ -128,9 +130,13 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
   page,
 }) => {
   const data = createBrewListDataSet();
+  // All its brews at once: a list renders only those near the screen.
+  await tallScreen(page);
   const electric = data.MILL.find((mill) => mill.name === BREW_MILLS.electric)!;
   const [template] = data.BREWS;
   const odd = 'brew-0000-4000-8000-list00000009';
+  // One brew more than the screen above has room for.
+  await page.setViewportSize({ width: 390, height: 4000 });
   await startWithBrews(page, {
     ...data,
     MILL: [
@@ -154,12 +160,15 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
       },
     ],
   });
-  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
-  // The brew of the imported grinder is in neither list, but counts in the total.
+  // The imported grinder is current, as in the list of the grinders, and so is
+  // its brew, made at the same second as the newest one and stored after it.
+  await expect.poll(() => shownBrews(page)).toEqual([odd, ...CURRENT]);
   await archiveRow(page).click();
-  await expect.poll(() => shownBrews(page)).toEqual([...CURRENT, ...ARCHIVED]);
+  await expect
+    .poll(() => shownBrews(page))
+    .toEqual([odd, ...CURRENT, ...ARCHIVED]);
   await expect(filterChip(page, 'Archived')).toBeVisible();
-  await expect(listStatus(page, '8 of 9 brews')).toBeVisible();
+  await expect(listStatus(page, '9 of 9 brews')).toBeVisible();
 });
 
 test('brews and beans in the forms older versions stored them', async ({
@@ -438,18 +447,16 @@ test('a brew added on Home is on the screen when the list is shown again', async
   const known = new Set(before?.map((brew) => brew.config.uuid));
 
   await openTab(page, 'Home');
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: 'New brew' })
-    .filter({ visible: true })
-    .click();
+  await tapAddBrew(page);
   // A new brew starts with the method used last; the V60 has an amount of water.
   await chooseInBrewSelect(page, 'Preparation', 'V60');
   await page.getByRole('textbox', { name: 'Dose (g)' }).fill('18');
   await page.getByRole('textbox', { name: /^Amount of water/ }).fill('300');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(currentMainNavItem(page, 'Brews')).toBeVisible();
+  // Home stays after the save; the brew is looked for once the list is back.
+  await expect(currentMainNavItem(page, 'Home')).toBeVisible();
+  await openTab(page, 'Brews');
 
   let added: string | undefined;
   await expect

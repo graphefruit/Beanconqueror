@@ -33,7 +33,7 @@ import { toast } from './support/toast';
 
 /** The section headings of the groups, below the page title (web build). */
 const SECTIONS: Record<SettingsGroup, string[]> = {
-  Devices: ['Bluetooth devices', 'Machines', 'For all devices'],
+  Devices: ['Bluetooth devices', 'For all devices'],
   Brewing: ['Timer', 'Card & fields', 'Rating'],
   Beans: ['Stock', 'Rating', 'Fields'],
   'Data & backup': ['Status', 'Restore', 'Excel', 'On this device'],
@@ -111,7 +111,11 @@ test('every group opens from the hub and leads back', async ({ page }) => {
     await page
       .getByRole('banner')
       .filter({ hasText: group })
-      .getByRole('button', { name: 'Back', exact: true })
+      // The devices name where Back leads, as their pages do.
+      .getByRole('button', {
+        name: group === 'Devices' ? 'Back to Profile' : 'Back',
+        exact: true,
+      })
       .click();
     await expect(page).toHaveURL(/\/home\/profile$/);
   }
@@ -400,17 +404,15 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
   await choose(page, 'Provider', 'OpenAI');
   const key = textField(page, /^API key/);
   await key.fill('sk-test-7Qx2');
-  // Saved once the field is left; hidden, it is said by its last characters.
+  // Saved once the field is left; hidden, only dots show and it is said hidden.
   await page.keyboard.press('Tab');
   const show = page.getByRole('button', { name: 'Show API key', exact: true });
   await expect(show).toBeFocused();
   await expect(show).toHaveText('Show');
   await expect(show).not.toHaveAttribute('aria-pressed');
   await expect(key).toHaveAttribute('type', 'password');
-  // The browser may set a space before the comma of the hidden words.
-  await expect(key).toHaveAccessibleName(
-    /^API key ?, hidden, ends in 7 Q x 2$/,
-  );
+  // The browser may set a space before the comma of the hidden word.
+  await expect(key).toHaveAccessibleName(/^API key ?, hidden$/);
   await expect
     .poll(() => stored(page, ['cloud_ai_api_key']))
     .toEqual({ cloud_ai_api_key: 'sk-test-7Qx2' });

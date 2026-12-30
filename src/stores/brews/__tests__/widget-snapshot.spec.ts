@@ -107,6 +107,12 @@ describe('buildWidgetSnapshot', () => {
     expect(buildWidgetSnapshot([], beans, NOW).openBeans).toBe(3);
   });
 
+  it('reads an archive mark the Excel import kept as text as the bean list does', () => {
+    const beans = [{ finished: 'no' }, { finished: 'yes' }, { finished: 1 }];
+
+    expect(buildWidgetSnapshot([], beans, NOW).openBeans).toBe(1);
+  });
+
   it('ends the day at the next local midnight, also across a change of the clock', () => {
     // In zones with daylight saving time this day has 23 or 25 hours.
     const sunday = moment('2026-10-25 12:00', 'YYYY-MM-DD HH:mm').valueOf();

@@ -54,7 +54,7 @@
   <ion-content>
     <!-- Photos and name in one card, each field with its name above it. -->
     <div class="bq-card top">
-      <photo-add [(data)]="photos" />
+      <photo-add [(data)]="photos" [name]="waterForm.name().value()" />
       <div class="bq-field-group">
         <span class="bq-field-label" id="water-form-name-label">{{ 'NAME' | translate }}</span>
         <ion-input

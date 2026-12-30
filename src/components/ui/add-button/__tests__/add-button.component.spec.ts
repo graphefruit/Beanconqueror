@@ -67,6 +67,30 @@ describe('AddButtonComponent', () => {
     expect(host().hasAttribute('inert')).toBeTrue();
   });
 
+  // Messages stand above its place (UIToast), also while it is away.
+  it('keeps its place while away, only the button slides out', async () => {
+    // Read where the slide ends, with the space the app's theme defines.
+    const still = document.createElement('style');
+    still.textContent =
+      ':root { --bq-space-4: 16px; } app-add-button, app-add-button * { transition: none !important; }';
+    document.head.append(still);
+    try {
+      const place = host().getBoundingClientRect().top;
+
+      fixture.componentInstance.away.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getComputedStyle(host()).transform).toBe('none');
+      expect(host().getBoundingClientRect().top).toBe(place);
+      const button = getComputedStyle(host().querySelector('button'));
+      expect(button.opacity).toBe('0');
+      expect(button.transform).not.toBe('none');
+    } finally {
+      still.remove();
+    }
+  });
+
   // Hidden, it is no stop of Tab nor of a screen reader; it comes back once
   // the search is left or empty with the keyboard closed (ListHeadComponent).
   it('makes room while the search is used and leaves every reach meanwhile', async () => {

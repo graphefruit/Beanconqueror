@@ -78,6 +78,40 @@ describe('openSheet', () => {
     });
   });
 
+  it('opens tall and, on a tablet, wide when asked', async () => {
+    const modals = fakeModals({});
+
+    await openSheet(modals.controller, {
+      component: TestSheetComponent,
+      props: {},
+      tablet: true,
+      tall: true,
+      wide: true,
+    });
+
+    expect(modals.created[0].cssClass).toEqual([
+      'bq-sheet',
+      'bq-sheet--tall',
+      'bq-sheet--wide',
+    ]);
+  });
+
+  it('only dims what lies behind a sheet that changes it', async () => {
+    const modals = fakeModals({});
+
+    await openSheet(modals.controller, {
+      component: TestSheetComponent,
+      props: {},
+      tablet: true,
+      seeThrough: true,
+    });
+
+    expect(modals.created[0].cssClass).toEqual([
+      'bq-sheet',
+      'bq-sheet--see-through',
+    ]);
+  });
+
   it('passes the guard against closing on', async () => {
     const modals = fakeModals({});
     const canDismiss = () => Promise.resolve(false);
@@ -134,6 +168,26 @@ describe('openSheet', () => {
         focus: true,
       });
       expect(marked.shadowRoot?.activeElement).toBe(inner);
+    } finally {
+      modals.shown.remove();
+    }
+  });
+
+  it('focuses the title of the sheet when asked', async () => {
+    const modals = fakeModals({});
+    const title = document.createElement('h1');
+    title.tabIndex = -1;
+    modals.shown.appendChild(title);
+    document.body.appendChild(modals.shown);
+
+    try {
+      await openSheet(modals.controller, {
+        component: TestSheetComponent,
+        props: {},
+        tablet: false,
+        focus: 'title',
+      });
+      expect(document.activeElement).toBe(title);
     } finally {
       modals.shown.remove();
     }

@@ -60,6 +60,12 @@ function createFakeFiles(_paths: string[] = [], _available = true) {
       stored.set(_path, _data);
       return Promise.resolve();
     },
+    copy: (_from, _to) => {
+      stored.set(_to, stored.get(_from));
+      return failing.write
+        ? Promise.reject(new Error('disk full'))
+        : Promise.resolve();
+    },
     rename: (_from, _to) => {
       const data = stored.get(_from);
       if (failing.rename || data === undefined || stored.has(_to)) {
@@ -503,6 +509,32 @@ describe('PreImportBackupService', () => {
       'Beanconqueror_pre_import_2026-11-03_10-00-00-000Z.zip',
       'Beanconqueror_pre_migration_UPDATE_16_2026-11-01_12-00-00-000Z.zip',
     ]);
+  });
+
+  it('copies an internal backup it cannot read as it is, listed as a declined one', async () => {
+    const fake = createFakeFiles(['Beanconqueror.zip']);
+    const { service } = setUp(fake.files);
+
+    const kept = await service.copyDeclined(
+      'Beanconqueror.zip',
+      new Date(Date.UTC(2026, 10, 1, 12, 0, 0, 0)),
+    );
+
+    expect(kept).toBe(declinedBackupPath('2026-11-01_12-00-00-000'));
+    expect(fake.stored.get(kept)).toBe(fake.stored.get('Beanconqueror.zip'));
+    expect(fake.stored.size).toBe(2);
+  });
+
+  it('leaves nothing behind when the copy fails, and says so', async () => {
+    const fake = createFakeFiles(['Beanconqueror.zip']);
+    const { service } = setUp(fake.files);
+    fake.failing.write = true;
+
+    await expectAsync(
+      service.copyDeclined('Beanconqueror.zip'),
+    ).toBeRejectedWithError('disk full');
+
+    expect([...fake.stored.keys()]).toEqual(['Beanconqueror.zip']);
   });
 
   it('never deletes a declined internal backup in the rotation and lists it by its time', async () => {

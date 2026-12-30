@@ -8,6 +8,7 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
+import { AppClock } from '../../core/app-clock';
 import { SettingsStore } from '../../settings/settings.store';
 import { BrewListStore } from '../brew-list.store';
 import {
@@ -50,7 +51,36 @@ describe('buildBrewOverview', () => {
       count: 0,
       lastBrewAt: undefined,
       recent: [],
+      week: 0,
+      newestByMethod: new Map(),
     });
+  });
+
+  it('keeps the three newest, counts the week and finds the newest of each method', () => {
+    const overview = buildBrewOverview(
+      [
+        storedBrew('a', 5),
+        storedBrew('b', 12, { method_of_preparation: 'aero' }),
+        storedBrew('c', 9),
+        storedBrew('d', 20, { method_of_preparation: '' }),
+        storedBrew('e', 10, { method_of_preparation: 'aero' }),
+        storedBrew('f', 30),
+      ],
+      (brew) => (brew.config as { uuid: string }).uuid !== 'f',
+      { from: 9, to: 20 },
+    );
+
+    expect(uuids(overview.recent)).toEqual(['d', 'b', 'e']);
+    expect(overview.week).toBe(3);
+    expect(
+      [...overview.newestByMethod].map(([method, brew]) => [
+        method,
+        (brew.config as { uuid: string }).uuid,
+      ]),
+    ).toEqual([
+      ['prep', 'f'],
+      ['aero', 'b'],
+    ]);
   });
 
   it('counts entries that are no objects but never shows them', () => {
@@ -69,6 +99,8 @@ describe('buildBrewOverview', () => {
       count: 1,
       lastBrewAt: 0,
       recent: [],
+      week: 0,
+      newestByMethod: new Map(),
     });
   });
 
@@ -88,7 +120,7 @@ describe('buildBrewOverview', () => {
     const took = performance.now() - began;
 
     expect(overview.count).toBe(30000);
-    expect(overview.recent.length).toBe(10);
+    expect(overview.recent.length).toBe(3);
     expect(overview.lastBrewAt).toBe(1_600_000_000 + 29999 * 600);
     expect(instances).not.toHaveBeenCalled();
     expect(took).toBeLessThan(100);
@@ -117,6 +149,8 @@ describe('BrewOverviewStore', () => {
   let mills: FakeStoreSource;
   let preparations: FakeStoreSource;
   let settings: WritableSignal<Partial<ISettings>>;
+  // Thursday, 17 December 2026; the week began on Monday the 14th.
+  const today = signal(new Date(2026, 11, 17).getTime());
 
   beforeEach(async () => {
     brews = new FakeStoreSource();
@@ -133,6 +167,7 @@ describe('BrewOverviewStore', () => {
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: SettingsStore, useValue: { settings } },
+        { provide: AppClock, useValue: { today } },
       ],
     });
     await beans.load([
@@ -168,6 +203,8 @@ describe('BrewOverviewStore', () => {
       count: 0,
       lastBrewAt: undefined,
       recent: [],
+      week: 0,
+      newestByMethod: new Map(),
     });
 
     await brews.load(stored);
@@ -178,8 +215,6 @@ describe('BrewOverviewStore', () => {
       'gone',
       'oldPrep',
       'oldMill',
-      'oldBean',
-      'current',
     ]);
 
     brews.change([...stored, storedBrew('new', 9)]);
@@ -263,6 +298,25 @@ describe('BrewOverviewStore', () => {
     ]);
 
     expect(uuids(store.overview().recent)).toEqual([]);
+  });
+
+  it('counts the brews of the week from Monday on, anew in the next week', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    const at = (day: number, hour = 12) =>
+      new Date(2026, 11, day, hour).getTime() / 1000;
+    await brews.load([
+      storedBrew('sunday', at(13, 23)),
+      storedBrew('monday', at(14, 0)),
+      storedBrew('thursday', at(17)),
+      storedBrew('next', at(21, 7)),
+    ]);
+
+    expect(store.overview().week).toBe(2);
+
+    today.set(new Date(2026, 11, 21).getTime());
+
+    expect(store.overview().week).toBe(1);
+    today.set(new Date(2026, 11, 17).getTime());
   });
 
   it('reads the brews once per change', async () => {

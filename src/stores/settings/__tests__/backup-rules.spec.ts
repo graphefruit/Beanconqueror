@@ -195,9 +195,9 @@ describe('backup rules', () => {
       ).toEqual(['s1', 's5']);
     });
 
-    it('takes the newest of more brews than the most, newest first, and keeps the order of fewer', () => {
+    it('takes the first of more brews than the most, which come newest first, and keeps the order of fewer', () => {
       const brews = Array.from({ length: 3 }, (_, i) =>
-        brew(`b${i}`, 'sanremo', { stopAtWeight: 36 }),
+        brew(`b${2 - i}`, 'sanremo', { stopAtWeight: 36 }),
       );
 
       expect(
@@ -205,8 +205,8 @@ describe('backup rules', () => {
       ).toEqual(['b2', 'b1']);
       expect(
         uuids(brewsStoppedByWeight('sanremo', preparations, brews, 3)),
-      ).toEqual(['b0', 'b1', 'b2']);
-      expect(uuids(brews)).toEqual(['b0', 'b1', 'b2']);
+      ).toEqual(['b2', 'b1', 'b0']);
+      expect(uuids(brews)).toEqual(['b2', 'b1', 'b0']);
     });
   });
 

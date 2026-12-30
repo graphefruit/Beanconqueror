@@ -166,13 +166,40 @@ describe('FieldExtractionService', () => {
   });
 
   it('asks nothing about the origin when the person hides it', async () => {
-    params = shown({ bean_information: false });
+    params = shown({ bean_information: false, beanMix: false });
 
     const bean = await service.extractAllFields(LABEL, ['en']);
 
     expect(asked).not.toContain('beanMix');
     expect(asked).not.toContain('country');
     expect(bean.bean_information.length).toBe(1);
+    // Not looked for, so not known.
+    expect(bean.beanMix).toBe('UNKNOWN' as typeof bean.beanMix);
+  });
+
+  it('asks for the mix alone when the person shows it without the origins', async () => {
+    params = shown({ bean_information: false, beanMix: true });
+    answers.beanMix = 'BLEND';
+
+    const bean = await service.extractAllFields(LABEL, ['en']);
+
+    expect(asked).toContain('beanMix');
+    expect(asked).not.toContain('country');
+    expect(asked).not.toContain('blend');
+    expect(bean.beanMix).toBe('BLEND' as typeof bean.beanMix);
+  });
+
+  it('takes a bean without a mix or an origin on its label for no single origin', async () => {
+    for (const field of ['beanMix', 'country', 'region', 'variety']) {
+      answers[field] = 'NOT_FOUND';
+    }
+    answers.processing = 'NOT_FOUND';
+    answers.elevation = 'NOT_FOUND';
+
+    const bean = await service.extractAllFields(LABEL, ['en']);
+
+    expect(bean.bean_information[0].country).toBe('');
+    expect(bean.beanMix).toBe('UNKNOWN' as typeof bean.beanMix);
   });
 
   it('drops answers that fail their check or are not on the label', async () => {

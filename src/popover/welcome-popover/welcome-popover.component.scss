@@ -1,32 +1,82 @@
+// The welcome and the steps of "Set up" as a page of the start.
+@use '../../theme/start-page';
+
+// The home indicator is kept clear by .ion-page and by Ionic in the
+// scrolling content of a full-screen modal; here it would count twice.
 :host {
-  swiper-slide {
-    div {
-      margin-bottom: 20px;
-    }
-  }
-  [hidden] {
-    display: none;
+  padding-bottom: 0;
+}
+
+// A cup drawn in lines, quiet beside the title.
+.hero {
+  align-self: center;
+  width: 88px;
+  height: 88px;
+  margin-block-start: calc(var(--bq-space-8) + var(--bq-space-2));
+  color: var(--bq-text-secondary);
+}
+
+.centred,
+.lead {
+  text-align: center;
+}
+
+.lead {
+  margin: 0 0 var(--bq-space-2);
+  color: var(--bq-text-secondary);
+  line-height: 1.45;
+}
+
+.position {
+  margin: var(--bq-space-1) 0 var(--bq-space-2);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+}
+
+// Done and current steps thick in the accent, those to come as a line.
+.bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  align-items: center;
+  height: 4px;
+
+  i {
+    height: 2px;
+    border-radius: 1px;
+    background: var(--bq-border-strong);
   }
 
-  ion-icon {
-    width: 100%;
-    height: 100%;
+  i.on {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--bq-text-accent);
   }
+}
 
-  ion-title {
-    padding: 0px;
+.hint {
+  text-align: center;
+}
+
+// In a step "Skip" and the main button side by side, each as wide as its
+// words need ("Add a bean" stays on one line); below each other once both do
+// not fit.
+.answers.side {
+  flex-direction: row;
+  flex-wrap: wrap;
+
+  ion-button {
+    flex: 1 1 auto;
+    width: auto;
   }
+}
 
-  .welcome-content-text {
-    text-align: left;
-    padding-inline-start: var(--padding-start, 16px);
-    padding-inline-end: var(--padding-end, 16px);
-  }
-
-  ion-header,
-  ion-content,
-  ion-footer {
-    background: var(--ion-color-light);
-    --background: var(--ion-color-light);
+// A narrow screen keeps the words in view.
+@media (max-width: 359px) {
+  .hero {
+    width: 64px;
+    height: 64px;
+    margin-block-start: var(--bq-space-3);
   }
 }

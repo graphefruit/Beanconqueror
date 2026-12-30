@@ -145,7 +145,10 @@ test('saving an edited green bean stores the changed values', async ({
     page.getByRole('button', { name: 'Buy date: 30.01.2026' }),
   ).toBeVisible();
   // What is left after the roasts of the green bean.
-  await expect(page.getByText('Stock', { exact: true })).toBeVisible();
+  await expect(
+    // eslint-disable-next-line playwright/no-raw-locators -- the form by its id, as Home also says "Stock"
+    page.locator('#bean-form').getByText('Stock', { exact: true }),
+  ).toBeVisible();
   await openMoreFields(page);
   await expect(page.getByRole('switch', { name: 'Archive' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add Photo' })).toBeVisible();

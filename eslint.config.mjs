@@ -81,11 +81,6 @@ const REDESIGN_SYNTAX = [
     message: 'Report to the parent through output() (R3).',
   },
   {
-    selector: 'NewExpression[callee.name="Chart"]',
-    message:
-      'Graphs draw with the uPlot renderer (src/components/brews/graph), not Chart.js.',
-  },
-  {
     selector:
       'CallExpression[callee.object.name="Camera"][callee.property.name="getPhoto"]',
     message: 'Photos go through UIImage and its error handling.',
@@ -402,6 +397,7 @@ export default defineConfig(
       'src/app/mill/**/*.ts',
       'src/app/beans/bean-form/**/*.ts',
       'src/app/beans/ai-import/**/*.ts',
+      'src/app/beans/bean-freeze/**/*.ts',
       'src/app/equipment/**/*.ts',
       'src/app/water-section/water/**/*.ts',
       'src/app/vessel/**/*.ts',

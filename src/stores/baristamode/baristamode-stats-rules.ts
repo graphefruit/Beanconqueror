@@ -17,6 +17,10 @@ export interface StatsShot {
 
 export type StatsSegment = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ALL_TIME';
 
+/** The charts of the barista statistics, each a card of the statistics. */
+export type BaristaCardId =
+  'barista.accuracy' | 'barista.timeline' | 'barista.averages';
+
 export interface ShotTotals {
   readonly count: number;
   /** Mean distance between the weight aimed at and the weight in the cup. */
@@ -31,21 +35,42 @@ export interface ShotTotals {
 /** Shots per accuracy: perfect, excellent, good, miss. */
 export type AccuracyCounts = readonly [number, number, number, number];
 
+/** The shots of one pressure profile per time bucket. */
+export interface ProfileCounts {
+  readonly profile: string;
+  readonly counts: readonly number[];
+  readonly total: number;
+  /** The bucket with the most shots, the first of equal ones. */
+  readonly top: number;
+}
+
 /** Shots per pressure profile and time bucket of the window. */
 export interface ProfileTimeline {
-  readonly labels: readonly string[];
-  readonly profiles: readonly {
-    readonly profile: string;
-    readonly counts: readonly number[];
-  }[];
+  /** Start of each bucket, in unix seconds. */
+  readonly at: readonly number[];
+  /** The profiles with shots in the buckets. */
+  readonly profiles: readonly ProfileCounts[];
+  readonly total: number;
 }
+
+/**
+ * The ratios of the profiles from low to high, by their index; profiles
+ * without a ratio are left out. `same` when every profile has one and all
+ * are equal; `none` when there are fewer than two different ones.
+ */
+export type RatioSpan =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'same'; readonly ratio: number }
+  | { readonly kind: 'span'; readonly low: number; readonly high: number };
 
 /** Per pressure profile: mean water, mean beverage and their ratio. */
 export interface ProfileAverages {
   readonly profiles: readonly string[];
   readonly water: readonly number[];
   readonly beverage: readonly number[];
+  /** Water per beverage; 0 where water or beverage is missing. */
   readonly ratio: readonly number[];
+  readonly span: RatioSpan;
 }
 
 export interface WindowStats {
@@ -125,6 +150,25 @@ function profilesOf(shots: readonly StatsShot[]): string[] {
   ];
 }
 
+export function ratioSpan(ratios: readonly number[]): RatioSpan {
+  const known = ratios.flatMap((ratio, index) => (ratio > 0 ? [index] : []));
+  if (known.length === 0) {
+    return { kind: 'none' };
+  }
+  let low = known[0];
+  let high = known[0];
+  for (const index of known) {
+    low = ratios[index] < ratios[low] ? index : low;
+    high = ratios[index] > ratios[high] ? index : high;
+  }
+  if (ratios[low] !== ratios[high]) {
+    return { kind: 'span', low, high };
+  }
+  return known.length === ratios.length && ratios.length > 1
+    ? { kind: 'same', ratio: ratios[low] }
+    : { kind: 'none' };
+}
+
 export function profileAverages(shots: readonly StatsShot[]): ProfileAverages {
   const sums = new Map<string, { n: number; water: number; liquid: number }>();
   for (const shot of shots) {
@@ -142,53 +186,40 @@ export function profileAverages(shots: readonly StatsShot[]): ProfileAverages {
   const rows = profiles.map(
     (profile) => sums.get(profile) ?? { n: 1, water: 0, liquid: 0 },
   );
+  const ratio = rows.map((row) =>
+    row.liquid > 0 ? Math.round((row.water / row.liquid) * 100) / 100 : 0,
+  );
   return {
     profiles,
     water: rows.map((row) => Math.round((row.water / row.n) * 10) / 10),
     beverage: rows.map((row) => Math.round((row.liquid / row.n) * 10) / 10),
-    ratio: rows.map((row) =>
-      row.liquid > 0 ? Math.round((row.water / row.liquid) * 100) / 100 : 0,
-    ),
+    ratio,
+    span: ratioSpan(ratio),
   };
 }
 
-interface Buckets {
-  /** Start of each bucket and, last, the end of the window, in unix seconds. */
-  readonly bounds: readonly number[];
-  readonly labels: readonly string[];
-}
-
-function buckets(
+/** Start of each bucket and, last, the end of the window, in unix seconds. */
+function bucketBounds(
   segment: StatsSegment,
   start: moment.Moment,
   now: moment.Moment,
-): Buckets {
-  const [unit, count, label]: [
-    moment.unitOfTime.DurationConstructor,
-    number,
-    (bucket: moment.Moment) => string,
-  ] =
+): number[] {
+  const [unit, count]: [moment.unitOfTime.DurationConstructor, number] =
     segment === 'DAILY'
-      ? ['days', 14, (d) => d.format('DD.MM')]
+      ? ['days', 14]
       : segment === 'WEEKLY'
-        ? ['weeks', 8, (w) => `W${w.format('WW')}`]
+        ? ['weeks', 8]
         : [
             'months',
             segment === 'MONTHLY'
               ? 6
               : moment(now).startOf('month').diff(start, 'months') + 1,
-            (m) => m.format('MMM YY'),
           ];
   const bounds: number[] = [];
-  const labels: string[] = [];
-  for (let i = 0; i <= count; i++) {
-    const bucket = moment(start).add(i, unit);
-    bounds.push(bucket.unix());
-    if (i < count) {
-      labels.push(label(bucket));
-    }
+  for (let i = 0; count > 0 && i <= count; i++) {
+    bounds.push(moment(start).add(i, unit).unix());
   }
-  return { bounds: count > 0 ? bounds : [], labels };
+  return bounds;
 }
 
 /** The bucket of a time, or -1 outside the window. */
@@ -219,9 +250,10 @@ export function profileTimeline(
   start: moment.Moment,
   now: moment.Moment,
 ): ProfileTimeline {
-  const { bounds, labels } = buckets(segment, start, now);
+  const bounds = bucketBounds(segment, start, now);
+  const at = bounds.slice(0, -1);
   const counts = new Map<string, number[]>(
-    profilesOf(shots).map((profile) => [profile, labels.map(() => 0)]),
+    profilesOf(shots).map((profile) => [profile, at.map(() => 0)]),
   );
   for (const shot of shots) {
     const row = counts.get(shot.pressure_profile);
@@ -230,9 +262,18 @@ export function profileTimeline(
       row[bucket]++;
     }
   }
+  const profiles = [...counts]
+    .map(([profile, row]) => ({
+      profile,
+      counts: row,
+      total: row.reduce((sum, count) => sum + count, 0),
+      top: row.indexOf(Math.max(...row)),
+    }))
+    .filter((row) => row.total > 0);
   return {
-    labels,
-    profiles: [...counts].map(([profile, row]) => ({ profile, counts: row })),
+    at,
+    profiles,
+    total: profiles.reduce((sum, row) => sum + row.total, 0),
   };
 }
 
@@ -283,7 +324,7 @@ export function windowStats(
     return {
       totals: shotTotals([]),
       accuracy: [0, 0, 0, 0],
-      timeline: { labels: [], profiles: [] },
+      timeline: { at: [], profiles: [], total: 0 },
       averages: profileAverages([]),
     };
   }

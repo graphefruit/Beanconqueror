@@ -1,6 +1,7 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanRoastInformation } from '../../interfaces/bean/iBeanRoastInformation';
 import { IConfig } from '../../interfaces/objectConfig/iObjectConfig';
+import { weightLoss } from '../beans/bean-rules';
 import { numberText } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { frozenPortions } from './roast-rules';
@@ -222,10 +223,7 @@ export function roastHistory<B extends RoastedBean>(
         date: roast.date,
         green: roast.green || null,
         roasted: roast.roasted || null,
-        loss:
-          roast.green && roast.roasted && roast.roasted < roast.green
-            ? ((roast.green - roast.roasted) / roast.green) * 100
-            : null,
+        loss: weightLoss(roast.green, roast.roasted),
         greenBean: roast.greenBean,
         machine: roast.machine,
         portions: Math.max(portions.length, 1),

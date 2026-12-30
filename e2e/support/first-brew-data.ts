@@ -389,7 +389,7 @@ export const FIRST_BREW_DATA = {
       user: {
         experience_mode: 'beginner',
         nickname: '',
-        whats_new_seen: '',
+        whats_new_seen: '8.8.0',
         mode_hint_pending: false,
       },
       manage_parameters: {
@@ -1066,7 +1066,7 @@ export const FIRST_BREW_DATA = {
   ],
   VERSION: [
     {
-      alreadyDisplayedVersions: ['8.8.0'],
+      alreadyDisplayedVersions: [],
       updatedDataVersions: [
         'UPDATE_1',
         'UPDATE_2',
@@ -1088,6 +1088,7 @@ export const FIRST_BREW_DATA = {
         'UPDATE_18',
         'UPDATE_19',
         'UPDATE_20',
+        'UPDATE_21',
       ],
       config: {
         uuid: 'b98f1bfb-a21e-483e-bf36-a2d95d01bf31',
@@ -1167,14 +1168,16 @@ const NEW_INSTALL_BREW_ORDER = {
 
 /**
  * The settings a first run stores: FIRST_BREW_DATA's with the new order,
- * "Start" opens the live view and the bean fields of a new installation; an
- * existing installation keeps its own.
+ * "Start" opens the live view, Acaia scales connect with the open protocol,
+ * and the bean fields of a new installation; an existing installation keeps
+ * its own.
  */
 export const NEW_INSTALL_SETTINGS = [
   {
     ...FIRST_BREW_DATA.SETTINGS[0],
     brew_order: NEW_INSTALL_BREW_ORDER,
     bluetooth_scale_maximize_on_start_timer: true,
+    bluetooth_scale_acaia_connection_mode: 'V3',
     // A new installation shows roast degree, roast type and origin in the
     // bean form, the website not.
     bean_manage_parameters: {

@@ -7,6 +7,7 @@ import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { ImportNotRolledBackError } from '../../../classes/importNotRolledBackError';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
 import { Version } from '../../../classes/version/iVersion';
@@ -24,10 +25,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import {
-  ImportNotRolledBackError,
-  UIStorage,
-} from '../../../services/uiStorage';
+import { UIStorage } from '../../../services/uiStorage';
 import { UIUpdate } from '../../../services/uiUpdate';
 import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
@@ -1060,7 +1058,7 @@ describe('BackupCommands importing a backup of an older version', () => {
    * of UPDATE_16 to UPDATE_20 have their own tests and only report done.
    */
   async function pageAfterStart() {
-    database = createLegacyData({ brews: 2, beans: 1, dataUpdatesDone: 20 });
+    database = createLegacyData({ brews: 2, beans: 1, dataUpdatesDone: 21 });
     const storages: Record<string, StorageClass> = {};
     const uiExportImportHelper = {
       allCollectionsRead: () => undefined,
@@ -1261,5 +1259,61 @@ describe('BackupCommands avoiding legacy class-instance caches during import', (
         path: 'beans/photo.jpg',
       },
     ]);
+  });
+});
+
+describe('BackupCommands finding backups to restore', () => {
+  function commandsOver(_files: {
+    internal?: boolean;
+    beforeImport?: number;
+    automatic?: number;
+    failing?: boolean;
+  }) {
+    const commands = Object.create(BackupCommands.prototype) as BackupCommands;
+    Object.assign(commands, {
+      uiFileHelper: {
+        statInternalFile: () =>
+          Promise.resolve(
+            _files.internal ? { name: 'Beanconqueror.zip' } : undefined,
+          ),
+        listAutomaticBackupFiles: () =>
+          _files.failing
+            ? Promise.reject(new Error('not listed'))
+            : Promise.resolve(new Array(_files.automatic ?? 0).fill({})),
+      },
+      preImportBackup: {
+        list: () =>
+          Promise.resolve(new Array(_files.beforeImport ?? 0).fill({})),
+      },
+    });
+    return { commands };
+  }
+
+  it('finds the internal backup, one before an import or an automatic one', async () => {
+    for (const files of [
+      { internal: true },
+      { beforeImport: 1 },
+      { automatic: 2 },
+    ]) {
+      expect(await commandsOver(files).commands.hasBackupToRestore())
+        .withContext(JSON.stringify(files))
+        .toBeTrue();
+    }
+  });
+
+  it('finds none on a new installation', async () => {
+    expect(await commandsOver({}).commands.hasBackupToRestore()).toBeFalse();
+  });
+
+  it('counts automatic backups that cannot be listed as none, as the list does', async () => {
+    expect(
+      await commandsOver({ failing: true }).commands.hasBackupToRestore(),
+    ).toBeFalse();
+    expect(
+      await commandsOver({
+        failing: true,
+        beforeImport: 1,
+      }).commands.hasBackupToRestore(),
+    ).toBeTrue();
   });
 });

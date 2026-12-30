@@ -19,6 +19,8 @@ export interface PreImportBackupFiles {
    * fails can leave an empty or cut off file at `_path`.
    */
   write: (_path: string, _data: Blob) => Promise<void>;
+  /** Copies the file at `_from` without reading it; folders missing for `_to` are created. */
+  copy: (_from: string, _to: string) => Promise<void>;
   /** Gives the file at `_from` the path `_to`, where no file is yet. */
   rename: (_from: string, _to: string) => Promise<void>;
   /** Files directly in `_folder`, none when the folder does not exist. */
@@ -44,6 +46,15 @@ export const PRE_IMPORT_BACKUP_FILES = new InjectionToken<PreImportBackupFiles>(
             _path,
             uiFileHelper.getDataDirectory(),
           );
+        },
+        copy: async (_from: string, _to: string) => {
+          await uiFileHelper.makeParentDirsInternal(_to);
+          await Filesystem.copy({
+            from: _from,
+            to: _to,
+            directory: uiFileHelper.getDataDirectory(),
+            toDirectory: uiFileHelper.getDataDirectory(),
+          });
         },
         rename: (_from: string, _to: string) =>
           Filesystem.rename({

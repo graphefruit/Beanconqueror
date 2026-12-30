@@ -51,7 +51,6 @@ describe('bean share card rules', () => {
     return {
       bean: JSON.parse(JSON.stringify(bean)) as IBean,
       listParameters: parameters,
-      customRating: false,
       usage: { brews: 3, grams: 54.5, lastBrewAt: undefined },
       now: NOW,
       language: 'en',
@@ -78,10 +77,10 @@ describe('bean share card rules', () => {
     expect(rows()).toEqual([
       ['BEAN_DATA_ROASTING_DATE', `date(${bean.roastingDate.slice(0, 10)})`],
       ['PAGE_HOME_TOTAL_BREWS', '3'],
-      ['ROASTED_BEFORE', 'BEAN_AGE.DAYS_OLD_OTHER {"count":10}'],
+      ['ROASTED_BEFORE', 'BEAN_AGE.DAYS_BEFORE_OTHER {"count":10}'],
       [
         'BEANS_AMOUNT_USED',
-        'BEAN_WEIGHT_ALREADY_USED {"gramUsed":"54.5","gramTotal":250,"leftOver":"195.5"}',
+        'SHARE_CARD.BEAN_USED {"used":"54.5\u00a0g","weight":"250\u00a0g","rest":"195.5\u00a0g"}',
       ],
       ['BEAN_SORT_MIX', 'BEAN_MIX_SINGLE_ORIGIN'],
       ['BEAN_DATA_AROMATICS', 'Jasmine'],
@@ -169,7 +168,7 @@ describe('bean share card rules', () => {
     bean.roastingDate = new Date(NOW - 5 * DAY).toISOString();
     expect(rows({ language: 'pl' })).toContain([
       'ROASTED_BEFORE',
-      'BEAN_AGE.DAYS_OLD_MANY {"count":5}',
+      'BEAN_AGE.DAYS_BEFORE_MANY {"count":5}',
     ]);
   });
 
@@ -177,7 +176,7 @@ describe('bean share card rules', () => {
     bean.roastingDate = new Date(NOW - DAY).toISOString();
     expect(rows()).toContain([
       'ROASTED_BEFORE',
-      'BEAN_AGE.DAYS_OLD_ONE {"count":1}',
+      'BEAN_AGE.DAYS_BEFORE_ONE {"count":1}',
     ]);
 
     parameters.roastingDate = false;
@@ -297,7 +296,11 @@ describe('bean share card rules', () => {
 
     bean.unfrozenDate = '';
     expect(card().marks).toContain('frozen');
-    expect(card({ customRating: true }).rating).toEqual({ value: '4.4' });
+    expect(card({ customRatingMax: 10 }).rating).toEqual({
+      value: '4.4/10',
+      number: '4.4',
+      max: 10,
+    });
 
     parameters.rating = false;
     parameters.roast_range = false;
@@ -338,6 +341,9 @@ describe('bean share card rules', () => {
       if (key === 'A11Y.STARS') {
         return `${params.name}: ${params.rating} of ${params.max} stars`;
       }
+      if (key === 'A11Y.RATING_OF') {
+        return `${params.name}: ${params.rating} of ${params.max}`;
+      }
       if (key === 'SHARE_CARD.BEAN_DESCRIPTION') {
         return `Image of the bean: ${params.content}`;
       }
@@ -346,8 +352,8 @@ describe('bean share card rules', () => {
     const shown = beanShareCard(source({ t: en }));
 
     expect(describeBeanShareCard(shown, { note: true, photo: false }, en)).toBe(
-      'Image of the bean: Unfrozen. Favourite. Yirgacheffe (Filter), Tonino. Frozen id: F-7. ' +
-        'Degree of roast: 3 of 5 stars. Rating: 4 of 5 stars. Brews: 3. ' +
+      'Image of the bean: Unfrozen. Favourite. Yirgacheffe (Filter), Tonino. Frozen id: F - 7. ' +
+        'Degree of roast: 3 of 5. Rating: 4 of 5 stars. Brews: 3. ' +
         'Type: Single origin. Notes: Sweet. BeanConqueror',
     );
     expect(
@@ -355,11 +361,11 @@ describe('bean share card rules', () => {
     ).not.toContain('Notes');
     expect(
       describeBeanShareCard(
-        beanShareCard(source({ t: en, customRating: true })),
+        beanShareCard(source({ t: en, customRatingMax: 10 })),
         { note: false, photo: false },
         en,
       ),
-    ).toContain('Rating: 4. ');
+    ).toContain('Rating: 4 of 10. ');
   });
 
   it('keeps a bean without a name or origins on the picture', () => {
@@ -412,5 +418,22 @@ describe('bean share card rules', () => {
     expect(beanSharePhotoSrc('beans/a.PNG', 'BBB')).toBe(
       'data:image/png;base64,BBB',
     );
+  });
+
+  it('never shows less than nothing left of a bag, in the units of the app', () => {
+    bean.weight = 1000;
+    const shown = card({
+      usage: { brews: 40, grams: 1012.5, lastBrewAt: undefined },
+      formatNumber: (value) => value.toLocaleString('de-DE'),
+    });
+
+    expect(shown.rows.find((row) => row.labelKey === 'BEANS_AMOUNT_USED'))
+      .withContext('used')
+      .toEqual(
+        jasmine.objectContaining({
+          value:
+            'SHARE_CARD.BEAN_USED {"used":"1.012,5\u00a0g","weight":"1.000\u00a0g","rest":"0\u00a0g"}',
+        }),
+      );
   });
 });

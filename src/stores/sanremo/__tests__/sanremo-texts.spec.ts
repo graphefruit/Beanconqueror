@@ -19,6 +19,7 @@ describe('Sanremo profile texts', () => {
   it('has an English and a German text for every problem, note and link error', () => {
     const problems: SanremoProfileProblem['code'][] = [
       'NOT_A_PROFILE',
+      'FIRMWARE',
       'STAGE_COUNT',
       'CEILING_RANGE',
       'CEILING_ABOVE_MAX',

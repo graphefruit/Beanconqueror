@@ -35,6 +35,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import {
   DeepReadonly,
   freezeInDev,
@@ -156,6 +157,7 @@ describe('BeansPage', () => {
         },
         { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
         { provide: Platform, useValue: { is: () => false } },
+        { provide: AppClock, useValue: { today: signal(Date.now()) } },
         {
           provide: TabletLayoutService,
           useValue: { tablet: signal(false), split: signal(false) },
@@ -609,7 +611,21 @@ describe('BeansPage', () => {
     expect(settings().bean_filter.OPEN.bean_roaster).toEqual([
       'Coffee Collective',
     ]);
-    await page().removeChip('state:archive');
+    jasmine.clock().install();
+    try {
+      announce.calls.reset();
+      await page().removeChip('state:archive');
+      fixture.detectChanges();
+      jasmine.clock().tick(600);
+      // Every list says the same: the filter and the count, "n of m" while one is left.
+      expect(announce).toHaveBeenCalledOnceWith(
+        'LIST_FILTER_REMOVED',
+        'polite',
+        'bean-list-status',
+      );
+    } finally {
+      jasmine.clock().uninstall();
+    }
     expect(page().chips()).toEqual([
       { key: 'roaster:Coffee Collective', label: 'Coffee Collective' },
     ]);
@@ -783,25 +799,15 @@ describe('BeansPage', () => {
       { portion: false },
     ]);
     expect(menu.run.calls.allArgs()).toEqual([
-      [alpha, BEAN_ACTION.BEANS_CONSUMED, jasmine.any(Function)],
+      [
+        alpha,
+        BEAN_ACTION.BEANS_CONSUMED,
+        jasmine.any(Function),
+        jasmine.any(Function),
+      ],
     ]);
     // Gone from the list: the card closes.
     expect(page().open()).toBeNull();
-  });
-
-  it('keeps the card marked while the choice "Share …" is open', async () => {
-    const alpha = entries()[0];
-    let marked: string | null = null;
-    menu.pick.and.resolveTo('SHARE_CHOICE');
-    menu.run.and.callFake(() => {
-      marked = page().menuFor();
-      return Promise.resolve();
-    });
-
-    await page().more(alpha);
-
-    expect(marked).toBe('Alpha');
-    expect(page().menuFor()).toBeNull();
   });
 
   it('opens the sheet of a portion of a bag as one', async () => {
@@ -822,7 +828,7 @@ describe('BeansPage', () => {
     await page().act(beta, 'BREW');
 
     expect(menu.run.calls.allArgs()).toEqual([
-      [beta, 'BREW', jasmine.any(Function)],
+      [beta, 'BREW', jasmine.any(Function), jasmine.any(Function)],
     ]);
   });
 
@@ -843,6 +849,74 @@ describe('BeansPage', () => {
     expect(keys()).toEqual([]);
     // The card is gone: no card stays open, the focus moves on.
     expect(page().open()).toBeNull();
+  });
+
+  it('closes the open card and keeps the focus on what was frozen', async () => {
+    const [alpha, beta] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.callFake(
+      (_bean, _role, _gone, show: (uuid: string) => void) => {
+        show(beta.config.uuid);
+        return Promise.resolve();
+      },
+    );
+
+    await page().act(alpha, BEAN_ACTION.FREEZE);
+    await fixture.whenStable();
+
+    expect(page().open()).toBeNull();
+  });
+
+  it('moves the focus on when the card thawed is not in the list', async () => {
+    const [alpha, beta] = entries();
+    const moved = spyOn(
+      page() as unknown as { moveFocus: (uuid?: string) => void },
+      'moveFocus',
+    );
+    menu.run.and.callFake(
+      (_bean, _role, _gone, show: (uuid: string) => void) => {
+        show('not-listed');
+        return Promise.resolve();
+      },
+    );
+
+    await page().act(alpha, BEAN_ACTION.UNFREEZE);
+    await fixture.whenStable();
+
+    expect(moved).toHaveBeenCalledOnceWith(beta.config.uuid);
+  });
+
+  it('offers to show a frozen card the states ticked hide, never on its own', async () => {
+    const [alpha] = entries();
+    const offered: ((() => void) | undefined)[] = [];
+    menu.run.and.callFake(
+      (
+        _bean,
+        _role,
+        _gone,
+        show: (uuid: string) => (() => void) | undefined,
+      ) => {
+        offered.push(show('Alpha'), show('not-listed'), show('Gamma Frozen'));
+        return Promise.resolve();
+      },
+    );
+
+    await page().act(alpha, BEAN_ACTION.FREEZE);
+    await fixture.whenStable();
+
+    expect(offered.slice(0, 2)).toEqual([undefined, undefined]);
+    expect(keys()).not.toContain('Gamma Frozen');
+    expect(page().chips()).toEqual([]);
+
+    offered[2]?.();
+    await fixture.whenStable();
+
+    expect(keys()).toContain('Gamma Frozen');
+    expect(
+      page()
+        .chips()
+        .map((chip) => chip.key),
+    ).toEqual(['state:open', 'state:frozen']);
   });
 
   it('leaves the focus on a card that stays', async () => {

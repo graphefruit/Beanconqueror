@@ -22,6 +22,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { GraphButtonComponent } from '../../../../components/brews/graph/graph-button/graph-button.component';
 import { ActionSheetComponent } from '../../../../components/ui/action-sheet/action-sheet.component';
 import {
   CardHeartComponent,
@@ -146,11 +147,17 @@ describe('BrewDetailComponent', () => {
     ]);
     modal.dismiss.and.resolveTo(true);
 
+    TestBed.overrideComponent(GraphButtonComponent, {
+      set: {
+        imports: [BrewGraphViewStubComponent],
+        schemas: [CUSTOM_ELEMENTS_SCHEMA],
+      },
+    });
     TestBed.overrideComponent(BrewDetailComponent, {
       set: {
         imports: [
           TranslatePipe,
-          BrewGraphViewStubComponent,
+          GraphButtonComponent,
           PhotoViewStubComponent,
           CardValuesComponent,
           CardRatingComponent,
@@ -439,6 +446,15 @@ describe('BrewDetailComponent', () => {
     expect(head.querySelector('button.link, .arrow')).toBeNull();
   });
 
+  it('heads an imported brew without a time with its roaster alone', async () => {
+    const brew = fullBrew();
+    delete brew.config.unix_timestamp;
+    await show(brew);
+
+    const lines = [...root().querySelectorAll('app-detail-head p.lines')];
+    expect(lines.map((line) => line.textContent.trim())).toEqual(['The Barn']);
+  });
+
   it('lists a single bean as a row of its own that opens the bean', async () => {
     await show(fullBrew());
 
@@ -603,17 +619,19 @@ describe('BrewDetailComponent', () => {
     );
   });
 
-  it('shows the graph with its flows and enlarges it', async () => {
+  it('shows the graph with its flows as the button that enlarges it', async () => {
     const brew = fullBrew();
     brew.flow_profile = 'brews/brew_flow_profile.json';
     await show(brew);
 
-    expect(root().querySelector('app-brew-graph-view')).not.toBeNull();
+    const graph = button('.graph');
+    expect(graph.querySelector('app-brew-graph-view')).not.toBeNull();
+    expect(graph.getAttribute('aria-label')).toBe('GRAPH_ENLARGE');
     expect(labelsOf('graph')).toEqual([
       'BREW_DETAIL_FLOW_AVERAGE',
       'BREW_DETAIL_FLOW_PEAK',
     ]);
-    button('.enlarge').click();
+    graph.click();
     expect(
       (
         TestBed.inject(UIGraphHelper) as jasmine.SpyObj<UIGraphHelper>
@@ -674,7 +692,6 @@ describe('BrewDetailComponent', () => {
     brew.flow_profile = 'brews/brew_flow_profile.json';
     await show(brew);
     const cut = spyOn(component, 'cutFlowProfile').and.resolveTo();
-    const share = spyOn(component, 'shareFlowProfile').and.resolveTo();
     const excel = spyOn(component, 'downloadFlowProfile').and.resolveTo();
     const pickExport = spyOn(ActionSheetComponent, 'pick').and.resolveTo(
       'xlsx',
@@ -683,7 +700,6 @@ describe('BrewDetailComponent', () => {
 
     for (const role of [
       BREW_ACTION.CUT_GRAPH,
-      BREW_ACTION.SHARE_GRAPH,
       BREW_ACTION.EXPORT_GRAPH,
       BREW_ACTION.DELETE,
     ]) {
@@ -697,7 +713,6 @@ describe('BrewDetailComponent', () => {
       { inDetail: true },
     ]);
     expect(cut).toHaveBeenCalledTimes(1);
-    expect(share).toHaveBeenCalledTimes(1);
     expect(pickExport).toHaveBeenCalledTimes(1);
     expect(excel).toHaveBeenCalledTimes(1);
     expect(menu.run.calls.allArgs()).toContain([

@@ -5,7 +5,7 @@ import { createStatisticDataSet, STATISTIC_MILLS } from './statistics';
 import type { SyntheticBean, SyntheticDataSet } from './synthetic-data';
 
 /**
- * Data and helpers for Unwrapped, the review of the year opened from the dashboard. The data are
+ * Data and helpers for Unwrapped, the review of the year opened from the recap row on Home. The data are
  * those of the statistics page (`support/statistics.ts`), with buying dates for the beans, since
  * Unwrapped takes a bean into a year by its buying or roasting date, a bean frozen into two
  * portions, which counts once, and a brew in November. The clock stands in December 2026, when
@@ -99,7 +99,7 @@ export function createUnwrappedDataSet(): SyntheticDataSet {
   };
 }
 
-/** Starts the app with the Unwrapped data on the dashboard. */
+/** Starts the app with the Unwrapped data on Home. */
 export async function startWithUnwrapped(
   page: Page,
   data: SyntheticDataSet = createUnwrappedDataSet(),
@@ -113,11 +113,16 @@ export function unwrappedButton(page: Page): Locator {
   return page.getByRole('button', { name: /^Unwrap your year!/ });
 }
 
+/** "×" at the end of the recap row. */
+export function hideRecapButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Hide recap', exact: true });
+}
+
 export function unwrapped(page: Page): Locator {
   return page.locator('app-unwrapped-modal');
 }
 
-/** Opens Unwrapped from the dashboard and waits for its first slide. */
+/** Opens Unwrapped from Home and waits for its first slide. */
 export async function openUnwrapped(page: Page): Promise<void> {
   await unwrappedButton(page).click();
   await expect(slides(page).first().getByRole('heading')).toBeVisible();

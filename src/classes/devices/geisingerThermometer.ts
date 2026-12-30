@@ -4,6 +4,22 @@ import { TemperatureDevice } from './temperatureBluetoothDevice';
 
 declare var ble: any;
 
+/** The device sends every value as the characters of a text, e.g. "20.76". */
+export function readGeisingerText(
+  deviceId: string,
+  characteristic: string,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    ble.read(
+      deviceId,
+      GeisingerThermometer.SERVICE_UUID,
+      characteristic,
+      (data: ArrayBuffer) => resolve(new TextDecoder().decode(data)),
+      reject,
+    );
+  });
+}
+
 export class GeisingerThermometer extends TemperatureDevice {
   public static DEVICE_NAME = 'Geisinger Bruehthermometer';
   public static SERVICE_UUID = 'b04f237a-b949-4e36-bf48-500017b198ee';
@@ -40,32 +56,12 @@ export class GeisingerThermometer extends TemperatureDevice {
     this.deattachNotification();
   }
 
-  public override getBattery(): Promise<number> {
-    return new Promise((resolve, reject) => {
-      ble.read(
-        this.device_id,
-        GeisingerThermometer.SERVICE_UUID,
-        GeisingerThermometer.BATTERY_CHAR_UUID,
-        (buffer: ArrayBuffer) => {
-          const data = new Uint8Array(buffer);
-          if (data.byteLength === 1) {
-            resolve(data[0]);
-          } else {
-            // Try string
-            const str = String.fromCharCode.apply(null, data as any);
-            const val = parseInt(str, 10);
-            if (!isNaN(val)) {
-              resolve(val);
-            } else {
-              resolve(0);
-            }
-          }
-        },
-        (err: unknown) => {
-          reject(err);
-        },
-      );
-    });
+  public override async getBattery(): Promise<number> {
+    const text = await readGeisingerText(
+      this.device_id,
+      GeisingerThermometer.BATTERY_CHAR_UUID,
+    );
+    return parseInt(text, 10) || 0;
   }
 
   private attachNotification() {

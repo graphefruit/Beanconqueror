@@ -2,25 +2,12 @@ import { Directive, inject, model } from '@angular/core';
 
 import { Platform } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-declare const cordova: {
-  plugins: {
-    DateTimePicker: {
-      show(_options: {
-        mode: 'date';
-        date: Date;
-        okText: string;
-        todayText: string;
-        cancelText: string;
-        clearText: string;
-        success: (_newDate?: Date) => void;
-        error: () => void;
-      }): void;
-    };
-  };
-};
+import {
+  pickedDateValue,
+  VALUE_PICKER_PORT,
+} from '../services/ports/value-picker-port';
 
 @Directive({
   selector: '[choose-date-overlay]',
@@ -28,9 +15,9 @@ declare const cordova: {
 })
 export class ChooseDateOverlayDirective {
   private readonly platform = inject(Platform);
-  private readonly translate = inject(TranslateService);
+  private readonly picker = inject(VALUE_PICKER_PORT);
 
-  /** The chosen date as ISO string, '' once the picker deleted it; bound with `[(data)]`. */
+  /** The chosen date as ISO string, '' for none; bound with `[(data)]`. */
   public readonly data = model<string>();
 
   public click(_event: Event) {
@@ -38,30 +25,20 @@ export class ChooseDateOverlayDirective {
     _event.preventDefault();
     _event.stopImmediatePropagation();
 
-    this.chooseDate();
+    void this.chooseDate();
   }
 
-  public chooseDate() {
-    if (this.platform.is('capacitor')) {
-      cordova.plugins.DateTimePicker.show({
-        mode: 'date',
-        date: new Date(),
-        okText: this.translate.instant('CHOOSE'),
-        todayText: this.translate.instant('TODAY'),
-        cancelText: this.translate.instant('CANCEL'),
-        clearText: this.translate.instant('DELETE'),
-        // The native picker answers in a native callback. The host's
-        // dataChange listener marks its view for checking.
-        success: (_newDate) => {
-          this.data.set(
-            _newDate === undefined ? '' : moment(_newDate).toISOString(),
-          );
-        },
-        // Only invalid options fail; the date then stays as it was.
-        error: () => undefined,
-      });
-    } else {
+  public async chooseDate(): Promise<void> {
+    if (!this.platform.is('capacitor')) {
       this.data.set(moment().subtract(1, 'day').toISOString());
+      return;
+    }
+    const current = this.data();
+    const picked = pickedDateValue(
+      await this.picker.pickDate(current ? new Date(current) : new Date()),
+    );
+    if (picked !== undefined) {
+      this.data.set(picked);
     }
   }
 }

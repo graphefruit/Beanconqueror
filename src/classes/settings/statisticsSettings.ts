@@ -12,6 +12,7 @@ export class StatisticsSettings implements IStatisticsSettings {
   // this version stay as they were until the user changes the page.
   public bean_scope?: StatisticBeanScope;
   public cards?: Record<string, { pos: number; on: boolean }>;
+  public recap_hidden?: number;
 
   constructor() {
     this.bean_date_field = STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED;

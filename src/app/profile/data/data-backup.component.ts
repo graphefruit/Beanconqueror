@@ -1,10 +1,13 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   ElementRef,
   inject,
+  input,
+  output,
   resource,
 } from '@angular/core';
 
@@ -64,6 +67,7 @@ import {
   backupDay,
   DataSummary,
   importSummary,
+  nothingChanged,
 } from '../../../stores/settings/import-sheet-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
@@ -127,6 +131,11 @@ export class DataBackupComponent {
   private readonly preparations = inject(PreparationStore).entries;
   private readonly tabletLayout = inject(TabletLayoutService);
 
+  /** Only the ways to restore, as in the welcome. */
+  public readonly restoreOnly = input(false, { transform: booleanAttribute });
+  /** A backup replaced the data, completely or, after a failure, in part. */
+  public readonly imported = output<void>();
+
   protected readonly settings = inject(SettingsStore).settings;
   protected readonly isAndroid =
     this.platform.is('capacitor') && this.platform.is('android');
@@ -155,6 +164,19 @@ export class DataBackupComponent {
       held: this.backup.deviceSummary().counts,
     }),
   });
+  /**
+   * In the welcome the way to the automatic backups only shows once one was
+   * found: after a new installation there is mostly none.
+   */
+  private readonly restorable = resource({
+    params: () => this.restoreOnly(),
+    loader: ({ params: restoreOnly }) =>
+      restoreOnly ? this.backup.hasBackupToRestore() : Promise.resolve(true),
+  });
+  protected readonly showsAutomaticBackups = computed(
+    () => this.restorable.hasValue() && this.restorable.value(),
+  );
+
   /** The sentence on top: when the newest automatic backup was written. */
   protected readonly backupStatus = computed(() => {
     const { written, readAt } = this.lastBackup.hasValue()
@@ -642,6 +664,10 @@ export class DataBackupComponent {
     }
     if (outcome?.kind === 'imported') {
       await this.afterImport(outcome.missingFiles);
+      this.imported.emit();
+    } else if (outcome !== undefined && !nothingChanged(outcome.messageKey)) {
+      // The data may be imported in part: the welcome is over, too.
+      this.imported.emit();
     }
     if (result?.restore) {
       await this.findAndImportAutomaticBackupFile();
@@ -717,7 +743,10 @@ export class DataBackupComponent {
     return outcome;
   }
 
-  /** Lists the missing files and asks about analytics when the import does not tell. */
+  /**
+   * Lists the missing files, asks about analytics when the settings do not
+   * tell, and tracks again only after a yes.
+   */
   private async afterImport(
     missingFiles: readonly MissingFile[],
   ): Promise<void> {
@@ -730,9 +759,10 @@ export class DataBackupComponent {
           this.missingFileLines(missingFiles),
         );
       }
-      if (this.settings().matomo_analytics === undefined) {
+      const analytics = this.settings().matomo_analytics;
+      if (analytics === undefined) {
         await this.showAnalyticsInformation();
-      } else {
+      } else if (analytics) {
         await this.uiAnalytics.enableTracking();
       }
     } catch (error) {

@@ -33,11 +33,11 @@ const SECTIONS: CardLevelSection<Key>[] = [
   {
     group: 'standard',
     rows: [row('c', true, true), row('d', false)],
-    count: 3,
-    max: 6,
+    count: 2,
+    max: 4,
     full: false,
   },
-  { group: 'detailed', rows: [], count: 3, max: undefined, full: false },
+  { group: 'detailed', rows: [], count: 0, max: undefined, full: false },
   { group: 'none', rows: [row('e')], count: 1, max: undefined, full: false },
 ];
 
@@ -78,8 +78,8 @@ describe('CardLevelListComponent', () => {
   it('heads each group with its count, said in words, and "full" at its limit', () => {
     expect(heads()).toEqual([
       ['Kompakt 2 von 2 · voll', 'Kompakt, 2 von 2 Werten, voll'],
-      ['Standard 3 von 6', 'Standard, 3 von 6 Werten'],
-      ['Ausführlich 3 Werte', 'Ausführlich, 3 Werte'],
+      ['Standard 2 von 4', 'Standard, 2 von 4 Werten'],
+      ['Ausführlich 0 Werte', 'Ausführlich, 0 Werte'],
       ['Nicht auf der Karte 1 Wert', 'Nicht auf der Karte, 1 Wert'],
     ]);
     expect(
@@ -98,11 +98,17 @@ describe('CardLevelListComponent', () => {
       'Kopf und dazu:',
       'Alles aus Kompakt und dazu:',
       'Alles aus Standard und dazu:',
-      'Noch kein Wert.',
     ]);
+    // The empty view shows the place of a row, edged as a slot.
+    const empty = element.querySelectorAll('.empty');
+    expect(empty.length).toBe(1);
+    expect(empty[0].textContent?.trim()).toBe('Noch kein Wert.');
+    expect(empty[0].closest('section')?.getAttribute('aria-labelledby')).toBe(
+      'level-detailed',
+    );
   });
 
-  it('offers "All one level down" for a view with a value in the form, named with where they go', () => {
+  it('offers "All one level down" for a view with a value, named with where they go', () => {
     const buttons = [...element.querySelectorAll<HTMLElement>('button.down')];
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
       'Alle aus Kompakt eine Stufe tiefer, nach Standard',
@@ -117,7 +123,7 @@ describe('CardLevelListComponent', () => {
     expect(moved).toEqual(['standard']);
   });
 
-  it('offers "Add all" off the card only while a value there is in the form', async () => {
+  it('offers "Add all" off the card while a value is there, also one out of the form', async () => {
     const button = () =>
       element.querySelector<HTMLElement>(
         'section[aria-labelledby="level-none"] button.down',
@@ -130,7 +136,14 @@ describe('CardLevelListComponent', () => {
 
     fixture.componentRef.setInput('sections', [
       ...SECTIONS.slice(0, 3),
-      { group: 'none', rows: [row('e', false)], count: 0, full: false },
+      { group: 'none', rows: [row('e', false)], count: 1, full: false },
+    ]);
+    await fixture.whenStable();
+    expect(button()?.textContent?.trim()).toBe('Alle aufnehmen');
+
+    fixture.componentRef.setInput('sections', [
+      ...SECTIONS.slice(0, 3),
+      { group: 'none', rows: [], count: 0, full: false },
     ]);
     await fixture.whenStable();
     expect(button()).toBeNull();
@@ -139,7 +152,7 @@ describe('CardLevelListComponent', () => {
   it('offers "Remove all" in detailed, as its values go off the card', async () => {
     fixture.componentRef.setInput('sections', [
       ...SECTIONS.slice(0, 2),
-      { group: 'detailed', rows: [row('e')], count: 4, full: false },
+      { group: 'detailed', rows: [row('e')], count: 1, full: false },
     ]);
     await fixture.whenStable();
 
@@ -211,13 +224,30 @@ describe('CardLevelListComponent', () => {
     expect(document.activeElement?.id).toBe('level-detailed');
   });
 
-  it('says how many values a view had before the limit', async () => {
+  it('says how many values a view holds over its limit and what the card shows', async () => {
     fixture.componentRef.setInput('sections', [
-      { ...SECTIONS[1], count: 8, full: true },
+      {
+        ...SECTIONS[1],
+        count: 8,
+        max: 6,
+        full: true,
+        over: {
+          key: 'CARD_LEVEL_OVER_HIDDEN_STANDARD',
+          params: { count: 8, max: 6, shown: 8, hidden: 2 },
+        },
+      },
     ]);
     await fixture.whenStable();
-    expect(element.querySelector('.over')?.textContent).toContain(
-      'Aus der Zeit vor der Grenze: 8 Werte',
+    expect(element.querySelector('.over')?.textContent?.trim()).toBe(
+      'Hier stehen 8 Werte, Platz ist für 6. Sie sind aus der Zeit vor der ' +
+        'Grenze und bleiben alle erhalten. Geschlossen zeigt die Karte 8 Werte ' +
+        'aus Kompakt und Standard zusammen, der Rest (2) erscheint aufgeklappt ' +
+        'oder in den Details. Neue Werte kommen erst hinzu, wenn hier weniger ' +
+        'als 6 stehen.',
     );
+    expect(heads()[0]).toEqual([
+      'Standard 8 von 6 · voll',
+      'Standard, 8 von 6 Werten, voll',
+    ]);
   });
 });

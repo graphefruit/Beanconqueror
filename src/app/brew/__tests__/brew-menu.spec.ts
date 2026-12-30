@@ -90,6 +90,19 @@ describe('BrewMenu', () => {
     expect(runner.trackMenu.calls.count()).toBe(1);
   });
 
+  it('names only the beans of an imported brew without a time', async () => {
+    const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo(undefined);
+    const made = brew();
+    delete made.config.unix_timestamp;
+
+    await menu.pick(made);
+
+    const options = pick.calls.mostRecent().args[1];
+    expect(options.title).toBe('Kiambu AA');
+    expect(options.subtitle).toEqual([]);
+    expect(options.subtitleSaid).toBe('');
+  });
+
   it('names a brew without beans as a brew', () => {
     beanName = '';
     expect(menu.nameOf(brew())).toBe('Brühung');

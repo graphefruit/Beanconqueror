@@ -4,13 +4,16 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import type { SwiperContainer } from 'swiper/element/bundle';
+import { register, type SwiperContainer } from 'swiper/element/bundle';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import { CurrencyService } from '../../../services/currencyService/currency.service';
 import { UnwrappedStats } from '../../../stores/brews/unwrapped-rules';
 import { UnwrappedModalComponent } from '../unwrapped-modal.component';
+
+// The app registers Swiper's elements once at its start (AppComponent).
+register();
 
 const STATS: UnwrappedStats = {
   year: 2026,

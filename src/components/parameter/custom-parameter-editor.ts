@@ -35,9 +35,14 @@ import {
   CustomParametersPatch,
   PreparationCommands,
 } from '../../stores/preparations/preparation-commands';
-import { ownFieldsOf } from '../../stores/preparations/preparation-form-rules';
+import {
+  OwnFields,
+  ownFieldsOf,
+  shownOwnFields,
+} from '../../stores/preparations/preparation-form-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../stores/settings/backup-commands';
+import { SettingsStore } from '../../stores/settings/settings.store';
 
 /** Switches of several sets, stored together. */
 export type BrewParametersChange = Partial<
@@ -207,19 +212,50 @@ export class CustomParameterEditor {
     return stored;
   }
 
-  /** The views of the card of `data` as stored. */
-  private readCardViewBack(data: Preparation): void {
-    // Read late: only a failed write needs the store, with all it depends on.
+  /**
+   * The fields as the dialog shows the stored method: its own, or those of the
+   * template while it follows the template, never its hidden own ones. Read
+   * late: only a failed write needs the stores, with all they depend on.
+   */
+  private shownAsStored(data: Preparation): OwnFields | undefined {
     const stored = this.injector
       .get(PreparationStore)
       .entries()
       .find((entry) => entry.config.uuid === data.config.uuid);
+    return (
+      stored &&
+      shownOwnFields(stored, this.injector.get(SettingsStore).settings())
+    );
+  }
+
+  /** The views of the card of `data` as stored. */
+  private readCardViewBack(data: Preparation): void {
+    const stored = this.shownAsStored(data);
     if (stored) {
       data.visible_list_view_parameters = Object.assign(
         new ListViewBrewParameter(),
-        jsonCopy(stored.visible_list_view_parameters),
+        stored.visible_list_view_parameters,
       );
-      data.card_view = jsonCopy(stored.card_view) as Preparation['card_view'];
+      data.card_view = stored.card_view;
+    }
+  }
+
+  /**
+   * What `patch` set in `data` as stored, and nothing else: another change
+   * can have been stored meanwhile.
+   */
+  private readBack(data: Preparation, patch: CustomParametersPatch): void {
+    const stored = this.shownAsStored(data);
+    if (!stored) {
+      return;
+    }
+    for (const [name, changed] of Object.entries(patch)) {
+      const set = name as BrewParameterSection | 'brew_order';
+      const shown = data[set] as unknown as Record<string, unknown>;
+      const before = stored[set] as unknown as Record<string, unknown>;
+      for (const key of Object.keys(changed)) {
+        shown[key] = before[key];
+      }
     }
   }
 
@@ -290,7 +326,8 @@ export class CustomParameterEditor {
 
   /**
    * Stores `patch`, what changed. A method that follows the template takes
-   * the shown fields as its own first, so then all of them are written.
+   * the shown fields as its own first, so then all of them are written. When
+   * storing fails, the copy shows what is stored again.
    */
   private async store(
     preparation: Preparation,
@@ -301,18 +338,19 @@ export class CustomParameterEditor {
     if (this.dialog?.adding()) {
       return true;
     }
-    const written =
-      following && preparation.use_custom_parameters
-        ? ownFieldsOf(preparation)
-        : patch;
+    const adopted = following && preparation.use_custom_parameters;
     const stored = await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCustomParameters(
         preparation.config.uuid,
-        written,
+        adopted ? ownFieldsOf(preparation) : patch,
       ),
     );
     if (!stored) {
-      takeBack?.();
+      if (adopted) {
+        takeBack?.();
+      } else {
+        this.readBack(preparation, patch);
+      }
     }
     return stored;
   }

@@ -1,13 +1,14 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
 import { UIFileHelper } from '../../../services/uiFileHelper';
-import {
-  advance,
-  installFakeClock,
-  uninstallFakeClock,
-} from '../../../test-utils/fake-clock';
+import { UIImage } from '../../../services/uiImage';
+import { UILog } from '../../../services/uiLog';
+import { createMockUILog } from '../../../test-utils';
 import { PhotoViewComponent } from '../photo-view.component';
 
 /** The bean details bind the photos as they do. */
@@ -21,38 +22,77 @@ class DetailsComponent {
 
 describe('PhotoViewComponent', () => {
   let fixture: ComponentFixture<DetailsComponent>;
+  let viewPhotos: jasmine.Spy;
+  let uiLog: ReturnType<typeof createMockUILog>;
 
   beforeEach(() => {
+    viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
+    uiLog = createMockUILog();
     TestBed.configureTestingModule({
       providers: [
+        provideTranslateService(),
+        { provide: UIImage, useValue: { viewPhotos } },
+        { provide: UILog, useValue: uiLog },
         {
           provide: UIFileHelper,
           useValue: { getInternalFileSrc: () => Promise.resolve('') },
         },
       ],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
   });
 
-  const slides = (): number =>
-    (fixture.nativeElement as HTMLElement).querySelectorAll('swiper-slide')
-      .length;
+  afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+  const thumbs = (): HTMLButtonElement[] =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button.thumb'),
+    );
 
   function start(attachments: string[]): void {
     fixture = TestBed.createComponent(DetailsComponent);
     fixture.componentInstance.bean.attachments = attachments;
+    document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();
   }
 
   it('shows nothing without photos', () => {
     start([]);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('swiper-container'),
-    ).toBeNull();
+    expect(thumbs().length).toBe(0);
   });
 
-  it('shows one slide per photo', () => {
+  it('shows a small picture per photo, named by its place', () => {
     start(['https://example.com/a.png', 'https://example.com/b.png']);
-    expect(slides()).toBe(2);
+    expect(thumbs().map((thumb) => thumb.getAttribute('aria-label'))).toEqual([
+      'Photo 1 of 2, open',
+      'Photo 2 of 2, open',
+    ]);
+  });
+
+  it('opens the gallery at the photo tapped and gives the focus back to it', async () => {
+    start(['https://example.com/a.png', 'https://example.com/b.png']);
+
+    thumbs()[1].click();
+    await fixture.whenStable();
+
+    expect(viewPhotos).toHaveBeenCalledOnceWith(
+      fixture.componentInstance.bean,
+      1,
+    );
+    expect(document.activeElement).toBe(thumbs()[1]);
+  });
+
+  it('logs a gallery that could not be shown', async () => {
+    const cause = new Error('no modal');
+    viewPhotos.and.rejectWith(cause);
+    start(['https://example.com/a.png']);
+
+    thumbs()[0].click();
+    await fixture.whenStable();
+
+    expect(uiLog.warn).toHaveBeenCalledWith('Photos could not be shown', cause);
   });
 
   it('follows the photos when the details refill the same bean', () => {
@@ -65,40 +105,6 @@ describe('PhotoViewComponent', () => {
     // The details are checked again, as zone.js does after the edit.
     fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
     fixture.detectChanges();
-    expect(slides()).toBe(2);
-  });
-
-  it('updates the slider after the start, for iOS', () => {
-    jasmine.clock().install();
-    try {
-      start(['https://example.com/a.png']);
-      const slider = (fixture.nativeElement as HTMLElement).querySelector(
-        'swiper-container',
-      ) as HTMLElement & { swiper?: { update(): void } };
-      const update = jasmine.createSpy('update');
-      slider.swiper = { update };
-      jasmine.clock().tick(500);
-      expect(update).toHaveBeenCalledTimes(1);
-    } finally {
-      jasmine.clock().uninstall();
-    }
-  });
-
-  it('does not update a slider that is not shown', () => {
-    jasmine.clock().install();
-    try {
-      start([]);
-      expect(() => jasmine.clock().tick(500)).not.toThrow();
-    } finally {
-      jasmine.clock().uninstall();
-    }
-  });
-
-  it('leaves no timer behind once the details are closed', async () => {
-    installFakeClock();
-    start(['https://example.com/a.png']);
-    fixture.destroy();
-    await advance();
-    expect(() => uninstallFakeClock()).not.toThrow();
+    expect(thumbs().length).toBe(2);
   });
 });

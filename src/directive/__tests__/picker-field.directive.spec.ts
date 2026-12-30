@@ -71,4 +71,20 @@ describe('PickerFieldDirective', () => {
     expect(space.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(field);
   });
+
+  it('takes no focus from a tap, so Ionic leaves it under the finger, and ends typing elsewhere', () => {
+    const typed = document.createElement('input');
+    (fixture.nativeElement as HTMLElement).append(typed);
+    typed.focus();
+
+    const tap = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    field.dispatchEvent(tap);
+
+    // The browser focuses a field on this event unless it is prevented.
+    expect(tap.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
 });

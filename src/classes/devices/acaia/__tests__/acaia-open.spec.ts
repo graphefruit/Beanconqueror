@@ -80,7 +80,31 @@ describe('Acaia Open Protocol scale', () => {
       }
     });
 
-    it('keeps the legacy path for every other name on a legacy service', () => {
+    it('takes the open protocol for every Acaia scale in the open protocol mode', () => {
+      for (const [name, model] of [
+        ['PYXIS89A81F', 'pyxis'],
+        ['LUNAR-1A2B', 'lunar'],
+        ['PEARLS1A2B', 'pearl_s'],
+        ['ACAIAL1279B', 'lunar'],
+        ['PROCHBT001', 'pearl_or_lunar'],
+        ['CINCO', 'cinco'],
+      ]) {
+        expect(acaiaOpenTraits(device(name, ISSC_CHARACTERISTICS), 'V3')?.model)
+          .withContext(name)
+          .toBe(model);
+        expect(
+          acaiaOpenTraits(device(name, SHORT_1820_CHARACTERISTICS), 'V3')
+            ?.model,
+        )
+          .withContext(name)
+          .toBe(model);
+      }
+      expect(
+        acaiaOpenTraits(device('LUNAR1234', SHORT_1820_CHARACTERISTICS), 'V3'),
+      ).toEqual(jasmine.objectContaining({ model: null }));
+    });
+
+    it('keeps the legacy path for every other name on a legacy service in legacy modes', () => {
       for (const name of [
         'PYXIS89A81F',
         'LUNAR-1A2B',
@@ -91,10 +115,10 @@ describe('Acaia Open Protocol scale', () => {
         'CINCO',
         'INFOS1A2B',
       ]) {
-        expect(acaiaOpenTraits(device(name, ISSC_CHARACTERISTICS)))
+        expect(acaiaOpenTraits(device(name, ISSC_CHARACTERISTICS), 'V2'))
           .withContext(name)
           .toBeNull();
-        expect(acaiaOpenTraits(device(name, SHORT_1820_CHARACTERISTICS)))
+        expect(acaiaOpenTraits(device(name, SHORT_1820_CHARACTERISTICS), 'V1'))
           .withContext(name)
           .toBeNull();
       }
@@ -238,6 +262,67 @@ describe('Acaia Open Protocol scale', () => {
       await settle(0);
     }
 
+    describe('weight of a Pyxis or Cinco, whose decimals depend on the unit', () => {
+      // 0.3625 oz with the wrong decimals these models send.
+      const OUNCES = event(weightOf(3625, 1));
+      const status = (unit: number) =>
+        frame(0x08, [0x05, 0x50, unit, 0x00, 0x00]);
+      const weights = () =>
+        events.filter(([type]) => type === EventType.WEIGHT).map(([, g]) => g);
+
+      for (const name of ['PYXIS89A81F', 'CINCO1A2B']) {
+        it(`waits for the unit (${name})`, async () => {
+          await connect(name);
+          await receive(OUNCES);
+          expect(weights()).toEqual([]);
+
+          await receive(status(5));
+          await receive(OUNCES);
+
+          expect(weights().length).toBe(1);
+          expect(weights()[0]).toBeCloseTo(10.277, 3);
+        });
+      }
+
+      it('asks for the status every 500 ms until the unit is known', async () => {
+        await connect('PYXIS89A81F');
+        const asked = () => sent().filter((w) => w === STATUS_REQUEST).length;
+        for (let i = 0; i < 3; i++) {
+          await receive(OUNCES);
+          await settle(450);
+        }
+        expect(asked()).toBeGreaterThanOrEqual(2);
+
+        await receive(status(2));
+        writes = [];
+        for (let i = 0; i < 3; i++) {
+          await receive(OUNCES);
+          await settle(450);
+        }
+        expect(asked()).toBe(0);
+      });
+
+      it('reads grams after 3 s without a status', async () => {
+        await connect('PYXIS89A81F');
+        for (let i = 0; i < 5; i++) {
+          await receive(event(weightOf(1000, 2)));
+          await settle(450);
+        }
+        expect(weights()).toEqual([]);
+
+        await settle(700);
+        await receive(event(weightOf(1000, 2)));
+        expect(weights()).toEqual([10]);
+      });
+
+      it('holds no weight back of a model that sends its decimals', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(1000, 2)));
+
+        expect(weights()).toEqual([10]);
+      });
+    });
+
     describe('connection sequence', () => {
       it('subscribes, identifies and asks for notifications and the status 150 ms later', async () => {
         const subscribe = spyOn(api, 'startNotification').and.callThrough();
@@ -287,6 +372,57 @@ describe('Acaia Open Protocol scale', () => {
           NOTIFICATION_REQUEST,
           STATUS_REQUEST,
         ]);
+      });
+
+      const lost = () =>
+        events.filter(([type]) => type === EventType.CONNECTION_LOST).length;
+
+      it('reports the connection as lost once after 5 s without a valid frame', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(10, 1)));
+
+        await settle(4500);
+        expect(lost()).toBe(0);
+
+        await settle(1500);
+        expect(lost()).toBe(1);
+
+        await settle(20000);
+        expect(lost()).toBe(1);
+      });
+
+      it('counts the silence anew after every valid frame', async () => {
+        await connect('ACAIAS-P1A2B');
+        for (let i = 0; i < 4; i++) {
+          await receive(event(weightOf(10, 1)));
+          await settle(3500);
+        }
+
+        expect(lost()).toBe(0);
+      });
+
+      it('reports a scale as lost once that never sends anything', async () => {
+        await connect('ACAIAS-P1A2B');
+
+        await settle(4000);
+        expect(lost()).toBe(0);
+
+        await settle(20000);
+        expect(lost()).toBe(1);
+      });
+
+      it('takes no scale as lost because the app was asleep', async () => {
+        await connect('ACAIAS-P1A2B');
+        await receive(event(weightOf(10, 1)));
+
+        // The clock went on while no timer ran.
+        jasmine.clock().mockDate(new Date(Date.now() + 60_000));
+        await settle(1200);
+        expect(lost()).toBe(0);
+
+        await receive(event(weightOf(10, 1)));
+        await settle(3500);
+        expect(lost()).toBe(0);
       });
 
       it('sends no heartbeat to a Pyxis2', async () => {
@@ -365,6 +501,10 @@ describe('Acaia Open Protocol scale', () => {
 
         expect(scale.isConnected()).toBeFalse();
         expect(sent()).toEqual([]);
+        expect(lost()).toBe(0);
+
+        await settle(20000);
+        expect(lost()).toBe(1);
       });
 
       it('disconnects when subscribing throws', async () => {
@@ -375,6 +515,36 @@ describe('Acaia Open Protocol scale', () => {
 
         expect(scale.isConnected()).toBeFalse();
         expect(sent()).toEqual([]);
+
+        await settle(5000);
+        expect(lost()).toBe(1);
+      });
+
+      it('reports nothing lost when the ended notifications belong to a disconnect', async () => {
+        await connect('ACAIAS-P1A2B');
+
+        // As on iOS: the notifications end just before the disconnect is told.
+        ble.endNotifications();
+        scale.disconnectTriggered();
+        await settle(20000);
+
+        expect(lost()).toBe(0);
+      });
+
+      it('goes on when Android never answers the MTU request', async () => {
+        spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+        api.requestMtu = () => undefined;
+
+        start('ACAIAS-P1A2B');
+        await settle(1500);
+        expect(sent()).toEqual([]);
+
+        await settle(1000);
+        expect(sent()).toEqual([
+          IDENTIFY,
+          NOTIFICATION_REQUEST,
+          STATUS_REQUEST,
+        ]);
       });
 
       it('logs a failing write and goes on', async () => {
@@ -392,6 +562,111 @@ describe('Acaia Open Protocol scale', () => {
 
         expect(calls).toBe(3);
         expect(scale.isConnected()).toBeTrue();
+      });
+
+      it('retries a write that Android rejects as busy and delivers it once accepted', async () => {
+        let busy = 2;
+        let attempts = 0;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          attempts++;
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE && busy > 0) {
+            busy--;
+            (args[5] as Callback)(
+              busy === 1 ? 'Write failed with status code 201' : 'Write failed',
+            );
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        attempts = 0;
+        scale.tare();
+        await settle(150);
+
+        expect(attempts).toBe(3);
+        expect(commands().map((write) => write.hex)).toEqual([TARE]);
+      });
+
+      it('gives up after repeated busy rejections and continues with the next command', async () => {
+        const errorLog = spyOn(Logger.prototype, 'error');
+        let tareAttempts = 0;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE) {
+            tareAttempts++;
+            (args[5] as Callback)('Write failed with status code 201');
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        scale.tare();
+        scale.startTimer();
+        await settle(600);
+
+        expect(tareAttempts).toBe(11);
+        expect(errorLog).toHaveBeenCalledWith(
+          'Failed to write to the scale',
+          'Write failed with status code 201',
+        );
+        expect(commands().map((write) => write.hex)).toEqual([
+          'EF DD 0D 00 00 00 00',
+        ]);
+      });
+
+      it('unblocks the queue when a write never confirms', async () => {
+        let dropFirst = true;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE && dropFirst) {
+            dropFirst = false;
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        scale.tare();
+        scale.startTimer();
+        await settle(2300);
+
+        expect(commands().map((write) => write.hex)).toEqual([
+          'EF DD 0D 00 00 00 00',
+        ]);
+      });
+
+      it('drops a late busy error after disconnect without retrying or logging', async () => {
+        const errorLog = spyOn(Logger.prototype, 'error');
+        let failTare: Callback | undefined;
+        let tareCalls = 0;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE) {
+            tareCalls++;
+            failTare = args[5] as Callback;
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        scale.tare();
+        await settle(0);
+        expect(tareCalls).toBe(1);
+
+        scale.disconnectTriggered();
+        failTare?.('Write failed with status code 201');
+        await settle(200);
+
+        expect(tareCalls).toBe(1);
+        expect(errorLog).not.toHaveBeenCalled();
       });
     });
 
@@ -424,6 +699,33 @@ describe('Acaia Open Protocol scale', () => {
         expect([tare.hex, stop.hex, reset.hex]).toEqual([
           TARE,
           'EF DD 0D 00 02 00 02',
+          'EF DD 0D 01 01 01 01',
+        ]);
+        expect(reset.at - stop.at).toBeGreaterThanOrEqual(250);
+      });
+
+      it('spaces the next timer command from the end of one Android first rejected as busy', async () => {
+        const stopTimer = 'EF DD 0D 00 02 00 02';
+        let busy = 5;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === stopTimer && busy > 0) {
+            busy--;
+            (args[5] as Callback)('Write failed with status code 201');
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+
+        scale.stopTimer();
+        scale.resetTimer();
+        await settle(1000);
+
+        const [stop, reset] = commands();
+        expect([stop.hex, reset.hex]).toEqual([
+          stopTimer,
           'EF DD 0D 01 01 01 01',
         ]);
         expect(reset.at - stop.at).toBeGreaterThanOrEqual(250);
@@ -665,6 +967,17 @@ describe('Acaia Open Protocol scale', () => {
         await receive(frame(0x0d, [0x00, 0x02]));
 
         expect(events.map(([type]) => type)).toEqual([EventType.TIMER_STOP]);
+      });
+
+      it('ignores the answer of a Pyxis2 to a timer command whose write is not confirmed yet', async () => {
+        await connect('ACAIAS-P1A2B');
+        api.writeWithoutResponse = () => undefined;
+
+        scale.startTimer();
+        await settle(0);
+        await receive(frame(0x0d, [0x00, 0x00]));
+
+        expect(events).toEqual([]);
       });
 
       it('reports a press once when a key item and a timer message tell of it', async () => {

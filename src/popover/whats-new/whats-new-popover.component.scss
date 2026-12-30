@@ -1,0 +1,19 @@
+// A page of the start below its close button; "Understood" in a fixed foot.
+@use '../../theme/start-page';
+
+.column {
+  min-height: 0;
+}
+
+:host-context(.bq-tablet) .column {
+  justify-content: flex-start;
+}
+
+// :host wins over the page edge of a card of rows: here it sits in the column.
+:host .backup {
+  margin: 0 0 var(--bq-space-4);
+
+  .done {
+    color: var(--bq-text-ok);
+  }
+}

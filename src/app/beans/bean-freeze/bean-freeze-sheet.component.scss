@@ -1,0 +1,179 @@
+@use '../../../theme/hairline';
+
+// A word moves down whole; only one wider than the line at a large text
+// size is hyphenated.
+:host(.bq-page) {
+  overflow-wrap: break-word;
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
+}
+
+.subtitle {
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.modes {
+  margin-block-end: var(--bq-space-2);
+}
+
+// A size: its name as the head, the two steppers below, in one card.
+.size {
+  margin: 0 var(--bq-gutter) var(--bq-space-2);
+  padding: var(--bq-space-1) var(--bq-card-pad) var(--bq-space-2);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+}
+
+.size-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--bq-type-body);
+    font-weight: 700;
+    line-height: var(--bq-leading-body);
+  }
+}
+
+// Name and stepper side by side, the name wrapping in its column; at large
+// text sizes the stepper goes below its name. On a narrow screen the field
+// of the value gives way, so "Portionen" still fits beside it.
+.size {
+  container-type: inline-size;
+}
+
+.size .bq-stepper-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-1));
+  color: var(--bq-text-secondary);
+}
+
+.size-head + .bq-stepper-row,
+.bq-stepper-row + .bq-stepper-row {
+  @include hairline.from-text-edge;
+}
+
+:host(.large-text) .size .bq-stepper-row {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+@container (max-width: 300px) {
+  .size .bq-stepper-row {
+    --bq-stepper-field-width: 64px;
+
+    column-gap: var(--bq-space-2);
+  }
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin-inline-end: calc(-1 * var(--bq-space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-subhead);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  margin-inline-start: var(--bq-gutter);
+}
+
+.after {
+  margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-3);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.fields {
+  margin: 0 var(--bq-gutter) var(--bq-space-4);
+  overflow: hidden;
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+
+  > * + * {
+    @include hairline.from-text-edge;
+  }
+
+  ion-textarea,
+  ion-toggle {
+    padding-inline: var(--bq-card-pad);
+  }
+}
+
+.value-button {
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+// The sum or what is too much, the first line of the fixed foot.
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-2);
+  margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  font-variant-numeric: tabular-nums;
+
+  &.over {
+    color: var(--bq-text-accent);
+    font-weight: 600;
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: var(--bq-type-body);
+  }
+}
+
+.foot .bq-textlink {
+  display: block;
+  margin-block-end: var(--bq-space-1);
+}
+
+// Held: still reachable, so it is only drawn faint.
+ion-button.bq-primary.off {
+  opacity: 0.5;
+}

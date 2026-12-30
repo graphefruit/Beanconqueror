@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
@@ -8,6 +8,7 @@ import {
   StatisticTestBed,
   useEnglishMonths,
 } from '../../../test-utils/statistic-test-setup';
+import { HomeBlocksComponent } from '../../dashboard/home-blocks/home-blocks.component';
 import { routes } from '../../home/home.routes';
 import { StatisticCardSheetComponent } from '../customize/statistic-card-sheet.component';
 import { StatisticCustomizePage } from '../customize/statistic-customize.page';
@@ -204,6 +205,65 @@ describe('statistic pages', () => {
       expect(
         element().querySelector('ion-back-button')?.getAttribute('aria-label'),
       ).toBe('Back to Beans');
+    });
+
+    it('lists the blocks of Home with their hints and the setting of Home', async () => {
+      TestBed.overrideComponent(StatisticCustomizePage, {
+        remove: { imports: [HomeBlocksComponent] },
+        add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      });
+      bed = configureStatistics([
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              pathFromRoot: [
+                { url: [{ path: 'home' }, { path: 'dashboard' }] },
+                { url: [{ path: 'customize' }] },
+              ],
+              paramMap: convertToParamMap({}),
+              data: { page: 'home' },
+            },
+          },
+        },
+      ]);
+      fixture = TestBed.createComponent(StatisticCustomizePage);
+      document.body.appendChild(fixture.nativeElement);
+      await fixture.whenStable();
+
+      expect(texts(element(), 'app-toggle-list .name')).toEqual([
+        'Unwrap your year!',
+        'Repeat',
+        'Last brews',
+        'Almost empty',
+        'Statistics',
+      ]);
+      expect(texts(element(), 'app-toggle-list .hint')).toEqual([
+        'only in December and January',
+        'only with beans ≤ 25 %',
+        'This week, Last coffee, Stock',
+      ]);
+      expect(
+        element().querySelector('ion-back-button')?.getAttribute('aria-label'),
+      ).toBe('Back to Home');
+      const archived = element().querySelector(
+        'ion-toggle:not(app-toggle-list ion-toggle)',
+      );
+      expect(archived?.textContent?.trim()).toBe('Show archived brews');
+
+      await fixture.componentInstance.switchCard('home.low', false);
+
+      expect(bed.change).toHaveBeenCalledOnceWith({
+        statistics: {
+          cards: {
+            'home.recap': { pos: 1, on: true },
+            'home.repeat': { pos: 2, on: true },
+            'home.last': { pos: 3, on: true },
+            'home.low': { pos: 4, on: false },
+            'home.stats': { pos: 5, on: true },
+          },
+        },
+      });
     });
 
     it('stores a switched card with the places of all cards of the page', async () => {

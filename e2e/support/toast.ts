@@ -22,7 +22,7 @@ export function liveAnnouncer(page: Page): Locator {
 export function toastButton(
   page: Page,
   message: string,
-  name: 'Undo' | 'Close',
+  name: 'Undo' | 'Close' | 'Show',
 ): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
   const toasts = page.locator('ion-toast');

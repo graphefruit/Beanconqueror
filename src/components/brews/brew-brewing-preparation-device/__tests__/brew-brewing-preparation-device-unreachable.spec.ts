@@ -14,6 +14,7 @@ import {
   SanremoYOUParams,
 } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -40,9 +41,13 @@ import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparati
 describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () => {
   let fixture: ComponentFixture<BrewBrewingPreparationDeviceComponent>;
   let params: SanremoYOUParams;
+  let settings: { brew_by_weight_webhook?: { active: boolean; url: string } };
+  let allowedOrTold: jasmine.Spy;
   let answer: { resolve: () => void; reject: () => void } | undefined;
 
   beforeEach(async () => {
+    settings = {};
+    allowedOrTold = jasmine.createSpy('allowedOrTold').and.resolveTo(true);
     const resolved = (name: string) => jasmine.createSpy(name).and.resolveTo();
     const sanremo = Object.assign(Object.create(SanremoYOUDevice.prototype), {
       deviceConnected: () =>
@@ -78,10 +83,14 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
           useValue: { index: () => prefillIndex([]) },
         },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: LocalNetworkAccess, useValue: { allowedOrTold } },
         { provide: UIHelper, useValue: {} },
         { provide: UIBeanStorage, useValue: {} },
         { provide: UIToast, useValue: {} },
-        { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings },
+        },
         { provide: UIPreparationStorage, useValue: {} },
         { provide: ModalController, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
@@ -107,6 +116,7 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
       config: { uuid: 'espresso' },
       connectedPreparationDevice: {
         type: PreparationDeviceType.SANREMO_YOU,
+        url: 'http://10.0.0.2',
         customParams: {},
       },
     } as unknown as Preparation;
@@ -181,5 +191,72 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
 
     expect(group()?.querySelector('ion-radio-group')).not.toBeNull();
     expect(group()?.textContent).not.toContain('SANREMO_MACHINE_AWAY_TITLE');
+  });
+
+  function webhookQuestions(): number {
+    return allowedOrTold.calls
+      .allArgs()
+      .filter(([url]) => url === 'http://plug/off').length;
+  }
+
+  it('connects nothing once the form was left during the question', async () => {
+    let allow: (allowed: boolean) => void;
+    allowedOrTold.and.returnValue(
+      new Promise<boolean>((resolve) => (allow = resolve)),
+    );
+    answer = undefined;
+    const connecting = fixture.componentInstance.instancePreparationDevice();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.componentInstance.ngOnDestroy();
+    allow(true);
+    await connecting;
+
+    expect(answer).toBeUndefined();
+  });
+
+  it('tells one refusal, and asks nothing about the webhook during a shot', async () => {
+    settings.brew_by_weight_webhook = { active: true, url: 'http://plug/off' };
+    allowedOrTold.and.resolveTo(false);
+    await fixture.componentInstance.instancePreparationDevice();
+    expect(webhookQuestions()).toBe(0);
+
+    allowedOrTold.and.resolveTo(true);
+    fixture.componentInstance.brewComponent = {
+      timer: { isTimerRunning: () => true },
+    } as unknown as BrewBrewingComponent;
+    await connect(false);
+    expect(webhookQuestions()).toBe(0);
+  });
+
+  it('asks no machine the phone keeps the app away from', async () => {
+    allowedOrTold.and.resolveTo(false);
+    answer = undefined;
+    await fixture.componentInstance.instancePreparationDevice();
+
+    expect(allowedOrTold).toHaveBeenCalledOnceWith(
+      'http://10.0.0.2',
+      'unasked',
+    );
+    expect(answer).toBeUndefined();
+    expect(fixture.componentInstance.machine().connected).toBeFalse();
+  });
+
+  it('asks for the webhook with the form, once, and not when editing', async () => {
+    settings.brew_by_weight_webhook = { active: true, url: 'http://plug/off' };
+    fixture.componentInstance.isEdit = true;
+    await connect(false);
+    expect(webhookQuestions()).toBe(0);
+
+    fixture.componentInstance.isEdit = false;
+    await connect(false);
+    await connect(false);
+    expect(webhookQuestions()).toBe(1);
+  });
+
+  it('needs no webhook while a machine stops the shot', async () => {
+    settings.brew_by_weight_webhook = { active: true, url: 'http://plug/off' };
+    await connect(true);
+
+    expect(webhookQuestions()).toBe(0);
   });
 });

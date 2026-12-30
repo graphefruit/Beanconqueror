@@ -51,6 +51,18 @@ export function showsCostPerKg(bean: BeanFields<'weight' | 'cost'>): boolean {
   );
 }
 
+/**
+ * The time of a stored date in milliseconds, undefined without a readable
+ * one. Dates are stored in UTC, with an offset or without a time, so their
+ * texts do not compare; one without a time means the start of the local day.
+ */
+export function storedTime(text: string | undefined): number | undefined {
+  const time = Date.parse(
+    /^\d{4}-\d{2}-\d{2}$/.test(text ?? '') ? `${text}T00:00:00` : (text ?? ''),
+  );
+  return Number.isNaN(time) ? undefined : time;
+}
+
 /** Days are counted between the starts of the local days. */
 function startOfDay(time: moment.MomentInput): moment.Moment {
   return moment(time).startOf('day');

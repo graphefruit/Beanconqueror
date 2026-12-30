@@ -163,7 +163,7 @@ describe('settings rules', () => {
     expect(modelPlaceholder(AI_PROVIDER_ENUM.OPENAI)).toBe('gpt-4o-mini');
     expect(modelPlaceholder(AI_PROVIDER_ENUM.GOOGLE)).toBe('gemini-2.0-flash');
     expect(modelPlaceholder(AI_PROVIDER_ENUM.ANTHROPIC)).toBe(
-      'claude-sonnet-4-20250514',
+      'claude-haiku-5-5',
     );
     expect(modelPlaceholder(AI_PROVIDER_ENUM.MISTRAL)).toBe(
       'mistral-small-latest',
@@ -264,9 +264,21 @@ describe('settings rules', () => {
       { flow_profile: 'a', customInformation: { visualizer_id: '' } },
       { flow_profile: 'b', customInformation: { visualizer_id: 'v1' } },
       { flow_profile: '', customInformation: { visualizer_id: '' } },
+      // Stored by an older version, without the custom information.
+      { flow_profile: 'c' },
     ];
 
-    expect(notUploadedToVisualizer(brews)).toEqual([brews[0]]);
+    expect(notUploadedToVisualizer(brews)).toEqual([brews[0], brews[3]]);
+  });
+
+  it('skips stored brews that are no object when counting the uploads', () => {
+    const brews: unknown[] = [
+      null,
+      'broken',
+      { flow_profile: 'a', customInformation: null },
+    ];
+
+    expect(notUploadedToVisualizer(brews)).toEqual([brews[2]]);
   });
 
   describe('resetFilters', () => {

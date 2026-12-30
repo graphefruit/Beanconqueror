@@ -110,6 +110,7 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
                       | translate
                         : {
                             view: (option.view | translate),
+                            count: option.count,
                             max: option.max,
                           }
                   }}</span>

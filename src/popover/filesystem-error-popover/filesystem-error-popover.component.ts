@@ -9,6 +9,8 @@ import {
 import { addIcons } from 'ionicons';
 import { arrowDownOutline } from 'ionicons/icons';
 
+import { TranslatePipe } from '@ngx-translate/core';
+
 import { LogTextComponent } from '../../app/info/log/log-text/log-text.component';
 
 @Component({
@@ -16,7 +18,7 @@ import { LogTextComponent } from '../../app/info/log/log-text/log-text.component
   templateUrl: './filesystem-error-popover.component.html',
   styleUrls: ['./filesystem-error-popover.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonContent, IonButton, IonIcon],
+  imports: [TranslatePipe, IonContent, IonButton, IonIcon],
 })
 export class FilesystemErrorPopoverComponent {
   private readonly modalCtrl = inject(ModalController);

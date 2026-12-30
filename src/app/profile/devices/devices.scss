@@ -41,12 +41,6 @@
   color: var(--bq-text-secondary);
 }
 
-// The picture of a machine takes the column of the device symbols, so the
-// names of devices and machines start at one edge; lists keep their 40.
-app-thumb[slot='start'] {
-  --bq-thumb-size: var(--bq-row-symbol);
-}
-
 ion-item ion-label {
   white-space: normal;
 }
@@ -87,9 +81,25 @@ ion-list.bq-rows ion-item.add-second {
   color: var(--bq-text-primary);
 }
 
-// Connect, disconnect and switch: pills below the connection card.
+// The device in use heads its card, as the state of a card does.
+.status-name {
+  font-weight: 600;
+}
+
+// Connect, disconnect and switch: outlined pills of 40 below the connection
+// card, in from its edge as far as the text in it.
 .device-buttons {
-  padding: var(--bq-space-3) var(--bq-gutter) 0;
+  padding: var(--bq-space-3) calc(var(--bq-gutter) + var(--bq-card-pad)) 0;
+}
+
+.device-pill {
+  min-height: calc(var(--bq-space-8) + var(--bq-space-2));
+}
+
+// Searching for it already: it stays in reach and says why nothing happens.
+.device-pill[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .live-card {

@@ -171,6 +171,21 @@ app-empty-state {
   padding: 0;
 }
 
+.group.page {
+  padding: var(--bq-space-3) var(--bq-space-4);
+}
+
+.page-hint {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+
+  &.refused {
+    color: var(--bq-warn);
+  }
+}
+
 .toggle {
   // Label and switch in the middle of the row.
   display: grid;

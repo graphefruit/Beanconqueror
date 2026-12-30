@@ -11,14 +11,20 @@ export interface FlowCutBrewTimes {
   coffee_blooming_time_milliseconds?: number;
 }
 
-/** The cut flow profile and the brew values that change with it. */
+/** The amounts of a brew that are weighed. */
+const WEIGHED_AMOUNTS = ['brew_quantity', 'brew_beverage_quantity'] as const;
+export type WeighedAmount = (typeof WEIGHED_AMOUNTS)[number];
+
+/** The weights at the end of a cut, by the amount of the brew each one is. */
+export type FlowCutWeights = Partial<Record<WeighedAmount, number>>;
+
+/** The cut flow profile and the brew times that change with it. */
 export interface FlowCut extends FlowCutBrewTimes {
   flowProfile: BrewFlow;
-  finalWeight?: number;
 }
 
 /** What the cut dialog hands back on save. */
-export interface FlowCutSave extends FlowCut {
+export interface FlowCutSave extends FlowCut, FlowCutWeights {
   brew_time: number;
   brew_time_milliseconds: number;
 }
@@ -97,27 +103,82 @@ export function calculateCutBounds(flowProfile: BrewFlow | undefined): number {
 }
 
 /**
- * The weight the preview of a cut ending at `upper` seconds shows: the last
- * weight up to then, from the second scale when the first has none.
+ * The last weight up to `upper` seconds, never below 0; undefined when nothing
+ * was weighed.
  */
-export function cutPreviewWeight(
+function weightAt(
+  samples: IBrewWeightFlow[] | undefined,
+  upper: number,
+): number | undefined {
+  if (!samples?.length) {
+    return undefined;
+  }
+  for (let i = samples.length - 1; i >= 0; i--) {
+    if (parseFloat(samples[i].brew_time) <= upper) {
+      return Math.max(0, Number(samples[i].actual_weight.toFixed(2)));
+    }
+  }
+  return 0;
+}
+
+/**
+ * Whether the weights are a shot taken over from the history of a machine: the
+ * app smooths each weight it records itself. The id of the shot does not tell,
+ * as later brews copy it with the settings of the machine, and for the
+ * Meticulous older versions stored none.
+ */
+function takenOverFromMachine(samples: IBrewWeightFlow[] | undefined): boolean {
+  return (
+    !!samples?.some((sample) => sample.actual_weight > 0) &&
+    samples.every((sample) => sample.actual_smoothed_weight === 0)
+  );
+}
+
+/**
+ * The weights at the end of a cut at `upper` seconds, told apart as the brew
+ * form records them: the cup of an espresso stands on the scale, so the weight
+ * is its beverage; onto the scale of every other brew the water is poured, and
+ * a second weight is the beverage below. A shot taken over from a machine and a
+ * brew `handedOver` by another app come with the weight of the cup, whatever
+ * kind of brew it is.
+ */
+export function cutWeights(
   flowProfile: BrewFlow | undefined,
   upper: number,
-): number {
-  const endWeight = (samples: IBrewWeightFlow[] | undefined) => {
-    if (!samples?.length) {
-      return null;
-    }
-    for (let i = samples.length - 1; i >= 0; i--) {
-      if (parseFloat(samples[i].brew_time) <= upper) {
-        return samples[i].actual_weight;
-      }
-    }
-    return 0;
+  { espresso, handedOver }: { espresso: boolean; handedOver: boolean },
+): FlowCutWeights {
+  const weight = weightAt(flowProfile?.weight, upper);
+  if (espresso || handedOver || takenOverFromMachine(flowProfile?.weight)) {
+    return { brew_beverage_quantity: weight };
+  }
+  return {
+    brew_quantity: weight,
+    brew_beverage_quantity: weightAt(flowProfile?.weightSecond, upper),
   };
-  const weight =
-    endWeight(flowProfile?.weight) ?? endWeight(flowProfile?.weightSecond) ?? 0;
-  return Math.max(0, Number(weight.toFixed(2)));
+}
+
+/**
+ * The amounts of `brew` that its graph weighs, without one that was not
+ * entered: a cut leaves it empty.
+ */
+export function weighedAmounts(
+  brew: FlowCutWeights,
+  weights: FlowCutWeights,
+): WeighedAmount[] {
+  return WEIGHED_AMOUNTS.filter(
+    (amount) => brew[amount] > 0 && weights[amount] !== undefined,
+  );
+}
+
+/**
+ * The amounts of `brew` that the weights of a cut replace: as in a recording,
+ * only a weight above 0 is one. The brew keeps the others.
+ */
+export function replacedAmounts(
+  brew: FlowCutWeights,
+  weights: FlowCutWeights,
+): WeighedAmount[] {
+  return weighedAmounts(brew, weights).filter((amount) => weights[amount] > 0);
 }
 
 /** A time in seconds and milliseconds, moved `shiftMs` earlier, not below 0. */
@@ -198,13 +259,6 @@ export function performFlowCut(
     newProfile.pauses = pauses;
   }
 
-  const lastWeight = newProfile.weight.length
-    ? newProfile.weight
-    : newProfile.weightSecond;
-  const finalWeight = lastWeight.length
-    ? lastWeight[lastWeight.length - 1].actual_weight
-    : 0;
-
   const [coffee_first_drip_time, coffee_first_drip_time_milliseconds] =
     shiftTime(
       brew?.coffee_first_drip_time ?? 0,
@@ -219,7 +273,6 @@ export function performFlowCut(
 
   return {
     flowProfile: newProfile,
-    finalWeight,
     coffee_first_drip_time,
     coffee_first_drip_time_milliseconds,
     coffee_blooming_time,
@@ -227,20 +280,12 @@ export function performFlowCut(
   };
 }
 
-/**
- * Sets the brew values of a saved cut on `brew`. A quantity that was not
- * entered stays empty.
- */
+/** Sets the brew values of a saved cut on `brew`. */
 export function applyFlowCut(brew: FlowCutBrewFields, cut: FlowCutSave): void {
   brew.brew_time = cut.brew_time;
   brew.brew_time_milliseconds = cut.brew_time_milliseconds;
-  if (cut.finalWeight !== undefined) {
-    if (brew.brew_beverage_quantity > 0) {
-      brew.brew_beverage_quantity = cut.finalWeight;
-    }
-    if (brew.brew_quantity > 0) {
-      brew.brew_quantity = cut.finalWeight;
-    }
+  for (const amount of replacedAmounts(brew, cut)) {
+    brew[amount] = cut[amount];
   }
   if (cut.coffee_first_drip_time !== undefined) {
     brew.coffee_first_drip_time = cut.coffee_first_drip_time;

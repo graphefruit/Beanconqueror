@@ -36,6 +36,7 @@ import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { BrewAddComponent } from '../brew-add.component';
 
@@ -90,6 +91,7 @@ describe('BrewAddComponent head, bar and machine events', () => {
         stub(UISettingsStorage, { getSettings: () => new Settings() }),
         stub(BrewUsageStore, { byPreparation: () => new Map() }),
         stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
+        stub(AppClock, { today: () => Date.now() }),
         stub(EventQueueService, { on }),
         stub(ElementRef, new ElementRef(document.createElement('div'))),
         ...[

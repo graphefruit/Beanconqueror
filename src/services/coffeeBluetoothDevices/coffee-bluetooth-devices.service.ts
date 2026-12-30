@@ -4,27 +4,14 @@ import { Capacitor } from '@capacitor/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, Subject } from 'rxjs';
 
-import { BasicGrillThermometer } from 'src/classes/devices/basicGrillThermometer';
-import { BlackcoffeeScale } from 'src/classes/devices/blackcoffeeScale';
 import { BluetoothScale } from 'src/classes/devices/bluetoothDevice';
-import { BookooScale } from 'src/classes/devices/bokooScale';
-import { BookooPressure } from 'src/classes/devices/bookooPressure';
 import { Logger } from 'src/classes/devices/common/logger';
-import { DifluidMicrobalance } from 'src/classes/devices/difluidMicrobalance';
-import { DiFluidR2Refractometer } from 'src/classes/devices/difluidR2Refractometer';
-import { ETITemperature } from 'src/classes/devices/etiTemperature';
-import { MeaterThermometer } from 'src/classes/devices/meaterThermometer';
 import { PressureDevice } from 'src/classes/devices/pressureBluetoothDevice';
-import { PrsPressure } from 'src/classes/devices/prsPressure';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
-import { SmartchefScale } from 'src/classes/devices/smartchefScale';
 import { TemperatureDevice } from 'src/classes/devices/temperatureBluetoothDevice';
-import { TimemoreBasicScale } from 'src/classes/devices/timemoreBasicScale';
-import { TimemoreDotScale } from 'src/classes/devices/timemoreDotScale';
-import { TimemoreScale } from 'src/classes/devices/timemoreScale';
-import { WeighMyBruScale } from 'src/classes/devices/weighMyBruScale';
 import {
   BluetoothTypes,
+  deviceTypeOf,
   MachineType,
   makeDevice,
   makePressureDevice,
@@ -36,33 +23,8 @@ import {
   sleep,
   TemperatureType,
 } from '../../classes/devices';
-import { ArgosThermometer } from '../../classes/devices/argosThermometer';
 import { PeripheralData } from '../../classes/devices/ble.types';
-import { CoffeeSensorPressure } from '../../classes/devices/coffeeSensorPressure';
-import { CoffeeSensorTemperature } from '../../classes/devices/coffeeSensorTemperature';
-import { CombustionThermometer } from '../../classes/devices/combustionThermometer';
-import { DecentScale } from '../../classes/devices/decentScale';
-import { DifluidMicrobalanceTi } from '../../classes/devices/difluidMicrobalanceTi';
-import { DiyPythonCoffeeScale } from '../../classes/devices/diyPythonCoffeeScale';
-import { DiyRustCoffeeScale } from '../../classes/devices/diyRustCoffeeScale';
-import { EmberThermometer } from '../../classes/devices/emberThermometer';
-import { EspressiScale } from '../../classes/devices/espressiScale';
-import { EurekaPrecisaScale } from '../../classes/devices/eurekaPrecisaScale';
-import { FelicitaScale } from '../../classes/devices/felicitaScale';
-import { FutulaScale } from '../../classes/devices/futulaScale';
-import { GeisingerThermometer } from '../../classes/devices/geisingerThermometer';
-import { InkbirdIbbqThermometer } from '../../classes/devices/inkbirdIbbqThermometer';
-import { InkbirdIht2pbThermometer } from '../../classes/devices/inkbirdIht2pbThermometer';
-import { InkbirdInt11IBThermometer } from '../../classes/devices/inkbirdInt11IBThermometer';
-import { InkbirdInt11PBThermometer } from '../../classes/devices/inkbirdInt11PBThermometer';
-import { InkbirdTnt11BThermometer } from '../../classes/devices/inkbirdTnt11BThermometer';
-import { JimmyScale } from '../../classes/devices/jimmyScale';
-import { LunarScale } from '../../classes/devices/lunarScale';
-import { PopsiclePressure } from '../../classes/devices/popsiclePressure';
-import { SkaleScale } from '../../classes/devices/skale';
-import { TransducerDirectPressure } from '../../classes/devices/transducerDirectPressure';
-import { VariaAkuScale } from '../../classes/devices/variaAku';
-import { WeighMasterScale } from '../../classes/devices/weighMasterScale';
+import { GeisingerPressure } from '../../classes/devices/geisingerPressure';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
@@ -84,6 +46,7 @@ import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
+import { SensorConnections, SensorKind } from './sensor-connections';
 
 declare var ble: any;
 
@@ -95,7 +58,9 @@ export class BluetoothScanDisplacedError extends Error {
   }
 }
 
-export type PickedDeviceConnection = 'connected' | 'failed' | 'timeout';
+/** 'no-pressure': picked as a pressure sensor, but this model has none. */
+export type PickedDeviceConnection =
+  'connected' | 'failed' | 'timeout' | 'no-pressure';
 
 /** How connecting the scale the app wants went; 'stale' when another one was wanted meanwhile. */
 export type ScaleConnection = 'connected' | 'not-found' | 'stale';
@@ -108,6 +73,25 @@ export const SCALE_CONNECT_MS = 30_000;
 const SCALE_SEARCH_TRIES = 3;
 /** Android answers GATT 133 when connecting right after the scan stopped. */
 const ANDROID_SCAN_SETTLE_MS = 500;
+
+/**
+ * After a scale went silent it is most likely still in range: Android connects it by its id,
+ * without the scan and the longer wait of the usual reconnecting, as a running brew has no weight
+ * meanwhile. The pause lets Android close the old link, or it answers GATT 133.
+ */
+const SILENT_RECONNECT_PAUSE_MS = 400;
+/** The direct connect may take this long before the usual reconnecting takes over. */
+const DIRECT_CONNECT_MS = 5_000;
+/** A scale that went silent on this many connections in a row without any data stays disconnected. */
+const MAX_CONNECTIONS_WITHOUT_DATA = 3;
+
+/** What one connecting of a scale hands on to the next. */
+interface ScaleReconnect {
+  /** Connections in a row that ended silent without any data. */
+  readonly withoutData: number;
+  /** Set for the direct connect: without an answer for this long it is given up. */
+  readonly answerWithinMs?: number;
+}
 
 type ScaleScan = 'found' | 'displaced' | 'ended' | 'stale';
 
@@ -190,6 +174,8 @@ export class CoffeeBluetoothDevicesService {
   private readonly scaleConnecting = new Set<string>();
   /** The direct searches of other callers (start, Move 2, reconnecting); a scale search waits for them. */
   private directSearches: Promise<unknown> = Promise.resolve();
+
+  private readonly sensorConnections = new SensorConnections();
 
   /** The scan that owns the one native scan; a new scan or a stop by anyone else displaces it. */
   private activeScan: ActiveScan | null = null;
@@ -611,33 +597,25 @@ export class CoffeeBluetoothDevicesService {
   public scanForDevicesAndReport(_searchingType: BluetoothTypes) {
     const observable: Observable<any> = new Observable((subscriber) => {
       const foundDevices = [];
+      const connected = this.connectedAsOther(_searchingType);
+      if (connected) {
+        foundDevices.push(connected.id);
+        subscriber.next(connected);
+      }
       const scanTimeout = this.scanAllBluetoothDevicesAndPassBack(
         (scanDevice) => {
-          let type;
-          if (_searchingType === BluetoothTypes.SCALE) {
-            type = this.getScaleDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.PRESSURE) {
-            type = this.getPressureDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.TEMPERATURE) {
-            type = this.getTemperatureDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.TDS) {
-            type = this.getRefractometerDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.MACHINE) {
-            type = this.getMachineDeviceType(scanDevice);
-          }
-
-          if (type) {
-            if (scanDevice && scanDevice.name) {
-              type.name = scanDevice.name;
-            } else {
-              type.name = '';
-            }
-            if (foundDevices.indexOf(type.id) === -1) {
-              foundDevices.push(type.id);
-              subscriber.next(type);
-
-              this.logger.log('Supported device found ' + type.type);
-            }
+          const type =
+            _searchingType === BluetoothTypes.MACHINE
+              ? Move2Device.test(scanDevice) && MachineType.MOVE2
+              : deviceTypeOf(_searchingType, scanDevice);
+          if (type && !foundDevices.includes(scanDevice.id)) {
+            foundDevices.push(scanDevice.id);
+            subscriber.next({
+              id: scanDevice.id,
+              type,
+              name: scanDevice.name || '',
+            });
+            this.logger.log('Supported device found ' + type);
           }
         },
         (_devices: Array<any>) => {
@@ -650,6 +628,25 @@ export class CoffeeBluetoothDevicesService {
       return () => this.releaseScan(scanTimeout);
     });
     return observable;
+  }
+
+  /**
+   * A device in use as the other kind of sensor that is one of `kind` too. While
+   * it is connected it need not advertise, so no scan would find it.
+   */
+  private connectedAsOther(kind: BluetoothTypes) {
+    const device =
+      kind === BluetoothTypes.PRESSURE
+        ? this.temperatureDevice
+        : kind === BluetoothTypes.TEMPERATURE
+          ? this.pressureDevice
+          : null;
+    if (!device) {
+      return undefined;
+    }
+    const { device_id: id, device_name: name = '' } = device;
+    const type = deviceTypeOf(kind, { id, name, advertising: {}, rssi: 0 });
+    return type && { id, type, name };
   }
 
   public findDeviceWithDirectIds(
@@ -884,7 +881,9 @@ export class CoffeeBluetoothDevicesService {
   ): Promise<boolean> {
     return new Promise<boolean>(async (resolve, reject) => {
       try {
-        await ble.withPromises.disconnect(deviceId);
+        // The connection may stay, for the thermometer of the same device.
+        this.pressureDevice?.disconnect();
+        await this.sensorConnections.leave(deviceId, BluetoothTypes.PRESSURE);
         this.pressureDevice = null;
         if (show_toast) {
           this.uiToast.showInfoToast('PRESSURE.DISCONNECTED_SUCCESSFULLY');
@@ -905,7 +904,10 @@ export class CoffeeBluetoothDevicesService {
       try {
         // Nothing else ends the reading of a polled thermometer that is let go.
         this.temperatureDevice?.disconnect();
-        await ble.withPromises.disconnect(deviceId);
+        await this.sensorConnections.leave(
+          deviceId,
+          BluetoothTypes.TEMPERATURE,
+        );
         this.temperatureDevice = null;
         if (show_toast) {
           this.uiToast.showInfoToast('TEMPERATURE.DISCONNECTED_SUCCESSFULLY');
@@ -940,10 +942,21 @@ export class CoffeeBluetoothDevicesService {
   /**
    * Disconnects by id, also a device without a device object: this ends a native connecting that is still
    * waiting, e.g. `ble.autoConnect` of a thermometer that is offline. A failure is only logged.
+   * With its kind, a device also used as another one stays connected as that.
    */
-  public async disconnectById(deviceId: string): Promise<void> {
+  public async disconnectById(
+    deviceId: string,
+    kind?: BluetoothTypes,
+  ): Promise<void> {
     try {
-      await ble.withPromises.disconnect(deviceId);
+      if (
+        kind === BluetoothTypes.PRESSURE ||
+        kind === BluetoothTypes.TEMPERATURE
+      ) {
+        await this.sensorConnections.leave(deviceId, kind);
+      } else {
+        await ble.withPromises.disconnect(deviceId);
+      }
     } catch (ex) {
       this.logger.log('Disconnecting by id failed: ' + messageOf(ex));
     }
@@ -973,10 +986,10 @@ export class CoffeeBluetoothDevicesService {
           'Connecting timed out after ' + _timeout + ' milliseconds',
         );
         settle('timeout');
-        void this.disconnectById(deviceId);
+        void this.disconnectById(deviceId, _kind);
       }, _timeout);
       const connected = () => settle('connected');
-      const failed = () => settle('failed');
+      const failed = (why?: 'no-pressure') => settle(why ?? 'failed');
       if (_kind === BluetoothTypes.SCALE) {
         this.useScale(deviceId, true);
         void this.autoConnectScale(
@@ -1029,9 +1042,9 @@ export class CoffeeBluetoothDevicesService {
     return !!current && !sameDeviceId(current.device_id ?? '', deviceId);
   }
 
-  private ignoreLeftConnect(deviceId: string) {
+  private ignoreLeftConnect(deviceId: string, kind?: SensorKind) {
     this.logger.log('Connection of a device no longer in use ignored');
-    void this.disconnectById(deviceId);
+    void this.disconnectById(deviceId, kind);
   }
 
   private ignoreOtherDisconnect() {
@@ -1090,265 +1103,6 @@ export class CoffeeBluetoothDevicesService {
     }
   }
 
-  public getScaleDeviceType(deviceScale) {
-    if (DecentScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a decent scale');
-      return { id: deviceScale.id, type: ScaleType.DECENT };
-    }
-    if (EspressiScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a espressiscale scale');
-      return { id: deviceScale.id, type: ScaleType.ESPRESSI };
-    }
-    if (LunarScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a lunar/acaia scale');
-      return { id: deviceScale.id, type: ScaleType.LUNAR };
-    }
-    if (JimmyScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a jimmy scale');
-      return { id: deviceScale.id, type: ScaleType.JIMMY };
-    }
-    if (FelicitaScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a felicita scale');
-      return { id: deviceScale.id, type: ScaleType.FELICITA };
-    }
-    if (FutulaScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a futula scale');
-      return { id: deviceScale.id, type: ScaleType.FUTULA };
-    }
-    if (EurekaPrecisaScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a eureka scale');
-      return { id: deviceScale.id, type: ScaleType.EUREKAPRECISA };
-    }
-    if (SkaleScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a skale scale');
-      return { id: deviceScale.id, type: ScaleType.SKALE };
-    }
-    if (SmartchefScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a smartchef scale');
-      return { id: deviceScale.id, type: ScaleType.SMARTCHEF };
-    }
-    if (DifluidMicrobalance.test(deviceScale)) {
-      this.logger.log('BleManager - We found a difluid scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIFLUIDMICROBALANCE,
-      };
-    }
-    if (DifluidMicrobalanceTi.test(deviceScale)) {
-      this.logger.log('BleManager - We found a difluid ti scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIFLUIDMICROBALANCETI,
-      };
-    }
-    if (BlackcoffeeScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a blackcoffee scale');
-      return { id: deviceScale.id, type: ScaleType.BLACKCOFFEE };
-    }
-    if (DiyPythonCoffeeScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a diy python coffee scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIYPYTHONCOFFEESCALE,
-      };
-    }
-    if (DiyRustCoffeeScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a diy rust coffee scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIYRUSTCOFFEESCALE,
-      };
-    }
-    if (BookooScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Bokoo scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.BOKOOSCALE,
-      };
-    }
-    if (TimemoreScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Timemore scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.TIMEMORESCALE,
-      };
-    }
-    if (TimemoreBasicScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Timemore Basic scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.TIMEMORE_BASIC,
-      };
-    }
-    if (TimemoreDotScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Timemore Dot scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.TIMEMORE_DOT,
-      };
-    }
-    if (VariaAkuScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Varia AKU scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.VARIA_AKU,
-      };
-    }
-    if (WeighMyBruScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a WeighMyBru scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.WEIGHMYBRUSCALE,
-      };
-    }
-    if (WeighMasterScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a WeighMaster scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.WEIGHMASTER,
-      };
-    }
-
-    return undefined;
-  }
-
-  public getPressureDeviceType(devicePressure) {
-    if (PopsiclePressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a popsicle pressure device ');
-      return { id: devicePressure.id, type: PressureType.POPSICLE };
-    } else if (TransducerDirectPressure.test(devicePressure)) {
-      this.logger.log(
-        'BleManager - We found a Transducer Direct pressure device ',
-      );
-      return { id: devicePressure.id, type: PressureType.DIRECT };
-    } else if (PrsPressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a PRS Direct pressure device ');
-      return { id: devicePressure.id, type: PressureType.PRS };
-    } else if (BookooPressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a Bokoo pressure device ');
-      return {
-        id: devicePressure.id,
-        type: PressureType.BOKOOPRESSURE,
-      };
-    } else if (CoffeeSensorPressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a CoffeeSensor pressure device ');
-      return {
-        id: devicePressure.id,
-        type: PressureType.COFFEESENSOR,
-      };
-    }
-
-    return undefined;
-  }
-
-  public getTemperatureDeviceType(deviceTemperature) {
-    if (ETITemperature.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found a ETI Ltd Thermometer device ');
-      return { id: deviceTemperature.id, type: TemperatureType.ETI };
-    } else if (BasicGrillThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a Basic Grill Thermometer device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.BASICGRILL,
-      };
-    } else if (MeaterThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a Meater Grill Thermometer device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.MEATER,
-      };
-    } else if (CombustionThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a Combustion Grill Thermometer device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.COMBUSTION,
-      };
-    } else if (ArgosThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found a Argos Thermometer device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.ARGOS,
-      };
-    } else if (GeisingerThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found a Geisinger Thermometer device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.GEISINGER,
-      };
-    } else if (CoffeeSensorTemperature.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a CoffeeSensor temperature device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.COFFEESENSOR,
-      };
-    } else if (EmberThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an Ember Thermometer device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.EMBER,
-      };
-    } else if (InkbirdInt11IBThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD INT-11I-B device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_INT11IB,
-      };
-    } else if (InkbirdInt11PBThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD INT-11P-B device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_INT11PB,
-      };
-    } else if (InkbirdIht2pbThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD IHT-2PB device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_IHT2PB,
-      };
-    } else if (InkbirdIbbqThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD iBBQ device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_IBBQ,
-      };
-    } else if (InkbirdTnt11BThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found an INKBIRD TNT-11-B (BG-BT1W) device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_TNT11B,
-      };
-    }
-
-    return undefined;
-  }
-  public getRefractometerDeviceType(deviceRefractometer) {
-    if (DiFluidR2Refractometer.test(deviceRefractometer)) {
-      this.logger.log('BleManager - We found a Difluid R2 device ');
-      return { id: deviceRefractometer.id, type: RefractometerType.R2 };
-    }
-
-    return undefined;
-  }
-
-  public getMachineDeviceType(deviceMachine) {
-    if (Move2Device.test(deviceMachine)) {
-      this.logger.log('BleManager - We found a MOVE2 device ');
-      return { id: deviceMachine.id, type: MachineType.MOVE2 };
-    }
-
-    return undefined;
-  }
-
   public async autoConnectScale(
     deviceType: ScaleType,
     deviceId: string,
@@ -1357,7 +1111,10 @@ export class CoffeeBluetoothDevicesService {
     errorCallback: any = () => {},
     _timeout: number = 60000,
     _wasConnected: boolean = false,
+    _reconnect: ScaleReconnect = { withoutData: 0 },
   ) {
+    let withoutData = _reconnect.withoutData;
+    let answerTimer: ReturnType<typeof setTimeout> | undefined;
     const generation = this.scaleGeneration;
     // The reconnecting goes on only for the wanted scale and until another switch.
     const wanted = () =>
@@ -1372,26 +1129,141 @@ export class CoffeeBluetoothDevicesService {
     this.logger.log(
       'AutoConnectScale - We can start to connect to the type ' + deviceType,
     );
+    // Android tells nothing of a disconnect by the app itself, iOS may; after one it is not heard twice.
+    let left = false;
+    const connectAgain = (answerWithinMs?: number) => {
+      // As long as this scale is wanted and no switch came in between, try to reconnect.
+      if (wanted()) {
+        void this.autoConnectScale(
+          deviceType,
+          deviceId,
+          _scanForDevices && answerWithinMs === undefined,
+          successCallback,
+          errorCallback,
+          _timeout,
+          _wasConnected,
+          { withoutData, answerWithinMs },
+        );
+      }
+    };
+    const onLost = async (wentSilent = false) => {
+      clearTimeout(answerTimer);
+      this.scaleConnecting.delete(deviceId);
+      const settings = this.uiStettingsStorage.getSettings();
+      if (
+        this.uiHelper.isActualAppStateActive() === false &&
+        setupValues(settings, deviceId).stayConnected === false
+      ) {
+        //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
+        return;
+      }
+      if (this.isOtherThanCurrent(this.scale, deviceId)) {
+        this.ignoreOtherDisconnect();
+        errorCallback();
+        return;
+      }
+      this.logger.log(
+        'AutoConnectScale - ' + this.roleName(deviceId) + ' disconnected.',
+      );
+      // The end of a connection the app left itself is planned: iOS reports
+      // it only after the same scale is wanted again, in another mode.
+      if (_wasConnected === true && wanted()) {
+        if (settings.bluetooth_devices_show_connection_messages === true) {
+          this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
+        }
+        _wasConnected = false;
+      }
+
+      this.disconnectCallback();
+      errorCallback();
+
+      if (!wanted()) {
+        return;
+      }
+      if (withoutData >= MAX_CONNECTIONS_WITHOUT_DATA) {
+        this.logger.log(
+          'AutoConnectScale - ' +
+            this.roleName(deviceId) +
+            ' never sends data, it stays disconnected.',
+        );
+        return;
+      }
+      if (wentSilent && Capacitor.getPlatform() === 'android') {
+        await sleep(SILENT_RECONNECT_PAUSE_MS);
+        connectAgain(DIRECT_CONNECT_MS);
+        return;
+      }
+      if (Capacitor.getPlatform() === 'android') {
+        await this.searchDirectId(deviceId, 6000);
+        // Give it a short delay before reconnect
+        await sleep(500);
+      } else if (Capacitor.getPlatform() === 'ios') {
+        if (deviceType === ScaleType.LUNAR) {
+          await this.enableIOSBluetooth();
+          await this.searchDirectId(deviceId, 6000);
+          // Give it a short delay before reconnect
+          await sleep(500);
+        }
+      }
+
+      await sleep(2000);
+      connectAgain();
+    };
     try {
       this.scaleConnecting.add(deviceId);
+      if (_reconnect.answerWithinMs !== undefined) {
+        answerTimer = setTimeout(() => {
+          // Another connecting of this scale owns the link by now, or none is wanted.
+          if (this.scale || !wanted()) {
+            return;
+          }
+          left = true;
+          void this.disconnectById(deviceId).then(() => onLost());
+        }, _reconnect.answerWithinMs);
+      }
       ble.connect(
         deviceId,
         (data: PeripheralData) => {
+          clearTimeout(answerTimer);
           this.scaleConnecting.delete(deviceId);
-          if (this.isLeftDevice(this.scaleTarget(), deviceId)) {
+          if (left || this.isLeftDevice(this.scaleTarget(), deviceId)) {
             this.ignoreLeftConnect(deviceId);
             return;
           }
           this.logger.log(
             'AutoConnectScale - ' + this.roleName(deviceId) + ' connected.',
           );
+          try {
+            this.connectCallback(deviceType, data, deviceId);
+          } catch (ex) {
+            this.logger.error(
+              'AutoConnectScale - The connected scale cannot be used: ' +
+                messageOf(ex),
+            );
+            left = true;
+            this.disconnectCallback();
+            void this.disconnectById(deviceId);
+            errorCallback();
+            return;
+          }
           _wasConnected = true;
+          const scale = this.scale;
+          scale.connectionLost.subscribe(() => {
+            if (left || this.scale !== scale) {
+              return;
+            }
+            left = true;
+            withoutData = scale.hasSentData ? 0 : withoutData + 1;
+            this.logger.log(
+              'AutoConnectScale - ' + this.roleName(deviceId) + ' went silent.',
+            );
+            void this.disconnectById(deviceId).then(() => onLost(true));
+          });
           this.uiAnalytics.trackEvent(
             BLUETOOTH_TRACKING.TITLE,
             BLUETOOTH_TRACKING.ACTIONS.SCALE_USED,
             deviceType,
           );
-          this.connectCallback(deviceType, data, deviceId);
           successCallback();
 
           try {
@@ -1413,63 +1285,10 @@ export class CoffeeBluetoothDevicesService {
             }
           } catch (ex) {}
         },
-        async () => {
-          this.scaleConnecting.delete(deviceId);
-          const settings = this.uiStettingsStorage.getSettings();
-          if (
-            this.uiHelper.isActualAppStateActive() === false &&
-            setupValues(settings, deviceId).stayConnected === false
-          ) {
-            //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
-            return;
-          }
-          if (this.isOtherThanCurrent(this.scale, deviceId)) {
-            this.ignoreOtherDisconnect();
-            errorCallback();
-            return;
-          }
-          this.logger.log(
-            'AutoConnectScale - ' + this.roleName(deviceId) + ' disconnected.',
-          );
-          if (_wasConnected === true && this.scaleTarget()) {
-            if (settings.bluetooth_devices_show_connection_messages === true) {
-              this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
-            }
-            _wasConnected = false;
-          }
-
-          this.disconnectCallback();
-          errorCallback();
-
-          if (!wanted()) {
-            return;
-          }
-          if (Capacitor.getPlatform() === 'android') {
-            await this.searchDirectId(deviceId, 6000);
-            // Give it a short delay before reconnect
-            await sleep(500);
-          } else if (Capacitor.getPlatform() === 'ios') {
-            if (deviceType === ScaleType.LUNAR) {
-              await this.enableIOSBluetooth();
-              await this.searchDirectId(deviceId, 6000);
-              // Give it a short delay before reconnect
-              await sleep(500);
-            }
-          }
-
-          await sleep(2000);
-
-          // As long as this scale is wanted and no switch came in between, try to reconnect.
-          if (wanted()) {
-            this.autoConnectScale(
-              deviceType,
-              deviceId,
-              _scanForDevices,
-              successCallback,
-              errorCallback,
-              _timeout,
-              _wasConnected,
-            );
+        () => {
+          if (!left) {
+            withoutData = this.scale?.hasSentData ? 0 : withoutData;
+            void onLost();
           }
         },
       );
@@ -1499,17 +1318,34 @@ export class CoffeeBluetoothDevicesService {
         pressureType,
     );
     try {
-      ble.connect(
-        deviceId,
-        (data: PeripheralData) => {
+      this.sensorConnections.connect(deviceId, BluetoothTypes.PRESSURE, {
+        connected: async (data: PeripheralData) => {
           if (
             this.isLeftDevice(
               this.uiStettingsStorage.getSettings()?.pressure_id,
               deviceId,
             )
           ) {
-            this.ignoreLeftConnect(deviceId);
+            this.ignoreLeftConnect(deviceId, BluetoothTypes.PRESSURE);
             return;
+          }
+          if (pressureType === PressureType.GEISINGER) {
+            const measures = await GeisingerPressure.hasSensor(data);
+            if (
+              !this.sensorConnections.isConnected(
+                deviceId,
+                BluetoothTypes.PRESSURE,
+                data,
+              )
+            ) {
+              return;
+            }
+            if (!measures) {
+              this.logger.log('This model has no pressure sensor');
+              void this.disconnectById(deviceId, BluetoothTypes.PRESSURE);
+              errorCallback('no-pressure');
+              return;
+            }
           }
           // Update the connection retry, because we're in
           _wasConnected = true;
@@ -1538,7 +1374,7 @@ export class CoffeeBluetoothDevicesService {
             }
           } catch (ex) {}
         },
-        async (e) => {
+        lost: async () => {
           const settings = this.uiStettingsStorage.getSettings();
           if (
             this.uiHelper.isActualAppStateActive() === false &&
@@ -1586,7 +1422,7 @@ export class CoffeeBluetoothDevicesService {
             );
           }
         },
-      );
+      });
     } catch (ex) {
       this.connectFailed('AutoConnectPressureDevice', ex, errorCallback);
     }
@@ -1612,16 +1448,15 @@ export class CoffeeBluetoothDevicesService {
         temperatureType,
     );
     try {
-      ble.autoConnect(
-        deviceId,
-        (data: PeripheralData) => {
+      this.sensorConnections.connect(deviceId, BluetoothTypes.TEMPERATURE, {
+        connected: (data: PeripheralData) => {
           if (
             this.isLeftDevice(
               this.uiStettingsStorage.getSettings()?.temperature_id,
               deviceId,
             )
           ) {
-            this.ignoreLeftConnect(deviceId);
+            this.ignoreLeftConnect(deviceId, BluetoothTypes.TEMPERATURE);
             return;
           }
           this.logger.log(
@@ -1649,7 +1484,7 @@ export class CoffeeBluetoothDevicesService {
             }
           } catch (ex) {}
         },
-        () => {
+        lost: () => {
           if (this.isOtherThanCurrent(this.temperatureDevice, deviceId)) {
             this.ignoreOtherDisconnect();
             errorCallback();
@@ -1665,7 +1500,7 @@ export class CoffeeBluetoothDevicesService {
           this.disconnectTemperatureCallback();
           errorCallback();
         },
-      );
+      });
     } catch (ex) {
       this.connectFailed('AutoConnectTemperatureDevice', ex, errorCallback);
     }

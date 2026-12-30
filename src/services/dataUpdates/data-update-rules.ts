@@ -20,6 +20,7 @@ export const DATA_UPDATES: readonly string[] = [
   'UPDATE_18',
   'UPDATE_19',
   'UPDATE_20',
+  'UPDATE_21',
 ];
 
 /**
@@ -106,6 +107,13 @@ export function dataUpdateSignal(
     return 'backup_failed';
   }
   return _firstOpen === undefined ? 'done' : `open:${_firstOpen}`;
+}
+
+/** Whether the data was backed up before the data updates of a start. */
+export function backedUpForUpdate(
+  _signal: DataUpdateSignal | undefined,
+): boolean {
+  return _signal !== undefined && _signal !== 'backup_failed';
 }
 
 /**

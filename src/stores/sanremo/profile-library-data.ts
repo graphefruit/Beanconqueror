@@ -3,7 +3,7 @@ import type { SanremoLibraryRow } from './profile-library';
 /**
  * The profiles shipped for the Sanremo YOU custom firmware, as the YOUmod
  * app holds them (BuiltinProfileData, PresetBankData; the presets are MIT):
- * 11 built into the firmware and 45 presets. Each row: id, name, group, short
+ * 11 built into the firmware and 47 presets. Each row: id, name, group, short
  * description, info, temperature °C × 10 (only shown, no stage uses it) and
  * the packed `profile_t` in base64. Loaded only when the library is opened.
  */
@@ -33,7 +33,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     null,
     null,
     null,
-    'VgMBKGQAcACwBAgACkAEDAEAZAAAAAAAAwEAAC0AyAAAAAAAAQAAAAAAAAAEAQAAFgCQAQAAAAAAADwAAAAoAAEAAABYAgAAAAAAAA==',
+    'VgMBKGQAcACwBAgACkAEDAEAMgAAAAAAAwEAACgAeAAAAAAAAQAAAAAAAAAEAQAAFgCQAQAAAAAAADwAAAAoAAEAAABYAgAAAAAAAA==',
   ],
   [
     'builtin-3',
@@ -51,7 +51,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     null,
     null,
     null,
-    'VgQBKGQAcACwBAgACkAEDAEAeAAAAAAAAwAAAAoAAAAAAAAAAAAKAAAAAAABAAAAZAAAAAAAAAAAAUwAIwAAAAEAAAAjAAAAAAAAAAABKwD/AAAAAAAAAAAAAAAAAAAA',
+    'VgQBKGQAcACwBAgACkAEDAEAeAAAAAAAAwEAAAoAZAAAAAAAAAAKAAAAAAABAAAAZAAAAAAAAAAAAUwAIwAAAAEAAAAjAAAAAAAAAAABKwD/AAAAAAAAAAAAAAAAAAAA',
   ],
   [
     'builtin-5',
@@ -96,7 +96,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     null,
     null,
     null,
-    'VgQBKGQAggDoAwgACkAEDAEAKAAAAC0AAwEAACgA+gAAAAAAAQAAAAAALQABAAAALAEAAAAAAAABARYAMgBWAAEAAAAyAAAAAAAAAAEAFgAAAFYABwAAAEwEAAAAAAAA',
+    'VgQBKGQAggDoAwgACkAEDAEAKAAAAC0AAwEAACgAlgAAAAAAAQAAAAAALQABAAAALAEAAAAAAAABARYAMgBWAAEAAAAyAAAAAAAAAAEAFgAAAFYABwAAAEwEAAAAAAAA',
   ],
   [
     'builtin-10',
@@ -168,7 +168,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     'Light | Bloom | 1:2.5+',
     'Extractamundo Dos: fast wet-in, pump-off bloom to 2.2 bar, then steady 6 bar extraction. Unlocks juicy fruit in ultra-light roasts.',
     840,
-    'VgMBKGQAcACwBAgACkAEDAEAZAAAAAAAAwEAAC0AyAAAAAAAAQAAAAAAAAAEAQAAFgCQAQAAAAAAADwAAAAoAAEAAABYAgAAAAAAAA==',
+    'VgMBKGQAcACwBAgACkAEDAEAMgAAAAAAAwEAACgAeAAAAAAAAQAAAAAAAAAEAQAAFgCQAQAAAAAAADwAAAAoAAEAAABYAgAAAAAAAA==',
   ],
   [
     'preset-7',
@@ -193,9 +193,9 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     'Decent Blooming',
     'decent',
     'Light | Blooming | 1:2.5+',
-    'Fills puck to 4 bar, stops pump for 30 s to degas dense light roasts, then pulls steady 2.2 ml/s flow. Silky clarity and big sweetness.',
+    'Requires ultra-fine grind: fills to 4 bar, 30 s pump-off bloom, then steady 2.2 ml/s pull (~8-9b peak). Silky clarity and sweetness.',
     930,
-    'VgQBKGQAggDoAwgACkAEDAEAKAAAAC0AAwEAACgA+gAAAAAAAQAAAAAALQABAAAALAEAAAAAAAABARYAMgBWAAEAAAAyAAAAAAAAAAEAFgAAAFYABwAAAEwEAAAAAAAA',
+    'VgQBKGQAbgDoAwgACkAEDAEAKAAAAC0AAwEAACgAlgAAAAAAAQAAAAAALQABAAAALAEAAAAAAAABARYAMgBWAAEAAAAyAAAAAAAAAAEAFgAAAFYABwAAAEwEAAAAAAAA',
   ],
   [
     'preset-10',
@@ -267,7 +267,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     'Medium | Lever | 1:2.2',
     'Hotter 94 C spring-lever profile with 10 s 1 bar bloom and decline from 7.6 to 4.3 bar. Lifts sweetness and complexity in medium roasts.',
     940,
-    'VgQBKGQAcACwBAgACkAEDAEAeAAAAAAAAwAAAAoAAAAAAAAAAAAKAAAAAAABAAAAZAAAAAAAAAAAAUwAIwAAAAEAAAAjAAAAAAAAAAABKwD/AAAAAAAAAAAAAAAAAAAA',
+    'VgQBKGQAcACwBAgACkAEDAEAeAAAAAAAAwEAAAoAZAAAAAAAAAAKAAAAAAABAAAAZAAAAAAAAAAAAUwAIwAAAAEAAAAjAAAAAAAAAAABKwD/AAAAAAAAAAAAAAAAAAAA',
   ],
   [
     'preset-18',
@@ -276,7 +276,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     'Light-Med | Slayer | 1:2.5',
     'Long gentle 1.8 bar pre-wetting saturates fine pucks evenly, then ramps to a steady 6 bar pull. Round, syrupy, and forgiving.',
     930,
-    'VgIBKGQAfQDoAwgACkAEDAAAEgAAAAAAAQcAACwBngIAAAAAAAE8AB4AbAAHAAAAOAQAAAAAAAA=',
+    'VgIBKGQAbADoAwgACkAEDAAAEgAAAAAAAQcAACwBngIAAAAAAAE8AB4AbAAHAAAAOAQAAAAAAAA=',
   ],
   [
     'preset-19',
@@ -285,7 +285,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     'Light-Med | Slayer | 1:2.5',
     'True needle-valve style: extended 1 bar low-flow soak lets you grind finer, then ramps to 6 bar with a 4.5 ml/s cap. Heavy syrupy texture.',
     930,
-    'VgIBKGQAfQDoAwgACkAEDAAACgAAAAAAAQIAACwBkAEAAAAAAAE8AB4ALQAHAAAAOAQAAAAAAAA=',
+    'VgIBKGQAbADoAwgACkAEDAAACgAAAAAAAQIAACwBkAEAAAAAAAE8AB4ALQAHAAAAOAQAAAAAAAA=',
   ],
   [
     'preset-20',
@@ -447,7 +447,7 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     'Light-Med | Adaptive | 1:2.5',
     'Lower-pressure sibling to Adaptive Ladder: 6.5 bar peak that hands off to 2.4 ml/s flow control without needing ultra-fine grinds.',
     930,
-    'VgQBKFAAfQCEAwgACkAEDAEAIwAAAC0AAwEAACgAyAAAAAAAAAFBABQAAAABAAAAKAAAAAAAAAAAAEEAAAAAAAYBAAAYADwAAAAAAAEAGAAAAEYAAQcAAPQBYAQAAAAA',
+    'VgQBKFAAcACEAwgACkAEDAEAIwAAAC0AAwEAACgAyAAAAAAAAAFBABQAAAABAAAAKAAAAAAAAAAAAEEAAAAAAAYBAAAYADwAAAAAAAEAGAAAAEYAAQcAAPQBYAQAAAAA',
   ],
   [
     'preset-38',
@@ -511,5 +511,23 @@ export const SANREMO_LIBRARY_ROWS: readonly SanremoLibraryRow[] = [
     '88 C high-TDS concentrate: gentle 2.5 bar pre-wet into steady 1.5 ml/s flow capped at 7.5 bar. Punchy base for cortados and iced drinks.',
     880,
     'VgIBKFUAWgAmAggACkAEDAAAGQAAAB4AAQAAADwAAAAAAAAAAQAPAAAASwABBwAAkAGEAwAAAAA=',
+  ],
+  [
+    'preset-45',
+    'Filter Pour-Over',
+    'antigravity',
+    'Filter | Pulse Pour | <0.4 bar',
+    '94 C zero-pressure pulse percolation: 45 ml bloom, 35 s degas soak, then gentle rhythmic 4.5s/3s pour pulses to 270 ml. Use 18 g coarse + paper.',
+    940,
+    'VgQBKBQALAGMCggACkAEDAEAGQAAAAUAAgEAAMIB+gAAAAAAAgAAAAAAAAABAAAAXgEAAAAAAAADBhgALQAEAAcBAACeBxQFAAAAAAMHFAAoAAMABwEAAIwKsAQAAAAA',
+  ],
+  [
+    'preset-46',
+    '4:6 Sweet Filter',
+    'antigravity',
+    'Filter | Kasuya 4:6 | <0.4 bar',
+    '93 C Kasuya 4:6 method: sweet-biased 48/52 ml first 40% pours with drawdown pauses, then rhythmic 5s/4.5s pulses to 270 ml. Syrupy, clean filter.',
+    930,
+    'VgUBKBQALAGMCggACkAEDAEAFgAAAAUAAgEAAOAB+gAAAAAAAgAAAAAAAAABAAAALAEAAAAAAAABABQAAAAFAAIBAAAIAiwBAAAAAAIAAAAAAAAAAQAAAMgAAAAAAAAAAwkYADIABAAHAQAAjApABgAAAAA=',
   ],
 ];

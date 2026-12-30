@@ -49,7 +49,7 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
     page.getByRole('heading', { name: 'Built in, 11 profiles' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Library, 45 profiles' }),
+    page.getByRole('heading', { name: 'Library, 47 profiles' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Damian LRv3 8 stages · on P1' }),

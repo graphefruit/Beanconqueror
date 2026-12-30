@@ -5,7 +5,6 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Graph } from '../../../../classes/graph/graph';
-import { GraphInformationCardComponent } from '../../../../components/graph-information-card/graph-information-card.component';
 import { IGraph } from '../../../../interfaces/graph/iGraph';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -14,6 +13,7 @@ import { UIGraphHelper } from '../../../../services/uiGraphHelper';
 import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UIToast } from '../../../../services/uiToast';
+import { GraphCommands } from '../../../../stores/graphs/graph-commands';
 import { GraphStore } from '../../../../stores/graphs/graph.store';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { GraphAddComponent } from '../graph-add/graph-add.component';
@@ -31,7 +31,7 @@ const FLOW = { weight: [] } as unknown as BrewFlow;
 const valid = { valid: true } as NgForm;
 
 /**
- * The writes of the graph forms and card, through the graph commands into
+ * The writes of the graph forms and of archiving, through the graph commands into
  * the real graph storage. A failed save leaves the stored graph and the one
  * in memory as they were, the user gets one message and no success, and a
  * form stays open.
@@ -99,11 +99,7 @@ describe('Saving graphs', () => {
       ],
     });
     // Not rendered: saving does not go through the template.
-    for (const component of [
-      GraphAddComponent,
-      GraphEditComponent,
-      GraphInformationCardComponent,
-    ]) {
+    for (const component of [GraphAddComponent, GraphEditComponent]) {
       TestBed.overrideComponent(component, {
         set: { template: '', imports: [] },
       });
@@ -302,31 +298,23 @@ describe('Saving graphs', () => {
     });
   });
 
-  describe('on the card', () => {
-    function card(): GraphInformationCardComponent {
-      const fixture = TestBed.createComponent(GraphInformationCardComponent);
-      fixture.componentRef.setInput('graph', entry('a'));
-      return fixture.componentInstance;
-    }
+  describe('archived and restored', () => {
+    it('archives the graph and brings it back', async () => {
+      const commands = TestBed.inject(GraphCommands);
 
-    it('archives the graph and tells of it', async () => {
-      await card().archive();
-
+      expect(await commands.archive('a')).toBeTrue();
       expect(stored()[0].finished).toBeTrue();
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
-        'TOAST_GRAPH_ARCHIVED_SUCCESSFULLY',
-      );
+      expect(await commands.unarchive('a')).toBeTrue();
+      expect(stored()[0].finished).toBeFalse();
     });
 
-    it('keeps the graph current and tells once when archiving is not saved', async () => {
+    it('keeps the graph current when archiving is not saved', async () => {
       db.failingWrites.add('GRAPH');
 
-      await card().archive();
+      expect(await TestBed.inject(GraphCommands).archive('a')).toBeFalse();
 
       expect(storage.getByUUID('a').finished).toBeFalse();
       expect(entry('a')?.finished).toBeFalse();
-      expect(messages()).toBe(1);
-      expect(showInfoToast).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,0 +1,39 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar>
+    <ion-buttons slot="end">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <div class="column bq-measure">
+    <h1 class="title" tabindex="-1">{{ 'WHATS_NEW.TITLE' | translate }}</h1>
+    @if (sub(); as sub) {
+      <p class="sub">{{ sub.key | translate: { version: sub.version } }}</p>
+    }
+    @if (backedUp()) {
+      <ion-list class="bq-rows backup" inset lines="none">
+        <ion-item button detail (click)="openBackups()">
+          <ion-icon class="done" slot="start" name="checkmark-outline" aria-hidden="true" />
+          <ion-label>{{ 'WHATS_NEW.BACKED_UP' | translate }}</ion-label>
+        </ion-item>
+      </ion-list>
+    }
+    <app-whats-new-list [versions]="versions()" />
+    @if (footFlows()) {
+      <div #foot class="foot flow">
+        <ion-button class="bq-primary" color="accent" (click)="close()">{{ 'UNDERSTOOD' | translate }}</ion-button>
+      </div>
+    }
+  </div>
+</ion-content>
+<!-- In view without scrolling, also at 320 pt and large text; after the list only when it would take too much of the screen. -->
+@if (!footFlows()) {
+  <ion-footer class="ion-no-border">
+    <div #foot class="foot">
+      <ion-button class="bq-primary" color="accent" (click)="close()">{{ 'UNDERSTOOD' | translate }}</ion-button>
+    </div>
+  </ion-footer>
+}

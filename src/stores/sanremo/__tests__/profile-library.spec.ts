@@ -11,19 +11,19 @@ import { encodeBase64Url } from '../profile-share';
 import { sanremoTestProfile } from './sanremo-test-profiles';
 
 describe('Sanremo profile library', () => {
-  it('ships the 11 built-in profiles and the 45 presets in their groups', () => {
+  it('ships the 11 built-in profiles and the 47 presets in their groups', () => {
     const records = sanremoLibraryRecords(SANREMO_LIBRARY_ROWS);
     const count = (group: string) =>
       records.filter((record) => record.group === group).length;
 
-    expect(records.length).toBe(56);
+    expect(records.length).toBe(58);
     expect(count('builtin')).toBe(11);
     expect(count('meticulous')).toBe(11);
     expect(count('decent')).toBe(14);
-    expect(count('antigravity')).toBe(4);
+    expect(count('antigravity')).toBe(6);
     expect(count('lever')).toBe(10);
     expect(count('turbo')).toBe(6);
-    expect(new Set(records.map((record) => record.id)).size).toBe(56);
+    expect(new Set(records.map((record) => record.id)).size).toBe(58);
   });
 
   it('decodes the built-ins as the firmware holds them', () => {
@@ -77,7 +77,7 @@ describe('Sanremo profile library', () => {
   it('loads the library only when it is asked for', async () => {
     const library = await loadSanremoLibrary();
 
-    expect(library.length).toBe(56);
+    expect(library.length).toBe(58);
     expect(library[0].profile.pmax).toBe(90);
   });
 

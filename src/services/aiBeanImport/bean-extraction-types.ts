@@ -13,6 +13,7 @@ export interface TopLevelFieldsResult {
   aromatics?: string;
   decaffeinated?: boolean;
   cupping_points?: number;
+  note?: string;
   roastingDate?: string;
 }
 

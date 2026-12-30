@@ -90,6 +90,7 @@ import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { AppNumberPipe } from '../../../pipes/app-number';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -273,6 +274,7 @@ export class BrewBrewingPreparationDeviceComponent
   private readonly modalController = inject(ModalController);
   // Taken when a sheet opens: the tests of the other machines provide neither.
   private readonly injector = inject(Injector);
+  private readonly network = inject(LocalNetworkAccess);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brew = signal<Brew | undefined>(undefined);
   @Input() public set data(value: Brew) {
@@ -287,6 +289,9 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public baristamode = false;
 
   private readonly device = signal<ConnectedMachine | undefined>(undefined);
+  private webhookAsked = false;
+  /** Counts the connections begun; one that waited for the user may be outdated. */
+  private connectRun = 0;
   /** Gives the Sanremo YOU lent to the profile screens back. */
   private giveBackSanremo: (() => void) | undefined;
   private readonly shownMachine = signal<ShownMachine>({
@@ -682,6 +687,7 @@ export class BrewBrewingPreparationDeviceComponent
     /**
      * If we change the preparation device, we may have the previous device still connected, so disconnect it.
      */
+    const run = ++this.connectRun;
     await this.disconnectCurrentDevice();
     this.startsStop = !this.isEdit && !this.baristamode && !repeat;
     this.startedWeight = undefined;
@@ -691,7 +697,13 @@ export class BrewBrewingPreparationDeviceComponent
     this.setUIParams(true);
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
-    if (connectedDevice) {
+    const allowed =
+      !connectedDevice || (await this.mayConnect(connectedDevice));
+    // The form was left, or has another method, while the user was asked.
+    if (run !== this.connectRun) {
+      return;
+    }
+    if (connectedDevice && allowed) {
       this.activeConnectingDevice = connectedDevice;
       try {
         await this.instanceConnectedDevice(connectedDevice, _brew);
@@ -703,6 +715,34 @@ export class BrewBrewingPreparationDeviceComponent
       }
     }
     this.setUIParams();
+    // One refusal is told once, not for the machine and the webhook.
+    if (allowed && !this.isEdit && !this.preparationDeviceConnected()) {
+      void this.askForWebhook();
+    }
+  }
+
+  private mayConnect(device: PreparationDevice): Promise<boolean> {
+    return device instanceof BluetoothPreparationDevice
+      ? Promise.resolve(true)
+      : this.network.allowedOrTold(
+          this.preparation.connectedPreparationDevice.url,
+          'unasked',
+        );
+  }
+
+  /**
+   * The webhook stops the shot, when it is too late for a question: it comes
+   * with the form. A refusal is told once, not again with every method.
+   */
+  private async askForWebhook(): Promise<void> {
+    const { active, url } = this.settings?.brew_by_weight_webhook ?? {};
+    const run = this.connectRun;
+    const wanted = () =>
+      run === this.connectRun && !this.brewComponent?.timer?.isTimerRunning();
+    if (active && url && !this.webhookAsked && wanted()) {
+      this.webhookAsked = true;
+      await this.network.allowedOrTold(url, 'unasked', wanted);
+    }
   }
 
   private async instanceConnectedDevice(
@@ -957,6 +997,7 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   public async ngOnDestroy() {
+    this.connectRun++;
     await this.disconnectCurrentDevice();
   }
 

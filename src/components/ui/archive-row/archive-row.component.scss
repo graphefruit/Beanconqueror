@@ -1,6 +1,6 @@
-// A row of its own after the last card (V4 2.1): 8 below the card gap, 56
-// high in the raster of the rows (V5 T10): the symbol in the middle of the
-// column of the pictures, the text at the text edge, the arrow as ⌄.
+// A row of its own after the last card: 8 below the card gap, 48 high, lower
+// than a card so it reads as a way on and not as one more entry; the symbol
+// in the middle of the column of the pictures, the text at the text edge.
 :host {
   display: block;
   margin-block: var(--bq-space-2) var(--bq-card-gap);
@@ -13,7 +13,7 @@
   gap: var(--bq-space-3);
   box-sizing: border-box;
   width: 100%;
-  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  min-height: var(--bq-space-12);
   padding: var(--bq-space-2) var(--bq-space-4);
   border: 0;
   border-radius: var(--bq-radius-card);

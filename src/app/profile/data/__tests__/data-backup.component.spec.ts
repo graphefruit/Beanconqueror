@@ -14,6 +14,7 @@ import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../../../classes/changeTracking/localStorageKeys';
+import { ImportNotRolledBackError } from '../../../../classes/importNotRolledBackError';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
 import {
@@ -406,6 +407,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       uiHelper: { deviceKeepAwake, deviceAllowSleepAgain },
       // The date of the automatic backup has tests of its own.
       lastBackup: { reload: () => undefined },
+      imported: jasmine.createSpyObj('imported', ['emit']),
     });
     commands = backup as unknown as CommandsUnderTest;
     page = created as unknown as PageUnderTest;
@@ -2411,6 +2413,7 @@ describe('DataBackupComponent files of an export and an import', () => {
     it('does not call the import a success when the settings were not repaired, and says the data is stored', async () => {
       await open(['capacitor', 'ios']);
       repairAfterImport.and.resolveTo(false);
+      settings.matomo_analytics = true;
       const enableTracking = jasmine.createSpy('enableTracking');
       assign({
         uiAnalytics: { disableTracking: () => undefined, enableTracking },
@@ -2431,6 +2434,7 @@ describe('DataBackupComponent files of an export and an import', () => {
 
     it('turns tracking on again when the imported settings tell', async () => {
       await open(['capacitor', 'ios']);
+      settings.matomo_analytics = true;
       const enableTracking = jasmine.createSpy('enableTracking');
       assign({
         uiAnalytics: { disableTracking: () => undefined, enableTracking },
@@ -2443,6 +2447,59 @@ describe('DataBackupComponent files of an export and an import', () => {
       );
 
       expect(enableTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports an import that replaced the data, not one put back', async () => {
+      await open(['capacitor', 'ios']);
+      const imported = (page as unknown as { imported: { emit: jasmine.Spy } })
+        .imported.emit;
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+      expect(imported).toHaveBeenCalledTimes(1);
+
+      importBackup.and.resolveTo({ BACKUP: true, cause: new Error('full') });
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+      expect(imported).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports an import that failed and could not be put back, as the data may be in part replaced', async () => {
+      await open(['capacitor', 'ios']);
+      const imported = (page as unknown as { imported: { emit: jasmine.Spy } })
+        .imported.emit;
+      importBackup.and.rejectWith(new ImportNotRolledBackError(true));
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(imported).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves tracking off when the settings say no', async () => {
+      await open(['capacitor', 'ios']);
+      const enableTracking = jasmine.createSpy('enableTracking');
+      assign({
+        uiAnalytics: { disableTracking: () => undefined, enableTracking },
+      });
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(settings.matomo_analytics).toBeFalse();
+      expect(enableTracking).not.toHaveBeenCalled();
     });
 
     it('says that the import was stored when the theme of the import cannot be applied', async () => {
@@ -3526,9 +3583,10 @@ describe('DataBackupComponent files of an export and an import', () => {
     });
 
     it('takes the 200 newest of more brews, newest first', async () => {
-      const brews = Array.from({ length: 201 }, (_, i) =>
-        brew(`b${i}`, 'sanremo', { stopAtWeight: 36 }),
-      );
+      const brews = Array.from({ length: 201 }, (_, i) => ({
+        ...brew(`b${i}`, 'sanremo', { stopAtWeight: 36 }),
+        config: { uuid: `b${i}`, unix_timestamp: 1000 + i },
+      }));
       await open(brews);
       for (let i = 0; i < 201; i++) {
         await write(`brews/b${i}_flow_profile.json`, '{}', Directory.Data);
@@ -3614,6 +3672,7 @@ describe('DataBackupComponent opening the import sheet', () => {
       uiLog: { log: () => undefined, error: () => undefined },
       translate: { instant: (_key: string) => _key },
       lastBackup,
+      imported: { emit: jasmine.createSpy('emit') },
     });
     const run = (_content: unknown = { SETTINGS: [{}], BREWS: [{}, {}] }) =>
       component.importReading(

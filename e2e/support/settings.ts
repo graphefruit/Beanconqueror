@@ -112,10 +112,10 @@ export async function openDevicePage(
   );
 }
 
-/** Back from a device page to the group Devices. */
+/** Back from a device page to the group Devices ("‹ Devices"). */
 export async function backToDevices(page: Page): Promise<void> {
   await devicePage(page)
-    .getByRole('button', { name: 'Back', exact: true })
+    .getByRole('button', { name: 'Back to Devices', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
   // The leaving page stays in the DOM during its animation; its rows would
@@ -328,8 +328,8 @@ function escape(text: string): string {
 
 /** How the device page on show lays out its head, its rows and its sliders. */
 export interface DevicePageLayout {
-  /** The middle of the title less the middle of the bar. */
-  titleOffset: number;
+  /** The start of the text of the large title less the start of the first card. */
+  titleInset: number;
   /** Per row the start of its label from the start of its card. */
   labelStarts: Record<string, number>;
   /** Per row the size of its label, and of the value of a slider. */
@@ -367,10 +367,14 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
     const name = (element: Element) =>
       element.textContent!.trim().replace(/\s+/g, ' ').slice(0, 30);
 
-    const bar = host.querySelector('ion-toolbar')!.getBoundingClientRect();
-    const title = host
-      .querySelector('ion-title [role="heading"]')!
+    const firstCard = host
+      .querySelector('ion-list.bq-rows')!
       .getBoundingClientRect();
+    // Where the text of the title starts, inside its padding.
+    const heading = host.querySelector('app-list-head h1')!;
+    const text = document.createRange();
+    text.selectNodeContents(heading);
+    const title = text.getBoundingClientRect();
 
     const labelStarts: Record<string, number> = {};
     const labelSizes: Record<string, number> = {};
@@ -432,7 +436,7 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
     );
 
     return {
-      titleOffset: title.left + title.width / 2 - (bar.left + bar.width / 2),
+      titleInset: title.left - firstCard.left,
       labelStarts,
       labelSizes,
       foldIsOneCard,
@@ -452,16 +456,14 @@ export function cardWith(scope: Locator, text: string | RegExp): Locator {
   return cards.filter({ hasText: text });
 }
 
-/** Where the names of the device and machine rows of the devices group start in their cards. */
+/** Where the names of the rows of the devices group start in their cards. */
 export async function deviceRowNameStarts(
   page: Page,
 ): Promise<Record<string, number>> {
   return settingsPage(page).evaluate((group) =>
     Object.fromEntries(
       [...group.querySelectorAll('ion-list.bq-rows ion-item')]
-        .filter((item) =>
-          item.querySelector(':scope > .bq-iconcircle, :scope > app-thumb'),
-        )
+        .filter((item) => item.querySelector(':scope > ion-label'))
         .map((item) => {
           const label = item.querySelector('ion-label')!;
           const card = item.closest('ion-list.bq-rows')!;

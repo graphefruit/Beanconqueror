@@ -44,6 +44,7 @@ import {
   readSanremoInfo,
   SanremoInfo,
 } from '../../../classes/preparationDevice/sanremo/sanremo-discovery';
+import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { environment } from '../../../environments/environment';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -77,9 +78,9 @@ import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MachineAddressComponent } from './machine-address.component';
 import { MachineProblemComponent } from './machine-problem.component';
+import { MachineWifiSearchComponent } from './machine-wifi-search.component';
 import { MachineWrites } from './machine-writes';
 import { SanremoFirmwareComponent } from './sanremo/sanremo-firmware.component';
-import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.component';
 
 const LINK_KEYS = {
   wifi: 'PREPARATION_MACHINE_LINK_WIFI',
@@ -112,7 +113,7 @@ const SETTINGS: readonly {
     TranslatePipe,
     MachineAddressComponent,
     MachineProblemComponent,
-    SanremoWifiSearchComponent,
+    MachineWifiSearchComponent,
     SanremoFirmwareComponent,
     IonHeader,
     IonToolbar,
@@ -171,7 +172,10 @@ export class MachineWizardComponent implements OnInit {
       this.machine() !== undefined &&
       machinePageSections(this.machine()).link === 'bluetooth',
   );
-  /** A Sanremo YOU is searched in the Wi-Fi and asked for its firmware. */
+  protected readonly searchable = computed(
+    () => WIFI_FINDERS[this.machine()] !== undefined,
+  );
+  /** A Sanremo YOU is asked for its firmware. */
   protected readonly sanremo = computed(
     () => this.machine() === PreparationDeviceType.SANREMO_YOU,
   );
@@ -245,7 +249,7 @@ export class MachineWizardComponent implements OnInit {
   private readonly saving = signal(false);
 
   protected readonly address = viewChild(MachineAddressComponent);
-  protected readonly wifiSearch = viewChild(SanremoWifiSearchComponent);
+  protected readonly wifiSearch = viewChild(MachineWifiSearchComponent);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   public constructor() {

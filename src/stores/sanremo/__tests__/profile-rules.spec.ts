@@ -1,6 +1,7 @@
 import { SanremoProfile, SanremoProfileStage } from '../profile-codec';
 import {
   hardenImportedSanremoProfile,
+  loadProblems,
   lowerSanremoCeiling,
   SANREMO_MAX_PRESSURE,
   sanremoProfileProblemKey,
@@ -39,15 +40,43 @@ describe('Sanremo profile rules', () => {
     expect(validateSanremoProfile({ ...profile, pmax: 0 })).toEqual([
       { code: 'CEILING_RANGE' },
     ]);
-    expect(validateSanremoProfile(withStage(1, { mode: 3 }))).toEqual([
+    expect(validateSanremoProfile(withStage(1, { mode: 4 }))).toEqual([
       { code: 'STAGE_MODE', stage: 2 },
     ]);
     expect(validateSanremoProfile(withStage(0, { shape: 2 }))).toEqual([
       { code: 'STAGE_SHAPE', stage: 1 },
     ]);
     expect(
-      validateSanremoProfile(withStage(1, { exits: [{ kind: 10, raw: 5 }] })),
+      validateSanremoProfile(withStage(1, { exits: [{ kind: 11, raw: 5 }] })),
     ).toEqual([{ code: 'EXIT_KIND', stage: 2 }]);
+  });
+
+  it('takes the course of a pulse stage as a pause of up to 60 s', () => {
+    expect(
+      validateSanremoProfile(withStage(1, { mode: 3, shape: 120 })),
+    ).toEqual([]);
+    expect(
+      validateSanremoProfile(withStage(1, { mode: 3, shape: 121 })),
+    ).toEqual([{ code: 'STAGE_SHAPE', stage: 2 }]);
+  });
+
+  it('keeps a kind of stage or end condition from a firmware that does not know it', () => {
+    const pulse = withStage(1, { mode: 3 });
+    const steady = withStage(1, { exits: [{ kind: 10, raw: 12 }] });
+
+    expect(loadProblems(sanremoTestProfile(), undefined)).toEqual([]);
+    expect(loadProblems(pulse, undefined)).toEqual([
+      { code: 'FIRMWARE', power: '12.53' },
+    ]);
+    expect(loadProblems(pulse, 172).length).toBe(1);
+    expect(loadProblems(pulse, 173)).toEqual([]);
+    expect(loadProblems(steady, 177)).toEqual([
+      { code: 'FIRMWARE', power: '12.58' },
+    ]);
+    expect(loadProblems(steady, 178)).toEqual([]);
+    expect(
+      loadProblems({ ...pulse, pmax: 100 }, 181).map(({ code }) => code),
+    ).toEqual(['CEILING_ABOVE_MAX']);
   });
 
   it('allows a stage temperature only off or from 80.0 to 100.0 °C, and not in stage 1', () => {

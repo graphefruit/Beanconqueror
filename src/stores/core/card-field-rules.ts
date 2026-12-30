@@ -1,8 +1,8 @@
 /**
- * The limit of the fields shown on a card, shared by the brew and the bean
- * card: a user chooses the fields himself, at most six (Lars 12.12.). Stored
- * choices with more are kept as they are; they lock further fields until
- * one goes off.
+ * The limit of the values standard shows of its own, shared by the brew and
+ * the bean card: a user chooses them himself, at most six beside those of
+ * compact. Stored choices with more are kept as they are; they lock further
+ * fields until one goes off.
  */
 export const CARD_FIELD_MAX = 6;
 

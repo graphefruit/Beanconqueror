@@ -193,11 +193,8 @@ export function sectionSwitch(field: SectionField, on: boolean): SettingsPatch {
     : { [field]: on };
 }
 
-/** Devices: the scale and how many methods are linked to a machine. */
-export function devicesState(
-  overview: Pick<DevicesOverview, 'bluetooth' | 'machines'>,
-  language: string,
-): StateLine {
+/** Devices: the scale. Machines are connected on their methods. */
+export function devicesState(overview: DevicesOverview): StateLine {
   const scale = overview.bluetooth.find(
     (row) => row.kind === BluetoothTypes.SCALE,
   );
@@ -211,10 +208,7 @@ export function devicesState(
               : 'PROFILE_HUB.SCALE_SAVED',
           params: { name: scale.name },
         };
-  const machines = overview.machines.length;
-  return machines === 0
-    ? [scalePart]
-    : [scalePart, plural('PROFILE_HUB.MACHINES', machines, language)];
+  return [scalePart];
 }
 
 function ratingPart(max: number): StatePart {

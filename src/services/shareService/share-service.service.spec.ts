@@ -447,6 +447,20 @@ describe('ShareService', () => {
       expect(fileHelper.clearShareDirectory).toHaveBeenCalledTimes(1);
     });
 
+    it('reports and logs a share dialog that fails, as nothing was shared', async () => {
+      setup('YES');
+      const failure = new Error('Unsupported url');
+      share.and.rejectWith(failure);
+
+      expect(
+        await service.shareFile('', 'data:image/png;base64,AAEC'),
+      ).toBeFalse();
+      expect(uiLog.error).toHaveBeenCalledOnceWith(
+        'Share - the share dialog failed',
+        failure,
+      );
+    });
+
     it('logs a failed write without the content of the file', async () => {
       setup('YES');
       const failure = new Error('disk full');
@@ -635,7 +649,7 @@ describe('ShareService', () => {
     afterEach(() => element.remove());
 
     it('draws it at the width asked for and shares it as a PNG', async () => {
-      expect(await service.shareElementAsImage(element, 1080)).toBeTrue();
+      expect(await service.shareElementAsImage(element, 1080)).toBe('shared');
 
       const [dataUrl, name] =
         fileHelper.writeFileForSharing.calls.mostRecent().args;
@@ -652,13 +666,23 @@ describe('ShareService', () => {
     it('logs and reports an element it cannot draw, and shares nothing', async () => {
       const broken = { offsetWidth: 100 } as HTMLElement;
 
-      expect(await service.shareElementAsImage(broken, 1080)).toBeFalse();
+      expect(await service.shareElementAsImage(broken, 1080)).toBe('failed');
 
       expect(uiLog.error).toHaveBeenCalledOnceWith(
         'Share - could not draw the image',
         jasmine.anything(),
       );
       expect(fileHelper.writeFileForSharing).not.toHaveBeenCalled();
+    });
+
+    it('tells a cancelled share dialog from a failed one', async () => {
+      share.and.rejectWith(new Error('Share canceled'));
+      expect(await service.shareElementAsImage(element, 1080)).toBe(
+        'cancelled',
+      );
+
+      share.and.rejectWith(new Error('No activity found'));
+      expect(await service.shareElementAsImage(element, 1080)).toBe('failed');
     });
   });
 });

@@ -75,19 +75,14 @@ test.describe('Bluetooth search', () => {
     await devicePage(page)
       .getByRole('button', { name: 'Connect', exact: true })
       .click();
-    const notOn = page.getByRole('alertdialog').filter({
-      hasText: 'Bluetooth not activated, please activate to work properly',
-    });
-    await notOn.getByRole('button', { name: 'Ok' }).click();
+    // No message before the search: the finding stands in the search itself.
     await expect(
-      page.getByRole('dialog', { name: 'Search Bluetooth Devices' }),
+      page.getByRole('dialog', { name: 'Search Bluetooth devices' }),
     ).toBeVisible();
     await expect(
       page
         .locator('app-bluetooth-device-chooser-popover')
-        .getByText(
-          /^Bluetooth is turned off or BeanConqueror may not use it\./,
-        ),
+        .getByText('Bluetooth is off.', { exact: true }),
     ).toBeVisible();
     await shot(page, 'bluetooth-search');
   });

@@ -6,6 +6,7 @@ import {
   input,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -28,26 +29,27 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { appText } from '../../../services/i18n/app-language';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   deviceRowView,
   machinePageSections,
   powerOutdated,
 } from '../../../stores/preparations/machine-rules';
-import {
-  MachinePower,
-  switchesMachinePower,
-} from '../../../stores/preparations/preparation-device-rules';
+import { switchesMachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SrPageHeadComponent } from '../../sanremo/sr-page-head.component';
 import {
   preparationDetailLink,
   PREPARATIONS_PATH,
 } from '../preparation-detail-page/preparation-detail-link';
+import { PreparationMenu } from '../preparation-menu';
 import { MachineAddressSheetComponent } from './machine-address-sheet.component';
 import {
   DisconnectAnswer,
@@ -71,17 +73,6 @@ const LINK_KEYS = {
   wifi: 'PREPARATION_MACHINE_LINK_WIFI',
   bluetooth: 'PREPARATION_MACHINE_LINK_BLUETOOTH',
   import: 'PREPARATION_MACHINE_LINK_IMPORT',
-} as const;
-
-const SWITCH_TOASTS = {
-  on: [
-    'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURN_ON_FAILED_NETWORK',
-  ],
-  off: [
-    'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK',
-  ],
 } as const;
 
 /** What the second step of the test reads, by machine. */
@@ -127,10 +118,11 @@ function testReading(type: PreparationDeviceType): TestReading {
 })
 export class MachinePage implements OnInit {
   private readonly store = inject(PreparationStore);
+  private readonly menu = inject(PreparationMenu);
   private readonly link = inject(MachineLink);
+  private readonly network = inject(LocalNetworkAccess);
   private readonly writes = inject(MachineWrites);
   private readonly text = appText();
-  private readonly toast = inject(UIToast);
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
   private readonly navController = inject(NavController);
@@ -175,15 +167,25 @@ export class MachinePage implements OnInit {
   private readonly switchable = computed(() =>
     switchesMachinePower(this.preparation()?.connectedPreparationDevice),
   );
-  private readonly power = signal<MachinePower>('checking');
+  private readonly power = computed(() =>
+    this.menu.powerOf(this.preparation()?.config.uuid ?? ''),
+  );
   protected readonly row = computed(() =>
     deviceRowView(this.power(), this.switchable()),
   );
-  // A Sanremo YOU that does not answer may have a new address in the Wi-Fi.
+  /** The sections talk to the machine as they open, so they wait for the permission. */
+  protected readonly access = signal<'asking' | 'allowed' | 'blocked'>(
+    this.network.needed ? 'asking' : 'allowed',
+  );
+  /** A Meticulous has no power control; its section tells whether it answers. */
+  protected readonly silent = signal(false);
+  private readonly meticulous = viewChild(MachineMeticulousSectionComponent);
+  // A machine that does not answer may have a new address in the Wi-Fi.
   protected readonly lost = computed(
     () =>
-      this.power() === 'offline' &&
-      this.type() === PreparationDeviceType.SANREMO_YOU,
+      this.access() === 'allowed' &&
+      (this.power() === 'offline' || this.silent()) &&
+      WIFI_FINDERS[this.type()] !== undefined,
   );
 
   public constructor() {
@@ -201,11 +203,25 @@ export class MachinePage implements OnInit {
 
   private async readPower(): Promise<void> {
     const preparation = this.preparation();
-    if (!preparation || !this.switchable()) {
-      return;
+    if (preparation) {
+      const allowed =
+        !this.network.needed ||
+        (await this.link.allowed(preparation, 'unasked'));
+      this.access.set(allowed ? 'allowed' : 'blocked');
+      await this.menu.readPower(preparation);
     }
-    this.power.set('checking');
-    this.power.set(await this.link.readPower(preparation));
+  }
+
+  /** A sheet asks for the Wi-Fi as well, and the user may have allowed it there. */
+  private async readAccessAgain(): Promise<void> {
+    if (this.access() === 'blocked') {
+      await this.readPower();
+    }
+  }
+
+  protected async openSettings(): Promise<void> {
+    await this.network.openSettings();
+    await this.readPower();
   }
 
   /** The Sanremo part reached the machine, or lost it: the device row follows. */
@@ -223,8 +239,7 @@ export class MachinePage implements OnInit {
       return;
     }
     if (action !== 'retry') {
-      const switched = await this.link.switchPower(preparation, action);
-      void this.toast.showInfoToast(SWITCH_TOASTS[action][switched ? 0 : 1]);
+      await this.menu.switchPower(preparation, action);
     }
     await this.readPower();
   }
@@ -241,13 +256,7 @@ export class MachinePage implements OnInit {
       { preparation },
       this.text('PREPARATION_MACHINE_ADDRESS'),
     );
-    if (url !== undefined) {
-      await this.writes.connection(preparation, (device) => ({
-        ...device,
-        url,
-      }));
-      await this.readPower();
-    }
+    await this.takeAddress(preparation, url);
   }
 
   /** Searches the Wi-Fi for the machine; only its address changes. */
@@ -263,13 +272,23 @@ export class MachinePage implements OnInit {
       { preparation },
       this.text('SANREMO_MACHINE_FIND'),
     );
-    if (url !== undefined) {
-      await this.writes.connection(preparation, (device) => ({
-        ...device,
-        url,
-      }));
-      await this.readPower();
+    await this.takeAddress(preparation, url);
+  }
+
+  private async takeAddress(
+    preparation: DeepReadonly<IPreparation>,
+    url: string | undefined,
+  ): Promise<void> {
+    if (url === undefined) {
+      await this.readAccessAgain();
+      return;
     }
+    await this.writes.connection(preparation, (device) => ({ ...device, url }));
+    // The section reads a new address by itself, but not the same one again.
+    if (url === preparation.connectedPreparationDevice.url) {
+      void this.meticulous()?.refresh();
+    }
+    await this.readPower();
   }
 
   protected async test(): Promise<void> {
@@ -285,6 +304,7 @@ export class MachinePage implements OnInit {
       { preparation, name, reading: testReading(this.type()) },
       this.text('PREPARATION_MACHINE_TEST_TITLE', { name }),
     );
+    await this.readAccessAgain();
   }
 
   protected async disconnect(): Promise<void> {

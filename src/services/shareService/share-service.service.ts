@@ -46,6 +46,9 @@ export function isShareCancelled(_error: unknown): boolean {
   );
 }
 
+/** How a share dialog ended: only a cancel by the user may pass silently. */
+export type ShareOutcome = 'shared' | 'cancelled' | 'failed';
+
 @Service()
 export class ShareService {
   private readonly translate = inject(TranslateService);
@@ -65,12 +68,13 @@ export class ShareService {
 
   /**
    * Shares an element as a PNG `width` pixels wide, its height in proportion.
-   * Resolves false when it could not be drawn or written; the cause is logged.
+   * Resolves 'failed' when it could not be drawn, written or handed to the
+   * share dialog; the cause is logged.
    */
   public async shareElementAsImage(
     _element: HTMLElement,
     _width: number,
-  ): Promise<boolean> {
+  ): Promise<ShareOutcome> {
     let dataUrl: string;
     try {
       const started = performance.now();
@@ -87,19 +91,27 @@ export class ShareService {
       );
     } catch (ex) {
       this.uiLog.error('Share - could not draw the image', ex);
-      return false;
+      return 'failed';
     }
-    return this.shareFile('', dataUrl);
+    return this.sendFile('', dataUrl);
   }
 
   /**
-   * Resolves false when the file could not be written, so nothing was shared.
-   * A share dialog the user cancels is no failure.
+   * Resolves false when the file could not be written or the share dialog
+   * failed, so nothing was shared. A share dialog the user cancels is no
+   * failure.
    */
   public async shareFile(
     _filename: string,
     _dataUrl: string,
   ): Promise<boolean> {
+    return (await this.sendFile(_filename, _dataUrl)) !== 'failed';
+  }
+
+  private async sendFile(
+    _filename: string,
+    _dataUrl: string,
+  ): Promise<ShareOutcome> {
     let extensionEnding = '.jpg';
     if (_dataUrl.indexOf('image/png') > 0) {
       extensionEnding = '.png';
@@ -118,14 +130,20 @@ export class ShareService {
       );
     } catch (ex) {
       this.uiLog.error('Share - could not write the file', ex);
-      return false;
+      return 'failed';
     }
     try {
       await Share.share({
         url: file.fullpath,
       });
-    } catch (ex) {}
-    return true;
+      return 'shared';
+    } catch (ex) {
+      if (isShareCancelled(ex)) {
+        return 'cancelled';
+      }
+      this.uiLog.error('Share - the share dialog failed', ex);
+      return 'failed';
+    }
   }
 
   /**

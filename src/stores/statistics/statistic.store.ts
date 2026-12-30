@@ -41,6 +41,7 @@ import {
 } from './statistic-card-rules';
 import {
   beanStock,
+  portionsAsOne,
   byValue,
   CategoryKind,
   ChartRow,
@@ -145,10 +146,17 @@ export class StatisticStore {
     factsInPeriod(this.brewStats.facts(), this.range()),
   );
   private readonly totals = computed(() => brewTotals(this.brewsInRange()));
+  // Grouped apart from today, which every entering of a page takes anew.
+  private readonly monthGroups = computed(() =>
+    groupByPeriod(this.brewsInRange(), 'month'),
+  );
+  private readonly dayGroups = computed(() =>
+    groupByPeriod(this.brewsInRange(), 'day'),
+  );
   /** Every month of the period, also those without a brew. */
   private readonly shownMonths = computed(() =>
     calendarGroups(
-      groupByPeriod(this.brewsInRange(), 'month'),
+      this.monthGroups(),
       'month',
       this.range(),
       this.now(),
@@ -157,9 +165,7 @@ export class StatisticStore {
   );
   /** The days with brews of the period that can stand in a chart. */
   private readonly days = computed(() =>
-    groupByPeriod(this.brewsInRange(), 'day').filter((group) =>
-      chartable(group.at, this.now()),
-    ),
+    this.dayGroups().filter((group) => chartable(group.at, this.now())),
   );
 
   private readonly millsByUuid = computed(() => equipmentByUuid(this.mills()));
@@ -195,6 +201,12 @@ export class StatisticStore {
    * field, or the available ones, whatever the period.
    */
   public readonly scopedBeans = computed(() =>
+    this.beanScope() === 'active'
+      ? this.beansInScope()
+      : portionsAsOne(this.beansInScope()),
+  );
+  /** With every portion, as each has brews and a rating of its own. */
+  private readonly beansInScope = computed(() =>
     this.beanScope() === 'active'
       ? this.beans().filter(isActiveBean)
       : filterBeansByRange(this.beans(), this.range(), this.beanDateField()),
@@ -352,7 +364,7 @@ export class StatisticStore {
         ? this.brewStats.facts()
         : this.brewsInRange();
     return ratingsByCountry(
-      this.scopedBeans(),
+      this.beansInScope(),
       ratingsByBean(brews),
       maxBrew > 0 ? maxBean / maxBrew : 1,
     );

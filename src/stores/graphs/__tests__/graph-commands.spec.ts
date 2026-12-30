@@ -383,53 +383,18 @@ describe('GraphCommands', () => {
     });
   });
 
-  describe('deleting', () => {
-    const entry = (uuid: string) =>
-      TestBed.inject(GraphStore)
-        .entries()
-        .find((graph) => graph.config.uuid === uuid);
+  describe('deleting the file of a deleted graph', () => {
+    it('deletes it', async () => {
+      await commands.deleteProfile('graphs/a_flow_profile.json');
 
-    it('deletes the entry, then its file', async () => {
-      const graph = entry('a');
-      deleteInternalFile.and.callFake((path: string) => {
-        // The entry is gone before its file.
-        expect(storedOne('a')).toBeUndefined();
-        files.delete(path);
-        return Promise.resolve();
-      });
-
-      expect(await commands.delete(graph)).toBeTrue();
-
-      expect(stored().map((stays) => stays.config.uuid)).toEqual(['b']);
       expect(files.size).toBe(0);
     });
 
-    it('keeps entry and file when the entry could not be deleted', async () => {
-      db.failingWrites.add('GRAPH');
-
-      expect(await commands.delete(entry('a'))).toBeFalse();
-
-      expect(storage.getByUUID('a')).toBeDefined();
-      expect(files.size).toBe(1);
-    });
-
-    it('takes a graph that is gone already as deleted', async () => {
-      const graph = entry('a');
-      await storage.removeByUUID('a');
-      const writes = db.writes('GRAPH');
-
-      expect(await commands.delete(graph)).toBeTrue();
-
-      expect(db.writes('GRAPH')).toBe(writes);
-      expect(files.size).toBe(0);
-    });
-
-    it('deletes a graph whose file is missing', async () => {
+    it('takes a missing file as deleted', async () => {
       files.clear();
 
-      expect(await commands.delete(entry('a'))).toBeTrue();
+      await commands.deleteProfile('graphs/a_flow_profile.json');
 
-      expect(storedOne('a')).toBeUndefined();
       expect(logWarn).toHaveBeenCalledWith(
         'Graph - flow profile file not deleted',
         jasmine.any(Error),
@@ -437,7 +402,7 @@ describe('GraphCommands', () => {
     });
 
     it('deletes no file for a graph without one', async () => {
-      expect(await commands.delete(entry('b'))).toBeTrue();
+      await commands.deleteProfile('');
 
       expect(deleteInternalFile).not.toHaveBeenCalled();
     });

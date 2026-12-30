@@ -436,6 +436,20 @@
   }
 }
 
+// A closed card without marks: the arrow on the middle of the head, which
+// it does not make higher.
+:host(.object:not(.open, .large-text)) .marks:has(> .marks-line:empty) {
+  align-self: center;
+
+  .marks-line {
+    display: none;
+  }
+
+  .chevron {
+    margin-block-start: 0;
+  }
+}
+
 // The box of a card to tick, at the place of the arrow; ticked, filled in
 // ink with its mark.
 .tick {

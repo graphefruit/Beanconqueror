@@ -8,6 +8,7 @@ import {
 } from '../support/synthetic-data';
 import { mainTabName } from '../support/texts';
 import {
+  HOME_SHOWN,
   installPerfObserver,
   measureMachineLoad,
   report,
@@ -148,13 +149,11 @@ async function startWithData(page: Page, tier: number, testInfo: TestInfo) {
   await seedDatabase(page, dataSet(tier));
   await throttleCpu(page);
   await page.goto('/');
-  // Relaunch: `.card-title-text`; 8.8.2: `ion-card-title` of the dashboard.
+  // The relaunch: the first card below "Last brews", built once the brews are read; 8.8.2: the
+  // counter cards of its dashboard, without the count the relaunch no longer shows on screen.
   return waitUntilSettled(
     page,
-    {
-      selector: 'dashboard .card-title-text, dashboard ion-card-title',
-      text: String(tier),
-    },
+    { selector: `${HOME_SHOWN.selector}, dashboard ion-card-title` },
     'navigation',
   );
 }

@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { brewCardHead, brewCardWithGraph } from './support/brew-list';
+import { listCard, openListCard } from './support/list-cards';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -63,10 +64,18 @@ test('a brew card draws its graph once it is opened', async ({ page }) => {
   await expect(graph.locator('.uplot canvas')).toBeVisible();
 });
 
-test('the graph library draws a stored graph', async ({ page }) => {
+test('the reference curves draw a stored curve once its card is opened', async ({
+  page,
+}) => {
   await start(page);
   await show(page, '/home/profile/graph');
 
-  const card = page.locator('graph-information-card').filter({ visible: true });
-  await expect(picture(card).locator('.uplot canvas')).toBeVisible();
+  const card = listCard(page, 'Turbo');
+  await expect(picture(card)).toHaveCount(0);
+  await openListCard(page, 'Turbo');
+  await expect(
+    card
+      .getByRole('button', { name: 'Enlarge graph: Turbo' })
+      .locator('.uplot canvas'),
+  ).toBeVisible();
 });

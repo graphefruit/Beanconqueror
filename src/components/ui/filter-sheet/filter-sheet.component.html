@@ -18,13 +18,9 @@
           <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
         </ion-button>
       </ion-buttons>
-      <!-- In place of ion-title, which keeps one line: the title wraps, and
-           Reset moves below it once both no longer fit side by side. -->
+      <!-- In place of ion-title, which keeps one line: the title wraps. -->
       <div class="head">
         <h1 class="title">{{ 'LIST_FILTER_TITLE' | translate }}</h1>
-        <ion-button class="reset bq-text" fill="clear" [disabled]="!dirty()" (click)="reset()">{{
-          'LIST_FILTER_RESET' | translate
-        }}</ion-button>
       </div>
     }
   </ion-toolbar>
@@ -57,6 +53,13 @@
       </ion-list>
     }
   } @else {
+    <!-- Reset in a line of its own above the filters it sets back, away from
+         Close in the head, so neither is tapped for the other. -->
+    <div class="reset-line">
+      <ion-button class="reset bq-text" fill="clear" [disabled]="!dirty()" (click)="reset()">{{
+        'LIST_FILTER_RESET' | translate
+      }}</ion-button>
+    </div>
     <!-- What it shows and narrows to come first, so they are on the first screen
          above the long sort. -->
     @if (showStates().length > 0) {

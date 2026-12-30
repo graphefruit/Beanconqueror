@@ -251,6 +251,15 @@ export function beanCardSigns(card: Locator): Promise<string[]> {
   );
 }
 
+/** The symbols that lead the rest of the bag below the head of a bean card, e.g. a snowflake. */
+export function beanRestSigns(card: Locator): Promise<string[]> {
+  return card.evaluate((element) =>
+    [...element.querySelectorAll('app-bean-rest ion-icon')].map(
+      (icon) => icon.getAttribute('name') ?? '',
+    ),
+  );
+}
+
 /** How full each segment of the rest of the bag below the head of a bean card is drawn, 0–1. */
 export function beanRestFills(card: Locator): Promise<number[]> {
   return card.evaluate((element) =>
@@ -343,7 +352,7 @@ export async function beanAction(
 export async function beanShareAction(
   page: Page,
   name: string,
-  way: 'Share as URL' | 'Share as image' | 'Copy frozen id',
+  way: 'Share as link' | 'Share as image' | 'Copy frozen id',
 ): Promise<void> {
   await beanAction(page, name, 'Share …');
   await expect(page.getByRole('dialog', { name: 'Share' })).toBeVisible();

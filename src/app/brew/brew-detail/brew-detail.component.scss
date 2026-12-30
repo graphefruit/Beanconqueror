@@ -2,32 +2,6 @@
 
 @include detail-page.page;
 
-// The graph over the width of its group, "Enlarge" at its top end.
-.graph {
-  position: relative;
-}
-
-.curve {
-  display: block;
-  min-height: calc(var(--bq-space-12) * 3);
-}
-
-app-brew-graph-view {
-  display: block;
-}
-
-.enlarge {
-  --padding-start: 0;
-  --padding-end: 0;
-  --color: var(--bq-text-secondary);
-  position: absolute;
-  inset-block-start: calc(-1 * var(--bq-space-2));
-  inset-inline-end: calc(-1 * var(--bq-space-2));
-  width: var(--bq-touch-target);
-  height: var(--bq-touch-target);
-  margin: 0;
-}
-
 .flows {
   margin-block-start: var(--bq-space-2);
 }

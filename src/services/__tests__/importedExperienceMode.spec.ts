@@ -124,20 +124,49 @@ describe('Experience mode after restoring a backup', () => {
     expect(storedUser(device).mode_hint_pending).toBeTrue();
   });
 
-  it('keeps the beginner mode a backup brings along', async () => {
+  it('keeps the beginner mode a backup brings along, and what this device has seen', async () => {
     const device = createDeviceDatabase();
     const app = await startApp(device);
+    const seen = app.settingsStorage.getSettings().user.whats_new_seen;
     const user: IUserProfile = {
       experience_mode: EXPERIENCE_MODE_ENUM.BEGINNER,
       nickname: 'Kim',
-      whats_new_seen: '9.0.0',
+      whats_new_seen: '7.0.0',
       mode_hint_pending: false,
     };
 
     await importBackup(app, { SETTINGS: [settingsWithUser(user)] });
 
-    expect(app.settingsStorage.getSettings().user).toEqual(user);
-    expect(storedUser(device)).toEqual(user);
+    const expected = { ...user, whats_new_seen: seen };
+    expect(app.settingsStorage.getSettings().user).toEqual(expected);
+    expect(storedUser(device)).toEqual(expected);
+  });
+
+  it('keeps the analytics answer of this device and shows no welcome after it', async () => {
+    const device = createDeviceDatabase();
+    const app = await startApp(device);
+    await app.settingsStorage.saveSettings(
+      Object.assign(app.settingsStorage.getSettings(), {
+        matomo_analytics: false,
+        matomo_analytics_id: '',
+      }),
+    );
+    const backup = settingsWithUser({
+      experience_mode: EXPERIENCE_MODE_ENUM.ADVANCED,
+      nickname: '',
+      whats_new_seen: '',
+      mode_hint_pending: false,
+    });
+    backup.matomo_analytics = true;
+    backup.matomo_analytics_id = 'id-of-the-other-device';
+    backup.welcome_page_showed = false;
+
+    await importBackup(app, { SETTINGS: [backup] });
+
+    const settings = app.settingsStorage.getSettings();
+    expect(settings.matomo_analytics).toBeFalse();
+    expect(settings.matomo_analytics_id).toBe('');
+    expect(settings.welcome_page_showed).toBeTrue();
   });
 
   it('keeps the note shown when the backup was made after it', async () => {

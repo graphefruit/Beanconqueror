@@ -1,54 +1,16 @@
-:host {
-  ion-card.dashboard {
-    text-align: center;
-    padding: 12px;
-    height: 100%;
+// The tablet column comes from the page (app.scss); room for the "+" at the end.
+// The bar takes no room above the title (_bq-blocks.scss): the column keeps
+// the status bar clear itself.
+.column {
+  padding-block: calc(var(--ion-safe-area-top) + var(--bq-space-3))
+    var(--bq-clear-of-add);
+}
 
-    .card-title-text {
-      color: var(--ion-color-accent-secondary);
-      font-size: var(--bq-type-headline);
-      font-weight: bold;
-    }
+// Without a search the first block follows the title closely.
+app-list-head {
+  padding-block-end: 0;
+}
 
-    .card-subtitle-text {
-      color: var(--ion-text-color);
-      font-size: var(--bq-type-caption);
-      margin-top: 0px;
-    }
-  }
-
-  ion-button[add-brew] {
-    --padding-bottom: 0px;
-    --padding-end: 0px;
-    --padding-start: 5px;
-    --padding-top: 0px;
-    --border-radius: 15px;
-    height: 45px;
-  }
-
-  ion-button[add-brew] ion-icon {
-    left: 20px;
-    position: absolute;
-    height: 30px;
-  }
-
-  ion-grid {
-    --ion-grid-column-padding: 5px;
-  }
-
-  ion-list {
-    padding-top: 0px;
-
-    ion-list-header {
-      padding-left: 10px;
-      font-size: var(--bq-type-body);
-    }
-  }
-
-  ion-card.small-card {
-    ion-card-content {
-      letter-spacing: -0.21px;
-      line-height: inherit;
-    }
-  }
+.customize-list {
+  margin-block-start: var(--bq-section-gap);
 }

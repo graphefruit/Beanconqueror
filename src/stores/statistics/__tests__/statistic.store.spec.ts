@@ -496,6 +496,18 @@ describe('StatisticStore', () => {
     expect(store.charts['beans.country']()).not.toBe(first);
   });
 
+  it('groups the brews by day only once when a page is entered again', () => {
+    store.brewDays();
+    const unix = spyOn(moment, 'unix').and.callThrough();
+
+    jasmine.clock().tick(60_000);
+    range.enter('/statistic');
+    store.brewDays();
+
+    expect(store.now()).toBe(at('2026-03-15T12:01:00'));
+    expect(unix).not.toHaveBeenCalledWith(at('2026-03-10T10:00:00'));
+  });
+
   it('knows since when all time counts on each page, and the highest rating of a bean', () => {
     expect(store.since()).toEqual(
       jasmine.objectContaining({
@@ -533,5 +545,35 @@ describe('StatisticStore', () => {
     expect(Object.values(store.since()).every((one) => one === undefined)).toBe(
       true,
     );
+  });
+
+  it('counts a bag frozen in portions as one bean, but rates each portion', () => {
+    const frozen = (uuid: string, rating: number) =>
+      bean(uuid, 'Kenya', {
+        rating,
+        frozenGroupId: 'bag',
+        frozenDate: '2026-03-02T10:00:00',
+      });
+    beans.set([
+      bean('bag', 'Kenya', { rating: 5, frozenGroupId: 'bag' }),
+      frozen('p1', 2),
+      frozen('p2', 2),
+      bean('other', 'Peru'),
+    ]);
+
+    expect(store.overview().beans).toBe(2);
+    expect(
+      (store.charts['beans.country']() as BarsData).rows.map(
+        ({ label, value }) => [label, value],
+      ),
+    ).toEqual(
+      jasmine.arrayWithExactContents([
+        ['Kenya', 1],
+        ['Peru', 1],
+      ]),
+    );
+    expect(
+      (store.charts['beans.ratingByCountry']() as BarsData).rows[0].value,
+    ).toBe(3);
   });
 });

@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import {
   createGraphDataSet,
   graphAction,
+  graphArchiveRow,
   graphNameField,
   graphNames,
   graphNotesField,
   GRAPHS,
-  graphSegment,
   startWithGraphs,
   storedGraph,
   storedGraphs,
@@ -38,25 +38,25 @@ test('the sheet shows the graph and saves a new name and note', async ({
   const turbo = data.GRAPH.find((graph) => graph.name === GRAPHS.turbo)!;
 
   await openEdit(page, GRAPHS.turbo);
-  await expect(page.getByRole('heading', { name: 'Edit graph' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Edit reference curve' }),
+  ).toBeVisible();
   await expect(graphNameField(page)).toHaveValue(GRAPHS.turbo);
   await expect(graphNotesField(page)).toHaveValue(TURBO_NOTE);
   await expect(page.getByRole('button', { name: 'Show graph' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload graph' })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole('button', { name: 'Upload reference curve' }),
+  ).toHaveCount(0);
 
   await graphNameField(page).fill('Allongé');
   await graphNotesField(page).fill('Long and thin');
   await save(page).click();
 
-  await expect(toast(page, 'Graph edited')).toBeVisible();
+  await expect(toast(page, 'Reference curve edited')).toBeVisible();
   await dialogsClosed(page);
-  expect(await graphNames(page)).toEqual([
-    'Allongé',
-    GRAPHS.blooming,
-    GRAPHS.empty,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual(['Allongé', GRAPHS.blooming, GRAPHS.empty]);
   expect(await storedGraph(page, 'Allongé')).toEqual({
     ...turbo,
     name: 'Allongé',
@@ -80,13 +80,13 @@ test('a new profile keeps the stored path in the browser build', async ({
   const blooming = data.GRAPH.find((graph) => graph.name === GRAPHS.blooming)!;
 
   await openEdit(page, GRAPHS.blooming);
-  await page.getByRole('button', { name: 'Delete graph' }).click();
+  await page.getByRole('button', { name: 'Remove curve' }).click();
   await expect(save(page)).toBeDisabled();
-  await page.getByRole('button', { name: 'Upload graph' }).click();
+  await page.getByRole('button', { name: 'Upload reference curve' }).click();
   await expect(save(page)).toBeEnabled();
   await save(page).click();
 
-  await expect(toast(page, 'Graph edited')).toBeVisible();
+  await expect(toast(page, 'Reference curve edited')).toBeVisible();
   await dialogsClosed(page);
   expect((await storedGraph(page, GRAPHS.blooming))?.flow_profile).toBe(
     blooming.flow_profile,
@@ -112,15 +112,15 @@ test('an archived graph is edited from the archive and stays there', async ({
   page,
 }) => {
   await startWithGraphs(page);
-  await showTab(graphSegment(page, 'Archive'));
+  await graphArchiveRow(page).click();
 
   await openEdit(page, GRAPHS.archived);
   await graphNotesField(page).fill('Spring lever');
   await save(page).click();
 
-  await expect(toast(page, 'Graph edited')).toBeVisible();
+  await expect(toast(page, 'Reference curve edited')).toBeVisible();
   await dialogsClosed(page);
-  expect(await graphNames(page)).toEqual([GRAPHS.archived]);
+  await expect.poll(() => graphNames(page)).toEqual([GRAPHS.archived]);
   expect(await storedGraph(page, GRAPHS.archived)).toMatchObject({
     note: 'Spring lever',
     finished: true,

@@ -17,7 +17,12 @@ export const SANREMO_MAX_STAGES = 12;
 export const SANREMO_PROFILE_MAGIC = 0x56;
 export const SANREMO_EXITS_PER_STAGE = 3;
 
-export const SANREMO_STAGE_MODE = { pressure: 0, flow: 1, duty: 2 } as const;
+export const SANREMO_STAGE_MODE = {
+  pressure: 0,
+  flow: 1,
+  duty: 2,
+  pulse: 3,
+} as const;
 
 export const SANREMO_EXIT = {
   none: 0,
@@ -36,6 +41,8 @@ export const SANREMO_EXIT = {
   /** g × 10; needs a scale that streams to the machine. */
   stageWeight: 8,
   totalWeight: 9,
+  /** 0.1 s without a change of pressure, the end of a bloom. */
+  equilibrium: 10,
 } as const;
 
 export interface SanremoProfileExit {
@@ -44,15 +51,15 @@ export interface SanremoProfileExit {
 }
 
 export interface SanremoProfileStage {
-  /** 0 pressure, 1 flow, 2 duty (power). */
+  /** 0 pressure, 1 flow, 2 duty (power), 3 pulse (pours with pauses). */
   readonly mode: number;
-  /** 0 step, 1 linear. */
+  /** 0 step, 1 linear; in a pulse stage the pause in 0.5 s, up to 120. */
   readonly shape: number;
-  /** bar × 10, ml/s × 10 or per mille, after the mode. */
+  /** bar × 10, ml/s × 10 (flow and pulse) or per mille, after the mode. */
   readonly target: number;
-  /** 0.1 s. */
+  /** 0.1 s; in a pulse stage how long it pours (0 = 3 s). */
   readonly ramp: number;
-  /** Pressure stage: max flow ml/s × 10 (0 none); flow and duty: max pressure bar × 10 (0 = ceiling). */
+  /** Pressure stage: max flow ml/s × 10 (0 none); otherwise max pressure bar × 10 (0 = ceiling, in a pulse stage 0.3 bar). */
   readonly limit: number;
   /** Up to three, the stage ends when any of them holds. */
   readonly exits: readonly SanremoProfileExit[];

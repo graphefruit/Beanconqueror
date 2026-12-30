@@ -14,9 +14,20 @@ import { Directive } from '@angular/core';
     'aria-haspopup': 'dialog',
     '(keydown.enter)': 'open($event)',
     '(keydown.space)': 'open($event)',
+    '(mousedown)': 'keepInPlace($event)',
   },
 })
 export class PickerFieldDirective {
+  /**
+   * On focus Ionic moves a field up to make room for the keyboard. No keyboard opens here, but the
+   * field would be gone from under the finger before the click. So a tap does not focus it; the
+   * field that had the focus still loses it, which closes its keyboard.
+   */
+  protected keepInPlace(event: Event): void {
+    event.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+
   protected open(event: Event): void {
     event.preventDefault();
     const field = event.target as HTMLElement;

@@ -19,18 +19,18 @@ Contents:
 
 ### Platform and stack
 
-| Concern          | Choice                                                                                             | Where                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Framework        | Angular 22, standalone components, bootstrapped without NgModules                                  | `package.json`, `src/main.ts`                                                    |
-| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                               | `tsconfig.json`                                                                  |
-| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
-| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                       | `capacitor.config.ts`, `package.json`                                            |
-| Storage          | Ionic Storage (IndexedDB first)                                                                    | `src/main.ts`, `src/services/uiStorage.ts`                                       |
-| i18n             | ngx-translate, JSON files per language                                                             | `src/main.ts`, `src/assets/i18n/`                                                |
-| Charts           | Chart.js                                                                                           | `src/app/app.component.ts` (`Chart.register`)                                    |
-| Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                     | `src/components/brews/graph/`                                                    |
-| Change detection | zoneless (`provideZonelessChangeDetection()`); existing components `ChangeDetectionStrategy.Eager` | `src/main.ts`, `src/classes/angular/check-no-changes.ts`                         |
-| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                            | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
+| Concern          | Choice                                                                                                      | Where                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Framework        | Angular 22, standalone components, bootstrapped without NgModules                                           | `package.json`, `src/main.ts`                                                    |
+| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                                        | `tsconfig.json`                                                                  |
+| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                         | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
+| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                                | `capacitor.config.ts`, `package.json`                                            |
+| Storage          | Ionic Storage (IndexedDB first)                                                                             | `src/main.ts`, `src/services/uiStorage.ts`                                       |
+| i18n             | ngx-translate, JSON files per language                                                                      | `src/main.ts`, `src/assets/i18n/`                                                |
+| Charts           | Statistic cards as text first: sentence, bars or columns of CSS, table; no chart library for the statistics | `src/app/statistic/cards/`                                                       |
+| Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                              | `src/components/brews/graph/`                                                    |
+| Change detection | zoneless (`provideZonelessChangeDetection()`); existing components `ChangeDetectionStrategy.Eager`          | `src/main.ts`, `src/classes/angular/check-no-changes.ts`                         |
+| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                                     | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
 
 ### Supported platforms
 
@@ -54,7 +54,7 @@ with a retry link.
 
 ### Start sequence
 
-`src/main.ts` registers the providers (storage driver order, router, translations
+`src/main.ts` registers the providers (storage driver, router, translations
 with `en` as default and fallback, Ionic in `md` mode, the global
 `BeanconquerorErrorHandler`) and bootstraps `AppComponent`
 (`src/app/app.component.ts`). The component then runs the following steps:
@@ -69,25 +69,34 @@ sequenceDiagram
 
     Main->>App: bootstrapApplication()
     App->>App: ngOnInit: ThemeService.initializeBeforeAppReady()
-    App->>App: ngAfterViewInit: Chart.register(), __appReady()
+    App->>App: ngAfterViewInit: __appReady()
     App->>Storage: platform.ready() → UIStorage.init(),<br/>(native only) UIExportImportHelper.checkDatabaseReadable()
     App->>Storage: DeviceIdentityService.initialize() (awaited),<br/>DeletionJournalService.initialize() (not awaited)
     App->>App: status bar, logging, iOS quick actions
     App->>App: (native only) UIExportImportHelper.checkBackup()
     App->>Storage: initializeStorage() for all 11 collections
     App->>Storage: Promise.all(storageReady())
+    App->>App: __finishStart(): await Swiper (loaded since the component was created)
     App->>App: __setDeviceLanguage(), so messages of the migrations are in the app language
     App->>Update: __checkUpdate() → UIUpdate.checkUpdate() (migrations)
     App->>Storage: DeleteCommands.finishInterrupted()
     App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s), startup view
     App->>Helper: setAppReady(1)
-    App->>App: AttachmentManifestService.start() (background, native only)
+    App->>App: after the first frame: BrewReferencesService.logMissingReferences(),<br/>UIBrewHelper.loadBrewForm(), AttachmentManifestService.start() (background, native only),<br/>initialDataTrackings() (background)
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,
 which waits for the promise of `UIHelper.isBeanconqurorAppReady()`
 (`src/app/app.routes.ts`, `src/services/uiHelper.ts`). Code that runs outside a
 route (services, quick actions) waits on the same promise.
+
+The native splash screen stays until the first page is rendered, so no empty
+screen shows between the two: `StartSplashService` hides it after the render
+that follows the first `NavigationEnd`, earlier when an Ionic overlay is about
+to present (`willPresent`: the database dialog, the backup restore, the welcome
+and update screens, error messages), and at the latest after 10 s, so a start
+that hangs is not hidden behind it. A failed bootstrap hides it in
+`showStartFailure()`.
 
 If one collection fails to load, the app shows a blocking error message
 (`UIAlert.showAppShetItSelfMessage()` in `__appReady`). A collection that
@@ -217,7 +226,7 @@ UIStorage                            (src/services/uiStorage.ts)
    get/set by key with retries, export/import, STORAGE_CHANGED event
         │
         ▼
-@ionic/storage  ─ driver order: IndexedDB → localStorage   (src/classes/angular/app-storage.ts)
+@ionic/storage  ─ IndexedDB   (src/classes/angular/app-storage.ts)
    database name "__baristaDB"
 ```
 
@@ -239,6 +248,43 @@ UIStorage                            (src/services/uiStorage.ts)
   database after 11 failed attempts and finally show the iOS database error
   dialog. A successful `set` dispatches `AppEventType.STORAGE_CHANGED`
   on the `EventQueueService`.
+- The storage library gets a single driver. When the database cannot be
+  opened at start-up, the library would move on to a second one without an
+  error, and the app would go on with another, empty or outdated store. With
+  one driver every read and write is refused until the page is loaded again,
+  also when the database opens later: the library keeps the attempt that
+  failed. A web view without IndexedDB (iOS in Lockdown Mode) keeps the data
+  in localStorage.
+- iOS can end the process that stores the database, and the page then never
+  reaches it again (`Connection to Indexed Database server lost`). When the
+  database reports an error at start-up, `checkDatabaseReadable` therefore
+  loads the page again once on iOS (`src/services/view-reload.ts`) before it
+  asks the user. iOS can also suspend that process, and then no request is ever
+  answered: the start waits 15 s for the database
+  (`UIStorage.getDataStateAtStart`) and then asks, instead of leaving the
+  screen blank.
+- `DatabaseRenewal` (`src/services/database-renewal.ts`) decides what the
+  start offers then (`databaseWay`): only to start the app again
+  (`restart`), a backup to import over a database that opens but cannot be
+  read (`choose`), a new database (`renew`) or the list of backups to share
+  one before a new installation (`rescue`). The error does not tell a damaged
+  database from a healthy one that iOS cannot reach at the moment, and
+  `deleteDatabase` removes both alike. So a new database is only offered
+  after two starts of the app in a row failed (counted in localStorage, a
+  reload of the page is no start) and while the storage works otherwise, and
+  the old one is only deleted when it reports an error once more right
+  before. No answer is no error: such a database can be healthy and is never
+  deleted. On iOS a test database shows whether the storage works.
+- On Android all databases share one folder. A damaged one keeps the web view
+  from opening or deleting any of them, so a file is written for the test,
+  and `DatabaseFolder` (`src/services/database-folder.ts`) renames the folder
+  instead of deleting it. It is deleted once a start can use the new
+  database. When that one does not open either, the cause lies elsewhere, and
+  the old folder gets its name back. The plugin has to get its path through
+  the folder with the files of the app: it takes any other path for shared
+  storage and asks the user for access to photos and files up to Android 12.
+- Finding out what helps takes seconds on Android, as every error does. The
+  page is open meanwhile and offers to start the app again.
 - A database that could not be read is never taken for an empty one:
   - `UIStorage.get` resolves `null` for a missing value and for a failed read
     alike. Code that writes depending on what it read uses
@@ -263,6 +309,10 @@ UIStorage                            (src/services/uiStorage.ts)
     but shows no dialog itself. `checkDatabaseReadable`, `checkBackup` and
     `saveAutomaticBackups` neither import nor write a backup for
     `'unknown'`.
+  - One collection can be lost while `VERSION` and the others can be read.
+    `UIStorage.hasCorruptedData()` rejects then, `getDataState()` is
+    `'unknown'` until all of it can be read, and `checkBackup` asks as for a
+    database that cannot be read, instead of calling the entries lost.
   - The first refused write of a session tells the user that the change was
     not saved and to start the app again (`STORAGE_NOT_READ_NOTHING_SAVED`);
     the details are only logged.
@@ -564,12 +614,15 @@ new code ◀─signal── CollectionStore      entries
 - `CollectionStore` (`src/stores/core/collection-store.ts`) knows a
   collection only through `StoreSource`, the three methods above.
 - Every event of the collection, whatever its type and whoever wrote, makes
-  the next read compare all stored entries with the previous ones by their
+  the next read compare stored entries with the previous ones by their
   `JSON.stringify` text. An entry whose text is known keeps its object, so
   `===` tells whether an entry changed; several events before a read cost one
-  comparison. A change that legacy code makes in place, without saving, shows
-  up with the next event of the collection, which is also when it reaches the
-  disk.
+  comparison. When the events name their entries, only those and stored
+  objects the store has not seen are compared; an event without uuids (a
+  backfill, an import, a deletion) has all of them compared. A change that
+  legacy code makes in place, without saving, shows up with the next event
+  that names the entry or names none, so whoever changes a stored object says
+  so with its uuid.
 - Entries are plain data, typed `DeepReadonly<T>` and, in dev mode only, deep
   frozen (`src/stores/core/read-only.ts`). A bean passes through `new Bean()`
   and `initializeByObject`, so it has the same defaults as the instances of
@@ -730,7 +783,8 @@ new code ◀─signal── CollectionStore      entries
   (`baristamode-brew-rules.ts`); the shot card still takes a copy
   (`toLegacyShot`) to format and upload it. The statistics compute their numbers and
   charts with `baristamode-stats-rules.ts`, one pass over the shots per value
-  and the time as a parameter; a week bucket is the ISO week, also across the
+  and the time as a parameter, and show the charts as cards of the statistics
+  (`baristamode-statistics-view.ts`); a week bucket is the ISO week, also across the
   turn of the year. Shots are written only through `BaristamodeBrewCommands`
   (`baristamode-brew-commands.ts`): recording a shot stores it, then its flow
   profile file named by its uuid, and says when the graph could not be kept;
@@ -942,13 +996,13 @@ flowchart LR
   more beans, brews, preparations or grinders than the database. When the
   database could not be read (`getDataState()` is `'unknown'`), checked right
   after `UIStorage.init()` before anything else reads it, nothing is
-  imported by itself and the start does not go on: the database dialog
-  (`IOS_DATABASE_ISSUE_TITLE`, `DATABASE_NOT_READ_DESCRIPTION`) asks to close
-  the app and start it again, or to choose a backup in the list of
-  Settings › Find and import an automatic backup file, where
-  `Beanconqueror.zip` comes first. The chosen file is imported (see
-  docs/backup-before-import.md) and the start goes on; otherwise the dialog
-  is shown again. The internal `Beanconqueror.zip` is not replaced until
+  imported by itself and the start does not go on: the start page asks to
+  start the app again and offers what `databaseWay` finds (see "Storage
+  layer" and docs/backup-before-import.md). A backup chosen there is imported
+  and the start goes on; otherwise the page is shown again. When the database
+  is empty and `Beanconqueror.zip` is there but cannot be read, it is kept as
+  it is in the list of backups, as the automatic backups replace it within
+  seconds. The internal `Beanconqueror.zip` is not replaced until
   every collection was read (`UIExportImportHelper.allCollectionsRead()`,
   called at start-up and after an import): the stored entries can be newer
   than the file, and the file is the only copy known to be readable.
@@ -1177,15 +1231,23 @@ connects, reconnects and holds at most one device per type:
 | Type (`BluetoothTypes`) | Drivers                                                         | Factory                     |
 | ----------------------- | --------------------------------------------------------------- | --------------------------- |
 | `SCALE`                 | 21 scales (`ScaleType`), e.g. Acaia, Decent, Felicita, Timemore | `makeDevice()`              |
-| `PRESSURE`              | 5 sensors (`PressureType`)                                      | `makePressureDevice()`      |
+| `PRESSURE`              | 6 sensors (`PressureType`)                                      | `makePressureDevice()`      |
 | `TEMPERATURE`           | 13 thermometers (`TemperatureType`)                             | `makeTemperatureDevice()`   |
 | `TDS`                   | DiFluid R2 refractometer (`RefractometerType`)                  | `makeRefractometerDevice()` |
 
 Types and factories: `src/classes/devices/types.ts`, `src/classes/devices/index.ts`;
-one driver class per device in `src/classes/devices/`. The ids of the paired
+one driver class per device in `src/classes/devices/`. `index.ts` lists each type with
+its class once, in the order the search asks them (`deviceTypeOf()`): a new device needs
+its type, its class and one line there. The ids of the paired
 devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
+
+One device can be a pressure sensor and a thermometer at once. Both kinds then
+share its one connection (`SensorConnections`, beside the service), which ends
+when the last of them leaves. The search for one kind also lists a device that is
+connected as the other. Each driver needs its own characteristic: the plugin
+keeps one listener for each.
 
 ### Preparation devices (machines)
 

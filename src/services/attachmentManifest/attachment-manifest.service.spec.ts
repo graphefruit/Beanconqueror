@@ -113,6 +113,7 @@ function createSetup(_platforms = ['capacitor', 'android']): Setup {
         provide: DeletionJournalService,
         useValue: {
           record: () => Promise.resolve(),
+          recordMany: () => Promise.resolve(),
           forgetExistingEntries: () => Promise.resolve(0),
         },
       },
@@ -584,6 +585,33 @@ describe('AttachmentManifestService', () => {
     void setup.storages.BEANS.removeByUUID('twin');
     await flushTimers();
     expect(service.getManifest().entries).toEqual([]);
+    service.stop();
+    await flushTimers();
+  });
+
+  it('checks the entries of a mass deletion in one pass over the collection', async () => {
+    const setup = createSetup();
+    fillSyntheticData(setup, 0, 5000);
+    const { service } = createService(setup);
+    await startAndBuild(service);
+    expect(service.getManifest().entries.length).toBe(5000);
+    installFakeClock();
+    const scans = spyOn(
+      StorageClass.prototype,
+      'getAllEntries',
+    ).and.callThrough();
+
+    const removed = Array.from({ length: 4999 }, (_, i) => `bean-${i + 1}`);
+    void setup.storages.BEANS.removeManyByUUID(removed);
+    await flushTimers();
+
+    const beanScans = scans.calls
+      .all()
+      .filter((_call) => _call.object === setup.storages.BEANS);
+    expect(beanScans.length).toBe(1);
+    expect(service.getManifest().entries.map((_e) => _e.owner_uuid)).toEqual([
+      'bean-0',
+    ]);
     service.stop();
     await flushTimers();
   });

@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 
+import { isAcaiaOpenMode } from '../../../stores/settings/acaia-mode-rules';
 import { Characteristic, PeripheralData } from '../ble.types';
 import { Logger } from '../common/logger';
 import { sleep, to128bitUUID } from '../common/util';
@@ -13,7 +14,6 @@ import {
 } from './constants';
 import {
   AcaiaFrame,
-  AcaiaModel,
   AcaiaTraits,
   acaiaTraits,
   AcaiaUnit,
@@ -22,6 +22,7 @@ import {
   FrameAssembler,
   heartbeatCommand,
   identifyCommand,
+  isAlwaysOpenAcaia,
   notificationRequestCommand,
   parseEvent,
   parseStatus,
@@ -73,26 +74,40 @@ const CHANNELS: readonly (readonly [string, string])[] = [
   [FE40_NOTIFY_CHARACTERISTIC_UUID, FE40_WRITE_CHARACTERISTIC_UUID],
 ];
 
-/** Scales that take the open protocol by their name; every other name keeps the legacy path. */
-const OPEN_MODELS: readonly AcaiaModel[] = [
-  'pyxis_2',
-  'other',
-  'umbra',
-  'cosmo',
-  'onyx',
-];
-
 const MTU = 247;
+// An answer that never comes must not keep the connection from starting.
+const MTU_ANSWER_MS = 2000;
 // Without it the weight sometimes never arrived (#753); the reason is unknown.
 const SUBSCRIBE_DELAY_MS = 150;
 const HEARTBEAT_MS = 2000;
 const NOTIFICATION_REQUEST_DELAY_MS = 150;
 const SILENCE_MS = 1000;
+// Section 4: without a valid frame for 5 s the connection is lost.
+const LOST_AFTER_SILENT_CHECKS = 5;
+// Section 6.7: Cinco and Pyxis send wrong decimals, only the unit of the status tells them. Their
+// weight waits for it this long, or ounces would be read as grams.
+const UNIT_WAIT_MS = 3000;
+const UNIT_REQUEST_MS = 500;
 // The new Pyxis showed no battery from what it sends unasked; the status answer carries it.
 const STATUS_REQUEST_MS = 20000;
 const TIMER_SPACING_MS = 250;
 const TIMER_ECHO_MS = 1000;
 const SAME_PRESS_MS = 500;
+const WRITE_TIMEOUT_MS = 2000;
+const WRITE_RETRY_DELAY_MS = 25;
+const MAX_WRITE_RETRIES = 10;
+
+/**
+ * Android's BLE plugin rejects writes while the GATT stack is busy (status 201 on
+ * Android 13+, or plain "Write failed" before Android 13), especially while another
+ * Bluetooth device shares the radio.
+ */
+function isBusyWriteError(error: unknown): boolean {
+  return (
+    typeof error === 'string' &&
+    (error === 'Write failed' || error.includes('status code 201'))
+  );
+}
 
 // Functions, not constants: acaia.ts is still loading when this module starts (import cycle).
 function keyEvent(key: number): EventType | undefined {
@@ -171,21 +186,21 @@ export function acaiaScaleName(
 }
 
 /**
- * The traits for the open protocol, or null when the scale keeps the legacy path: open are the
- * models in OPEN_MODELS and any scale that offers only the FE40 service, which the legacy path
- * cannot open.
+ * The traits for the open protocol, or null when the scale keeps the legacy path: open are
+ * always the scales of isAlwaysOpenAcaia and any scale that offers only the FE40 service (which
+ * the legacy path cannot open), and every Acaia scale when the open protocol mode is selected.
  */
 export function acaiaOpenTraits(
   device: Pick<PeripheralData, 'name' | 'advertising' | 'characteristics'>,
+  mode?: string,
 ): AcaiaTraits | null {
-  const traits = acaiaTraits(acaiaScaleName(device));
+  const name = acaiaScaleName(device);
   const channel = findChannel(device.characteristics);
   const onlyFe40 =
     channel !== null &&
     sameUuid(channel.notify, FE40_NOTIFY_CHARACTERISTIC_UUID);
-  return (traits.model !== null && OPEN_MODELS.includes(traits.model)) ||
-    onlyFe40
-    ? traits
+  return isAcaiaOpenMode(mode) || isAlwaysOpenAcaia(name) || onlyFe40
+    ? acaiaTraits(name)
     : null;
 }
 
@@ -208,10 +223,12 @@ export class AcaiaOpenScale {
   private queue: Promise<void> = Promise.resolve();
   private timerCounter = 0;
   private lastTimerWriteAt = -Infinity;
+  private firstFrameAt: number | null = null;
   private lastFrameAt = -Infinity;
   private lastIdentifyAt = -Infinity;
+  private silentChecks = 0;
   private lastTimerEvent = { type: EventType.WEIGHT, at: -Infinity };
-  private statusUnit: AcaiaUnit = 'g';
+  private statusUnit: AcaiaUnit | null = null;
   private battery: number | null = null;
   private readonly loggedShapes = new Set<string>();
   private timerRunning = false;
@@ -260,14 +277,10 @@ export class AcaiaOpenScale {
         this.channel.service,
         this.channel.notify,
         (value) => this.onNotification(value),
-        (error) => {
-          this.logger.error('Failed to subscribe to notifications', error);
-          this.disconnect();
-        },
+        (error) => this.onUnsubscribed(error),
       );
     } catch (error) {
-      this.logger.error('Failed to subscribe to notifications', error);
-      this.disconnect();
+      this.onUnsubscribed(error);
       return;
     }
     await sleep(SUBSCRIBE_DELAY_MS);
@@ -327,8 +340,23 @@ export class AcaiaOpenScale {
     return this.sendTimer(TimerAction.RESET);
   }
 
+  /**
+   * No notifications will come. iOS tells this also just before it reports a disconnect, which
+   * then ends the wait; without one the link is still up and counts as lost.
+   */
+  private onUnsubscribed(error: unknown): void {
+    this.logger.error('Failed to subscribe to notifications', error);
+    this.disconnect();
+    const timeout = setTimeout(() => {
+      this.timeouts.delete(timeout);
+      this.callback(EventType.CONNECTION_LOST);
+    }, LOST_AFTER_SILENT_CHECKS * SILENCE_MS);
+    this.timeouts.add(timeout);
+  }
+
   private async requestMtu(): Promise<void> {
     await new Promise<void>((resolve) => {
+      setTimeout(resolve, MTU_ANSWER_MS);
       const failed = (error: unknown) => {
         this.logger.error('Failed to set the MTU', error);
         resolve();
@@ -342,9 +370,8 @@ export class AcaiaOpenScale {
   }
 
   /**
-   * Section 4, steps 3 to 5. Unlike section 4 the scale is never disconnected after 5 s of
-   * silence: identifying again revives a silent scale, and the reconnect after a lost
-   * connection stays with the Bluetooth service.
+   * Section 4, steps 3 to 5. Disconnecting and connecting again after a lost connection stays
+   * with the Bluetooth service.
    */
   private identify(): void {
     this.lastIdentifyAt = Date.now();
@@ -361,9 +388,32 @@ export class AcaiaOpenScale {
     this.later(() => this.requestStatus(), STATUS_REQUEST_MS);
   }
 
+  private waitsForUnit(): boolean {
+    return (
+      this.traits.decimalsFromStatus &&
+      this.statusUnit === null &&
+      Date.now() - (this.firstFrameAt ?? Date.now()) < UNIT_WAIT_MS
+    );
+  }
+
+  private requestUnit(): void {
+    if (this.waitsForUnit()) {
+      this.send(statusRequestCommand());
+      this.later(() => this.requestUnit(), UNIT_REQUEST_MS);
+    }
+  }
+
   private checkSilence(): void {
     const silent = Date.now() - Math.max(this.lastFrameAt, this.lastIdentifyAt);
     if (silent >= SILENCE_MS) {
+      // Checks are counted, not time: while the app sleeps the clock goes on without them.
+      this.silentChecks++;
+      if (this.silentChecks >= LOST_AFTER_SILENT_CHECKS) {
+        this.logger.info('No message for 5 seconds, the connection is lost');
+        this.disconnect();
+        this.callback(EventType.CONNECTION_LOST);
+        return;
+      }
       this.logger.info('No message for a second, identifying again');
       this.identify();
     } else {
@@ -396,6 +446,9 @@ export class AcaiaOpenScale {
   private enqueue(command: () => Uint8Array, isTimer: boolean): void {
     const session = this.session;
     this.queue = this.queue.then(async () => {
+      if (!this.isCurrent(session)) {
+        return;
+      }
       if (isTimer) {
         const wait = this.lastTimerWriteAt + TIMER_SPACING_MS - Date.now();
         if (wait > 0) {
@@ -404,29 +457,79 @@ export class AcaiaOpenScale {
         if (!this.isCurrent(session)) {
           return;
         }
+        // Already here: the scale may answer before the write is confirmed.
         this.lastTimerWriteAt = Date.now();
       }
       if (this.isCurrent(session)) {
-        this.write(command());
+        await this.write(command(), session);
+        if (isTimer) {
+          // A write Android rejects as busy is tried again; the one that went out counts.
+          this.lastTimerWriteAt = Date.now();
+        }
       }
     });
   }
 
-  private write(command: Uint8Array): void {
-    const failed = (error: unknown) =>
+  private async write(command: Uint8Array, session: number): Promise<void> {
+    for (let attempt = 0; attempt <= MAX_WRITE_RETRIES; attempt++) {
+      if (!this.isCurrent(session)) {
+        return;
+      }
+      const error = await this.writeOnce(command);
+      if (error === null || !this.isCurrent(session)) {
+        return;
+      }
+      if (attempt < MAX_WRITE_RETRIES && isBusyWriteError(error)) {
+        if (attempt === 0) {
+          this.logger.info('BLE write busy, retrying', error);
+        }
+        await this.delay(WRITE_RETRY_DELAY_MS);
+        continue;
+      }
       this.logger.error('Failed to write to the scale', error);
-    try {
-      ble().writeWithoutResponse(
-        this.deviceId,
-        this.channel.service,
-        this.channel.write,
-        command.buffer as ArrayBuffer,
-        () => undefined,
-        failed,
-      );
-    } catch (error) {
-      failed(error);
+      return;
     }
+  }
+
+  private writeOnce(command: Uint8Array): Promise<unknown> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (error: unknown) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          this.timeouts.delete(timeout);
+          resolve(error);
+        }
+      };
+      const timeout = setTimeout(() => {
+        this.timeouts.delete(timeout);
+        finish('write timed out');
+      }, WRITE_TIMEOUT_MS);
+      this.timeouts.add(timeout);
+      try {
+        ble().writeWithoutResponse(
+          this.deviceId,
+          this.channel.service,
+          this.channel.write,
+          command.buffer as ArrayBuffer,
+          () => finish(null),
+          (error) => finish(error),
+        );
+      } catch (error) {
+        finish(error);
+      }
+    });
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        this.timeouts.delete(timeout);
+        resolve();
+      }, ms);
+      this.timeouts.add(timeout);
+    });
   }
 
   private later(action: () => void, ms: number): void {
@@ -454,6 +557,11 @@ export class AcaiaOpenScale {
       for (const result of this.assembler.push(bytes)) {
         if ('frame' in result) {
           this.lastFrameAt = Date.now();
+          this.silentChecks = 0;
+          if (this.firstFrameAt === null) {
+            this.firstFrameAt = this.lastFrameAt;
+            this.later(() => this.requestUnit(), UNIT_REQUEST_MS);
+          }
           this.onFrame(result.frame);
         } else {
           this.logger.debug('Rejected a frame', result.error, [...bytes]);
@@ -466,7 +574,7 @@ export class AcaiaOpenScale {
 
   private onFrame({ type, payload }: AcaiaFrame): void {
     if (type === EVENT_MESSAGE) {
-      parseEvent(payload, this.traits, this.statusUnit).forEach((item) =>
+      parseEvent(payload, this.traits, this.statusUnit ?? 'g').forEach((item) =>
         this.onItem(item),
       );
     } else if (type === STATUS_MESSAGE) {
@@ -499,7 +607,9 @@ export class AcaiaOpenScale {
   /** Timer items give no event: the buttons arrive as key items. */
   private onItem(item: EventItem): void {
     if (item.kind === 'weight') {
-      this.callback(EventType.WEIGHT, toGrams(item));
+      if (!this.waitsForUnit()) {
+        this.callback(EventType.WEIGHT, toGrams(item));
+      }
     } else if (item.kind === 'battery') {
       this.setBattery(item.percent);
     } else if (item.kind === 'key') {

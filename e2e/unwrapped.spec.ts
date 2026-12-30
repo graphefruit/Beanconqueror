@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { readStoredValue } from './support/stored-values';
 import { startsWith, text } from './support/texts';
+import { toastButton } from './support/toast';
 import {
   createUnwrappedDataSet,
+  hideRecapButton,
   openUnwrapped,
   slides,
   slideTexts,
@@ -14,7 +17,8 @@ import {
 
 /**
  * Unwrapped as it is: the texts of every slide for the data in `support/unwrapped.ts` (2026, the
- * clock in December), closing it with the keyboard and what a screen reader hears. Kept as the app
+ * clock in December), closing it with the keyboard, hiding its row on Home and what a screen
+ * reader hears. Kept as the app
  * shows it today, including what may look odd: beans count by their buying date, not by their
  * brews, the summary calls them "explored", and the peak hour is in the zone of the device.
  */
@@ -122,7 +126,8 @@ for (const key of ['Enter', ' '] as const) {
     ).toBeFocused();
     await page.keyboard.press(key);
     await expect(unwrapped(page)).toHaveCount(0);
-    await expect(unwrappedButton(page)).toBeFocused();
+    // Opened once, the recap leaves Home until the next December.
+    await expect(unwrappedButton(page)).toHaveCount(0);
   });
 }
 
@@ -131,7 +136,31 @@ test('Escape closes Unwrapped', async ({ page }) => {
   await openUnwrapped(page);
   await page.keyboard.press('Escape');
   await expect(unwrapped(page)).toHaveCount(0);
-  await expect(unwrappedButton(page)).toBeFocused();
+  await expect(unwrappedButton(page)).toHaveCount(0);
+});
+
+test('the recap row hides until the next December, and the message brings it back', async ({
+  page,
+}) => {
+  await startWithUnwrapped(page);
+  await expect(unwrappedButton(page)).toBeVisible();
+
+  await hideRecapButton(page).click();
+  await expect(unwrappedButton(page)).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (
+          await readStoredValue<{ statistics?: { recap_hidden?: number } }[]>(
+            page,
+            'SETTINGS',
+          )
+        )?.[0]?.statistics?.recap_hidden,
+    )
+    .toBe(2026);
+
+  await toastButton(page, 'Recap hidden', 'Undo').click();
+  await expect(unwrappedButton(page)).toBeVisible();
 });
 
 test('a screen reader hears each value with its name and the dots in German', async ({
@@ -156,4 +185,46 @@ test('a screen reader hears each value with its name and the dots in German', as
       - heading "${text('de', 'UNWRAPPED.NUMBERS.TITLE')}" [level=2]
       - text: "${text('de', 'UNWRAPPED.NUMBERS.BEANS')}: 4 ${text('de', 'UNWRAPPED.NUMBERS.BREWS')}: 7 ${text('de', 'UNWRAPPED.NUMBERS.WEIGHT')}: 1,000 g ${text('de', 'UNWRAPPED.NUMBERS.COST')}: 66.50 €"
   `);
+});
+
+test.describe('on the smallest phone at 200 % text size', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
+
+  test('the recap row keeps every word of its German title whole', async ({
+    page,
+  }) => {
+    const data = createUnwrappedDataSet();
+    data.SETTINGS[0].language = 'de';
+    await startWithUnwrapped(page, data);
+    const title = text('de', 'UNWRAPPED.BUTTON.TITLE');
+    const button = page.getByRole('button', { name: startsWith(title) });
+    await expect(button).toBeVisible();
+
+    // A word that does not fit is broken without a hyphen: its letters then lie on two lines.
+    const split = await button.evaluate((element) => {
+      const node = document
+        .createTreeWalker(element, NodeFilter.SHOW_TEXT, (candidate) =>
+          candidate.textContent?.trim()
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_SKIP,
+        )
+        .nextNode();
+      const content = node?.textContent ?? '';
+      const words: string[] = [];
+      for (const match of content.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node as Node, match.index);
+        range.setEnd(node as Node, match.index + match[0].length);
+        const tops = new Set(
+          [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+        );
+        if (tops.size > 1) {
+          words.push(match[0]);
+        }
+      }
+      return { content, words };
+    });
+    expect(split.content.trim()).toBe(title);
+    expect(split.words, 'words broken across lines').toEqual([]);
+  });
 });

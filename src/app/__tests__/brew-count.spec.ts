@@ -34,10 +34,6 @@ function appComponent(_settings: Settings, _brews: number) {
     uiMillStorage: none,
     uiPreparationStorage: none,
     uiWaterStorage: none,
-    uiAlert: {
-      showLoadingSpinner: () => Promise.resolve(),
-      hideLoadingSpinner: () => Promise.resolve(),
-    },
     uiAnalytics: { trackBulkContentImpressions },
     uiLog: { error: jasmine.createSpy('error') },
     modalCtrl: { create },

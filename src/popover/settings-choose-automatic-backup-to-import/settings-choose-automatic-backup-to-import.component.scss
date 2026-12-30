@@ -1,0 +1,33 @@
+// A page of the start, also opened from Data & backup: the backups as a
+// choice in a card, "Import" below them once one is chosen.
+@use '../../theme/start-page';
+
+:host {
+  padding-bottom: 0;
+}
+
+.empty {
+  margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+}
+
+// :host wins over the page edge of a card of rows: here it sits in the column.
+:host ion-list {
+  margin: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+// Date and size move down whole.
+.line {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.whole {
+  white-space: nowrap;
+}

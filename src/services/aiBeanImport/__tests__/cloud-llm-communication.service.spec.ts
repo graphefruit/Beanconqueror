@@ -176,7 +176,8 @@ describe('cloud-llm-communication.service', () => {
 
       const body = JSON.parse(options.body);
       expect(body.model).toBe('claude-sonnet-4-20250514');
-      expect(body.max_tokens).toBe(4096);
+      // What a model thinks before it answers counts as well.
+      expect(body.max_tokens).toBe(16000);
       expect(body.temperature).toBe(0.1);
       expect(body.system).toBe('You are a helpful assistant.');
       expect(body.messages.length).toBe(1);
@@ -310,6 +311,36 @@ describe('cloud-llm-communication.service', () => {
       expect(result.usage).toBeUndefined();
     });
 
+    it('reads the answer of a Mistral model that thinks first', async () => {
+      const config = createConfig({
+        provider: AI_PROVIDER_ENUM.MISTRAL,
+        model: 'mistral-5-0-nano',
+      });
+      fetchSpy.and.resolveTo(
+        mockFetchResponse({
+          choices: [
+            {
+              message: {
+                content: [
+                  {
+                    type: 'thinking',
+                    thinking: [{ type: 'text', text: 'The label says {…}' }],
+                  },
+                  { type: 'text', text: '{"name":' },
+                  { type: 'text', text: '"Kiamabara"}' },
+                ],
+              },
+            },
+          ],
+          model: 'mistral-5-0-nano',
+        }),
+      );
+
+      const result = await sendCloudLLMPrompt(config, messages);
+
+      expect(result.content).toBe('{"name":"Kiamabara"}');
+    });
+
     it('should parse Anthropic response format', async () => {
       // WHY: Anthropic uses content[].text instead of choices[].message.content,
       // and input_tokens/output_tokens instead of prompt_tokens/completion_tokens.
@@ -339,6 +370,29 @@ describe('cloud-llm-communication.service', () => {
         prompt_tokens: 80,
         completion_tokens: 40,
       });
+    });
+
+    it('reads the answer of an Anthropic model that thinks first', async () => {
+      const config = createConfig({
+        provider: AI_PROVIDER_ENUM.ANTHROPIC,
+        model: 'claude-haiku-5-5',
+      });
+      fetchSpy.and.returnValue(
+        Promise.resolve(
+          mockFetchResponse({
+            content: [
+              { type: 'thinking', thinking: '', signature: 'signed' },
+              { type: 'redacted_thinking', data: 'encrypted' },
+              { type: 'text', text: '{"name":"Guji"}' },
+            ],
+            model: 'claude-haiku-5-5',
+          }),
+        ),
+      );
+
+      const result = await sendCloudLLMPrompt(config, messages);
+
+      expect(result.content).toBe('{"name":"Guji"}');
     });
 
     it('should handle empty/missing content gracefully', async () => {
@@ -384,6 +438,36 @@ describe('cloud-llm-communication.service', () => {
       // Assert
       expect(result.content).toBe('');
     });
+
+    /** An answer of each protocol with the reason why the model stopped. */
+    function endedWith(protocol: string, reason: string): object {
+      const start = '{"label":{"name":"Guji"},"website":{"note":"Grown';
+      return protocol === 'Anthropic'
+        ? { content: [{ type: 'text', text: start }], stop_reason: reason }
+        : {
+            choices: [{ message: { content: start }, finish_reason: reason }],
+          };
+    }
+
+    for (const [protocol, provider, cutOff, done] of [
+      ['Anthropic', AI_PROVIDER_ENUM.ANTHROPIC, 'max_tokens', 'end_turn'],
+      ['OpenAI-compatible', AI_PROVIDER_ENUM.GOOGLE, 'length', 'stop'],
+    ] as const) {
+      it(`fails for an ${protocol} answer cut off at its limit, not for one the model ended`, async () => {
+        fetchSpy.and.returnValues(
+          Promise.resolve(mockFetchResponse(endedWith(protocol, cutOff))),
+          Promise.resolve(mockFetchResponse(endedWith(protocol, done))),
+        );
+
+        // The app log keeps only the type of the error; it names the cause.
+        await expectAsync(
+          sendCloudLLMPrompt(createConfig({ provider }), messages),
+        ).toBeRejectedWith(jasmine.objectContaining({ name: 'CutOffError' }));
+        await expectAsync(
+          sendCloudLLMPrompt(createConfig({ provider }), messages),
+        ).toBeResolved();
+      });
+    }
   });
 
   // ── Diagnostics ───────────────────────────────────────────────────
@@ -559,6 +643,42 @@ describe('cloud-llm-communication.service', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2);
       expect(firstBody.temperature).toBe(0.1);
       expect(secondBody.temperature).toBeUndefined();
+    });
+
+    it('retries without temperature when a Mistral model controls it by its reasoning effort', async () => {
+      const config = createConfig({
+        provider: AI_PROVIDER_ENUM.MISTRAL,
+        model: 'mistral-5-0-nano',
+      });
+      fetchSpy.and.returnValues(
+        Promise.resolve(
+          mockFetchResponse(
+            {
+              type: 'invalid_request_invalid_args',
+              code: '3051',
+              message:
+                'temperature is controlled by reasoning_effort for this model; omit it or use 1.0.',
+              raw_status_code: 400,
+              object: 'error',
+              param: null,
+            },
+            400,
+          ),
+        ),
+        Promise.resolve(
+          mockFetchResponse({
+            choices: [{ message: { content: 'Retried response' } }],
+            model: 'mistral-5-0-nano',
+          }),
+        ),
+      );
+
+      const result = await sendCloudLLMPrompt(config, messages);
+
+      expect(result.content).toBe('Retried response');
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(requestBodyForCall(0).temperature).toBe(0.1);
+      expect(requestBodyForCall(1).temperature).toBeUndefined();
     });
 
     it('should not retry when a bad request only mentions temperature', async () => {
@@ -990,8 +1110,8 @@ describe('cloud-llm-communication.service', () => {
       ).toBeRejectedWithError('Cloud LLM API error (403): ');
     });
 
-    it('should throw timeout error when request exceeds 30 seconds', async () => {
-      // WHY: We use AbortController to enforce a 30s timeout
+    it('should throw timeout error when request exceeds 120 seconds', async () => {
+      // WHY: We use AbortController to enforce a 120s timeout
 
       // Arrange
       const config = createConfig();
@@ -1006,7 +1126,7 @@ describe('cloud-llm-communication.service', () => {
 
       // Assert
       await expectAsync(request).toBeRejectedWithError(
-        'Cloud LLM request timed out after 30 seconds',
+        'Cloud LLM request timed out after 120 seconds',
       );
       // The app log keeps only the type of the error; it names the cause.
       await expectAsync(request).toBeRejectedWith(
@@ -1076,7 +1196,54 @@ describe('cloud-llm-communication.service', () => {
             cancel.signal,
           ),
         ).toBeRejectedWith(jasmine.objectContaining({ name: 'AbortError' }));
+        expect(fetchSpy).not.toHaveBeenCalled();
       });
+    });
+
+    describe('on a device, whose native request does not know the signal', () => {
+      const never = new Promise<never>(() => undefined);
+
+      beforeEach(() => {
+        jasmine.clock().install();
+        fetchSpy.and.returnValue(never);
+      });
+
+      afterEach(() => jasmine.clock().uninstall());
+
+      it('is given up at once when the user cancels', async () => {
+        const cancel = new AbortController();
+        const request = sendCloudLLMPrompt(
+          createConfig(),
+          messages,
+          undefined,
+          cancel.signal,
+        );
+        await expectAsync(request).toBePending();
+
+        cancel.abort();
+
+        await expectAsync(request).toBeRejectedWith(
+          jasmine.objectContaining({ name: 'AbortError' }),
+        );
+      });
+
+      for (const [what, response] of [
+        ['no answer comes', never],
+        ['its answer does not end', { ok: true, json: () => never }],
+      ] as const) {
+        it(`is given up after two minutes when ${what}`, async () => {
+          fetchSpy.and.returnValue(response);
+          const request = sendCloudLLMPrompt(createConfig(), messages);
+
+          jasmine.clock().tick(119_999);
+          await expectAsync(request).toBePending();
+          jasmine.clock().tick(1);
+
+          await expectAsync(request).toBeRejectedWith(
+            jasmine.objectContaining({ name: 'TimeoutError' }),
+          );
+        });
+      }
     });
   });
 });

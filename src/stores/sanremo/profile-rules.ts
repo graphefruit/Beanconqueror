@@ -22,7 +22,16 @@ const CEILING_MAX = 120;
 /** °C × 10, a stage temperature of the firmware. */
 const STAGE_TEMPERATURE_MIN = 800;
 const STAGE_TEMPERATURE_MAX = 1000;
-const LAST_EXIT_KIND = SANREMO_EXIT.totalWeight;
+const LAST_EXIT_KIND = SANREMO_EXIT.equilibrium;
+/** 60 s in 0.5 s. */
+const PULSE_PAUSE_MAX = 120;
+/**
+ * YOUmod Power revisions (12.x is 120 + x) that know a kind of stage or end
+ * condition. An older one refuses the profile without telling the app.
+ */
+const REV_PULSE = 173;
+/** The oldest revision whose format is known to hold it. */
+const REV_EQUILIBRIUM = 178;
 const PRESSURE_EXITS: readonly number[] = [
   SANREMO_EXIT.pressureAbove,
   SANREMO_EXIT.pressureBelow,
@@ -45,6 +54,11 @@ export type SanremoProfileProblem =
         'NOT_A_PROFILE' | 'STAGE_COUNT' | 'CEILING_RANGE' | 'CEILING_ABOVE_MAX';
     }
   | {
+      readonly code: 'FIRMWARE';
+      /** The YOUmod Power version it needs, "12.53". */
+      readonly power: string;
+    }
+  | {
       readonly code:
         | 'STAGE_MODE'
         | 'STAGE_SHAPE'
@@ -55,7 +69,7 @@ export type SanremoProfileProblem =
       readonly stage: number;
     };
 
-/** Empty when the profile may go onto the machine. */
+/** Empty when the profile is sound; whether a machine knows it is `loadProblems`. */
 export function validateSanremoProfile(
   profile: SanremoProfile,
 ): SanremoProfileProblem[] {
@@ -73,10 +87,11 @@ export function validateSanremoProfile(
   }
   profile.stages.forEach((stage, index) => {
     const at = { stage: index + 1 };
-    if (stage.mode > SANREMO_STAGE_MODE.duty) {
+    if (stage.mode > SANREMO_STAGE_MODE.pulse) {
       problems.push({ code: 'STAGE_MODE', ...at });
     }
-    if (stage.shape > 1) {
+    const pulse = stage.mode === SANREMO_STAGE_MODE.pulse;
+    if (stage.shape > (pulse ? PULSE_PAUSE_MAX : 1)) {
       problems.push({ code: 'STAGE_SHAPE', ...at });
     }
     if (stage.exits.some((exit) => exit.kind > LAST_EXIT_KIND)) {
@@ -102,6 +117,28 @@ export function validateSanremoProfile(
     }
   });
   return problems;
+}
+
+/** Empty when the profile may go onto a machine with this Power revision; an unknown one counts as too old. */
+export function loadProblems(
+  profile: SanremoProfile,
+  powerRev: number | undefined,
+): SanremoProfileProblem[] {
+  const needed = Math.max(
+    0,
+    ...profile.stages.flatMap((stage) => [
+      stage.mode === SANREMO_STAGE_MODE.pulse ? REV_PULSE : 0,
+      stage.exits.some((exit) => exit.kind === SANREMO_EXIT.equilibrium)
+        ? REV_EQUILIBRIUM
+        : 0,
+    ]),
+  );
+  return [
+    ...validateSanremoProfile(profile),
+    ...((powerRev ?? 0) < needed
+      ? [{ code: 'FIRMWARE', power: `12.${needed - 120}` } as const]
+      : []),
+  ];
 }
 
 export function sanremoProfileProblemKey(

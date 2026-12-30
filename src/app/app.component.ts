@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
+  OnInit,
   ViewChild,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
@@ -20,12 +21,10 @@ import { App } from '@capacitor/app';
 import { SystemBars } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { Keyboard } from '@capacitor/keyboard';
-import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
-import { Chart, registerables } from 'chart.js';
 import { filter } from 'rxjs/operators';
-import { register } from 'swiper/element/bundle';
 
+import { afterFrame } from '../classes/angular/after-frame';
 import { Bean } from '../classes/bean/bean';
 import { BrewInstanceHelper } from '../classes/brew/brew';
 import {
@@ -52,8 +51,11 @@ import { KnownDeviceKind } from '../interfaces/settings/iKnownBluetoothDevice';
 import { QuickAction } from '../native/quick-action-plugin';
 import { AnalyticsPopoverComponent } from '../popover/analytics-popover/analytics-popover.component';
 import { PleaseActivateAnalyticsPopoverComponent } from '../popover/please-activate-analytics-popover/please-activate-analytics-popover.component';
-import { WelcomePopoverComponent } from '../popover/welcome-popover/welcome-popover.component';
-import { ChartTextAlternative } from '../services/a11y/chart-text-alternative.service';
+import {
+  WELCOME_POPOVER_ID,
+  WelcomePopoverComponent,
+} from '../popover/welcome-popover/welcome-popover.component';
+import { WhatsNewStart } from '../popover/whats-new/whats-new-start';
 import { IonicLabelsService } from '../services/a11y/ionic-labels.service';
 import { OverlayStackA11yService } from '../services/a11y/overlay-stack-a11y.service';
 import { PageFocusService } from '../services/a11y/page-focus.service';
@@ -62,7 +64,10 @@ import { AndroidPlatformService } from '../services/androidPlatform/android-plat
 import { AttachmentManifestService } from '../services/attachmentManifest/attachment-manifest.service';
 import { BrewReferencesService } from '../services/brewReferences/brew-references.service';
 import { CoffeeBluetoothDevicesService } from '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { DataUpdateSignal } from '../services/dataUpdates/data-update-rules';
+import {
+  backedUpForUpdate,
+  DataUpdateSignal,
+} from '../services/dataUpdates/data-update-rules';
 import { DeletionJournalService } from '../services/deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../services/deviceIdentity/device-identity.service';
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
@@ -74,6 +79,7 @@ import {
   isQuickActionType,
   QuickActionService,
 } from '../services/quickAction/quick-action.service';
+import { StartSplashService } from '../services/startSplash/start-splash.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
 import { OverlayBackdrop } from '../services/theme/overlay-backdrop.service';
 import { ThemeService } from '../services/theme/theme.service';
@@ -119,9 +125,7 @@ import {
 import { SettingsStore } from '../stores/settings/settings.store';
 import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
-declare var window;
-
-register();
+declare let window;
 
 /** After this a start view that is still loading counts as failed. */
 const STARTUP_VIEW_TIMEOUT_MS = 15000;
@@ -132,7 +136,7 @@ const STARTUP_VIEW_TIMEOUT_MS = 15000;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonApp, IonRouterOutlet],
 })
-export class AppComponent implements AfterViewInit {
+export class AppComponent implements AfterViewInit, OnInit {
   private readonly router = inject(Router);
   platform = inject(Platform);
   private readonly uiLog = inject(UILog);
@@ -152,11 +156,11 @@ export class AppComponent implements AfterViewInit {
   private readonly overlayBackdrop = inject(OverlayBackdrop);
   private readonly overlayStackA11y = inject(OverlayStackA11yService);
   private readonly ionicLabels = inject(IonicLabelsService);
-  private readonly chartTextAlternative = inject(ChartTextAlternative);
   private readonly pageFocus = inject(PageFocusService);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly navCtrl = inject(NavController);
   private readonly uiUpdate = inject(UIUpdate);
+  private readonly whatsNewStart = inject(WhatsNewStart);
   private readonly brewReferences = inject(BrewReferencesService);
   private readonly uiVersionStorage = inject(UiVersionStorage);
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
@@ -183,17 +187,24 @@ export class AppComponent implements AfterViewInit {
   private readonly reducedMotion = inject(ReducedMotion);
   // Created at start so Ionic's own haptics follow the app's setting.
   private readonly haptics = inject(HapticService);
+  private readonly startSplash = inject(StartSplashService);
+  // Loaded beside the database instead of with the start bundle: the brew
+  // cards of the start page and the start dialogs need its elements.
+  private readonly swiperDefined = import('swiper/element/bundle').then(
+    ({ register }) => register(),
+    (ex: unknown) => this.uiLog.error('Swiper could not be loaded', ex),
+  );
 
   @ViewChild(IonRouterOutlet, { static: false })
   public routerOutlet: IonRouterOutlet;
 
   constructor() {
+    this.startSplash.start();
     this.documentLanguage.start();
     this.tabletLayout.start();
     this.overlayBackdrop.start();
     this.overlayStackA11y.start();
     this.ionicLabels.start();
-    this.chartTextAlternative.start();
     this.pageFocus.start();
     // Dont remove androidPlatformService && iosPlatformservice, we need to initialize it via constructor
     try {
@@ -228,17 +239,12 @@ export class AppComponent implements AfterViewInit {
     // Not awaited: the start does not wait for the earlier log to be read.
     void this.uiLog.startFileLog();
 
-    Chart.register(...registerables);
     this.__appReady();
   }
 
   private __appReady(): void {
     this.uiLog.log(`App Ready, wait for Platform ready`);
     this.platform.ready().then(async () => {
-      try {
-        await SplashScreen.hide();
-      } catch (ex) {}
-
       await this.uiStorage.init();
       if (this.platform.is('capacitor')) {
         // Before anything else reads the database, which would wait in the
@@ -300,16 +306,7 @@ export class AppComponent implements AfterViewInit {
       } catch (ex) {}
 
       if (this.platform.is('capacitor')) {
-        // Okay, so the platform is ready and our plugins are available.
-        // Here you can do any higher level native things you might need.
-        // #7
-        await StatusBar.show({ animation: Animation.None });
-        const statusBarStyle = Style.Default;
-        await StatusBar.setStyle({ style: statusBarStyle });
-        await SystemBars.setAnimation({ animation: 'NONE' });
-        if (this.platform.is('ios')) {
-          await Keyboard.setAccessoryBarVisible({ isVisible: true });
-        }
+        await this.__setSystemLook();
       }
       if (environment.production === true) {
         // When we're in cordova, disable the log messages
@@ -397,6 +394,20 @@ export class AppComponent implements AfterViewInit {
     });
   }
 
+  /** The status bar and the keyboard (#7). Only the look: the app starts without it. */
+  private async __setSystemLook(): Promise<void> {
+    try {
+      await StatusBar.show({ animation: Animation.None });
+      await StatusBar.setStyle({ style: Style.Default });
+      await SystemBars.setAnimation({ animation: 'NONE' });
+      if (this.platform.is('ios')) {
+        await Keyboard.setAccessoryBarVisible({ isVisible: true });
+      }
+    } catch (ex) {
+      this.uiLog.error('Status bar or keyboard could not be set up', ex);
+    }
+  }
+
   /**
    * The start once every collection is read. A step that fails is reported,
    * and the app still gets ready: every route waits for that (app.routes.ts),
@@ -405,13 +416,13 @@ export class AppComponent implements AfterViewInit {
   private async __finishStart(): Promise<void> {
     let failed = false;
     try {
+      await this.swiperDefined;
       this.uiLog.log('App finished loading');
       this.uiExportImportHelper.allCollectionsRead();
       // The data updates can show a message, which is then in the
       // language of the app.
       await this.startLanguage.useDeviceLanguage();
       const dataUpdate = await this.__checkUpdate();
-      this.brewReferences.logMissingReferences();
       // After the data updates, which can still change uuids.
       await this.deleteCommands.finishInterrupted();
       await this.__initApp(dataUpdate);
@@ -422,15 +433,30 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setAppReady(1);
     }
     void this.__checkStartupView();
+    // The frame of the start page comes first: nothing of this is shown.
+    void this.startSplash.shown.then(() =>
+      afterFrame(() => this.__afterFirstFrame()),
+    );
+    if (failed) {
+      await this.uiAlert.showAppShetItSelfMessage();
+    }
+  }
+
+  /** Logs and background work of the start, after its first frame. */
+  private __afterFirstFrame(): void {
+    this.brewReferences.logMissingReferences();
+    // Only so the first tap finds it loaded; opening the form loads it itself.
+    this.uiBrewHelper.loadBrewForm().catch(() => undefined);
     try {
-      // Not awaited: builds in the background after the app is ready.
+      // Not awaited: builds in the background.
       void this.attachmentManifest.start();
     } catch {
       this.uiLog.info('Attachment manifest could not be started');
     }
-    if (failed) {
-      await this.uiAlert.showAppShetItSelfMessage();
-    }
+    // Waits for the network, which may not answer for minutes.
+    this.initialDataTrackings().catch((ex: unknown) =>
+      this.uiLog.error('First data could not be tracked', ex),
+    );
   }
 
   /**
@@ -538,9 +564,13 @@ export class AppComponent implements AfterViewInit {
 
     await this.uiAnalytics.initializeTracking();
     await this.themeService.initialize();
-    await this.__checkWelcomePage();
+    // The question is a page of its own, before the welcome.
     await this.__checkAnalyticsInformationPage();
-    await this.uiUpdate.checkUpdateScreen();
+    const welcomed = await this.__checkWelcomePage();
+    await this.whatsNewStart.show(
+      welcomed === true,
+      backedUpForUpdate(_dataUpdate),
+    );
 
     await this.__checkPleaseActivateAnalyticsPage();
 
@@ -581,8 +611,6 @@ export class AppComponent implements AfterViewInit {
       waters: this.uiWaterStorage,
       vessels: this.uiVesselStorage,
     });
-
-    await this.initialDataTrackings();
   }
 
   /** The start connection: a scan for the saved devices first, then their connections. */
@@ -617,13 +645,13 @@ export class AppComponent implements AfterViewInit {
     const pressure_id: string = settings.pressure_id;
     const temperature_id: string = settings.temperature_id;
 
-    const searchIds: Array<any> = [];
+    const searchIds: any[] = [];
 
     const scale_id: string = this.__startScale().id;
 
     const refractometer_id: string = settings.refractometer_id;
 
-    let isAndroidAndPressureDevice: boolean = false;
+    let isAndroidAndPressureDevice = false;
     if (this.platform.is('android') && pressure_id) {
       isAndroidAndPressureDevice = true;
       // Try to find the pressure device firstly, and then we scall for the rest.
@@ -908,18 +936,20 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private async __checkWelcomePage() {
+  /** Resolves whether the welcome of a new installation was shown. */
+  private async __checkWelcomePage(): Promise<boolean> {
     const settings = this.uiSettingsStorage.getSettings();
     const welcomePagedShowed: boolean = settings.welcome_page_showed;
 
     if (!welcomePagedShowed) {
       const modal = await this.modalCtrl.create({
         component: WelcomePopoverComponent,
-        id: 'welcome-popover',
+        id: WELCOME_POPOVER_ID,
       });
       await modal.present();
       await modal.onWillDismiss();
     }
+    return !welcomePagedShowed;
   }
 
   private async __checkPleaseActivateAnalyticsPage() {
@@ -995,24 +1025,22 @@ export class AppComponent implements AfterViewInit {
 
   public async initialDataTrackings() {
     const settings = this.uiSettingsStorage.getSettings();
-    const impressionsToTrack: Array<{
+    const impressionsToTrack: {
       contentName: string;
       contentPiece: string;
       contentTarget?: string;
-    }> = [];
+    }[] = [];
     if (
       settings.matomo_analytics === true &&
       settings.matomo_initial_data_tracked === false
     ) {
       let tracked = false;
       try {
-        await this.uiAlert.showLoadingSpinner();
-
-        const beans: Array<Bean> = this.uiBeanStorage.getAllEntries();
-        const mills: Array<Mill> = this.uiMillStorage.getAllEntries();
-        const preparations: Array<Preparation> =
+        const beans: Bean[] = this.uiBeanStorage.getAllEntries();
+        const mills: Mill[] = this.uiMillStorage.getAllEntries();
+        const preparations: Preparation[] =
           this.uiPreparationStorage.getAllEntries();
-        const waters: Array<Water> = this.uiWaterStorage.getAllEntries();
+        const waters: Water[] = this.uiWaterStorage.getAllEntries();
         const brewsCount = this.uiBrewStorage.getRawEntries().length;
         const beansCountFromStorage = this.uiBeanStorage.getRawEntries().length;
 
@@ -1072,8 +1100,6 @@ export class AppComponent implements AfterViewInit {
           )) === true;
       } catch (ex) {
         this.uiLog.error('Error during initial bulk data trackings: ', ex);
-      } finally {
-        await this.uiAlert.hideLoadingSpinner();
       }
       if (tracked) {
         // Not saved, the data is tracked again at the next start.

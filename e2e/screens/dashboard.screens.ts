@@ -2,9 +2,12 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { dialogsClosed } from '../support/beans';
+import { openCardSheet } from '../support/brew-list';
 import {
   createDashboardDataSet,
   dashboardBrews,
+  homeEmptyState,
+  homeFigures,
   startOnDashboard,
 } from '../support/dashboard';
 
@@ -15,19 +18,13 @@ const shot = (page: Page, name: string) =>
 
 test('dashboard and the options of a brew', async ({ page }) => {
   await startOnDashboard(page);
-  await expect(dashboardBrews(page)).toHaveCount(10);
+  await expect(dashboardBrews(page)).toHaveCount(3);
   await shot(page, 'dashboard');
 
-  await dashboardBrews(page).last().scrollIntoViewIfNeeded();
+  await homeFigures(page).scrollIntoViewIfNeeded();
   await shot(page, 'dashboard-end');
 
-  await dashboardBrews(page)
-    .first()
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .click();
-  await expect(
-    page.getByRole('menuitem', { name: 'Favourite', exact: true }),
-  ).toBeVisible();
+  await openCardSheet(dashboardBrews(page).first());
   await shot(page, 'brew-menu');
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
@@ -43,7 +40,7 @@ test('dashboard without archived brews and without freezing', async ({
       freeze_coffee_beans: false,
     }),
   );
-  await expect(dashboardBrews(page)).toHaveCount(10);
+  await expect(dashboardBrews(page)).toHaveCount(3);
   await shot(page, 'dashboard-current-only');
 });
 
@@ -54,6 +51,8 @@ test('dashboard of a new installation', async ({ page }) => {
     BREWS: [],
     MILL: [],
   });
-  await expect(page.getByText('No brews added yet')).toBeVisible();
+  await expect(
+    homeEmptyState(page).getByRole('heading', { name: 'No brew yet.' }),
+  ).toBeVisible();
   await shot(page, 'dashboard-empty');
 });

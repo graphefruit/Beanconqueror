@@ -383,13 +383,13 @@ export interface SyntheticDataSet {
  * app gets a migration that is missing here.
  */
 export const APPLIED_DATA_VERSIONS = Array.from(
-  { length: 20 },
+  { length: 21 },
   (_, i) => `UPDATE_${i + 1}`,
 );
 
 /**
- * Update screens already seen (`Version.getUpdatedVersions()`). The unit test checks that the
- * web build (`UIUpdate.checkUpdateScreen()`) shows none at start.
+ * Update screens seen before `user.whats_new_seen` was stored; the highest counts as seen. The
+ * unit test checks that the web build shows no "What's new" at start and writes nothing for it.
  */
 export const DISPLAYED_UPDATE_SCREENS = ['8.8.0'];
 
@@ -603,6 +603,7 @@ export const UPDATES_SINCE_8_8 = [
   'UPDATE_18',
   'UPDATE_19',
   'UPDATE_20',
+  'UPDATE_21',
 ];
 
 type WithoutChangeInfo<T> = T extends { config: TrackedEntryConfig }

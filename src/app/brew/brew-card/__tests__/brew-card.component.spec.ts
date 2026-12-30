@@ -198,6 +198,8 @@ describe('BrewCardComponent', () => {
       'Verhältnis · Zeit: 1 : 16,7 · 3:10',
       'Mahlgrad: 24',
       'Brühtemperatur: 93 °C',
+      'Mühle: Comandante C40',
+      'Erster Kaffeetropfen: –',
     ]);
     expect(line()).toBeUndefined();
     // Opened only: more values, the note and the actions.
@@ -345,6 +347,8 @@ describe('BrewCardComponent', () => {
       'Verhältnis · Zeit: – · –',
       'Mahlgrad: –',
       'Brühtemperatur: –',
+      'Mühle: Comandante C40',
+      'Erster Kaffeetropfen: –',
     ]);
     expect(
       element().querySelector('[data-key="grind_size"] dd .visually-hidden')
@@ -372,7 +376,7 @@ describe('BrewCardComponent', () => {
     expect(values()[0]).toBe('Dosis → Getränk: 15 g → 36,2 g');
   });
 
-  it('shows up to four more chosen values, the note and the actions once opened', () => {
+  it('shows the chosen values beyond the closed card, the note and the actions once opened', () => {
     settings.set(
       Object.assign(new Settings(), {
         manage_parameters: { ...new Settings().manage_parameters, tds: true },
@@ -384,20 +388,17 @@ describe('BrewCardComponent', () => {
     );
     render(makeBrew(), true);
 
-    expect(
-      values('[bqExtra] .bq-card-value').map((value) => value.split(':')[0]),
-    ).toEqual([
-      'Gelöste Stoffe (TDS)',
-      'Extraktionsausbeute',
-      'Mühle',
-      'Getränkemenge',
-      'Notizen',
-    ]);
-    expect(values('[bqExtra] .bq-card-value')[1]).toBe(
+    // Closed, the card holds compact and six values besides.
+    expect(values('[bqValues] .bq-card-value')).toContain(
       'Extraktionsausbeute: 20,98 %',
     );
-    expect(values('[bqExtra] .bq-card-value')[2]).toBe('Mühle: Comandante C40');
-    expect(values('[bqExtra] .bq-card-value')[4]).toBe(
+    expect(values('[bqValues] .bq-card-value')).toContain(
+      'Mühle: Comandante C40',
+    );
+    expect(
+      values('[bqExtra] .bq-card-value').map((value) => value.split(':')[0]),
+    ).toEqual(['Getränkemenge', 'Notizen']);
+    expect(values('[bqExtra] .bq-card-value')[1]).toBe(
       'Notizen: Klar, Beere, lang im Abgang.',
     );
     // Each part reaches its slot, 16 apart: the values in the part an open

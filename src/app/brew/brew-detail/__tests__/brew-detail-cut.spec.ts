@@ -74,8 +74,8 @@ describe('BrewDetailComponent cut flow profile', () => {
     cut = {
       flowProfile: cutProfile,
       brew_time: 20,
-      brew_time_milliseconds: 20000,
-      finalWeight: 36,
+      brew_time_milliseconds: 0,
+      brew_beverage_quantity: 36,
       coffee_first_drip_time: 2,
       coffee_first_drip_time_milliseconds: 0,
       coffee_blooming_time: 0,

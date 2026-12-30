@@ -1,9 +1,7 @@
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { inNumbers, least, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
-  brewSessionDriver,
   BrewSetup,
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
@@ -18,8 +16,7 @@ import cupRemoved from './recordings/cup-removed.json';
 import fastShot from './recordings/fast-shot.json';
 import lateStop from './recordings/late-stop.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
-
-const { ESPRESSO } = PREPARATION_STYLE_TYPE;
+import { useBrewSession } from './use-brew-session';
 
 /**
  * Whole shots in the barista mode, which start and end at the machine. Read
@@ -27,16 +24,7 @@ const { ESPRESSO } = PREPARATION_STYLE_TYPE;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-
-  beforeEach(() => {
-    driver = brewSessionDriver();
-  });
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen')
-      .toEqual([]);
-  });
+  const { openBaristaMode } = useBrewSession((own) => (driver = own));
 
   describe('a shot in the barista mode', () => {
     let scale: RecordedScale;
@@ -48,9 +36,7 @@ describe('Brew session', () => {
       ...setup
     }: Omit<BrewSetup, 'mode' | 'style'>) => {
       scale = used;
-      await driver.open({
-        mode: 'barista',
-        style: ESPRESSO,
+      await openBaristaMode({
         scale,
         // Saving by itself is for the form: a shot is always recorded.
         settings: { ...settings, brew_save_automatic_active: true },
@@ -236,13 +222,7 @@ describe('Brew session', () => {
 
     it('is recorded in a browser too, where there is no scale', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-      await driver.open({
-        mode: 'barista',
-        style: ESPRESSO,
-        machine,
-        settings: ENDS_WHEN_DRY,
-        inBrowser: true,
-      });
+      await openBaristaMode({ machine, scale: undefined, inBrowser: true });
       machine.pressProgram(1);
       await driver.wait(8000);
       machine.endShot();
