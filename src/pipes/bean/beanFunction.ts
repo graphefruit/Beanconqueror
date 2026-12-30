@@ -15,8 +15,6 @@ export class BeanFunction implements PipeTransform {
           return value.isFrozen();
         case BEAN_FUNCTION_PIPE_ENUM.HAS_PHOTOS:
           return value.hasPhotos();
-        case BEAN_FUNCTION_PIPE_ENUM.BEAN_AGE_IN_DAYS:
-          return value.beanAgeInDays();
         case BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN:
           return value.isUnfrozen();
       }

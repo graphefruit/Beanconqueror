@@ -114,7 +114,7 @@
   @if (bean?.roastingDate) {
     <p>{{ "BEAN_DATA_ROASTING_DATE" | translate }}
       : {{ bean.roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)] }}&nbsp;
-      @let age = bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.BEAN_AGE_IN_DAYS;
+      @let age = row.age();
       ({{ "BEAN_AGE.DAYS" | pluralKey: age | translate: { count: age } }})
     </p>
   }

@@ -45,22 +45,6 @@ export class UIPreparationHelper {
   private readonly injector = inject(Injector);
   private readonly screens = inject(ScreenLoader);
 
-  public static instance: UIPreparationHelper;
-
-  public static getInstance(): UIPreparationHelper {
-    if (UIPreparationHelper.instance) {
-      return UIPreparationHelper.instance;
-    }
-
-    return undefined;
-  }
-
-  constructor() {
-    if (UIPreparationHelper.instance === undefined) {
-      UIPreparationHelper.instance = this;
-    }
-  }
-
   public async addPreparation(_hideToastMessage = false) {
     const modal = await this.modalController.create({
       component: PreparationAddComponent,
@@ -171,7 +155,7 @@ export class UIPreparationHelper {
   /**
    * The fields of a stored method in their dialog, which stores them itself;
    * or of a method being added (`adding`), which it changes in place. Loaded
-   * when needed: the method model reaches this helper, the fields the model.
+   * when needed: the fields reach the brew helper, which reaches this one.
    */
   public async editCustomParameters(
     _preparation: DeepReadonly<IPreparation>,

@@ -6,24 +6,6 @@ import { BeanFunction } from '../bean/beanFunction';
 describe('BeanFunction pipe', () => {
   const pipe = new BeanFunction();
 
-  beforeEach(() => {
-    jasmine.clock().install();
-    jasmine.clock().mockDate(new Date(2026, 0, 20, 12));
-  });
-
-  afterEach(() => {
-    jasmine.clock().uninstall();
-  });
-
-  it('tells the age of a bean in days', () => {
-    const bean = new Bean();
-    bean.roastingDate = new Date(2026, 0, 10, 18).toISOString();
-
-    expect(pipe.transform(bean, BEAN_FUNCTION_PIPE_ENUM.BEAN_AGE_IN_DAYS)).toBe(
-      10,
-    );
-  });
-
   it('tells whether a bean has photos', () => {
     const bean = new Bean();
 
