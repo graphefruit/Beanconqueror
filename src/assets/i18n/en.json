@@ -1648,6 +1648,7 @@
             "PERMISSION": "No access to nearby devices or the location. Allow it in the settings.",
             "TIMEOUT": "{{name}} found, but not connected.",
             "FAILED": "{{name}} not connected.",
+            "NO_PRESSURE": "{{name}} only measures the temperature. Connect it as a thermometer.",
             "PAUSED": "Search for {{name}} stopped: app in background."
         },
         "SEARCHING": "Searching …",

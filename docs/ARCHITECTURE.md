@@ -1231,7 +1231,7 @@ connects, reconnects and holds at most one device per type:
 | Type (`BluetoothTypes`) | Drivers                                                         | Factory                     |
 | ----------------------- | --------------------------------------------------------------- | --------------------------- |
 | `SCALE`                 | 21 scales (`ScaleType`), e.g. Acaia, Decent, Felicita, Timemore | `makeDevice()`              |
-| `PRESSURE`              | 5 sensors (`PressureType`)                                      | `makePressureDevice()`      |
+| `PRESSURE`              | 6 sensors (`PressureType`)                                      | `makePressureDevice()`      |
 | `TEMPERATURE`           | 13 thermometers (`TemperatureType`)                             | `makeTemperatureDevice()`   |
 | `TDS`                   | DiFluid R2 refractometer (`RefractometerType`)                  | `makeRefractometerDevice()` |
 
@@ -1242,6 +1242,12 @@ its type, its class and one line there. The ids of the paired
 devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
+
+One device can be a pressure sensor and a thermometer at once. Both kinds then
+share its one connection (`SensorConnections`, beside the service), which ends
+when the last of them leaves. The search for one kind also lists a device that is
+connected as the other. Each driver needs its own characteristic: the plugin
+keeps one listener for each.
 
 ### Preparation devices (machines)
 

@@ -410,6 +410,7 @@ describe('CoffeeBluetoothDevicesService devices', () => {
 describe('CoffeeBluetoothDevicesService next to other callers', () => {
   const OLD_ID = 'AA:BB:CC:DD:EE:01';
   const NEW_ID = 'AA:BB:CC:DD:EE:02';
+  const OLD_THERMOMETER_ID = 'AA:BB:CC:DD:EE:03';
   type Found = (device: { id: string; name?: string }) => void;
   interface Callbacks {
     connected: (data: object) => void;
@@ -941,8 +942,12 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       const scale = connections.get(OLD_ID);
       await service.autoConnectPressureDevice(PressureType.POPSICLE, OLD_ID);
       const pressure = connections.get(OLD_ID);
-      await service.autoConnectTemperatureDevice(TemperatureType.ETI, OLD_ID);
-      const temperature = connections.get(OLD_ID);
+      // Its own device: with the id of the pressure sensor both share one connection.
+      await service.autoConnectTemperatureDevice(
+        TemperatureType.ETI,
+        OLD_THERMOMETER_ID,
+      );
+      const temperature = connections.get(OLD_THERMOMETER_ID);
       await service.autoConnectRefractometerDevice(
         RefractometerType.R2,
         OLD_ID,
@@ -977,7 +982,7 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       const lost = await connectEach();
       service.scale = new FakeScale(OLD_ID.toLowerCase());
       service.pressureDevice = new FakePressure(OLD_ID);
-      service.temperatureDevice = new FakeThermometer(OLD_ID);
+      service.temperatureDevice = new FakeThermometer(OLD_THERMOMETER_ID);
       service.refractometerDevice = new FakeRefractometer(OLD_ID);
 
       lost.forEach((callbacks) => callbacks.lost());
@@ -1013,7 +1018,7 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       expect(globalScope.ble.withPromises.disconnect.calls.allArgs()).toEqual([
         [OLD_ID],
         [OLD_ID],
-        [OLD_ID],
+        [OLD_THERMOMETER_ID],
         [OLD_ID],
       ]);
     });

@@ -340,7 +340,7 @@ export class DeviceCommands {
       ...patch?.(current),
     }));
     if (id !== '' && !connected) {
-      await this.bluetooth.disconnectById(id);
+      await this.bluetooth.disconnectById(id, type);
     }
     // The scale left over connects as one scale does; its role alone would not.
     const left = this.settings().scale_id;

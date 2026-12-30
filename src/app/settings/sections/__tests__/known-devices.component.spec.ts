@@ -453,7 +453,9 @@ describe('KnownDevicesComponent', () => {
 
     expect(sheets().length).toBe(1);
     // Stops the native connecting that still waits for it.
-    expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([['T1']]);
+    expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([
+      ['T1', BluetoothTypes.TEMPERATURE],
+    ]);
     // Cleared first, so that the reconnect chain ends.
     expect(storedWhenDisconnected).toBe('');
     expect(harness.stored().temperature_type).toBeNull();

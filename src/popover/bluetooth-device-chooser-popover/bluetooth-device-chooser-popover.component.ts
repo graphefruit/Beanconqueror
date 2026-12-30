@@ -174,6 +174,7 @@ const PROBLEM_KEYS: Record<ConnectProblem, string> = {
   permission: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PERMISSION',
   timeout: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.TIMEOUT',
   failed: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.FAILED',
+  'no-pressure': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.NO_PRESSURE',
   paused: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PAUSED',
 };
 
@@ -808,7 +809,7 @@ export class BluetoothDeviceChooserPopoverComponent
     this.current = undefined;
     this.endPickedSearch?.();
     if (this.connectingId) {
-      void this.bleManager.disconnectById(this.connectingId);
+      void this.bleManager.disconnectById(this.connectingId, this.kind());
       this.connectingId = undefined;
     }
   }
@@ -918,11 +919,7 @@ export class BluetoothDeviceChooserPopoverComponent
     }
     this.connectingId = undefined;
     if (connection !== 'connected') {
-      this.showProblem(
-        connection === 'timeout' ? 'timeout' : 'failed',
-        device,
-        previous,
-      );
+      this.showProblem(connection, device, previous);
       return;
     }
     this.current = undefined;
@@ -1004,7 +1001,7 @@ export class BluetoothDeviceChooserPopoverComponent
     if (connected && !other) {
       await disconnect(id, false);
     } else {
-      await bt.disconnectById(id);
+      await bt.disconnectById(id, kind);
     }
   }
 

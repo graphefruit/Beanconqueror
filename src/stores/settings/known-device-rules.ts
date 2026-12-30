@@ -449,6 +449,7 @@ export type ConnectProblem =
   | 'permission'
   | 'timeout'
   | 'failed'
+  | 'no-pressure'
   | 'paused';
 
 /** What the search for one picked device reported. */
