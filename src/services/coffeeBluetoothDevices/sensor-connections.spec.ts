@@ -34,7 +34,7 @@ describe('One device as pressure sensor and thermometer', () => {
   let stopNotification: jasmine.Spy;
   let toast: jasmine.Spy;
 
-  const answer = async () => {
+  const answer = async (properties = ['Read', 'Notify']) => {
     native.connected({
       id: ID,
       name: NAME,
@@ -42,7 +42,7 @@ describe('One device as pressure sensor and thermometer', () => {
         {
           service: 'b04f237a-b949-4e36-bf48-500017b198ee',
           characteristic: 'ccb58b04-e9aa-48ed-9b13-5aae125ee3d8',
-          properties: ['Read', 'Notify'],
+          properties,
         },
       ],
     });
@@ -351,6 +351,23 @@ describe('One device as pressure sensor and thermometer', () => {
     );
 
     it(
+      'asks again when a direct connection got no answer in its time',
+      withMockClock(async () => {
+        await asPressure();
+        await asThermometer();
+        expect(autoConnect).not.toHaveBeenCalled();
+        // Bluetooth went off and on; the app is paused and comes back.
+        await advance(40_000);
+        await service.disconnectPressureDevice(ID, false);
+        await asPressure();
+        expect(autoConnect).toHaveBeenCalledTimes(1);
+        await answer();
+        expect(service.getPressureDevice()).not.toBeNull();
+        expect(service.getTemperatureDevice()).not.toBeNull();
+      }),
+    );
+
+    it(
       'does not rely on a connecting that Bluetooth turned off may have ended',
       withMockClock(async () => {
         await asThermometer();
@@ -362,6 +379,28 @@ describe('One device as pressure sensor and thermometer', () => {
       }),
     );
   });
+
+  it(
+    'ends the reading of a pressure sensor that is made anew',
+    withMockClock(async () => {
+      settings = { pressure_id: ID, temperature_id: ID };
+      await asThermometer();
+      await answer(['Read']);
+      await asPressure();
+      await advance(0);
+      const first = service.getPressureDevice();
+      await asPressure();
+      await advance(0);
+      const second = service.getPressureDevice();
+      expect(second).not.toBe(first);
+
+      model = '7.5';
+      await advance(1_000);
+      expect(second?.getPressure()).toBe(7.5);
+      expect(first?.getPressure()).not.toBe(7.5);
+      await service.disconnectPressureDevice(ID, false);
+    }),
+  );
 
   it(
     'ends the connecting of a picked device when it is aborted, and not later again',

@@ -1748,6 +1748,9 @@ export class CoffeeBluetoothDevicesService {
   ) {
     // wait for full data
     if (!this.pressureDevice || 'characteristics' in data) {
+      if (this.pressureDevice instanceof GeisingerPressure) {
+        this.pressureDevice.stopReading();
+      }
       this.pressureDevice = makePressureDevice(pressureTaype, data);
       this.logger.log('Pressure Connected successfully');
       // this.uiToast.showInfoToast('PRESSURE.CONNECTED_SUCCESSFULLY');

@@ -88,9 +88,14 @@ export class GeisingerPressure extends PressureDevice {
     }
   }
 
-  public disconnect(): void {
+  /** For one that another replaces on the same connection, whose notification goes on. */
+  public stopReading(): void {
     this.connected = false;
     clearTimeout(this.reading);
+  }
+
+  public disconnect(): void {
+    this.stopReading();
     if (this.notifies) {
       ble.stopNotification(
         this.device_id,
