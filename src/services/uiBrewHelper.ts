@@ -412,13 +412,14 @@ export class UIBrewHelper {
     }
     this.brewFormOpen = true;
     try {
+      const prefill = this.injector.get(BrewPrefillStore);
       const form = await this.screens.load(() => this.loadBrewForm());
       if (!form) {
         return false;
       }
       // Goes through all brews after each change of them: apart from building the form, so that no
       // frame has to wait for both.
-      this.injector.get(BrewPrefillStore).index();
+      prefill.index();
       await sleep(0);
       const modal = await this.modalController.create({
         component: form,

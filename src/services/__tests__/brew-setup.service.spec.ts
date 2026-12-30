@@ -12,6 +12,8 @@ import { Bean } from '../../classes/bean/bean';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
+import { prefillIndex } from '../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../stores/brews/brew-prefill.store';
 import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { drainMicrotasks } from '../../test-utils/fake-clock';
 import { BrewSetup } from '../brew-setup.service';
@@ -110,6 +112,7 @@ describe('What a new brew still needs', () => {
           UIBrewStorage,
           storage(() => []),
         ),
+        stub(BrewPrefillStore, { index: () => prefillIndex([]) }),
         stub(UISettingsStorage, { getSettings: () => new Settings() }),
         stub(AlertController, {
           create: (alert: ShownAlert) => {
