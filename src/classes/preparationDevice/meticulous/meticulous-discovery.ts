@@ -1,5 +1,6 @@
-import { WifiMachine } from '../wifi-discovery';
-import { wifiGet } from '../wifi-get';
+import { CapacitorHttp } from '@capacitor/core';
+
+import { inTime, WifiMachine } from '../wifi-discovery';
 
 /**
  * Its web server hands the request on to the backend, so it gets more time
@@ -12,8 +13,12 @@ const TIMEOUT_MS = 1500;
  * taken: the host name would carry the serial number.
  */
 export async function findMeticulous(ip: string): Promise<WifiMachine | null> {
-  const { status, data } = await wifiGet(
-    `http://${ip}/api/v1/machine`,
+  const { status, data } = await inTime(
+    CapacitorHttp.get({
+      url: `http://${ip}/api/v1/machine`,
+      connectTimeout: TIMEOUT_MS,
+      readTimeout: TIMEOUT_MS,
+    }),
     TIMEOUT_MS,
   );
   const name = status === 200 ? meticulousName(data) : undefined;

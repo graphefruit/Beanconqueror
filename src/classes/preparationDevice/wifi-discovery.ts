@@ -8,6 +8,9 @@
 /** Addresses asked at a time (254 hosts in a few seconds). */
 export const WIFI_SCAN_PARALLEL = 32;
 
+/** What a request gets beyond its own timeout before it is given up. */
+const GRACE_MS = 1000;
+
 /** A machine that answered. Only what the list shows: never MAC, serial number or Wi-Fi data. */
 export interface WifiMachine {
   /** The name of the machine, empty when it gives none. */
@@ -83,6 +86,22 @@ export async function scanSubnet(
       worker,
     ),
   );
+}
+
+/**
+ * The answer of a read with `timeoutMs`, but never waited for without end: iOS
+ * leaves a request without an answer or an error now and then. Not for
+ * commands: one given up here may still reach the machine.
+ */
+export function inTime<T>(answer: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('No answer in time')),
+      timeoutMs + GRACE_MS,
+    );
+  });
+  return Promise.race([answer, limit]).finally(() => clearTimeout(timer));
 }
 
 function ipv4(text: string): number[] | null {
