@@ -36,4 +36,17 @@ describe('Finding a Meticulous', () => {
       expect(await findMeticulous('192.168.1.41')).toBeNull();
     });
   }
+
+  it('gives up an address whose request never ends', async () => {
+    spyOn(window, 'fetch').and.returnValue(new Promise(() => undefined));
+    jasmine.clock().install();
+    try {
+      const found = findMeticulous('192.168.1.42');
+      jasmine.clock().tick(2500);
+
+      await expectAsync(found).toBeRejected();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });
