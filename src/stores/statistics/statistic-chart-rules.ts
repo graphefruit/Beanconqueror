@@ -456,6 +456,21 @@ export interface StockBean {
   readonly unfrozenDate: string;
 }
 
+/** The first of each frozen group: a bag frozen in portions is still one bean. */
+export function portionsAsOne<T extends { readonly frozenGroupId?: string }>(
+  beans: readonly T[],
+): T[] {
+  const groups = new Set<string>();
+  return beans.filter(({ frozenGroupId }) => {
+    if (!frozenGroupId) {
+      return true;
+    }
+    const isFirst = !groups.has(frozenGroupId);
+    groups.add(frozenGroupId);
+    return isFirst;
+  });
+}
+
 /**
  * The available beans (not archived, not frozen) and the grams left of them:
  * of each bag its weight less what its brews used, never below nothing; a

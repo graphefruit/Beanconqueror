@@ -41,6 +41,7 @@ import {
 } from './statistic-card-rules';
 import {
   beanStock,
+  portionsAsOne,
   byValue,
   CategoryKind,
   ChartRow,
@@ -201,6 +202,12 @@ export class StatisticStore {
    */
   public readonly scopedBeans = computed(() =>
     this.beanScope() === 'active'
+      ? this.beansInScope()
+      : portionsAsOne(this.beansInScope()),
+  );
+  /** With every portion, as each has brews and a rating of its own. */
+  private readonly beansInScope = computed(() =>
+    this.beanScope() === 'active'
       ? this.beans().filter(isActiveBean)
       : filterBeansByRange(this.beans(), this.range(), this.beanDateField()),
   );
@@ -357,7 +364,7 @@ export class StatisticStore {
         ? this.brewStats.facts()
         : this.brewsInRange();
     return ratingsByCountry(
-      this.scopedBeans(),
+      this.beansInScope(),
       ratingsByBean(brews),
       maxBrew > 0 ? maxBean / maxBrew : 1,
     );
