@@ -77,7 +77,6 @@ $bq-on-action-primary: #ffffff;
 
   // Text
   --bq-text-link: var(--bq-text-accent);
-  --bq-nav-inactive: #75604f;
 
   // A warning that is no error, e.g. a machine that does not answer.
   --bq-warn: #8a4b00;
@@ -89,10 +88,9 @@ $bq-on-action-primary: #ffffff;
   --bq-graph-pressure: #2f6f8f;
   --bq-graph-flow: #9a6539;
 
-  // Bars and columns of the statistics: one bean brown, at least
-  // 3:1 on the card (6.31:1) and on its track of the warm fill (5.26:1).
-  --bq-chart-bar: var(--bq-palette-caramel-aa);
-  --bq-chart-track: var(--bq-surface-icon);
+  // Bars and columns of the statistics, as every other bar.
+  --bq-chart-bar: var(--bq-brass);
+  --bq-chart-track: var(--bq-track);
 
   // Brass: the sign of a section, what fills a bar, a star that is given. A bar
   // holds it 4.5:1 against its track; nearly empty it is red, and only what is
@@ -103,6 +101,8 @@ $bq-on-action-primary: #ffffff;
   --bq-bar-low: var(--bq-action-primary);
   --bq-ice: #2f6078;
   --bq-rating-empty: #dccbb7;
+  // The heart of a favourite.
+  --bq-heart: var(--bq-action-primary);
   // The trophy of the best brew, gold in light and dark.
   --bq-best: #b07f1a;
 
@@ -117,7 +117,6 @@ $bq-on-action-primary: #ffffff;
     $bq-action-primary,
     $bq-on-action-primary
   );
-  --bq-action-secondary: var(--bq-palette-caramel-aa);
 
   // The dark head of a screen: its title row and what belongs to it below. It is
   // dark in both modes, and darker than the page in dark mode. Blocks do not
@@ -195,17 +194,17 @@ $bq-on-action-primary: #ffffff;
   // Inactive range track. One value for both modes: 4.41:1 on white, 3.20:1 on
   // cream, 3.58:1 on dark cards; the handoff's translucent dark track was 2.54:1.
   --bq-control-track: #8a7464;
-  // Toggle off: a solid track with an outline (7.13:1 on white), so "off" does
+  // Toggle off: empty but for its outline and a small knob of ink, so "off" does
   // not depend on a faint grey.
-  --bq-control-toggle-off: #6b5344;
-  --bq-control-toggle-off-border: var(--bq-palette-espresso-900);
-  --bq-control-handle: var(--bq-palette-white);
+  --bq-control-toggle-off: var(--bq-surface-card);
+  --bq-control-toggle-off-border: var(--bq-border-field);
+  --bq-control-handle: var(--bq-text-secondary);
   --bq-field-border-width: 1px;
-  --bq-toggle-width: 52px;
-  --bq-toggle-height: 32px;
-  --bq-toggle-handle-size: 26px;
+  --bq-toggle-width: 46px;
+  --bq-toggle-height: 28px;
+  --bq-toggle-handle-size: 22px;
   --bq-toggle-handle-inset: 3px;
-  --bq-toggle-border-width: 1.5px;
+  --bq-toggle-border-width: 2px;
   // Segmented control: a track with the chosen option as a raised pill. The
   // track is opaque: translucent buttons overlap at their edges and draw seams.
   // Labels 6.51:1 on the track, 7.20:1 on the pill; the pill's accent outline
@@ -217,8 +216,11 @@ $bq-on-action-primary: #ffffff;
   --bq-touch-target: 44px;
   // Height of a button with words: main, outline and text buttons.
   --bq-button-height: 48px;
-  // Least height of a field drawn as a box, its name in it.
+  // Least height of a field drawn as a box, its name in it, of a row, and of the
+  // title row of a head.
   --bq-field-height: 56px;
+  --bq-row-height: 52px;
+  --bq-head-row: 52px;
   // The five fields of the roast degree, light to dark, the same in both
   // modes; the tick on the two light ones is ink (5.1:1 at the second), on
   // the dark ones white (5.9:1 at the third).
@@ -250,8 +252,19 @@ $bq-on-action-primary: #ffffff;
   --bq-gutter: var(--bq-space-4);
   // Inside cards and cards of rows.
   --bq-card-pad: var(--bq-space-3);
-  // Between cards; leaves room for the focus ring.
-  --bq-card-gap: var(--bq-space-2);
+  // Between cards; leaves room for the focus ring. The compact view of a list
+  // keeps 8 (app-list-row).
+  --bq-card-gap: var(--bq-space-3);
+  // A section is a card of its own: its edge at the sides, the room above its
+  // heading and below its content. The heading keeps --bq-space-3 off it.
+  --bq-section-pad: var(--bq-space-4);
+  --bq-section-before: 18px;
+  --bq-section-after: 18px;
+  // Before and after a heading that stands on the page, not in a card.
+  --bq-group-before: 26px;
+  --bq-group-after: 10px;
+  // Between two fields drawn as boxes, at every text size.
+  --bq-field-gap: var(--bq-space-3);
   // Between the parts of a card: head, action bar, values.
   --bq-stack: var(--bq-space-2);
   // Below the last card of a list and as its scroll padding: the "+" (56,
@@ -259,7 +272,7 @@ $bq-on-action-primary: #ffffff;
   --bq-clear-of-add: calc(56px + 2 * var(--bq-space-4));
   // Title to the line below it, label to value.
   --bq-text-gap: 0.25em;
-  // Before a section title, and from it to its card.
+  // Between the parts of a page, and from a small title to what it names.
   --bq-section-gap: var(--bq-space-6);
   --bq-head-gap: var(--bq-space-2);
 
@@ -324,18 +337,19 @@ $bq-on-action-primary: #ffffff;
   --bq-toast-surface: var(--bq-palette-espresso-900);
   --bq-toast-text: var(--bq-palette-white);
 
-  // Radius
-  --bq-radius-button: 8px;
-  --bq-radius-card: 16px;
+  // Radius: what is tapped is a pill, what holds something is 12, a sheet 16, a
+  // small sign 6.
+  --bq-radius-card: 12px;
   --bq-radius-pill: 9999px;
   --bq-radius-control: 6px;
-  --bq-radius-field: 14px;
+  --bq-radius-field: 12px;
   // The tile of a picture on a card, the search field and the button beside
   // it.
   --bq-radius-tile: 12px;
-  --bq-radius-overlay: 14px;
-  // Sheets are rounded at the top only; they sit on the bottom edge.
-  --bq-radius-sheet: var(--bq-radius-card);
+  --bq-radius-overlay: 12px;
+  // Sheets are rounded at the top only; they sit on the bottom edge. As a
+  // dialog on a tablet they are rounded all around.
+  --bq-radius-sheet: 16px;
 
   // Pictures of the preparation methods, so a picture follows the
   // mode outside a list tile. Without them, e.g. as an image in a shared brew,
@@ -457,8 +471,16 @@ $bq-font-stack-base:
   --bq-type-body: 1rem;
   --bq-type-ui-label: 1rem;
   --bq-type-caption: 0.875rem;
-  // A heading of a group of values in a detail, and its action: 15.
+  // An action or a short line beside a heading: 15.
   --bq-type-group: 0.9375rem;
+  // The heading of a section in its card (20/700), of a group of cards (20/650)
+  // and of a state of a list (18/650): each larger and stronger than the names
+  // (16) and hints (14) it leads.
+  --bq-type-section: min(1.25rem, 30px);
+  --bq-type-group-head: 1.25rem;
+  --bq-type-state-head: 1.125rem;
+  // A heading within a form (17/700), such as "More fields".
+  --bq-type-form-head: 1.0625rem;
   // The name over or below a value, and the unit behind it: 13.
   --bq-type-label: 0.8125rem;
   // A value at its place on a card (22), and on the head of a screen (28).
@@ -474,30 +496,19 @@ $bq-font-stack-base:
   --bq-type-tab-label: min(var(--bq-type-caption), 14px);
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
   // Title of a sub page head (.bq-head), between a back button and actions.
-  --bq-type-head-title: min(var(--bq-type-lead), 18px);
+  --bq-type-head-title: min(var(--bq-type-value), 20px);
   // Its line below ("Own fields"), capped as the title, so it stays smaller.
   --bq-type-head-subtitle: min(var(--bq-type-caption), 14px);
   // Back of a list, "‹ Profile": 17 that grows, below the title.
   --bq-type-backlink: min(1.0625rem, 22px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
-  // Titles of a list (28) and of a detail (24) grow with the text size up to
-  // 1.25 times, never below the body text: at 200 % the page keeps
-  // room for its content.
-  --bq-type-page-title: max(
-    var(--bq-type-body),
-    min(var(--bq-type-title), 35px)
-  );
-  --bq-type-detail-title: max(
-    var(--bq-type-body),
-    min(var(--bq-type-headline), 30px)
-  );
-  // The name of a brew or bean in its details: 24, at most 36, so the name
-  // stays above its groups at 200 %; never less than 18.
-  --bq-type-detail-name: max(
-    var(--bq-type-lead),
-    min(var(--bq-type-headline), 36px)
-  );
+  // The title of a list (28, at most 32) grows a little with the text size: at
+  // 200 % the page keeps room for its content.
+  --bq-type-page-title: min(var(--bq-type-title), 32px);
+  // The name of an entry in its details: 22, at most 34, so the name
+  // stays above its groups at 200 %; never less than 17.
+  --bq-type-detail-name: max(1.0625rem, min(1.375rem, 34px));
   // A value a step above the text (20), e.g. a calculated result, grows the
   // same way: at 200 % it is as large as the text.
   --bq-type-value-large: max(
@@ -511,6 +522,19 @@ $bq-font-stack-base:
   --bq-leading-subhead: 1.3;
   --bq-leading-caption: 1.4;
   --bq-leading-body: 1.5;
+}
+
+// A phone of 320: the words of a section get the room of its edge.
+@media (max-width: 320px) {
+  :root {
+    --bq-section-pad: var(--bq-space-3);
+    --bq-type-section: min(1.1875rem, 30px);
+  }
+}
+
+// Large text, as the page or the block that knows the size says (`largeText`).
+.bq-large {
+  --bq-section-pad: 14px;
 }
 
 :root {
@@ -600,24 +624,23 @@ brew-timer,
   --bq-surface-mid: #3a2f26;
   --bq-surface-fill: #372b22;
 
-  // 9.38:1 on the page, 7.89:1 on the tab bar.
-  --bq-nav-inactive: #c4b5a6;
   --bq-warn: #{mode.$warn-dark};
   // 10.7:1 on the page.
   --bq-text-ok: #7fd4bc;
   --bq-graph-pressure: #7fb8d6;
   --bq-graph-flow: #d9a27a;
-  // 7.06:1 on the card, 5.82:1 on the track.
-  --bq-chart-bar: #d9a27a;
-  --bq-chart-track: var(--bq-surface-mid);
+  // Named again, as they are worked out where they are declared: a head is dark
+  // on a light page, too.
+  --bq-chart-bar: var(--bq-brass);
+  --bq-chart-track: var(--bq-track);
   // Brass 5.4:1 on the track, 8.1:1 on the card.
   --bq-brass: #{mode.$brass-dark};
   --bq-track: #4d3c30;
   --bq-bar-low: var(--bq-text-accent);
   --bq-ice: #{mode.$ice-dark};
   --bq-rating-empty: #5a4738;
-
-  --bq-action-secondary: #925c38;
+  // 4.3:1 on the card.
+  --bq-heart: #ee4a5b;
 
   --bq-border-subtle: rgba(255, 255, 255, 0.1);
   // A solid edge where the border is the element's outline (UI 3:1): 4.56:1
@@ -641,8 +664,9 @@ brew-timer,
   // Transparent: the control shows the dark card behind it.
   --bq-control-surface: transparent;
   --bq-text-placeholder: #c2af9c;
-  --bq-control-toggle-off: #8a7464;
-  --bq-control-toggle-off-border: var(--bq-palette-cream-200);
+  --bq-control-toggle-off: var(--bq-surface-card);
+  --bq-control-toggle-off-border: var(--bq-border-field);
+  --bq-control-handle: var(--bq-text-secondary);
   // The pill takes the page colour, darker than the track around it.
   --bq-segment-selected: var(--bq-surface-page);
   // A list item, not `none`: it is combined with the outline.
@@ -701,7 +725,9 @@ brew-timer,
   --ion-header-background-color: #{$background};
   --ion-toolbar-color: #{$text};
   --ion-tab-bar-background: #{$card};
-  --ion-tab-bar-color: var(--bq-nav-inactive);
+  --ion-tab-bar-color: var(--bq-text-secondary);
+  // At large text a tab is its icon alone: the ink of the text could not be told from
+  // that of the others.
   --ion-tab-bar-color-selected: var(--bq-text-accent);
   --ion-border-color: #{$border};
   --ion-item-border-color: #{$border};
@@ -951,8 +977,7 @@ ion-button.ion-color-accent.button-clear {
 
 .bq-on-head {
   @include head-tokens;
-  // The bar at its top: the title, the line below it and "Save" grow a little.
-  --bq-type-head-title: min(var(--bq-type-value), 20px);
+  // The bar at its top: the line below the title and "Save" grow a little.
   --bq-type-head-subtitle: min(var(--bq-type-label), 16px);
   --bq-type-head-action: min(var(--bq-type-body), 22px);
   background: var(--bq-head);

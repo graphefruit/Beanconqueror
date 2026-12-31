@@ -23,7 +23,6 @@ import {
   chevronCollapseOutline,
   chevronExpandOutline,
   timerOutline,
-  waterOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -69,7 +68,6 @@ export class LastShotComponent {
       chevronCollapseOutline,
       chevronExpandOutline,
       timerOutline,
-      waterOutline,
     });
   }
 }

@@ -71,15 +71,15 @@ test('the water page lists the current waters used last first with hardness, alk
       ]),
     ),
   ).toEqual([
-    ['true', 'beanconqueror-water', null],
+    ['true', 'beanconqueror-nodo-droplet', null],
     [
       'true',
-      'beanconqueror-water',
+      'beanconqueror-nodo-droplet',
       'assets/img/water-presets/pure-coffee-water.png',
     ],
     [
       'true',
-      'beanconqueror-water',
+      'beanconqueror-nodo-droplet',
       'assets/img/water-presets/empirical-water-spring.png',
     ],
   ]);

@@ -94,7 +94,7 @@ export class DeviceRowComponent {
   public readonly state = input.required<string>();
   /** The state is a problem: it shows in the warning colour with a symbol. */
   public readonly warn = input(false);
-  public readonly icon = input('beanconqueror-preparation');
+  public readonly icon = input('beanconqueror-nodo-moka-pot');
   /** In the list of a sheet, see above. */
   public readonly flush = input(false, { transform: booleanAttribute });
   /** Whether the device is there: a full dot before its state, else a ring; none for undefined. */

@@ -4,7 +4,7 @@
   margin: 0;
   padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
   font-size: var(--bq-type-page-title);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--bq-leading-display);
   color: var(--bq-text-primary);
   overflow-wrap: anywhere;
@@ -42,7 +42,7 @@ ion-item.current {
   margin: 0;
   padding: var(--bq-space-3) var(--bq-gutter) 0;
   font-size: var(--bq-type-head-title);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--bq-leading-heading);
   color: var(--bq-text-primary);
 }

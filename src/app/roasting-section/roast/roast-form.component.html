@@ -5,7 +5,7 @@
         <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
       </ion-button>
     </ion-buttons>
-    <!-- Not ion-title: the title grows with the text and may wrap. -->
+    <!-- Not ion-title: the title may wrap. -->
     <div class="bq-form-title centred">
       <span role="heading" aria-level="1">{{ (editing() ? 'ROAST_FORM_EDIT' : 'ROAST_FORM_RECORD') | translate }}</span>
     </div>
@@ -14,7 +14,7 @@
 <ion-content>
   @if (head().pieces.length > 0) {
     <p class="head-line">
-      <ion-icon name="flame-outline" aria-hidden="true" />
+      <ion-icon name="beanconqueror-nodo-flame" aria-hidden="true" />
       <span class="head-text">
         <app-pieces [pieces]="head().pieces" />
         @if (head().rest) {

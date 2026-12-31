@@ -29,6 +29,8 @@ import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { UIHelper } from '../../../services/uiHelper';
 import {
   BARLOW_LICENCE,
+  ICONOVEN_LICENCE,
+  IONICONS_LICENCE,
   NODO_LICENCE,
   type Licence,
 } from './font-and-icon-licences';
@@ -83,14 +85,9 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
     },
-    {
-      title: 'Icons 8',
-      link: 'https://icons8.com/license',
-      description: `For smartphone apps, please set a link to https://icons8.com in the About dialog or settings.
-
-Also, please credit our work in your App Store or Google Play description (something like "Icons by Icons8" is fine).`,
-    },
+    IONICONS_LICENCE,
     NODO_LICENCE,
+    ICONOVEN_LICENCE,
     {
       title: 'Font Inter',
       link: 'https://github.com/rsms/inter',

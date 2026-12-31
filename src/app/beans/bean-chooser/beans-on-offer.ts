@@ -33,7 +33,11 @@ type Offer = Omit<BeanOffer, 'withFrozen'>;
 
 /** The groups below the beans in stock, folded until somebody asks for them. */
 const FOLDED = [
-  { state: 'frozen', name: 'FROZEN_BEANS', icon: 'snow-outline' },
+  {
+    state: 'frozen',
+    name: 'FROZEN_BEANS',
+    icon: 'beanconqueror-nodo-snowflake',
+  },
   { state: 'archive', name: 'TAB_ARCHIVE', icon: 'archive-outline' },
 ] as const;
 export type FoldedState = (typeof FOLDED)[number]['state'];

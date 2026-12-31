@@ -54,7 +54,7 @@ const MAIN: Readonly<
   BREW: {
     role: 'BREW',
     translationKey: 'PREPARATION_ACTION_BREW',
-    icon: 'cafe-outline',
+    icon: 'beanconqueror-nodo-coffee',
   },
   BARISTA: {
     role: 'BARISTA',

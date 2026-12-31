@@ -12,7 +12,9 @@ import { TranslatePipe } from '@ngx-translate/core';
  * The row that opens what a form keeps folded, "More fields · 4 ⌄": it
  * opens in place, so it carries ⌄ and ⌃ instead of ›, and says whether it
  * is open. The form shows what it folds while `expanded`. Where the folded
- * fields hold values, a summary of them takes the place of the count.
+ * fields hold values, a summary of them takes the place of the count. It
+ * reads as a heading within the form; where it is a mere action, the screen
+ * sets its font on it.
  */
 @Component({
   selector: 'app-more-row',
@@ -40,6 +42,8 @@ import { TranslatePipe } from '@ngx-translate/core';
   styles: `
     :host {
       display: block;
+      font-size: var(--bq-type-form-head);
+      font-weight: 700;
     }
 
     button {
@@ -54,7 +58,6 @@ import { TranslatePipe } from '@ngx-translate/core';
       background: transparent;
       color: var(--bq-text-primary);
       font: inherit;
-      font-weight: 600;
       text-align: start;
       cursor: pointer;
     }
@@ -83,6 +86,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     }
 
     .count {
+      font-size: var(--bq-type-body);
       color: var(--bq-text-secondary);
       font-weight: 400;
     }

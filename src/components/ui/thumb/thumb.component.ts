@@ -40,6 +40,7 @@ import { Drawing, drawingOf } from './drawn-areas';
     <ion-icon
       [name]="icon()"
       [class.covered]="imageLoaded()"
+      [class.outline]="isOutline()"
       [class.drawing]="drawnIcon() !== null"
       [class.pale]="drawnIcon()?.isPale"
       [style]="drawnIcon()?.place"
@@ -80,6 +81,7 @@ export class ThumbComponent {
   protected readonly stage = computed(() =>
     this.roast() > 0 ? Math.min(5, Math.ceil(this.roast())) : null,
   );
+  protected readonly isOutline = computed(() => !drawingOf(this.icon()));
   protected readonly drawnIcon = computed(() => this.drawn(this.icon()));
   protected readonly drawnImage = computed(() =>
     this.drawn(this.image() ?? ''),

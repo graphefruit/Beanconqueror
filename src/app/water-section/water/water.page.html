@@ -32,7 +32,7 @@
         @if (shownEntries().length === 0) {
           <!-- The first one is added right here; nothing found is said. -->
           <app-empty-state
-            icon="water-outline"
+            icon="beanconqueror-nodo-droplet"
             [text]="(searching() ? 'WATER_SEARCH_NONE' : segment() === 'open' ? 'WATER_LIST_EMPTY' : 'WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER') | translate: { query: query() }"
             [action]="searching() || segment() !== 'open' ? '' : ('WATER_LIST_EMPTY_ADD' | translate)"
             [live]="searching()"

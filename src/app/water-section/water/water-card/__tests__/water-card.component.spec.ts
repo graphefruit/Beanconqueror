@@ -144,20 +144,23 @@ describe('WaterCardComponent', () => {
     expect(
       element().querySelector('app-thumb').getAttribute('aria-hidden'),
     ).toBe('true');
-    expect(tile()).toEqual({ icon: 'beanconqueror-water', photo: false });
+    expect(tile()).toEqual({
+      icon: 'beanconqueror-nodo-droplet',
+      photo: false,
+    });
   });
 
   it('shows the picture of its profile, an own photo before it', async () => {
     await show(tap({ type: WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE }));
     expect(tile()).toEqual({
-      icon: 'beanconqueror-water',
+      icon: 'beanconqueror-nodo-droplet',
       image: 'assets/img/water-presets/third-wave-water-low-acid-profile.png',
       photo: false,
     });
 
     await show(tap({ type: WATER_TYPES.EMPIRICAL_WATER_GLACIAL }));
     expect(tile()).toEqual({
-      icon: 'beanconqueror-water',
+      icon: 'beanconqueror-nodo-droplet',
       image: 'assets/img/water-presets/empirical-water-glacial.png',
       photo: false,
     });
@@ -168,7 +171,7 @@ describe('WaterCardComponent', () => {
         attachments: ['water.jpg'],
       }),
     );
-    expect(tile()).toEqual({ icon: 'beanconqueror-water', photo: true });
+    expect(tile()).toEqual({ icon: 'beanconqueror-nodo-droplet', photo: true });
   });
 
   it('shows only what is known, and says an archived water is archived', async () => {

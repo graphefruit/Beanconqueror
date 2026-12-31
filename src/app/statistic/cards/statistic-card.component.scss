@@ -1,5 +1,5 @@
 // Measures of the design: a card on the gutter, title
-// 17/600, the sentence 14/400 below it, bars of 6 under their line, columns
+// as of every section, the sentence 14/400 below it, bars of 6 under their line, columns
 // of one colour, "As a table" a row of 48 at the end of the card.
 :host {
   // Between the columns: thin, so a year of months fits at 320.
@@ -25,9 +25,9 @@
 .title {
   margin: 0;
   padding: var(--bq-space-3) var(--bq-card-pad) 0;
-  font-size: var(--bq-type-lead);
-  font-weight: 600;
-  line-height: var(--bq-leading-subhead);
+  font-size: var(--bq-type-section);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
 }
 
 .say,
@@ -76,6 +76,7 @@
 
 .bar-value {
   flex: none;
+  font-family: var(--bq-font-family-digits);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -84,7 +85,7 @@
   width: 16px;
   height: 16px;
   vertical-align: -0.15em;
-  color: var(--bq-text-accent);
+  color: var(--bq-brass);
 }
 
 .track {
@@ -159,6 +160,7 @@
   display: flex;
   justify-content: var(--bq-mark-align);
   padding-block-end: calc(var(--bq-space-1) / 2);
+  font-family: var(--bq-font-family-digits);
   font-size: var(--bq-type-caption);
   font-weight: 600;
   line-height: var(--bq-leading-caption);

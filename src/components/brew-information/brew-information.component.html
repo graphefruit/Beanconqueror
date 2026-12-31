@@ -72,11 +72,11 @@
                             style='top: 3px;position: relative;margin-right:5px;' />
                           }
                           @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
-                            <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='snow-outline'
+                            <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='beanconqueror-nodo-snowflake'
                              />
                           }
                           @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
-                            (<ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;' name='snow-outline' />)
+                            <ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;margin-right:5px;' name='beanconqueror-iconoven-thaw' />
                           }
                           {{ beans.name }}
                         </ion-col>
@@ -185,11 +185,11 @@
                 <ion-col [size]='brew?.rating>0 ? (customRatingRange() ? 10:8) :12'>
                   <div class='ion-no-padding font-size-20 ion-title brew-title'>
                     @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
-                      <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='snow-outline'
+                      <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='beanconqueror-nodo-snowflake'
                        />
                     }
                     @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
-                      (<ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;' name='snow-outline' />)
+                      <ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;margin-right:5px;' name='beanconqueror-iconoven-thaw' />
                     }
                     {{ beans.name }}@if (beans.roaster) {
                     <span class='font-size-16'>&nbsp;({{ beans.roaster }})</span>

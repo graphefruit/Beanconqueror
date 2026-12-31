@@ -47,7 +47,7 @@ import { RoastingMachineWording } from '../roasting-machine-wording';
       (held)="more.emit()"
     >
       @if (photo(); as path) {
-        <app-thumb bqLead icon="beanconqueror-coffee-roaster" [photo]="path" />
+        <app-thumb bqLead icon="beanconqueror-nodo-flame" [photo]="path" />
       }
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->

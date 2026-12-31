@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { TimeoutError } from 'rxjs';
 
+import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
 import {
   beanLoadProblem,
   CANNOT_READ_AFTER_MS,
@@ -124,7 +126,7 @@ describe('bean scan rules', () => {
       expect(scanProblemView({ kind: 'gone' })).toEqual({
         title: 'BEAN_CODE_NOT_FOUND_TITLE',
         text: 'SCAN_GONE',
-        icon: 'beanconqueror-bean',
+        icon: 'beanconqueror-nodo-coffee-bean',
         actions: ['close'],
       });
     });
@@ -309,6 +311,23 @@ describe('bean scan rules', () => {
       });
       // Switched off wins over what the reader saw last.
       expect(nfcRow('off', 'android', 'foreign')?.action).toBe('settings');
+    });
+
+    // The row has no symbol, so its words say what it is about.
+    it('names NFC in each state', () => {
+      for (const [language, texts] of Object.entries({ de, en })) {
+        for (const event of [
+          'idle',
+          'reading',
+          'foreign',
+          'notRead',
+        ] as const) {
+          const { text } = nfcRow('on', 'ios', event);
+          expect(texts[text])
+            .withContext(`${language} ${event}`)
+            .toContain('NFC');
+        }
+      }
     });
 
     for (const [event, text] of [

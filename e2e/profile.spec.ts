@@ -289,19 +289,46 @@ for (const theme of ['light', 'dark'] as const) {
       const tokens = getComputedStyle(document.documentElement);
       const card = document.querySelector('app-profile ion-list.bq-rows')!;
       const title = document.querySelector('app-profile .bq-section-title')!;
+      const name = card.querySelector('ion-label')!;
       return {
         card: getComputedStyle(card).backgroundColor,
         cardToken: resolve(tokens.getPropertyValue('--bq-surface-card').trim()),
         title: getComputedStyle(title).color,
         titleToken: resolve(
-          tokens.getPropertyValue('--bq-text-secondary').trim(),
+          tokens.getPropertyValue('--bq-text-primary').trim(),
         ),
+        titleSize: parseFloat(getComputedStyle(title).fontSize),
+        titleWeight: Number(getComputedStyle(title).fontWeight),
+        nameSize: parseFloat(getComputedStyle(name).fontSize),
+        nameWeight: Number(getComputedStyle(name).fontWeight),
       };
     });
     expect(colors.card).toBe(colors.cardToken);
+    // A heading leads its rows: in full ink, larger and stronger than a name.
     expect(colors.title).toBe(colors.titleToken);
+    expect(colors.titleSize).toBeGreaterThan(colors.nameSize);
+    expect(colors.titleWeight).toBeGreaterThan(colors.nameWeight);
   });
 }
+
+test('the title of the tab starts at the edge of the cards, as that of a list', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  await openProfile(page);
+
+  const seen = await page.evaluate(() => {
+    const words = document.querySelector('app-profile ion-title [role]')!;
+    const card = document.querySelector('app-profile ion-list.bq-rows')!;
+    return {
+      off:
+        words.getBoundingClientRect().left - card.getBoundingClientRect().left,
+      weight: getComputedStyle(words).fontWeight,
+    };
+  });
+  expect(Math.abs(seen.off)).toBeLessThanOrEqual(1);
+  expect(seen.weight).toBe('600');
+});
 
 test('no entry is cut off at 200 % text size', async ({ page }) => {
   await startWithSkippedFirstRun(page);

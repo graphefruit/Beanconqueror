@@ -7,8 +7,6 @@ import {
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { snowOutline } from 'ionicons/icons';
 
 import moment from 'moment';
 
@@ -103,7 +101,10 @@ interface PickCell {
           @if (row.frozen) {
             <p bqBelow class="frozen">
               @if (row.snow) {
-                <ion-icon name="snow-outline" aria-hidden="true" />
+                <ion-icon
+                  name="beanconqueror-nodo-snowflake"
+                  aria-hidden="true"
+                />
               }
               {{ row.frozen }}
             </p>
@@ -211,10 +212,6 @@ export class BeanPickRowsComponent {
       ? this.t('LIST_FILTER_SEARCH_NONE', { query })
       : '';
   });
-
-  public constructor() {
-    addIcons({ snowOutline });
-  }
 
   /** "Frozen · K01 · since 12 Aug", "Thawed · K01". */
   private frozenText(

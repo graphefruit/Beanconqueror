@@ -134,7 +134,7 @@ describe('ThumbComponent in a size of its own', () => {
   }
 
   it('draws a picture of the app the same way', async () => {
-    host.icon.set('beanconqueror-machine');
+    host.icon.set('beanconqueror-nodo-coffee-maker');
     host.image.set(
       '/assets/custom-ion-icons/beanconqueror-preparation-v60.svg',
     );

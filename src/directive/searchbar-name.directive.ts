@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
+import { searchOutline } from 'ionicons/icons';
+
 import { TranslateService } from '@ngx-translate/core';
 
 import { translateIonicLabels } from '../services/a11y/ionic-labels';
@@ -16,6 +18,7 @@ import { translateIonicLabels } from '../services/a11y/ionic-labels';
 type StencilElement = HTMLElement & {
   componentOnReady?: () => Promise<unknown>;
   placeholder?: string;
+  searchIcon?: string;
 };
 
 let ruler: CanvasRenderingContext2D | null | undefined;
@@ -48,7 +51,8 @@ function fitsField(field: HTMLElement, text: string): boolean {
 /**
  * Names the search field of an ion-searchbar after what it searches, and its
  * clear button in the app language. Ionic names them "search text" and
- * "reset" in English and passes no name from the host to the field.
+ * "reset" in English and passes no name from the host to the field. Its
+ * magnifier is an outline as every sign of the app; Ionic's own one is heavy.
  */
 @Directive({ selector: 'ion-searchbar[searchName]' })
 export class SearchbarNameDirective {
@@ -72,6 +76,8 @@ export class SearchbarNameDirective {
   private readonly language = toSignal(this.translate.onLangChange);
 
   constructor() {
+    this.host.searchIcon = searchOutline;
+
     // ion-searchbar renders its field into the light DOM once it has loaded.
     const loaded = this.host.componentOnReady?.() ?? Promise.resolve();
     void loaded.then(() => this.rendered.set(true));

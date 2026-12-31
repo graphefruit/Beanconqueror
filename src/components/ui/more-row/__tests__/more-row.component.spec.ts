@@ -81,4 +81,16 @@ describe('MoreRowComponent', () => {
     const text = button().querySelector<HTMLElement>('.text');
     expect(getComputedStyle(text).webkitLineClamp).not.toBe('2');
   });
+
+  it('reads as a heading within the form, its count as text', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--bq-type-form-head', '17px');
+    host.style.setProperty('--bq-type-body', '16px');
+
+    expect(getComputedStyle(button()).fontSize).toBe('17px');
+    expect(getComputedStyle(button()).fontWeight).toBe('700');
+    const count = getComputedStyle(button().querySelector('.count'));
+    expect(count.fontSize).toBe('16px');
+    expect(count.fontWeight).toBe('400');
+  });
 });

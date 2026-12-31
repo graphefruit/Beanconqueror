@@ -78,6 +78,14 @@
   fill: currentColor;
 }
 
+.share-mark-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
 .share-bean {
   margin-top: 1cqw;
   color: var(--share-accent);

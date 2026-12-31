@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="10.803" height="16.959" viewBox="0 0 10.803 16.959">
-  <g id="Gruppe_274" data-name="Gruppe 274" transform="translate(-50 -337.041)">
-    <path id="icons8-up_arrow" d="M10.9,1,8,3.9h2.176V16.959h1.451V3.9H13.8Z" transform="translate(42 336.041)" fill="var(--beanconqueror-icon-color)"/>
-    <path id="icons8-up_arrow-2" data-name="icons8-up_arrow" d="M10.9,1,8,3.9h2.176V16.959h1.451V3.9H13.8Z" transform="translate(68.803 355) rotate(180)" fill="var(--beanconqueror-icon-color-inactive)"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="ionicon"><path d="m112 244 144-144 144 144M256 120v292" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48px"/></svg>

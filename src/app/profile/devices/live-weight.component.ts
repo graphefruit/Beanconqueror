@@ -95,8 +95,9 @@ const START = 'DEVICES.LIVE.START_REACHED';
     .weight {
       flex: 1 1 auto;
       margin: 0;
+      font-family: var(--bq-font-family-digits);
       font-size: var(--bq-type-headline);
-      font-weight: 700;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       color: var(--bq-text-primary);
     }

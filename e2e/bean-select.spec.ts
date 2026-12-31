@@ -1,4 +1,7 @@
+import type { Locator, Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
+import { doubleTextSize } from './support/axe';
 import {
   BEAN_CHOOSER,
   beanOfRow,
@@ -9,11 +12,25 @@ import {
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
+import { NEW_BREW } from './tools/new-brew';
 
 /**
  * The bean chooser of a brew lists the beans in its dialog, which scrolls;
  * only the beans near the screen are rendered.
  */
+
+/** The list of the chooser, opened from the form of a brew. */
+async function openChooser(page: Page): Promise<Locator> {
+  const list = page.locator(`${BEAN_CHOOSER} ${VIRTUAL_LIST}`);
+  // While the form is still settling a tap can get lost.
+  await expect(async () => {
+    await brewBean(page).click({ force: true, timeout: 2000 });
+    await expect(list.getByRole('listitem').first()).toBeVisible({
+      timeout: 3000,
+    });
+  }).toPass();
+  return list;
+}
 
 test('the last bean of a long list can be chosen', async ({ page }) => {
   await seedDatabase(
@@ -27,13 +44,8 @@ test('the last bean of a long list can be chosen', async ({ page }) => {
   );
   await page.goto('/');
   await openAddBrew(page);
-  const list = page.locator(`${BEAN_CHOOSER} ${VIRTUAL_LIST}`);
+  const list = await openChooser(page);
   const rows = list.getByRole('listitem');
-  // While the form is still settling a tap can get lost.
-  await expect(async () => {
-    await brewBean(page).click({ force: true, timeout: 2000 });
-    await expect(rows.first()).toBeVisible({ timeout: 3000 });
-  }).toPass();
 
   const total = Number(await rows.first().getAttribute('aria-setsize'));
   expect(await rows.count()).toBeLessThan(total);
@@ -47,6 +59,45 @@ test('the last bean of a long list can be chosen', async ({ page }) => {
   await takeTappedBean(last);
 
   await expect(brewBean(page)).toHaveAccessibleName(new RegExp(name));
+});
+
+test('the search field of the chooser is whole on a small phone with large text', async ({
+  page,
+}) => {
+  test.skip(NEW_BREW, 'the chooser of the new form has another head');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await seedDatabase(
+    page,
+    generateDataSet({
+      brews: 10,
+      beans: 5,
+      archivedBeanShare: 0,
+      endDate: new Date('2026-11-01T18:00:00Z'),
+    }),
+  );
+  await page.goto('/');
+  await openAddBrew(page);
+  await openChooser(page);
+  const chooser = page.locator(BEAN_CHOOSER);
+  await doubleTextSize(page);
+
+  const field = chooser.getByRole('searchbox').filter({ visible: true });
+  await expect(field).toBeInViewport({ ratio: 1 });
+  for (const name of ['Filter beans', 'Sort beans']) {
+    const button = chooser
+      .getByRole('button', { name })
+      .filter({ visible: true });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    // Measured again until the chooser has slid in.
+    await expect(async () => {
+      const fieldBox = (await field.boundingBox())!;
+      const { x, y } = (await button.boundingBox())!;
+      expect(
+        x >= fieldBox.x + fieldBox.width || y >= fieldBox.y + fieldBox.height,
+        `"${name}" lies beside or below the field`,
+      ).toBe(true);
+    }).toPass({ timeout: 5000 });
+  }
 });
 
 test('a bean tapped while the chooser slides in stays chosen', async ({

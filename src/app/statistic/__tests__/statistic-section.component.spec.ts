@@ -54,6 +54,10 @@ describe('StatisticSectionComponent', () => {
       'Average Bean Rating by Country',
     ]);
     expect(headings[0].getAttribute('aria-level')).toBe('2');
+    // The heading of a section, larger and stronger than the names it leads.
+    element().style.setProperty('--bq-type-section', '20px');
+    expect(getComputedStyle(headings[0]).fontSize).toBe('20px');
+    expect(getComputedStyle(headings[0]).fontWeight).toBe('700');
     // Each word a box, so only a word wider than its line is hyphenated.
     expect(
       [...headings[3].querySelectorAll('.bq-word')].map(

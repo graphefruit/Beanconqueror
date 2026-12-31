@@ -17,6 +17,13 @@
     margin-right: 16px;
   }
 
+  // In ink: the primary colour of Ionic is close to the card in dark mode.
+  .nfc-write {
+    --color: var(--bq-text-primary);
+    min-width: var(--bq-touch-target);
+    min-height: var(--bq-touch-target);
+  }
+
   // After "Write NFC tag": written with the sentence for this phone, or why not.
   .nfc-result {
     display: flex;

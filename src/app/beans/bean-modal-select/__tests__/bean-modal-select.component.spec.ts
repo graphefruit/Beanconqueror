@@ -9,6 +9,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { IonContent, ModalController } from '@ionic/angular';
 
@@ -16,6 +17,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
+import { HeaderButtonComponent } from '../../../../components/header/header-button.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -292,6 +294,76 @@ describe('BeanModalSelectComponent', () => {
     fixture.componentInstance.segment.set('archive');
     // Colombia was brewed last on the 8th, Peru never.
     expect(await ages()).toEqual(['7', '20']);
+  });
+
+  it('says on its buttons how many filters are set and whether it is sorted', async () => {
+    const selection = settings.bean_filter_selection;
+    const none = settings.GET_BEAN_FILTER();
+    selection.OPEN = { ...none, favourite: true, roastingDateStart: '2026' };
+    // As stored before the filter knew self-roasted beans or a date.
+    selection.ARCHIVED = {
+      favourite: false,
+      rating: none.rating,
+      roast_range: none.roast_range,
+      bean_roasting_type: [],
+    } as IBeanPageFilter;
+    settings.bean_sort_selection.OPEN = {
+      sort_after: BEAN_SORT_AFTER.NAME,
+      sort_order: BEAN_SORT_ORDER.ASCENDING,
+    };
+    const fixture = TestBed.createComponent(BeanModalSelectComponent);
+    const buttons = async (segment: 'open' | 'archive' | 'frozen') => {
+      fixture.componentInstance.segment.set(segment);
+      await fixture.whenStable();
+      return fixture.debugElement
+        .query(By.css('.container'))
+        .queryAll(By.directive(HeaderButtonComponent))
+        .map((button) => [
+          (button.componentInstance as HeaderButtonComponent).ariaLabel(),
+          (button.nativeElement as HTMLElement).querySelector('.badge')
+            ?.textContent,
+        ]);
+    };
+
+    expect(await buttons('open')).toEqual([
+      ['A11Y.FILTER_BEANS_ACTIVE', '2'],
+      ['A11Y.SORT_BEANS_ACTIVE', '1'],
+    ]);
+    expect(await buttons('archive')).toEqual([
+      ['A11Y.FILTER_BEANS_ACTIVE', '1'],
+      ['A11Y.SORT_BEANS', undefined],
+    ]);
+    expect(await buttons('frozen')).toEqual([
+      ['A11Y.FILTER_BEANS', undefined],
+      ['A11Y.SORT_BEANS', undefined],
+    ]);
+  });
+
+  it('marks a frozen bean with a snowflake and a thawed one as thawed', async () => {
+    const frozen = { frozenId: 'A1', frozenDate: '2026-11-01T00:00:00.000Z' };
+    entries.set([
+      bean('Brazil', 'open', { frozenId: 'A2' }),
+      bean('Kenya', 'open', {
+        ...frozen,
+        unfrozenDate: '2026-12-01T00:00:00.000Z',
+      }),
+    ]);
+    TestBed.overrideComponent(BeanModalSelectComponent, {
+      remove: { imports: [VirtualListComponent] },
+      add: { imports: [AllRowsComponent] },
+    });
+    const fixture = TestBed.createComponent(BeanModalSelectComponent);
+    await fixture.whenStable();
+
+    const signs = (
+      fixture.nativeElement as HTMLElement
+    ).querySelectorAll<HTMLIonIconElement>('.choice-label ion-icon');
+    expect(
+      [...signs].map((sign) => [sign.name, sign.getAttribute('aria-label')]),
+    ).toEqual([
+      ['beanconqueror-nodo-snowflake', 'FROZEN_BEANS'],
+      ['beanconqueror-iconoven-thaw', 'A11Y.UNFROZEN'],
+    ]);
   });
 
   it('keys a row by the bean', () => {

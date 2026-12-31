@@ -204,7 +204,7 @@ ion-checkbox.kept {
   }
 
   &::before {
-    border-radius: 2.25px;
+    border-radius: calc(var(--bq-radius-control) * 0.375);
     background: var(--checkbox-background-checked);
   }
 

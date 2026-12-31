@@ -409,6 +409,29 @@ describe('BeanFormComponent', () => {
       expect(element.querySelector('#bean-form-co2e_kg')).toBeNull();
     });
 
+    it('heads the groups of "More fields" as headings, not as the names of fields', async () => {
+      const settings = new Settings();
+      settings.bean_manage_parameters = switches(false);
+      harness.form.settings.set(settings);
+      const { element, render } = await harness.open({});
+      element
+        .querySelector<HTMLButtonElement>('[aria-controls="bean-form-more"]')
+        .click();
+      await render();
+      element.style.setProperty('--bq-type-form-head', '17px');
+      element.style.setProperty('--bq-space-4', '16px');
+      element.style.setProperty('--bq-space-6', '24px');
+      element.style.setProperty('--bq-group-after', '10px');
+
+      const headings = element.querySelectorAll('#bean-form-more h3');
+      expect(headings.length).toBeGreaterThan(1);
+      const shown = getComputedStyle(headings[0]);
+      expect(shown.fontSize).toBe('17px');
+      expect(shown.fontWeight).toBe('700');
+      expect(shown.paddingTop).toBe('24px');
+      expect(shown.paddingBottom).toBe('10px');
+    });
+
     it('offers no switch to archive; the menu of the bean archives it', async () => {
       const { element } = await openStored({
         bean: ingestBean(JSON.stringify(fullBean())),

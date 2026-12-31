@@ -142,16 +142,16 @@ describe('bean-card-rules', () => {
 
     it('signs a frozen bean with a snowflake and a self-roasted one with a flame', () => {
       expect(beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '' })).toEqual(
-        [{ icon: 'snow-outline', key: 'FROZEN_BEANS' }],
+        [{ icon: 'beanconqueror-nodo-snowflake', key: 'FROZEN_BEANS' }],
       );
       expect(
         beanSigns({ frozenDate: '', unfrozenDate: '', ...roasted }),
-      ).toEqual([{ icon: 'flame-outline', key: SELF_ROASTED_KEY }]);
+      ).toEqual([{ icon: 'beanconqueror-nodo-flame', key: SELF_ROASTED_KEY }]);
       expect(
         beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '', ...roasted }),
       ).toEqual([
-        { icon: 'snow-outline', key: 'FROZEN_BEANS' },
-        { icon: 'flame-outline', key: SELF_ROASTED_KEY },
+        { icon: 'beanconqueror-nodo-snowflake', key: 'FROZEN_BEANS' },
+        { icon: 'beanconqueror-nodo-flame', key: SELF_ROASTED_KEY },
       ]);
     });
 

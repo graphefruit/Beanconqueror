@@ -52,9 +52,7 @@
             {{ 'NFC.WRITE_NFC_TAG' | translate}}
           </ion-label>
           <ion-button [attr.aria-label]="'NFC.WRITE_NFC_TAG' | translate"
-            class="big-icon-only" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nfc-logo" slot="icon-only" />
-          </ion-button>
+            class="nfc-write" fill="clear" slot="end" tappable>NFC</ion-button>
         </ion-item>
         @if (writing() && android) {
           <p class="nfc-result">{{ 'NFC_WRITE_HOLD' | translate }}</p>

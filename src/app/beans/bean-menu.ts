@@ -5,8 +5,6 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
-  bagAddOutline,
-  cafeOutline,
   copyOutline,
   heart,
   heartOutline,
@@ -18,8 +16,6 @@ import {
   refreshOutline,
   reorderThreeOutline,
   repeatOutline,
-  snowOutline,
-  thermometerOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -123,8 +119,6 @@ export class BeanMenu {
     addIcons({
       archiveOutline,
       arrowUndoOutline,
-      bagAddOutline,
-      cafeOutline,
       copyOutline,
       heart,
       heartOutline,
@@ -136,8 +130,6 @@ export class BeanMenu {
       refreshOutline,
       reorderThreeOutline,
       repeatOutline,
-      snowOutline,
-      thermometerOutline,
       trashOutline,
     });
   }

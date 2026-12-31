@@ -102,10 +102,11 @@ ion-label p {
   display: inline-flex;
   align-items: center;
   gap: var(--bq-space-1);
+  font-family: var(--bq-font-family-digits);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 
   ion-icon {
-    color: var(--bq-text-accent);
+    color: var(--bq-brass);
   }
 }

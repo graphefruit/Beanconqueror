@@ -18,23 +18,23 @@ export interface SideButton {
 
 export const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
   tare: {
-    icon: 'beanconqueror-scale-tare',
+    icon: 'beanconqueror-nodo-kitchen-scale-tare',
     word: 'BREW_BAR.TARE',
     name: 'BREW_BAR.TARE_NAME',
   },
   ignore: {
-    icon: 'beanconqueror-scale-pause',
+    icon: 'beanconqueror-nodo-kitchen-scale-pause',
     word: 'A11Y.IGNORE_SCALE_WEIGHT',
     name: 'A11Y.IGNORE_SCALE_WEIGHT',
   },
   bloom: {
-    icon: 'beanconqueror-blooming',
+    icon: 'beanconqueror-nodo-stopwatch',
     word: 'A11Y.SET_BLOOM_TIME',
     name: 'A11Y.SET_BLOOM_TIME',
     once: true,
   },
   drip: {
-    icon: 'beanconqueror-water-drop',
+    icon: 'beanconqueror-nodo-droplet',
     word: 'A11Y.SET_FIRST_DRIP_TIME',
     name: 'A11Y.SET_FIRST_DRIP_TIME',
     once: true,
@@ -63,7 +63,7 @@ export const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
     once: true,
   },
   waitForScale: {
-    icon: 'beanconqueror-listening-start',
+    icon: 'beanconqueror-nodo-kitchen-scale-play',
     word: 'A11Y.START_LISTENING_TO_SCALE',
     name: 'A11Y.START_LISTENING_TO_SCALE',
     once: true,
@@ -100,7 +100,7 @@ export const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
     name: 'BREW_BAR.WAIT_FOR_MACHINE_SPOKEN',
   },
   waitForScale: {
-    icon: 'beanconqueror-listening-start',
+    icon: 'beanconqueror-nodo-kitchen-scale-play',
     word: 'A11Y.START_LISTENING_TO_SCALE',
   },
   startNow: {

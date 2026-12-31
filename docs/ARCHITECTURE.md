@@ -2203,11 +2203,14 @@ Ionic standalone components are imported per component from `@ionic/angular`
 is forced on all platforms, ripple is off and inputs use `useSetInputAPI` so
 signal inputs work in modals (`src/main.ts`).
 Custom icons are registered once in `AppComponent.addAllCustomIcons()` from
-`src/generated/icon-registry.ts`. The outlines that go with Ionicons (scale,
-grinder, stopwatch …) come from Nodo and keep the name they have there:
-`beanconqueror-nodo-<name>`. `e2e/source.check.ts` holds the registry to the
-folder and the names in the code to the registry, as an icon that is missing
-leaves an empty place and no error.
+`src/generated/icon-registry.ts`. Every sign is an
+outline in the colour of its place: from Nodo under the name it has there
+(`beanconqueror-nodo-<name>`), from IconOven (`beanconqueror-iconoven-<name>`)
+or a copy of an Ionicon under a name of the app. Only the drawings
+(`preparation-*`, `mill*`) and the logos bring colours. `e2e/source.check.ts`
+holds the registry to the folder and the names in the code to the registry, as
+an icon that is missing leaves an empty place and no error;
+`e2e/icons.check.ts` holds the files to these rules.
 
 ### Design tokens
 

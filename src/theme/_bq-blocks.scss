@@ -275,11 +275,11 @@ $bq-page: ':where(.bq-page):is(html *)';
   // wrapping into the buttons. Bar chrome keeps its size at large text sizes
   // (see --bq-type-screen-title).
   ion-toolbar.bq-head {
-    --min-height: 52px;
+    --min-height: var(--bq-head-row);
 
     ion-title {
       font-size: var(--bq-type-head-title);
-      font-weight: 700;
+      font-weight: 600;
       line-height: var(--bq-leading-heading);
       text-align: center;
       white-space: nowrap;
@@ -308,14 +308,15 @@ $bq-page: ':where(.bq-page):is(html *)';
     pointer-events: none;
   }
 
-  // The title of a form grows with the text and wraps instead of ending in
-  // an ellipsis (V5 3.2): in place of ion-title, which keeps one line.
+  // The title of a form is as large as every title of a page, but wraps
+  // instead of ending in an ellipsis: in place of ion-title, which keeps one
+  // line.
   ion-toolbar.bq-head .bq-form-title {
     flex: 1;
     min-width: 0;
     padding: var(--bq-space-2);
-    font-size: var(--bq-type-lead);
-    font-weight: 700;
+    font-size: var(--bq-type-head-title);
+    font-weight: 600;
     line-height: var(--bq-leading-heading);
     overflow-wrap: break-word;
     hyphens: auto;
@@ -396,10 +397,25 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // Tab level: large title on the left.
-  ion-toolbar.bq-head--main ion-title {
-    font-size: var(--bq-type-screen-title);
-    text-align: start;
+  // Tab level: large title on the left, at the edge of the cards below it.
+  ion-toolbar.bq-head--main {
+    --padding-start: var(--bq-gutter);
+    --padding-end: var(--bq-gutter);
+
+    // Their margins would push the title in.
+    ion-buttons:empty {
+      display: none;
+    }
+
+    ion-title {
+      padding-inline: 0;
+      font-size: var(--bq-type-screen-title);
+      text-align: start;
+
+      .subtitle {
+        font-size: var(--bq-type-body);
+      }
+    }
   }
 
   // The bar at the top of a dark head (`app-header` with `dark`): 2 apart, a
@@ -497,14 +513,15 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Section title above a card of rows ────────────────────────────────────
+  // It stands on the page (18/650), larger and stronger than the names it leads.
   // Its text lines up with the edge of the card below.
   .bq-section-title {
     margin: 0;
-    padding: var(--bq-section-gap) var(--bq-gutter) var(--bq-head-gap);
-    font-size: var(--bq-type-caption);
-    font-weight: 600;
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
+    padding: var(--bq-group-before) var(--bq-gutter) var(--bq-group-after);
+    font-size: var(--bq-type-state-head);
+    font-weight: 650;
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-primary);
   }
 
   // A row of a form that opens a sheet or a page: its label (14) over the
@@ -754,22 +771,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     hyphens: manual;
   }
 
-  // A switch of a form page off as an outline on the card, on in the accent.
-  ion-toggle.bq-form-toggle {
-    --track-background: var(--bq-surface-card);
-    --handle-background: var(--bq-border-strong);
-  }
-
-  ion-toggle.bq-form-toggle::part(track) {
-    box-shadow: inset 0 0 0 var(--bq-toggle-border-width)
-      var(--bq-border-strong);
-  }
-
-  ion-toggle.bq-form-toggle.toggle-checked::part(track) {
-    box-shadow: none;
-  }
-
-  // A label as every label of a form; words break between each other only.
+  // The label of a switch as every label of a form; words break between each
+  // other only.
   ion-toggle.bq-form-toggle::part(label) {
     @include field-label.field-label;
     hyphens: manual;
@@ -799,13 +802,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
-  // The head of a group of a form page (bean, green bean, roast): 18/700,
-  // 20 below the card above it.
+  // The head of a group of a form page (bean, green bean, roast) above its card:
+  // 20/700.
   .bq-form-group-title {
     margin: 0;
-    padding: calc(var(--bq-space-1) * 5)
-      calc(var(--bq-gutter) + var(--bq-space-1)) 0;
-    font-size: var(--bq-type-lead);
+    padding: var(--bq-group-before) calc(var(--bq-gutter) + var(--bq-space-1))
+      var(--bq-group-after);
+    font-size: var(--bq-type-section);
     font-weight: 700;
     line-height: var(--bq-leading-subhead);
     color: var(--bq-text-primary);
@@ -1196,12 +1199,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // Switches in ink: the coral is kept for the one call to action.
-  ion-list.bq-rows ion-toggle {
-    --track-background-checked: var(--bq-text-primary);
-    --handle-background-checked: var(--bq-surface-card);
-  }
-
   // ── A value set with a stepper, its name before it ───────────────────────
   // At large text sizes the stepper wraps below the name.
   .bq-stepper-row {
@@ -1306,16 +1303,12 @@ $bq-page: ':where(.bq-page):is(html *)';
     --bq-border-subtle: var(--bq-card-line);
     --ion-item-border-color: var(--bq-card-line);
 
-    // What can be chosen or switched on has the edge of a field; off, a switch
-    // is empty but for a small knob of ink.
+    // What can be chosen has the edge of a field.
     --bq-control-border: var(--bq-border-field);
-    --bq-control-toggle-off: var(--bq-surface-card);
-    --bq-control-toggle-off-border: var(--bq-border-field);
-    --bq-control-handle: var(--bq-text-secondary);
-    --bq-toggle-width: 46px;
-    --bq-toggle-height: 28px;
-    --bq-toggle-handle-size: 22px;
-    --bq-toggle-border-width: 2px;
+
+    // A title in it leads a short list, not a part of a page.
+    --bq-group-before: var(--bq-section-gap);
+    --bq-group-after: var(--bq-head-gap);
 
     // With a search or a folded part it is as high from the start as it gets, so
     // the field stays under the finger while the list below it gets shorter, and
@@ -1350,7 +1343,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       padding-inline: calc(var(--knob-size) / 2);
     }
 
-    // Chosen or switched on is red here, in every row. The marks keep their size
+    // Chosen is red here, in every row. The marks keep their size
     // at large text, so the names get the room.
     ion-radio {
       --border-width: var(--bq-control-border-width);
@@ -1369,19 +1362,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       --checkmark-color: var(--bq-action-primary-contrast);
     }
 
-    ion-toggle {
-      --track-background-checked: var(--bq-action-primary);
-      --handle-background-checked: var(--bq-action-primary-contrast);
-      --handle-box-shadow: none;
-
-      &:not(.toggle-checked)::part(handle) {
-        transform: scale(0.73);
-      }
-    }
-
     ion-list.bq-rows {
       --row-reach: calc(var(--bq-space-1) * 2.5);
-      --bq-radius-card: var(--bq-radius-tile);
       margin-inline: calc(var(--bq-gutter) - var(--row-reach));
       border: 0;
       box-shadow: none;
@@ -1463,7 +1445,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     // app.scss squares every modal on wide screens (--border-radius with
     // !important), so the dialog is rounded on its part.
     &::part(content) {
-      border-radius: var(--bq-radius-card);
+      border-radius: var(--bq-radius-sheet);
     }
   }
 
@@ -1497,7 +1479,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     --backdrop-opacity: var(--ion-backdrop-opacity);
 
     &::part(content) {
-      border-radius: var(--bq-radius-card);
+      border-radius: var(--bq-radius-sheet);
     }
   }
 

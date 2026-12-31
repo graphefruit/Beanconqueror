@@ -31,7 +31,7 @@ const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
 };
 
 /** The heights of the heads of a state, a day and a month, and of the other rows. */
-const STATE_HEAD_ESTIMATE = 52;
+const STATE_HEAD_ESTIMATE = 61;
 const DAY_HEAD_ESTIMATE = 43;
 const MONTH_HEAD_ESTIMATE = 46;
 const ROW_ESTIMATE = 56;

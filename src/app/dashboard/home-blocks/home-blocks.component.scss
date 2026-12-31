@@ -4,7 +4,7 @@
 }
 
 section {
-  margin-block-start: var(--bq-section-gap);
+  margin-block-start: var(--bq-group-before);
 }
 
 // The head of a block: its name, "All ›" at the end as a text button.
@@ -13,17 +13,16 @@ section {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 var(--bq-space-2);
-  min-height: var(--bq-touch-target);
-  padding-inline: var(--bq-gutter);
+  gap: var(--bq-space-3) var(--bq-space-2);
+  padding: 0 var(--bq-gutter) var(--bq-group-after);
 }
 
 h2 {
   margin: 0;
-  font-size: var(--bq-type-group);
-  font-weight: 700;
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-state-head);
+  font-weight: 650;
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-primary);
 }
 
 .more,
@@ -48,8 +47,10 @@ h2 {
   }
 }
 
+// Taller than the name beside it, it reaches into the room around the head.
 .more {
   justify-content: flex-end;
+  margin-block: calc(-1 * var(--bq-space-3));
 }
 
 .all {
@@ -177,6 +178,7 @@ dt {
 
 dd {
   margin: 0;
+  font-family: var(--bq-font-family-digits);
   font-size: var(--bq-type-body);
   font-weight: 600;
   line-height: var(--bq-leading-body);

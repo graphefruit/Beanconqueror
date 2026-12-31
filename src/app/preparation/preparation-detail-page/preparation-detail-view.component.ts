@@ -172,7 +172,7 @@ interface UseText {
         <div class="row device">
           <ion-icon
             class="device-icon"
-            name="beanconqueror-machine"
+            name="beanconqueror-nodo-coffee-maker"
             aria-hidden="true"
           />
           <span class="device-text">
@@ -449,7 +449,8 @@ export class PreparationDetailViewComponent {
       { label: 'PREPARATION_DETAIL_GRIND', value: facts.grind || '–' },
       {
         label: 'PREPARATION_DETAIL_RATING',
-        value: `★ ${this.number(facts.rating, 1)}`,
+        value: this.number(facts.rating, 1),
+        star: true,
       },
     ];
     const said = spokenName([

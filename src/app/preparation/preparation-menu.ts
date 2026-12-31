@@ -5,7 +5,6 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
-  cafeOutline,
   copyOutline,
   flashOutline,
   imagesOutline,
@@ -111,7 +110,6 @@ export class PreparationMenu {
     addIcons({
       archiveOutline,
       arrowUndoOutline,
-      cafeOutline,
       copyOutline,
       flashOutline,
       imagesOutline,

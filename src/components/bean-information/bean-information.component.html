@@ -10,15 +10,13 @@
             <ion-icon [attr.aria-label]="'BEAN_DATA_DECAFFEINATED' | translate" name="moon" />
             }
             @if (frozen()) {
-            <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" name="snow-outline" />
+            <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" name="beanconqueror-nodo-snowflake" />
             }
             @if (frozen() === false && bean.frozenId) {
-            <div style="display: flex;">
-              (<ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" name="snow-outline" />)
-            </div>
+            <ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" name="beanconqueror-iconoven-thaw" />
             }
             @if (selfRoasted()) {
-            <ion-icon [attr.aria-label]="'A11Y.SELF_ROASTED' | translate" name="flame-outline" />
+            <ion-icon [attr.aria-label]="'A11Y.SELF_ROASTED' | translate" name="beanconqueror-nodo-flame" />
             }
             @if (scanned()) {
             <ion-icon [attr.aria-label]="'A11Y.SCANNED' | translate" name="qr-code-outline" />

@@ -39,7 +39,6 @@ import {
   chevronForwardOutline,
   closeOutline,
   informationCircleOutline,
-  waterOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -441,7 +440,6 @@ export class WaterFormComponent implements OnInit {
       chevronForwardOutline,
       closeOutline,
       informationCircleOutline,
-      waterOutline,
     });
     // In a modal, Ionic moves the focus to the modal once it is presented;
     // beside the list nothing does, so the form that took the place of the

@@ -6,13 +6,10 @@ import { ThumbComponent } from '../thumb.component';
 
 @Component({
   imports: [ThumbComponent],
-  template: `<app-thumb
-    icon="beanconqueror-mill-hand"
-    [image]="image()"
-    [photo]="photo()"
-  />`,
+  template: `<app-thumb [icon]="icon()" [image]="image()" [photo]="photo()" />`,
 })
 class HostComponent {
+  public readonly icon = signal('beanconqueror-mill-hand');
   public readonly image = signal<string | undefined>(undefined);
   public readonly photo = signal<string | undefined>(undefined);
 }
@@ -58,11 +55,12 @@ describe('ThumbComponent', () => {
     await settle();
   });
 
-  it('is a sand tile of 40 with corners of 10, hidden from screen readers', () => {
+  it('is a sand tile of 40 with corners of 12, hidden from screen readers', () => {
+    thumb().style.setProperty('--bq-radius-tile', '12px');
     const style = getComputedStyle(thumb());
     expect(style.width).toBe('40px');
     expect(style.height).toBe('40px');
-    expect(style.borderRadius).toBe('10px');
+    expect(style.borderRadius).toBe('12px');
     expect(style.backgroundColor).toBe('rgb(243, 233, 220)');
     expect(thumb().getAttribute('aria-hidden')).toBe('true');
   });
@@ -112,6 +110,21 @@ describe('ThumbComponent', () => {
     } finally {
       style.remove();
     }
+  });
+
+  it('shows an outline at 24 without the edge of a drawing', async () => {
+    const shown = () => {
+      const { width, height, filter } = getComputedStyle(
+        thumb().querySelector('ion-icon'),
+      );
+      return { width, height, isEdged: filter !== 'none' };
+    };
+    expect(shown()).toEqual({ width: '34px', height: '34px', isEdged: true });
+
+    fixture.componentInstance.icon.set('beanconqueror-nodo-droplet');
+    await settle();
+
+    expect(shown()).toEqual({ width: '24px', height: '24px', isEdged: false });
   });
 
   it('shows the drawing, and the photo over it when there is one', async () => {

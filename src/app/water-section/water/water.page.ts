@@ -15,8 +15,6 @@ import {
   IonIcon,
   ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { waterOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -112,7 +110,6 @@ export class WaterPage extends EquipmentListPage<WaterEntry, never> {
 
   public constructor() {
     super();
-    addIcons({ waterOutline });
   }
 
   protected openForm(water?: WaterEntry, copyOf?: WaterEntry): Promise<void> {

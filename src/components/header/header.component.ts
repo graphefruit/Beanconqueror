@@ -31,7 +31,10 @@ import { chevronBackOutline } from 'ionicons/icons';
     '[class.at-start]': 'start()',
   },
   template: `
-    <ion-toolbar [class.bq-head]="singleLine() || dark()">
+    <ion-toolbar
+      [class.bq-head]="singleLine() || dark() || main()"
+      [class.bq-head--main]="main()"
+    >
       <ion-buttons slot="start">
         <ng-content select="[header-slot=start]" />
       </ion-buttons>
@@ -87,6 +90,9 @@ export class HeaderComponent {
   public readonly count = input<number>();
   /** The title of a redesigned page: one line, ending in an ellipsis. */
   public readonly singleLine = input(false, { transform: booleanAttribute });
+
+  /** The title of a tab: large, at the edge of what is below it. */
+  public readonly main = input(false, { transform: booleanAttribute });
 
   /** On the dark head of a screen. What follows is for that alone. */
   public readonly dark = input(false, { transform: booleanAttribute });

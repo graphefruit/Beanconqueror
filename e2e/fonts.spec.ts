@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { brewCard, startWithBrews } from './support/brew-list';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { chooseLanguage } from './support/settings';
@@ -92,6 +93,27 @@ test('a value is set in the digits font, all beside its digits in a text font', 
       }),
     ]);
   }
+});
+
+test('a number on a card is set in the digits font, its unit in Inter', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  // eslint-disable-next-line playwright/no-raw-locators -- a number and its unit have no role of their own
+  const value = brewCard(page, 'favourite')
+    .locator('.piece:has(.unit)')
+    .first();
+  await expect(value).toBeVisible();
+  const [number, unit] = (await value.innerText()).split(/\s+/);
+
+  expect(await renderedFontsOfText(page, number)).toContainEqual(
+    expect.objectContaining({
+      familyName: expect.stringMatching(/^Barlow Semi Condensed/),
+    }),
+  );
+  expect(await renderedFontsOfText(page, unit)).toEqual([
+    expect.objectContaining({ familyName: expect.stringMatching(/^Inter/) }),
+  ]);
 });
 
 test('the digits of values are there before a screen shows the first one', async ({

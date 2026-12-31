@@ -1,13 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { flameOutline, heart, heartOutline, snowOutline } from 'ionicons/icons';
+import { heart, heartOutline } from 'ionicons/icons';
 
 /** A rating as the head of a card shows and says it. */
 export interface CardRating {
@@ -26,21 +27,33 @@ export interface CardRating {
   styles: `
     /* 15/600. */
     :host {
+      font-family: var(--bq-font-family-digits);
       font-size: 0.9375rem;
       font-weight: 600;
       line-height: var(--bq-leading-caption);
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
+
+    .star {
+      color: var(--bq-brass);
+    }
   `,
   template: `<!-- prettier-ignore -->
-    <span aria-hidden="true">{{ rating().shown }}</span><span
-      class="visually-hidden"
+    <span aria-hidden="true">@if (parts().star) {<span class="star">{{ parts().star }}</span>}{{ parts().rest }}</span
+    ><span class="visually-hidden"
       >{{ rating().label }} {{ rating().spoken }}</span
     >`,
 })
 export class CardRatingComponent {
   public readonly rating = input.required<CardRating>();
+
+  /** The star of "★ 4" apart from the rest, for a colour of its own. */
+  protected readonly parts = computed(() => {
+    const { shown } = this.rating();
+    const star = shown.startsWith('★') ? '★' : '';
+    return { star, rest: shown.slice(star.length) };
+  });
 }
 
 /**
@@ -61,10 +74,10 @@ export class CardRatingComponent {
       margin-inline-start: var(--bq-space-1);
     }
 
-    /* 18 as the trophy, coral as the toggle. */
+    /* 18 as the trophy, in the colour of the toggle. */
     ion-icon {
       font-size: 1.125rem;
-      color: var(--bq-text-accent);
+      color: var(--bq-heart);
     }
   `,
   template: `<ion-icon name="heart" aria-hidden="true" />`,
@@ -76,7 +89,8 @@ export class CardFavouriteMarkComponent {
 }
 
 /** The icon of a sign among the marks: frozen or self-roasted. */
-export type CardSignIcon = 'snow-outline' | 'flame-outline';
+export type CardSignIcon =
+  'beanconqueror-nodo-snowflake' | 'beanconqueror-nodo-flame';
 
 /**
  * A sign among the marks of a bean card or detail, the snowflake of a
@@ -111,10 +125,6 @@ export type CardSignIcon = 'snow-outline' | 'flame-outline';
 export class CardSignComponent {
   public readonly icon = input.required<CardSignIcon>();
   public readonly said = input('');
-
-  public constructor() {
-    addIcons({ flameOutline, snowOutline });
-  }
 }
 
 /**
@@ -143,18 +153,25 @@ export class CardSignComponent {
           var(--bq-space-6) + var(--bq-space-1) - var(--bq-touch-target) +
             var(--bq-card-pad)
         );
-      margin-inline: calc(-1 * var(--bq-space-1)) calc(-1 * var(--bq-space-3));
+      /* The symbol fills its button as the text grows, so it takes less of the
+         room before it, and from 24 on it keeps off the rating. */
+      margin-inline: clamp(
+          -1 * var(--bq-space-1),
+          1rem - 20px,
+          var(--bq-space-1)
+        )
+        calc(-1 * var(--bq-space-3));
       padding: 0;
       border: 0;
       border-radius: var(--bq-radius-pill);
       background: transparent;
-      color: var(--bq-text-accent);
+      color: var(--bq-heart);
       cursor: pointer;
       /* The marks let taps through to the card; the heart takes its own. */
       pointer-events: auto;
     }
 
-    /* Coral as the button, over the colour of all icons (app.scss). */
+    /* As the button, over the colour of all icons (app.scss). */
     ion-icon {
       font-size: 1.375rem;
       color: inherit;

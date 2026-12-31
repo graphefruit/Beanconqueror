@@ -161,7 +161,7 @@ describe('BrewCardRowComponent', () => {
         element.querySelector('app-brew-day-head'),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(host.cards.estimate()(host.rows()[0])).toBe(200 + 52 + 43);
+    expect(host.cards.estimate()(host.rows()[0])).toBe(200 + 61 + 43);
   });
 
   it('insets the head of a state as the heads of the days below it', () => {

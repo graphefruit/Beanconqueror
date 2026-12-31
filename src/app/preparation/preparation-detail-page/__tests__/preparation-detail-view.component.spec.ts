@@ -171,6 +171,10 @@ describe('PreparationDetailViewComponent', () => {
       '· 6.2 kg',
       '· Mean 3.8',
     ]);
+    root.style.setProperty('--bq-brass', 'rgb(1, 2, 3)');
+    expect(getComputedStyle(root.querySelector('.use .star')).color).toBe(
+      'rgb(1, 2, 3)',
+    );
     expect(text(root.querySelector('.use .visually-hidden'))).toBe(
       '2 brews, last today 7:10, 2 beans, 6.2 kg, mean rating 3.8 of 5 stars',
     );
@@ -418,5 +422,21 @@ describe('PreparationDetailViewComponent', () => {
     expect(text(root.querySelector('.device .sub'))).toBe(
       'Machine · Bluetooth',
     );
+  });
+
+  it('sets the name 22/600 and the numbers in the digits font', async () => {
+    const root = (await render(v60(), { titleId: 'pane-title' }))
+      .nativeElement as HTMLElement;
+    root.style.setProperty('--bq-type-detail-name', '22px');
+    root.style.setProperty('--bq-font-family-digits', 'Digits');
+
+    const name = getComputedStyle(root.querySelector('h2.title'));
+    expect(name.fontSize).toBe('22px');
+    expect(name.fontWeight).toBe('600');
+    for (const number of ['.use b', 'li.tool .value', 'app-value-row .value']) {
+      expect(getComputedStyle(root.querySelector(number)).fontFamily)
+        .withContext(number)
+        .toBe('Digits');
+    }
   });
 });

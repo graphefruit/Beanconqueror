@@ -993,7 +993,7 @@ describe('BrewInformationComponent', () => {
       [
         BREW_ACTION.FAST_REPEAT,
         'POPOVER_BREWS_OPTION_FAST_REPEAT',
-        'beanconqueror-fast-repeat',
+        'beanconqueror-nodo-repeat-one',
       ],
       [
         BREW_ACTION.TOGGLE_FAVOURITE,
@@ -1015,7 +1015,7 @@ describe('BrewInformationComponent', () => {
       [
         BREW_ACTION.CUPPING,
         'POPOVER_BREWS_OPTION_CUPPING',
-        'beanconqueror-cupping',
+        'beanconqueror-nodo-chart-radar',
       ],
       [BREW_ACTION.SHARE, 'SHARE_CARD.MENU', 'share-outline'],
       [
@@ -1487,7 +1487,9 @@ describe('BrewInformationComponent', () => {
       expect(text).toContain('Filter roast 10 g, Espresso roast 8 g');
       expect(text).not.toContain('Roastery');
       expect(
-        fixture.nativeElement.querySelector('ion-icon[name="snow-outline"]'),
+        fixture.nativeElement.querySelector(
+          'ion-icon[name="beanconqueror-nodo-snowflake"]',
+        ),
       ).toBeNull();
     });
   });

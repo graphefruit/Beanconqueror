@@ -12,7 +12,7 @@
 <ion-content>
   <div class="detail">
     <app-detail-head [name]="shown().name" [lines]="lines()">
-      <app-thumb bqLead icon="beanconqueror-beans" [photo]="photo()" />
+      <app-thumb bqLead icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" />
       @for (sign of signs(); track sign.icon) {
         <app-card-sign bqMarks [icon]="sign.icon" [said]="sign.said" />
       }

@@ -326,13 +326,24 @@ describe('a flat sheet', () => {
     ]);
   });
 
-  it('leaves the marks of every other sheet in ink', async () => {
+  it('leaves the marks of a choice in every other sheet in ink', async () => {
     await open(false, {}, MarksComponent);
 
     expect(drawn('ion-radio', '.radio-icon').borderColor).toBe(INK);
     expect(drawn('ion-checkbox', '.checkbox-icon').backgroundColor).toBe(INK);
-    expect(drawn('ion-toggle', '.toggle-icon').backgroundColor).toBe(INK);
-    expect(size('ion-toggle', '.toggle-icon')).toEqual([52, 32]);
+  });
+
+  it('draws a switch alike in every sheet', async () => {
+    await open(false, {}, MarksComponent);
+    const off = 'ion-toggle:not(.toggle-checked)';
+
+    expect(drawn('ion-toggle', '.toggle-icon').backgroundColor).toBe(RED);
+    expect(size('ion-toggle', '.toggle-icon')).toEqual([46, 28]);
+    expect(size('ion-toggle', '.toggle-inner')).toEqual([22, 22]);
+    expect(drawn(off, '.toggle-icon').backgroundColor).toBe(WHITE);
+    expect(drawn(off, '.toggle-icon').boxShadow).toContain(EDGE);
+    expect(drawn(off, '.toggle-inner').backgroundColor).toBe(QUIET_INK);
+    expect(size(off, '.toggle-inner')).toEqual([16, 16]);
   });
 
   it('leaves every other sheet as it is', async () => {

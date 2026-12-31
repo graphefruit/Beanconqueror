@@ -7,7 +7,7 @@
     border: 1px solid var(--ion-color-accent-secondary);
   }
   ion-item {
-    border-radius: 10px;
+    border-radius: var(--bq-radius-tile);
     --background: var(--ion-item-sort-background);
     border: 1px solid var(--ion-color-accent);
 

@@ -7,8 +7,6 @@ import {
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { snowOutline } from 'ionicons/icons';
 
 import { BeanRestLine } from './bean-card-texts';
 
@@ -65,15 +63,15 @@ import { BeanRestLine } from './bean-card-texts';
       display: block;
       inline-size: calc(var(--fill) * 100%);
       block-size: 100%;
-      background: var(--bq-text-secondary);
+      background: var(--bq-brass);
     }
 
     :host(.low) .bars i {
-      box-shadow: inset 0 0 0 1px var(--bq-text-accent);
+      box-shadow: inset 0 0 0 1px var(--bq-bar-low);
     }
 
     :host(.low) .bars b {
-      background: var(--bq-text-accent);
+      background: var(--bq-bar-low);
     }
 
     /* High contrast takes edges drawn by a shadow and fills away. */
@@ -90,6 +88,7 @@ import { BeanRestLine } from './bean-card-texts';
     }
 
     .strong {
+      font-family: var(--bq-font-family-digits);
       font-weight: 600;
       color: var(--bq-text-primary);
     }
@@ -159,7 +158,11 @@ import { BeanRestLine } from './bean-card-texts';
   },
   template: `
     @if (rest().frozen) {
-      <ion-icon class="frozen" name="snow-outline" aria-hidden="true" />
+      <ion-icon
+        class="frozen"
+        name="beanconqueror-nodo-snowflake"
+        aria-hidden="true"
+      />
     }
     @if (rest().fills; as fills) {
       <span class="bars">
@@ -187,10 +190,6 @@ export class BeanRestComponent {
   public readonly rest = input.required<BeanRestLine>();
   /** In the head of the details: over the width, the rest larger. */
   public readonly large = input(false, { transform: booleanAttribute });
-
-  public constructor() {
-    addIcons({ snowOutline });
-  }
 
   /** "leer ·" where a note on the bag follows. */
   protected readonly strong = computed(() => {

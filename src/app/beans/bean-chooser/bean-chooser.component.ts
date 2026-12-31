@@ -18,7 +18,6 @@ import {
   archiveOutline,
   chevronForwardOutline,
   optionsOutline,
-  snowOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -113,7 +112,6 @@ export class BeanChooserComponent {
       archiveOutline,
       chevronForwardOutline,
       optionsOutline,
-      snowOutline,
     });
     this.beans.follow(
       computed(() => ({

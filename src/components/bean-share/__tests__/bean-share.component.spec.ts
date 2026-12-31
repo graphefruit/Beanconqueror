@@ -147,6 +147,29 @@ describe('BeanShareComponent', () => {
     );
   });
 
+  it('draws a thawed bean with its own sign, not a snowflake in brackets', async () => {
+    const markOf = (host: HTMLElement) =>
+      picture(host).querySelector('.share-bean svg.share-mark path').outerHTML;
+    const frozenDate = '2027-01-10T10:00:00.000Z';
+    const frozen = markOf(
+      await show(makeBean({ frozenDate, frozenId: 'F-7' })),
+    );
+    fixture.destroy();
+
+    const host = await show(
+      makeBean({
+        frozenDate,
+        unfrozenDate: '2027-01-12T10:00:00.000Z',
+        frozenId: 'F-7',
+      }),
+    );
+
+    expect(markOf(host)).not.toBe(frozen);
+    expect(picture(host).querySelector('.share-bean').textContent.trim()).toBe(
+      'Yirgacheffe',
+    );
+  });
+
   it('draws the marks of the bean card inline and names them', async () => {
     const host = await show(
       makeBean({
@@ -168,7 +191,7 @@ describe('BeanShareComponent', () => {
     ]);
     expect(
       picture(host).querySelector('.share-tile img').getAttribute('src'),
-    ).toBe('assets/custom-ion-icons/beanconqueror-beans.svg');
+    ).toBe('assets/custom-ion-icons/beanconqueror-nodo-coffee-bean.svg');
     expect(picture(host).getAttribute('aria-label')).toMatch(
       /^Image of the bean: Frozen\. Favourite\. Yirgacheffe, Tonino\. Frozen id: F - 7\./,
     );

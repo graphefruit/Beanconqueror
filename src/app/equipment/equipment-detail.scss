@@ -20,8 +20,8 @@
 // below the title.
 .title {
   margin: var(--bq-space-2) var(--bq-gutter) 0;
-  font-size: var(--bq-type-detail-title);
-  font-weight: 700;
+  font-size: var(--bq-type-detail-name);
+  font-weight: 600;
   line-height: var(--bq-leading-heading);
   overflow-wrap: break-word;
 
@@ -70,6 +70,7 @@ ion-label p {
 }
 
 .field-value {
+  font-family: var(--bq-font-family-digits);
   color: var(--bq-text-secondary);
   font-variant-numeric: tabular-nums;
 }

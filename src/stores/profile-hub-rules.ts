@@ -54,8 +54,8 @@ export const HUB_GROUPS: readonly SettingsGroup[] = [
 
 export const GROUP_ICONS: Readonly<Record<SettingsGroup, string>> = {
   geraete: 'bluetooth-outline',
-  bruehen: 'beanconqueror-brew',
-  bohnen: 'beanconqueror-bean',
+  bruehen: 'beanconqueror-nodo-coffee',
+  bohnen: 'beanconqueror-nodo-coffee-bean',
   daten: 'save-outline',
   allgemein: 'options-outline',
   darstellung: 'contrast-outline',

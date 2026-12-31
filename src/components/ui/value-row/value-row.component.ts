@@ -8,6 +8,8 @@ export interface ValuePair {
   readonly value: string;
   /** The value as a screen reader says it, e.g. with its unit in words. */
   readonly said?: string;
+  /** A rating: a star in brass leads the number. */
+  readonly star?: boolean;
 }
 
 /**
@@ -29,7 +31,8 @@ export interface ValuePair {
             ><span class="visually-hidden">{{ pair.said }}</span></span
           >
         } @else {
-          <span class="value">{{ pair.value }}</span>
+          <!-- prettier-ignore -->
+          <span class="value">@if (pair.star) {<span class="star">★</span>&ngsp;}{{ pair.value }}</span>
         }
       </span>
     }

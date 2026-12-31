@@ -8,17 +8,12 @@
 }
 
 // The cells bring their own padding, so the card only rounds and frames them.
-// Cards stand 10 apart, 6 below their title.
 .roast-card {
   padding: 0;
 }
 
-.bq-form-group-title + .roast-card {
-  margin-top: calc(var(--bq-space-1) * 1.5);
-}
-
 .roast-card + .roast-card {
-  margin-top: calc(var(--bq-space-1) * 2.5);
+  margin-top: var(--bq-card-gap);
 }
 
 .head-line {

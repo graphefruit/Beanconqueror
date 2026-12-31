@@ -83,7 +83,7 @@ describe('brew action rules', () => {
         {
           role: A.FAST_REPEAT,
           translationKey: 'POPOVER_BREWS_OPTION_FAST_REPEAT',
-          icon: 'beanconqueror-fast-repeat',
+          icon: 'beanconqueror-nodo-repeat-one',
         },
         {
           role: A.TOGGLE_FAVOURITE,
@@ -113,7 +113,7 @@ describe('brew action rules', () => {
         {
           role: A.CUPPING,
           translationKey: 'POPOVER_BREWS_OPTION_CUPPING',
-          icon: 'beanconqueror-cupping',
+          icon: 'beanconqueror-nodo-chart-radar',
         },
         {
           role: A.SHARE,

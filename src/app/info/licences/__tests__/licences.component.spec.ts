@@ -45,7 +45,7 @@ describe('LicencesComponent', () => {
   }
 
   it('lists every licence with its title as a heading and its text closed', () => {
-    expect(cards().length).toBe(16);
+    expect(cards().length).toBe(17);
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );
@@ -75,7 +75,7 @@ describe('LicencesComponent', () => {
     await fixture.whenStable();
     expect(first.querySelector('ion-card-content')).toBeNull();
     expect(second.querySelector('ion-card-content').textContent).toContain(
-      'icons8.com',
+      'Copyright (c) 2015-present Ionic',
     );
     expect(
       second.querySelector('ion-icon[slot="start"]').getAttribute('name'),
@@ -121,6 +121,18 @@ describe('LicencesComponent', () => {
     expect(beginning('Permission is hereby granted').length).toBe(2);
   });
 
+  it('names the sources of the icons, and none that is no longer used', async () => {
+    const titles = cards().map((card) =>
+      card.querySelector('h2').textContent.trim(),
+    );
+    expect(titles).toContain('Ionicons');
+    expect(titles).toContain('IconOven Icons');
+    expect(titles.join()).not.toMatch(/icons ?8/i);
+    expect((await paragraphsOf('IconOven')).join()).toContain(
+      'Copyright (c) 2026 Appic Marketing LLC (IconOven)',
+    );
+  });
+
   it('opens the project page of a licence', async () => {
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     projectLink(cards()[0]).dispatchEvent(click);
@@ -131,5 +143,14 @@ describe('LicencesComponent', () => {
     );
     expect(click.defaultPrevented).toBe(true);
     expect(cards()[0].querySelector('ion-card-content')).toBeNull();
+  });
+
+  it('starts its rows below the title of their card', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--bq-gutter', '16px');
+    const row = getComputedStyle(projectLink(cards()[0]));
+
+    expect(row.getPropertyValue('--padding-start').trim()).toBe('16px');
+    expect(row.getPropertyValue('--padding-end').trim()).toBe('16px');
   });
 });

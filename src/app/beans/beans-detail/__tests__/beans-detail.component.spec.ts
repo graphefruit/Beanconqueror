@@ -452,7 +452,7 @@ describe('BeansDetailComponent', () => {
     const signs = [...element.querySelectorAll('.marks app-card-sign')];
     expect(
       signs.map((sign) => sign.querySelector('ion-icon').getAttribute('name')),
-    ).toEqual(['snow-outline', 'flame-outline']);
+    ).toEqual(['beanconqueror-nodo-snowflake', 'beanconqueror-nodo-flame']);
     expect(signs.map((sign) => readable(sign))).toEqual([en.FROZEN_BEANS, '']);
     // One portion shows the bar of what is left of it.
     expect(
