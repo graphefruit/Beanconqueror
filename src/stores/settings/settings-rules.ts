@@ -62,6 +62,27 @@ const NEW_INSTALL_PREFILL: SettingsPatch = {
 };
 
 /**
+ * What the cards of brews and beans leave to "Detailed" on a new installation,
+ * so standard keeps within its six values, and the bean card tells for what the
+ * bean is roasted. Never defaults of the classes, which fill in what an old
+ * backup leaves out.
+ */
+const NEW_INSTALL_CARDS: SettingsPatch = {
+  visible_list_view_parameters: {
+    mill: false,
+    tds: false,
+    coffee_first_drip_time: false,
+    pressure_profile: false,
+  },
+  bean_visible_list_view_parameters: {
+    cost: false,
+    beanMix: false,
+    roast: false,
+    roast_range: true,
+  },
+};
+
+/**
  * What a new installation stores at its first start beyond the defaults of
  * `Settings`; not when only the settings went missing. The order of the
  * brew fields has to be stored then: without it, a new installation could
@@ -72,6 +93,7 @@ export function newInstallationSettings(): SettingsPatch {
   return {
     ...NEW_INSTALL_SETTINGS,
     ...NEW_INSTALL_PREFILL,
+    ...NEW_INSTALL_CARDS,
     brew_order: newInstallBrewOrder(),
   };
 }
