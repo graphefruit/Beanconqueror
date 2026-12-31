@@ -18,8 +18,12 @@ $bq-page: ':where(.bq-page):is(html *)';
 :root {
   // ── What every redesigned page shares ─────────────────────────────────────
   #{$bq-page} {
-    // A long word breaks with a hyphen at large text sizes (html[lang]).
+    // A long word breaks with a hyphen at large text sizes (html[lang]); a short
+    // one goes to the next line whole. Safari knows only the prefixed names.
     hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
 
     // A word of a name as its own box (pipe `words`): it moves down whole and
     // is hyphenated only when it alone is wider than its line.
