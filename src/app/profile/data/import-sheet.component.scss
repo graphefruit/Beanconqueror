@@ -45,6 +45,14 @@
     font-weight: 600;
   }
 
+  // From edge to edge of the sheet, in line with its words; the head keeps the
+  // first row off already.
+  .steps {
+    --bq-section-pad: var(--bq-space-4);
+    margin-inline: calc(-1 * var(--bq-space-4));
+    margin-block-start: calc(var(--bq-space-1) * -4.75);
+  }
+
   .actions {
     margin-top: var(--bq-space-4);
   }

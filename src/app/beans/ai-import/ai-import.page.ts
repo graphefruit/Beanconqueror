@@ -17,7 +17,6 @@ import {
   IonHeader,
   IonIcon,
   IonInput,
-  IonSpinner,
   IonToggle,
   IonToolbar,
   ModalController,
@@ -30,6 +29,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { errorSummary } from '../../../classes/log/logSummary';
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
+import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
 import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
 import { StepListComponent } from '../../../components/ui/step-list/step-list.component';
@@ -111,7 +111,7 @@ interface ImportAnswer {
     IonInput,
     IonContent,
     IonFooter,
-    IonSpinner,
+    BusyMarkComponent,
     IonToggle,
     AsyncImageComponent,
     EmptyStateComponent,

@@ -101,7 +101,7 @@
         }
         @case ('running') {
           <h1 class="title" tabindex="-1">{{ 'DATA_BACKUP.RUNNING_TITLE' | translate }}</h1>
-          <app-step-list class="steps" [steps]="steps()" />
+          <app-step-list class="card steps" [steps]="steps()" />
           <p class="hint">{{ 'START_DATA.KEEP_OPEN' | translate }}</p>
         }
         @case ('done') {
