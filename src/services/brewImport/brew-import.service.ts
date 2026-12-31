@@ -9,7 +9,6 @@ import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
-import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import type {
   IHandoffBean,
@@ -18,8 +17,17 @@ import type {
   IHandoffMetric,
 } from '../../interfaces/brew/IHandoff';
 import { IMill } from '../../interfaces/mill/iMill';
+import {
+  beanDetails,
+  knownPreparationType,
+  matchByName,
+  methodsOfType,
+  millMatch,
+  preparationMatch,
+  usableEntries,
+  type NameMatch,
+} from '../../stores/brews/brew-handoff-rules';
 import { FlowFiles } from '../../stores/brews/flow-files';
-import { mergedMillByName } from '../../stores/mills/merge-rules';
 import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -50,10 +58,8 @@ interface INameMatchResult {
   note?: string;
 }
 
-interface IStoredNamedEntry {
+interface INamedEntry {
   name: string;
-  type?: string;
-  finished?: boolean;
   config: { uuid: string };
 }
 
@@ -108,8 +114,10 @@ export class BrewImportService {
     brew.customInformation.imported = envelope.imported;
 
     const beanName = this.optionalBeanName(envelope);
-    const beanMatch = this.findUniqueOrDefault(
-      this.beanStorage.getAllEntries(),
+    const beans = this.beanStorage.getAllEntries();
+    const beanMatch = this.linkedOrFirst(
+      matchByName(beans, beanName),
+      beans,
       beanName,
       'Bean',
     );
@@ -119,31 +127,36 @@ export class BrewImportService {
     }
 
     if (envelope.brew.grinderName) {
-      const merged = this.mergedMill(envelope.brew.grinderName);
-      const match: INameMatchResult = merged
-        ? { uuid: merged.mill }
-        : this.findUniqueByName(
-            this.millStorage.getAllEntries(),
-            envelope.brew.grinderName,
-            'Grinder',
-          );
+      const found = millMatch(
+        this.millStorage.getAllEntries() as IMill[],
+        envelope.brew.grinderName,
+      );
+      const match = this.linkedOrNone(
+        found,
+        envelope.brew.grinderName,
+        'Grinder',
+      );
       brew.mill = match.uuid;
-      if (merged) {
-        brew.mill_burr = merged.burr;
+      if (found.burr) {
+        brew.mill_burr = found.burr;
       }
       if (match.note) {
         notes.push(match.note);
       }
     }
 
-    const preparationMatch = this.findUniquePreparationOrDefault(
-      this.preparationStorage.getAllEntries(),
-      envelope.brew.preparationMethod,
-      envelope.brew.preparationType,
+    const { preparationMethod, preparationType } = envelope.brew;
+    const preparations = this.preparationStorage.getAllEntries();
+    const ofType = methodsOfType(preparations, preparationType);
+    const method = this.linkedOrFirst(
+      preparationMatch(preparations, preparationMethod, preparationType),
+      ofType.length > 0 ? ofType : preparations,
+      preparationMethod,
+      'Preparation',
     );
-    brew.method_of_preparation = preparationMatch.uuid;
-    if (preparationMatch.note) {
-      notes.push(preparationMatch.note);
+    brew.method_of_preparation = method.uuid;
+    if (method.note) {
+      notes.push(method.note);
     }
 
     brew.note = [envelope.brew.note, ...notes].filter(Boolean).join('\n\n');
@@ -181,15 +194,20 @@ export class BrewImportService {
     nameMatch: 'single' | 'exact' = 'single',
   ): boolean {
     const bean = envelope.bean;
-    if (!bean || !this.hasBeanMetadata(bean)) {
+    if (!bean || beanDetails(bean).length === 0) {
       return false;
     }
 
-    const entries = this.beanStorage.getAllEntries();
-    if (nameMatch === 'exact') {
-      return !this.hasExactNameMatch(entries, bean.name);
-    }
-    return !this.hasNameMatch(entries, bean.name);
+    // Several of the name count as having the coffee: a further one would not
+    // tell them apart either.
+    const match = matchByName(this.beanStorage.getAllEntries(), bean.name);
+    return (
+      match.kind === 'none' ||
+      match.kind === 'nameless' ||
+      (nameMatch === 'exact' &&
+        (match.kind === 'similar' ||
+          (match.kind === 'several' && match.by === 'similarName')))
+    );
   }
 
   /**
@@ -247,15 +265,11 @@ export class BrewImportService {
       return false;
     }
 
-    const preparationType = this.knownPreparationType(
-      envelope.brew.preparationType,
-    );
-    if (preparationType === undefined) {
-      return false;
-    }
-
-    return !this.usableEntries(this.preparationStorage.getAllEntries()).some(
-      (entry) => this.knownPreparationType(entry.type) === preparationType,
+    const { preparationType } = envelope.brew;
+    return (
+      knownPreparationType(preparationType) !== undefined &&
+      methodsOfType(this.preparationStorage.getAllEntries(), preparationType)
+        .length === 0
     );
   }
 
@@ -299,41 +313,11 @@ export class BrewImportService {
   }
 
   public canCreateMillFromHandoff(envelope: IHandoffEnvelope): boolean {
-    const name = envelope.brew.grinderName?.trim();
-    if (!name) {
-      return false;
-    }
-
-    const match = this.findNameMatch(this.millStorage.getAllEntries(), name);
     return (
-      match.match === undefined &&
-      match.reason === 'no match' &&
-      !this.mergedMill(name)
-    );
-  }
-
-  /**
-   * A grinder that was merged into another is archived, so the name search
-   * leaves it out. Its brews go to the grinder it went to, with its burrs;
-   * only when no current grinder has exactly the name. A current grinder
-   * whose name only begins with it does not count: that is often the one
-   * it went to, and its own burrs would be wrong.
-   */
-  private mergedMill(
-    name: string,
-  ): { readonly mill: string; readonly burr: string } | undefined {
-    const mills = this.millStorage.getAllEntries() as IMill[];
-    const current = this.findNameMatch(mills, name);
-    if (
-      !current.widened &&
-      (current.match || current.reason === 'multiple matches')
-    ) {
-      return undefined;
-    }
-    return mergedMillByName(
-      mills,
-      name,
-      (a, b) => this.normalizeName(a) === this.normalizeName(b),
+      millMatch(
+        this.millStorage.getAllEntries() as IMill[],
+        envelope.brew.grinderName,
+      ).kind === 'none'
     );
   }
 
@@ -537,24 +521,6 @@ export class BrewImportService {
     return `${trimmed.slice(0, MAX_CREATE_MILL_PROMPT_NAME_LENGTH - 3)}...`;
   }
 
-  private hasBeanMetadata(bean: IHandoffBean): boolean {
-    return [
-      bean.roaster,
-      bean.roastingDate,
-      bean.origin,
-      bean.region,
-      bean.farm,
-      bean.farmer,
-      bean.elevation,
-      bean.process,
-      bean.variety,
-      bean.aromatics,
-      bean.note,
-      bean.beanMix,
-      bean.decaffeinated,
-    ].some((field) => field !== undefined);
-  }
-
   private buildBean(handoffBean: IHandoffBean): Bean {
     const bean = new Bean();
     bean.name = handoffBean.name;
@@ -576,9 +542,7 @@ export class BrewImportService {
   }
 
   private buildPreparation(envelope: IHandoffEnvelope): Preparation {
-    const preparationType = this.knownPreparationType(
-      envelope.brew.preparationType,
-    );
+    const preparationType = knownPreparationType(envelope.brew.preparationType);
     if (preparationType === undefined) {
       throw new Error('Handoff preparation creation failed: unknown type');
     }
@@ -662,230 +626,62 @@ export class BrewImportService {
     );
   }
 
-  // Whether the importer already has this coffee, which is not the same
-  // question as which one it should link to. `findNameMatch` returns no match
-  // when two active beans carry the incoming name, because it will not guess
-  // between them -- but the user plainly does have the coffee, and creating a
-  // third copy of it would leave them with a duplicate that `build()` then
-  // declines to use anyway. Ambiguity therefore counts as having it.
-  private hasNameMatch(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-  ): boolean {
-    const found = this.findNameMatch(entries, hintedName);
-    return found.match !== undefined || found.reason === 'multiple matches';
-  }
-
-  private hasExactNameMatch(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-  ): boolean {
-    const normalizedHint = this.normalizeName(hintedName);
-    if (!normalizedHint) {
-      return false;
-    }
-    // Archived entries are excluded here for the same reason they are
-    // everywhere else in this file: the importer cannot link to one, so
-    // treating it as a match would block creation and leave the brew with
-    // nothing to point at.
-    return this.usableEntries(entries).some(
-      (entry) => this.normalizeName(entry.name) === normalizedHint,
-    );
-  }
-
-  private findUniqueOrDefault(
-    entries: IStoredNamedEntry[],
+  /** The match, else the first entry by name with a note that says so. */
+  private linkedOrFirst(
+    match: NameMatch<INamedEntry>,
+    entries: readonly INamedEntry[],
     hintedName: string,
     label: string,
   ): INameMatchResult {
-    const fallback = this.firstUsableEntry(entries);
-    const fallbackNote = (reason: string): INameMatchResult => {
-      if (!fallback) {
-        throw new Error(`${label} not linked: no available ${label}.`);
-      }
-      const shownHint = hintedName.trim();
-      const hintText = shownHint ? `"${shownHint}"` : 'no name supplied';
-      return {
-        uuid: fallback.config.uuid,
-        note: `${label} not linked: ${hintText} (${reason}). Using "${fallback.name}".`,
-      };
-    };
-
-    // Name hints are matched case-insensitively after trimming, but never create
-    // equipment. A mistaken match can be cleared by hand; an importer-created
-    // duplicate silently pollutes the user's lists and is hard to discover.
-    const match = this.findNameMatch(entries, hintedName);
-    if (match.match) {
-      if (match.widened) {
-        return {
-          uuid: match.match.config.uuid,
-          note: `${label} linked to "${match.match.name}" from "${hintedName.trim()}".`,
-        };
-      }
-      return { uuid: match.match.config.uuid };
+    if (match.kind === 'exact' || match.kind === 'similar') {
+      return this.linkedOrNone(match, hintedName, label);
     }
-
-    return fallbackNote(match.reason);
-  }
-
-  private findUniquePreparationOrDefault(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-    hintedType: string | undefined,
-  ): INameMatchResult {
-    const preparationType = this.knownPreparationType(hintedType);
-    if (preparationType === undefined) {
-      return this.findUniqueOrDefault(entries, hintedName, 'Preparation');
-    }
-
-    const typeMatches = this.usableEntries(entries).filter(
-      (entry) => this.knownPreparationType(entry.type) === preparationType,
-    );
-    if (typeMatches.length === 1) {
-      return { uuid: typeMatches[0].config.uuid };
-    }
-    if (typeMatches.length > 1) {
-      return this.findUniqueOrDefault(typeMatches, hintedName, 'Preparation');
-    }
-
-    return this.findUniqueOrDefault(entries, hintedName, 'Preparation');
-  }
-
-  private findUniqueByName(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-    label: string,
-  ): INameMatchResult {
-    const match = this.findNameMatch(entries, hintedName);
-    if (match.reason === 'missing name') {
-      return { uuid: '' };
-    }
-
-    if (match.match) {
-      if (match.widened) {
-        return {
-          uuid: match.match.config.uuid,
-          note: `${label} linked to "${match.match.name}" from "${hintedName.trim()}".`,
-        };
-      }
-      return { uuid: match.match.config.uuid };
-    }
-
-    return {
-      uuid: '',
-      note: `${label} not linked: "${hintedName.trim()}" (${match.reason}).`,
-    };
-  }
-
-  private findNameMatch(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-  ): {
-    match?: IStoredNamedEntry;
-    reason: 'missing name' | 'multiple matches' | 'no match';
-    widened: boolean;
-  } {
-    const usable = this.usableEntries(entries);
-    const normalizedHint = this.normalizeName(hintedName);
-    if (!normalizedHint) {
-      return { reason: 'missing name', widened: false };
-    }
-
-    const matches = usable.filter(
-      (entry) => this.normalizeName(entry.name) === normalizedHint,
-    );
-    if (matches.length === 1) {
-      return { match: matches[0], reason: 'no match', widened: false };
-    }
-
-    if (matches.length === 0) {
-      const wider = this.findUniqueModelMatch(usable, normalizedHint);
-      if (wider.match) {
-        return { match: wider.match, reason: 'no match', widened: true };
-      }
-      if (wider.multiple) {
-        return { reason: 'multiple matches', widened: true };
-      }
-      return { reason: 'no match', widened: false };
-    }
-
-    return { reason: 'multiple matches', widened: false };
-  }
-
-  /**
-   * The one entry whose name and the hint are the same equipment named at
-   * different lengths.
-   *
-   * A sending app usually knows its maker and not its model, and a user
-   * usually types the model: a machine that calls itself "xBloom" never found
-   * a mill the user had entered as "xBloom Studio", and neither name is wrong.
-   * So a name that is a whole leading word of the other counts, in either
-   * direction, because which of the two is the longer depends on which side
-   * knows more.
-   *
-   * The boundary is what keeps this from being a substring search. "Ode" must
-   * not reach "Odessa", so the longer name has to continue with a separator
-   * rather than with more of a word. And it must be the *only* such entry: a
-   * user with both an xBloom Studio and an xBloom Original is telling us the
-   * distinction matters to them, so a hint that cannot choose between them
-   * falls through to the note rather than guessing.
-   */
-  private findUniqueModelMatch(
-    entries: IStoredNamedEntry[],
-    normalizedHint: string,
-  ): { match?: IStoredNamedEntry; multiple: boolean } {
-    const extendsName = (longer: string, shorter: string): boolean =>
-      longer.length > shorter.length &&
-      longer.startsWith(shorter) &&
-      /[\s\-_/]/.test(longer.charAt(shorter.length));
-
-    const candidates = entries.filter((entry) => {
-      const name = this.normalizeName(entry.name);
-      if (!name) {
-        return false;
-      }
-      return (
-        extendsName(name, normalizedHint) || extendsName(normalizedHint, name)
-      );
-    });
-
-    if (candidates.length === 1) {
-      return { match: candidates[0], multiple: false };
-    }
-    return { multiple: candidates.length > 1 };
-  }
-
-  // A finished bean or preparation is archived, and `canBrew()` will not brew
-  // with one. Linking an imported brew to an archived entry files the brew
-  // itself under the archive, where the user is unlikely to look for it. So the
-  // importer only ever sees entries it is allowed to link to, and every path
-  // below -- exact name, widened model name, and the default -- narrows first.
-  private usableEntries(entries: IStoredNamedEntry[]): IStoredNamedEntry[] {
-    return entries.filter((entry) => !entry.finished);
-  }
-
-  private firstUsableEntry(
-    entries: IStoredNamedEntry[],
-  ): IStoredNamedEntry | undefined {
-    return this.usableEntries(entries).sort((a, b) =>
+    const [fallback] = usableEntries(entries).sort((a, b) =>
       a.name.localeCompare(b.name),
-    )[0];
-  }
-
-  private normalizeName(name: string): string {
-    return name.normalize('NFC').trim().toLocaleLowerCase();
-  }
-
-  private knownPreparationType(
-    value: string | undefined,
-  ): PREPARATION_TYPES | undefined {
-    if (
-      value !== undefined &&
-      Object.values(PREPARATION_TYPES).includes(value as PREPARATION_TYPES)
-    ) {
-      return value as PREPARATION_TYPES;
+    );
+    if (!fallback) {
+      throw new Error(`${label} not linked: no available ${label}.`);
     }
-    return undefined;
+    const shownHint = hintedName.trim();
+    const hintText = shownHint ? `"${shownHint}"` : 'no name supplied';
+    return {
+      uuid: fallback.config.uuid,
+      note: `${label} not linked: ${hintText} (${this.reasonOf(match, shownHint)}). Using "${fallback.name}".`,
+    };
+  }
+
+  /** The match, with a note when the name differs or nothing was linked. */
+  private linkedOrNone(
+    match: NameMatch<INamedEntry>,
+    hintedName: string,
+    label: string,
+  ): INameMatchResult {
+    const shownHint = hintedName.trim();
+    switch (match.kind) {
+      case 'exact':
+        return { uuid: match.entry.config.uuid };
+      case 'similar':
+        return {
+          uuid: match.entry.config.uuid,
+          note: `${label} linked to "${match.entry.name}" from "${shownHint}".`,
+        };
+      case 'nameless':
+        return { uuid: '' };
+      default:
+        return {
+          uuid: '',
+          note: `${label} not linked: "${shownHint}" (${this.reasonOf(match, shownHint)}).`,
+        };
+    }
+  }
+
+  private reasonOf(match: NameMatch<INamedEntry>, shownHint: string): string {
+    if (!shownHint) {
+      return 'missing name';
+    }
+    return match.kind === 'several' && match.by !== 'type'
+      ? 'multiple matches'
+      : 'no match';
   }
 
   /**

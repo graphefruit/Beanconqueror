@@ -12,6 +12,7 @@ import IntentHandlerTracking from '../../../data/tracking/intentHandlerTracking'
 import QR_TRACKING from '../../../data/tracking/qrTracking';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
+import { handoffProblem } from '../../../stores/brews/brew-handoff-rules';
 import {
   BrewImportService,
   type IImportedBrew,
@@ -31,6 +32,7 @@ import { UIMillStorage } from '../../uiMillStorage';
 import { UIPreparationStorage } from '../../uiPreparationStorage';
 import { UISettingsStorage } from '../../uiSettingsStorage';
 import { VisualizerService } from '../../visualizerService/visualizer-service.service';
+import { decodeHandoffBatchPayload } from '../brew-handoff.decoder';
 import {
   IntentHandlerService,
   isWebsitePageWithoutData,
@@ -946,6 +948,40 @@ describe('IntentHandlerService', () => {
       false,
     ]);
     expect(beanStorage.removeByUUID.calls.count()).toBe(0);
+  });
+
+  it('knows a batch of more than 50 brews and one that inflates too far as too much', async () => {
+    const brews = Array.from({ length: 51 }, () => validEnvelope());
+    const problemOf = async (batch: unknown) =>
+      handoffProblem(
+        await decodeHandoffBatchPayload(await gzipBase64Url(batch)).catch(
+          (error: unknown) => error,
+        ),
+      );
+
+    expect(await problemOf({ v: 1, brews })).toBe('tooMuch');
+    expect(await problemOf({ v: 1, brews: 'x'.repeat(5_000_000) })).toBe(
+      'tooMuch',
+    );
+    expect(await problemOf({ v: 2, brews })).toBe('unreadable');
+  });
+
+  it('tells of a link that inflates too far, and only of that, that it is too large', async () => {
+    const messageFor = async (batch: unknown) => {
+      uiAlert.showMessage.calls.reset();
+      await service.handleDeepLink(batchHandoffUrl(await gzipBase64Url(batch)));
+      return uiAlert.showMessage.calls.mostRecent().args[0];
+    };
+
+    expect(await messageFor({ v: 1, brews: 'x'.repeat(5_000_000) })).toBe(
+      'BREW_IMPORT_TOO_LARGE',
+    );
+    expect(
+      await messageFor({
+        v: 1,
+        brews: Array.from({ length: 51 }, () => validEnvelope()),
+      }),
+    ).toBe('BREW_IMPORT_FAILED');
   });
 
   it('asks to create the beans in the plural form of the language', async () => {

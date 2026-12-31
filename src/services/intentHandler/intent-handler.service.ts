@@ -22,6 +22,10 @@ import {
   reportedCode,
   type BeanLoadProblem,
 } from '../../stores/beans/bean-scan-rules';
+import {
+  HandoffTooMuchError,
+  nameKey,
+} from '../../stores/brews/brew-handoff-rules';
 import { pluralKey } from '../../stores/core/plural-key';
 import {
   BrewImportService,
@@ -899,7 +903,7 @@ export class IntentHandlerService {
     if (typeof beanName !== 'string') {
       return undefined;
     }
-    return beanName.normalize('NFC').trim().toLocaleLowerCase();
+    return nameKey(beanName);
   }
 
   private handoffPreparationType(
@@ -918,15 +922,12 @@ export class IntentHandlerService {
     if (typeof millName !== 'string') {
       return undefined;
     }
-    const normalized = millName.normalize('NFC').trim().toLocaleLowerCase();
+    const normalized = nameKey(millName);
     return normalized === '' ? undefined : normalized;
   }
 
   private brewImportFailureMessage(error: unknown): string {
-    if (
-      error instanceof Error &&
-      error.message.startsWith('Inflated payload exceeds')
-    ) {
+    if (error instanceof HandoffTooMuchError && error.limit === 'bytes') {
       return 'BREW_IMPORT_TOO_LARGE';
     }
 
