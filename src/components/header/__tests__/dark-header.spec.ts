@@ -195,18 +195,42 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(place(more).from).toBe(794);
   });
 
-  it('keeps a long title to one line that ends in an ellipsis, and has all of it as its text', async () => {
+  it('gives a title that does not fit two lines in its 52, broken between words', async () => {
+    host.width.set(270);
+    host.title.set('Datenschutz & Verbindungen');
+    await render();
+    expect(find('app-header').getBoundingClientRect().height).toBe(52);
+    expect(heading().getBoundingClientRect().height).toBe(42.5);
+    expect(heading().scrollHeight).toBe(43);
+    // The second line begins with a whole word.
+    const word = document.createRange();
+    const text = heading().firstChild;
+    word.setStart(text, 'Datenschutz & '.length);
+    word.setEnd(text, text.textContent.length);
+    expect(word.getClientRects().length).toBe(1);
+    const [, more] = element().querySelectorAll('ion-button');
+    expect(place(more)).toEqual({ from: 220, top: 6, width: 44 });
+  });
+
+  it('ends a title in an ellipsis after its two lines, and has all of it as its text', async () => {
     const long =
-      'A method with a very long name of its own that nobody can read';
+      'A method with a very long name of its own that nobody can read or remember';
     host.title.set(long);
     await render();
     expect(find('app-header').getBoundingClientRect().height).toBe(52);
-    expect(heading().getBoundingClientRect().height).toBeLessThan(25);
-    expect(getComputedStyle(heading()).textOverflow).toBe('ellipsis');
-    expect(heading().scrollWidth).toBeGreaterThan(heading().clientWidth);
+    expect(heading().getBoundingClientRect().height).toBe(42.5);
+    expect(heading().scrollHeight).toBeGreaterThan(heading().clientHeight + 1);
     expect(heading().textContent.trim()).toBe(long);
     const [, more] = element().querySelectorAll('ion-button');
     expect(place(more)).toEqual({ from: 340, top: 6, width: 44 });
+  });
+
+  it('keeps it to one line where another stands below it', async () => {
+    host.subtitle.set('today, 09:41');
+    host.title.set('A method with a very long name of its own');
+    await render();
+    expect(find('app-header').getBoundingClientRect().height).toBe(52);
+    expect(heading().getBoundingClientRect().height).toBeLessThan(25);
   });
 
   it('gives it two lines at large text', async () => {

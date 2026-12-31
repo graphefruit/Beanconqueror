@@ -8,6 +8,12 @@ import { HeaderButtonComponent } from './header-button.component';
   selector: 'app-header-dismiss-button',
   imports: [HeaderButtonComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // As high as its button: in a line of text it would stand above the others.
+  styles: `
+    :host {
+      display: inline-flex;
+    }
+  `,
   template: `
     <app-header-button
       icon="chevron-back-outline"
