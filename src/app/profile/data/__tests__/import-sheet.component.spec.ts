@@ -145,9 +145,7 @@ describe('ImportSheetComponent', () => {
       part.getBoundingClientRect().left +
       parseFloat(getComputedStyle(part).paddingLeft);
     const page = element().getBoundingClientRect();
-    await (
-      element().querySelector('ion-content') as HTMLIonContentElement
-    ).getScrollElement();
+    await element().querySelector('ion-content').getScrollElement();
     expect(start(title()) - page.left).toBe(24);
     expect(start(element().querySelector('p')) - page.left).toBe(24);
 
