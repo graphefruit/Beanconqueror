@@ -1,11 +1,15 @@
 import moment from 'moment';
 
+import 'moment/locale/de';
+
+import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import {
   BarsData,
   ColumnsData,
   HistoryData,
 } from '../../../stores/statistics/statistic.store';
+import { fileTranslator } from '../../../test-utils/translator';
 import {
   chartView,
   generalValue,
@@ -39,6 +43,12 @@ const texts: StatisticTexts = {
         )
       : key;
   },
+};
+
+const german: StatisticTexts = {
+  language: 'de',
+  dateFormat: 'DD.MM.YYYY',
+  translate: fileTranslator(de),
 };
 
 function context(fields: Partial<ViewContext> = {}): ViewContext {
@@ -669,34 +679,43 @@ describe('statistic views', () => {
 
   describe('the numbers of General', () => {
     it('writes the units out for screen readers', () => {
-      expect(generalValue(texts, 'general.ground', 0.15, '€')).toEqual({
+      expect(generalValue(texts, 'general.ground', 0.15, 'EUR')).toEqual({
         id: 'general.ground',
         label: 'Total beans ground',
         shown: '0.15\u00a0kg',
         said: '0.15 kilograms',
       });
-      expect(generalValue(texts, 'general.quantity', 1, '€').said).toBe(
+      expect(generalValue(texts, 'general.quantity', 1, 'EUR').said).toBe(
         '1 litre',
       );
-      expect(generalValue(texts, 'general.quantity', 0.9996, '€')).toEqual(
+      expect(generalValue(texts, 'general.quantity', 0.9996, 'EUR')).toEqual(
         jasmine.objectContaining({ shown: '1\u00a0l', said: '1 litre' }),
       );
-      expect(generalValue(texts, 'general.ground', 1.4448, '€')).toEqual(
+      expect(generalValue(texts, 'general.ground', 1.4448, 'EUR')).toEqual(
         jasmine.objectContaining({
           shown: '1.44\u00a0kg',
           said: '1.44 kilograms',
         }),
       );
-      expect(generalValue(texts, 'general.time', 3720, '€')).toEqual(
+      expect(generalValue(texts, 'general.time', 3720, 'EUR')).toEqual(
         jasmine.objectContaining({
           shown: '1 h 2 min',
           said: '1 hour 2 minutes',
         }),
       );
-      expect(generalValue(texts, 'general.money', 56.5, '€')).toEqual(
-        jasmine.objectContaining({ shown: '56.5\u00a0€' }),
+      expect(generalValue(texts, 'general.money', 56.5, 'EUR')).toEqual(
+        jasmine.objectContaining({ shown: '56.50\u00a0€' }),
       );
-      expect(generalValue(texts, 'general.cups', 1284, '€').shown).toBe(
+      expect(generalValue(german, 'general.money', 186.4, 'EUR').shown).toBe(
+        '186,40\u00a0€',
+      );
+      expect(generalValue(german, 'general.money', 1500, 'JPY').shown).toBe(
+        '1.500\u00a0¥',
+      );
+      expect(generalValue(texts, 'general.money', 0, 'EUR').shown).toBe(
+        '0.00\u00a0€',
+      );
+      expect(generalValue(texts, 'general.cups', 1284, 'EUR').shown).toBe(
         '1,284',
       );
     });

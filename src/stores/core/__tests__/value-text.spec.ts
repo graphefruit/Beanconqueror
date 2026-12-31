@@ -325,6 +325,31 @@ describe('value texts', () => {
       expect(costValue(11.75, 'zh_TW', 'TWD').shown).toBe(`11.75${_}NT$`);
     });
 
+    it('writes a currency without decimals without them, unless the cost has some', () => {
+      expect(costValue(1500, 'de', 'JPY').shown).toBe(`1.500${_}¥`);
+      expect(costValue(1500.5, 'de', 'JPY').shown).toBe(`1.500,5${_}¥`);
+      expect(costValue(1500, 'en', 'JPY').shown).toBe(`1,500${_}¥`);
+      expect(costValue(0, 'de', 'JPY').shown).toBe(`0${_}¥`);
+    });
+
+    it('writes at most two decimals, also of a currency with three', () => {
+      expect(costValue(3.4567, 'en', 'KWD').shown).toMatch(/^3\.46\s/);
+    });
+
+    it('writes two decimals for 0, in German and English', () => {
+      expect(costValue(0, 'de', 'EUR').shown).toBe(`0,00${_}€`);
+      expect(costValue(186.4, 'de', 'EUR').shown).toBe(`186,40${_}€`);
+      expect(costValue(186.4, 'en', 'EUR').shown).toBe(`186.40${_}€`);
+    });
+
+    it('writes two decimals for settings without a readable currency', () => {
+      for (const currency of ['', 'not a code', null, undefined]) {
+        expect(costValue(5, 'en', currency).shown)
+          .withContext(`${currency}`)
+          .toMatch(/^5\.00/);
+      }
+    });
+
     it('names a currency without a symbol by its code', () => {
       expect(costValue(5, 'de', 'XYZ').shown).toBe(`5,00${_}XYZ`);
     });

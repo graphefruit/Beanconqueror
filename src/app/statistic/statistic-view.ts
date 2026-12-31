@@ -3,7 +3,7 @@ import moment from 'moment';
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
-import { monthText } from '../../stores/core/value-text';
+import { costValue, monthText } from '../../stores/core/value-text';
 import { TranslatedText } from '../../stores/delete-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
@@ -835,7 +835,7 @@ function duration(texts: StatisticTexts, seconds: number): Said {
   };
 }
 
-/** A number of the page General as shown and said. */
+/** A number of the page General as shown and said; `currency` as in the settings ('EUR'). */
 export function generalValue(
   texts: StatisticTexts,
   id: GeneralCardId,
@@ -861,7 +861,7 @@ export function generalValue(
       };
       break;
     case 'general.money':
-      shown = { shown: `${number(texts, value)}\u00a0${currency}` };
+      shown = { shown: costValue(value, texts.language, currency).shown };
       break;
     case 'general.time':
       shown = duration(texts, value);

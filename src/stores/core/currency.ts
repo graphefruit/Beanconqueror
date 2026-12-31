@@ -7,3 +7,20 @@ export function currencySymbol(currency: string): string {
     currency
   );
 }
+
+/**
+ * The decimals of an amount in `currency` as its country writes them: 2 for
+ * 'EUR', 0 for 'JPY'; 2 for a code nobody knows or settings without one.
+ */
+export function currencyDigits(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency,
+      }).resolvedOptions().minimumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+}
