@@ -1,26 +1,13 @@
-@let groupTitle = title() | translate;
 <ion-header>
-  <!-- The devices name where Back leads ("‹ Profile") above their large title. -->
-  @if (largeTitle()) {
-    <app-header>
-      <ng-container ngProjectAs="[header-slot=start]">
-        <ion-back-button
-          icon="chevron-back-outline"
-          [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
-          defaultHref="/home/profile"
-        />
-      </ng-container>
-      <app-bar-title header-title [title]="groupTitle" titleId="settings-group-title" />
-    </app-header>
-  } @else {
-    <app-header [title]="groupTitle">
-      <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
-    </app-header>
-  }
+  <app-header [title]="title() | translate" titleId="settings-group-title">
+    <ion-back-button
+      header-slot="start"
+      icon="chevron-back-outline"
+      [attr.aria-label]="(namesBack() ? 'LIST_HEAD_BACK_TO' : 'BACK') | translate: { name: 'NAV_PROFILE' | translate }"
+      defaultHref="/home/profile"
+    />
+  </app-header>
 </ion-header>
 <ion-content [scrollEvents]="true" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
-  @if (largeTitle()) {
-    <app-list-head [searchable]="false" />
-  }
   <app-settings-group [group]="group()" [scrolling]="scroll.scrolling()" />
 </ion-content>

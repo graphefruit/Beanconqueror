@@ -13,8 +13,6 @@ import { chevronBackOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { BarTitleComponent } from '../../../components/list-head/bar-title.component';
-import { ListHeadComponent } from '../../../components/list-head/list-head.component';
 import { GROUP_LABEL_KEYS } from '../../../stores/settings/settings-registry';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { focusOnEnter } from '../../settings/group/focus-on-enter';
@@ -31,9 +29,8 @@ import {
 } from './devices';
 
 /**
- * A page below the devices group; the route data names which. Its head names
- * where Back leads ("‹ Devices") above the large title of the page, which
- * moves into the bar once it has scrolled away. With `?focus=<setting id>`
+ * A page below the devices group; the route data names which. Back says
+ * where it leads ("Back to Devices"). With `?focus=<setting id>`
  * that control takes focus once the page is in.
  */
 @Component({
@@ -43,17 +40,14 @@ import {
   imports: [
     TranslatePipe,
     HeaderComponent,
-    BarTitleComponent,
-    ListHeadComponent,
     IonHeader,
     IonBackButton,
     IonContent,
     DeviceContentComponent,
   ],
   template: `
-    @let pageTitle = title() | translate;
     <ion-header>
-      <app-header>
+      <app-header [title]="title() | translate" titleId="device-page-title">
         <ng-container ngProjectAs="[header-slot=start]">
           <ion-back-button
             icon="chevron-back-outline"
@@ -66,11 +60,6 @@ import {
             [defaultHref]="backHref"
           />
         </ng-container>
-        <app-bar-title
-          header-title
-          [title]="pageTitle"
-          titleId="device-page-title"
-        />
       </app-header>
     </ion-header>
     <ion-content
@@ -78,7 +67,6 @@ import {
       (ionScrollStart)="scroll.start()"
       (ionScrollEnd)="scroll.end()"
     >
-      <app-list-head [searchable]="false" />
       <app-device-content [page]="page" [scrolling]="scroll.scrolling()" />
     </ion-content>
   `,

@@ -265,12 +265,13 @@ describe('SettingsGroupPage rendered', () => {
     expect(page.querySelector('app-list-head')).toBeNull();
   });
 
-  it('gives the devices a large title beside Back to the profile', async () => {
+  it('gives the devices the head of a page with Back to the profile', async () => {
     group = 'geraete';
     const page = await render();
     const headings = page.querySelectorAll('h1, [role="heading"]');
     expect(headings.length).toBe(1);
-    expect(headings[0].closest('app-bar-title')).not.toBeNull();
+    expect(headings[0].closest('app-bar-title')).toBeNull();
+    expect(headings[0].closest('.titles')).not.toBeNull();
     expect(headings[0].textContent.trim()).toBe(t('SETTINGS_GROUP.DEVICES'));
     const back = page.querySelector('ion-back-button');
     // Ionic hands the name on to the button in its shadow root.

@@ -539,3 +539,34 @@ test('a rating scale of its own rounds only the outer rows of its card', async (
   await expect(card).toHaveCount(1);
   await expectRowsRoundedLikeCard(card);
 });
+
+test.describe('at 320 pt', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  for (const group of [
+    'Appearance & accessibility',
+    'Privacy & connections',
+    'Devices',
+  ] as const) {
+    test(`shows the whole title of "${group}" in a head of 52`, async ({
+      page,
+    }) => {
+      await startOnSettings(page);
+      await openSettings(page, group);
+      const title = settingsPage(page).getByRole('heading', {
+        level: 1,
+        name: group,
+        exact: true,
+      });
+      await expect(title).toBeVisible();
+      const drawn = await title.evaluate((heading) => ({
+        head: heading.closest('ion-header')!.getBoundingClientRect().height,
+        size: getComputedStyle(heading).fontSize,
+        cut:
+          heading.scrollWidth > heading.clientWidth ||
+          heading.scrollHeight > heading.clientHeight + 1,
+      }));
+      expect(drawn).toEqual({ head: 52, size: '17px', cut: false });
+    });
+  }
+});
