@@ -313,7 +313,7 @@ describe('The Bookoo Motto 80', () => {
         expect(grinder.takesValues()).toBeFalse();
         tells(period);
         expect(grinder.takesValues())
-          .withContext(String(period['selectPreset']))
+          .withContext(JSON.stringify(period))
           .toBeUndefined();
       }
     });
