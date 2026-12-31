@@ -1,18 +1,24 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import en from '../../../../assets/i18n/en.json';
 import { Settings } from '../../../../classes/settings/settings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { BeanStore } from '../../../../stores/beans/bean.store';
-import type { BrewListRow } from '../../../../stores/brews/brew-list-rules';
+import {
+  brewReferences,
+  type BrewListRow,
+} from '../../../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../../../stores/brews/brew-list.store';
 import { GraphStore } from '../../../../stores/graphs/graph.store';
+import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { WaterStore } from '../../../../stores/waters/water.store';
 import {
   advance,
   discardPendingTimers,
@@ -32,11 +38,17 @@ function row(uuid: string, time: number, fields: Partial<BrewListRow> = {}) {
     raw: { brew_time: 29 },
     time,
     bean: 'kiambu',
+    mill: '',
     method_of_preparation: 'sanremo',
+    method_of_preparation_tools: [],
+    water: '',
+    pressure_profile: '',
+    favourite: false,
     best_brew: false,
     rating: 0,
     hasFlow: true,
     note: '',
+    coffeeType: '',
     ...fields,
   } as unknown as BrewListRow;
 }
@@ -54,9 +66,29 @@ const graph = (uuid: string, name: string, at: number, finished = false) => ({
   config: { uuid, unix_timestamp: at },
 });
 
+const BEANS = [
+  { name: 'Kiambu AA', roaster: 'The Barn', config: { uuid: 'kiambu' } },
+  { name: 'Huila', roaster: 'José', config: { uuid: 'huila' } },
+];
+const METHODS = [
+  {
+    name: 'Sanremo',
+    config: { uuid: 'sanremo' },
+    tools: [{ name: 'Sieve', config: { uuid: 'sieve' } }],
+  },
+  // As an old backup holds it.
+  { name: 'V60', config: { uuid: 'v60' }, tools: null },
+];
+const MILLS = [
+  { name: 'EK 43', config: { uuid: 'ek' } },
+  { name: 'Niche', config: { uuid: 'niche' } },
+];
+
 describe('ReferenceChoiceSheetComponent', () => {
   let fixture: ComponentFixture<ReferenceChoiceSheetComponent>;
   const graphs = signal<unknown[]>([]);
+  let settings: Settings;
+  let opened: jasmine.Spy<typeof FilterSheetComponent.open>;
   const segments = signal<{ open: BrewListRow[]; archive: BrewListRow[] }>({
     open: [],
     archive: [],
@@ -72,29 +104,32 @@ describe('ReferenceChoiceSheetComponent', () => {
       ],
       archive: [row('b4', 10)],
     });
+    settings = new Settings();
+    opened = spyOn(FilterSheetComponent, 'open');
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         { provide: GraphStore, useValue: { entries: graphs } },
-        { provide: BrewListStore, useValue: { segments } },
         {
-          provide: BeanStore,
+          provide: BrewListStore,
           useValue: {
-            entries: signal([
-              { name: 'Kiambu AA', config: { uuid: 'kiambu' } },
-              { name: 'Huila', config: { uuid: 'huila' } },
-            ]),
+            segments,
+            rows: computed(() => [...segments().open, ...segments().archive]),
+            references: signal(brewReferences(BEANS, MILLS, METHODS)),
           },
         },
+        { provide: BeanStore, useValue: { entries: signal(BEANS) } },
+        { provide: PreparationStore, useValue: { entries: signal(METHODS) } },
+        { provide: MillStore, useValue: { entries: signal(MILLS) } },
         {
-          provide: PreparationStore,
+          provide: WaterStore,
           useValue: {
-            entries: signal([{ name: 'Sanremo', config: { uuid: 'sanremo' } }]),
+            entries: signal([{ name: 'Tap', config: { uuid: 'tap' } }]),
           },
         },
         {
           provide: SettingsStore,
-          useValue: { settings: signal(new Settings()) },
+          useFactory: () => ({ settings: signal(settings) }),
         },
         { provide: ModalController, useValue: {} },
         { provide: Platform, useValue: { is: () => false } },
@@ -111,13 +146,34 @@ describe('ReferenceChoiceSheetComponent', () => {
       suggestions(): Row[];
       all(): Row[];
       hits(): string;
-      chips(): { key: string }[];
+      chips(): { key: string; label: string }[];
+      filters(): number;
       query: { set(value: string): void };
       openFilter(): Promise<void>;
       removeChip(key: string): void;
       resetFilters(): void;
       ends(): { first?: string; last?: string };
     };
+  }
+
+  /** Opens the sheet "Sort and filter", which closes with `chosen`. */
+  async function filter(
+    sheet: { openFilter(): Promise<void> },
+    chosen?: Partial<FilterState>,
+  ): Promise<{ model: FilterSheetModel; state: FilterState }> {
+    opened.and.callFake((_modals, _tablet, _model, state) =>
+      Promise.resolve(chosen && { ...state, ...chosen }),
+    );
+    await sheet.openFilter();
+    fixture.detectChanges();
+    const [, , model, state] = opened.calls.mostRecent().args;
+    return { model, state };
+  }
+
+  function useEnglish(): void {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
   }
 
   const keys = (rows: { key: string }[]) => rows.map((one) => one.key);
@@ -201,32 +257,194 @@ describe('ReferenceChoiceSheetComponent', () => {
 
   it('counts after the filters are reset what the list then shows', async () => {
     const sheet = open({ current: 'brew:b3' });
-    let model: FilterSheetModel | undefined;
-    spyOn(FilterSheetComponent, 'open').and.callFake(
-      (_modals, _tablet, given) => {
-        model = given;
-        return Promise.resolve({
-          sort: 'date',
-          reversed: false,
-          only: ['archive'],
-          picked: [],
-        } as FilterState);
-      },
-    );
 
-    await sheet.openFilter();
-    fixture.detectChanges();
+    const { model, state } = await filter(sheet, { only: ['archive'] });
     expect(keys(sheet.all())).toContain('brew:b4');
     expect(keys(sheet.all())).toContain('brew:b3');
     expect(keys(sheet.chips())).toEqual(['archive']);
     // The count of the sheet for no filter is the count of the list then.
-    const reset = { sort: 'date', reversed: false, only: [], picked: [] };
-    const counted = model?.result(reset);
+    const counted = model.result({ ...state, only: [] });
 
     sheet.resetFilters();
     fixture.detectChanges();
     expect(counted).toBe(sheet.hits());
     expect(keys(sheet.all())).not.toContain('brew:b3');
+  });
+
+  it('offers what the brew list filters by, the best brews and the water where the settings have them', async () => {
+    settings.best_brew = true;
+    settings.show_water_section = true;
+    const sheet = open();
+    const offered = async () => {
+      const { model } = await filter(sheet);
+      return {
+        boxes: model.only.map((box) => `${box.value} ${box.count}`),
+        facets: model.facets?.map((facet) => facet.key),
+        range: model.range?.max,
+      };
+    };
+
+    expect(await offered()).toEqual({
+      boxes: ['only 1', 'archive 2', 'favourite 0', 'best_brew 1'],
+      facets: [
+        'bean',
+        'method_of_preparation',
+        'mill',
+        'method_of_preparation_tools',
+        'water',
+      ],
+      range: 5,
+    });
+
+    settings.best_brew = false;
+    settings.show_water_section = false;
+    const plain = await offered();
+    expect(plain.boxes).toEqual(['only 1', 'archive 2', 'favourite 0']);
+    expect(plain.facets).not.toContain('water');
+  });
+
+  it('filters by grinder, with one count on the button of the sheet, in the line and in the list', async () => {
+    useEnglish();
+    segments.set({
+      open: [
+        row('b1', 400, { mill: 'ek' }),
+        row('b2', 200, { mill: 'niche' }),
+        row('b3', 100, { mill: 'ek' }),
+      ],
+      archive: [],
+    });
+    const sheet = open({
+      for: { uuid: 'now', beans: ['kiambu'], methodId: 'sanremo' },
+    });
+    const { model } = await filter(sheet, { facets: { mill: ['ek'] } });
+    const { state } = await filter(sheet);
+
+    expect(keys(sheet.all())).toEqual(['brew:b1', 'brew:b3']);
+    expect(sheet.hits()).toBe('2 results');
+    expect(model.result(state)).toBe('2 results');
+    expect(sheet.chips()).toEqual([{ key: 'mill:ek', label: 'EK 43' }]);
+    expect(sheet.filters()).toBe(1);
+    // Suggestions and "None" make room for what was looked for.
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).not.toContain('Suggestions');
+    expect(text).not.toContain('None');
+  });
+
+  it('counts the boxes with the archive once it is ticked', async () => {
+    segments.set({
+      open: [row('b1', 400, { favourite: true })],
+      archive: [row('b4', 10, { favourite: true })],
+    });
+    const { model, state } = await filter(open());
+
+    expect(model.counts?.(state).get('favourite')).toBe(1);
+    const withArchive = model.counts?.({ ...state, only: ['archive'] });
+    expect(withArchive?.get('favourite')).toBe(2);
+    expect(withArchive?.get('only')).toBe(2);
+    expect(withArchive?.get('archive')).toBe(2);
+  });
+
+  it('takes away only the value of a chip, and keeps the order when reset', async () => {
+    const sheet = open();
+    await filter(sheet, {
+      reversed: true,
+      only: ['archive', 'favourite'],
+      facets: { bean: ['kiambu', 'huila'] },
+    });
+    expect(keys(sheet.chips())).toEqual([
+      'archive',
+      'state:favourite',
+      'bean:kiambu',
+      'bean:huila',
+    ]);
+
+    sheet.removeChip('bean:kiambu');
+    expect(keys(sheet.chips())).toEqual([
+      'archive',
+      'state:favourite',
+      'bean:huila',
+    ]);
+    sheet.removeChip('archive');
+    expect(keys(sheet.chips())).toEqual(['state:favourite', 'bean:huila']);
+
+    sheet.resetFilters();
+    expect(sheet.chips()).toEqual([]);
+    expect(keys(sheet.all())).toEqual([
+      'brew:b3',
+      'brew:b2',
+      'graph:g1',
+      'brew:b1',
+    ]);
+  });
+
+  it('says one sentence at most: the archive, then the scale, then the curves', async () => {
+    useEnglish();
+    segments.set({
+      open: [
+        row('b1', 400, { rating: 4 }),
+        row('b2', 300, { rating: 9, favourite: true }),
+      ],
+      archive: [row('b4', 10, { rating: 4 })],
+    });
+    const { model, state } = await filter(open());
+    const note = (chosen: Partial<FilterState>) =>
+      model.note?.({ ...state, ...chosen });
+    const range = { lower: 4, upper: 5 };
+
+    expect(note({})).toBe('2 more in the archive');
+    expect(note({ range })).toBe('1 more in the archive');
+    expect(note({ range, only: ['archive'] })).toBe(
+      '1 brew is outside the rating scale (above 5).',
+    );
+    expect(note({ only: ['archive', 'favourite'] })).toBe(
+      'Curves without a brew are left out.',
+    );
+    expect(note({ only: ['archive'] })).toBe('');
+  });
+
+  it('leads from no hit to those in the archive, with the focus on its chip', async () => {
+    useEnglish();
+    const sheet = open();
+    const element = fixture.nativeElement as HTMLElement;
+    segments.set({
+      open: [row('b1', 400)],
+      archive: [row('b4', 10, { mill: 'ek' })],
+    });
+    await filter(sheet, { facets: { mill: ['ek'] } });
+
+    const empty = element.querySelector('app-empty-state');
+    expect(empty?.textContent).toContain('No curve matches the filters.');
+    expect(empty?.textContent).toContain('1 more in the archive');
+    const button = empty?.querySelector<HTMLElement>('ion-button');
+    expect(button?.textContent.trim()).toBe('Including archive');
+
+    button?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(keys(sheet.all())).toEqual(['brew:b4']);
+    expect(element.querySelector('app-empty-state')).toBeNull();
+    expect(document.activeElement?.getAttribute('data-key')).toBe('archive');
+  });
+
+  it('says nothing is missing while every curve is on top', () => {
+    graphs.set([graph('g1', 'Turbo', 300)]);
+    segments.set({ open: [], archive: [] });
+    open({ current: 'graph:g1' });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-empty-state'),
+    ).toBeNull();
+  });
+
+  it('searches only once typing pauses, by roaster and without accents too', () => {
+    const sheet = open();
+    const field = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLIonSearchbarElement>('ion-searchbar');
+    expect(field?.debounce).toBe(300);
+
+    sheet.query.set('jose');
+    expect(keys(sheet.all())).toEqual(['brew:b2', 'brew:b3']);
   });
 
   it(
@@ -241,7 +459,7 @@ describe('ReferenceChoiceSheetComponent', () => {
       TestBed.inject(TranslateService).use('en');
       const announce = spyOn(TestBed.inject(Announcer), 'announce');
       const sheet = open();
-      spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      opened.and.resolveTo({
         sort: 'date',
         reversed: false,
         only: ['only'],

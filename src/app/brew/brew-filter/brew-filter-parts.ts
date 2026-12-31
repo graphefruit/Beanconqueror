@@ -155,15 +155,21 @@ export class BrewFilterParts {
     };
   }
 
-  /** The boxes under "Filter", the best brews only where the settings have them. */
-  public boxes(count: (state: BrewState) => number): FilterStateOption[] {
-    return BREW_STATES.filter(
-      (state) => state !== 'best_brew' || this.settings().best_brew,
-    ).map((state) => ({
-      value: state,
-      label: this.t(STATE_KEYS[state]),
-      count: count(state),
-    }));
+  /**
+   * The boxes of `states` under "Filter", the best brews only where the
+   * settings have them.
+   */
+  public boxes(
+    states: readonly BrewState[],
+    count: (state: BrewState) => number,
+  ): FilterStateOption[] {
+    return states
+      .filter((state) => state !== 'best_brew' || this.settings().best_brew)
+      .map((state) => ({
+        value: state,
+        label: this.t(STATE_KEYS[state]),
+        count: count(state),
+      }));
   }
 
   /**

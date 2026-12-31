@@ -75,6 +75,7 @@ import {
 import {
   BREW_SHOW,
   BREW_START,
+  BREW_STATES,
   brewFilterCount,
   brewFilterValues,
   brewListRows,
@@ -774,7 +775,7 @@ export class BrewPage {
     states: readonly BrewSegment[],
     tally: Record<BrewSegment, Record<BrewState, number>>,
   ): FilterStateOption[] {
-    return this.parts.boxes((state) =>
+    return this.parts.boxes(BREW_STATES, (state) =>
       states.reduce((sum, segment) => sum + tally[segment][state], 0),
     );
   }
