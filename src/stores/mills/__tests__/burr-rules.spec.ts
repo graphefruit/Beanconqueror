@@ -271,6 +271,30 @@ describe('burr rules', () => {
       expect(result.size).toBe(2);
     });
 
+    it('takes the last grind size entered, also where a later brew has none', () => {
+      const result = burrUses(
+        [
+          { ...brew({ at: CREATED + 10, grind: '14.5' }), mill_speed: 900 },
+          brew({ at: CREATED + 10, grind: '15' }),
+          brew({ at: CREATED + 30, grind: '' }),
+          brew({ at: CREATED + 20, grind: '0' }),
+          brew({ at: (CREATED + 5) * 1000, burr: 'ssp', grind: '38' }),
+          brew({ at: CREATED + 6, burr: 'ssp', grind: '39' }),
+        ],
+        mill([BASE, SSP]),
+      );
+      // The last use counts without a grind size; of two at the same time
+      // the one stored first gives the grind size.
+      expect(result.get('df64')).toEqual(
+        jasmine.objectContaining({
+          lastAt: CREATED + 30,
+          lastGrind: '14.5',
+          lastSpeed: 900,
+        }),
+      );
+      expect(result.get('ssp')?.lastGrind).toBe('39');
+    });
+
     it('keys a grinder without burrs by its own uuid', () => {
       const result = burrUses([brew({ grind: '3' })], mill());
       expect(result.get('df64')?.brews).toBe(1);

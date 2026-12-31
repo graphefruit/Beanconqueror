@@ -34,7 +34,7 @@ ion-label p {
   color: var(--bq-text-secondary);
 }
 
-// A row of the statistics as text: bean and most used value, then the
+// A row of the statistics as text: bean and last setting, then the
 // numbers. At large text sizes the two text lines stack.
 .line {
   display: flex;
@@ -75,7 +75,7 @@ ion-label p {
   overflow-wrap: anywhere;
 }
 
-.most,
+.last,
 .bottom {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);

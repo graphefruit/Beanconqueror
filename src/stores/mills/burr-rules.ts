@@ -2,6 +2,7 @@ import { IGrindScale, IMill, IMillBurr } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { grindScaleOf } from './grind-scale';
+import { brewSeconds, LastGrind, laterGrind } from './last-grind';
 import { scaleFit } from './mill-rules';
 
 /**
@@ -30,8 +31,10 @@ export interface BurrUse {
   readonly brews: number;
   /** Unix seconds of the newest brew. */
   readonly lastAt: number;
-  /** Grind size of the newest brew, as text. */
+  /** The grind size entered last, as text; '' without one. */
   readonly lastGrind: string;
+  /** Speed of the grinder in the same brew, where it has one. */
+  readonly lastSpeed?: number;
   /** Ground coffee in grams, for seasoning new burrs. */
   readonly grams: number;
 }
@@ -167,26 +170,33 @@ export function burrUses(
   storedBrews: readonly unknown[],
   mill: BurrMill,
 ): Map<string, BurrUse> {
-  const result = new Map<string, BurrUse>();
+  const sums = new Map<
+    string,
+    { brews: number; lastAt: number; grams: number; last?: LastGrind }
+  >();
   for (const brew of storedBrews) {
     if (!isStoredObject(brew) || field(brew, 'mill', '') !== mill.config.uuid) {
       continue;
     }
     const id = burrIdOfBrew(mill, { mill_burr: field(brew, 'mill_burr', '') });
-    const config = field(brew, 'config', null) as {
-      unix_timestamp?: unknown;
-    } | null;
-    const at = seconds(config?.unix_timestamp);
-    const use = result.get(id);
-    const newer = !use || at >= use.lastAt;
-    result.set(id, {
-      brews: (use?.brews ?? 0) + 1,
-      lastAt: newer ? at : use.lastAt,
-      lastGrind: newer ? grindText(brew) : use.lastGrind,
-      grams: (use?.grams ?? 0) + gramsOf(brew),
-    });
+    const at = brewSeconds(brew);
+    const sum = sums.get(id) ?? { brews: 0, lastAt: 0, grams: 0 };
+    sums.set(id, sum);
+    sum.brews++;
+    sum.lastAt = Math.max(sum.lastAt, at);
+    sum.grams += gramsOf(brew);
+    sum.last = laterGrind(sum.last, brew, at);
   }
-  return result;
+  return new Map(
+    [...sums].map(([id, { last, ...sum }]) => [
+      id,
+      {
+        ...sum,
+        lastGrind: last?.text ?? '',
+        ...(last?.speed ? { lastSpeed: last.speed } : {}),
+      },
+    ]),
+  );
 }
 
 /**
@@ -206,7 +216,7 @@ export function shownBurrName(
 export interface BurrChoice {
   readonly burr: string;
   readonly name: string;
-  /** Grind size of the newest brew with these burrs, '' without one. */
+  /** The grind size entered last with these burrs, '' without one. */
   readonly lastGrind: string;
   /** Whether a new brew gets these burrs without a choice. */
   readonly installed: boolean;
@@ -245,11 +255,6 @@ export function burrChoices(
 /** "Grinder – Burrs", as the brew form names a grinder with several burrs. */
 export function burrLabel(millName: string, burrName: string): string {
   return `${millName} – ${burrName}`;
-}
-
-function grindText(brew: Record<string, unknown>): string {
-  const raw = field(brew, 'grind_size', '');
-  return typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '';
 }
 
 function gramsOf(brew: Record<string, unknown>): number {

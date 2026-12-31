@@ -1,7 +1,8 @@
 import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
-import { field, isStoredObject, textField } from '../core/stored-entry-fields';
+import { field, isStoredObject } from '../core/stored-entry-fields';
 import type { BurrUse } from '../mills/burr-rules';
+import { enteredGrind } from '../mills/last-grind';
 import type { StoredBrew } from './brew-overview-rules';
 
 /**
@@ -108,12 +109,6 @@ export function millKey(
   return [mill, burr === mill ? '' : burr, preparation].join('\u0000');
 }
 
-function grindOf(brew: Record<string, unknown>): string | undefined {
-  const text = textField(brew, 'grind_size');
-  const trimmed = text.trim();
-  return trimmed === '' || trimmed === '0' ? undefined : text;
-}
-
 function positive(brew: Record<string, unknown>, name: string): number {
   const value = field(brew, name, 0);
   return typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -213,7 +208,7 @@ function addGrind(
   index: Filling,
   { brew, made, preparation, group, mill, burr }: ReadBrew,
 ): void {
-  const grind = grindOf(brew);
+  const grind = enteredGrind(brew);
   const speed = positive(brew, 'mill_speed') || undefined;
   const timer = timerOf(brew);
   if (grind === undefined && speed === undefined && timer === undefined) {

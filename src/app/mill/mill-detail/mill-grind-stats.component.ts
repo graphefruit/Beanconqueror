@@ -26,10 +26,16 @@ import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
+  burrsOf,
+  burrUses,
+  installedBurr,
+} from '../../../stores/mills/burr-rules';
+import {
   formatGrind,
   grindRangeEnds,
   grindScaleOf,
   hearGrind,
+  shownGrind,
 } from '../../../stores/mills/grind-scale';
 import {
   BestBrew,
@@ -37,9 +43,11 @@ import {
   millGrindStats,
 } from '../../../stores/mills/grind-stats';
 import {
+  beanState,
   preparationChips,
   StatSection,
   statSections,
+  visibleRows,
 } from '../../../stores/mills/mill-detail-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { ratingDisplay } from '../../../stores/settings/settings-view-rules';
@@ -52,7 +60,7 @@ interface StatLine {
   readonly key: string;
   readonly row: GrindStatRow;
   readonly bean: string;
-  readonly most: string;
+  readonly last: string;
   readonly brews: string;
   readonly range: string;
   readonly best: string;
@@ -62,7 +70,12 @@ interface StatLine {
 interface ShownSection {
   readonly section: StatSection;
   readonly heading: string | undefined;
-  readonly lines: readonly StatLine[];
+  /** Beans in stock without a heading, then more of them, then the frozen ones. */
+  readonly groups: readonly {
+    readonly key: string;
+    readonly heading: string;
+    readonly lines: readonly StatLine[];
+  }[];
 }
 
 interface BestLine {
@@ -79,10 +92,11 @@ const ALL = '';
 
 /**
  * "Grind size per bean and preparation" of the grinder detail:
- * chips per preparation, a row per bean as text, no slider: its
- * most used setting, its range and that of the best brew; a heading per
- * burrs, each read in its own scale. A row opens the brews it sums up. Below, the three best brews.
- * Computed when the detail opens, from the brews of the grinder only.
+ * chips per preparation, a row per bean in stock or frozen as text, no
+ * slider: its last setting, its range with the most used one and that of the
+ * best brew; a heading per burrs. A row opens the brews it sums up. Below,
+ * the three best brews, also of archived beans. Computed when the detail
+ * opens, from the brews of the grinder only.
  */
 @Component({
   selector: 'app-mill-grind-stats',
@@ -114,12 +128,15 @@ const ALL = '';
           class="chips"
           [label]="'MILL_STATS_PREPARATION' | translate"
           [options]="chips()"
-          [(value)]="preparation"
+          [value]="chosen()"
+          (valueChange)="preparation.set($event ?? '')"
         />
       }
       <div class="bq-card card">
         @if (!hasBrews()) {
           <p class="note">{{ 'MILL_STATS_NONE' | translate }}</p>
+        } @else if (rows().length === 0) {
+          <p class="note">{{ 'MILL_STATS_ALL_ARCHIVED' | translate }}</p>
         } @else {
           @for (shown of sections(); track shown.section.burr) {
             @if (shown.heading) {
@@ -127,35 +144,44 @@ const ALL = '';
                 shown.heading
               }}</app-section-title>
             }
-            @for (line of shown.lines; track line.key) {
-              <button
-                type="button"
-                class="line"
-                (click)="open(shown.section, line.row)"
-              >
-                <span class="visually-hidden">{{ line.said }}</span>
-                <span class="top" aria-hidden="true">
-                  <b class="bean">{{ line.bean }}</b>
-                  @if (line.most) {
-                    <span class="most">{{ line.most }}</span>
-                  }
-                </span>
-                <span class="bottom" aria-hidden="true">
-                  <span>{{ line.brews }}</span>
-                  <span
-                    >{{ line.range }}
-                    @if (line.best) {
-                      · {{ line.best }}
+            @for (group of shown.groups; track group.key) {
+              @if (group.heading) {
+                <app-section-title
+                  class="burr"
+                  [level]="shown.heading ? 4 : 3"
+                  >{{ group.heading }}</app-section-title
+                >
+              }
+              @for (line of group.lines; track line.key) {
+                <button
+                  type="button"
+                  class="line"
+                  (click)="open(shown.section, line.row)"
+                >
+                  <span class="visually-hidden">{{ line.said }}</span>
+                  <span class="top" aria-hidden="true">
+                    <b class="bean">{{ line.bean }}</b>
+                    @if (line.last) {
+                      <span class="last">{{ line.last }}</span>
                     }
                   </span>
-                </span>
-              </button>
+                  <span class="bottom" aria-hidden="true">
+                    <span>{{ line.brews }}</span>
+                    <span
+                      >{{ line.range }}
+                      @if (line.best) {
+                        · {{ line.best }}
+                      }
+                    </span>
+                  </span>
+                </button>
+              }
             } @empty {
               <p class="note">
                 {{
-                  (shown.heading
-                    ? 'MILL_STATS_NONE_BURR'
-                    : 'MILL_STATS_NONE_PREPARATION'
+                  (shown.section.hasBrews
+                    ? 'MILL_STATS_ALL_ARCHIVED_BURR'
+                    : 'MILL_STATS_NONE_BURR'
                   ) | translate
                 }}
               </p>
@@ -208,11 +234,11 @@ export class MillGrindStatsComponent {
 
   private readonly language = appLanguage();
 
+  private readonly brews = computed(() =>
+    this.usage.storedBrewsOf('mill', this.mill().config.uuid),
+  );
   private readonly stats = computed(() =>
-    millGrindStats(
-      this.usage.storedBrewsOf('mill', this.mill().config.uuid),
-      this.mill(),
-    ),
+    millGrindStats(this.brews(), this.mill()),
   );
   protected readonly hasBrews = computed(() => this.stats().rows.length > 0);
 
@@ -221,11 +247,15 @@ export class MillGrindStatsComponent {
     () => grindScaleOf(this.mill()).kind === 'text',
   );
 
-  private readonly beanNames = computed(
-    () =>
-      new Map(
-        this.beans.entries().map((bean) => [bean.config.uuid, bean.name]),
-      ),
+  private readonly beansByUuid = computed(
+    () => new Map(this.beans.entries().map((bean) => [bean.config.uuid, bean])),
+  );
+  private readonly stateOf = computed(() => {
+    const beans = this.beansByUuid();
+    return (row: GrindStatRow) => beanState(beans.get(row.bean));
+  });
+  protected readonly rows = computed(() =>
+    visibleRows(this.stats().rows, this.stateOf()),
   );
   private readonly preparationNames = computed(
     () =>
@@ -236,34 +266,69 @@ export class MillGrindStatsComponent {
       ),
   );
 
-  /** "All · 41" and one per preparation; offered from two preparations. */
+  /**
+   * "All · 13" and one per preparation with the number of its rows; offered
+   * from two preparations.
+   */
   protected readonly chips = computed((): ChoiceOption<string>[] => {
-    const chips = preparationChips(this.stats().rows);
-    const total = chips.reduce((sum, chip) => sum + chip.brews, 0);
+    const chips = preparationChips(this.rows());
     const label = (name: string, count: number) =>
       `${name} · ${this.number(count)}`;
     return [
-      { value: ALL, label: label(this.t('MILL_STATS_ALL'), total) },
+      {
+        value: ALL,
+        label: label(this.t('MILL_STATS_ALL'), this.rows().length),
+      },
       ...chips.map((chip) => ({
         value: chip.preparation,
-        label: label(this.preparationName(chip.preparation), chip.brews),
+        label: label(this.preparationName(chip.preparation), chip.rows),
       })),
     ];
   });
 
-  protected readonly sections = computed((): ShownSection[] => {
-    // A preparation without brews any more counts as all.
-    const chosen = this.chips().some(
-      (chip) => chip.value === this.preparation(),
-    )
+  /** A preparation without rows any more counts as all, and so does the only one. */
+  protected readonly chosen = computed(() =>
+    this.chips().length > 2 &&
+    this.chips().some((chip) => chip.value === this.preparation())
       ? this.preparation()
-      : ALL;
-    return statSections(this.stats(), this.mill(), chosen).map((section) => ({
-      section,
-      heading: section.name,
-      lines: section.rows.map((row) => this.line(section, row)),
-    }));
+      : ALL,
+  );
+
+  private readonly installed = computed(() => {
+    const mill = this.mill();
+    return burrsOf(mill).length >= 2
+      ? installedBurr(mill, burrUses(this.brews(), mill))?.config.uuid
+      : undefined;
   });
+
+  protected readonly sections = computed((): ShownSection[] =>
+    statSections(this.stats(), this.mill(), {
+      preparation: this.chosen(),
+      stateOf: this.stateOf(),
+      installed: this.installed(),
+    }).map((section) => {
+      const group = (
+        key: string,
+        name: string,
+        rows: readonly GrindStatRow[],
+      ) => ({
+        key,
+        heading: name
+          ? `${this.t(name)}\u00a0· ${this.number(rows.length)}`
+          : '',
+        lines: rows.map((row) => this.line(section, row)),
+      });
+      return {
+        section,
+        heading: section.name,
+        groups: [
+          group('open', '', section.open),
+          group('more', 'MILL_STATS_MORE', section.more),
+          group('frozen', 'FROZEN_BEANS', section.frozen),
+        ].filter((one) => one.lines.length > 0),
+      };
+    }),
+  );
 
   protected readonly best = computed((): BestLine[] => {
     const scale = grindScaleOf(this.mill());
@@ -322,13 +387,11 @@ export class MillGrindStatsComponent {
   }
 
   private line(section: StatSection, row: GrindStatRow): StatLine {
-    const scale = section.scale;
+    const scale = grindScaleOf(this.mill());
     const bean = this.beanName(row.bean);
     const preparation = this.preparationName(row.preparation);
-    const fits = row.min !== undefined && row.max !== undefined;
-    const ends = fits
-      ? grindRangeEnds(row.min, row.max, scale, this.language())
-      : [];
+    const last = this.lastOf(row, scale);
+    const range = this.rangeOf(row, scale);
     const best = this.bestOf(row, scale);
     const brews = countKey('MILL_CARD_SAY_BREWS', row.brews, this.language());
     const said = [
@@ -336,20 +399,8 @@ export class MillGrindStatsComponent {
       preparation,
       section.name ? this.t('MILL_STATS_SAY_BURR', { name: section.name }) : '',
       this.t(brews.key, { count: this.number(row.brews) }),
-      !fits
-        ? this.t('MILL_STATS_ONLY_TEXT')
-        : ends.length === 1
-          ? this.heard(row.max, scale)
-          : this.t('MILL_STATS_SAY_RANGE', {
-              // "22 to 25 clicks": the unit once, with the second value.
-              min: ends[0],
-              max: this.heard(row.max, scale),
-            }),
-      row.mostFrequent !== undefined
-        ? this.t('MILL_STATS_SAY_MOST', {
-            value: this.heard(row.mostFrequent, scale),
-          })
-        : '',
+      last?.said ?? '',
+      range.said,
       best?.said ?? '',
       this.t('MILL_STATS_SAY_OPEN'),
     ];
@@ -357,17 +408,65 @@ export class MillGrindStatsComponent {
       key: `${row.bean}\u0000${row.preparation}`,
       row,
       bean,
-      most:
-        row.mostFrequent !== undefined
-          ? this.t('MILL_STATS_MOST', {
-              value: this.grind(row.mostFrequent, scale),
-            })
-          : '',
+      last: last?.shown ?? '',
       brews: `${preparation} · ${this.number(row.brews)}×`,
-      range: fits ? ends.join('–') : this.t('MILL_STATS_ONLY_TEXT'),
+      range: range.shown,
       best: best?.shown ?? '',
       said: said.filter((part) => part !== '').join(', '),
     };
+  }
+
+  /** "last 14.5", shown and said; undefined where none was entered. */
+  private lastOf(
+    { last }: GrindStatRow,
+    scale: IGrindScale,
+  ): { shown: string; said: string } | undefined {
+    if (!last) {
+      return undefined;
+    }
+    const shown = shownGrind(last.text, scale, this.language());
+    const said =
+      last.grind === undefined ? shown : this.heard(last.grind, scale);
+    return {
+      shown: this.t('MILL_DETAIL_LAST', { grind: shown }),
+      said: this.t('MILL_DETAIL_LAST', { grind: said }),
+    };
+  }
+
+  /**
+   * "30–33, mostly 32", shown and said; the most used setting only where it
+   * is not the last one.
+   */
+  private rangeOf(
+    { min, max, mostFrequent, last }: GrindStatRow,
+    scale: IGrindScale,
+  ): { shown: string; said: string } {
+    if (min === undefined || max === undefined || mostFrequent === undefined) {
+      const text = this.t('MILL_STATS_ONLY_TEXT');
+      return { shown: text, said: text };
+    }
+    const ends = grindRangeEnds(min, max, scale, this.language());
+    const shown = [ends.join('–')];
+    // "22 to 25 clicks": the unit once, with the second value.
+    const said = [
+      ends.length === 1
+        ? this.heard(max, scale)
+        : this.t('MILL_STATS_SAY_RANGE', {
+            min: ends[0],
+            max: this.heard(max, scale),
+          }),
+    ];
+    if (mostFrequent !== last?.grind) {
+      shown.push(
+        this.t('MILL_STATS_MOST', { value: this.grind(mostFrequent, scale) }),
+      );
+      said.push(
+        this.t('MILL_STATS_SAY_MOST', {
+          value: this.heard(mostFrequent, scale),
+        }),
+      );
+    }
+    return { shown: shown.join(', '), said: said.join(', ') };
   }
 
   /** The best brew of a row, shown and said; undefined without a rating. */
@@ -446,7 +545,7 @@ export class MillGrindStatsComponent {
   }
 
   private beanName(uuid: string): string {
-    return this.beanNames().get(uuid) || this.t('MILL_STATS_UNKNOWN');
+    return this.beansByUuid().get(uuid)?.name || this.t('MILL_STATS_UNKNOWN');
   }
 
   private preparationName(uuid: string): string {
