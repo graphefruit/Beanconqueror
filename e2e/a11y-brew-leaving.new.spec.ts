@@ -11,7 +11,7 @@ import {
   startBrew,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastEdge } from './support/toast';
 
 /**
  * Nothing of a brew is lost without a question, whichever way somebody leaves its form. The
@@ -87,21 +87,20 @@ test.describe('a brew that was begun', () => {
     page,
   }) => {
     const newBrew = page.getByRole('button', { name: 'New brew' });
-    const topOf = async (message: string) =>
-      (await toast(page, message).boundingBox())?.y;
     await dose(page).fill('19');
     await leaveBrewForm(page);
     await answer(page, 'Keep').click();
     await expect(newBrew).toBeFocused();
-    const top = await topOf('Draft kept');
+    const edge = await toastEdge(page, 'Draft kept');
 
     await toastButton(page, 'Draft kept', 'Discard').press('Enter');
     await expect(newBrew).toBeFocused();
-    expect(await topOf('Draft discarded')).toBe(top);
+    expect(await toastEdge(page, 'Draft discarded')).toBe(edge);
 
     await toastButton(page, 'Draft discarded', 'Undo').press('Enter');
     await expect(newBrew).toBeFocused();
-    expect(await topOf('Draft is back')).toBe(top);
+    await expect(toast(page, 'Draft is back')).toBeVisible();
+    expect(await toastEdge(page, 'Draft is back')).toBe(edge);
   });
 
   test('waits no more once all of it was taken out again', async ({ page }) => {
