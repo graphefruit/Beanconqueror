@@ -99,7 +99,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     await choose();
 
     expect(opened()[0].component).toBe(GrindHistorySheetComponent);
-    expect(opened()[0].cssClass).toContain('bq-sheet--flat');
+    expect(opened()[0].cssClass).toContain('bq-sheet');
     expect(shown().of).toEqual(['kenya', 'niche', 'Stock', 'espresso']);
     expect(rows().map(({ stored, isSet }) => [stored, isSet])).toEqual([
       ['14.5', true],

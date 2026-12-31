@@ -41,6 +41,26 @@ async function expectSections(items: Locator): Promise<void> {
   }
 }
 
+/** Whether an area is drawn behind the symbol of a section. */
+function hasPill(item: Locator): Promise<boolean> {
+  return item.evaluate((element) => {
+    // A tab is a button in the shadow root of its host.
+    const root = element.getRootNode();
+    const host = root instanceof ShadowRoot ? root.host : element;
+    const ground = getComputedStyle(
+      host.querySelector('ion-icon')!,
+    ).backgroundColor;
+    return !ground.endsWith(', 0)');
+  });
+}
+
+/** The section shown has an area behind its symbol, no other has one. */
+async function expectPillBehind(items: Locator, shown: number): Promise<void> {
+  for (let index = 0; index < SECTIONS.length; index++) {
+    await expect.poll(() => hasPill(items.nth(index))).toBe(index === shown);
+  }
+}
+
 test.describe('a landscape tablet', () => {
   test.use(screenOf(1024, 768));
 
@@ -82,6 +102,17 @@ test.describe('a landscape tablet', () => {
     await expect(page).toHaveURL(/\/home\/beans$/);
     await expect(beans).toHaveAttribute('aria-current', 'page');
     await expect(beans).toBeFocused();
+  });
+
+  test('tells the section by a pill, also in high contrast', async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await mainNavItem(page, 'Beans').click();
+
+    await expectPillBehind(railLinks(page), 2);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expectPillBehind(railLinks(page), 2);
   });
 
   test('has no accessibility violations in light and dark', async ({
@@ -131,6 +162,16 @@ test.describe('a portrait tablet', () => {
 
     await expectSections(tabs(page));
     await expect(railLinks(page)).toHaveCount(0);
+  });
+
+  test('tells the section by a pill in the tab bar, also in high contrast', async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+
+    await expectPillBehind(tabs(page), 0);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expectPillBehind(tabs(page), 0);
   });
 });
 

@@ -13,7 +13,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, removeOutline } from 'ionicons/icons';
+import { addOutline, closeOutline, removeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -59,6 +59,9 @@ function documentLanguage(): string {
  * a focused button again when it changes. A button at its end stays
  * focusable and does nothing, so the focus is not lost on the last step.
  *
+ * In a row it is one pill as wide as its longest value from the start. With
+ * `off` it takes the line below its name on a phone (`.bq-stepper-row`).
+ *
  * With `big` it leads a sheet of its own: the number large between two circles,
  * its name and `source` below, and − and + go on while they are held down. A tap
  * anywhere between them selects the number, so what is typed takes its place.
@@ -75,7 +78,13 @@ function documentLanguage(): string {
   ],
   templateUrl: './stepper.component.html',
   styleUrl: './stepper.component.scss',
-  host: { '[class.big]': 'big()', '(click)': 'focusField($event)' },
+  host: {
+    '[class.big]': 'big()',
+    '[class.can-switch-off]': 'canSwitchOff()',
+    '[class.is-off]': 'isOff()',
+    '[class.with-unit]': '!!unit()',
+    '(click)': 'focusField($event)',
+  },
 })
 export class StepperComponent {
   /** Name of the value as shown next to the stepper, e.g. "Timer start from". */
@@ -94,6 +103,11 @@ export class StepperComponent {
   public readonly off = input<boolean | null>(null);
   public readonly min = input.required<number>();
   public readonly max = input.required<number>();
+  /**
+   * The largest value `max` can become where it depends on another field; the
+   * place of the value is as wide as that from the start.
+   */
+  public readonly longest = input<number | null>(null);
   public readonly step = input(1);
   /** Where − stops; `min` by default. A typed value may go down to `min`. */
   public readonly stepMin = input<number | null>(null);
@@ -168,7 +182,7 @@ export class StepperComponent {
   protected readonly textBefore = signal<string | null>(null);
   /** The value when typing began; undefined while nobody types. */
   private valueBefore: number | null | undefined;
-  /** The text of the field, which a big one is as wide as. */
+  /** The text of the field, which gives it its width. */
   protected readonly text = linkedSignal<string, string>({
     source: () => this.shown(),
     computation: (shown, before) =>
@@ -176,8 +190,20 @@ export class StepperComponent {
   });
   /** The last step of a key in a big one, where its digits roll. */
   protected readonly stepped = signal<DigitStep | null>(null);
-  /** Characters of the shown value, for the width of its field. */
-  protected readonly chars = computed(() => Math.max(this.shown().length, 1));
+  /**
+   * Characters of the longest value within the bounds, with the decimals of a
+   * step beside each end: neither a step nor "off" changes the width.
+   */
+  protected readonly room = computed(() => {
+    const { min, max, step } = this.bounds();
+    const end = Math.max(max, this.longest() ?? max);
+    return Math.max(
+      this.shown().length,
+      ...[min, min + step, end - step, end].map(
+        (value) => this.show(value).length,
+      ),
+    );
+  });
   /** The value as said; undefined when not set. */
   protected readonly spoken = computed(() =>
     this.isUnset() ? undefined : this.say(this.value()),
@@ -187,14 +213,21 @@ export class StepperComponent {
   );
 
   public constructor() {
-    addIcons({ addOutline, removeOutline });
+    addIcons({ addOutline, closeOutline, removeOutline });
   }
 
-  /** A tap anywhere between the keys of a big one leads into the field. */
+  /** A tap anywhere between the keys leads into the field. */
   protected focusField(event: Event): void {
-    if (this.big() && (event.target as Element).closest('.value')) {
+    if ((event.target as Element).closest('.value')) {
       this.field().nativeElement.focus();
     }
+  }
+
+  /** Characters in the field, which is as wide as they are. */
+  protected chars(offWord: string): number {
+    const text =
+      this.textBefore() !== null || !this.isOff() ? this.text() : offWord;
+    return Math.max(text.length, 1);
   }
 
   protected change(

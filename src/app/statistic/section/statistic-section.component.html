@@ -2,8 +2,10 @@
   @if (page() === 'beans') {
     <!-- The choice is no sixth period: it stands above the period and replaces it with the stock. -->
     <!-- Said once, as the name of the group. -->
-    <p class="which" id="statistic-which-beans" aria-hidden="true">{{ 'STATISTIC_BEANS_WHICH' | translate }}</p>
-    <app-choice-rows labelledBy="statistic-which-beans" [pill]="true" [options]="scopes()" [value]="scope()" (chosen)="chooseScope($event)" />
+    <p class="which" aria-hidden="true">{{ 'STATISTIC_BEANS_WHICH' | translate }}</p>
+    <div class="scopes">
+      <app-segment label="STATISTIC_BEANS_WHICH" [options]="scopes" [value]="scope()" (valueChange)="chooseScope($event)" />
+    </div>
     @if (scope() === 'active') {
       <ion-list class="bq-rows stock" inset>
         <ion-item lines="none">

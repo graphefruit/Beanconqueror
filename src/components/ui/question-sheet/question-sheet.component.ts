@@ -109,7 +109,6 @@ export class QuestionSheetComponent {
       above,
       label: question.title,
       alert: true,
-      flat: true,
       focus: true,
     });
     return role === ANSWERED ? data : undefined;

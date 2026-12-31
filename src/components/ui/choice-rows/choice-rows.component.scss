@@ -1,18 +1,13 @@
-// Measures of the design: rows of at least 60 in a card,
-// the mark at the start on the line of the name, the name in the body size
-// with its hint below; the content stands in the middle of the row.
+// Rows of 52 on the ground of a sheet, the mark at the start on the line of the
+// name, the name at the edge of the title of the sheet with its hint below; the
+// pressed ground and the ring reach 10 beyond the words.
 :host {
+  --row-reach: calc(var(--bq-space-1) * 2.5);
   display: block;
-  container-type: inline-size;
 }
 
 .rows {
-  margin: 0 var(--bq-gutter);
-  overflow: hidden;
-  border: 1px solid var(--bq-card-edge);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
+  margin-inline: calc(var(--bq-gutter) - var(--row-reach));
 }
 
 .row {
@@ -21,39 +16,45 @@
   align-content: center;
   align-items: start;
   column-gap: var(--bq-space-3);
-  min-height: 60px;
-  padding: var(--bq-space-2) var(--bq-card-pad);
+  min-height: var(--bq-row-height);
+  padding: var(--bq-space-3) var(--row-reach);
   color: var(--bq-text-primary);
   cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
 }
 
 .row + .row {
-  border-top: 1px solid var(--bq-border-subtle);
+  border-top: 1px solid var(--bq-card-line);
 }
 
 .row:focus-visible {
   outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  border-radius: var(--bq-radius-tile);
 }
 
+// 22 as every mark in a sheet.
 .mark {
+  --mark: calc(var(--bq-space-1) * 5.5);
   box-sizing: border-box;
   margin-top: calc(
-    (var(--bq-type-body) * var(--bq-leading-body) - var(--bq-control-size)) / 2
+    (var(--bq-type-body) * var(--bq-leading-body) - var(--mark)) / 2
   );
-  width: var(--bq-control-size);
-  height: var(--bq-control-size);
+  width: var(--mark);
+  height: var(--mark);
   border: var(--bq-control-border-width) solid var(--bq-control-border);
   border-radius: 50%;
   background: var(--bq-control-surface);
 }
 
-// The chosen row: a dot in the ring, in the colour of the text.
 .row[aria-checked='true'] .mark {
-  border-color: var(--bq-text-primary);
+  border-color: var(--bq-action-primary);
   background: radial-gradient(
     circle,
-    var(--bq-text-primary) 0 40%,
+    var(--bq-action-primary) 0 40%,
     transparent 42%
   );
 }
@@ -67,6 +68,7 @@
 
 .label {
   font-size: var(--bq-type-body);
+  font-weight: 600;
   line-height: var(--bq-leading-body);
   overflow-wrap: break-word;
 }
@@ -77,25 +79,6 @@
   color: var(--bq-text-secondary);
   white-space: pre-line;
   overflow-wrap: break-word;
-}
-
-// Flush: the rows of a choice at the top of a sheet stand on its ground,
-// across its whole width, without lines between them.
-:host(.flush) .rows {
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-:host(.flush) .row {
-  min-height: var(--bq-space-12);
-  padding: var(--bq-space-3);
-}
-
-:host(.flush) .row + .row {
-  border-top: 0;
 }
 
 // A row that cannot be chosen: its name and mark faded, its hint (the
@@ -113,42 +96,5 @@
 @media (forced-colors: active) {
   .row[aria-checked='true'] .mark {
     background: CanvasText;
-  }
-}
-
-// The pill (as in "Which beans"): a segment of two words while each has the
-// room of about eight letters; else the rows above.
-@container (min-width: 16em) {
-  :host(.pill) .rows {
-    display: flex;
-    gap: var(--bq-space-1);
-    padding: var(--bq-space-1);
-    border: 1px solid var(--bq-border-strong);
-    border-radius: var(--bq-radius-pill);
-    background: var(--bq-segment-track);
-    box-shadow: none;
-  }
-
-  :host(.pill) .row {
-    display: flex;
-    flex: 1 1 0;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--bq-touch-target);
-    padding: var(--bq-space-1) var(--bq-space-3);
-    border: 0;
-    border-radius: var(--bq-radius-pill);
-    text-align: center;
-  }
-
-  :host(.pill) .row[aria-checked='true'] {
-    background: var(--bq-segment-selected);
-    box-shadow: var(--bq-shadow-segment);
-    font-weight: 600;
-  }
-
-  :host(.pill) .mark,
-  :host(.pill) .hint {
-    display: none;
   }
 }

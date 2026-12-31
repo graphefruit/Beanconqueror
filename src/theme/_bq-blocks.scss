@@ -87,9 +87,12 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // The quiet edge of the outline, not the ink of its words.
-    ion-button.bq-secondary:not([color]) {
-      --border-color: var(--bq-border-strong);
-      --border-width: 1.5px;
+    ion-button.bq-secondary {
+      --border-width: 1px;
+
+      &:not([color]) {
+        --border-color: var(--bq-border-field);
+      }
     }
 
     // A text button beside them, e.g. Cancel, in coral.
@@ -148,36 +151,25 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // Ionic sets the room for the icon and the clear button in rem, which grows
-  // with the text size and leaves little for the text. It follows the icons.
-  ion-searchbar.settings-search.md .searchbar-input {
-    padding-inline-start: calc(
-      var(--bq-space-4) + 1.3125rem + var(--bq-space-2)
-    );
-    padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
-  }
-
-  // The search of a page or a sheet: a box as high as the button beside it plus
-  // its 1px edge, the magnifier 20 at 12 from the edge and 8 before the text, 4 at
-  // the end; the clear button (44) only with a text. Ionic renders the field in
-  // the light DOM.
+  // The search of a page or a sheet: a box of 44 with the edge of a field, the
+  // magnifier 20 at 12 from the edge and 8 before the text, 4 at the end; the
+  // clear button (44) only with a text. Ionic renders the field in the light DOM.
   ion-searchbar.bq-search {
     --bq-search-icon: calc(var(--bq-space-4) + var(--bq-space-1));
-    --background: var(--bq-surface-icon);
-    --border-radius: var(--bq-radius-tile);
+    --background: var(--bq-surface-card);
+    --border-radius: var(--bq-radius-field);
     --box-shadow: none;
     --icon-color: var(--bq-text-secondary);
 
     .searchbar-input {
-      min-height: calc(
-        var(--bq-touch-target) + 2 * var(--bq-field-border-width)
-      );
+      box-sizing: border-box;
+      min-height: var(--bq-touch-target);
       padding-block: 0;
       padding-inline: calc(
           var(--bq-space-3) + var(--bq-search-icon) + var(--bq-space-2)
         )
         var(--bq-space-1);
-      border: var(--bq-field-border-width) solid var(--bq-border-strong);
+      border: var(--bq-field-border-width) solid var(--bq-border-field);
       font-size: var(--bq-type-input);
     }
 
@@ -248,10 +240,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // In a sheet of choices the field is an area without an edge; it keeps its
-  // size.
-  ion-searchbar.bq-search.bq-search-pick .searchbar-input {
-    border-color: transparent;
+  // In a sheet, and above the rows of a page (`search`): from the edge of the title
+  // to that of the ✕.
+  ion-modal.bq-sheet ion-searchbar.bq-search,
+  ion-searchbar.bq-search.search {
+    width: auto;
+    margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
+    padding: 0;
   }
 
   // A symbol in a head stays at most 48: Ionic sizes it 3rem (in a selector
@@ -1185,25 +1180,59 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // ── The symbol of a section in the bar at the foot and in the rail ──────
+  // Its own box of 60 × 32 is the pill of the section shown.
+  ion-icon.bq-nav-symbol {
+    flex: none;
+    width: var(--bq-space-6);
+    height: var(--bq-space-6);
+    padding: var(--bq-space-1) calc(var(--bq-space-1) * 4.5);
+    border-radius: var(--bq-radius-pill);
+    color: inherit;
+  }
+
+  :is(.tab-selected, [aria-current='page']) ion-icon.bq-nav-symbol {
+    background: var(--bq-selected-fill);
+    color: var(--bq-selected-text);
+    forced-color-adjust: none;
+  }
+
   // ── A value set with a stepper, its name before it ───────────────────────
-  // At large text sizes the stepper wraps below the name.
+  // Beside each other while both fit, else the stepper fills the line below:
+  // it grows only where it stands alone, as the name takes the rest of a line.
+  // One that can be switched off always stands below on a phone, so all look
+  // alike; the width of the row counts, which is the column on a tablet.
   .bq-stepper-row {
+    container: bq-stepper-row / inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--bq-space-1) var(--bq-space-3);
     width: 100%;
     // Without it the row grows with its hint and runs past a 320px screen
     // (Safari).
     min-width: 0;
-    padding-block: var(--bq-space-1);
+    padding-block: var(--bq-space-3);
+
+    > app-stepper {
+      flex: 1 0 auto;
+      margin-block: calc(var(--bq-space-1) / 2);
+    }
+  }
+
+  @container bq-stepper-row (max-width: 535px) {
+    .bq-stepper-row > app-stepper.can-switch-off {
+      flex-basis: 100%;
+      margin-block: var(--bq-space-1);
+    }
   }
 
   .bq-stepper-label {
-    flex: 1 1 10em;
-    min-width: 0;
-    overflow-wrap: anywhere;
+    flex: 999 1 8rem;
+    min-width: min-content;
+    max-width: 100%;
+    hyphens: manual;
+    overflow-wrap: break-word;
   }
 
   // The explanation under name and stepper, across the whole row: beside the
@@ -1224,66 +1253,38 @@ $bq-page: ':where(.bq-page):is(html *)';
     --inner-padding-end: 0;
   }
 
-  // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
-  // As high as its content, at most 90 % of the screen, so the page above
-  // stays in sight on a small phone; an ion-content inside sizes to its
-  // content because --height is auto. In dark mode a hairline marks its top
-  // edge against the dimmed page.
+  // ── Sheet: ion-modal.bq-sheet (openSheet, sheetFrame) ─────────────────────
+  // As light as a card and as high as its content, at most as high as the screen
+  // lets it be and 600 wide, on a phone in landscape as well. Its rows stand on it
+  // without a card, their words at the edge of the title; the pressed ground, the
+  // ring and the line of a row reach beyond them. In dark mode a hairline marks
+  // its top edge against the dimmed page.
   ion-modal.bq-sheet {
-    --height: auto;
-    --max-height: 90%;
+    --bq-surface-sheet: var(--bq-surface-card);
     --background: var(--bq-surface-sheet);
-
-    :is(ion-content, ion-toolbar) {
-      --background: var(--bq-surface-sheet);
-    }
+    // Apart, not as one value: Ionic measures a sheet whose width is not plain 100 %.
+    --width: 100%;
+    --max-width: var(--bq-sheet-max-width);
+    --height: auto;
+    --max-height: calc(
+      100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
+    );
 
     // Drawn above the edge: an inset shadow would lie under the head, a
     // border would add to the height.
     &::part(content) {
       box-shadow: var(--bq-sheet-edge);
     }
-  }
 
-  // A sheet that scrolls, e.g. "Sort and filter": 90 % of the screen, with
-  // its fixed foot in view. The 90 % comes from --max-height: with a height
-  // of 100 % Ionic takes the sheet as full screen and does not lay the page
-  // out once more to measure it while it opens.
-  ion-modal.bq-sheet.bq-sheet--tall {
-    --height: 100%;
-  }
-
-  // A sheet that ends above what stays in use below it, the bar of a brew that
-  // runs (`above` of openSheet). Its host has the rest of the screen, so the
-  // dimming ends there, too, and nothing in it keeps clear of the home bar.
-  ion-modal.bq-sheet.bq-sheet--above {
-    --bq-sheet-inset: 0px;
-    --ion-backdrop-color: var(--bq-brew-scrim-color);
-    --ion-backdrop-opacity: var(--bq-brew-scrim-opacity);
-    bottom: var(--bq-sheet-above);
-
-    // Takes the taps beside the sheet, which its backdrop lets through.
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      pointer-events: auto;
+    :is(ion-content, ion-toolbar) {
+      --background: var(--bq-surface-sheet);
     }
 
-    .ion-page {
-      --ion-safe-area-bottom: 0px;
-      padding-bottom: 0;
-    }
-  }
-
-  // A sheet in the form of a brew (`flat` of openSheet): as light as a card, at
-  // most 600 wide on a phone in landscape as well, and as high as the screen
-  // lets it be. Its rows stand on it without a card, their words at the edge of
-  // the title; the pressed ground, the ring and the line of a row reach beyond
-  // them.
-  ion-modal.bq-sheet.bq-sheet--flat {
-    --bq-surface-sheet: var(--bq-surface-card);
-    --width: min(100%, var(--bq-sheet-max-width));
+    // What is a card on a page is a part of the sheet itself, its words at the edge
+    // of the title.
+    --bq-card-pad: 0px;
+    --bq-card-edge: transparent;
+    --bq-shadow-card: 0 0 transparent;
 
     // One line between two rows, whether Ionic draws it or the block of a choice.
     --bq-border-subtle: var(--bq-card-line);
@@ -1296,31 +1297,16 @@ $bq-page: ':where(.bq-page):is(html *)';
     --bq-group-before: var(--bq-section-gap);
     --bq-group-after: var(--bq-head-gap);
 
-    // With a search or a folded part it is as high from the start as it gets, so
-    // the field stays under the finger while the list below it gets shorter, and
-    // what is on top stays where it is while a part unfolds.
+    // 90 % of the screen from the start (`tall`), so its foot stays in view; so are
+    // those with a search or a folded part: the field stays under the finger while
+    // the list below it gets shorter, and what is on top stays where it is while a
+    // part unfolds. The 90 % comes from --max-height: with a height of 100 % alone
+    // Ionic takes the sheet as full screen and does not lay the page out once more
+    // to measure it while it opens.
+    &.bq-sheet--tall,
     &:has(ion-searchbar, app-fold-section) {
       --height: 100%;
-    }
-
-    &:not(.bq-sheet--tall, :has(ion-searchbar, app-fold-section)) {
-      --max-height: calc(
-        100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
-      );
-    }
-
-    // A search has the edge of a field and no ground of its own, and it reaches
-    // from the edge of the title to that of the ✕.
-    ion-searchbar.bq-search {
-      --background: transparent;
-      width: auto;
-      margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
-      padding: 0;
-
-      .searchbar-input {
-        min-height: var(--bq-touch-target);
-        border-color: var(--bq-border-field);
-      }
+      --max-height: 90%;
     }
 
     // A slider keeps its knobs within the edges of the words, at both ends alike,
@@ -1366,6 +1352,10 @@ $bq-page: ':where(.bq-page):is(html *)';
         --background-focused-opacity: 0;
       }
 
+      ion-item:has(> ion-input, > ion-textarea) {
+        --padding-end: var(--row-reach);
+      }
+
       ion-item:not(.item-lines-none, :last-of-type) {
         --border-width: 0 0 1px;
         --inner-border-width: 0;
@@ -1379,8 +1369,13 @@ $bq-page: ':where(.bq-page):is(html *)';
 
       // The name leads its row; what stands below it is quiet.
       :is(.name, .label, .choice-label),
-      :is(ion-toggle, ion-checkbox)::part(label) {
+      :is(ion-toggle, ion-checkbox, ion-radio)::part(label) {
         font-weight: 600;
+      }
+
+      :is(ion-toggle, ion-checkbox, ion-radio)
+        :is(p, .hint, .count, .sr-value) {
+        font-weight: 400;
       }
 
       &.bq-choice-rows .label {
@@ -1400,15 +1395,32 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
-  // entries scroll within.
-  ion-modal.bq-action-sheet {
-    --max-height: 90%;
+  // A sheet that ends above what stays in use below it, the bar of a brew that
+  // runs (`above` of openSheet). Its host has the rest of the screen, so the
+  // dimming ends there, too, and nothing in it keeps clear of the home bar.
+  ion-modal.bq-sheet.bq-sheet--above {
+    --bq-sheet-inset: 0px;
+    --ion-backdrop-color: var(--bq-brew-scrim-color);
+    --ion-backdrop-opacity: var(--bq-brew-scrim-opacity);
+    bottom: var(--bq-sheet-above);
+
+    // Takes the taps beside the sheet, which its backdrop lets through.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: auto;
+    }
+
+    .ion-page {
+      --ion-safe-area-bottom: 0px;
+      padding-bottom: 0;
+    }
   }
 
   // Tablets: an input sheet is a centred dialog. It opens without breakpoints
-  // there, so it is no .modal-sheet. It keeps 32 above and below on a short
-  // screen. Over another modal (e.g. "Enter code" over "Scan pack") Ionic
+  // there, so it is no .modal-sheet. It keeps 24 above and below on a short
+  // screen, its content 24 from its edges. Over another modal (e.g. "Enter code" over "Scan pack") Ionic
   // takes the dimming away; a dialog always dims what lies behind it.
   // A picture beside its controls (sharing): 600 wide.
   &.bq-tablet ion-modal.bq-sheet.bq-sheet--wide:not(.modal-sheet) {
@@ -1416,15 +1428,14 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
-    --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
-    --max-height: min(90%, calc(100% - 2 * var(--bq-space-8)));
+    --width: min(520px, calc(100% - 2 * var(--bq-space-8)));
+    --max-height: calc(100% - 2 * var(--bq-space-6));
     --backdrop-opacity: var(--ion-backdrop-opacity);
 
-    // A sheet keeps the 16 of a phone, not the edge of a tablet page (the
-    // reading column of app.scss leaves sheets out), so its title and content
-    // start at the same edge.
+    // Not the edge of a tablet page (the reading column of app.scss leaves sheets
+    // out), so its title and content start at the same edge.
     .ion-page {
-      --bq-gutter: var(--bq-space-4);
+      --bq-gutter: var(--bq-space-6);
       --bq-content-inset: 0px;
     }
 
@@ -1432,16 +1443,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     // !important), so the dialog is rounded on its part.
     &::part(content) {
       border-radius: var(--bq-radius-sheet);
-    }
-  }
-
-  // A sheet in the form of a brew has a wider edge as a dialog.
-  &.bq-tablet ion-modal.bq-sheet.bq-sheet--flat:not(.modal-sheet) {
-    --width: min(520px, calc(100% - 2 * var(--bq-space-8)));
-    --max-height: calc(100% - 2 * var(--bq-space-6));
-
-    .ion-page {
-      --bq-gutter: var(--bq-space-6);
     }
   }
 
@@ -1763,8 +1764,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     --background: var(--bq-surface-icon);
     --border-width: 0;
     --border-radius: var(--bq-radius-tile);
-    --padding-start: var(--bq-card-pad);
-    --padding-end: var(--bq-card-pad);
+    --padding-start: var(--bq-space-3);
+    --padding-end: var(--bq-space-3);
     --highlight-height: 0;
     // Ionic's wrapper takes this height inside the border: 44 with it.
     min-height: calc(var(--bq-touch-target) - 2 * var(--bq-field-border-width));
@@ -1805,55 +1806,6 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Ionic keeps room for the error under a field even while there is none.
   ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom {
     display: none;
-  }
-
-  // The search above the rows of a chooser or an equipment page, from 9
-  // entries on: filled like the redesigned fields.
-  ion-searchbar.bq-field.search {
-    --background: var(--bq-surface-icon);
-    --border-radius: var(--bq-radius-tile);
-    --box-shadow: none;
-    min-height: var(--bq-touch-target);
-    padding: var(--bq-space-2) var(--bq-gutter) 0;
-  }
-
-  ion-searchbar.bq-field .searchbar-input {
-    box-sizing: border-box;
-    min-height: calc(var(--bq-touch-target) + 2 * var(--bq-field-border-width));
-    padding-inline-start: calc(
-      var(--bq-space-4) + 1.3125rem + var(--bq-space-2)
-    );
-    border: var(--bq-field-border-width) solid var(--bq-border-strong);
-  }
-
-  // The head of a sheet: its title at the start beside Close, a size larger
-  // than the title of a page head.
-  ion-toolbar.bq-head--sheet ion-title {
-    padding-inline: var(--bq-space-1);
-    font-size: var(--bq-type-sheet-title);
-    text-align: start;
-  }
-
-  // A title that may be long (the name of a card) wraps instead of ending in
-  // "…": it stands in place of ion-title, whose shadow root keeps one line.
-  // It grows with the text size, so it stays above the lines below it.
-  ion-toolbar.bq-head--sheet .bq-sheet-title {
-    margin: 0;
-    padding-block: var(--bq-space-2);
-    padding-inline: var(--bq-gutter) var(--bq-space-1);
-    font-size: max(var(--bq-type-sheet-title), var(--bq-type-lead));
-    font-weight: 700;
-    line-height: var(--bq-leading-heading);
-    hyphens: manual;
-    overflow-wrap: break-word;
-  }
-
-  // Room between the handle of a sheet and its title (V5 T11/T12, 16 at
-  // every text size): the handle ends 10 below the top of the sheet, the
-  // title has 8 above it. Only where a sheet asks for it, until every sheet
-  // is measured again (V5 6.15).
-  ion-modal.modal-sheet:not(.modal-no-handle) ion-toolbar.bq-head--handle-room {
-    --padding-top: calc(var(--bq-space-4) + 10px - var(--bq-space-2));
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────

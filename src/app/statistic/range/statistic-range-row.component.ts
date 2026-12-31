@@ -10,6 +10,7 @@ import { IonItem, IonLabel, IonList, ModalController } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { StatisticRangePlace } from '../../../stores/brews/statistic-rules';
 import { StatisticStore } from '../../../stores/statistics/statistic.store';
@@ -91,7 +92,7 @@ export class StatisticRangeRowComponent {
       component: StatisticRangeSheetComponent,
       cssClass: 'bq-sheet',
       componentProps: { place: this.place() },
-      ...(this.tablet() ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(this.tablet()),
     });
     await sheet.present();
   }

@@ -1,7 +1,5 @@
-// The text beside a stepper holds 136 at 390, the stepper the rest.
-.bq-stepper-row .bq-stepper-label {
+.bq-stepper-label {
   display: flex;
-  flex: 1 1 8.5em;
   flex-direction: column;
 }
 

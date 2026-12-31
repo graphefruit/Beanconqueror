@@ -7,14 +7,6 @@
   color: var(--bq-text-secondary);
 }
 
-// The search of the grid: 44 high, on the fill of the redesigned screens.
-ion-searchbar.bq-field.search {
-  --icon-color: var(--bq-text-secondary);
-  --placeholder-color: var(--bq-text-placeholder);
-  --placeholder-opacity: 1;
-  padding-top: var(--bq-space-3);
-}
-
 .end {
   height: var(--bq-space-4);
 }

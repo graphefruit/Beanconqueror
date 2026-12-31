@@ -108,11 +108,8 @@ describe('BrewFieldSheetComponent', () => {
   it('is named after the field and takes the focus there', async () => {
     const fixture = await render(host(new Preparation()));
 
-    const title = (fixture.nativeElement as HTMLElement).querySelector(
-      '#brew-field-sheet-title',
-    );
+    const title = (fixture.nativeElement as HTMLElement).querySelector('h1');
     expect(title?.textContent?.trim()).toBe('Wassermenge');
-    expect(title?.getAttribute('role')).toBe('heading');
     expect(document.activeElement).toBe(title);
   });
 
@@ -128,7 +125,7 @@ describe('BrewFieldSheetComponent', () => {
     await fixture.whenStable();
     const title = (
       fixture.nativeElement as HTMLElement
-    ).querySelector<HTMLElement>('#brew-field-sheet-title');
+    ).querySelector<HTMLElement>('h1');
     // Whether a hidden Ionic modal takes a focus is up to the browser.
     const focus = spyOn(title, 'focus');
 

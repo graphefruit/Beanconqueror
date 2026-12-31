@@ -27,7 +27,6 @@ import { addOutline, trashOutline, warningOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
-import { appTextScale, isLargeText } from '../../../classes/angular/text-scale';
 import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
@@ -123,7 +122,7 @@ const END_KEYS: Record<FreezeEnd, string> = {
 @Component({
   selector: 'app-bean-freeze-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.large-text]': 'largeText()' },
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     SheetHeadComponent,
@@ -156,9 +155,6 @@ export class BeanFreezeSheetComponent {
   protected readonly language = appLanguage();
   private readonly text = appText();
   protected readonly say = announceStep();
-  private readonly textScale = appTextScale();
-  /** Large text: each stepper below its name. */
-  protected readonly largeText = computed(() => isLargeText(this.textScale()));
 
   public readonly bean = input.required<DeepReadonly<IBean>>();
 

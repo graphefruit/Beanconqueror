@@ -19,13 +19,13 @@ import { chooseByKey, radioTabStop } from '../radio-keys/radio-keys';
 let nextId = 0;
 
 /**
- * A single choice among a few short words as the segment of the app: a
- * track with the chosen option as a pill framed in the accent. Where the
+ * A single choice among two to five short words as the segment of the app: a
+ * pill as wide as its row with the chosen option filled. Where the
  * form allows no choice ("unknown"), a tap on the chosen option takes it
  * back. Tab reaches the chosen option, the arrow keys choose a neighbour. A
  * hint of the chosen option shows below it ("Omni: for filter and
  * espresso"). At large text, and where the options do not fit side by
- * side, they stand below each other as rows.
+ * side, they stand below each other in the same frame.
  */
 @Component({
   selector: 'app-segment',
@@ -53,7 +53,6 @@ let nextId = 0;
           (keydown)="move($event, $index)"
         >
           {{ option.label | translate }}
-          <span class="ring" aria-hidden="true"></span>
         </button>
       }
     </div>

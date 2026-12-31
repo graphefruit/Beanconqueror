@@ -11,10 +11,8 @@ import { IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  ChoiceRowsComponent,
-  ChoiceRowsOption,
-} from '../../../components/ui/choice-rows/choice-rows.component';
+import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { StatisticBeanScope } from '../../../interfaces/settings/iStatisticsSettings';
@@ -50,6 +48,11 @@ function isGeneral(id: string): id is GeneralCardId {
   return id.startsWith('general.');
 }
 
+const SCOPES: readonly ChoiceOption<StatisticBeanScope>[] = [
+  { value: 'range', label: 'STATISTIC_BEANS_IN_RANGE' },
+  { value: 'active', label: 'PAGE_BEANS_LIST_OBTAINABLE' },
+];
+
 /** "by roast date": short words in a sentence, not the names of the fields. */
 const BY_DATE: Readonly<Record<STATISTIC_BEAN_DATE_FIELD_ENUM, string>> = {
   [STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED]: 'STATISTIC_BY_DATE_ADDED',
@@ -74,7 +77,7 @@ const BY_DATE: Readonly<Record<STATISTIC_BEAN_DATE_FIELD_ENUM, string>> = {
     IonItem,
     IonLabel,
     RowLinkDirective,
-    ChoiceRowsComponent,
+    SegmentComponent,
     StatisticCardComponent,
     StatisticRangeRowComponent,
   ],
@@ -132,18 +135,7 @@ export class StatisticSectionComponent {
       .map((id) => generalValue(texts, id, this.store.general[id](), currency));
   });
 
-  protected readonly scopes = computed(
-    (): ChoiceRowsOption<StatisticBeanScope>[] => [
-      {
-        value: 'range',
-        label: this.texts().translate('STATISTIC_BEANS_IN_RANGE'),
-      },
-      {
-        value: 'active',
-        label: this.texts().translate('PAGE_BEANS_LIST_OBTAINABLE'),
-      },
-    ],
-  );
+  protected readonly scopes = SCOPES;
   /** "by roast date". */
   protected readonly byDate = computed(() =>
     this.texts().translate(

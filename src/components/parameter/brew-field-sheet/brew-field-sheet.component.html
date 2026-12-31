@@ -1,15 +1,4 @@
-<ion-header>
-  <ion-toolbar class="bq-head bq-head--sheet">
-    <ion-title>
-      <span id="brew-field-sheet-title" role="heading" aria-level="1" tabindex="-1">{{ row().name }}</span>
-    </ion-title>
-    <ion-buttons slot="end">
-      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-  </ion-toolbar>
-</ion-header>
+<app-sheet-head [title]="row().name" (closed)="close()" />
 <ion-content>
   @if (row().hints.length > 0) {
     <div class="hints">

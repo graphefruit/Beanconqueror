@@ -41,7 +41,7 @@
     opacity 0.2s ease-out;
 
   ion-icon {
-    font-size: var(--bq-space-6);
+    font-size: calc(var(--bq-space-6) + var(--bq-space-1));
     color: inherit;
   }
 

@@ -69,13 +69,11 @@
   min-width: min(100%, 10em);
 }
 
-// The pill of an opened card (bq-outline-pill-words), 40 high, over
-// the row that opens the choice.
+// Over the row that opens the choice.
 .act {
   z-index: 1;
   flex: none;
   max-width: 100%;
-  min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
   margin-inline-start: auto;
 }
 

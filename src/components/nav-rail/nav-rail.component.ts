@@ -30,7 +30,11 @@ import { HomeNavItem, HomeTab } from '../../app/home/home-nav';
           (click)="$event.preventDefault(); choose.emit(item.tab)"
         >
           <span class="nav-rail-icon">
-            <ion-icon [name]="item.icon" aria-hidden="true" />
+            <ion-icon
+              class="bq-nav-symbol"
+              [name]="item.icon"
+              aria-hidden="true"
+            />
             @if (item.hint) {
               <span class="nav-rail-mark" aria-hidden="true"></span>
             }
@@ -64,19 +68,19 @@ import { HomeNavItem, HomeTab } from '../../app/home/home-nav';
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: var(--bq-space-1);
+      gap: var(--bq-space-2);
     }
     a {
       box-sizing: border-box;
-      width: 64px;
+      width: 100%;
       min-height: 56px;
-      padding: var(--bq-space-1);
+      padding: var(--bq-space-1) calc(var(--bq-space-1) / 2);
       border-radius: var(--bq-radius-field);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: calc(var(--bq-space-1) / 2);
+      gap: calc(var(--bq-space-1) * 0.75);
       color: var(--ion-tab-bar-color);
       font-size: var(--bq-type-tab-label);
       line-height: var(--bq-leading-caption);
@@ -87,9 +91,8 @@ import { HomeNavItem, HomeTab } from '../../app/home/home-nav';
       hyphens: auto;
     }
     a[aria-current='page'] {
-      background: var(--bq-surface-icon);
       color: var(--ion-tab-bar-color-selected);
-      font-weight: 700;
+      font-weight: 600;
     }
     a:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
@@ -99,14 +102,10 @@ import { HomeNavItem, HomeTab } from '../../app/home/home-nav';
       position: relative;
       display: flex;
     }
-    ion-icon {
-      color: inherit;
-      font-size: 24px;
-    }
     .nav-rail-mark {
       position: absolute;
-      top: calc(var(--bq-space-1) / -2);
-      inset-inline-end: calc(-1 * var(--bq-space-1));
+      top: 0;
+      inset-inline-end: calc(var(--bq-space-1) * 1.5);
       width: var(--bq-space-2);
       height: var(--bq-space-2);
       border-radius: var(--bq-radius-pill);

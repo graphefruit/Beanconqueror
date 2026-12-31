@@ -9,18 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModalToken,
-  IonToolbar,
-  ModalController,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { IonContent, IonModalToken, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -32,6 +21,7 @@ import {
   CHOSEN_ROLE,
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { ScaleRole } from '../../../interfaces/settings/iScaleSetup';
 import {
   ROLE_NAME_KEYS,
@@ -84,36 +74,15 @@ export function openScaleRoleSheet(
   selector: 'app-scale-role-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [
-    TranslatePipe,
-    ChoiceRowsComponent,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonButton,
-    IonIcon,
-    IonContent,
-  ],
+  imports: [SheetHeadComponent, TranslatePipe, ChoiceRowsComponent, IonContent],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet bq-head--handle-room">
-        <p class="bq-sheet-title">
-          <span id="scale-role-title" role="heading" aria-level="1">{{
-            'SCALE_ROLE.USE_FOR' | translate
-          }}</span>
-          <span class="sub">{{ name() }}</span>
-        </p>
-        <ion-buttons slot="end">
-          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'SCALE_ROLE.USE_FOR' | translate"
+      titleId="scale-role-title"
+      (closed)="close()"
+    >
+      <span class="sub">{{ name() }}</span>
+    </app-sheet-head>
     <ion-content>
       <app-choice-rows
         labelledBy="scale-role-title"
@@ -181,7 +150,6 @@ export class ScaleRoleSheetComponent {
   });
 
   public constructor() {
-    addIcons({ closeOutline });
     // Once the sheet stands, the chosen role is whole in sight and takes the focus.
     afterNextRender(() => {
       const modal = this.host.closest('ion-modal');

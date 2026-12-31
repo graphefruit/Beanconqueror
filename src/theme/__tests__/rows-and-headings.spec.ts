@@ -1,7 +1,7 @@
 import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-/** A page and a flat sheet of settings with the styles of the app. */
+/** A page and a sheet of settings with the styles of the app. */
 @Component({
   selector: 'test-host',
   encapsulation: ViewEncapsulation.None,
@@ -37,7 +37,7 @@ describe('a card of rows and the heading above it', () => {
       const rows =
         '<ion-list class="bq-rows"><ion-item><ion-toggle></ion-toggle></ion-item></ion-list>';
       const host = await show(
-        `${rows}<ion-modal class="bq-sheet bq-sheet--flat" style="display: block">${rows}</ion-modal>`,
+        `${rows}<ion-modal class="bq-sheet" style="display: block">${rows}</ion-modal>`,
       );
 
       const seen = [...host.querySelectorAll('ion-toggle')].map((toggle) => {

@@ -67,8 +67,7 @@ ion-button {
   --padding-end: 0;
 }
 
-// "Values" is a word button of 44; pressed, a pill ringed in ink, never in
-// the accent of the main action.
+// "Values" is a word button of 44; pressed, a filled pill as all that is chosen.
 .values-toggle {
   min-height: var(--bq-touch-target);
   padding-inline: var(--bq-space-3);
@@ -82,9 +81,9 @@ ion-button {
   cursor: pointer;
 
   &[aria-pressed='true'] {
-    background: color-mix(in srgb, var(--bq-text-accent) 8%, transparent);
-    box-shadow: inset 0 0 0 1.5px var(--bq-text-primary);
-    color: var(--bq-text-primary);
+    background: var(--bq-selected-fill);
+    color: var(--bq-selected-text);
+    forced-color-adjust: none;
   }
 
   &:focus-visible {

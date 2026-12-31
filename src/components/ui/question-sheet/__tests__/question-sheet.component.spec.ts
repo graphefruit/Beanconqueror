@@ -132,7 +132,7 @@ describe('QuestionSheetComponent', () => {
         'aria-label': KEEP.title,
         role: 'alertdialog',
       });
-      expect(created[0].cssClass).toEqual(['bq-sheet', 'bq-sheet--flat']);
+      expect(created[0].cssClass).toBe('bq-sheet');
     });
 
     it('leaves the bar of a brew that runs in use', async () => {

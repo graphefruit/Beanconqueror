@@ -74,8 +74,7 @@ import { warningOutline } from 'ionicons/icons';
     @if (action(); as label) {
       <button
         type="button"
-        class="act bq-outline-pill"
-        [class.bq-outline-pill-key]="flush()"
+        class="act bq-outline-pill bq-outline-pill-key"
         [attr.aria-label]="actionName() || null"
         (click)="act.emit()"
       >

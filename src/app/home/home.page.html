@@ -13,7 +13,7 @@
     <ion-tab-bar (keydown.enter)="$event.preventDefault()">
       @for (item of navItems(); track item.tab) {
         <ion-tab-button [attr.tab]="item.tab" [attr.href]="item.href" tappable>
-          <ion-icon class="menu-icon" [name]="item.icon" aria-hidden="true" />
+          <ion-icon class="bq-nav-symbol" [name]="item.icon" aria-hidden="true" />
           @if (item.hint) {
             <!-- The badge only shows the hint; its words are in the tab's name.
                  A hidden part of the label would be read apart from the label. -->

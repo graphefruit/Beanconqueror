@@ -158,15 +158,19 @@ describe('ChoiceRowComponent', () => {
       expect(act.getAttribute('aria-label')).toBe('Brew, Portion 2, K1-2');
     });
 
-    it('looks like the words of an opened card, 15 on 1.25', async () => {
+    it('looks like the words of an opened card, 15 on 1.2 and 44 high', async () => {
       fixture.componentInstance.action.set('Brew');
       fixture.detectChanges();
       await fixture.whenStable();
 
-      const style = getComputedStyle(buttons()[1]);
+      const act = buttons()[1];
+      act.style.setProperty('--bq-touch-target', '44px');
+      act.style.setProperty('--bq-type-group', '15px');
+      const style = getComputedStyle(act);
       expect(style.fontSize).toBe('15px');
-      expect(style.lineHeight).toBe('18.75px');
-      expect(style.fontWeight).toBe('500');
+      expect(style.lineHeight).toBe('18px');
+      expect(style.fontWeight).toBe('600');
+      expect(act.getBoundingClientRect().height).toBe(44);
     });
 
     it('takes its own tap, above the row that opens the choice', async () => {

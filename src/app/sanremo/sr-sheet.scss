@@ -18,9 +18,9 @@ ion-footer .sr-foot {
   padding: var(--bq-space-2) var(--sr-edge) var(--bq-space-4);
 }
 
-// The edge of the sheet keeps the 16; cards and titles take its width.
+// The edge of the sheet keeps the 16; the words of the rows stand there, too.
 .sr-body ion-list.bq-rows {
-  margin-inline: 0;
+  margin-inline: calc(-1 * var(--row-reach));
 }
 
 .sr-body .bq-section-title {
@@ -54,16 +54,6 @@ ion-radio-group ion-item {
 ion-radio::part(label) {
   margin-block: 0;
   margin-inline-start: var(--bq-space-3);
-}
-
-// Label and stepper share a line at 390 as in the concept, the row 8 above
-// and below; at large text sizes the stepper goes below.
-.bq-stepper-row {
-  padding-block: var(--bq-space-2);
-}
-
-.bq-stepper-row .bq-stepper-label {
-  flex: 1 1 4em;
 }
 
 // On a narrow screen the main button goes below the other one rather than

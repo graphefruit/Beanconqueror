@@ -8,25 +8,13 @@ import {
   input,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonList,
-  IonToggle,
-  IonToolbar,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { IonContent, IonItem, IonList, IonToggle } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ReorderMove } from '../../../components/reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../../components/ui/move-group/move-group.component';
-import { WordsPipe } from '../../../pipes/words';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { injectStatisticTexts } from '../statistic-texts';
 import {
   cardTexts,
@@ -44,41 +32,16 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonButton,
-    IonIcon,
     IonContent,
     IonList,
     IonItem,
     IonToggle,
     MoveGroupComponent,
-    WordsPipe,
   ],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet bq-head--handle-room">
-        <!-- prettier-ignore -->
-        <div
-          id="statistic-card-sheet-title"
-          class="bq-sheet-title"
-          role="heading"
-          aria-level="1"
-          tabindex="-1"
-        >@for (word of name() | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</div>
-        <ion-buttons slot="end">
-          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head [title]="name()" (closed)="close()" />
     <ion-content>
       <ion-list class="bq-rows" inset>
         <ion-item lines="none">
@@ -130,15 +93,11 @@ export class StatisticCardSheetComponent {
   protected readonly count = computed(() => this.cards.order().length);
 
   public constructor() {
-    addIcons({ closeOutline });
     // Ionic shows its modal after the content is rendered; a focus before
     // would be lost.
     afterNextRender(() => {
       const modal = this.host.closest('ion-modal');
-      const focus = () =>
-        this.host
-          .querySelector<HTMLElement>('#statistic-card-sheet-title')
-          ?.focus();
+      const focus = () => this.host.querySelector('h1').focus();
       if (modal) {
         modal.addEventListener('ionModalDidPresent', focus, { once: true });
       } else {

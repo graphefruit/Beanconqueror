@@ -115,7 +115,6 @@ interface Outcome {
                   <span class="sr-value">{{ row.line }}</span>
                 </span>
                 <app-stepper
-                  class="outline"
                   [attr.data-sr-focus]="first ? '' : null"
                   [label]="row.label"
                   [value]="picked()[row.key]"

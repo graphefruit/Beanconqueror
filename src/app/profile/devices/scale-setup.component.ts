@@ -196,7 +196,7 @@ function knownScale(
         @if (s.connected) {
           <button
             type="button"
-            class="device-pill bq-outline-pill bq-outline-pill-words"
+            class="device-pill bq-outline-pill bq-outline-pill-key"
             id="scale.setup.disconnect"
             (click)="disconnect()"
           >
@@ -205,7 +205,7 @@ function knownScale(
         } @else {
           <button
             type="button"
-            class="device-pill bq-outline-pill bq-outline-pill-words"
+            class="device-pill bq-outline-pill bq-outline-pill-key"
             id="scale.setup.connect"
             [attr.aria-disabled]="s.searching ? 'true' : null"
             (click)="connect()"
@@ -215,7 +215,7 @@ function knownScale(
         }
         <button
           type="button"
-          class="device-pill bq-outline-pill bq-outline-pill-words"
+          class="device-pill bq-outline-pill bq-outline-pill-key"
           aria-haspopup="dialog"
           (click)="switchDevice()"
         >

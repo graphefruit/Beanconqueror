@@ -3,110 +3,61 @@
   display: contents;
 }
 
-// The track of the app's segments, the chosen option a pill framed in the
-// accent, as every choice of the forms is framed.
+// One pill as wide as its row, the options alike in width; the chosen one is
+// filled, 3 smaller than the frame. In a head its names stand for the colours
+// of the head.
 .track {
-  display: inline-flex;
-  gap: calc(var(--bq-space-1) / 2);
-  max-width: 100%;
-  padding: var(--bq-space-1);
-  border-radius: var(--bq-radius-pill);
-  background: var(--bq-segment-track);
-  font-size: var(--bq-type-body);
+  display: grid;
+  flex: 1 1 100%;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  box-sizing: border-box;
+  width: 100%;
+  border: var(--bq-field-border-width) solid var(--bq-border-field);
+  border-radius: var(--bq-radius-stack);
+  background: var(--bq-segment-ground);
 }
 
 button {
-  position: relative;
-  flex: 0 1 auto;
-  min-width: 0;
-  min-height: calc(var(--bq-touch-target) - 2 * var(--bq-space-1));
-  padding: 0 var(--bq-space-3);
-  border: 0;
-  border-radius: var(--bq-radius-pill);
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  padding: calc(var(--bq-space-1) * 0.75) calc(var(--bq-space-1) / 2);
+  border: calc(var(--bq-space-1) * 0.75) solid transparent;
+  border-radius: var(--bq-radius-stack);
   background: transparent;
-  color: var(--bq-text-secondary);
+  background-clip: padding-box;
+  color: var(--bq-text-primary);
   font: inherit;
-  font-size: var(--bq-type-body);
-  font-weight: 500;
-  line-height: var(--bq-leading-caption);
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
   white-space: nowrap;
   cursor: pointer;
 
-  // The target reaches over the padding of the track.
-  &::after {
-    content: '';
-    position: absolute;
-    inset-block: calc(-1 * var(--bq-space-1));
-    inset-inline: 0;
-  }
-
+  // Within the frame, on the word's own ground.
   &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
+    outline: var(--bq-focus-ring-width) solid currentColor;
+    outline-offset: calc(-2 * var(--bq-focus-ring-width));
   }
 }
 
 [aria-checked='true'] {
-  background: var(--bq-segment-selected);
-  box-shadow:
-    inset 0 0 0 var(--bq-control-border-width) var(--bq-text-accent),
-    var(--bq-shadow-segment);
-  color: var(--bq-text-accent);
-  font-weight: 600;
+  background-color: var(--bq-selected-fill);
+  color: var(--bq-selected-text);
+  forced-color-adjust: none;
 }
 
-// Where the options do not fit side by side, and always at large text:
-// rows of a choice sheet across the row, the text at the start and a radio
-// ring at the end.
-
-.ring {
-  display: none;
-}
-
+// Where the options do not fit side by side, and always at large text: below
+// each other in the same frame.
 .stacked {
-  display: flex;
-  flex: 1 1 100%;
-  flex-direction: column;
-  width: 100%;
-  padding: 0;
-  gap: 0;
-  border-radius: 0;
-  background: none;
+  grid-auto-flow: row;
 
-  button,
-  [aria-checked='true'] {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--bq-space-3);
-    min-height: var(--bq-touch-target);
-    padding: 0;
-    border-radius: var(--bq-radius-tile);
-    background: none;
-    box-shadow: none;
-    color: var(--bq-text-primary);
-    font-weight: 400;
-    text-align: start;
+  button {
+    padding-inline: var(--bq-space-2);
     white-space: normal;
+    hyphens: auto;
     overflow-wrap: break-word;
-  }
-
-  .ring {
-    display: block;
-    flex: none;
-    width: var(--bq-control-size);
-    height: var(--bq-control-size);
-    border: var(--bq-control-border-width) solid var(--bq-control-border);
-    border-radius: 50%;
-  }
-
-  [aria-checked='true'] .ring {
-    border-color: var(--bq-text-primary);
-    background: radial-gradient(
-      circle,
-      var(--bq-text-primary) 45%,
-      transparent 50%
-    );
   }
 }
 

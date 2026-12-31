@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController, ModalOptions } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -39,7 +39,7 @@ const MODEL: FilterSheetModel = {
   result: () => '12 beans',
 };
 
-describe('FilterSheetComponent over a sheet of a brew', () => {
+describe('the head and the pages of FilterSheetComponent', () => {
   let fixture: ComponentFixture<FilterSheetComponent>;
 
   const element = () => fixture.nativeElement as HTMLElement;
@@ -80,43 +80,13 @@ describe('FilterSheetComponent over a sheet of a brew', () => {
     fixture = TestBed.createComponent(FilterSheetComponent);
     fixture.componentRef.setInput('model', MODEL);
     fixture.componentRef.setInput('state', START);
-    fixture.componentRef.setInput('flat', true);
     document.body.append(element());
     await fixture.whenStable();
   });
 
   afterEach(() => element().remove());
 
-  it('opens with the look of that, and without a grip', async () => {
-    let opened: ModalOptions | undefined;
-    const modals = {
-      create: (options: ModalOptions) => {
-        opened = options;
-        return Promise.resolve({
-          present: () => Promise.resolve(),
-          onWillDismiss: () => Promise.resolve({ data: START, role: 'apply' }),
-        });
-      },
-    } as unknown as ModalController;
-
-    await FilterSheetComponent.open(modals, false, MODEL, START, {
-      flat: true,
-    });
-
-    expect(opened.cssClass).toEqual([
-      'bq-sheet',
-      'bq-sheet--tall',
-      'bq-sheet--flat',
-    ]);
-    expect(opened.handle).toBeFalse();
-    expect(opened.componentProps).toEqual({
-      model: MODEL,
-      state: START,
-      flat: true,
-    });
-  });
-
-  it('has the head of these sheets', () => {
+  it('has the head of every sheet', () => {
     expect(head()).toEqual(['Sort and filter', 'Close']);
     expect(find('ion-header')).toBeNull();
   });

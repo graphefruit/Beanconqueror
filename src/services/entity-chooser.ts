@@ -152,7 +152,6 @@ export class EntityChooser {
         props: { ...inputs },
         id: chooser.COMPONENT_ID,
         tablet: this.tablet(),
-        flat: true,
         above,
       });
       return choiceOf(data);

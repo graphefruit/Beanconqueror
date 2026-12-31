@@ -104,7 +104,6 @@ const START_GRAMS = 36;
           @if (on()) {
             <div class="stepper">
               <app-stepper
-                class="outline"
                 [label]="'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate"
                 [value]="weight()"
                 [min]="1"
@@ -189,7 +188,6 @@ const START_GRAMS = 36;
               'PREPARATION_MACHINE_LAG' | translate
             }}</span>
             <app-stepper
-              class="outline"
               [label]="'PREPARATION_MACHINE_LAG' | translate"
               [value]="lag()"
               [min]="entry().lag.min"

@@ -28,11 +28,11 @@ test('home keeps the phone layout instead of the tablet column', async ({
   expect(right - left).toBeGreaterThan(layout.maxWidth + 1);
 });
 
-test('a sheet spans the whole width', async ({ page }) => {
+test('a sheet stands in the middle, at most 600 wide', async ({ page }) => {
   await startWithFirstBrew(page);
   await openBeanMenuSheet(page);
 
   const panel = await measureSheet(page);
-  expect(panel.left).toBeLessThan(1);
-  expect(panel.width).toBeGreaterThan(panel.viewportWidth - 1);
+  expect(panel.width).toBe(600);
+  expect(panel.left).toBeCloseTo((panel.viewportWidth - 600) / 2, 0);
 });

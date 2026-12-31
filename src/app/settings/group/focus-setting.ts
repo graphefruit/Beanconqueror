@@ -1,6 +1,9 @@
-/** What takes focus, also inside the shadow root of an Ionic control. */
+/**
+ * What takes focus, also inside the shadow root of an Ionic control; of a radio
+ * group the one Tab reaches.
+ */
 const FOCUSABLE =
-  'button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  ':is(button, input, select, textarea, [tabindex]):not([tabindex="-1"])';
 
 /** Marks the row a jump led to (_bq-blocks.scss); pulses only with motion. */
 export const JUMP_TARGET_CLASS = 'bq-jump-target';

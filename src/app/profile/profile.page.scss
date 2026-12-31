@@ -16,17 +16,13 @@
     padding-bottom: var(--bq-space-6);
   }
 
-  // The search stays at the top while the hub scrolls, on a
-  // filled field without a border, in the gutter of the cards.
-  .settings-search {
+  // The search stays at the top while the hub scrolls, in the gutter of the cards.
+  .bq-search {
     position: sticky;
     top: 0;
     z-index: 2;
     padding: var(--bq-space-2) var(--bq-gutter);
     background: var(--bq-surface-page);
-    --background: var(--bq-surface-icon);
-    --box-shadow: none;
-    --border-radius: var(--bq-radius-tile);
   }
 
   .no-hits {

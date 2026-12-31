@@ -112,65 +112,58 @@ ion-card.small-card {
   }
 }
 
-// Segmented control: the buttons form a track and the chosen one is a raised
-// pill inside it. The track is drawn on the buttons rather than on ion-segment,
-// whose vertical padding would otherwise end up inside the track. The pill has
-// an accent outline, so the choice does not rest on the label colour alone.
+// The segments of Ionic look like app-segment: one pill as wide as its row, the
+// chosen option filled, 3 smaller than the frame.
+ion-segment {
+  --background: var(--bq-segment-ground);
+  width: auto;
+  // Clear of the screen edges, like the cards below it.
+  margin-inline: var(--bq-space-3);
+  border: var(--bq-field-border-width) solid var(--bq-border-field);
+  border-radius: var(--bq-radius-stack);
+}
+ion-segment:not([scrollable='true'], .segment-scrollable) {
+  grid-auto-columns: minmax(auto, 1fr);
+}
 ion-segment-button {
-  letter-spacing: -0.03em;
-  font-size: var(--bq-type-subhead);
+  letter-spacing: normal;
+  font-weight: 600;
   text-transform: capitalize;
   // No max-height: labels wrap to two lines and must grow with the text size
   // instead of overlapping.
   height: auto;
+  min-width: var(--bq-touch-target);
+  max-width: none;
   min-height: var(--bq-touch-target);
   margin: 0;
 
-  --background: var(--bq-segment-track);
-  --background-checked: var(--bq-segment-track);
   // The focus ring marks keyboard focus; Ionic's tint would cover the pill.
   --background-focused-opacity: 0;
-  --padding-start: var(--bq-space-3);
-  --padding-end: var(--bq-space-3);
-  --color: var(--bq-text-secondary);
-  // The selected label is text, so it takes the text accent rather than the fill.
-  --color-checked: var(--bq-text-accent);
-  --indicator-color: var(--bq-segment-selected);
+  --border-radius: var(--bq-radius-stack);
+  --padding-start: var(--bq-space-2);
+  --padding-end: var(--bq-space-2);
+  --color: var(--bq-text-primary);
+  --color-checked: var(--bq-selected-text);
+  --indicator-color: var(--bq-selected-fill);
   --indicator-height: 100%;
-  --indicator-box-shadow:
-    inset 0 0 0 var(--bq-control-border-width) var(--bq-text-accent),
-    var(--bq-shadow-segment);
+  --indicator-box-shadow: none;
 
   ion-label,
   .ion-label {
-    font-size: var(--bq-type-lead) !important;
+    font-size: var(--bq-type-group) !important;
     line-height: var(--bq-leading-heading);
   }
 }
-// The track keeps clear of the screen edges, like the cards below it.
-ion-segment {
-  padding-inline: var(--bq-space-3);
-}
-ion-segment-button:first-of-type {
-  border-start-start-radius: var(--bq-radius-field);
-  border-end-start-radius: var(--bq-radius-field);
-}
-// Buttons end on fractional pixels; a 1px spill of the track closes the hairline
-// gaps that would otherwise show between them.
-ion-segment-button:not(:last-of-type) {
-  box-shadow: 1px 0 0 var(--bq-segment-track);
-}
-ion-segment-button:last-of-type {
-  border-start-end-radius: var(--bq-radius-field);
-  border-end-end-radius: var(--bq-radius-field);
+ion-segment-button.segment-button-checked {
+  forced-color-adjust: none;
 }
 // Ionic anchors the indicator to the bottom edge as an underline; inset on all
-// sides it becomes the pill, with the track showing around it.
+// sides it becomes the pill.
 ion-segment-button::part(indicator) {
-  inset: var(--bq-space-1);
+  inset: calc(var(--bq-space-1) * 0.75);
 }
 ion-segment-button::part(indicator-background) {
-  border-radius: calc(var(--bq-radius-field) - var(--bq-space-1));
+  border-radius: var(--bq-radius-stack);
 }
 .ion-palette-dark {
   ion-card:not(.best-brew):not(.favourite-brew) {
@@ -279,8 +272,8 @@ ion-alert {
   ion-tab-bar {
     --border: 0px;
     box-shadow: var(--bq-shadow-bar);
-    padding-block-start: var(--bq-space-3);
-    padding-bottom: env(safe-area-inset-bottom);
+    height: calc(var(--bq-space-12) + var(--bq-space-3));
+    padding-bottom: max(var(--bq-space-2), env(safe-area-inset-bottom));
   }
 
   ion-badge {

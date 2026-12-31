@@ -10,22 +10,11 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonIcon,
-  IonInput,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { IonButton, IonContent, IonFooter, IonInput } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { nameDialogAfterTitle } from '../../../services/a11y/overlay-stack-a11y.service';
 import {
   isBlank,
@@ -60,34 +49,15 @@ export const ANSWERED_ROLE = 'answer';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
-    IonIcon,
     IonInput,
-    IonTitle,
-    IonToolbar,
   ],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{ title() | translate }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head [title]="title() | translate" (closed)="close()" />
     <ion-content>
       @if (!naming()) {
         <p class="bq-lead ask">{{ brewsText() }}</p>
@@ -233,11 +203,11 @@ export const ANSWERED_ROLE = 'answer';
 
     .cancel {
       justify-content: center;
-      padding: var(--bq-space-2) var(--bq-space-3);
+      padding: var(--bq-space-2) var(--bq-gutter);
     }
 
     ion-footer .bq-btnline {
-      padding: var(--bq-space-2) var(--bq-space-3);
+      padding: var(--bq-space-2) var(--bq-gutter);
 
       ion-button {
         flex: 1;
@@ -280,10 +250,6 @@ export class MillRebuiltSheetComponent {
       ? (this.translate.instant('MILL_REBUILT_FIT_ALL') as string)
       : this.say('MILL_REBUILT_FIT', this.unfitting()),
   );
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   /**
    * The pressed answer is gone, so the focus goes to the first name, and the

@@ -536,28 +536,28 @@ describe('SettingsGeneralComponent', () => {
       ];
     }
 
-    it('shows the modes as pills in a named group, the stored one pressed', async () => {
+    it('shows the modes as a named segment, the stored one chosen', async () => {
       await harness.render();
 
-      const group = harness.element.querySelector('[id="appearance.theme"]');
-      expect(group?.getAttribute('role')).toBe('group');
-      const nameId = group?.getAttribute('aria-labelledby') ?? '';
-      expect(
-        harness.element.querySelector(`[id="${nameId}"]`)?.textContent.trim(),
-      ).toBe(harness.t('PAGE_SETTINGS_THEME_MODE'));
+      const group = harness.element.querySelector(
+        '[id="appearance.theme"] [role="radiogroup"]',
+      );
+      expect(group?.getAttribute('aria-label')).toBe(
+        harness.t('PAGE_SETTINGS_THEME_MODE'),
+      );
       expect(pills().map((each) => each.textContent.trim())).toEqual([
         harness.t('SETTINGS_THEME.LIGHT'),
         harness.t('SETTINGS_THEME.DARK'),
         harness.t('SETTINGS_THEME.DEVICE'),
       ]);
-      expect(pills().map((each) => each.getAttribute('aria-pressed'))).toEqual([
+      expect(pills().map((each) => each.getAttribute('aria-checked'))).toEqual([
         'true',
         'false',
         'false',
       ]);
     });
 
-    it('stores a tapped mode, applies it and presses its pill', async () => {
+    it('stores a tapped mode, applies it and fills its part', async () => {
       await harness.render();
 
       pills()[1].click();
@@ -565,10 +565,10 @@ describe('SettingsGeneralComponent', () => {
 
       expect(harness.stored().theme_mode).toBe(THEME_MODE_ENUM.DARK);
       harness.fixture.detectChanges();
-      expect(pills()[1].getAttribute('aria-pressed')).toBe('true');
+      expect(pills()[1].getAttribute('aria-checked')).toBe('true');
     });
 
-    it('leaves the stored mode alone when the pressed pill is tapped', async () => {
+    it('leaves the stored mode alone when it is tapped again', async () => {
       await harness.render();
 
       await harness.call('changeTheme', THEME_MODE_ENUM.LIGHT);

@@ -81,7 +81,7 @@ import { DEVICE_SETTING_ID } from './devices';
       @if (connection() === 'connected') {
         <button
           type="button"
-          class="device-pill device-connect bq-outline-pill bq-outline-pill-words"
+          class="device-pill device-connect bq-outline-pill bq-outline-pill-key"
           [id]="settingId()"
           (click)="devices.disconnect(kind())"
         >
@@ -89,7 +89,7 @@ import { DEVICE_SETTING_ID } from './devices';
         </button>
         <button
           type="button"
-          class="device-pill bq-outline-pill bq-outline-pill-words"
+          class="device-pill bq-outline-pill bq-outline-pill-key"
           aria-haspopup="dialog"
           (click)="devices.connect(kind())"
         >
@@ -98,7 +98,7 @@ import { DEVICE_SETTING_ID } from './devices';
       } @else if (connection() === 'saved') {
         <button
           type="button"
-          class="device-pill device-connect bq-outline-pill bq-outline-pill-words"
+          class="device-pill device-connect bq-outline-pill bq-outline-pill-key"
           aria-haspopup="dialog"
           [id]="settingId()"
           (click)="devices.connect(kind())"

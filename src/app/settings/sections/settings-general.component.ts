@@ -28,6 +28,7 @@ import {
   choiceLabel,
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
@@ -135,6 +136,7 @@ export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
     TranslatePipe,
     RangeNameDirective,
     ChoiceRowComponent,
+    SegmentComponent,
     StepperComponent,
     RatingScaleComponent,
     SectionTitleComponent,

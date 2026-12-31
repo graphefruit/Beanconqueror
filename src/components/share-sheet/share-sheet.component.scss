@@ -46,7 +46,7 @@ ion-content {
 
 // The switches on the edge of the sheet, in rows of 52 as every switch row.
 :host ion-list.share-switches {
-  margin: 0;
+  margin: 0 calc(-1 * var(--row-reach));
 
   ion-item {
     --min-height: 52px;

@@ -73,7 +73,6 @@ export type SrValue =
                   title()
                 }}</span>
                 <app-stepper
-                  class="outline"
                   data-sr-focus
                   [label]="title()"
                   [value]="shownNumber()"

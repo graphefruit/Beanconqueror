@@ -185,6 +185,6 @@ describe('DeleteSheetComponent', () => {
 
     expect(answer).toBeUndefined();
     expect(created[0].breakpoints).toEqual([0, 1]);
-    expect(created[0].handleBehavior).toBe('none');
+    expect(created[0].handle).toBeFalse();
   });
 });

@@ -15,11 +15,9 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonCheckbox,
   IonContent,
   IonFooter,
-  IonHeader,
   IonIcon,
   IonItem,
   IonList,
@@ -27,15 +25,10 @@ import {
   IonRadioGroup,
   IonRange,
   IonSearchbar,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  chevronBackOutline,
-  chevronForwardOutline,
-  closeOutline,
-} from 'ionicons/icons';
+import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -51,6 +44,7 @@ import {
 import { openChosen } from '../choice-sheet/choice-sheet.component';
 import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { sheetFrame } from '../sheet/open-sheet';
 
 /** A value of a section; `label` is shown as given, `count` after it. */
 export interface FilterOption {
@@ -212,12 +206,9 @@ export function facetOptions(
 @Component({
   selector: 'app-filter-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.flat]': 'flat()' },
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
     IonButton,
     IonIcon,
     IonContent,
@@ -243,9 +234,6 @@ export function facetOptions(
 export class FilterSheetComponent {
   private readonly content = viewChild(IonContent, {
     read: ElementRef<HTMLIonContentElement>,
-  });
-  private readonly backButton = viewChild('backButton', {
-    read: ElementRef<HTMLElement>,
   });
   private readonly sheetHead = viewChild<
     SheetHeadComponent,
@@ -437,13 +425,12 @@ export class FilterSheetComponent {
   private readonly focusNext = signal<string | null>(null);
 
   public constructor() {
-    addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
+    addIcons({ chevronBackOutline, chevronForwardOutline });
     afterRenderEffect(() => {
       const next = this.focusNext();
       const target =
         next === BACK
-          ? (this.backButton()?.nativeElement ??
-            this.sheetHead()?.nativeElement.querySelector<HTMLElement>('.back'))
+          ? this.sheetHead()?.nativeElement.querySelector<HTMLElement>('.back')
           : this.pageRows().find((row) => row.nativeElement.id === next)
               ?.nativeElement;
       if (target) {
@@ -456,27 +443,23 @@ export class FilterSheetComponent {
   /**
    * Opens the sheet: from the bottom on a phone, a centred dialog on a
    * tablet. Resolves the state chosen, or undefined when it was closed.
-   * `flat` over a sheet of a brew.
    */
   public static async open(
     modalController: ModalController,
     tablet: boolean,
     model: FilterSheetModel,
     state: FilterState,
-    { flat = false } = {},
   ): Promise<FilterState | undefined> {
     const looks = [
       // As high as its content; with filters one size, which keeps
       // the foot with its button in view.
       ...(model.groups.length > 0 ? ['bq-sheet--tall'] : []),
-      ...(flat ? ['bq-sheet--flat'] : []),
     ];
     const modal = await modalController.create({
       component: FilterSheetComponent,
       cssClass: looks.length > 0 ? ['bq-sheet', ...looks] : 'bq-sheet',
-      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      ...(flat ? { handle: false } : {}),
-      componentProps: { model, state, ...(flat ? { flat } : {}) },
+      ...sheetFrame(tablet),
+      componentProps: { model, state },
     });
     await modal.present();
     const { data, role } = await modal.onWillDismiss<FilterState>();

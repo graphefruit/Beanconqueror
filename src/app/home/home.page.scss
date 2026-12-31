@@ -4,8 +4,18 @@
     --padding-end: 6px;
     /* stylelint-disable-next-line declaration-property-unit-disallowed-list -- Matches the tab label, which is capped at 14px. */
     line-height: 16px;
+    // The pill 6 below the edge of the bar, the label 3 below the pill.
+    ion-icon {
+      margin: calc(var(--bq-space-1) * 1.5) 0 calc(var(--bq-space-1) * 0.75);
+    }
     ion-label {
+      margin: 0;
       white-space: nowrap;
+    }
+    // At the corner of the pill, clear of the symbol.
+    ion-badge {
+      top: calc(var(--bq-space-1) * 1.5);
+      inset-inline-start: calc(50% + var(--bq-space-4));
     }
     // Not by its colour alone.
     &.tab-selected ion-label {

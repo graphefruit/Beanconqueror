@@ -34,6 +34,7 @@ import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { AndroidNativeCalls } from '../../../native/android-native-calls-plugin';
 import { FolderCopier } from '../../../native/folder-import';
@@ -689,9 +690,7 @@ export class DataBackupComponent {
       // A sheet as high as its content on a phone; a centred dialog on a
       // tablet, where a sheet would span the whole width.
       cssClass: 'bq-sheet',
-      ...(this.tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(this.tabletLayout.tablet()),
       componentProps: {
         file,
         device: this.backup.deviceSummary(),

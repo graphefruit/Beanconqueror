@@ -12,28 +12,25 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonCheckbox,
   IonContent,
   IonFooter,
-  IonHeader,
   IonIcon,
   IonItem,
   IonList,
   IonRadio,
   IonRadioGroup,
   IonSearchbar,
-  IonTitle,
-  IonToolbar,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, closeOutline } from 'ionicons/icons';
+import { add } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { UIMillHelper } from '../../../services/uiMillHelper';
@@ -78,14 +75,11 @@ interface TabbableRadio extends HTMLElement {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     NgTemplateOutlet,
     AsyncImageComponent,
     SearchbarNameDirective,
     TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonTitle,
     IonIcon,
     IonContent,
     IonSearchbar,
@@ -280,7 +274,7 @@ export class MillModalSelectComponent {
   }
 
   public constructor() {
-    addIcons({ add, closeOutline });
+    addIcons({ add });
     announceHits(
       () => this.query(),
       () => {

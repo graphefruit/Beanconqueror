@@ -9,22 +9,14 @@ import {
 } from '@angular/core';
 
 import {
-  IonButton,
-  IonButtons,
   IonContent,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonList,
   IonListHeader,
   IonRadio,
   IonRadioGroup,
   IonSearchbar,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -32,6 +24,8 @@ import {
   CHOSEN_ROLE,
   radioChosenByKey,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { countKey } from '../../../stores/core/count-key';
@@ -78,52 +72,31 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
   selector: 'app-mill-model-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetHeadComponent,
+    SheetEdgeComponent,
     TranslatePipe,
     SearchbarNameDirective,
-    IonButton,
-    IonButtons,
     IonContent,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonList,
     IonListHeader,
     IonRadio,
     IonRadioGroup,
     IonSearchbar,
-    IonTitle,
-    IonToolbar,
   ],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target, undefined, 'cancel')"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'MILL_MODEL_SHEET_TITLE' | translate
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-      <ion-toolbar>
-        <ion-searchbar
-          [placeholder]="'MILL_MODEL_SEARCH' | translate"
-          [searchName]="'MILL_MODEL_SEARCH' | translate"
-          (ionInput)="search($event)"
-        />
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'MILL_MODEL_SHEET_TITLE' | translate"
+      (closed)="close($event, undefined, 'cancel')"
+    />
+    <ion-searchbar
+      class="bq-search"
+      [placeholder]="'MILL_MODEL_SEARCH' | translate"
+      [searchName]="'MILL_MODEL_SEARCH' | translate"
+      (ionInput)="search($event)"
+    />
     <ion-content class="bq-page">
+      <app-sheet-edge />
       <ion-radio-group [value]="value()" (keydown)="chooseByKey($event)">
         <ion-list class="bq-rows bq-choice" inset>
           <ion-item>
@@ -171,7 +144,7 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
   `,
   styles: `
     .empty {
-      margin: var(--bq-space-4) var(--bq-content-gutter);
+      margin: var(--bq-space-4) var(--bq-gutter);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
@@ -199,10 +172,6 @@ export class MillModelSheetComponent {
     groups(this.matches(), this.language),
   );
   private readonly searchbar = viewChild.required(IonSearchbar);
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   /** Ionic calls it once the sheet is shown: the search takes the focus. */
   public ionViewDidEnter(): void {

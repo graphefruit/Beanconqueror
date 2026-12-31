@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { hideSheetHandle, SheetHeadComponent } from '../sheet-head.component';
+import { SheetHeadComponent } from '../sheet-head.component';
 
 describe('SheetHeadComponent', () => {
   it('heads the sheet with its title and closes it from "✕" at the end', () => {
@@ -23,13 +23,6 @@ describe('SheetHeadComponent', () => {
     expect(title.textContent).toBe('Leitungswasser gefiltert');
     expect(title.getAttribute('tabindex')).toBe('-1');
     expect(close.getAttribute('aria-label')).toBe('Schließen');
-    // 17, at most 24 at large text (a head of at most 96 at 200 %).
-    document.body.appendChild(element);
-    expect(getComputedStyle(title).fontSize).toBe('17px');
-    document.documentElement.style.fontSize = '32px';
-    expect(getComputedStyle(title).fontSize).toBe('24px');
-    document.documentElement.style.removeProperty('font-size');
-    element.remove();
 
     close.click();
     expect(closed).toHaveBeenCalledOnceWith(close);
@@ -94,14 +87,19 @@ describe('SheetHeadComponent', () => {
     expect(count()?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('takes the handle of a sheet out of the reading tree', () => {
-    const modal = document.createElement('div');
-    const handle = document.createElement('button');
-    handle.className = 'modal-handle';
-    modal.attachShadow({ mode: 'open' }).appendChild(handle);
+  it('names its title for what it leads and puts the focus on it when asked', () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(SheetHeadComponent);
+    fixture.componentRef.setInput('title', 'Period');
+    fixture.componentRef.setInput('titleId', 'period');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.append(element);
 
-    hideSheetHandle(modal);
+    fixture.componentInstance.focus();
 
-    expect(handle.getAttribute('aria-hidden')).toBe('true');
+    expect(document.activeElement?.id).toBe('period');
+    expect(document.activeElement?.tagName).toBe('H1');
+    element.remove();
   });
 });

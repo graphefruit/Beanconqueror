@@ -20,14 +20,9 @@
   margin-block-end: var(--bq-space-2);
 }
 
-// A size: its name as the head, the two steppers below, in one card.
+// A size: its name as the head, the two steppers below.
 .size {
   margin: 0 var(--bq-gutter) var(--bq-space-2);
-  padding: var(--bq-space-1) var(--bq-card-pad) var(--bq-space-2);
-  border: 1px solid var(--bq-card-edge);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
 }
 
 .size-head {
@@ -46,36 +41,13 @@
   }
 }
 
-// Name and stepper side by side, the name wrapping in its column; at large
-// text sizes the stepper goes below its name. On a narrow screen the field
-// of the value gives way, so "Portionen" still fits beside it.
-.size {
-  container-type: inline-size;
-}
-
 .size .bq-stepper-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  min-height: calc(var(--bq-space-12) + var(--bq-space-1));
   color: var(--bq-text-secondary);
 }
 
 .size-head + .bq-stepper-row,
 .bq-stepper-row + .bq-stepper-row {
-  @include hairline.from-text-edge;
-}
-
-:host(.large-text) .size .bq-stepper-row {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-}
-
-@container (max-width: 300px) {
-  .size .bq-stepper-row {
-    --bq-stepper-field-width: 64px;
-
-    column-gap: var(--bq-space-2);
-  }
+  border-top: 1px solid var(--bq-card-line);
 }
 
 .remove {
@@ -112,21 +84,21 @@
   color: var(--bq-text-secondary);
 }
 
+// The rows of a form keep 16 to their edge: their words stand on the gutter.
 .fields {
-  margin: 0 var(--bq-gutter) var(--bq-space-4);
-  overflow: hidden;
-  border: 1px solid var(--bq-card-edge);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
+  margin: 0 calc(var(--bq-gutter) - var(--bq-space-4)) var(--bq-space-4);
 
   > * + * {
     @include hairline.from-text-edge;
   }
 
-  ion-textarea,
+  ion-textarea {
+    width: auto;
+    margin-inline: var(--bq-space-4);
+  }
+
   ion-toggle {
-    padding-inline: var(--bq-card-pad);
+    padding-inline: var(--bq-space-4);
   }
 }
 

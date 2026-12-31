@@ -81,7 +81,7 @@ interface PickRow {
     <ion-content>
       @if (machines().length > 0) {
         <ion-searchbar
-          class="bq-field search"
+          class="bq-search"
           [placeholder]="words.t('ROASTING_MACHINE_SEARCH')"
           [searchName]="words.t('ROASTING_MACHINE_SEARCH')"
           [value]="query()"

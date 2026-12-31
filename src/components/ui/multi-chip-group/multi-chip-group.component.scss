@@ -8,21 +8,18 @@
   gap: var(--bq-space-2);
 }
 
-// Chosen: filled with the card, a strong frame and a tick; never a dark
-// fill, which would weigh more than "Save".
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--bq-space-1);
+  gap: calc(var(--bq-space-1) * 1.5);
   min-height: var(--bq-touch-target);
   padding: var(--bq-space-1) var(--bq-space-3);
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  background: transparent;
+  border: 1px solid var(--bq-border-field);
+  border-radius: var(--bq-radius-stack);
+  background: var(--bq-segment-ground);
   color: var(--bq-text-primary);
   font: inherit;
-  // 15 like the redesigned chips, between caption and body.
-  font-size: calc(var(--bq-type-body) * 0.9375);
+  font-size: var(--bq-type-group);
   font-weight: 500;
   line-height: 1.4;
   text-align: start;
@@ -30,10 +27,11 @@
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--bq-text-primary);
-  background: var(--bq-surface-card);
-  box-shadow: inset 0 0 0 1px var(--bq-text-primary);
+  border-color: var(--bq-selected-fill);
+  background: var(--bq-selected-fill);
+  color: var(--bq-selected-text);
   font-weight: 600;
+  forced-color-adjust: none;
 }
 
 .chip:focus-visible {

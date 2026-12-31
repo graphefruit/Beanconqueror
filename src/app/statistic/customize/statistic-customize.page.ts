@@ -31,6 +31,7 @@ import {
   FieldsPreviewSplitComponent,
   SplitView,
 } from '../../../components/ui/fields-preview-split/fields-preview-split.component';
+import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import {
   ToggleListComponent,
   ToggleListRow,
@@ -153,7 +154,7 @@ export class StatisticCustomizePage {
     const sheet = await this.modalController.create({
       component: StatisticCardSheetComponent,
       cssClass: 'bq-sheet',
-      ...(this.tablet() ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(this.tablet()),
       componentProps: { page: this.page, key },
     });
     await sheet.present();

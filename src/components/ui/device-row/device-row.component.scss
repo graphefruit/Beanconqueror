@@ -57,15 +57,8 @@
   max-width: 100%;
 }
 
-// Outline button of the concept: 40 high, the touch target 44 around it.
-// An outlined pill (bq-outline-pill), 40 high.
 :host(:not(.flush)) .act {
-  min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
   margin-inline-start: auto;
-  padding: var(--bq-space-1) var(--bq-space-3);
-  font-size: var(--bq-type-body);
-  font-weight: 500;
-  line-height: var(--bq-leading-caption);
 }
 
 // In the list of a sheet: as wide as that, with its sign before the edge of its words,

@@ -14,13 +14,13 @@ async function openSettings(page: Page): Promise<void> {
   await openFromProfile(page, 'Appearance & accessibility');
 }
 
-/** Presses the pill of a mode in the group "Theme mode". */
+/** Chooses a mode in the segment "Theme mode". */
 async function chooseTheme(page: Page, mode: string): Promise<void> {
-  const pill = page
-    .getByRole('group', { name: 'Theme mode' })
-    .getByRole('button', { name: mode, exact: true });
-  await pill.click();
-  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  const option = page
+    .getByRole('radiogroup', { name: 'Theme mode' })
+    .getByRole('radio', { name: mode, exact: true });
+  await option.click();
+  await expect(option).toBeChecked();
 }
 
 /** Every theme-color tag, so a stale media variant cannot hide behind the first one. */

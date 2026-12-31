@@ -120,7 +120,7 @@ describe('MillRebuiltSheetComponent', () => {
         return element().querySelector(`#${id}`)?.textContent?.trim();
       }),
     ).toEqual(['MILL_BURR_NAME_OLD', 'MILL_BURR_NAME_NEW']);
-    expect(element().querySelector('[role=heading]')?.textContent).toContain(
+    expect(element().querySelector('h1')?.textContent).toContain(
       'MILL_REBUILT_NAMES',
     );
 
@@ -156,11 +156,11 @@ describe('MillRebuiltSheetComponent', () => {
     answers()[0].dispatchEvent(new Event('click'));
     fixture.detectChanges();
     expect(element().querySelectorAll('ion-input').length).toBe(1);
-    expect(element().querySelector('[role=heading]')?.textContent).toContain(
+    expect(element().querySelector('h1')?.textContent).toContain(
       'MILL_REBUILT_NAME_NEW',
     );
     element()
-      .querySelector('ion-header ion-button')
+      .querySelector('app-sheet-head .close')
       ?.dispatchEvent(new Event('click'));
     expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
   });

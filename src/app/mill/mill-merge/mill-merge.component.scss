@@ -70,7 +70,7 @@ ion-radio::part(label) {
 
 // "Back" as wide as its word, the step forward takes the rest.
 ion-footer .bq-btnline {
-  padding: var(--bq-space-2) var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-gutter);
 
   .bq-primary {
     flex: 1;

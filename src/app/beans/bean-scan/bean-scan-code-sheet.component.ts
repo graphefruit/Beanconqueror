@@ -7,20 +7,18 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonFooter,
-  IonHeader,
   IonIcon,
   IonInput,
-  IonTitle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, copyOutline } from 'ionicons/icons';
+import { copyOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { UILog } from '../../../services/uiLog';
 import { typedCodeLink } from '../../../stores/beans/bean-scan-rules';
 import { SCAN_PLUGINS } from './scan-plugins';
@@ -39,39 +37,19 @@ const LOADED = 'loaded';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
     IonButton,
     IonIcon,
-    IonTitle,
     IonInput,
     IonFooter,
   ],
   styleUrl: './bean-scan-code-sheet.component.scss',
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close(undefined)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'SCAN_ENTER_CODE' | translate
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'SCAN_ENTER_CODE' | translate"
+      (closed)="close(undefined)"
+    />
     <!-- No ion-content: Ionic would pad it by a guessed keyboard height when
       the field takes focus, and the sheet, as high as its content, would grow
       by that much. The web view makes room for the keyboard itself. -->
@@ -136,7 +114,7 @@ export class BeanScanCodeSheetComponent {
   protected readonly error = signal<string | undefined>(undefined);
 
   public constructor() {
-    addIcons({ closeOutline, copyOutline });
+    addIcons({ copyOutline });
   }
 
   /** Opens the sheet, a dialog on a tablet; resolves the link of the code, or nothing. */
@@ -149,7 +127,7 @@ export class BeanScanCodeSheetComponent {
       component: BeanScanCodeSheetComponent,
       id: BeanScanCodeSheetComponent.COMPONENT_ID,
       cssClass: 'bq-sheet',
-      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(tablet),
       htmlAttributes: {
         'aria-label': translate.instant('SCAN_ENTER_CODE') as string,
       },

@@ -6,7 +6,6 @@
   <span class="visually-hidden" id="bean-thaw-how">{{ 'BEAN_THAW_HOW' | translate }}</span>
   <app-choice-rows
     class="modes"
-    [flush]="true"
     labelledBy="bean-thaw-how"
     [options]="modes()"
     [value]="mode()"
@@ -17,7 +16,6 @@
       <div class="bq-stepper-row">
         <span class="bq-stepper-label" aria-hidden="true">{{ 'BEAN_THAW_GRAMS' | translate }}</span>
         <app-stepper
-          class="outline"
           [label]="'BEAN_THAW_GRAMS' | translate"
           [value]="grams()"
           [min]="1"

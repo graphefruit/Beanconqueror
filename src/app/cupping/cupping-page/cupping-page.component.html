@@ -61,8 +61,7 @@
                         [tooltip]="row.tooltip | translate"
                         [tooltipTopic]="row.label | translate" /></span>
             </span>
-            <app-stepper class="outline"
-                         [label]="row.label | translate"
+            <app-stepper [label]="row.label | translate"
                          [controlId]="'cupping-' + row.key"
                          [value]="value(row.key) ?? 0"
                          [unset]="value(row.key) === null"

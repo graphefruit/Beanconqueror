@@ -432,29 +432,14 @@ describe('StepperComponent', () => {
       // The tokens of the app, which the test page does not load.
       const stepper = element().querySelector<HTMLElement>('app-stepper');
       stepper.style.setProperty('--bq-touch-target', '44px');
-      stepper.style.setProperty('--bq-space-8', '32px');
-      stepper.style.setProperty('--bq-type-subhead', '20px');
-      stepper.style.setProperty('--bq-type-micro', '12px');
+      stepper.style.setProperty('--bq-field-border-width', '1px');
       const [decrease, switchOff] = buttons();
-      const box = switchOff.getBoundingClientRect();
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(getComputedStyle(switchOff).fontSize).toBe(
-        getComputedStyle(decrease).fontSize,
-      );
-      expect(getComputedStyle(switchOff).color).toBe(
-        getComputedStyle(decrease).color,
-      );
-    });
-
-    it('draws the ✕ as a sign of the same font as − and +, not a heavier symbol', () => {
-      const [decrease, switchOff, increase] = buttons();
-      const glyph = (button: HTMLButtonElement) =>
-        button.querySelector('span').getBoundingClientRect();
-      expect(glyph(switchOff).width).toBeLessThanOrEqual(
-        Math.max(glyph(decrease).width, glyph(increase).width) + 0.5,
-      );
-      expect(glyph(switchOff).height).toBe(glyph(increase).height);
+      expect(switchOff.getBoundingClientRect().width).toBe(44);
+      // It reaches over the edge of the pill.
+      expect(getComputedStyle(switchOff, '::after').height).toBe('44px');
+      const sign = (button: HTMLButtonElement) =>
+        getComputedStyle(button.querySelector('ion-icon')).width;
+      expect(sign(switchOff)).toBe(sign(decrease));
     });
 
     it('fits −, value, ✕ and + into the row of a 320 screen at 200 % text', () => {

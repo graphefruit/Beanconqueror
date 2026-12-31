@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
@@ -10,16 +12,6 @@ import { addIcons } from 'ionicons';
 import { chevronBackOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-
-/**
- * The handle Ionic gives a sheet is decoration (V5 T2): out of the reading
- * tree, where it was a button "adjust the size of the dialog".
- */
-export function hideSheetHandle(modal: HTMLElement): void {
-  modal.shadowRoot
-    ?.querySelector('.modal-handle')
-    ?.setAttribute('aria-hidden', 'true');
-}
 
 /**
  * Lets a sheet be closed by swiping and by a tap beside it, or not: closed
@@ -59,7 +51,8 @@ export function setSheetDismissible(
       </button>
     }
     <div class="text">
-      <h1 class="title" tabindex="-1">{{ title() }}</h1>
+      <!-- prettier-ignore -->
+      <h1 #heading class="title" tabindex="-1" [attr.id]="titleId()">{{ title() }}</h1>
       <ng-content />
     </div>
     @if (actionIcon(); as icon) {
@@ -89,6 +82,8 @@ export function setSheetDismissible(
 })
 export class SheetHeadComponent {
   public readonly title = input.required<string>();
+  /** Id of the title, for what it names. */
+  public readonly titleId = input<string>();
   /** False while the sheet must not close, e.g. while it sends to a machine. */
   public readonly closable = input(true);
   public readonly closed = output<EventTarget | null>();
@@ -102,7 +97,15 @@ export class SheetHeadComponent {
   public readonly actionCount = input(0);
   public readonly acted = output<void>();
 
+  private readonly heading =
+    viewChild.required<ElementRef<HTMLElement>>('heading');
+
   public constructor() {
     addIcons({ closeOutline, chevronBackOutline });
+  }
+
+  /** Puts the focus on the title, e.g. once it has changed. */
+  public focus(): void {
+    this.heading().nativeElement.focus();
   }
 }

@@ -27,6 +27,7 @@ import { addOutline, trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SegmentComponent } from '../../components/ui/segment/segment.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../components/ui/stepper/stepper.component';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -68,6 +69,11 @@ const MODES = [
   { value: SANREMO_STAGE_MODE.pulse, label: 'SANREMO_PROFILE_MODE_PULSE' },
 ];
 
+const SHAPES = [
+  { value: 0, label: 'SANREMO_PROFILE_SHAPE_STEP' },
+  { value: 1, label: 'SANREMO_PROFILE_SHAPE_LINEAR' },
+];
+
 const UNIT_SAID: Readonly<Record<SanremoStageUnit, string>> = {
   bar: 'SANREMO_PROFILE_UNIT_BAR_SAID',
   'ml/s': 'SANREMO_PROFILE_UNIT_FLOW_SAID',
@@ -107,6 +113,7 @@ interface StepperField {
   host: { class: 'bq-page' },
   imports: [
     NgTemplateOutlet,
+    SegmentComponent,
     SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
@@ -127,50 +134,9 @@ interface StepperField {
     .shape-row {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--bq-space-1) var(--bq-space-3);
+      gap: var(--bq-space-2);
       width: 100%;
-      padding-block: var(--bq-space-2);
-    }
-
-    /* Sprung | Linear: 38 high, the chosen part white; 44 to tap. */
-    .segment {
-      display: inline-flex;
-      padding: 2px;
-      border: 1px solid var(--bq-border-strong);
-      border-radius: var(--bq-radius-pill);
-      background: var(--bq-surface-icon);
-    }
-
-    .segment button {
-      position: relative;
-      min-height: 32px;
-      padding: 0 var(--bq-space-3);
-      border: 0;
-      border-radius: var(--bq-radius-pill);
-      background: none;
-      color: var(--bq-text-primary);
-      font: inherit;
-      font-size: var(--bq-type-caption);
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .segment button::after {
-      content: '';
-      position: absolute;
-      inset: -6px 0;
-    }
-
-    .segment button[aria-checked='true'] {
-      border: 1px solid var(--bq-border-strong);
-      background: var(--bq-segment-selected);
-      box-shadow: var(--bq-shadow-segment);
-    }
-
-    .segment button:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      padding-block: var(--bq-space-3);
     }
 
     .sr-add ion-icon {
@@ -197,6 +163,7 @@ export class SrStageSheetComponent {
 
   protected readonly announce = announceStep();
   protected readonly modes = MODES;
+  protected readonly shapes = SHAPES;
   protected readonly draft = linkedSignal(() => this.stage());
   protected readonly title = computed(
     () =>

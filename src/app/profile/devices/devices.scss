@@ -92,10 +92,6 @@ ion-list.bq-rows ion-item.add-second {
   padding: var(--bq-space-3) calc(var(--bq-gutter) + var(--bq-card-pad)) 0;
 }
 
-.device-pill {
-  min-height: calc(var(--bq-space-8) + var(--bq-space-2));
-}
-
 // Searching for it already: it stays in reach and says why nothing happens.
 .device-pill[aria-disabled='true'] {
   opacity: 0.5;

@@ -311,7 +311,6 @@ describe('BeanChooserComponent', () => {
 
       await openFilter();
 
-      expect(opened.calls.mostRecent().args[4]).toEqual({ flat: true });
       expect(chooser.names()).toEqual(['Daterra', 'Kiambu']);
       expect(chooser.folds()).toEqual(['Gefroren, 1 Bohne: false']);
       expect(chooser.element.textContent).toContain('3 von 5 Bohnen');

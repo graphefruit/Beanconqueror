@@ -23,10 +23,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import {
-  hideSheetHandle,
   setSheetDismissible,
   SheetHeadComponent,
 } from '../../../components/ui/sheet-head/sheet-head.component';
+import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { pluralKey } from '../../../stores/core/plural-key';
@@ -111,7 +111,7 @@ interface Row {
     ion-footer .bq-btnline {
       flex-direction: column;
       align-items: stretch;
-      padding: var(--bq-space-2) var(--bq-space-3);
+      padding: var(--bq-space-2) var(--bq-gutter);
 
       .lead {
         margin: 0;
@@ -269,12 +269,11 @@ export class VesselMergeComponent {
     const modal = await modalController.create({
       component: VesselMergeComponent,
       cssClass: 'bq-sheet',
-      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(tablet),
       componentProps: { target },
       htmlAttributes: { 'aria-label': title },
     });
     await modal.present();
-    hideSheetHandle(modal);
     modal.querySelector<HTMLElement>('h1')?.focus();
     const { data, role } = await modal.onWillDismiss<string>();
     return role === MERGED_ROLE ? data : undefined;

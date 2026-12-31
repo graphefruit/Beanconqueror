@@ -164,7 +164,7 @@ interface VesselRow {
       }
       @if (searchable()) {
         <ion-searchbar
-          class="bq-field"
+          class="search bq-search"
           [placeholder]="'VESSEL.SEARCH' | translate"
           [searchName]="'VESSEL.SEARCH' | translate"
           [value]="query()"

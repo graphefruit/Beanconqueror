@@ -77,7 +77,7 @@ import { SentenceComponent } from '../sentence/sentence.component';
     @if (action(); as label) {
       <button
         type="button"
-        class="act bq-outline-pill bq-outline-pill-words"
+        class="act bq-outline-pill bq-outline-pill-key"
         [attr.aria-label]="actionName() || null"
         (click)="act.emit()"
       >

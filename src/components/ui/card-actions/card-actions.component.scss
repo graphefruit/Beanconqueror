@@ -1,6 +1,5 @@
-// The buttons of an opened card: outlined pills 40 high, 15/500,
-// then the round "…" of 40 at the end of the line; 8 apart, no lines. Each
-// keeps a touch target of 44.
+// The buttons of an opened card: outlined pills of 44, then the round "…" at the
+// end of the line; 8 apart, no lines.
 .actions {
   container-type: inline-size;
   display: flex;
@@ -26,7 +25,6 @@
   }
 }
 
-// Outlined pills (`bq-outline-pill`), 40 high.
 .pill,
 .more,
 .heart {
@@ -34,20 +32,13 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  // 40 that grows with the text only, not twice through rem (46 at
-  // the largest text).
-  min-height: 40px;
-
-  &:active {
-    background: var(--bq-surface-mid);
-  }
 }
 
 .more {
   flex: none;
-  // Round at every text size: 40 × 40, the dots at most 1.5 times their 22.
-  width: 40px;
-  height: 40px;
+  // Round at every text size, the dots at most 1.5 times their 22.
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
   padding: 0;
 
   --more-icon: min(1.375rem, 33px);
@@ -67,7 +58,7 @@
 .heart {
   flex: none;
   width: 28px;
-  height: 40px;
+  height: var(--bq-touch-target);
   padding: 0;
   border: 0;
   color: var(--bq-heart);

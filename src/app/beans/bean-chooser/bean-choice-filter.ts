@@ -137,7 +137,6 @@ export class BeanChoiceFilter {
       this.tablet(),
       this.model(given, top),
       this.state(top),
-      { flat: true },
     );
     return !!chosen && (await this.store(this.chosenIn(chosen, top)));
   }

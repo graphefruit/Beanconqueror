@@ -8,26 +8,14 @@ import {
   input,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonList,
-  IonTitle,
-  IonToggle,
-  IonToolbar,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { IonContent, IonItem, IonList, IonToggle } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
+import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
 import type { BrewParameterSection } from '../custom-parameter-editor';
 
@@ -42,13 +30,8 @@ import type { BrewParameterSection } from '../custom-parameter-editor';
   selector: 'app-brew-field-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonTitle,
-    IonButtons,
-    IonButton,
-    IonIcon,
     IonContent,
     IonList,
     IonItem,
@@ -74,7 +57,6 @@ export class BrewFieldSheetComponent {
   protected readonly row = computed(() => this.list().rows()[this.index()]);
   protected readonly count = computed(() => this.list().rows().length);
   public constructor() {
-    addIcons({ closeOutline });
     // Ionic shows its modal after the content is rendered; a focus before
     // would be lost.
     afterNextRender(() => {
@@ -90,7 +72,7 @@ export class BrewFieldSheetComponent {
   }
 
   private focusTitle(): void {
-    this.host.querySelector<HTMLElement>('#brew-field-sheet-title')?.focus();
+    this.host.querySelector('h1').focus();
   }
 
   protected toggle(section: BrewParameterSection, value: boolean): void {

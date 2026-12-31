@@ -23,15 +23,8 @@
       } @else {
         <ion-item>
           <div class="shape-row">
-            <span id="sr-stage-shape">{{ 'SANREMO_PROFILE_SHAPE' | translate }}</span>
-            <div class="segment" role="radiogroup" aria-labelledby="sr-stage-shape">
-              <button type="button" role="radio" [attr.aria-checked]="!linear()" (click)="setShape(0)">
-                {{ 'SANREMO_PROFILE_SHAPE_STEP' | translate }}
-              </button>
-              <button type="button" role="radio" [attr.aria-checked]="linear()" (click)="setShape(1)">
-                {{ 'SANREMO_PROFILE_SHAPE_LINEAR' | translate }}
-              </button>
-            </div>
+            <span aria-hidden="true">{{ 'SANREMO_PROFILE_SHAPE' | translate }}</span>
+            <app-segment label="SANREMO_PROFILE_SHAPE" [options]="shapes" [value]="linear() ? 1 : 0" (valueChange)="setShape($event)" />
           </div>
         </ion-item>
         @if (linear()) {
@@ -100,7 +93,6 @@
     <div class="bq-stepper-row">
       <span class="bq-stepper-label" aria-hidden="true">{{ field.label }}</span>
       <app-stepper
-        class="outline"
         [attr.data-sr-focus]="field.field === 'target' ? '' : null"
         [label]="field.label"
         [value]="field.value"
