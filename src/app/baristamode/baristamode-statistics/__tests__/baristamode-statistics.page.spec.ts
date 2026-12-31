@@ -178,4 +178,22 @@ describe('BaristamodeStatisticsPage', () => {
     tick(150);
     expect(Chart.getChart(page.accuracyChart.nativeElement)).toBeUndefined();
   }));
+
+  it('counts brews on ISO week-year boundary dates (Jan 1-3, 2027) in W53', fakeAsync(() => {
+    const fixedNow = new Date(2027, 0, 2, 12, 0, 0).getTime();
+    spyOn(moment, 'now').and.returnValue(fixedNow);
+
+    brews = [
+      brew(moment(new Date(2026, 11, 28, 10, 0, 0)), 'P1'),
+      brew(moment(new Date(2027, 0, 1, 10, 0, 0)), 'P1'),
+      brew(moment(new Date(2027, 0, 3, 10, 0, 0)), 'P1'),
+    ];
+    page.segment = 'WEEKLY';
+    page.ionViewWillEnter();
+    tick(150);
+
+    const timeline = chart(page.profileTimelineChart);
+    expect(timeline.data.labels?.[7]).toBe('W53');
+    expect(timeline.data.datasets[0].data[7]).toBe(3);
+  }));
 });

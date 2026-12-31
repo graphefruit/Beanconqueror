@@ -369,7 +369,7 @@ export class BaristamodeStatisticsPage implements OnDestroy {
     } else if (this.segment === 'WEEKLY') {
       for (let i = 0; i < 8; i++) {
         const w = moment(startDate).add(i, 'weeks');
-        bucketKeys.push(w.format('YYYY-[W]WW'));
+        bucketKeys.push(w.format('GGGG-[W]WW'));
         bucketLabels.push(`W${w.format('WW')}`);
       }
     } else {
@@ -404,7 +404,7 @@ export class BaristamodeStatisticsPage implements OnDestroy {
           if (this.segment === 'DAILY') {
             return brewDate.format('YYYY-MM-DD') === key;
           } else if (this.segment === 'WEEKLY') {
-            return brewDate.format('YYYY-[W]WW') === key;
+            return brewDate.format('GGGG-[W]WW') === key;
           } else {
             return brewDate.format('YYYY-MM') === key;
           }
