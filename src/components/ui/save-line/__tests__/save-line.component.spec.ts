@@ -28,6 +28,20 @@ describe('SaveLineComponent', () => {
     expect(button.disabled).toBeTrue();
   });
 
+  it('shows a sign before its text only where it has one', () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(SaveLineComponent);
+    const sign = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('ion-icon');
+    fixture.detectChanges();
+    expect(sign()).toBeNull();
+
+    fixture.componentRef.setInput('icon', 'flash-outline');
+    fixture.detectChanges();
+    expect(sign().getAttribute('aria-hidden')).toBe('true');
+    expect(sign().slot).toBe('start');
+  });
+
   it('is a pill of 48 in 600 as the main action of a detail', () => {
     // The tokens of the app (bq-tokens.scss), which tests do not load.
     const tokens = { '--bq-space-12': '48px', '--bq-radius-pill': '9999px' };
