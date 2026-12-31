@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BluetoothTypes, ScaleType } from '../../../../classes/devices/types';
+import {
+  tapField,
+  typeKeys,
+} from '../../../../components/ui/select-on-focus/__tests__/tap-field';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import {
   brewAt,
   BREWS,
+  espresso,
   kitchen,
   settings,
   type Kitchen,
@@ -326,5 +331,47 @@ describe('the machine of a brew in its form', () => {
       connected: true,
     });
     expect(form.get(BrewFormBar).buttons().main).toBe('import');
+  });
+
+  it('leaves the form open with what was entered when it goes out of reach before the start', async () => {
+    const type = PreparationDeviceType.MOVE2;
+    const machine = new StandInMachine();
+    machine.answers(type);
+    TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
+    form = new OpenedForm(
+      BrewNewPage,
+      { loadSpecificLastPreparation: { config: { uuid: 'espresso' } } },
+      kitchen({
+        methods: [espresso({ connectedPreparationDevice: { type } } as never)],
+      }),
+    );
+    await form.filled();
+    for (const [name, text] of [
+      ['Dose', '18,5'],
+      ['Stop at weight', '41'],
+    ]) {
+      const field = form.number(name);
+      tapField(field, 0);
+      typeKeys(text);
+      field.blur();
+      await form.drawn();
+    }
+
+    machine.goesOutOfReach();
+    await form.drawn();
+
+    expect(form.get(BrewFormDevices).facts().machine?.connected).toBeFalse();
+    expect(form.closed).toBe(0);
+    expect(form.questions.title).toBeUndefined();
+    expect(form.number('Dose').value).toBe('18,5');
+    expect(form.number('Stop at weight').value).toBe('41');
+    const { grind_weight, preparationDeviceBrew } = form.brew.asBrew();
+    expect(grind_weight).toBe(18.5);
+    expect(preparationDeviceBrew).toEqual(
+      jasmine.objectContaining({
+        type,
+        params: jasmine.objectContaining({ stopAtWeight: 41 }),
+      }),
+    );
   });
 });

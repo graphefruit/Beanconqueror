@@ -18,6 +18,7 @@ import {
 } from '../../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { DRAFT_FIELDS } from '../../../../../stores/brews/brew-draft';
 import { runFramesAtOnce } from '../../../../../test-utils/frames-at-once';
+import { itKnownWrong } from '../../../../../test-utils/known-wrong';
 import { buttonName } from '../../../../../test-utils/tap';
 import { BrewEntryEditor } from '../../brew-entry-editor';
 import { BrewFormSources, type FormSources } from '../../brew-form-sources';
@@ -174,6 +175,26 @@ describe('the grind size in the form of a brew', () => {
     await tap('Coarser');
     expect(field().value).toBe('24');
     expect(form.all('app-grind-row .hint')).toEqual([]);
+  });
+
+  describe('while prefilling is off', () => {
+    beforeEach(async () => {
+      await open({ settings: settings(false) });
+      form.get(BrewEntryEditor).chooseMill('comandante');
+      await form.drawn();
+      expect(field().value).toBe('');
+    });
+
+    itKnownWrong(
+      'is that of the last brew with a grinder that is chosen',
+      'the field stays empty',
+      async () => {
+        form.get(BrewEntryEditor).chooseMill('niche');
+        await form.drawn();
+
+        expect(field().value).toBe('14,5');
+      },
+    );
   });
 
   describe('on a grinder with several burrs', () => {
