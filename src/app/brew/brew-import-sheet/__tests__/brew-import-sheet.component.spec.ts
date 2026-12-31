@@ -6,6 +6,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { GraphDisplayCardComponent } from '../../../../components/graph-display-card/graph-display-card.component';
 import { ShotImport } from '../../../../stores/brews/shot-import-rules';
+import { hardwareBack } from '../../../../test-utils/hardware-back';
 import { BrewImportSheetComponent } from '../brew-import-sheet.component';
 import { ShotEntry, ShotLoader, ShotPage } from '../shot-loaders';
 
@@ -39,6 +40,7 @@ describe('BrewImportSheetComponent', () => {
   let fixture: ComponentFixture<BrewImportSheetComponent>;
   let list: jasmine.Spy;
   let dismiss: jasmine.Spy;
+  let back: ReturnType<typeof hardwareBack>;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -72,6 +74,7 @@ describe('BrewImportSheetComponent', () => {
     page: Promise<ShotPage>,
     inputs: Record<string, unknown> = {},
   ): Promise<void> {
+    back = hardwareBack();
     fixture = TestBed.createComponent(BrewImportSheetComponent);
     fixture.componentRef.setInput('loader', loader(page));
     for (const [name, value] of Object.entries(inputs)) {
@@ -132,6 +135,26 @@ describe('BrewImportSheetComponent', () => {
       },
     });
     translate.use('en');
+  });
+
+  it('leads from a shot back to the list with Android back', async () => {
+    await open(
+      Promise.resolve({
+        entries: [entry(shot(1)), entry(shot(2))],
+      } as ShotPage),
+    );
+    document.body.append(element());
+    try {
+      expect(back.press()).toBe('passed on');
+      await chooseRow(0);
+      expect(element().querySelector('h1').textContent).toBe('Taken over');
+      expect(back.press()).toBe('taken');
+      await settle();
+      expect(element().querySelector('h1').textContent).toBe('Import brew');
+      expect(dismiss).not.toHaveBeenCalled();
+    } finally {
+      element().remove();
+    }
   });
 
   it('says how far the list is loaded and shows what came on "Cancel"', async () => {

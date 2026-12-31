@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   signal,
@@ -26,6 +27,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import { openAtChosen } from '../../../components/ui/sheet/open-at-chosen';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { countKey } from '../../../stores/core/count-key';
@@ -172,6 +174,14 @@ export class MillModelSheetComponent {
     groups(this.matches(), this.language),
   );
   private readonly searchbar = viewChild.required(IonSearchbar);
+
+  private readonly content = viewChild(IonContent, {
+    read: ElementRef<HTMLIonContentElement>,
+  });
+
+  public constructor() {
+    openAtChosen(this.content, () => this.value());
+  }
 
   /** Ionic calls it once the sheet is shown: the search takes the focus. */
   public ionViewDidEnter(): void {

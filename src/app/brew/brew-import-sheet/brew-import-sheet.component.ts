@@ -29,6 +29,7 @@ import { chevronBackOutline, downloadOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { leadUpInSheet } from '../../../classes/angular/lead-one-level-up';
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
@@ -197,6 +198,10 @@ export class BrewImportSheetComponent implements OnInit {
   public constructor() {
     addIcons({ chevronBackOutline, downloadOutline });
     inject(DestroyRef).onDestroy(() => (this.cancelled = true));
+    leadUpInSheet(
+      () => this.step() === 'shot',
+      () => this.back(),
+    );
   }
 
   public ngOnInit(): void {

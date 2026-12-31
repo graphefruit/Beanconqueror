@@ -19,6 +19,9 @@ ion-segment-button ion-label {
   white-space: normal;
   text-overflow: clip;
   hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  -webkit-hyphenate-limit-before: 3;
+  -webkit-hyphenate-limit-after: 3;
   overflow-wrap: normal;
 }
 

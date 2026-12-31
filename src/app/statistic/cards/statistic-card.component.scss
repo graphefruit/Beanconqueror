@@ -191,6 +191,12 @@
     overflow: visible;
     white-space: nowrap;
   }
+
+  // Wider than its column, it reaches over those before it.
+  .end {
+    display: flex;
+    justify-content: flex-end;
+  }
 }
 
 .table-toggle {

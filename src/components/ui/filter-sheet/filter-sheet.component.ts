@@ -33,6 +33,7 @@ import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { focusControl } from '../../../app/settings/group/focus-setting';
+import { leadUpInSheet } from '../../../classes/angular/lead-one-level-up';
 import { SEARCH_FROM } from '../../../data/search';
 import { PlainListDirective } from '../../../directive/plain-list.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
@@ -433,6 +434,10 @@ export class FilterSheetComponent {
 
   public constructor() {
     addIcons({ chevronBackOutline, chevronForwardOutline });
+    leadUpInSheet(
+      () => this.page() !== null,
+      () => this.back(),
+    );
     afterRenderEffect(() => {
       const next = this.focusNext();
       const target =
