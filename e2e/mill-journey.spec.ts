@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import {
   chooseInBrewSelect,
@@ -143,6 +144,7 @@ test('a grinder from its model to new burrs, brews with each, and deleting with 
   await openMillPage(page);
   await millAction(page, C40, 'Change burrs');
   await expect(page.getByRole('radio', { name: 'Original' })).toBeChecked();
+  await expectNoAxeViolations(page);
   await page.getByRole('radio', { name: 'Red Clix' }).click();
   const installed = '“Red Clix” are installed now';
   await expect(toast(page, installed)).toBeVisible();
