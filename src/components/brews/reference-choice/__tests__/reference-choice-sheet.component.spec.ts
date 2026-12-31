@@ -336,6 +336,18 @@ describe('ReferenceChoiceSheetComponent', () => {
     expect(model.sorts.map((sort) => sort.value)).toEqual([state.sort]);
   });
 
+  it('shows a rating between two whole ones as it filters by it', async () => {
+    useEnglish();
+    settings.brew_rating_steps = 0.5;
+    const sheet = open();
+    const { model } = await filter(sheet, { range: { lower: 4.5, upper: 5 } });
+
+    expect(model.range?.text({ lower: 4.5, upper: 5 })).toBe('4.5–5');
+    expect(sheet.chips().map((chip) => chip.label)).toEqual([
+      'Rating from 4.5',
+    ]);
+  });
+
   it('counts the boxes with the archive once it is ticked', async () => {
     segments.set({
       open: [row('b1', 400, { favourite: true })],

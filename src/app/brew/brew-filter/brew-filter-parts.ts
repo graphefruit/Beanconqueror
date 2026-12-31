@@ -141,7 +141,7 @@ export class BrewFilterParts {
         max: this.settings().brew_rating,
         step: this.settings().brew_rating_steps,
         text: ({ lower, upper }) =>
-          `${this.number(lower)}–${this.number(upper)}`,
+          `${this.rating(lower)}–${this.rating(upper)}`,
         pin: rangePin,
       },
       openFacet: (facet, chosen) =>
@@ -189,7 +189,7 @@ export class BrewFilterParts {
     }
     if (kind === 'rating') {
       const max = this.settings().brew_rating;
-      const text = ratingRangeText(rating, max, (one) => this.number(one));
+      const text = ratingRangeText(rating, max, (one) => this.rating(one));
       return this.t(text.key, text.params);
     }
     return kind === 'profiles'
@@ -214,7 +214,7 @@ export class BrewFilterParts {
     );
     return this.t(text.key, {
       count: this.number(outside),
-      max: this.number(max),
+      max: this.rating(max),
     });
   }
 
@@ -257,6 +257,11 @@ export class BrewFilterParts {
         options,
         ...(key === 'bean' ? { rows: BeanPickRowsComponent } : {}),
       }));
+  }
+
+  /** With the decimals the knob of the slider shows: a scale may have half steps. */
+  private rating(value: number): string {
+    return numberText(value, this.language(), { max: 2 });
   }
 
   private number(value: number): string {
