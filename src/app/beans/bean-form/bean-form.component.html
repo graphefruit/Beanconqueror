@@ -269,6 +269,8 @@
         [value]="dates()[key]"
         [format]="dateFormat()"
         [recognised]="cells()[key]?.recognised ?? false"
+        [error]="key === 'roastingDate' ? roastDateNote().error : ''"
+        [hint]="key === 'roastingDate' ? roastDateNote().hint : ''"
         (valueChange)="set(key, $event)"
       />
     }

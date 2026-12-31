@@ -11,8 +11,10 @@ import {
   isScannedBean,
   isSelfRoasted,
   refreshFromQrCode,
+  roastDateAhead,
   roastShownAs,
   roastWeightLoss,
+  shownAgeInDays,
   showsCostPerKg,
   storedTime,
 } from '../bean-rules';
@@ -306,6 +308,76 @@ describe('bean rules', () => {
         ),
       ).toBe(10);
     });
+  });
+});
+
+describe('shownAgeInDays', () => {
+  const local = (text: string) => new Date(text).toISOString();
+  const age = (bean: Partial<IBean>, lastBrew?: string) =>
+    shownAgeInDays(
+      storeBean(legacyBean(bean)),
+      Date.parse('2026-12-20T09:00'),
+      lastBrew ? unix(new Date(lastBrew).toISOString()) : undefined,
+    );
+
+  it('is the age of a bean, 0 on the day of its roast', () => {
+    expect(age({ roastingDate: local('2026-12-10T09:00') })).toBe(10);
+    expect(age({ roastingDate: local('2026-12-20T23:00') })).toBe(0);
+  });
+
+  it('is none without a roast date, nor with one that is no date', () => {
+    for (const roastingDate of ['', null, undefined, 'Invalid date']) {
+      expect(age({ roastingDate }))
+        .withContext(String(roastingDate))
+        .toBeUndefined();
+    }
+  });
+
+  it('is none where the dates give a negative one', () => {
+    // Roasted in two days.
+    expect(age({ roastingDate: local('2026-12-22T09:00') })).toBeUndefined();
+    // Frozen before it was roasted.
+    expect(
+      age({
+        roastingDate: local('2026-12-10T09:00'),
+        frozenDate: local('2026-12-05T09:00'),
+      }),
+    ).toBeUndefined();
+    // Archived, brewed last before it was roasted.
+    expect(
+      age(
+        { roastingDate: local('2026-12-10T09:00'), finished: true },
+        '2026-12-01T09:00',
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe('roastDateAhead', () => {
+  const NOW = new Date(2026, 11, 20, 9).getTime();
+
+  const cases: [string, Date, boolean][] = [
+    ['yesterday', new Date(2026, 11, 19, 23, 59), false],
+    ['this morning', new Date(2026, 11, 20, 0, 0), false],
+    ['late today', new Date(2026, 11, 20, 23, 59), false],
+    ['the first minute of tomorrow', new Date(2026, 11, 21, 0, 0), true],
+    ['next year', new Date(2027, 0, 1), true],
+  ];
+  for (const [name, date, expected] of cases) {
+    it(`is ${expected} for ${name}, by the local day`, () => {
+      expect(roastDateAhead(date.toISOString(), NOW)).toBe(expected);
+    });
+  }
+
+  it('counts a stored date without a time as the local day', () => {
+    expect(roastDateAhead('2026-12-20', NOW)).toBeFalse();
+    expect(roastDateAhead('2026-12-21', NOW)).toBeTrue();
+  });
+
+  it('is false without a readable date', () => {
+    for (const date of ['', null, undefined, 'Invalid date']) {
+      expect(roastDateAhead(date, NOW)).withContext(String(date)).toBeFalse();
+    }
   });
 });
 

@@ -67,7 +67,7 @@ import {
   countBySegment,
   perSegment,
 } from '../../../stores/beans/bean-list-rules';
-import { beanAgeInDays } from '../../../stores/beans/bean-rules';
+import { shownAgeInDays } from '../../../stores/beans/bean-rules';
 import {
   BeanUsageStore,
   NO_USAGE,
@@ -276,7 +276,7 @@ export class BeanModalSelectComponent implements OnInit {
             roastKnown:
               bean.bean_roasting_type !==
               ('UNKNOWN' as BEAN_ROASTING_TYPE_ENUM),
-            age: computed(() => beanAgeInDays(bean, this.today(), lastBrewAt)),
+            age: computed(() => shownAgeInDays(bean, this.today(), lastBrewAt)),
           };
         });
     });

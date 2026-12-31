@@ -269,6 +269,11 @@ describe('bean-thaw-rules', () => {
     it('has none without a roast date', () => {
       expect(thawAge(stored({ roastingDate: '' }), NOW)).toBeUndefined();
     });
+
+    it('has none for a bean frozen before its roast date', () => {
+      const roastingDate = '2026-08-25T09:00:00.000Z';
+      expect(thawAge(stored({ roastingDate }), NOW)).toBeUndefined();
+    });
   });
 
   describe('frozenBagmates', () => {

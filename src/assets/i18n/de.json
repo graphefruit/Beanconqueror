@@ -1110,6 +1110,7 @@
     "BEAN_PAGE_MORE_FIELDS": "Weitere Felder",
     "BEAN_PAGE_MORE_DETAILS": "Weitere Angaben",
     "BEAN_PAGE_DATE_PICK": "Datum wählen",
+    "BEAN_ROAST_DATE_FUTURE": "Das Röstdatum liegt in der Zukunft.",
     "DATE_REMOVE": "Datum entfernen",
     "BEAN_PAGE_OMNI_HINT": "Omni: für Filter und Espresso",
     "BEAN_PAGE_SELF_ROASTED_FROM": "Selbst geröstet aus",

@@ -177,6 +177,10 @@ const TEXTS: Readonly<Record<BrewCardField, Text>> = {
       return undefined;
     }
     const days = brew.getCalculatedBeanAge();
+    // A brew from before the roast date, as with a mistyped one.
+    if (days < 0) {
+      return undefined;
+    }
     const text = countKey('BEAN_AGE.DAYS', days, words.language);
     return countFigure(words.t(text.key, text.params), String(days));
   },
