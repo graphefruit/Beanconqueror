@@ -205,7 +205,7 @@ test('water is listed in the profile once the section is switched on', async ({
   await expect(page.getByRole('button', { name: /^Water/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: /^General/ }).click();
-  const water = page.getByRole('switch', { name: 'Water' });
+  const water = settingSwitch(page, 'Water');
   await water.click();
   await expect(water).toBeChecked();
   await page.goBack();

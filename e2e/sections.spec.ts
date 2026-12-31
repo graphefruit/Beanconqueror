@@ -68,7 +68,7 @@ test('water switched on by keyboard joins the profile, records the water and sta
   await startWithSkippedFirstRun(page);
   await openSections(page);
 
-  const water = page.getByRole('switch', { name: 'Water' });
+  const water = settingSwitch(page, 'Water');
   await water.focus();
   await page.keyboard.press('Space');
   await expect(water).toBeChecked();
@@ -85,7 +85,7 @@ test('water switched on by keyboard joins the profile, records the water and sta
 
   await page.reload();
   await openSections(page);
-  await expect(page.getByRole('switch', { name: 'Water' })).toBeChecked();
+  await expect(settingSwitch(page, 'Water')).toBeChecked();
 });
 
 test('a section switched off leaves the profile again', async ({ page }) => {

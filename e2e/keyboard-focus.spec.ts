@@ -4,7 +4,12 @@ import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
 import { openFromProfile } from './support/profile';
-import { devicePage, openDevicePage, storedSetting } from './support/settings';
+import {
+  devicePage,
+  openDevicePage,
+  settingSwitch,
+  storedSetting,
+} from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
@@ -177,7 +182,7 @@ for (const theme of ['light', 'dark'] as const) {
       page,
       page.getByRole('button', { name: /^Language Settings/ }),
     );
-    await expectFocusRing(page, page.getByRole('switch', { name: 'Water' }));
+    await expectFocusRing(page, settingSwitch(page, 'Water'));
 
     await openFromProfile(page, 'Data & backup');
     await expectFocusRing(
@@ -351,7 +356,7 @@ for (const theme of ['light', 'dark'] as const) {
     // Water is opt-in; switched on it closes the equipment card instead of
     // the grinders, so its ring has to survive the card's rounded edge.
     await page.getByRole('button', { name: /^General/ }).click();
-    const water = page.getByRole('switch', { name: 'Water' });
+    const water = settingSwitch(page, 'Water');
     await water.click();
     await expect(water).toBeChecked();
     // Switching water on saves every method behind a loading popup, which
