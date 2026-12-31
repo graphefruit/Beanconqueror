@@ -89,6 +89,22 @@ describe('ToggleListComponent', () => {
     );
   });
 
+  it('has the track of a switch on the middle of its target, level with the handle', async () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-touch-target', '44px');
+    const [a] = items();
+    const toggle = a.querySelector('ion-toggle');
+    await toggle.componentOnReady?.();
+    const middle = (part: Element) => {
+      const { top, height } = part.getBoundingClientRect();
+      return top + height / 2;
+    };
+    const track = toggle.shadowRoot.querySelector('[part~=track]');
+    expect(toggle.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(middle(track) - middle(toggle))).toBeLessThan(1);
+    root.removeProperty('--bq-touch-target');
+  });
+
   it('reports a switch, a tap on a row and a drop', () => {
     const [a, b] = items();
     b.querySelector('ion-toggle')?.dispatchEvent(
