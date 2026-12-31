@@ -62,6 +62,20 @@ async function openChooser(page: Page): Promise<Locator> {
   return page.locator('app-reference-choice-sheet');
 }
 
+/** Where the card round a row begins and ends. */
+function cardOf(row: Locator): Promise<{ top: number; bottom: number }> {
+  return row.evaluate((element) => {
+    const root = element.getRootNode();
+    const item = root instanceof ShadowRoot ? root.host : element;
+    const card = item.closest('ion-list');
+    if (!card) {
+      throw new Error('The row is in no card.');
+    }
+    const { top, bottom } = card.getBoundingClientRect();
+    return { top, bottom };
+  });
+}
+
 interface Trace {
   /** Pixels drawn in about the colour. */
   count: number;
@@ -213,21 +227,16 @@ test('a reference only the archive has is one tap away', async ({ page }) => {
     exact: true,
   });
   await expect(withArchive).toBeVisible();
-  const look = await chooser
-    .locator('app-empty-state ion-button')
-    .evaluate((button) => {
-      const native = button.shadowRoot?.querySelector('.button-native');
-      const { fontWeight, letterSpacing } = getComputedStyle(button);
-      return {
-        fontWeight,
-        letterSpacing,
-        pill:
-          native !== null &&
-          native !== undefined &&
-          parseFloat(getComputedStyle(native).borderRadius) >=
-            native.getBoundingClientRect().height / 2,
-      };
-    });
+  const look = await withArchive.evaluate((element) => {
+    const { borderRadius, fontWeight, letterSpacing } =
+      getComputedStyle(element);
+    const { height } = element.getBoundingClientRect();
+    return {
+      fontWeight,
+      letterSpacing,
+      pill: parseFloat(borderRadius) >= height / 2,
+    };
+  });
   expect(look).toEqual({
     fontWeight: '600',
     letterSpacing: 'normal',
@@ -235,20 +244,17 @@ test('a reference only the archive has is one tap away', async ({ page }) => {
   });
 
   await withArchive.click();
-  await expect(
-    chooser
-      .getByRole('radiogroup', { name: 'All', exact: true })
-      .getByRole('radio')
-      .first(),
-  ).toBeVisible();
+  const last = chooser
+    .getByRole('radiogroup', { name: 'All', exact: true })
+    .getByRole('radio')
+    .last();
+  await expect(last).toBeVisible();
   // The way to add a curve is a card of its own, not one more row of "All".
+  const add = chooser.getByRole('button', { name: /^Add reference curve/ });
   await expect
     .poll(async () => {
-      const [row, add] = await Promise.all([
-        chooser.locator('ion-list.all.last').boundingBox(),
-        chooser.locator('ion-list.ways').boundingBox(),
-      ]);
-      return row && add ? Math.round(add.y - row.y - row.height) : undefined;
+      const [row, card] = await Promise.all([cardOf(last), cardOf(add)]);
+      return Math.round(card.top - row.bottom);
     })
     .toBeGreaterThanOrEqual(12);
 });
