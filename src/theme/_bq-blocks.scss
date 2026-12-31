@@ -1795,6 +1795,11 @@ $bq-page: ':where(.bq-page):is(html *)';
       padding: 0;
     }
 
+    // Ionic leaves it at that of the browser, higher than the lines it counts.
+    textarea {
+      line-height: inherit;
+    }
+
     .native-input {
       text-overflow: ellipsis;
       @include field-box.words;
@@ -1804,8 +1809,20 @@ $bq-page: ':where(.bq-page):is(html *)';
     .textarea-control > .native-wrapper {
       flex: none;
       height: auto;
-      font-weight: 500;
-      line-height: var(--bq-leading-caption);
+      @include field-box.note;
+    }
+
+    // So does a name (appOneLine).
+    &.one-line .textarea-control > .native-wrapper {
+      @include field-box.words;
+    }
+
+    :is(input, textarea)::placeholder {
+      font-weight: 400;
+    }
+
+    :is(input, textarea)[placeholder='–']::placeholder {
+      @include field-box.no-value;
     }
 
     &.has-focus {
@@ -1847,9 +1864,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       color: var(--bq-text-accent);
     }
 
-    textarea,
-    .native-wrapper::after {
-      margin: 0;
+    // Told as closely as Ionic does where the field grows.
+    .textarea-wrapper .textarea-control .native-wrapper {
+      textarea,
+      &::after {
+        margin: 0;
+      }
     }
   }
 
@@ -1874,23 +1894,25 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // Ionic keeps room for the error under a field even while there is none.
-  ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom {
+  ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom,
+  ion-textarea.bq-field.one-line:not(.ion-touched.ion-invalid)
+    .textarea-bottom {
     display: none;
   }
 
   // What is wrong stands below the box, with a sign; the edge is red and as
   // strong as 2, as with `app-cell`.
-  ion-input.bq-field.ion-touched.ion-invalid {
-    > .input-wrapper {
+  :is(ion-input, ion-textarea).bq-field.ion-touched.ion-invalid {
+    > :is(.input-wrapper, .textarea-wrapper) {
       border-color: var(--bq-text-accent);
       box-shadow: inset 0 0 0 1px var(--bq-text-accent);
     }
 
-    &.has-focus > .input-wrapper {
+    &.has-focus > :is(.input-wrapper, .textarea-wrapper) {
       border-color: transparent;
     }
 
-    .input-bottom {
+    :is(.input-bottom, .textarea-bottom) {
       padding: var(--bq-space-1) 0 0;
       border: 0;
       font-size: var(--bq-type-caption);
@@ -1901,7 +1923,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       position: relative;
       padding-inline-start: calc(1.25em + var(--bq-space-1));
       color: var(--bq-text-accent);
-      font-weight: 600;
+      font-weight: 500;
 
       &::before {
         content: '';

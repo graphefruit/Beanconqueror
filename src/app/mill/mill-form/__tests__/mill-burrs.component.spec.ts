@@ -142,7 +142,7 @@ describe('MillBurrsComponent', () => {
       'true',
     ]);
     expect(
-      [...element().querySelectorAll('ion-input')].map((input) => [
+      [...element().querySelectorAll('ion-textarea')].map((input) => [
         nameOf(input),
         input.placeholder,
         input.required,
@@ -167,7 +167,7 @@ describe('MillBurrsComponent', () => {
     show([]);
     action('MILL_BURR_ADD').dispatchEvent(new Event('click'));
     show(changes[0], []);
-    expect(nameOf(element().querySelector('ion-input'))).toBe('NAME');
+    expect(nameOf(element().querySelector('ion-textarea'))).toBe('NAME');
     action('MILL_BURR_DISCARD').dispatchEvent(new Event('click'));
     expect(changes[1]).toEqual([]);
   });
@@ -358,7 +358,7 @@ describe('MillBurrsComponent', () => {
     heads()[0].click();
     fixture.detectChanges();
     element()
-      .querySelector('ion-input')
+      .querySelector('ion-textarea')
       ?.dispatchEvent(
         new CustomEvent('ionInput', { detail: { value: 'Stock' } }),
       );

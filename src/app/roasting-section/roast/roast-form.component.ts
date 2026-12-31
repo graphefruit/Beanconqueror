@@ -21,7 +21,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline, closeOutline } from 'ionicons/icons';
+import { chevronDownOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
@@ -499,7 +499,7 @@ export class RoastFormComponent {
 
   public constructor() {
     addIcons({
-      chevronForwardOutline,
+      chevronDownOutline,
       closeOutline,
     });
     // With two scales one is connected for weighing beans when none is.

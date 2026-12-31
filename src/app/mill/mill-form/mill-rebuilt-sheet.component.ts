@@ -10,12 +10,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { IonButton, IonContent, IonFooter, IonInput } from '@ionic/angular';
+import { IonButton, IonContent, IonFooter, IonTextarea } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { nameDialogAfterTitle } from '../../../services/a11y/overlay-stack-a11y.service';
 import {
   isBlank,
@@ -50,13 +51,14 @@ export const ANSWERED_ROLE = 'answer';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    OneLineDirective,
     SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonButton,
     IonContent,
     IonFooter,
-    IonInput,
+    IonTextarea,
   ],
   template: `
     <app-sheet-head [title]="title() | translate" (closed)="close()" />
@@ -103,7 +105,8 @@ export const ANSWERED_ROLE = 'answer';
       } @else {
         <div class="bq-card names">
           @if (askBaseName()) {
-            <ion-input
+            <ion-textarea
+              appOneLine
               labelPlacement="stacked"
               [label]="'MILL_BURR_NAME_OLD' | translate"
               class="bq-field"
@@ -113,7 +116,8 @@ export const ANSWERED_ROLE = 'answer';
               (ionInput)="baseName.set($event.detail.value ?? '')"
             />
           }
-          <ion-input
+          <ion-textarea
+            appOneLine
             labelPlacement="stacked"
             [label]="'MILL_BURR_NAME_NEW' | translate"
             class="bq-field"
@@ -259,7 +263,7 @@ export class MillRebuiltSheetComponent {
           nameDialogAfterTitle(sheet, true);
         }
         const field =
-          this.host.nativeElement.querySelector<HTMLElement>('ion-input');
+          this.host.nativeElement.querySelector<HTMLElement>('ion-textarea');
         if (field) {
           void focusControl(field);
         }

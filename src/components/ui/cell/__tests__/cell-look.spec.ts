@@ -229,12 +229,37 @@ describe('CellComponent, as it looks', () => {
 
     await type('Sweet\nlong\nfinish');
     const lines3 = height();
-    expect(lines3).toBeCloseTo(6 + 17.55 + 3 * 22.4 + 5, 0);
+    expect(lines3).toBeCloseTo(6 + 17.55 + 3 * 24.65 + 5, 0);
     expect(field().scrollHeight).toBeLessThanOrEqual(field().clientHeight);
 
     // A line that is begun has its room before a letter stands in it.
     await type('Sweet\nlong\nfinish\n');
-    expect(height() - lines3).toBeCloseTo(22.4, 0);
+    expect(height() - lines3).toBeCloseTo(24.65, 0);
+
+    const look = getComputedStyle(field());
+    expect([look.fontSize, look.fontWeight]).toEqual(['17px', '400']);
+  });
+
+  it('shows the whole of a long name until it is typed in, then the field in its place', async () => {
+    host.kind.set('text');
+    host.value.set('Ethiopia Gesha Village Lot 74');
+    await render();
+    const copy = () => getComputedStyle(find('.figure'), '::after');
+    const lines = height();
+    expect(lines).toBeGreaterThan(70);
+    expect(copy().visibility).toBe('visible');
+    expect(getComputedStyle(field()).opacity).toBe('0');
+
+    field().focus();
+    expect(copy().visibility).toBe('hidden');
+    expect(getComputedStyle(field()).opacity).toBe('1');
+    expect(height()).toBe(lines);
+
+    // Empty it shows what belongs in it.
+    await type('');
+    field().blur();
+    expect(getComputedStyle(field()).opacity).toBe('1');
+    expect(height()).toBe(56);
   });
 
   it('says what belongs in an empty field, "–" by default', async () => {

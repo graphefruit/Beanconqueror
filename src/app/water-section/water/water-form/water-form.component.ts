@@ -49,6 +49,7 @@ import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import TrackContentImpression from '../../../../data/tracking/trackContentImpression/trackContentImpression';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
+import { OneLineDirective } from '../../../../directive/one-line.directive';
 import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { WATER_TYPES } from '../../../../enums/water/waterTypes';
 import { IWater } from '../../../../interfaces/water/iWater';
@@ -139,6 +140,7 @@ interface PresetRow {
     }),
   ],
   imports: [
+    OneLineDirective,
     TranslatePipe,
     HeadSaveComponent,
     FormField,

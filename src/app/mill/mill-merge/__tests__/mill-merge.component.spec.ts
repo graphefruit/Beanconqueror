@@ -215,8 +215,11 @@ describe('MillMergeComponent', () => {
     ).toBeTrue();
     // The main grinder has no burrs: its brews so far get a name.
     expect(
-      (element().querySelector('ion-input') as HTMLElement & { value?: string })
-        .value,
+      (
+        element().querySelector('ion-textarea') as HTMLElement & {
+          value?: string;
+        }
+      ).value,
     ).toBe('Original');
   });
 
@@ -227,7 +230,7 @@ describe('MillMergeComponent', () => {
     await tick(1);
 
     const inputs = [
-      ...element().querySelectorAll('ion-input'),
+      ...element().querySelectorAll('ion-textarea'),
     ] as (HTMLElement & {
       value?: string;
     })[];
@@ -252,7 +255,7 @@ describe('MillMergeComponent', () => {
     await next();
     await tick(0);
     element()
-      .querySelectorAll('ion-input')[1]
+      .querySelectorAll('ion-textarea')[1]
       .dispatchEvent(
         new CustomEvent('ionInput', { detail: { value: 'SSP MP' } }),
       );

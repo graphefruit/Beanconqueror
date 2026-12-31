@@ -5,7 +5,6 @@ import {
   computed,
   ElementRef,
   input,
-  linkedSignal,
   model,
   output,
   signal,
@@ -165,26 +164,15 @@ export class CellComponent {
     this.multiline() ? this.value() : this.value().replace(/\s*\n\s*/g, ' '),
   );
   private typing = false;
-  /**
-   * The value that gives a line of words its width: the one the box was shown
-   * with, or left with. While it is typed the box keeps its place; a jump to a
-   * row of its own mid-word would move the fields around it.
-   */
-  private readonly settled = linkedSignal<string, string>({
-    source: this.value,
-    computation: (value, previous) =>
-      this.typing && previous ? previous.value : value,
-  });
-  /** The same for a number, which gives its box the width by itself: the one from before its first key. */
+  /** A number gives its box the width by itself; while it is typed the box keeps the one from before its first key. */
   protected readonly heldWidth = signal<string | null>(null);
-  /** A number or a text of several lines: its box grows with it as it is typed. */
-  protected readonly typedText = computed(() =>
-    this.isArea() || !this.words() ? this.value() || this.placeholder() : null,
-  );
-  /** A line of words: one longer than its box takes a row of its own once it settled. */
-  protected readonly longText = computed(() =>
-    this.words() && !this.isArea() ? this.settled() : null,
-  );
+  /** What gives the field its size as it is typed: the width of a number, the lines of words. */
+  protected readonly typedText = computed(() => {
+    if (this.words() && !this.isArea()) {
+      return this.oneLine() || null;
+    }
+    return this.value() || this.placeholder();
+  });
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
     const value = this.value();
@@ -249,7 +237,6 @@ export class CellComponent {
 
   protected leave(): void {
     this.typing = false;
-    this.settled.set(this.value());
     this.heldWidth.set(null);
     this.left.emit();
   }

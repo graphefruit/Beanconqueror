@@ -38,7 +38,7 @@
         <span class="bq-pick-line">
           <span class="bq-pick-value" [class.empty]="!machineName()">{{ machineName() || '–' }}</span>
         </span>
-        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        <ion-icon name="chevron-down-outline" aria-hidden="true" />
       </button>
       <app-cell
         label="ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT"
@@ -215,7 +215,7 @@
               >
             }
           </span>
-          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          <ion-icon name="chevron-down-outline" aria-hidden="true" />
         </button>
         @if (draft().roast === 'CUSTOM_ROAST') {
           <app-cell
@@ -239,7 +239,7 @@
           <span class="bq-pick-line">
             <app-pieces class="bq-pick-value" [pieces]="copyPieces()" />
           </span>
-          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          <ion-icon name="chevron-down-outline" aria-hidden="true" />
         </button>
       </app-cell-grid>
     </section>

@@ -26,7 +26,7 @@ import {
 import { addIcons } from 'ionicons';
 import {
   addOutline,
-  chevronForwardOutline,
+  chevronDownOutline,
   trashOutline,
   warningOutline,
 } from 'ionicons/icons';
@@ -355,7 +355,7 @@ export class BeanFreezeSheetComponent {
   public constructor() {
     addIcons({
       addOutline,
-      chevronForwardOutline,
+      chevronDownOutline,
       trashOutline,
       warningOutline,
     });

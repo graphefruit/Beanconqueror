@@ -24,6 +24,7 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  chevronDownOutline,
   chevronForwardOutline,
   closeOutline,
   documentTextOutline,
@@ -163,6 +164,8 @@ const MULTILINE_KEYS: ReadonlySet<string> = new Set([
   'frozenNote',
 ]);
 const WIDE_KEYS: ReadonlySet<string> = new Set([
+  'name',
+  'roaster',
   'aromatics',
   'note',
   'frozenNote',
@@ -546,7 +549,7 @@ export class BeanFormComponent {
       required: key === 'name',
       error: nameMissing ? 'BEAN.VALIDATION.NAME_REQUIRED' : '',
       recognised: this.recognisedSet().has(key),
-      wide: WIDE_KEYS.has(key) || (key === 'name' && this.green()),
+      wide: WIDE_KEYS.has(key),
       scale: SCALES[key] && this.scaleShown() ? SCALES[key] : '',
       suggest: key === 'roaster' ? this.roasterSuggest() : undefined,
     };
@@ -688,6 +691,7 @@ export class BeanFormComponent {
       closeOutline,
       qrCodeOutline,
       documentTextOutline,
+      chevronDownOutline,
       chevronForwardOutline,
     });
     // With two scales one is connected for weighing beans when none is.

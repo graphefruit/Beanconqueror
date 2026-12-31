@@ -11,7 +11,7 @@ import {
   output,
 } from '@angular/core';
 
-import { IonButton, IonIcon, IonInput } from '@ionic/angular';
+import { IonButton, IonIcon, IonTextarea } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
@@ -22,6 +22,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { toggled, without } from '../../../components/ui/list-row/open-cards';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IMillBurr } from '../../../interfaces/mill/iMill';
 import { UIToast } from '../../../services/uiToast';
 import { countKey } from '../../../stores/core/count-key';
@@ -72,7 +73,7 @@ interface BurrRow {
 @Component({
   selector: 'app-mill-burrs',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonButton, IonIcon, IonInput],
+  imports: [OneLineDirective, TranslatePipe, IonButton, IonIcon, IonTextarea],
   styleUrl: './mill-burrs.component.scss',
   template: `
     @if (mill().burrs.length === 0) {
@@ -128,7 +129,8 @@ interface BurrRow {
               </button>
               @if (open().has(row.uuid)) {
                 <div class="body">
-                  <ion-input
+                  <ion-textarea
+                    appOneLine
                     labelPlacement="stacked"
                     [label]="row.nameLabel | translate"
                     class="bq-field"

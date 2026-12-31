@@ -133,7 +133,7 @@ describe('MillFormComponent', () => {
     const model = element().querySelector('#mill-form-model');
     expect(model?.textContent).toContain('Other grinder');
     expect(model?.getAttribute('aria-haspopup')).toBe('dialog');
-    const name = element().querySelector('ion-input.bq-field');
+    const name = element().querySelector('ion-textarea.bq-field');
     expect((name as HTMLIonInputElement | null)?.label).toBe('NAME');
     expect(element().querySelector('app-mill-burrs')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'ADD');

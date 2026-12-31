@@ -27,7 +27,6 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  IonInput,
   IonItem,
   IonList,
   IonTextarea,
@@ -50,6 +49,7 @@ import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
@@ -130,6 +130,7 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     }),
   ],
   imports: [
+    OneLineDirective,
     TranslatePipe,
     HeadSaveComponent,
     FormField,
@@ -143,7 +144,6 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     IonContent,
     IonHeader,
     IonIcon,
-    IonInput,
     IonItem,
     IonList,
     IonTextarea,

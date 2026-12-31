@@ -28,7 +28,7 @@
     <ng-container *ngTemplateOutlet="noteTemplate" />
   </div>
 } @else {
-  <div class="parts" [attr.data-text]="longText()">
+  <div class="parts">
     <label class="label" [id]="labelId" [for]="id"
       ><span [attr.data-name]="name">{{ name }}</span>
       @if (required()) {

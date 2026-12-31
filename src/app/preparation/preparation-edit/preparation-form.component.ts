@@ -27,7 +27,6 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  IonInput,
   IonItem,
   IonList,
   IonRadio,
@@ -59,6 +58,7 @@ import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.co
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -166,6 +166,7 @@ const FIELD_LABELS = new OrderBrewParameter();
     }),
   ],
   imports: [
+    OneLineDirective,
     NgTemplateOutlet,
     TranslatePipe,
     HeaderComponent,
@@ -177,7 +178,6 @@ const FIELD_LABELS = new OrderBrewParameter();
     IonContent,
     IonHeader,
     IonIcon,
-    IonInput,
     IonItem,
     IonList,
     IonRadio,
@@ -506,9 +506,10 @@ export class PreparationFormComponent implements OnInit {
   /** The title; a copy selects its whole name, to be typed over. */
   private async focusStart(): Promise<void> {
     if (this.mode() === 'copy') {
-      const field = this.host.nativeElement.querySelector<HTMLIonInputElement>(
-        '#preparation-form-name',
-      );
+      const field =
+        this.host.nativeElement.querySelector<HTMLIonTextareaElement>(
+          '#preparation-form-name',
+        );
       await field?.setFocus();
       (await field?.getInputElement())?.select();
       return;

@@ -19,11 +19,11 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
-  IonInput,
   IonItem,
   IonList,
   IonRadio,
   IonRadioGroup,
+  IonTextarea,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
@@ -36,6 +36,7 @@ import { map } from 'rxjs';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { AppClock } from '../../../stores/core/app-clock';
@@ -88,6 +89,7 @@ interface Row {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    OneLineDirective,
     TranslatePipe,
     HeaderComponent,
     IonButton,
@@ -96,7 +98,7 @@ interface Row {
     IonFooter,
     IonHeader,
     IonIcon,
-    IonInput,
+    IonTextarea,
     IonItem,
     IonList,
     IonRadio,
@@ -147,7 +149,8 @@ interface Row {
           <p class="lead">{{ 'MILL_MERGE_SOURCES_HINT' | translate }}</p>
           @if (askBaseName()) {
             <div class="bq-card base">
-              <ion-input
+              <ion-textarea
+                appOneLine
                 labelPlacement="stacked"
                 [label]="baseLabel()"
                 class="bq-field"
@@ -179,7 +182,8 @@ interface Row {
                 @if (naming) {
                   <!-- Part of the row above; its grinder describes the field. -->
                   <ion-item class="burr-name">
-                    <ion-input
+                    <ion-textarea
+                      appOneLine
                       labelPlacement="stacked"
                       [label]="'MILL_MERGE_BURR_NAME' | translate"
                       class="bq-field"

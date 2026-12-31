@@ -24,7 +24,7 @@ describe('MillRebuiltSheetComponent', () => {
 
   function type(index: number, value: string): void {
     element()
-      .querySelectorAll('ion-input')
+      .querySelectorAll('ion-textarea')
       [index].dispatchEvent(new CustomEvent('ionInput', { detail: { value } }));
   }
 
@@ -109,11 +109,11 @@ describe('MillRebuiltSheetComponent', () => {
     answers()[0].dispatchEvent(new Event('click'));
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(element().querySelectorAll('ion-input').length).toBe(2);
+    expect(element().querySelectorAll('ion-textarea').length).toBe(2);
     expect(
       [
         ...element().querySelectorAll<HTMLIonInputElement>(
-          'ion-input.bq-field',
+          'ion-textarea.bq-field',
         ),
       ].map((input) => input.label),
     ).toEqual(['MILL_BURR_NAME_OLD', 'MILL_BURR_NAME_NEW']);
@@ -152,7 +152,7 @@ describe('MillRebuiltSheetComponent', () => {
     await show(1, false);
     answers()[0].dispatchEvent(new Event('click'));
     fixture.detectChanges();
-    expect(element().querySelectorAll('ion-input').length).toBe(1);
+    expect(element().querySelectorAll('ion-textarea').length).toBe(1);
     expect(element().querySelector('h1')?.textContent).toContain(
       'MILL_REBUILT_NAME_NEW',
     );

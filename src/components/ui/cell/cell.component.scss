@@ -89,6 +89,7 @@
   &::placeholder {
     padding: 0;
     color: var(--bq-text-secondary);
+    font-weight: 400;
     opacity: 1;
   }
 
@@ -239,34 +240,38 @@ textarea.value {
     @include field-box.words;
   }
 
-  // A line too long even for a row of its own ends in "…" until it is
-  // focused; screen readers read the whole value.
-  input.value {
-    text-overflow: ellipsis;
+  // A line longer than its field wraps in a copy, which shows in place of the
+  // field until that is typed in. It gives the box its height, never its width:
+  // what is typed moves no box beside it.
+  .figure[data-text]::after {
+    content: attr(data-text);
+    // Screen readers read the field alone.
+    content: attr(data-text) / '';
+    visibility: visible;
+    color: var(--bq-text-primary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .figure[data-text]:focus-within::after {
+    visibility: hidden;
+  }
+
+  .figure[data-text]:not(:focus-within) > input.value,
+  .figure[data-text]:not(:focus-within) > .suggest input.value {
+    opacity: 0;
   }
 
   .figure:has(textarea) {
     align-items: stretch;
-    font-size: var(--bq-type-input);
-    line-height: var(--bq-leading-caption);
+    @include field-box.note;
 
     // The space holds the line that has just begun.
-    &::after {
+    &[data-text]::after {
       content: attr(data-text) ' ';
-      white-space: pre-wrap;
+      visibility: hidden;
       overflow-wrap: break-word;
     }
-  }
-
-  // A line longer than its box takes a row of its own: here its width counts
-  // and nothing of it shows.
-  .parts[data-text]::after {
-    content: attr(data-text);
-    height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    white-space: pre;
-    @include field-box.words;
   }
 }
 
@@ -311,6 +316,7 @@ textarea.value {
   flex: 1 1 100%;
   color: var(--bq-text-accent);
   font-size: var(--bq-type-caption);
+  font-weight: 500;
 }
 
 // A single value as a row: the label at the start, the value with its unit and

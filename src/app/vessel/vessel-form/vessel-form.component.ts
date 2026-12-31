@@ -26,6 +26,7 @@ import {
   IonHeader,
   IonIcon,
   IonInput,
+  IonTextarea,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -37,6 +38,7 @@ import { auditTime, map, of, startWith, switchMap } from 'rxjs';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
@@ -109,6 +111,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     }),
   ],
   imports: [
+    OneLineDirective,
     TranslatePipe,
     HeadSaveComponent,
     FormField,
@@ -118,6 +121,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     IonHeader,
     IonIcon,
     IonInput,
+    IonTextarea,
     IonToolbar,
   ],
   styleUrl: '../../equipment/equipment-form.scss',
@@ -126,7 +130,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
       display: flex;
       flex-direction: column;
       gap: var(--bq-space-3);
-      margin-top: var(--bq-space-1);
+      margin-top: var(--bq-card-gap);
     }
 
     .weigh {
@@ -209,7 +213,8 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     <ion-content>
       <div class="bq-card">
         <div class="bq-field-group">
-          <ion-input
+          <ion-textarea
+            appOneLine
             labelPlacement="stacked"
             [label]="'NAME' | translate"
             class="bq-field"

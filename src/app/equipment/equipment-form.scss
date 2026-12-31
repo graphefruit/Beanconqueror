@@ -1,9 +1,9 @@
-// The first card 4 below the head, photos, model and name 12 apart.
+// The first card as far below the head as in every form, its fields 12 apart.
 .bq-card.top {
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-3);
-  margin-top: var(--bq-space-1);
+  margin-top: var(--bq-card-gap);
 
   // The photos start at the card padding like the fields below.
   photo-add {
@@ -24,4 +24,8 @@
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
+
+  &:is(p) {
+    margin: 0;
+  }
 }

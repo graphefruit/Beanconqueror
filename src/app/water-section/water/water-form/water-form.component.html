@@ -60,7 +60,8 @@
     <!-- Photos and name in one card, the field with its name in it. -->
     <div class="bq-card top">
       <photo-add [(data)]="photos" [name]="waterForm.name().value()" />
-        <ion-input
+        <ion-textarea
+          appOneLine
           labelPlacement="stacked"
           [label]="'NAME' | translate"
           class="bq-field"

@@ -10,13 +10,9 @@ import {
 import { FormsModule, NgForm } from '@angular/forms';
 
 import {
-  IonCard,
   IonContent,
   IonHeader,
   IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
   IonTextarea,
   Platform,
 } from '@ionic/angular';
@@ -36,6 +32,7 @@ import { HeaderButtonComponent } from '../../../../components/header/header-butt
 import { HeaderComponent } from '../../../../components/header/header.component';
 import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
+import { OneLineDirective } from '../../../../directive/one-line.directive';
 import { IGraph } from '../../../../interfaces/graph/iGraph';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -53,9 +50,10 @@ import { injectEquipmentForm } from '../../../equipment/equipment-form';
 @Component({
   selector: 'app-graph-edit',
   templateUrl: './graph-edit.component.html',
-  styleUrls: ['./graph-edit.component.scss'],
+  styleUrl: '../../../equipment/equipment-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OneLineDirective,
     FormsModule,
     GraphDisplayCardComponent,
     TranslatePipe,
@@ -65,10 +63,6 @@ import { injectEquipmentForm } from '../../../equipment/equipment-form';
     IonHeader,
     IonIcon,
     IonContent,
-    IonCard,
-    IonItem,
-    IonInput,
-    IonLabel,
     IonTextarea,
   ],
 })

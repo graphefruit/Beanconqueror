@@ -125,11 +125,35 @@ describe('a field of a form in the input of Ionic', () => {
       await new Promise((done) => requestAnimationFrame(done));
     }
 
-    expect(getComputedStyle(text).fontSize).toBe('16px');
+    expect(getComputedStyle(text).fontSize).toBe('17px');
+    expect(getComputedStyle(text).fontWeight).toBe('400');
+    expect(getComputedStyle(text).lineHeight).toBe('24.65px');
     expect(text.scrollHeight).toBeLessThanOrEqual(text.clientHeight + 1);
     expect(
       part(field, '.textarea-wrapper').getBoundingClientRect().bottom -
         text.getBoundingClientRect().bottom,
     ).toBeCloseTo(5, 0);
+  });
+
+  it('shows a name of one line as the other values, and all of one that is longer', async () => {
+    for (const [name, lines] of [
+      ['Kiambu AA', 1],
+      ['Ethiopia Gesha Village Lot 74 Anaerobic Natural', 2],
+    ] as const) {
+      const field = await show(
+        `<ion-textarea class="bq-field one-line" label="Name" label-placement="stacked" auto-grow="true" rows="1" value="${name}"></ion-textarea>`,
+      );
+      const text = part(field, 'textarea');
+      while (!part(field, '.native-wrapper').dataset['replicatedValue']) {
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+
+      expect(getComputedStyle(text).fontSize).toBe('17px');
+      expect(getComputedStyle(text).fontWeight).toBe('500');
+      expect(text.scrollHeight).toBeLessThanOrEqual(text.clientHeight + 1);
+      expect(part(field, '.textarea-wrapper').offsetHeight).toBe(
+        lines === 1 ? 56 : Math.round(6 + 17.55 + 2 * 21.25 + 5),
+      );
+    }
   });
 });

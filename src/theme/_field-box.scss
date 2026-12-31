@@ -47,6 +47,13 @@
   line-height: 1.25;
 }
 
+// A text of several lines is quieter than a value.
+@mixin note {
+  font-size: max(var(--bq-type-note), 16px);
+  font-weight: 400;
+  line-height: var(--bq-leading-note);
+}
+
 // A field as wide as the number typed in it, its unit right after it: a hidden
 // copy of the text (`data-text`) gives the width, as not every web view sizes
 // a field by its text (field-sizing).

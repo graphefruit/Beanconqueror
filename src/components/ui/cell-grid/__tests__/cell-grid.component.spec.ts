@@ -224,22 +224,34 @@ describe('CellGridComponent', () => {
     }
   });
 
-  it('gives a long text a row of its own once the field is left, not while it is typed', async () => {
+  it('moves no box for a long text, neither while it is typed nor as the field is left: it wraps', async () => {
     host.names.set(['Type', 'Dose']);
     await render();
     const field = element().querySelector('input');
+    const [box] = boxes();
     field.focus();
     field.value = 'Doppelter Ristretto mit viel Milch';
     field.dispatchEvent(new Event('input'));
     await render();
     expect(rows()).toEqual([[161, 161]]);
+    const typed = box.getBoundingClientRect();
+    expect(typed.height).toBeGreaterThan(70);
 
     field.blur();
     await render();
-    expect(rows()).toEqual([[334], [334]]);
+    expect(rows()).toEqual([[161, 161]]);
+    expect(box.getBoundingClientRect()).toEqual(typed);
+
+    // One word longer than its box is broken in it.
+    field.value = 'Donaudampfschifffahrtsgesellschaft';
+    field.dispatchEvent(new Event('input'));
+    field.blur();
+    await render();
+    expect(rows()).toEqual([[161, 161]]);
+    expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   });
 
-  it('leaves a box its place while a number is typed in it, too', async () => {
+  it('leaves a box its place while a number is typed in it', async () => {
     const field = element().querySelector('input');
     const type = async (text: string) => {
       field.focus();

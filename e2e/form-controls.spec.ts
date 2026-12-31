@@ -139,7 +139,7 @@ for (const dark of [false, true]) {
       page.getByRole('dialog', { name: 'Roast style' }),
     ).toBeVisible();
     // The content is slotted into the dialog: it is found on the page.
-    await expect(page.getByRole('radio', { name: 'Unknown' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: /Cinnamon/ })).toBeChecked();
 
     // The ring of a radio is drawn in its shadow root; the surface is the
     // first background behind it that is not transparent.
@@ -171,6 +171,27 @@ for (const dark of [false, true]) {
     expect(checked.ring).not.toEqual(unchecked.ring);
   });
 }
+
+test('a field keeps its place as a long name is left, and what is pressed then reacts', async ({
+  page,
+}) => {
+  await openAddBean(page);
+  await textField(page, /^Name/).fill(
+    'Ethiopia Gesha Village Lot 74 Anaerobic Natural',
+  );
+  const roastType = page.getByRole('button', { name: /^Roast style/ });
+  await roastType.scrollIntoViewIfNeeded();
+  const before = (await roastType.boundingBox())!;
+
+  // Held as long as a finger or a hand holds it: the press takes the focus from the name.
+  await page.mouse.move(before.x + 40, before.y + before.height / 2);
+  await page.mouse.down();
+  await expect(textField(page, /^Name/)).not.toBeFocused();
+  expect(await roastType.boundingBox()).toEqual(before);
+  await page.mouse.up();
+
+  await expect(page.getByRole('radio', { name: /Cinnamon/ })).toBeVisible();
+});
 
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';

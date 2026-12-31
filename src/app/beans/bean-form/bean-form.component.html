@@ -274,7 +274,7 @@
   }
 </ng-template>
 
-<!-- A field that opens a choice: its name, the chosen value or "–", and ›. -->
+<!-- A field that opens a choice: its name, the chosen value or "–", and an arrow down. -->
 <ng-template #pickRow let-id="id" let-label="label" let-shown="shown" let-choose="choose">
   <app-cell-grid>
     <button type="button" class="bq-pick" aria-haspopup="dialog" [id]="id" (click)="choose === 'roast' ? chooseRoastType() : chooseStorage()">
@@ -288,7 +288,7 @@
           >
         }
       </span>
-      <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+      <ion-icon name="chevron-down-outline" aria-hidden="true" />
     </button>
   </app-cell-grid>
 </ng-template>
