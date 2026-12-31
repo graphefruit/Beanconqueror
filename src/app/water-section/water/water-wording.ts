@@ -23,7 +23,7 @@ import {
 
 /**
  * Where the alkalinity stands against the SCA recommendation, its range
- * "(40–75 ppm)" apart, which never breaks.
+ * "(40–75 ppm)" apart, so that it stays on one line.
  */
 export interface KhHint {
   readonly text: string;

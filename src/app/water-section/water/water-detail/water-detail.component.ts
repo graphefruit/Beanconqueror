@@ -112,8 +112,10 @@ interface MineralRow {
       }
     }
 
+    /* Breaks only where it is wider than the line. */
     .range {
-      white-space: nowrap;
+      display: inline-block;
+      max-width: 100%;
     }
   `,
   template: `

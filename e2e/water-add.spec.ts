@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
@@ -229,34 +229,70 @@ for (const textSize of ['100%', '200%']) {
   test.describe(`on the smallest phone with text at ${textSize}`, () => {
     test.use({ textSize, viewport: { width: 320, height: 568 } });
 
-    test('the message about the converted hardness leaves its values in sight', async ({
-      page,
-    }) => {
-      await startWithWaters(page);
-      await openAddWater(page);
-      await page.getByRole('button', { name: /^Custom water,/ }).click();
-      const inPpm = ', parts per million as calcium carbonate';
-      await waterField(page, `General hardness${inPpm}`).fill('150');
-      await waterField(page, `Total alkalinity${inPpm}`).fill('90');
-      const unit = page.getByRole('button', {
-        name: `Unit of the hardness${inPpm}`,
-      });
-      // The values are then at the foot of the page, where the message shows.
-      await unit.evaluate((row) => row.scrollIntoView({ block: 'end' }));
-      await unit.click();
-      await page.getByRole('radio', { name: /^°dH/ }).click();
-
-      const message = toast(page, 'Hardness converted');
-      await expect(message).toBeVisible();
-      const alkalinity = waterField(
+    for (const { unit, spoken, converted } of [
+      {
+        unit: '°dH',
+        spoken: 'degrees of German hardness',
+        converted: ['8.4', '5'],
+      },
+      {
+        unit: 'mmol/L',
+        spoken: 'millimoles per litre',
+        converted: ['1.5', '0.9'],
+      },
+    ]) {
+      test(`the hardness converted to ${unit} stays in sight above its message, its unit too`, async ({
         page,
-        'Total alkalinity, degrees of German hardness',
-      );
-      await expect(alkalinity).toHaveValue('5');
-      await expect(alkalinity).toBeInViewport({ ratio: 1 });
-      const field = await alkalinity.boundingBox();
-      const over = await message.boundingBox();
-      expect(field!.y + field!.height).toBeLessThanOrEqual(over!.y);
-    });
+      }) => {
+        await startWithWaters(page);
+        await openAddWater(page);
+        await page.getByRole('button', { name: /^Custom water,/ }).click();
+        const inPpm = ', parts per million as calcium carbonate';
+        await waterField(page, `General hardness${inPpm}`).fill('150');
+        await waterField(page, `Total alkalinity${inPpm}`).fill('90');
+        const before = page.getByRole('button', {
+          name: `Unit of the hardness${inPpm}`,
+        });
+        // The focused field is brought into view up to a second later.
+        await page.clock.runFor(1500);
+        // The values are then at the foot of the page, where the message shows.
+        await before.evaluate((row) => row.scrollIntoView({ block: 'end' }));
+        await before.click();
+        await page.getByRole('radio', { name: new RegExp(`^${unit}`) }).click();
+
+        const message = toast(page, 'Hardness converted');
+        await expect(message).toBeVisible();
+        const hardness = waterField(page, `General hardness, ${spoken}`);
+        const alkalinity = waterField(page, `Total alkalinity, ${spoken}`);
+        await expect(hardness).toHaveValue(converted[0]);
+        await expect(alkalinity).toHaveValue(converted[1]);
+        const focused = page.getByRole('button', {
+          name: `Unit of the hardness, ${spoken}`,
+        });
+        await expect(focused).toBeFocused();
+        // Large text leaves room for the unit chosen and the first value only.
+        const large = textSize === '200%';
+        await expect(focused).toBeInViewport({ ratio: large ? 0.55 : 1 });
+        await expect(focused.getByText(unit, { exact: true })).toBeInViewport({
+          ratio: 1,
+        });
+        const inSight = large ? [hardness] : [hardness, alkalinity];
+        const over = await message.boundingBox();
+        for (const part of inSight) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+          const box = await part.boundingBox();
+          expect(box!.y + box!.height).toBeLessThanOrEqual(over!.y);
+        }
+
+        // The range of the hint stays in its card.
+        const range = page.getByText(/^\([^()]*\)$/).filter({ visible: true });
+        const card = page.locator('.bq-card').filter({ has: range });
+        const right = async (part: Locator) => {
+          const box = await part.boundingBox();
+          return box!.x + box!.width;
+        };
+        expect(await right(range)).toBeLessThanOrEqual(await right(card));
+      });
+    }
   });
 }

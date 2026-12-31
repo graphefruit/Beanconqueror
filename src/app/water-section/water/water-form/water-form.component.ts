@@ -524,7 +524,7 @@ export class WaterFormComponent implements OnInit {
     this.host.nativeElement
       .querySelector<HTMLElement>(`#${group.unitId}`)
       ?.focus();
-    await this.offerUndoOfConversion(before, group.fields);
+    await this.offerUndoOfConversion(before, group);
   }
 
   /**
@@ -534,18 +534,21 @@ export class WaterFormComponent implements OnInit {
    */
   private async offerUndoOfConversion(
     before: WaterDraft,
-    fields: readonly UnitField[],
+    { fields, unitId }: UnitGroup,
   ): Promise<void> {
     const after = this.draft();
     const changed = fields.filter((field) => after[field] !== before[field]);
     if (changed.length === 0) {
       return;
     }
-    // With room below for the message (scroll margin).
+    // With room below for the message (scroll margin). Then back to the chosen
+    // unit, whose row has the focus: large text leaves no room for them all.
+    const form = this.host.nativeElement;
     revealAfterRender(this.injector, () =>
-      this.host.nativeElement
-        .querySelector(`#${this.uid}-${changed.at(-1)}`)
-        ?.closest('.amount'),
+      form.querySelector(`#${this.uid}-${changed.at(-1)}`)?.closest('.amount'),
+    );
+    revealAfterRender(this.injector, () =>
+      form.querySelector(`#${unitId} .unit-value`),
     );
     const numbers = changed.map((field) => {
       const value = parseAmount(after[field], this.words.language());

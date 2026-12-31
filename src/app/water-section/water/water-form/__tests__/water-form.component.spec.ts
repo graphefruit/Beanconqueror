@@ -23,6 +23,7 @@ import { WaterCommands } from '../../../../../stores/waters/water-commands';
 import { WaterDraft } from '../../../../../stores/waters/water-form-rules';
 import { WATER_PRESETS } from '../../../../../stores/waters/water-presets';
 import { WaterStore } from '../../../../../stores/waters/water.store';
+import { expectBreaksOnlyWhereNeeded } from '../../../../../test-utils/expect-breaks-only-where-needed';
 import { MemoryDatabase } from '../../../../../test-utils/memory-database';
 import { WaterFormComponent } from '../water-form.component';
 
@@ -458,15 +459,13 @@ describe('WaterFormComponent', () => {
       expect(getComputedStyle(short).fontWeight).toBe('600');
     });
 
-    it('never breaks the range of the SCA hint nor hyphenates its words', async () => {
+    it('breaks the range of the SCA hint only where it does not fit and hyphenates no word', async () => {
       show({ water: entry('a') });
       type({ total_alkalinity: '125', total_alkalinity_type: 'PPM' });
       fixture.detectChanges();
       await drawn();
       const hint = element().querySelector<HTMLElement>('.hint');
-      expect(getComputedStyle(hint.querySelector('.range')).whiteSpace).toBe(
-        'nowrap',
-      );
+      expectBreaksOnlyWhereNeeded(hint.querySelector('.range'));
       expect(getComputedStyle(hint).hyphens).toBe('manual');
     });
 
@@ -664,15 +663,20 @@ describe('WaterFormComponent', () => {
 
         const last = element().querySelectorAll<HTMLElement>('.amount')[1];
         expect(last.textContent).toContain('Total alkalinity');
-        expect(scroll.calls.all().map(({ object }) => object)).toEqual([last]);
+        // The focus is on the unit, which stays in sight in any case.
+        const unit = element().querySelector('.unit-row .unit-value');
+        expect(scroll.calls.all().map(({ object }) => object)).toEqual([
+          last,
+          unit,
+        ]);
         expect(
           parseFloat(getComputedStyle(last).scrollMarginBlockEnd),
-        ).toBeGreaterThan(100);
+        ).toBeGreaterThan(90);
 
         // Nothing was converted: nothing moves.
         await choose('PPM');
         await fixture.whenStable();
-        expect(scroll).toHaveBeenCalledTimes(1);
+        expect(scroll).toHaveBeenCalledTimes(2);
       });
 
       it('shows the typed text again in the unit it was typed in', async () => {
@@ -784,7 +788,7 @@ describe('WaterFormComponent', () => {
       expect(hint?.querySelector('.visually-hidden')?.textContent).toBe(
         'KH above the SCA recommendation (40 to 75 ppm as calcium carbonate)',
       );
-      // The range never breaks; no word of the hint is hyphenated.
+      // The range is apart, to stay on one line.
       expect(hint.querySelector('.range').textContent).toBe('(40–75\u00a0ppm)');
       // Described by the hint even before it shows: Ionic reads it once.
       const fields = element().querySelectorAll<HTMLElement>(

@@ -13,6 +13,7 @@ import { UIFileHelper } from '../../../../../services/uiFileHelper';
 import { UIImage } from '../../../../../services/uiImage';
 import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
+import { expectBreaksOnlyWhereNeeded } from '../../../../../test-utils/expect-breaks-only-where-needed';
 import { WaterMenu } from '../../water-menu';
 import { WaterDetailComponent } from '../water-detail.component';
 
@@ -148,10 +149,9 @@ describe('WaterDetailComponent', () => {
     expect(element().querySelector('.hint span')?.textContent).toBe(
       'KH above the SCA recommendation (40–75\u00a0ppm)',
     );
-    // The range never breaks.
-    const range = element().querySelector('.hint .range');
+    const range = element().querySelector<HTMLElement>('.hint .range');
     expect(range?.textContent).toBe('(40–75\u00a0ppm)');
-    expect(getComputedStyle(range).whiteSpace).toBe('nowrap');
+    expectBreaksOnlyWhereNeeded(range);
 
     // In the unit of the water, and said in words.
     await show(
