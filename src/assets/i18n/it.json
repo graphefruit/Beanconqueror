@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Definisci la qualità con cui salvare le immagini. Può incidere sull'utilizzo dei dati.",
     "PAGE_SETTINGS_BREW_RATING": "Voto preparazione",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "La valutazione predefinita 'da -1 a 5' non è abbastanza? Puoi utilizzare una scala 'da -1 a 100'",
-    "UPDATE_ENTRY_OF": "Aggiorna la voce {{index}} di {{count}}",
     "SHARE": "Condividi",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "È richiesto l'accesso alla condivisione dei file",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Per il corretto funzionamento dell'app, autorizza l'accesso ai file. Altrimenti ci saranno problemi nell'utilizzo dell'app. In particolare per il sistema di backup automatico.",

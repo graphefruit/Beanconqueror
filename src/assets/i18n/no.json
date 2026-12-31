@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Definer hvilken kvalitet bildene dine skal lagres i. Dette kan redusere datamengden.",
     "PAGE_SETTINGS_BREW_RATING": "Vurdering av brygg",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Er standardskalaen \"0 til 5\" ikke riktig for deg? Du kan i stedet bruke en skala fra 0 til 100.",
-    "UPDATE_ENTRY_OF": "Oppdater oppføring {{index}} av {{count}}",
     "SHARE": "Del",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Dele filtilgang kreves",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "For at appen skal fungere fullt ut ber vi deg godkjenne filtilgang. Uten dette vil det være problemer med å bruke appen. Dette er spesielt nødvendig for det automatiske sikkerhetskopieringssystemet.",

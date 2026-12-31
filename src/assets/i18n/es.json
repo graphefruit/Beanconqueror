@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Defina qué calidad deben tener sus imágenes. Esto permite reducir el uso de datos.",
     "PAGE_SETTINGS_BREW_RATING": "Puntuación de preparación",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "¿De -1 a 5 es demasiado poco para puntuar tu preparación? Puedes configurar hasta 100 'puntos'.",
-    "UPDATE_ENTRY_OF": "Actualizar entrada {{index}} de {{count}}",
     "SHARE": "Compartir",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Se requiere acceso a archivos compartidos",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Para que la aplicación funcione completamente, te pedimos que autorices el acceso a los archivos. De lo contrario, la aplicación no funcionará correctamente. Esto es especialmente necesario para las copias de seguridad automáticas.",

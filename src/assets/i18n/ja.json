@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "画像を保存する画質を指定します。データ使用量を削減できます。",
     "PAGE_SETTINGS_BREW_RATING": "抽出評価",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "標準の「-1〜5」が合わない場合、「-1〜100」のスケールも使用できます",
-    "UPDATE_ENTRY_OF": "{{index}} \/ {{count}} 件目を更新",
     "SHARE": "共有",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "ファイルアクセスの許可が必要です",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "アプリが正常に動作するためにファイルへのアクセス許可が必要です。許可しない場合、アプリの動作に問題が生じることがあります。自動バックアップシステムに必要です。",

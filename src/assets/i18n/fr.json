@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Définis la qualité à laquelle tes images doivent être enregistrées. Cela peut réduire ton utilisation de données.",
     "PAGE_SETTINGS_BREW_RATING": "Évaluation de l’infusion",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "La notation par défaut '-1 à 5' ne te convient pas ? Tu peux plutôt utiliser '-1 à 100'",
-    "UPDATE_ENTRY_OF": "Mettre à jour l’élément {{index}} de {{count}}",
     "SHARE": "Partager",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Accès aux fichiers partagés requis",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Pour que l'appli fonctionne pleinement, on te demande d'autoriser l'accès aux fichiers. Sinon, tu auras des problèmes en utilisant l'appli. C'est spécifiquement nécessaire pour le système de sauvegarde automatique.",

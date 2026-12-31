@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Tentukan bagaimana kualitas gambar anda disimpan. Ini dapat menurunkan penggunaan data anda.",
     "PAGE_SETTINGS_BREW_RATING": "Nilai seduhan",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Is the default '-1 to 5' not the right rating for you? You can instead use a '-1 to 100' scale",
-    "UPDATE_ENTRY_OF": "Update entry {{index}} dari {{count}}",
     "SHARE": "Share",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Memerlukan akses berbagi file",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Agar aplikasi berfungsi sepenuhnya, kami meminta Anda untuk mengotorisasi akses file. Kalau tidak, akan ada masalah menggunakan aplikasi. Ini secara khusus diperlukan untuk sistem pencadangan otomatis.",

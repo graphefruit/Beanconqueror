@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Określ, w jakiej jakości mają być zapisywane Twoje obrazy. Może to zmniejszyć wykorzystanie danych.",
     "PAGE_SETTINGS_BREW_RATING": "Ocena naparu",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Czy domyślna ocena '-1 do 5' nie jest dla Ciebie odpowiednią oceną? Zamiast tego możesz użyć skali od '-1 do 100'",
-    "UPDATE_ENTRY_OF": "Aktualizuj wpis {{index}} z {{count}}",
     "SHARE": "Udostępniania",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Wymagany dostęp do plików współdzielonych",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Aby aplikacja mogła w pełni działać, prosimy o autoryzację dostępu do plików. W przeciwnym razie wystąpią problemy z korzystaniem z aplikacji. Jest to szczególnie potrzebne w przypadku systemu automatycznego tworzenia kopii zapasowych.",

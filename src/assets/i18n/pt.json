@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Defina qual qualidade suas imagens devem ser salvas. Isso pode diminuir seu uso de dados.",
     "PAGE_SETTINGS_BREW_RATING": "Classificação da extração",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "A classificação padrão '-1 a 5' não é a correta para você? Em vez disso, você pode usar uma escala '-1 a 100'",
-    "UPDATE_ENTRY_OF": "Atualizar entrada {{index}} de {{count}}",
     "SHARE": "Compartilhar",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "É necessário permitir o acesso para compartilhar arquivos",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Para que o aplicativo funcione totalmente, pedimos que você autorize o acesso ao arquivo. Caso contrário, haverá problemas ao usar o aplicativo. Isso é especificamente necessário para o sistema de backup automático.",

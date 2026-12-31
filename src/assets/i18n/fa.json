@@ -620,7 +620,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "کیفیت ذخیره‌سازی تصاویر را تعیین کنید. این کار می‌تواند مصرف فضای ذخیره‌سازی را کاهش دهد.",
     "PAGE_SETTINGS_BREW_RATING": "امتیاز دم‌آوری",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "مقیاس پیش‌فرض «‎-1 تا 5» برایتان مناسب نیست؟ می‌توانید به‌جای آن از مقیاس «‎-1 تا 100» استفاده کنید.",
-    "UPDATE_ENTRY_OF": "به‌روزرسانی مورد {{index}} از {{count}}",
     "WEBSITE": "وب‌سایت",
     "SHARE": "اشتراک‌گذاری",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "مجوز دسترسی به فایل‌های مشترک لازم است",

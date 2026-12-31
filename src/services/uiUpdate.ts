@@ -3,7 +3,6 @@ import { inject, Service } from '@angular/core';
 import { Platform } from '@ionic/angular';
 
 import { Directory, Filesystem } from '@capacitor/filesystem';
-import { TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
@@ -63,7 +62,6 @@ export class UIUpdate {
   private readonly platform = inject(Platform);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
-  private readonly translate = inject(TranslateService);
   private readonly uiStorage = inject(UIStorage);
   private readonly uiHelper = inject(UIHelper);
   private readonly changeTrackingMigration = inject(
@@ -485,13 +483,6 @@ export class UIUpdate {
                     if (entryNeedsUpdate) {
                       this.uiLog.log(
                         `${_version} - Update entry ${entryIndex} of ${allEntries.length}`,
-                      );
-
-                      this.uiAlert.setLoadingSpinnerMessage(
-                        this.translate.instant('UPDATE_ENTRY_OF', {
-                          index: entryIndex,
-                          count: allEntries.length,
-                        }),
                       );
 
                       let storageToUpdate:

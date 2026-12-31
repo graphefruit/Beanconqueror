@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Görüntülerinizin hangi kalitede olması gerektiğini tanımlayın. Bu, veri kullanımınızı düşürmenizi sağlar.",
     "PAGE_SETTINGS_BREW_RATING": "Demleme derecelendirme",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Demlemenizi derecelendirmek için -1 ila 5 arası az mı? 100'e kadar 'puan' ayarlayabilirsiniz.",
-    "UPDATE_ENTRY_OF": "Girişi güncelle {{index}} of {{count}}",
     "SHARE": "Paylaş",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Paylaşım dosyası erişimi gerekli",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Uygulamanın tam olarak çalışabilmesi için dosya erişimine yetki vermenizi rica ediyoruz. Aksi takdirde uygulama içerisinde eksiklikler olacaktır. Bu, otomatik yedekleme sistemi için özel olarak gereklidir.",

@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Určete, v jaké kvalitě mají být vaše obrázky ukládány. To může snížit vaši spotřebu dat.",
     "PAGE_SETTINGS_BREW_RATING": "Hodnocení přípravy nápoje",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Není pro vás výchozí hodnocení „-1 až 5“ to pravé? Místo toho můžete použít škálu „-1 až 100“",
-    "UPDATE_ENTRY_OF": "Aktualizovat vstup {{index}} z {{count}}",
     "SHARE": "Sdílet",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Vyžadován přístup ke sdílení souborům",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Aby mohla aplikace plně fungovat, žádáme Vás o autorizaci přístupu k souborům. V opačném případě budou s používáním aplikace problémy. Je to potřeba zejména pro systém automatického zálohování.",
