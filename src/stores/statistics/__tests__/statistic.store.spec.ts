@@ -12,12 +12,15 @@ import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisti
 import { resolveQuickRange } from '../../../services/statistic/statistic-date-range';
 import { createEmptyBeanInformation } from '../../../test-utils/bean-test-helpers';
 import { BeanUsage, BeanUsageStore } from '../../beans/bean-usage.store';
-import { BeanStore } from '../../beans/bean.store';
+import { BeanStore, ingestBean } from '../../beans/bean.store';
 import { BrewStatsStore } from '../../brews/brew-stats.store';
 import { BrewFact, toBrewFacts } from '../../brews/statistic-rules';
 import { GreenBeanStore } from '../../green-beans/green-bean.store';
-import { MillStore } from '../../mills/mill.store';
-import { PreparationStore } from '../../preparations/preparation.store';
+import { ingestMill, MillStore } from '../../mills/mill.store';
+import {
+  ingestPreparation,
+  PreparationStore,
+} from '../../preparations/preparation.store';
 import { RoastingMachineStore } from '../../roasting-machines/roasting-machine.store';
 import { withPatch } from '../../settings/settings-rules';
 import { SettingsStore } from '../../settings/settings.store';
@@ -231,6 +234,28 @@ describe('StatisticStore', () => {
     expect(store.general['general.ground']()).toBeCloseTo(0.035, 10);
     expect(store.general['general.time']()).toBe(0);
     expect(store.general['general.photos']()).toBe(0);
+  });
+
+  it('counts no photos for an entry stored without a photo list or with null', () => {
+    const stored = (uuid: string, fields: object) =>
+      JSON.stringify({
+        config: { uuid, unix_timestamp: at('2026-03-01T10:00:00') },
+        ...fields,
+      });
+    mills.set([
+      ingestMill(stored('m1', { attachments: null })),
+      ingestMill(stored('m2', { attachments: ['mill.jpg'] })),
+    ] as Mill[]);
+    preparations.set([
+      ingestPreparation(stored('p1', { attachments: null })),
+    ] as Preparation[]);
+    beans.set([
+      ingestBean(stored('kenya', { attachments: null })),
+      ingestBean(stored('peru', {})),
+      ingestBean(stored('brazil', { attachments: ['a.jpg', 'b.jpg'] })),
+    ] as Bean[]);
+
+    expect(store.general['general.photos']()).toBe(3);
   });
 
   it('counts the beans of the period by the chosen date, or the available ones', () => {
