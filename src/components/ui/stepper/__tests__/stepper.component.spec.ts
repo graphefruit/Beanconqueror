@@ -289,17 +289,20 @@ describe('StepperComponent', () => {
     });
 
     for (const big of [false, true]) {
-      it(`steps from the number so far while the focus stays in the field (${big ? 'big' : 'small'})`, async () => {
-        host().big.set(big);
-        await press('0,8');
-        expect(host().weight()).toBe(0.8);
-        expect(field().value).toBe('0,8');
+      for (const follows of [false, true]) {
+        const who = `${big ? 'big' : 'small'}, ${follows ? 'followed' : 'not followed'}`;
+        it(`steps from the number so far while the focus stays in the field (${who})`, async () => {
+          host().big.set(big);
+          host().follows.set(follows);
+          await press('0,8');
+          expect(field().value).toBe('0,8');
 
-        buttons()[1].click();
-        await settle();
-        expect(host().weight()).toBe(0.9);
-        expect(field().value).toBe('0,9');
-      });
+          buttons()[1].click();
+          await settle();
+          expect(host().weight()).toBe(0.9);
+          expect(field().value).toBe('0,9');
+        });
+      }
     }
 
     it('changes nothing before the end where nobody follows', async () => {

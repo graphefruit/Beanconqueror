@@ -283,12 +283,12 @@ export class StepperComponent {
   }
 
   /**
-   * What stands in a big field and has not been taken yet; undefined for none.
+   * What stands in the field and has not been taken yet; undefined for none.
    * WebKit leaves the focus in the field when a key is tapped, and the typed
    * number would be lost to the step.
    */
   private stillTyped(offWord: string): number | null | undefined {
-    return this.big() && this.text() !== this.shown()
+    return this.text() !== this.shown()
       ? this.read(this.text(), offWord)
       : undefined;
   }
