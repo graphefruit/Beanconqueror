@@ -2,7 +2,11 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { advance, useFakeClock } from '../../../test-utils/fake-clock';
+import {
+  advance,
+  pendingTimers,
+  useFakeClock,
+} from '../../../test-utils/fake-clock';
 import { UILog } from '../../uiLog';
 import {
   LIVE_REGION,
@@ -199,5 +203,25 @@ describe('LIVE_REGION', () => {
       expect(region.textContent).toBe('Scale disconnected');
       await advance(LIVE_REGION_CLEAR_AFTER_MS);
     });
+
+    for (const { when, closing } of [
+      { when: 'held for an overlay', closing: true },
+      { when: 'just written', closing: false },
+    ]) {
+      it(`leaves no timer to the next app with a message ${when}`, async () => {
+        const liveRegion = TestBed.inject(LIVE_REGION);
+        if (closing) {
+          overlayEvent('ionModalWillDismiss');
+        }
+        liveRegion.announce('Bean archived', 'polite');
+        liveRegion.announce('Bean saved', 'polite');
+        await advance(CDK_WRITE_DELAY_MS);
+
+        TestBed.resetTestingModule();
+        await advance();
+
+        expect(pendingTimers()).toEqual([]);
+      });
+    }
   });
 });
