@@ -30,6 +30,7 @@ import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
+import { AppText } from '../../interfaces/i18n/appText';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
@@ -49,6 +50,7 @@ import {
   ListSegment,
 } from '../../stores/core/archive-list';
 import { countKey } from '../../stores/core/count-key';
+import { filterSaid } from '../../stores/core/filter-said';
 import { orderKey } from '../../stores/preparations/preparation-list-rules';
 import { focusControl, whenShown } from '../settings/group/focus-setting';
 
@@ -356,11 +358,16 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       return '';
     }
     const { sort, reversed } = this.order();
-    return this.translate.instant('LIST_FILTER_SAY', {
-      order: this.translate.instant(
-        sort === 'own' ? 'LIST_SORT_OWN' : orderKey(sort, reversed),
-      ),
-    }) as string;
+    const t: AppText = (key, params) =>
+      this.translate.instant(key, params) as string;
+    return filterSaid(
+      t('LIST_FILTER_SAY', {
+        order: t(sort === 'own' ? 'LIST_SORT_OWN' : orderKey(sort, reversed)),
+      }),
+      this.chips().length,
+      this.translate.getCurrentLang() ?? 'en',
+      t,
+    );
   });
   /** The entries shown, by name. */
   public readonly shownEntries = computed(() =>

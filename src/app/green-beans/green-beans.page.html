@@ -102,7 +102,7 @@
     [searchable]="searchable()"
     [query]="query()"
     [filterLabel]="searchable() ? filterSay() : ''"
-    [filterCount]="archive() ? 1 : 0"
+    [filterCount]="chips().length"
     (filterPressed)="openFilter()"
     (searched)="search($event)"
     (typing)="typing.set($event)"

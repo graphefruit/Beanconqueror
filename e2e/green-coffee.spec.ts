@@ -245,6 +245,9 @@ test('the sheet sorts by name and shows the archive as a filter, the sort stored
   await page.getByRole('checkbox', { name: /^Archive/ }).click();
   await page.getByRole('button', { name: 'Show 4 green beans' }).click();
   await dialogsClosed(page);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),
+  ).toHaveCount(1);
 
   expect(await greenBeanNames(page)).toEqual([
     GREEN_BEANS.brazil,

@@ -126,6 +126,9 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
   await archiveRow(page).click();
 
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),
+  ).toHaveCount(1);
   // A state of the same list: its title, the chip "Archive ×", no head of
   // its own, and the "+".
   await expect(

@@ -191,6 +191,8 @@ describe('WaterPage', () => {
     entries.set([water('Hand water'), water('Zassenhaus', true)]);
     shown.showArchive();
     expect(shown.chips()).toEqual([{ key: 'show', label: 'Archive' }]);
+    // The number on the button to sort and filter is said, too.
+    expect(shown.filterSay()).toBe('LIST_FILTER_SAY, LIST_FILTER_SAY_SET_ONE');
     expect(shown.status()).toBe('1 of 2 waters');
   });
 

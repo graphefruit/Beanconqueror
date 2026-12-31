@@ -62,6 +62,7 @@ import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { countKey } from '../../stores/core/count-key';
+import { filterSaid } from '../../stores/core/filter-said';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { PreparationActionRunner } from '../../stores/preparations/preparation-action-runner';
 import {
@@ -253,15 +254,10 @@ export class PreparationPage {
   /** "Sort and filter, sorted by used last first, 2 filters set". */
   public readonly filterSay = computed(() => {
     const state = this.shownState();
-    const filters = filterCount(state);
     const order = this.t('LIST_FILTER_SAY', {
       order: this.t(orderKey(state.sort, state.reversed)),
     });
-    if (filters === 0) {
-      return order;
-    }
-    const set = countKey('LIST_FILTER_SAY_SET', filters, this.language());
-    return `${order}, ${this.t(set.key, set.params)}`;
+    return filterSaid(order, this.filters(), this.language(), this.t);
   });
   /**
    * Nothing to reset: no method yet, or only archived ones where the

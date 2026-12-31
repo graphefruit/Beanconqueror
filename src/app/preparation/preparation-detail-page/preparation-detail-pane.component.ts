@@ -10,19 +10,14 @@ import {
   untracked,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonIcon,
-} from '@ionic/angular';
+import { IonContent, IonFooter, IonHeader } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -53,13 +48,11 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
     TranslatePipe,
     DetailBarComponent,
     PreparationDetailViewComponent,
-    IonButton,
+    SaveLineComponent,
     IonContent,
     IonFooter,
     IonHeader,
-    IonIcon,
   ],
-  styleUrl: './preparation-detail.page.scss',
   template: `
     <ion-header>
       <app-detail-bar
@@ -85,17 +78,12 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
     </ion-content>
     @if (main(); as action) {
       <ion-footer class="ion-no-border">
-        <div class="foot">
-          <ion-button
-            class="bq-primary"
-            color="accent"
-            expand="block"
-            (click)="act(action.role)"
-          >
-            <ion-icon slot="start" [name]="action.icon" aria-hidden="true" />
-            {{ action.translationKey | translate }}
-          </ion-button>
-        </div>
+        <app-save-line
+          detail
+          [icon]="action.icon"
+          [label]="action.translationKey"
+          (save)="act(action.role)"
+        />
       </ion-footer>
     }
   `,
