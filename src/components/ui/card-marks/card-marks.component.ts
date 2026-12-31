@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
 } from '@angular/core';
@@ -33,15 +34,26 @@ export interface CardRating {
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
+
+    .star {
+      color: var(--bq-brass);
+    }
   `,
   template: `<!-- prettier-ignore -->
-    <span aria-hidden="true">{{ rating().shown }}</span><span
-      class="visually-hidden"
+    <span aria-hidden="true">@if (parts().star) {<span class="star">{{ parts().star }}</span>}{{ parts().rest }}</span
+    ><span class="visually-hidden"
       >{{ rating().label }} {{ rating().spoken }}</span
     >`,
 })
 export class CardRatingComponent {
   public readonly rating = input.required<CardRating>();
+
+  /** The star of "★ 4" apart from the rest, for a colour of its own. */
+  protected readonly parts = computed(() => {
+    const { shown } = this.rating();
+    const star = shown.startsWith('★') ? '★' : '';
+    return { star, rest: shown.slice(star.length) };
+  });
 }
 
 /**

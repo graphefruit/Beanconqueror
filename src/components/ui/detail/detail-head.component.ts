@@ -15,6 +15,7 @@ import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { valuesAsList } from '../card-values/card-values-rules';
+import { largeTextOfApp } from '../cell-grid/large-text';
 
 /**
  * The head of a detail, as the card of the entry in its list: the picture
@@ -28,12 +29,14 @@ import { valuesAsList } from '../card-values/card-values-rules';
 @Component({
   selector: 'app-detail-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.bare]': 'bare()' },
+  host: { '[class.bare]': 'bare()', '[class.bq-large]': 'large()' },
   styles: `
-    /* A card: 12 round, 14 by 16 inside. */
+    /* A card: 12 round, 14 above and below, its words above those of the
+       groups (app-detail-group). */
     :host {
       display: block;
-      padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2) var(--bq-space-4);
+      padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2)
+        var(--bq-section-pad);
       border-radius: var(--bq-radius-card);
       background: var(--bq-surface-card);
       box-shadow:
@@ -192,6 +195,7 @@ export class DetailHeadComponent {
   private readonly textScale = appTextScale();
   private readonly windowSize = windowSizes();
 
+  protected readonly large = largeTextOfApp();
   protected readonly words = computed(() =>
     this.name()
       .split(/\s+/)

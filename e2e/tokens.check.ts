@@ -552,13 +552,6 @@ const SOURCES: {
     against: '--bq-action-primary-contrast',
   },
   {
-    token: '--bq-action-secondary',
-    source: 'handoff --app-button-secondary-bg',
-    light: '#825634',
-    dark: '#925c38',
-    against: '--bq-palette-white',
-  },
-  {
     token: '--bq-border-strong',
     source: 'handoff --color-border-on-dark, V2 --bq-control',
     light: '#8a7464',

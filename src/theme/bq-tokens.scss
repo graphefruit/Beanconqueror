@@ -117,7 +117,6 @@ $bq-on-action-primary: #ffffff;
     $bq-action-primary,
     $bq-on-action-primary
   );
-  --bq-action-secondary: var(--bq-palette-caramel-aa);
 
   // The dark head of a screen: its title row and what belongs to it below. It is
   // dark in both modes, and darker than the page in dark mode. Blocks do not
@@ -644,8 +643,6 @@ brew-timer,
   --bq-rating-empty: #5a4738;
   // 4.3:1 on the card.
   --bq-heart: #ee4a5b;
-
-  --bq-action-secondary: #925c38;
 
   --bq-border-subtle: rgba(255, 255, 255, 0.1);
   // A solid edge where the border is the element's outline (UI 3:1): 4.56:1

@@ -87,7 +87,7 @@ type Machine = DeepReadonly<IRoastingMachine>;
           </ion-button>
         </ion-buttons>
         @if (!largeText()) {
-          <!-- Not ion-title: the title grows with the text and may wrap. -->
+          <!-- Not ion-title: the title may wrap. -->
           <div class="bq-form-title centred">
             <ng-container [ngTemplateOutlet]="title" />
           </div>

@@ -168,6 +168,10 @@ describe('PreparationDetailViewComponent', () => {
       '· 6.2 kg',
       '· Mean 3.8',
     ]);
+    root.style.setProperty('--bq-brass', 'rgb(1, 2, 3)');
+    expect(getComputedStyle(root.querySelector('.use .star')).color).toBe(
+      'rgb(1, 2, 3)',
+    );
     expect(text(root.querySelector('.use .visually-hidden'))).toBe(
       '2 brews, last today 7:10, 2 beans, 6.2 kg, mean rating 3.8 of 5 stars',
     );

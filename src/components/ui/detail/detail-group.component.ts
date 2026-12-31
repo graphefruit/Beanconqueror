@@ -1,13 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { appTextScale } from '../../../classes/angular/text-scale';
-import { windowSizes } from '../../../classes/angular/window-size';
-import { largeText } from '../cell-grid/cell-grid-layout';
+import { largeTextOfApp } from '../cell-grid/large-text';
 
 let nextId = 0;
 
@@ -56,12 +49,7 @@ let nextId = 0;
 export class DetailGroupComponent {
   public readonly heading = input.required<string>();
 
-  private readonly textScale = appTextScale();
-  private readonly windowSize = windowSizes();
-  protected readonly large = computed(() => {
-    this.windowSize();
-    return largeText(window.innerWidth, 16 * this.textScale());
-  });
+  protected readonly large = largeTextOfApp();
 
   protected readonly headingId = `detail-group-${nextId++}`;
 }
