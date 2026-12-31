@@ -22,6 +22,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import {
   setSheetDismissible,
   SheetHeadComponent,
@@ -80,6 +81,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
     IonButton,
     IonContent,
     IonFooter,
+    SheetEdgeComponent,
     SheetHeadComponent,
     StarRatingComponent,
     StepperComponent,
@@ -150,6 +152,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       (closed)="close($event)"
     />
     <ion-content>
+      <app-sheet-edge />
       <p class="bq-measure text" [id]="leadId">{{ lead() }}</p>
       @if (asks().rating) {
         <div class="rating">
@@ -209,21 +212,20 @@ const FLOWING_ANSWERS_SCALE = 1.75;
     <ng-template #answers>
       <div class="bq-answers">
         <ion-button
-          class="bq-primary"
-          color="accent"
-          expand="block"
-          [disabled]="saving()"
-          (click)="archive($event.target)"
-        >
-          {{ 'ARCHIVE' | translate }}
-        </ion-button>
-        <ion-button
-          class="bq-text"
-          fill="clear"
+          class="bq-secondary"
+          fill="outline"
           [disabled]="saving()"
           (click)="close($event.target)"
         >
           {{ 'CANCEL' | translate }}
+        </ion-button>
+        <ion-button
+          class="bq-primary"
+          color="accent"
+          [disabled]="saving()"
+          (click)="archive($event.target)"
+        >
+          {{ 'ARCHIVE' | translate }}
         </ion-button>
       </div>
     </ng-template>

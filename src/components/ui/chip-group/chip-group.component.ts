@@ -14,9 +14,9 @@ import { ChoiceOption } from '../choice-sheet/choice-sheet.component';
 import { chooseByKey, radioTabStop } from '../radio-keys/radio-keys';
 
 /**
- * A single choice as chips of text (32 to the eye, a 44 target): a radio
- * group whose chips wrap into further lines. Tab reaches the chosen chip, the arrow keys
- * choose the neighbour (roving tabindex), as in a native radio group. Labels
+ * A single choice as chips of text: a radio group whose chips wrap into further
+ * lines. Tab reaches the chosen chip, the arrow keys choose the neighbour
+ * (roving tabindex), as in a native radio group. Labels
  * are translated text keys or text, as in the choice sheet. The value is a
  * model, so a form binds it with `[formField]` or `[value]`/`(valueChange)`.
  */
@@ -63,38 +63,32 @@ import { chooseByKey, radioTabStop } from '../radio-keys/radio-keys';
       order: 2;
     }
 
-    /* Room above and below for the targets; the target reaches into it. */
     button {
-      position: relative;
       display: inline-flex;
       margin-block: var(--bq-space-1);
       align-items: center;
-      min-height: var(--bq-space-8);
+      justify-content: center;
+      min-width: var(--bq-touch-target);
+      min-height: var(--bq-touch-target);
       padding: var(--bq-space-1) var(--bq-space-3);
-      border: 1px solid var(--bq-border-strong);
-      border-radius: var(--bq-radius-pill);
-      background: transparent;
+      border: 1px solid var(--bq-border-field);
+      border-radius: var(--bq-radius-stack);
+      background: var(--bq-segment-ground);
       color: var(--bq-text-primary);
       font: inherit;
-      font-size: var(--bq-type-caption);
+      font-size: var(--bq-type-group);
       font-weight: 500;
       line-height: var(--bq-leading-caption);
       text-align: start;
       cursor: pointer;
     }
 
-    button::after {
-      content: '';
-      position: absolute;
-      inset-block: calc(var(--bq-space-3) / -2);
-      inset-inline: 0;
-    }
-
     [aria-checked='true'] {
-      border-color: var(--bq-text-primary);
-      background: var(--bq-text-primary);
-      color: var(--bq-surface-page);
+      border-color: var(--bq-selected-fill);
+      background: var(--bq-selected-fill);
+      color: var(--bq-selected-text);
       font-weight: 600;
+      forced-color-adjust: none;
     }
 
     button:focus-visible {

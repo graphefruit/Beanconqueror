@@ -125,15 +125,11 @@ describe('StatisticSectionComponent', () => {
       'by roast date',
     ]);
     const choice = element().querySelector('[role=radiogroup]');
-    expect(choice?.getAttribute('aria-labelledby')).toBe(
-      'statistic-which-beans',
-    );
+    expect(choice?.getAttribute('aria-label')).toBe('Which beans');
     // Said once, as the name of the group.
-    expect(
-      element()
-        .querySelector('#statistic-which-beans')
-        ?.getAttribute('aria-hidden'),
-    ).toBe('true');
+    expect(element().querySelector('.which')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
     expect(texts('[role=radio]')).toEqual(['In the period', 'In stock']);
   });
 

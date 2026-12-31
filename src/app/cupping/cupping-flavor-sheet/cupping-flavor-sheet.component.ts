@@ -25,6 +25,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
@@ -59,6 +60,7 @@ import { cuppingBigNow, FLAVOR_WHEEL } from '../cupping-texts';
     IonIcon,
     IonSearchbar,
     IonChip,
+    SheetEdgeComponent,
     SheetHeadComponent,
     SearchbarNameDirective,
     ChipButtonDirective,

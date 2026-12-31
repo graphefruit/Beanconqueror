@@ -13,23 +13,15 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import {
-  IonButton,
-  IonButtons,
   IonContent,
   IonDatetime,
   IonDatetimeButton,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonLabel,
   IonList,
   IonPopover,
-  IonTitle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
@@ -38,6 +30,8 @@ import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
 } from '../../../components/ui/choice-rows/choice-rows.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { DatetimeButtonLabelDirective } from '../../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../../directive/datetime-language.directive';
 import {
@@ -80,17 +74,13 @@ const MODES: readonly STATISTIC_RANGE_MODE[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
     FormsModule,
     TranslatePipe,
     ChoiceRowsComponent,
     DatetimeButtonLabelDirective,
     DatetimeLanguageDirective,
-    IonHeader,
-    IonToolbar,
-    IonTitle,
-    IonButtons,
-    IonButton,
-    IonIcon,
     IonContent,
     IonList,
     IonItem,
@@ -144,7 +134,6 @@ export class StatisticRangeSheetComponent {
   protected readonly customEnd = signal(this.endOf());
 
   public constructor() {
-    addIcons({ closeOutline });
     // Ionic shows its modal after the content is rendered; the chosen row
     // comes into view and takes the focus once the sheet stands.
     afterNextRender(() => {

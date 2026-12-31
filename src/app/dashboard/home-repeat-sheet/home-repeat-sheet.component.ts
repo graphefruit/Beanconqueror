@@ -7,6 +7,7 @@ import {
 
 import { IonContent, ModalController } from '@ionic/angular';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 import {
@@ -21,7 +22,12 @@ import {
 @Component({
   selector: 'app-home-repeat-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonContent, SheetHeadComponent, HomeRepeatRowsComponent],
+  imports: [
+    IonContent,
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    HomeRepeatRowsComponent,
+  ],
   styles: `
     app-home-repeat-rows {
       display: block;
@@ -31,6 +37,7 @@ import {
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content>
+      <app-sheet-edge />
       <app-home-repeat-rows [rows]="rows()" (chosen)="choose($event)" />
     </ion-content>
   `,

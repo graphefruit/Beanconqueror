@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { showScreen } from './support/navigation';
+import { openSettings, switchOn } from './support/settings';
 
 /**
  * The basic form controls stay operable by role and expose their state to
@@ -37,8 +38,9 @@ async function setDark(page: Page, dark: boolean): Promise<void> {
 }
 
 /**
- * Label, track and pill colours of a segment button. The tab role sits on the
- * native button inside the host's shadow root, next to the pill.
+ * Label, track and pill colours of a segment button; the segment draws the
+ * track. The tab role sits on the native button inside the host's shadow root,
+ * next to the pill.
  */
 async function segmentColours(tab: Locator) {
   const values = await tab.evaluate((native) => {
@@ -50,9 +52,8 @@ async function segmentColours(tab: Locator) {
     const hostStyle = getComputedStyle(host);
     return {
       label: hostStyle.color,
-      track: hostStyle.backgroundColor,
+      track: getComputedStyle(host.closest('ion-segment')!).backgroundColor,
       pill: pillStyle.backgroundColor,
-      outline: pillStyle.boxShadow,
       pillShown: getComputedStyle(pill.parentElement!).opacity,
     };
   });
@@ -60,7 +61,6 @@ async function segmentColours(tab: Locator) {
     label: firstColour(values.label),
     track: firstColour(values.track),
     pill: firstColour(values.pill),
-    outline: values.outline,
     pillShown: values.pillShown === '1',
   };
 }
@@ -106,7 +106,7 @@ test('the bean page labels its fields and rates with stars on the scale 5', asyn
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';
 
-  test(`the chosen segment is an outlined pill on the track (${theme})`, async ({
+  test(`the chosen segment is a filled pill on the track (${theme})`, async ({
     page,
   }) => {
     // The lists and the statistics have no segments any more;
@@ -125,11 +125,8 @@ for (const dark of [false, true]) {
     expect(contrast(unselected.label, unselected.track)).toBeGreaterThanOrEqual(
       4.5,
     );
-    // Not colour alone: the pill has an outline that stands out from the track.
-    expect(selected.outline).toMatch(/ inset/);
-    expect(
-      contrast(firstColour(selected.outline), selected.track),
-    ).toBeGreaterThanOrEqual(3);
+    // Not by the colour of its word alone: the area behind it stands out.
+    expect(contrast(selected.pill, selected.track)).toBeGreaterThanOrEqual(3);
   });
 
   test(`choice sheet radios show both states against the sheet (${theme})`, async ({
@@ -198,3 +195,37 @@ for (const dark of [false, true]) {
     ).toBeGreaterThanOrEqual(3);
   });
 }
+
+test('a switch shows its track, its knob and whether it is on in high contrast', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openSettings(page, 'General');
+  const water = page.getByRole('switch', { name: /^Water/ });
+  const drawn = () =>
+    water.evaluate((control) => {
+      const host = control.closest('ion-toggle')!;
+      const style = (part: string) =>
+        getComputedStyle(host.shadowRoot!.querySelector(`[part=${part}]`)!);
+      return {
+        edge: style('track').outlineStyle,
+        track: style('track').backgroundColor,
+        knob: style('handle').backgroundColor,
+      };
+    });
+  const seen = [];
+  for (const checked of [false, true]) {
+    await expect(water).toBeChecked({ checked });
+    await expect
+      .poll(async () => {
+        const { edge, track, knob } = await drawn();
+        return edge === 'solid' && track !== knob;
+      })
+      .toBe(true);
+    seen.push((await drawn()).track);
+    if (!checked) {
+      await switchOn(water);
+    }
+  }
+  expect(seen[1]).not.toBe(seen[0]);
+});

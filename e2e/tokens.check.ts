@@ -37,8 +37,13 @@ const SCOPES: Record<Mode, readonly string[]> = {
 // What a phone of 320 changes; it does not count for the widths above.
 const NARROW = /@media \(max-width: 320px\) \{\s*:root \{([^}]*)\}\s*\}/;
 
+// The high contrast of the system takes its own pair for what is chosen.
+const FORCED = /@media \(forced-colors: active\) \{\s*[^{}]*\{[^}]*\}\s*\}/;
+
 // In the order in which the app loads them (angular.json).
-const LOADED = stylesheet('src/theme/variables.scss') + CSS.replace(NARROW, '');
+const LOADED =
+  stylesheet('src/theme/variables.scss') +
+  CSS.replace(NARROW, '').replace(FORCED, '');
 
 const RULES = [...LOADED.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
   ([, selectors, body]) => ({
@@ -299,10 +304,9 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     // A switch that is off: its edge, and its knob on its own ground.
     ['--bq-control-toggle-off-border', ['--bq-surface-card'], UI],
     ['--bq-control-handle', ['--bq-control-toggle-off'], UI],
-    // Segment labels, and the accent outline of the chosen one.
-    ['--bq-text-secondary', ['--bq-segment-track'], TEXT],
-    ['--bq-text-accent', ['--bq-segment-selected'], TEXT],
-    ['--bq-text-accent', ['--bq-segment-track'], UI],
+    // The words of a segment; its chosen one stands out from the others.
+    ['--bq-text-primary', ['--bq-segment-ground'], TEXT],
+    ['--bq-selected-fill', ['--bq-segment-ground'], UI],
     ['--bq-toast-text', ['--bq-toast-surface'], TEXT],
     [
       '--bq-action-primary-contrast',

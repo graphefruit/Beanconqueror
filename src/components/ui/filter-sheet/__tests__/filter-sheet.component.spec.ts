@@ -5,6 +5,8 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import {
   ChoiceMultiSheetComponent,
   MultiChoiceSection,
@@ -89,6 +91,11 @@ describe('FilterSheetComponent', () => {
     ].find((one) => one.querySelector('.label').textContent.trim() === label);
   }
 
+  /** The button that sets back, which is there only while there is something to. */
+  function reset(): HTMLElement | null {
+    return element().querySelector<HTMLElement>('.foot .reset');
+  }
+
   /** Ticks or unticks a box as a tap does. */
   function tick(label: string, checked: boolean): void {
     box(label).dispatchEvent(
@@ -131,7 +138,7 @@ describe('FilterSheetComponent', () => {
     translate.setTranslation('de', {
       LIST_FILTER_TITLE: 'Sortieren und filtern',
       LIST_FILTER_APPLY: '{{result}} anzeigen',
-      LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
+      LIST_FILTER_RESET: 'Zurücksetzen',
       LIST_FILTER_SORT: 'Sortieren',
       LIST_FILTER_ORDER: 'Reihenfolge',
       LIST_FILTER_STATES: 'Filter',
@@ -151,14 +158,56 @@ describe('FilterSheetComponent', () => {
     inModal();
   });
 
+  // The keys that the lists give the sheet for the words of its key.
+  for (const [language, texts, verb] of [
+    ['German', de, 'anzeigen'],
+    ['English', en, 'Show'],
+  ] as const) {
+    it(`says the verb of its key once for every list (${language})`, async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', texts);
+      const lists = [
+        'BEAN_LIST_COUNT',
+        'BREW_LIST_COUNT',
+        'GRAPH_HITS',
+        'GRAPH_LIST_COUNT',
+        'GREEN_BEAN_LIST_COUNT',
+        'MILL_LIST_COUNT',
+        'PREPARATION_LIST_COUNT',
+        'ROASTING_MACHINE_LIST_COUNT',
+        'WATER_LIST_COUNT',
+      ];
+      for (const key of lists.flatMap((list) =>
+        Object.keys(texts).filter((one) =>
+          new RegExp(`^${list}_(ONE|TWO|FEW|MANY|OTHER|NONE)$`).test(one),
+        ),
+      )) {
+        const result = translate.instant(key, { count: 5 }) as string;
+        fixture.componentRef.setInput('model', {
+          ...MODEL,
+          result: () => result,
+        });
+        await settle();
+        const words = element()
+          .querySelector('ion-button.bq-primary')
+          .textContent.trim();
+        expect(words.split(verb).length - 1)
+          .withContext(`${key}: ${words}`)
+          .toBe(1);
+      }
+    });
+  }
+
   it('is titled as the dialog and names the orders in the words of the sort', () => {
     expect(element().querySelector('h1').textContent.trim()).toBe(
       'Sortieren und filtern',
     );
     const orders = () =>
-      [...element().querySelectorAll('.order ion-radio')].map((radio) =>
-        radio.textContent.trim(),
-      );
+      [
+        ...element().querySelectorAll(
+          '[role=radiogroup][aria-label=Reihenfolge] [role=radio]',
+        ),
+      ].map((radio) => radio.textContent.trim());
     expect(orders()).toEqual([
       'Zuletzt benutzt zuerst',
       'Am längsten unbenutzt zuerst',
@@ -178,51 +227,43 @@ describe('FilterSheetComponent', () => {
     expect(box('Archiv').checked).toBeFalse();
   });
 
-  it('lets the title wrap, with Reset above the filters away from Close', () => {
-    // ion-title keeps one line: at 200 % it was cut to "S…" beside Reset.
-    // The wrapping itself is measured in e2e/water-list.spec.ts.
-    expect(element().querySelector('ion-title')).toBeNull();
-    const head = element().querySelector<HTMLElement>('ion-toolbar .head');
-    expect(head.querySelector('h1')).not.toBeNull();
-    expect(element().querySelector('ion-header ion-button.reset')).toBeNull();
-    const line = element().querySelector('ion-content .reset-line');
-    expect(line?.querySelector('ion-button.reset')).not.toBeNull();
-    expect(line?.nextElementSibling?.tagName).toBe('FIELDSET');
+  it('leaves the head and the start of the sheet to the filters, with Reset before its button in the foot', async () => {
+    const buttons = () =>
+      [...element().querySelectorAll('ion-button')].map((button) =>
+        button.textContent.trim(),
+      );
+    expect(buttons()).toEqual(['7 Zubereitungen anzeigen']);
+    expect(
+      element().querySelector('ion-content app-sheet-edge + *').tagName,
+    ).toBe('FIELDSET');
+
+    chip('Espresso').click();
+    await settle();
+    expect(buttons()).toEqual(['Zurücksetzen', '8 Zubereitungen anzeigen']);
+    expect(reset().closest('.foot')).not.toBeNull();
   });
 
   it('resets the filters only once one is set, and keeps the sort', async () => {
-    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
-      'ion-button.reset',
-    );
-    expect(reset.disabled).toBeTrue();
+    expect(reset()).toBeNull();
 
     chip('Espresso').click();
     await settle();
     expect(chip('Espresso').getAttribute('aria-pressed')).toBe('true');
-    expect(reset.disabled).toBeFalse();
-    // "Show" in two words at most, what it shows above it.
-    const apply = element().querySelector('.foot ion-button');
-    expect(apply.querySelector('[aria-hidden]').textContent).toBe('Anzeigen');
-    expect(apply.querySelector('.visually-hidden').textContent).toBe(
-      '8 Zubereitungen anzeigen',
-    );
-    expect(element().querySelector('.foot .result').textContent).toBe(
-      '8 Zubereitungen',
-    );
+    expect(reset()).not.toBeNull();
     expect(element().querySelector('[role="status"]').textContent).toBe(
       '8 Zubereitungen',
     );
 
-    reset.click();
+    reset().click();
     await settle();
     expect(chip('Espresso').getAttribute('aria-pressed')).toBe('false');
-    expect(reset.disabled).toBeTrue();
+    expect(reset()).toBeNull();
 
     tick('Archiv', true);
     await settle();
     expect(box('Archiv').checked).toBeTrue();
-    expect(reset.disabled).toBeFalse();
-    reset.click();
+    expect(reset()).not.toBeNull();
+    reset().click();
     await settle();
     expect(box('Archiv').checked).toBeFalse();
   });
@@ -235,15 +276,14 @@ describe('FilterSheetComponent', () => {
       .dispatchEvent(
         new CustomEvent('ionChange', { detail: { value: 'name' } }),
       );
-    element()
-      .querySelectorAll('ion-radio-group')[1]
-      .dispatchEvent(new CustomEvent('ionChange', { detail: { value: '1' } }));
+    await settle();
+    element().querySelectorAll<HTMLElement>('.order [role=radio]')[1].click();
     tick('Archiv', true);
     tick('Nur Favoriten', true);
     tick('Nur Favoriten', false);
     await settle();
 
-    element().querySelector<HTMLElement>('.foot ion-button').click();
+    element().querySelector<HTMLElement>('.foot .bq-primary').click();
     await settle();
     const chosen: FilterState = {
       sort: 'name',
@@ -254,7 +294,7 @@ describe('FilterSheetComponent', () => {
     };
     expect(dismissed).toEqual([{ data: chosen, role: 'apply' }]);
 
-    element().querySelector<HTMLElement>('ion-buttons ion-button').click();
+    element().querySelector<HTMLElement>('app-sheet-head .close').click();
     await settle();
     expect(dismissed[1]).toEqual({ data: undefined, role: 'cancel' });
   });
@@ -322,7 +362,7 @@ describe('FilterSheetComponent', () => {
     await choose(0);
     expect(rows()[0]).toBe('Bohnensorte Kiambu AA, Guji');
 
-    element().querySelector<HTMLElement>('ion-button.reset').click();
+    reset().click();
     await settle();
     expect(rows()).toEqual([
       'Bohnensorte LIST_FILTER_ALL',
@@ -369,7 +409,7 @@ describe('FilterSheetComponent', () => {
     expect(element().querySelector('h1').textContent.trim()).toBe(
       'Bohnensorte',
     );
-    expect(element().querySelector('ion-button.back')).not.toBeNull();
+    expect(element().querySelector('app-sheet-head .back')).not.toBeNull();
     // Its rows say themselves when nothing is found.
     expect(element().querySelector('p.none')).toBeNull();
     expect(element().querySelector('.said').textContent).toBe(' | b2');
@@ -383,27 +423,24 @@ describe('FilterSheetComponent', () => {
     expect(element().querySelector('.said').textContent).toBe('gu | b2');
     expect(values()).toEqual(['b1 true', 'b2 true']);
     // The result counts what the page ticks.
-    expect(element().querySelector('.foot .result').textContent.trim()).toBe(
-      '7 Zubereitungen',
-    );
+    expect(
+      element().querySelector('.foot .bq-primary').textContent.trim(),
+    ).toBe('7 Zubereitungen anzeigen');
 
-    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
-      'ion-button.reset',
-    );
-    expect(reset.textContent.trim()).toBe('Auswahl aufheben');
-    reset.click();
+    expect(reset().textContent.trim()).toBe('Auswahl aufheben');
+    reset().click();
     await settle();
     expect(values()).toEqual(['b1 false', 'b2 false']);
-    expect(reset.disabled).toBeTrue();
+    expect(reset()).toBeNull();
     element().querySelector<HTMLElement>('.value').click();
     await settle();
 
-    element().querySelector<HTMLElement>('ion-button.back').click();
+    element().querySelector<HTMLElement>('app-sheet-head .back').click();
     await settle();
     expect(row().querySelector('.visually-hidden').textContent).toBe(
       'Bohnensorte, Bohne 1',
     );
-    element().querySelector<HTMLElement>('.foot ion-button').click();
+    element().querySelector<HTMLElement>('.foot .bq-primary').click();
     await settle();
     expect(dismissed[0].data).toEqual(
       jasmine.objectContaining({ facets: { bean: ['b1'] } }),
@@ -487,10 +524,7 @@ describe('FilterSheetComponent', () => {
     expect(element().querySelector('.range-head').textContent).toContain(
       'Bewertung0–5',
     );
-    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
-      'ion-button.reset',
-    );
-    expect(reset.disabled).toBeTrue();
+    expect(reset()).toBeNull();
 
     slider.dispatchEvent(
       new CustomEvent('ionChange', {
@@ -505,14 +539,14 @@ describe('FilterSheetComponent', () => {
     expect(element().querySelector('.range-head').textContent).toContain(
       '2.5–5',
     );
-    expect(reset.disabled).toBeFalse();
-    element().querySelector<HTMLElement>('.foot ion-button').click();
+    expect(reset()).not.toBeNull();
+    element().querySelector<HTMLElement>('.foot .bq-primary').click();
     await settle();
     expect(dismissed[0].data).toEqual(
       jasmine.objectContaining({ range: { lower: 2.5, upper: 5 } }),
     );
 
-    reset.click();
+    reset().click();
     await settle();
     expect(element().querySelector('.range-head').textContent).toContain('0–5');
   });
@@ -526,10 +560,7 @@ describe('FilterSheetComponent', () => {
     await Promise.all(cards.map((card) => card.componentOnReady?.()));
     await settle();
 
-    expect(cards.map((card) => card.getAttribute('role'))).toEqual([
-      'none',
-      'none',
-    ]);
+    expect(cards.map((card) => card.getAttribute('role'))).toEqual(['none']);
   });
 
   it('opens as a sheet on a phone and as a dialog on a tablet', async () => {
@@ -548,6 +579,7 @@ describe('FilterSheetComponent', () => {
     expect(controller.create.calls.mostRecent().args[0]).toEqual(
       jasmine.objectContaining({
         breakpoints: [0, 1],
+        handle: false,
         cssClass: ['bq-sheet', 'bq-sheet--tall'],
       }),
     );
@@ -588,7 +620,7 @@ describe('FilterSheetComponent', () => {
       );
     await settle();
 
-    expect(element().querySelector('fieldset.order')).toBeNull();
+    expect(element().querySelector('app-segment')).toBeNull();
     const arrange = element().querySelector<HTMLElement>('.arrange');
     expect(arrange.textContent.trim()).toBe('Sortierung festlegen');
     arrange.click();
@@ -653,7 +685,9 @@ describe('FilterSheetComponent', () => {
       expect(row().querySelector('.visually-hidden').textContent).toBe(
         'Röster, alle 120',
       );
-      expect(row().getAttribute('detail')).toBe('true');
+      expect(row().querySelector('ion-icon').getAttribute('name')).toBe(
+        'chevron-forward-outline',
+      );
     });
 
     it('lists the values on their page as boxes, most beans first, and picks them', async () => {
@@ -661,7 +695,7 @@ describe('FilterSheetComponent', () => {
       await settle();
 
       expect(element().querySelector('h1').textContent.trim()).toBe('Röster');
-      expect(element().querySelector('ion-button.back').ariaLabel).toBe(
+      expect(element().querySelector('app-sheet-head .back').ariaLabel).toBe(
         'Zurück zu Sortieren und filtern',
       );
       expect(element().querySelector('fieldset.states')).toBeNull();
@@ -682,7 +716,7 @@ describe('FilterSheetComponent', () => {
       // Ticked values do not jump to the top while the page is open.
       expect(shownBoxes()[1]).toBe('Bonanza');
 
-      element().querySelector<HTMLElement>('.foot ion-button').click();
+      element().querySelector<HTMLElement>('.foot .bq-primary').click();
       await settle();
       expect(dismissed[0].data).toEqual(
         jasmine.objectContaining({ picked: ['r:Bonanza'] }),
@@ -740,7 +774,7 @@ describe('FilterSheetComponent', () => {
       tick('The Barn', true);
       await settle();
 
-      element().querySelector<HTMLElement>('ion-button.back').click();
+      element().querySelector<HTMLElement>('app-sheet-head .back').click();
       await settle();
       expect(element().querySelector('h1').textContent.trim()).toBe(
         'Sortieren und filtern',
@@ -756,15 +790,12 @@ describe('FilterSheetComponent', () => {
         'Roaster 150',
         'Bonanza',
       ]);
-      const none = element().querySelector<HTMLElement & { disabled: boolean }>(
-        'ion-button.reset',
-      );
-      expect(none.textContent.trim()).toBe('Auswahl aufheben');
-      expect(none.disabled).toBeFalse();
-      none.click();
+      expect(reset().textContent.trim()).toBe('Auswahl aufheben');
+
+      reset().click();
       await settle();
       expect(box('The Barn').checked).toBeFalse();
-      expect(none.disabled).toBeTrue();
+      expect(reset()).toBeNull();
     });
 
     it('counts the values in the states ticked, as the result does', async () => {
@@ -849,7 +880,7 @@ describe('FilterSheetComponent', () => {
 
     it('puts what it shows and the filter above the sort, on the first screen', () => {
       expect(
-        [...element().querySelectorAll('ion-content > * > legend')].map(
+        [...element().querySelectorAll('ion-content > * > .legend')].map(
           (legend) => legend.textContent.trim(),
         ),
       ).toEqual(['Zeigen', 'Filter', 'Sortieren', 'Reihenfolge']);
@@ -908,26 +939,23 @@ describe('FilterSheetComponent', () => {
     });
 
     it('resets to the start, and closes with the states shown', async () => {
-      const reset = element().querySelector<
-        HTMLElement & { disabled: boolean }
-      >('ion-button.reset');
-      expect(reset.disabled).toBeTrue();
+      expect(reset()).toBeNull();
       tick('Gefroren', true);
       tick('Vorrätig', false);
       await settle();
-      expect(reset.disabled).toBeFalse();
+      expect(reset()).not.toBeNull();
 
-      element().querySelector<HTMLElement>('.foot ion-button').click();
+      element().querySelector<HTMLElement>('.foot .bq-primary').click();
       await settle();
       expect(dismissed[0].data).toEqual(
         jasmine.objectContaining({ show: ['frozen'], only: [] }),
       );
 
-      reset.click();
+      reset().click();
       await settle();
       expect(box('Vorrätig').checked).toBeTrue();
       expect(box('Gefroren').checked).toBeFalse();
-      expect(reset.disabled).toBeTrue();
+      expect(reset()).toBeNull();
     });
   });
 });

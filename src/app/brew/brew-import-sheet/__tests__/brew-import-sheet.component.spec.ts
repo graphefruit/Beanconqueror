@@ -290,12 +290,12 @@ describe('BrewImportSheetComponent', () => {
     await open(Promise.resolve({ entries: [entry(shot(1))] }));
     await chooseRow(0);
 
-    buttons('ion-button.back')[0].click();
+    buttons('app-sheet-head .back')[0].click();
     await settle();
     expect(text()).toContain('Import brew');
     expect(element().querySelector('ion-footer')).toBeNull();
 
-    buttons('ion-button.close')[0].click();
+    buttons('app-sheet-head .close:not(.back)')[0].click();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
   });
 

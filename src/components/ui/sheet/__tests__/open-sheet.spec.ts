@@ -55,7 +55,7 @@ describe('openSheet', () => {
       cssClass: 'bq-sheet',
       breakpoints: [0, 1],
       initialBreakpoint: 1,
-      handleBehavior: 'none',
+      handle: false,
       componentProps: { a: 1 },
       htmlAttributes: { 'aria-label': 'Title' },
     });

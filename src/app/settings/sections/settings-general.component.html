@@ -170,14 +170,10 @@
 <app-section-title>{{ "SETTINGS_SECTION.APPEARANCE" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <div class="theme-row">
-      <span id="appearance-theme-label">{{ "PAGE_SETTINGS_THEME_MODE" | translate }}</span>
-      <div id="appearance.theme" class="bq-seg" role="group" aria-labelledby="appearance-theme-label">
-        @for (theme of themes; track theme.value) {
-          <button type="button" [attr.aria-pressed]="settings().theme_mode === theme.value"
-            (click)="changeTheme(theme.value)">{{ theme.label | translate }}</button>
-        }
-      </div>
+    <div id="appearance.theme" class="theme-row">
+      <span aria-hidden="true">{{ "PAGE_SETTINGS_THEME_MODE" | translate }}</span>
+      <app-segment label="PAGE_SETTINGS_THEME_MODE" [options]="themes" [value]="settings().theme_mode"
+        (valueChange)="changeTheme($event)" />
     </div>
   </ion-item>
   <ion-item>

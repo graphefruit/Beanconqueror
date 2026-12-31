@@ -1,16 +1,6 @@
-<ion-header>
-  <ion-toolbar class="bq-head bq-head--sheet">
-    <ion-buttons slot="start">
-      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="dismiss()">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-    <ion-title>
-      <span role="heading" aria-level="1">{{ (multiple() ? 'CHOOSE_MILLS' : 'CHOOSE_MILL') | translate }}</span>
-    </ion-title>
-  </ion-toolbar>
-</ion-header>
+<app-sheet-head [title]="(multiple() ? 'CHOOSE_MILLS' : 'CHOOSE_MILL') | translate" (closed)="dismiss()" />
 <ion-content>
+  <app-sheet-edge />
   <!-- A new grinder first, as in every choice sheet; once saved it is chosen. -->
   <ion-list class="bq-rows" inset>
     <ion-item button detail="false" lines="none" class="new" (click)="addNew()">
@@ -21,7 +11,7 @@
   <!-- No tabs: the archive is a section, or an archived grinder stands at its place when it is chosen. -->
   @if (sections().searchable) {
     <ion-searchbar
-      class="search bq-field"
+      class="bq-search"
       [placeholder]="'MILL_SEARCH' | translate"
       [searchName]="'MILL_SEARCH' | translate"
       [value]="query()"

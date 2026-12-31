@@ -85,8 +85,8 @@ describe('BeanArchiveSheetComponent', () => {
       element.querySelector('[role="radio"][aria-checked="true"]'),
     ).not.toBeNull();
     expect(buttons(element).map((one) => one.textContent?.trim())).toEqual([
-      'Archivieren',
       'Abbrechen',
+      'Archivieren',
     ]);
   });
 
@@ -159,7 +159,7 @@ describe('BeanArchiveSheetComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('#bean-archive-hint')).toBeNull();
 
-    buttons(element)[0].click();
+    buttons(element)[1].click();
     await new Promise((done) => setTimeout(done));
 
     expect(save).toHaveBeenCalledOnceWith({
@@ -176,7 +176,7 @@ describe('BeanArchiveSheetComponent', () => {
     save.and.resolveTo(false);
     const element = render();
 
-    buttons(element)[0].click();
+    buttons(element)[1].click();
     await new Promise((done) => setTimeout(done));
 
     expect(save).toHaveBeenCalledTimes(1);
@@ -186,7 +186,7 @@ describe('BeanArchiveSheetComponent', () => {
   it('closes without an answer on Cancel', async () => {
     const element = render();
 
-    buttons(element)[1].click();
+    buttons(element)[0].click();
     await new Promise((done) => setTimeout(done));
 
     expect(save).not.toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe('BeanArchiveSheetComponent', () => {
       note: 'Alt',
     });
 
-    buttons(element)[0].click();
+    buttons(element)[1].click();
     await new Promise((done) => setTimeout(done));
 
     expect(save).toHaveBeenCalledOnceWith({ rating: 3, note: 'Alt' });

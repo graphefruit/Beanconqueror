@@ -20,6 +20,7 @@ import {
   SanremoApiError,
   sanremoErrorKey,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { SheetEdgeComponent } from '../../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../../../components/ui/stepper/stepper.component';
 import { appText } from '../../../../services/i18n/app-language';
@@ -82,6 +83,7 @@ interface Outcome {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
@@ -101,6 +103,7 @@ interface Outcome {
       (closed)="close($event)"
     />
     <ion-content>
+      <app-sheet-edge />
       <div class="sr-body">
         <ion-list class="bq-rows" inset>
           @for (row of rows(); track row.key; let first = $first) {
@@ -115,7 +118,6 @@ interface Outcome {
                   <span class="sr-value">{{ row.line }}</span>
                 </span>
                 <app-stepper
-                  class="outline"
                   [attr.data-sr-focus]="first ? '' : null"
                   [label]="row.label"
                   [value]="picked()[row.key]"

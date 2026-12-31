@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -9,6 +10,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -27,7 +29,6 @@ import { addOutline, trashOutline, warningOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
-import { appTextScale, isLargeText } from '../../../classes/angular/text-scale';
 import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
@@ -38,6 +39,8 @@ import {
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
+import { footFlowsOf } from '../../../components/ui/page-foot/page-foot';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import {
   setSheetDismissible,
   SheetHeadComponent,
@@ -123,9 +126,11 @@ const END_KEYS: Record<FreezeEnd, string> = {
 @Component({
   selector: 'app-bean-freeze-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.large-text]': 'largeText()' },
+  host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
+    SheetEdgeComponent,
     SheetHeadComponent,
     ChoiceRowsComponent,
     StepperComponent,
@@ -156,13 +161,17 @@ export class BeanFreezeSheetComponent {
   protected readonly language = appLanguage();
   private readonly text = appText();
   protected readonly say = announceStep();
-  private readonly textScale = appTextScale();
-  /** Large text: each stepper below its name. */
-  protected readonly largeText = computed(() => isLargeText(this.textScale()));
 
   public readonly bean = input.required<DeepReadonly<IBean>>();
 
   protected readonly maxPortions = MAX_PORTIONS;
+
+  private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
+  /** A foot that would leave too little of the sheet scrolls with it. */
+  protected readonly footFlows = footFlowsOf(
+    () => this.foot()?.nativeElement,
+    false,
+  );
 
   private nextId = 0;
 

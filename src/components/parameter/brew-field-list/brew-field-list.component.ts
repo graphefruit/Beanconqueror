@@ -29,6 +29,7 @@ import {
   brewFieldRows,
 } from '../../../stores/brews/brew-field-rows-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
+import { sheetFrame } from '../../ui/sheet/open-sheet';
 import {
   ToggleListComponent,
   ToggleListRow,
@@ -228,9 +229,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     const sheet = await this.modalController.create({
       component: BrewFieldSheetComponent,
       cssClass: 'bq-sheet',
-      ...(this.tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(this.tabletLayout.tablet()),
       componentProps: { list: this, key },
     });
     await sheet.present();

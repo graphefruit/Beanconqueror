@@ -129,6 +129,7 @@ let nextId = 0;
                 [value]="scale().min ?? 0"
                 [min]="0"
                 [max]="scale().max ?? 0"
+                [longest]="maxSetting()"
                 [step]="scale().step ?? 1"
                 (valueChange)="set('min', $event)"
                 (announce)="announce($event)"

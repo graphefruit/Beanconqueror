@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -636,6 +636,38 @@ describe('src/index.html', () => {
     assert.equal(settings['user-scalable'], 'no');
     // A capped scale also stops iOS from zooming into a focused field.
     assert.equal(Number(settings['maximum-scale']), 1);
+  });
+});
+
+describe('sheets', () => {
+  /** The components with the head of a sheet, class and template together. */
+  const sheets = () =>
+    sources(/\.component\.ts$/)
+      .map(({ path, text }) => {
+        const template = join(ROOT, path.replace(/\.ts$/, '.html'));
+        return {
+          path,
+          text: existsSync(template)
+            ? text + readFileSync(template, 'utf8')
+            : text,
+        };
+      })
+      .filter(({ text }) => /<app-sheet-head\b/.test(text));
+
+  test('content that scrolls begins with the line below the head', () => {
+    const without = sheets()
+      .filter(({ text }) => /<ion-content\b/.test(text))
+      .filter(({ text }) => !/<app-sheet-edge\b/.test(text))
+      .map(({ path }) => path);
+    assert.deepEqual(without, []);
+  });
+
+  test('the main key has the look of the pages, which hangs on their class', () => {
+    const without = sheets()
+      .filter(({ text }) => /\bbq-primary\b/.test(text))
+      .filter(({ text }) => !/class: 'bq-page[' ]/.test(text))
+      .map(({ path }) => path);
+    assert.deepEqual(without, []);
   });
 });
 

@@ -6,21 +6,13 @@ import {
 } from '@angular/core';
 
 import {
-  IonButton,
-  IonButtons,
   IonContent,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonList,
   IonRadio,
   IonRadioGroup,
-  IonTitle,
-  IonToolbar,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -34,6 +26,8 @@ import {
   chosenByPointer,
   radioChosenByKey,
 } from '../../ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../ui/sheet-edge/sheet-edge.component';
+import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
 
 /**
  * "Choose a place": the places of the custom firmware in two groups, the
@@ -45,42 +39,22 @@ import {
   selector: 'app-sanremo-place-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
     TranslatePipe,
-    IonButton,
-    IonButtons,
     IonContent,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonList,
     IonRadio,
     IonRadioGroup,
-    IonTitle,
-    IonToolbar,
   ],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target, undefined, 'cancel')"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'SANREMO_BREW.PLACE_TITLE' | translate
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'SANREMO_BREW.PLACE_TITLE' | translate"
+      (closed)="close($event, undefined, 'cancel')"
+    />
     <ion-content>
+      <app-sheet-edge />
       <p class="intro">{{ 'SANREMO_BREW.PLACE_INTRO' | translate }}</p>
       <ion-radio-group
         [value]="value()"
@@ -196,10 +170,6 @@ export class SanremoPlaceSheetComponent {
       },
     ];
   });
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   protected choose(event: RadioGroupCustomEvent<number>): void {
     if (chosenByPointer(event)) {

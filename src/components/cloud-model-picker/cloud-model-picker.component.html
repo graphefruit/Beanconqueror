@@ -5,6 +5,7 @@
   <p class="provider">{{ providerName() }}</p>
 </app-sheet-head>
 <ion-content>
+  <app-sheet-edge />
   @if (models.isLoading()) {
     <p class="state loading" role="status">
       <ion-spinner aria-hidden="true" />
@@ -33,7 +34,7 @@
     </ion-list>
   } @else {
     <ion-searchbar
-      class="bq-field search"
+      class="bq-search"
       [placeholder]="'CLOUD_AI_SEARCH_MODELS' | translate"
       [searchName]="'CLOUD_AI_SEARCH_MODELS' | translate"
       [value]="searchTerm()"

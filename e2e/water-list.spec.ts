@@ -345,7 +345,7 @@ for (const width of [320, 390]) {
   test.describe(`with the largest text ${width} wide`, () => {
     test.use({ textSize: '200%', viewport: { width, height: 700 } });
 
-    test('the sheet "Sort and filter" shows its whole title beside or above Reset', async ({
+    test('the sheet "Sort and filter" shows its whole title and Reset', async ({
       page,
     }) => {
       await startWithWaters(page);
@@ -356,6 +356,7 @@ for (const width of [320, 390]) {
       });
       const reset = page.getByRole('button', { name: 'Reset', exact: true });
       await expect(title).toBeVisible();
+      await page.getByRole('checkbox').first().click();
       await expect(reset).toBeVisible();
 
       await expect.poll(() => cutText(title, reset)).toEqual([]);

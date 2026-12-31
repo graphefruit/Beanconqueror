@@ -2,9 +2,13 @@
 // foot 8/16/12 with the buttons.
 @use 'sr-rows';
 
-// The shadow over the foot runs across the whole sheet, also in the dialog.
+// The foot stands off the content by its hairline only, as in the other sheets.
 ion-footer {
-  box-shadow: var(--bq-shadow-bar);
+  box-shadow: none;
+
+  .sr-foot {
+    border-block-start: 1px solid var(--bq-border-card);
+  }
 }
 
 // On a tablet the sheet is a dialog whose content and foot already keep the
@@ -18,13 +22,18 @@ ion-footer .sr-foot {
   padding: var(--bq-space-2) var(--sr-edge) var(--bq-space-4);
 }
 
-// The edge of the sheet keeps the 16; cards and titles take its width.
+// The edge of the sheet keeps the 16; the words of the rows stand there, too.
 .sr-body ion-list.bq-rows {
-  margin-inline: 0;
+  margin-inline: calc(-1 * var(--row-reach));
 }
 
 .sr-body .bq-section-title {
   padding-inline: 0;
+
+  // The first one follows the title of the sheet.
+  &:first-child {
+    padding-block-start: 0;
+  }
 }
 
 // A card after a block that is no section title keeps 12 off it. The card
@@ -54,16 +63,6 @@ ion-radio-group ion-item {
 ion-radio::part(label) {
   margin-block: 0;
   margin-inline-start: var(--bq-space-3);
-}
-
-// Label and stepper share a line at 390 as in the concept, the row 8 above
-// and below; at large text sizes the stepper goes below.
-.bq-stepper-row {
-  padding-block: var(--bq-space-2);
-}
-
-.bq-stepper-row .bq-stepper-label {
-  flex: 1 1 4em;
 }
 
 // On a narrow screen the main button goes below the other one rather than

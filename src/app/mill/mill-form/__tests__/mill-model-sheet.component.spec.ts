@@ -123,7 +123,7 @@ describe('MillModelSheetComponent', () => {
     radios()[0].dispatchEvent(
       new KeyboardEvent('keydown', { key: 'a', bubbles: true }),
     );
-    element().querySelector('ion-button')?.dispatchEvent(new Event('click'));
+    element().querySelector<HTMLElement>('app-sheet-head .close').click();
     expect(modal.dismiss.calls.allArgs()).toEqual([
       [OTHER_MODEL, CHOSEN_ROLE],
       [undefined, 'cancel'],

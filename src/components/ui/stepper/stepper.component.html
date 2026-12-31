@@ -13,13 +13,13 @@
   [holdRepeats]="big()"
   (appHoldRepeat)="change(-1, field, offWord, offSaid, unsetWord)"
 >
-  @if (big()) {
-    <ion-icon name="remove-outline" aria-hidden="true" />
-  } @else {
-    <span aria-hidden="true">−</span>
-  }
+  <ion-icon name="remove-outline" aria-hidden="true" />
 </button>
-<span class="value">
+<span
+  class="value"
+  [style.--bq-stepper-room]="room()"
+  [style.--bq-stepper-unit-room]="unit() ? unit().length + 1 : 0"
+>
   <span
     class="number-line"
     [class.bq-figure]="big()"
@@ -38,7 +38,7 @@
       [value]="textBefore() ?? (isOff() ? offWord : shown())"
       [attr.placeholder]="canUnset() ? '–' : null"
       [attr.enterkeyhint]="enterKeyHint()"
-      [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
+      [style.--bq-stepper-chars]="chars(offWord)"
       [attr.aria-label]="fieldName()"
       [attr.aria-description]="isUnset() ? unsetWord : null"
       [attr.aria-describedby]="big() && source() ? sourceId : null"
@@ -69,7 +69,7 @@
     "
     (click)="switchOff()"
   >
-    <span aria-hidden="true">×</span>
+    <ion-icon name="close-outline" aria-hidden="true" />
   </button>
 }
 <button
@@ -85,9 +85,5 @@
   [holdRepeats]="big()"
   (appHoldRepeat)="change(1, field, offWord, offSaid, unsetWord)"
 >
-  @if (big()) {
-    <ion-icon name="add-outline" aria-hidden="true" />
-  } @else {
-    <span aria-hidden="true">+</span>
-  }
+  <ion-icon name="add-outline" aria-hidden="true" />
 </button>

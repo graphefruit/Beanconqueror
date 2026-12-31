@@ -9,6 +9,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../components/ui/sheet/open-sheet';
 import { appText } from '../../services/i18n/app-language';
@@ -27,6 +28,7 @@ const CONSENTED = 'consented';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonButton,
@@ -59,6 +61,7 @@ const CONSENTED = 'consented';
       (closed)="close($event)"
     />
     <ion-content class="ion-padding">
+      <app-sheet-edge />
       @for (paragraph of paragraphs(); track $index) {
         <p class="text bq-measure">{{ paragraph }}</p>
       }

@@ -32,6 +32,7 @@ import {
   chosenByPointer,
   radioChosenByKey,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
@@ -73,6 +74,7 @@ interface VesselRow {
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
+    SheetEdgeComponent,
     SheetHeadComponent,
     IonContent,
     IonIcon,
@@ -138,6 +140,7 @@ interface VesselRow {
       (closed)="close(undefined, 'cancel')"
     />
     <ion-content>
+      <app-sheet-edge />
       <ion-list class="bq-rows" inset>
         <ion-item button [detail]="false" (click)="add()">
           <ion-icon name="add-outline" aria-hidden="true" class="bq-action" />
@@ -164,7 +167,7 @@ interface VesselRow {
       }
       @if (searchable()) {
         <ion-searchbar
-          class="bq-field"
+          class="search bq-search"
           [placeholder]="'VESSEL.SEARCH' | translate"
           [searchName]="'VESSEL.SEARCH' | translate"
           [value]="query()"

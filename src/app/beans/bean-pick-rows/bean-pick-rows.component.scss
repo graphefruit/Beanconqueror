@@ -1,7 +1,21 @@
-// The cards keep their own gutter; the page around them has one already.
+// The rows keep their own gutter; the page around them has one already.
 :host {
   display: block;
   margin-inline: calc(-1 * var(--bq-gutter));
+}
+
+// Between two rows, not below the head of a state.
+app-list-row::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--bq-card-line);
+}
+
+app-group-head + app-list-row::before {
+  content: none;
 }
 
 // As the line of the page of values that says a search found nothing.
@@ -27,7 +41,7 @@
 }
 
 // Three columns of the same width in every row, each a label above its
-// value; on a narrow card or at large text they stack, each with its label.
+// value; on a narrow row or at large text they stack, each with its label.
 .cells {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

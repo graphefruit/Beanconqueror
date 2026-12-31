@@ -10,11 +10,7 @@
 }
 
 ion-segment {
-  padding-inline: 0;
-}
-
-ion-segment-button {
-  min-height: var(--bq-touch-target);
+  margin-inline: 0;
 }
 
 // At large text "Vorschau" breaks with a hyphen ("Vor-schau"), never inside

@@ -31,6 +31,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { sanremoErrorKey } from '../../classes/preparationDevice/sanremo/sanremo-api';
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -80,6 +81,7 @@ type Phase =
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonButton,

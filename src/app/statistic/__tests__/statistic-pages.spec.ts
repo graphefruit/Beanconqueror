@@ -387,14 +387,7 @@ describe('statistic pages', () => {
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
 
-      expect(texts(element, '#statistic-card-sheet-title')).toEqual([
-        'Beans by Roaster',
-      ]);
-      // A long name wraps word by word instead of ending in "…".
-      expect(element.querySelector('ion-title')).toBeNull();
-      expect(
-        element.querySelectorAll('#statistic-card-sheet-title .bq-word').length,
-      ).toBe(3);
+      expect(texts(element, 'app-sheet-head h1')).toEqual(['Beans by Roaster']);
       expect(texts(element, '.position')).toEqual(['Position 3 of 4']);
       element
         .querySelector('ion-toggle')

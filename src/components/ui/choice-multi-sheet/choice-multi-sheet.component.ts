@@ -13,20 +13,17 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonCheckbox,
   IonContent,
-  IonHeader,
+  IonFooter,
   IonIcon,
   IonInput,
   IonItem,
   IonList,
   IonSearchbar,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, closeOutline } from 'ionicons/icons';
+import { add } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -34,6 +31,12 @@ import { focusControl } from '../../../app/settings/group/focus-setting';
 import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { CHOSEN_ROLE } from '../choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import {
+  SheetKey,
+  SheetKeysComponent,
+} from '../sheet-keys/sheet-keys.component';
 
 /** A value in the sheet; `count` is shown at the end of its row. */
 export interface MultiChoiceOption {
@@ -64,48 +67,28 @@ export interface MultiChoiceResult {
   selector: 'app-choice-multi-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetKeysComponent,
+    IonFooter,
+    SheetEdgeComponent,
+    SheetHeadComponent,
     TranslatePipe,
     SearchbarNameDirective,
     IonButton,
-    IonButtons,
     IonCheckbox,
     IonContent,
-    IonHeader,
     IonIcon,
     IonInput,
     IonItem,
     IonList,
     IonSearchbar,
-    IonTitle,
-    IonToolbar,
   ],
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button
-            class="close"
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target, undefined, 'cancel')"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{ title() }}</span>
-        </ion-title>
-        <ion-buttons slot="end">
-          <ion-button class="done bq-text" (click)="done($event.target)">{{
-            doneLabel()
-          }}</ion-button>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="title()"
+      (closed)="close($event, undefined, 'cancel')"
+    />
     <ion-content>
+      <app-sheet-edge />
       @if (addLabel()) {
         <ion-list class="bq-rows" inset>
           @if (adding()) {
@@ -146,7 +129,7 @@ export interface MultiChoiceResult {
       }
       @if (searchable()) {
         <ion-searchbar
-          class="search bq-field"
+          class="bq-search"
           [placeholder]="searchLabel()"
           [searchName]="searchName()"
           [value]="query()"
@@ -179,6 +162,9 @@ export interface MultiChoiceResult {
         </ion-list>
       }
     </ion-content>
+    <ion-footer class="ion-no-border">
+      <app-sheet-keys [keys]="keys()" (pressed)="done()" />
+    </ion-footer>
   `,
   styleUrl: './choice-multi-sheet.component.scss',
 })
@@ -198,6 +184,12 @@ export class ChoiceMultiSheetComponent {
   /** What a search without hits says, e.g. "No accessory for “x”.". */
   public readonly none = input.required<(query: string) => string>();
 
+  protected readonly keys = computed((): SheetKey[] => [
+    { press: 'done', text: this.doneLabel(), isMain: true },
+  ]);
+  private readonly foot = viewChild.required(SheetKeysComponent, {
+    read: ElementRef<HTMLElement>,
+  });
   // Read as element: the reference alone is the IonInput, without nativeElement.
   private readonly newField = viewChild('newField', {
     read: ElementRef<HTMLElement>,
@@ -260,7 +252,7 @@ export class ChoiceMultiSheetComponent {
   });
 
   public constructor() {
-    addIcons({ add, closeOutline });
+    addIcons({ add });
     // The field for a new value takes the focus once Ionic has rendered it.
     afterRenderEffect(() => {
       const field = this.newField()?.nativeElement;
@@ -326,11 +318,11 @@ export class ChoiceMultiSheetComponent {
   }
 
   /** A name typed but not yet added goes along as if added. */
-  protected done(from: EventTarget | null): Promise<void> {
+  protected done(): Promise<void> {
     this.addNew();
     const picked = new Set(this.picked());
     return this.close(
-      from,
+      this.foot().nativeElement,
       { chosen: this.all().filter((value) => picked.has(value)) },
       CHOSEN_ROLE,
     );

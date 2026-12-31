@@ -1,15 +1,7 @@
 // "Import brew": the title with the machine or the chosen shot
 // below it; the content at the gutter of the page.
-.heading,
 .subtitle {
   display: block;
-}
-
-.heading:focus {
-  outline: none;
-}
-
-.subtitle {
   font-size: var(--bq-type-caption);
   font-weight: 400;
   line-height: var(--bq-leading-caption);

@@ -33,6 +33,7 @@ import { ShareService } from '../../services/shareService/share-service.service'
 import { SHARE_PALETTES, SharePalette } from '../brew-share/share-palettes';
 import { chooseByKey } from '../ui/radio-keys/radio-keys';
 import { addShareIcon, SHARE_ICON } from '../ui/share-icon';
+import { SheetEdgeComponent } from '../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../ui/sheet/open-sheet';
 
@@ -98,6 +99,7 @@ export interface ShareSwitch {
     IonList,
     IonItem,
     IonToggle,
+    SheetEdgeComponent,
     SheetHeadComponent,
   ],
 })

@@ -10,10 +10,8 @@ import { IonIcon, ModalController } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  hideSheetHandle,
-  SheetHeadComponent,
-} from '../sheet-head/sheet-head.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { sheetFrame } from '../sheet/open-sheet';
 
 /** An entry of the sheet; `translationKey` and `icon` as the rules give them. */
 export interface SheetAction {
@@ -221,10 +219,9 @@ export class ActionSheetComponent {
       id: options.id,
       cssClass: ['bq-sheet', 'bq-action-sheet'],
       htmlAttributes: { 'aria-label': options.title },
-      ...(options.tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(options.tablet),
     });
     await modal.present();
-    hideSheetHandle(modal);
     // The dialog role sits inside the shadow root of the modal, which no id
     // of the line reaches; so the dialog carries the line as said.
     if (described && options.subtitleSaid) {

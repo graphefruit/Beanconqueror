@@ -37,11 +37,16 @@ export interface SheetOptions {
    * upper edge, and tap, Tab and screen reader reach it, but nothing else that lies behind.
    */
   readonly above?: HTMLElement;
-  /**
-   * The look of the sheets in the form of a brew: as light as a card and without a grip, its rows
-   * directly on it, what is chosen or switched on in red. With a search it is `tall` by itself.
-   */
-  readonly flat?: boolean;
+}
+
+/**
+ * How Ionic shows a `bq-sheet`: from the bottom of a phone in its one size, which
+ * leaves a grip nothing to do; without breakpoints as a centred dialog on a tablet.
+ */
+export function sheetFrame(tablet: boolean) {
+  return tablet
+    ? {}
+    : { breakpoints: [0, 1], initialBreakpoint: 1, handle: false };
 }
 
 export interface SheetResult<T> {
@@ -60,17 +65,12 @@ export async function openSheet<T>(
   const modal = await modalController.create({
     component: options.component,
     cssClass: classesOf(options),
-    // One size only, so the grip has nothing to cycle: 'none' takes it out
-    // of the tab order and the labels service hides it from screen readers.
-    ...(options.tablet
-      ? {}
-      : { breakpoints: [0, 1], initialBreakpoint: 1, handleBehavior: 'none' }),
+    ...sheetFrame(options.tablet),
     componentProps: options.props,
     ...(options.id ? { id: options.id } : {}),
     ...dialogAttributes(options),
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
     ...(options.above ? { focusTrap: false } : {}),
-    ...(options.flat ? { handle: false } : {}),
   });
   if (options.above) {
     endAbove(modal, options.above);
@@ -89,7 +89,6 @@ function classesOf(options: SheetOptions): string | string[] {
   const looks = Object.entries({
     'bq-sheet--tall': options.tall,
     'bq-sheet--wide': options.wide,
-    'bq-sheet--flat': options.flat,
     // A blur over a brew that runs would be drawn anew with every reading.
     'bq-sheet--see-through': options.seeThrough || options.above,
     'bq-sheet--above': options.above,

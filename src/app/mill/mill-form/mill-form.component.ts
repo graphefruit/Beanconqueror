@@ -47,6 +47,7 @@ import { PhotoAddComponent } from '../../../components/photo-add/photo-add.compo
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
@@ -98,6 +99,8 @@ import {
 import { MillScaleComponent } from './mill-scale.component';
 
 const MODEL_ROW_ID = 'mill-form-model';
+/** Rounds per minute a grinder can be set to. */
+const MAX_SPEED = 5000;
 
 /**
  * The field a value of the grinder detail opens the form at: the scale, the
@@ -195,6 +198,7 @@ export class MillFormComponent implements OnInit {
   public readonly closed = output<boolean>();
 
   protected readonly modelRowId = MODEL_ROW_ID;
+  protected readonly maxSpeed = MAX_SPEED;
   protected readonly draft = linkedSignal(() => millDraft(this.mill()));
   protected readonly millForm = form(this.draft, (path) => {
     // Only spaces are no name either.
@@ -389,9 +393,7 @@ export class MillFormComponent implements OnInit {
     const sheet = await this.modalController.create({
       component: MillModelSheetComponent,
       cssClass: 'bq-sheet',
-      ...(this.tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(this.tabletLayout.tablet()),
       componentProps: { value: this.draft().model },
     });
     await sheet.present();
@@ -493,9 +495,7 @@ export class MillFormComponent implements OnInit {
     const sheet = await this.modalController.create({
       component: MillRebuiltSheetComponent,
       cssClass: 'bq-sheet',
-      ...(this.tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...sheetFrame(this.tabletLayout.tablet()),
       componentProps: {
         brews: question.brews,
         unfitting: question.unfitting,

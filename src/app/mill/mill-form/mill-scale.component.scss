@@ -64,6 +64,12 @@
   &.free {
     min-block-size: 0;
   }
+
+  ion-toggle {
+    display: flex;
+    align-items: center;
+    min-height: var(--bq-row-height);
+  }
 }
 
 .note {

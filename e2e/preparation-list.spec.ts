@@ -347,7 +347,7 @@ test('the sheet sorts and filters, the sort is kept after a restart', async ({
   );
 
   let sheet = await openPreparationFilter(page);
-  await expect(sheet.getByRole('button', { name: 'Reset' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Reset' })).toHaveCount(0);
   await sheet.getByRole('radio', { name: 'Name' }).click();
   await expect(sheet.getByRole('radio', { name: 'A to Z' })).toBeVisible();
   await sheet.getByRole('radio', { name: 'Z to A' }).click();

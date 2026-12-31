@@ -49,7 +49,7 @@ describe('ImportSheetComponent', () => {
   }
 
   function title(): HTMLElement {
-    return element().querySelector('[role="heading"]');
+    return element().querySelector('h1');
   }
 
   function button(name: string): HTMLElement {
@@ -228,7 +228,7 @@ describe('ImportSheetComponent', () => {
     expect(document.activeElement).toBe(title());
     expect(modal.canDismiss).toBeFalse();
     expect(modal.backdropDismiss).toBeFalse();
-    expect(element().querySelector('ion-buttons')).toBeNull();
+    expect(element().querySelector('app-sheet-head .close')).toBeNull();
 
     report('backup');
     report('backup');

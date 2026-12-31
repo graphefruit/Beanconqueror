@@ -113,7 +113,7 @@ describe('SanremoPlaceSheetComponent', () => {
   });
 
   it('closes without a place from its close button', () => {
-    element().querySelector<HTMLElement>('ion-buttons ion-button').click();
+    element().querySelector<HTMLElement>('app-sheet-head .close').click();
     expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
   });
 });

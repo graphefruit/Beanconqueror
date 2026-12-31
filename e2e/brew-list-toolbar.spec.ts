@@ -337,10 +337,11 @@ test('the bean filter is a page of the sheet that lists every bean with its fact
   });
   await expect(alpha).toHaveAttribute('aria-checked', 'false');
   const clear = chooser.getByRole('button', { name: 'Clear selection' });
-  await expect(clear).toBeDisabled();
+  // Only offered while there is something to clear.
+  await expect(clear).toHaveCount(0);
   await alpha.click();
   await expect(alpha).toHaveAttribute('aria-checked', 'true');
-  await expect(clear).toBeEnabled();
+  await expect(clear).toBeVisible();
   // The foot counts what the page ticks.
   await expect(
     chooser.getByRole('button', { name: /^Show 2 brews$/ }),

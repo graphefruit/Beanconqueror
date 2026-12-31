@@ -16,6 +16,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { CuppingNetComponent } from '../../../components/ui/cupping-net/cupping-net.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 import { ICupping } from '../../../interfaces/cupping/iCupping';
@@ -42,11 +43,13 @@ export type CuppingViewRole = 'edit' | 'cancel';
 @Component({
   selector: 'app-cupping-view-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonContent,
     IonFooter,
     IonButton,
+    SheetEdgeComponent,
     SheetHeadComponent,
     CuppingNetComponent,
   ],
@@ -92,15 +95,9 @@ export type CuppingViewRole = 'edit' | 'cancel';
       font-variant-numeric: tabular-nums;
     }
 
-    /* "Edit" stays in a fixed foot: a pill of 48. */
+    /* "Edit" stays in a fixed foot. */
     ion-footer {
       padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
-    }
-
-    .edit {
-      --border-radius: var(--bq-radius-pill);
-      min-height: 48px;
-      margin: 0;
     }
 
     .visually-hidden {
@@ -120,6 +117,7 @@ export type CuppingViewRole = 'edit' | 'cancel';
       (closed)="close($event, 'cancel')"
     />
     <ion-content class="ion-padding">
+      <app-sheet-edge />
       @if (!chartOnly()) {
         <p class="score">
           @if (rated()) {
@@ -157,7 +155,6 @@ export type CuppingViewRole = 'edit' | 'cancel';
           class="bq-primary edit"
           color="accent"
           expand="block"
-          shape="round"
           (click)="close($event.target, 'edit')"
         >
           {{ 'EDIT' | translate }}

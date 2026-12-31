@@ -12,21 +12,21 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
-  IonHeader,
   IonIcon,
-  IonTitle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, refreshOutline } from 'ionicons/icons';
+import { refreshOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
+import {
+  setSheetDismissible,
+  SheetHeadComponent,
+} from '../../../components/ui/sheet-head/sheet-head.component';
 import { StepListComponent } from '../../../components/ui/step-list/step-list.component';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -112,14 +112,12 @@ export const FAILURE_AFTER_FOCUS_MS = 600;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
     PluralKeyPipe,
     TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
     IonButton,
     IonIcon,
-    IonTitle,
     IonContent,
     StepListComponent,
   ],
@@ -141,7 +139,7 @@ export class ImportSheetComponent {
   public readonly run = input.required<ImportRun>();
   public readonly dateFormat = input('DD.MM.YYYY');
 
-  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+  private readonly head = viewChild.required(SheetHeadComponent);
 
   protected readonly phase = signal<Phase>('confirm');
   private readonly current = signal<ImportStep | undefined>(undefined);
@@ -233,7 +231,7 @@ export class ImportSheetComponent {
   });
 
   public constructor() {
-    addIcons({ closeOutline, refreshOutline });
+    addIcons({ refreshOutline });
     inject(DestroyRef).onDestroy(() => this.timers.forEach(clearTimeout));
   }
 
@@ -300,7 +298,7 @@ export class ImportSheetComponent {
 
   /** After the view shows the new title. */
   private focusTitle(): void {
-    this.later(() => this.title().nativeElement.focus());
+    this.later(() => this.head().focus());
   }
 
   private later(run: () => void, ms = 0): void {

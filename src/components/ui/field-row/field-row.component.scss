@@ -5,6 +5,8 @@
 // label at the text edge of the cells above it, in the size of their labels:
 // every label of a form has one size.
 :host {
+  // A stepper fills the row at large text.
+  container: bq-stepper-row / inline-size;
   display: block;
   padding: var(--bq-space-1) var(--bq-space-4);
 }

@@ -206,12 +206,7 @@ $bq-on-action-primary: #ffffff;
   --bq-toggle-handle-size: 22px;
   --bq-toggle-handle-inset: 3px;
   --bq-toggle-border-width: 2px;
-  // Segmented control: a track with the chosen option as a raised pill. The
-  // track is opaque: translucent buttons overlap at their edges and draw seams.
-  // Labels 6.51:1 on the track, 7.20:1 on the pill; the pill's accent outline
-  // 4.23:1 against the track (dark 8.72:1, 7.49:1 and 5.20:1).
-  --bq-segment-track: var(--bq-surface-mid);
-  --bq-segment-selected: var(--bq-palette-white);
+  // Only the segments of the machine page still lift their chosen part.
   --bq-shadow-segment: 0 1px 3px rgba(33, 25, 20, 0.15);
   // Minimum touch target for controls that stand on their own.
   --bq-touch-target: 44px;
@@ -345,6 +340,8 @@ $bq-on-action-primary: #ffffff;
   // small sign 6.
   --bq-radius-card: 12px;
   --bq-radius-pill: 9999px;
+  // A pill that holds more than one line, e.g. a choice below each other.
+  --bq-radius-stack: 24px;
   --bq-radius-control: 6px;
   --bq-radius-field: 12px;
   // The tile of a picture on a card, the search field and the button beside
@@ -501,14 +498,14 @@ $bq-font-stack-base:
   // title sits between fixed buttons and is ellipsized by Ionic. Growing with
   // the text size would clip tab labels and cut the screen name to "Ov...",
   // so these follow a smaller text size but never exceed their design size.
-  --bq-type-tab-label: min(var(--bq-type-caption), 14px);
+  --bq-type-tab-label: min(var(--bq-type-label), 14px);
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
   // Title of a sub page head (.bq-head), between a back button and actions.
   --bq-type-head-title: min(var(--bq-type-value), 20px);
   // Its line below ("Own fields"), capped as the title, so it stays smaller.
   --bq-type-head-subtitle: min(var(--bq-type-caption), 14px);
-  // Title of a sheet head (.bq-head--sheet), at the start beside Close.
-  --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
+  // Title of a sheet, which wraps, so it may grow further.
+  --bq-type-sheet-title: min(var(--bq-type-subhead), 28px);
   // The title of a list (28, at most 32) grows a little with the text size: at
   // 200 % the page keeps room for its content.
   --bq-type-page-title: min(var(--bq-type-title), 32px);
@@ -674,8 +671,6 @@ brew-timer,
   --bq-control-toggle-off: var(--bq-surface-card);
   --bq-control-toggle-off-border: var(--bq-border-field);
   --bq-control-handle: var(--bq-text-secondary);
-  // The pill takes the page colour, darker than the track around it.
-  --bq-segment-selected: var(--bq-surface-page);
   // A list item, not `none`: it is combined with the outline.
   --bq-shadow-segment: 0 0 0 transparent;
 
@@ -733,9 +728,7 @@ brew-timer,
   --ion-toolbar-color: #{$text};
   --ion-tab-bar-background: #{$card};
   --ion-tab-bar-color: var(--bq-text-secondary);
-  // At large text a tab is its icon alone: the ink of the text could not be told from
-  // that of the others.
-  --ion-tab-bar-color-selected: var(--bq-text-accent);
+  --ion-tab-bar-color-selected: var(--bq-text-primary);
   --ion-border-color: #{$border};
   --ion-item-border-color: #{$border};
   // Alert and action sheet read this; without it they fall back to the page
@@ -967,7 +960,6 @@ ion-button.ion-color-accent.button-clear {
   --bq-selected-fill: var(--bq-head-text);
   --bq-selected-text: var(--bq-head);
   --bq-segment-ground: transparent;
-  --bq-segment-track: var(--bq-surface-mid);
 
   --beanconqueror-icon-color: var(--bq-head-text);
   --beanconqueror-icon-glyph-color: var(--bq-head);
@@ -990,4 +982,14 @@ ion-button.ion-color-accent.button-clear {
   background: var(--bq-head);
   color: var(--bq-text-primary);
   color-scheme: dark;
+}
+
+// In the high contrast of the system what is chosen takes the system's own pair. Who draws it keeps it with
+// `forced-color-adjust: none`.
+@media (forced-colors: active) {
+  :root,
+  #{on-head.$ground} {
+    --bq-selected-fill: SelectedItem;
+    --bq-selected-text: SelectedItemText;
+  }
 }

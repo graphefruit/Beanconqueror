@@ -11,6 +11,7 @@
   }
 </app-sheet-head>
 <ion-content>
+  <app-sheet-edge />
   <!-- Each group holds its radios only; headings, search and "Filter"
        stand between the groups. -->
   @if (!narrowed()) {
@@ -54,7 +55,7 @@
     <h2 class="bq-section-title">{{ 'GRAPH_ALL' | translate }}</h2>
     <div class="search-row">
       <ion-searchbar
-        class="bq-search bq-search-pick"
+        class="bq-search"
         [value]="query()"
         [searchName]="'GRAPH_SEARCH_CURVES' | translate"
         namePlaceholder

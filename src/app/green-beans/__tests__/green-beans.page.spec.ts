@@ -191,7 +191,7 @@ describe('GreenBeansPage', () => {
             only: ['archive'],
             picked: [],
           }),
-        ).toBe('Show 3 green beans');
+        ).toBe('3 green beans');
         return {
           sort: BEAN_SORT_AFTER.NAME,
           reversed: true,

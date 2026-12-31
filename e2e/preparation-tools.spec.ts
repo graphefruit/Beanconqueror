@@ -13,6 +13,7 @@ import {
   showBrewsTab,
 } from './support/brew-form';
 import {
+  brewFilterSheet,
   brewPropertyRow,
   brewPropertySheet,
   openBrewProperty,
@@ -549,7 +550,9 @@ test('the brew filter chooses tools, which bring their method', async ({
     new RegExp(`^Accessories, .*${TOOLS.paper}`),
   );
 
-  await page.locator('app-filter-sheet .foot ion-button').click();
+  await brewFilterSheet(page)
+    .getByRole('button', { name: /^Show / })
+    .click();
   await dialogsClosed(page);
   await expect
     .poll(async () => (await storedPreparationSettings(page)).brew_filter.OPEN)

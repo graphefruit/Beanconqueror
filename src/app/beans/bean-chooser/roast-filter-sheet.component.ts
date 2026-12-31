@@ -44,7 +44,6 @@ export async function chooseRoast(
     component: RoastFilterSheetComponent,
     props: { ...given },
     tablet,
-    flat: true,
   });
   return data;
 }

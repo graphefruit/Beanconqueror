@@ -18,6 +18,10 @@
   color: var(--bq-text-secondary);
 }
 
+.scopes {
+  margin-inline: var(--bq-gutter);
+}
+
 ion-list.stock {
   margin-block-start: var(--bq-space-3);
 }
@@ -85,13 +89,5 @@ ion-list.customize {
 @container (max-width: 18em) {
   .values ul {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-// Where the choice turns from a pill into rows (choice-rows, 16em), its
-// caption heads them as the caption of a group.
-@container (width < 16em) {
-  .which {
-    font-weight: 600;
   }
 }

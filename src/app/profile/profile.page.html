@@ -40,7 +40,7 @@
 
 <ng-template #hub>
   <div class="hub">
-    <ion-searchbar class="settings-search" [searchName]="'PROFILE_HUB.SEARCH' | translate"
+    <ion-searchbar class="bq-search" [searchName]="'PROFILE_HUB.SEARCH' | translate"
       [placeholder]="'PROFILE_HUB.SEARCH' | translate" [value]="query()" debounce="0"
       showCancelButton="never" (ionInput)="search($event.detail.value)" />
 

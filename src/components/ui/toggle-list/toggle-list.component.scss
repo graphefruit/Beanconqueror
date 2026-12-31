@@ -62,8 +62,10 @@ ion-list.toggle-rows ion-item {
 
 // In an item Ionic stretches a switch over the whole row (flex 1, width
 // 100%), which would squeeze the name to a letter per line.
-// The switch a target of 44 around its track of 32.
+// The switch a target of 44, its track in the middle, level with the handle.
 ion-toggle {
+  display: flex;
+  align-items: center;
   flex: none;
   width: auto;
   height: auto;

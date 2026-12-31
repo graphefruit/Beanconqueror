@@ -91,12 +91,11 @@ class PhoneComponent {}
 
 const WHITE = 'rgb(255, 255, 255)';
 const RED = 'rgb(199, 53, 69)';
-const INK = 'rgb(33, 25, 20)';
 const QUIET_INK = 'rgb(74, 56, 44)';
 /** The edge of a field. */
 const EDGE = 'rgb(138, 116, 100)';
 
-describe('a flat sheet', () => {
+describe('every sheet', () => {
   let fixture: ComponentFixture<PhoneComponent>;
   let modal: HTMLIonModalElement | undefined;
 
@@ -129,7 +128,6 @@ describe('a flat sheet', () => {
   }
 
   async function open(
-    flat: boolean,
     props = {},
     component: Type<unknown> = SheetComponent,
   ): Promise<void> {
@@ -138,7 +136,6 @@ describe('a flat sheet', () => {
       component,
       props,
       tablet: false,
-      flat,
     });
     modal = await shown;
     while (modal.querySelector('ion-item:not(.hydrated)')) {
@@ -171,7 +168,7 @@ describe('a flat sheet', () => {
   });
 
   it('is as light as a card and has no grip', async () => {
-    await open(true);
+    await open();
     const wrapper = modal.shadowRoot.querySelector('.modal-wrapper');
 
     expect(getComputedStyle(wrapper).backgroundColor).toBe(WHITE);
@@ -181,7 +178,7 @@ describe('a flat sheet', () => {
   it('begins with its title in a row of 44, closer to its edge on a low screen', async () => {
     const top = matchMedia('(max-height: 600px)').matches ? 8 : 12;
 
-    await open(true);
+    await open();
     const title = getComputedStyle(modal.querySelector('h1'));
 
     expect(place('app-sheet-head')).toEqual({
@@ -204,7 +201,7 @@ describe('a flat sheet', () => {
   it('turns its head round for a language from right to left', async () => {
     document.dir = 'rtl';
     try {
-      await open(true);
+      await open();
 
       expect(place('h1').end).toBe(16);
       expect(place('button').start).toBe(6);
@@ -214,14 +211,14 @@ describe('a flat sheet', () => {
   });
 
   it('begins with "‹", its title behind it, where it leads on from another', async () => {
-    await open(true, { backName: 'Back' });
+    await open({ backName: 'Back' });
 
     expect(place('.back').start).toBe(4);
     expect(place('h1').start).toBe(52);
   });
 
   it('has its rows on itself and in no card, the words at the edge of the title', async () => {
-    await open(true);
+    await open();
     const rows = getComputedStyle(modal.querySelector('ion-list'));
 
     expect([rows.boxShadow, rows.borderTopWidth]).toEqual(['none', '0px']);
@@ -237,7 +234,7 @@ describe('a flat sheet', () => {
   });
 
   it('has the line below a row as wide as the row, and none below the last', async () => {
-    await open(true);
+    await open();
     const lines = ['.item-native', '.item-inner'].map((part) =>
       [1, 2, 3].map(
         (row) => drawn(`ion-item:nth-child(${row})`, part).borderBottomWidth,
@@ -251,7 +248,7 @@ describe('a flat sheet', () => {
   });
 
   it('shows what is chosen or switched on in red', async () => {
-    await open(true, {}, MarksComponent);
+    await open({}, MarksComponent);
 
     expect(drawn('ion-radio', '.radio-icon').borderColor).toBe(RED);
     expect(drawn('ion-radio', '.radio-inner').backgroundColor).toBe(RED);
@@ -261,7 +258,7 @@ describe('a flat sheet', () => {
   });
 
   it('shows what is not as an outline, in a switch with a small knob', async () => {
-    await open(true, {}, MarksComponent);
+    await open({}, MarksComponent);
     const off = 'ion-toggle:not(.toggle-checked)';
 
     expect(
@@ -279,17 +276,17 @@ describe('a flat sheet', () => {
 
   it('draws circle, box and switch as large as the design does, at large text too', async () => {
     document.documentElement.style.fontSize = '200%';
-    await open(true, {}, MarksComponent);
+    await open({}, MarksComponent);
 
     expect(drawn('ion-radio', '.radio-icon').borderWidth).toBe('2px');
     expect(size('ion-radio', '.radio-icon')).toEqual([22, 22]);
-    expect(size('ion-checkbox', '.checkbox-icon')).toEqual([26, 26]);
+    expect(size('ion-checkbox', '.checkbox-icon')).toEqual([22, 22]);
     expect(size('ion-toggle', '.toggle-icon')).toEqual([46, 28]);
     expect(size('ion-toggle', '.toggle-inner')).toEqual([22, 22]);
   });
 
   it('leads a row with its name, the line below it quiet', async () => {
-    await open(true, {}, MarksComponent);
+    await open({}, MarksComponent);
     const letters = (selector: string) => {
       const style = getComputedStyle(modal.querySelector(selector));
       return [style.fontSize, style.fontWeight];
@@ -301,7 +298,7 @@ describe('a flat sheet', () => {
   });
 
   it('has one ring around a row that a key has reached, and a ground below a pressed one', async () => {
-    await open(true, {}, MarksComponent);
+    await open({}, MarksComponent);
     const [reached, pressed] = modal.querySelectorAll('ion-item');
     // As Ionic marks them.
     reached.classList.add('ion-focused');
@@ -324,35 +321,5 @@ describe('a flat sheet', () => {
       '1',
       'rgb(247, 240, 231)',
     ]);
-  });
-
-  it('leaves the marks of a choice in every other sheet in ink', async () => {
-    await open(false, {}, MarksComponent);
-
-    expect(drawn('ion-radio', '.radio-icon').borderColor).toBe(INK);
-    expect(drawn('ion-checkbox', '.checkbox-icon').backgroundColor).toBe(INK);
-  });
-
-  it('draws a switch alike in every sheet', async () => {
-    await open(false, {}, MarksComponent);
-    const off = 'ion-toggle:not(.toggle-checked)';
-
-    expect(drawn('ion-toggle', '.toggle-icon').backgroundColor).toBe(RED);
-    expect(size('ion-toggle', '.toggle-icon')).toEqual([46, 28]);
-    expect(size('ion-toggle', '.toggle-inner')).toEqual([22, 22]);
-    expect(drawn(off, '.toggle-icon').backgroundColor).toBe(WHITE);
-    expect(drawn(off, '.toggle-icon').boxShadow).toContain(EDGE);
-    expect(drawn(off, '.toggle-inner').backgroundColor).toBe(QUIET_INK);
-    expect(size(off, '.toggle-inner')).toEqual([16, 16]);
-  });
-
-  it('leaves every other sheet as it is', async () => {
-    await open(false);
-    const wrapper = modal.shadowRoot.querySelector('.modal-wrapper');
-
-    expect(getComputedStyle(wrapper).backgroundColor).not.toBe(WHITE);
-    expect(modal.shadowRoot.querySelector('.modal-handle')).not.toBeNull();
-    expect(getComputedStyle(modal.querySelector('h1')).fontSize).toBe('17px');
-    expect(place('ion-item').start).toBe(17);
   });
 });

@@ -10,6 +10,7 @@ import { IonContent, IonFooter, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -25,6 +26,7 @@ import { MachineWifiSearchComponent } from './machine-wifi-search.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     MachineWifiSearchComponent,
@@ -38,6 +40,7 @@ import { MachineWifiSearchComponent } from './machine-wifi-search.component';
       (closed)="answer()"
     />
     <ion-content>
+      <app-sheet-edge />
       <app-machine-wifi-search
         [preparation]="preparation()"
         [connection]="preparation().connectedPreparationDevice"

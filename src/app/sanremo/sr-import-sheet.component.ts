@@ -17,6 +17,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { numberText } from '../../stores/core/number-text';
 import { SanremoImport } from '../../stores/sanremo/own-profile-rules';
@@ -41,6 +42,7 @@ import { srLine, srText } from './sr-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     SrProfileCurveComponent,
@@ -55,6 +57,7 @@ import { srLine, srText } from './sr-text';
   template: `
     <app-sheet-head [title]="title() | translate" (closed)="close($event)" />
     <ion-content>
+      <app-sheet-edge />
       <div class="sr-body">
         @if (preview(); as shown) {
           <p class="sr-text">

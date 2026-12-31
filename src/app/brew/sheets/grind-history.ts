@@ -26,7 +26,6 @@ export const open: SheetOpener = async ({ above }) => {
     component: GrindHistorySheetComponent,
     props: { history: historyNow() },
     tablet: inject(TabletLayoutService).tablet(),
-    flat: true,
     focus: 'title',
     ...(above && { above }),
   });

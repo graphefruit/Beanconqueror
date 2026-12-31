@@ -86,7 +86,7 @@ describe('EntityChooser', () => {
   it('has the look of the sheets in that form', async () => {
     await chooser.choose('mill', { selectedValues: [] });
 
-    expect(opened[0].cssClass).toEqual(['bq-sheet', 'bq-sheet--flat']);
+    expect(opened[0].cssClass).toBe('bq-sheet');
   });
 
   it('ends above the bar of a brew that runs', async () => {

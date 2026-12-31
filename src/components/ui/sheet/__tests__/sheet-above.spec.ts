@@ -132,7 +132,6 @@ describe('a sheet above what stays in use', () => {
 
   it('dims the brew no more in dark mode than in light mode', async () => {
     const { classList } = document.documentElement;
-    const before = [...classList];
     classList.add('ion-palette-dark', 'md');
     try {
       await open();
@@ -142,7 +141,8 @@ describe('a sheet above what stays in use', () => {
 
       expect([backgroundColor, opacity]).toEqual(['rgb(33, 25, 20)', '0.45']);
     } finally {
-      document.documentElement.className = before.join(' ');
+      // Not "md" as well: Ionic sets it once, for all tests.
+      classList.remove('ion-palette-dark');
     }
   });
 

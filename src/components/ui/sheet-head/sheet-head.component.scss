@@ -1,77 +1,49 @@
 @use '../../../theme/count-badge';
 
-// The head of a sheet: the title 17/600 on the gutter, "✕" in a
-// target of 44 at the end, both centred in 56 while the title is one line.
+// The head of a sheet: the title 20/600 on the gutter, "✕" in a target of 44 at
+// the end, beside its first line.
 :host {
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--bq-space-1);
   min-height: calc(var(--bq-touch-target) + var(--bq-space-3));
-  padding: var(--bq-space-1) var(--bq-space-1) var(--bq-space-1)
-    var(--bq-gutter);
+  padding-block: var(--bq-space-3) 0;
+  padding-inline: var(--bq-gutter) calc(var(--bq-space-1) * 1.5);
 
   // Icon of the close button, as the entries of a sheet have them.
   --sheet-icon: min(1.5rem, 36px);
-  // 17 that grows to 24, so the head stays at most 96 at 200 % and
-  // the answers below it are in view.
-  --sheet-title: min(1.0625rem, 24px);
+
+  @media (max-height: 600px) {
+    min-height: 0;
+    padding-block-start: var(--bq-space-2);
+  }
 }
 
 // "‹" takes the gutter before the title.
 :host(.with-back) {
-  --before-title: var(--bq-space-1);
-  padding-inline-start: var(--before-title);
+  padding-inline-start: var(--bq-space-1);
 }
 
-// On a phone the grip lies above the head, not in it.
-:host-context(ion-modal.modal-sheet) {
-  margin-top: var(--bq-space-3);
-}
-
-// The title with a line below it, if one is given, centred beside "✕".
+// The title with a line below it, if one is given.
 .text {
   flex: 1;
   min-width: 0;
+  padding-top: calc(var(--bq-space-1) * 2.5);
 }
 
-// On a sheet of a brew the title is larger, and its first line stays beside "✕".
-:host-context(ion-modal.bq-sheet--flat) {
-  align-items: flex-start;
-  margin-top: 0;
-  padding-block: var(--bq-space-3) 0;
-  padding-inline: var(--before-title, var(--bq-gutter))
-    calc(var(--bq-space-1) * 1.5);
-
-  --sheet-title: min(var(--bq-type-subhead), 28px);
-
-  .text {
-    padding-top: calc(var(--bq-space-1) * 2.5);
-  }
-
-  // Only a long word is hyphenated, a short one goes to the next line whole.
-  .title {
-    line-height: 1.25;
-    hyphenate-limit-chars: 16 6 6;
-    -webkit-hyphenate-limit-before: 6;
-    -webkit-hyphenate-limit-after: 6;
-  }
-
-  @media (max-height: 600px) {
-    min-height: 0;
-    padding-top: var(--bq-space-2);
-  }
-}
-
-// Lines break between words; only a word wider than the line is
-// hyphenated, then with a hyphen, never cut off.
+// Lines break between words; only a long word is hyphenated, a short one goes to
+// the next line whole.
 .title {
   margin: 0;
-  font-size: var(--sheet-title);
+  font-size: var(--bq-type-sheet-title);
   font-weight: 600;
-  line-height: var(--bq-leading-subhead);
+  line-height: 1.25;
   overflow-wrap: break-word;
   hyphens: auto;
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
 
   &:focus-visible {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);

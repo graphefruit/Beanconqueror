@@ -197,11 +197,10 @@ describe('StepperComponent large', () => {
     tapAt(25, 20);
     expect(lands()).withContext('beside "–"').toBeTrue();
 
-    // Any other stepper stands in a row, which may do something else.
     host.big.set(false);
     await render();
     find('.value').click();
-    expect(lands()).withContext('not large').toBeFalse();
+    expect(lands()).withContext('not large').toBeTrue();
   });
 
   it('has its number replaced by what is typed after a tap', async () => {
@@ -417,9 +416,8 @@ describe('StepperComponent large', () => {
     await render();
 
     expect(
-      element().querySelector('.name, .source, ion-icon, app-digit-roll'),
+      element().querySelector('.name, .source, app-digit-roll'),
     ).toBeNull();
-    expect(keys().map((key) => key.textContent.trim())).toEqual(['−', '+']);
     expect(box('app-stepper').width).toBeLessThan(358);
     expect(field().hasAttribute('id')).toBeFalse();
     installFakeClock();

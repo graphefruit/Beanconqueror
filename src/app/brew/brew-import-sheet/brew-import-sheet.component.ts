@@ -15,30 +15,24 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
   IonList,
   IonProgressBar,
   IonSpinner,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  chevronBackOutline,
-  closeOutline,
-  downloadOutline,
-} from 'ionicons/icons';
+import { chevronBackOutline, downloadOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
   findShotBean,
   shotClock,
@@ -85,21 +79,19 @@ interface ListRow {
   selector: 'app-brew-import-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
     TranslatePipe,
     GraphDisplayCardComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
     IonIcon,
     IonItem,
     IonLabel,
     IonList,
     IonProgressBar,
     IonSpinner,
-    IonTitle,
-    IonToolbar,
   ],
   styleUrl: './brew-import-sheet.component.scss',
   templateUrl: './brew-import-sheet.component.html',
@@ -151,7 +143,7 @@ export class BrewImportSheetComponent implements OnInit {
   /** "Add" was chosen for a missing bean; else the bean of the brew stays. */
   protected readonly addBean = signal(false);
 
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly head = viewChild.required(SheetHeadComponent);
 
   protected readonly title = computed(() =>
     this.step() === 'list' ? 'SHOT_IMPORT.TITLE' : 'SHOT_IMPORT.TAKEN_OVER',
@@ -203,7 +195,7 @@ export class BrewImportSheetComponent implements OnInit {
   });
 
   public constructor() {
-    addIcons({ chevronBackOutline, closeOutline, downloadOutline });
+    addIcons({ chevronBackOutline, downloadOutline });
     inject(DestroyRef).onDestroy(() => (this.cancelled = true));
   }
 
@@ -307,7 +299,7 @@ export class BrewImportSheetComponent implements OnInit {
 
   /** After a step changes, the screen reader starts at its title. */
   private focusHeading(): void {
-    afterNextRender(() => this.heading()?.nativeElement.focus(), {
+    afterNextRender(() => this.head().focus(), {
       injector: this.injector,
     });
   }

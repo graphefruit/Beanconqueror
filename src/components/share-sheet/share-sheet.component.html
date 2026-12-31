@@ -1,5 +1,6 @@
 <app-sheet-head [title]="title()" (closed)="close($event)" />
 <ion-content>
+  <app-sheet-edge />
   @let colours = palette();
   <div class="share-layout" [class.share-layout-wide]="wide()">
     <div class="share-controls">

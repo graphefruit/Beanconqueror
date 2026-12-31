@@ -11,6 +11,7 @@ import { IonContent, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
   StepListComponent,
@@ -51,7 +52,13 @@ const STATE_KEYS: Record<TestStepState, string> = {
   selector: 'app-machine-test-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [SheetHeadComponent, TranslatePipe, IonContent, StepListComponent],
+  imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    TranslatePipe,
+    IonContent,
+    StepListComponent,
+  ],
   styleUrl: './machine-test-sheet.component.scss',
   template: `
     <app-sheet-head
@@ -59,6 +66,7 @@ const STATE_KEYS: Record<TestStepState, string> = {
       (closed)="close()"
     />
     <ion-content>
+      <app-sheet-edge />
       <app-step-list
         look="icons"
         [label]="'PREPARATION_MACHINE_TEST_STEPS' | translate"

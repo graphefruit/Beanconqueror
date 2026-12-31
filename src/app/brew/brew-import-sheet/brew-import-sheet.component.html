@@ -1,24 +1,13 @@
-<ion-header>
-  <ion-toolbar class="bq-head bq-head--sheet">
-    <ion-buttons slot="start">
-      @if (step() === 'shot') {
-        <ion-button class="back" [attr.aria-label]="'SHOT_IMPORT.BACK' | translate" (click)="back()">
-          <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
-        </ion-button>
-      }
-    </ion-buttons>
-    <ion-title>
-      <span #heading class="heading" role="heading" aria-level="1" tabindex="-1">{{ title() | translate }}</span>
-      <span class="subtitle">{{ subtitle() }}</span>
-    </ion-title>
-    <ion-buttons slot="end">
-      <ion-button class="close" [attr.aria-label]="'CLOSE' | translate" (click)="dismiss(undefined, 'cancel')">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-  </ion-toolbar>
-</ion-header>
+<app-sheet-head
+  [title]="title() | translate"
+  [backName]="step() === 'shot' ? ('SHOT_IMPORT.BACK' | translate) : undefined"
+  (back)="back()"
+  (closed)="dismiss(undefined, 'cancel')"
+>
+  <span class="subtitle">{{ subtitle() }}</span>
+</app-sheet-head>
 <ion-content>
+  <app-sheet-edge />
   @if (step() === 'list') {
     @switch (listState()) {
       @case ('loading') {

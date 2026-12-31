@@ -370,4 +370,19 @@ describe('BeanFreezeSheetComponent', () => {
   it('closes with the role of a freezing', () => {
     expect(FROZEN_ROLE).toBe('frozen');
   });
+
+  it('lets a foot that takes too much of the screen scroll with the sheet', async () => {
+    await render();
+    expect(element.querySelector('ion-footer .foot')).not.toBeNull();
+
+    const large = document.createElement('style');
+    large.textContent = '.foot { min-height: 50vh }';
+    document.head.append(large);
+    await render();
+    await fixture.whenStable();
+    const foot = element.querySelector('ion-content .foot');
+    large.remove();
+    expect(foot?.querySelector('.bq-answers')).toBeTruthy();
+    expect(element.querySelector('ion-footer')).toBeNull();
+  });
 });

@@ -207,9 +207,7 @@ describe('BeanScanCodeSheetComponent', () => {
   });
 
   it('closes without a link', async () => {
-    const close = element().querySelector<HTMLElement>(
-      'ion-buttons ion-button',
-    );
+    const close = element().querySelector<HTMLElement>('app-sheet-head .close');
 
     close.click();
     await fixture.whenStable();

@@ -63,8 +63,8 @@ describe('CardActionsComponent', () => {
       '',
     ]);
     expect(buttons().map((button) => button.className)).toEqual([
-      'pill bq-outline-pill bq-outline-pill-words',
-      'pill bq-outline-pill bq-outline-pill-words',
+      'pill bq-outline-pill bq-outline-pill-key',
+      'pill bq-outline-pill bq-outline-pill-key',
       'more bq-outline-pill',
     ]);
     const more = buttons()[2];
@@ -162,15 +162,16 @@ describe('CardActionsComponent', () => {
     });
   });
 
-  it('keeps "…" round at large text: 40 × 40, its dots at most 1.5 times', async () => {
+  it('keeps "…" round at large text: 44 × 44, its dots at most 1.5 times', async () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.fontSize = '32px';
+    host.style.setProperty('--bq-touch-target', '44px');
     document.documentElement.style.fontSize = '32px';
     try {
       await fixture.whenStable();
       const more = buttons()[2];
       const box = more.getBoundingClientRect();
-      expect([box.width, box.height]).toEqual([40, 40]);
+      expect([box.width, box.height]).toEqual([44, 44]);
       expect(getComputedStyle(more.querySelector('ion-icon')).fontSize).toBe(
         '33px',
       );
@@ -283,8 +284,9 @@ describe('CardActionsComponent with the heart', () => {
 
   it('draws the heart 28 wide without a ring, with a touch target of 44 both ways', () => {
     const heart = buttons()[0];
+    heart.style.setProperty('--bq-touch-target', '44px');
     const box = heart.getBoundingClientRect();
-    expect([box.width, box.height]).toEqual([28, 40]);
+    expect([box.width, box.height]).toEqual([28, 44]);
     expect(getComputedStyle(heart).borderTopWidth).toBe('0px');
     const tap = getComputedStyle(heart, '::after');
     expect(parseFloat(tap.height)).toBeGreaterThanOrEqual(44);

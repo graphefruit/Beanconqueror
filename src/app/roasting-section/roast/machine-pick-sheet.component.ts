@@ -25,6 +25,7 @@ import { appTextScale } from '../../../classes/angular/text-scale';
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { radioKeyTarget } from '../../../components/ui/radio-keys/radio-keys';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IRoastingMachine } from '../../../interfaces/roasting-machine/iRoastingMachine';
@@ -64,6 +65,7 @@ interface PickRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgTemplateOutlet,
+    SheetEdgeComponent,
     SheetHeadComponent,
     SearchbarNameDirective,
     AsyncImageComponent,
@@ -79,9 +81,10 @@ interface PickRow {
       (closed)="close(undefined, 'cancel')"
     />
     <ion-content>
+      <app-sheet-edge />
       @if (machines().length > 0) {
         <ion-searchbar
-          class="bq-field search"
+          class="bq-search"
           [placeholder]="words.t('ROASTING_MACHINE_SEARCH')"
           [searchName]="words.t('ROASTING_MACHINE_SEARCH')"
           [value]="query()"

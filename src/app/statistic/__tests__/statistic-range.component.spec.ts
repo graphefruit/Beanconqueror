@@ -156,7 +156,7 @@ describe('the period of the statistics', () => {
     });
 
     it('closes with ×', async () => {
-      element().querySelector<HTMLElement>('ion-buttons ion-button')?.click();
+      element().querySelector<HTMLElement>('app-sheet-head .close')?.click();
       await fixture.whenStable();
       expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
     });

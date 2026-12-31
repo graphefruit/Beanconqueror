@@ -10,6 +10,7 @@ import { IonContent, IonFooter, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -22,6 +23,7 @@ import { closeMachineSheet } from './machine-sheet';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     MachineAddressComponent,
@@ -35,6 +37,7 @@ import { closeMachineSheet } from './machine-sheet';
       (closed)="answer()"
     />
     <ion-content>
+      <app-sheet-edge />
       <app-machine-address
         [preparation]="preparation()"
         [connection]="preparation().connectedPreparationDevice"

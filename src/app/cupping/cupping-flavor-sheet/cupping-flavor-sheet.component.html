@@ -1,5 +1,6 @@
 <app-sheet-head [title]="'ADD_FLAVORS_AROMAS_TITLE' | translate" (closed)="close($event)" />
 <ion-content>
+  <app-sheet-edge />
   <ion-searchbar class="bq-search" [searchName]="'A11Y.SEARCH_FLAVORS' | translate" namePlaceholder [ngModel]="search()"
                  (ngModelChange)="searchFor($event)" debounce="300" (ionClear)="search.set('')" />
   <!-- A name wraps between its words and after a slash, each part a box of its own; a part is hyphenated only when it alone is wider than the line. -->

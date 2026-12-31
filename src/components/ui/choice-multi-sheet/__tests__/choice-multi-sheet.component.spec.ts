@@ -80,10 +80,10 @@ describe('ChoiceMultiSheetComponent', () => {
     );
     fixture.detectChanges();
 
-    const done = host().querySelector<HTMLElement>('.done');
+    const done = host().querySelector<HTMLElement>('app-sheet-keys button');
     done?.click();
     await fixture.whenStable();
-    host().querySelector<HTMLElement>('.close')?.click();
+    host().querySelector<HTMLElement>('app-sheet-head .close')?.click();
     await fixture.whenStable();
 
     expect(dismissed).toEqual([
@@ -107,7 +107,7 @@ describe('ChoiceMultiSheetComponent', () => {
     fixture.detectChanges();
 
     expect(labels()).toContain('WDT');
-    host().querySelector<HTMLElement>('.done')?.click();
+    host().querySelector<HTMLElement>('app-sheet-keys button')?.click();
     await fixture.whenStable();
 
     expect(dismissed[0].data).toEqual({ chosen: ['Basket', 'WDT'] });
@@ -137,15 +137,15 @@ describe('ChoiceMultiSheetComponent', () => {
     };
 
     type(' WDT ');
-    host().querySelector<HTMLElement>('.done')?.click();
+    host().querySelector<HTMLElement>('app-sheet-keys button')?.click();
     await fixture.whenStable();
     create(['Basket', 'Leveler']);
     type(' leveler ');
-    host().querySelector<HTMLElement>('.done')?.click();
+    host().querySelector<HTMLElement>('app-sheet-keys button')?.click();
     await fixture.whenStable();
     create(['Basket', 'Leveler']);
     type('   ');
-    host().querySelector<HTMLElement>('.done')?.click();
+    host().querySelector<HTMLElement>('app-sheet-keys button')?.click();
     await fixture.whenStable();
 
     expect(dismissed.map(({ data }) => data)).toEqual([

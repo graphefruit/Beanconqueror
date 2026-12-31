@@ -156,6 +156,21 @@ describe('BeanPickRowsComponent', () => {
     );
   });
 
+  it('draws a line between two beans, none below the head of a state', async () => {
+    entries.set([...entries(), stored('zulu', 'Zulu')]);
+    await settle();
+    const lined = [...element().querySelectorAll('app-list-row')].map((row) => [
+      row.querySelector('.title .first').textContent,
+      getComputedStyle(row, '::before').content !== 'none',
+    ]);
+    expect(lined).toEqual([
+      ['Kiambu', false],
+      ['Zulu', true],
+      ['Sidamo', false],
+      ['Alto', false],
+    ]);
+  });
+
   it('ticks as the page says and keeps the beans ticked when it opened on top', async () => {
     element().querySelector<HTMLElement>('[role="checkbox"]').click();
     expect(toggled).toEqual(['open']);

@@ -108,7 +108,7 @@ describe('ScaleRoleSheetComponent', () => {
     radios(element)[1].click();
     expect(dismiss).toHaveBeenCalledWith('espresso', 'choose');
 
-    element.querySelector<HTMLElement>('ion-button')?.click();
+    element.querySelector<HTMLElement>('app-sheet-head .close').click();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
   });
 

@@ -6,6 +6,7 @@ import {
   FlavorListComponent,
   ListedFlavor,
 } from '../../../components/ui/flavor-list/flavor-list.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 
@@ -23,7 +24,12 @@ interface ListedGroup {
 @Component({
   selector: 'app-cupping-aromas-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonContent, SheetHeadComponent, FlavorListComponent],
+  imports: [
+    IonContent,
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    FlavorListComponent,
+  ],
   styles: `
     h2 {
       margin: var(--bq-space-4) 0 var(--bq-space-1);
@@ -39,6 +45,7 @@ interface ListedGroup {
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content class="ion-padding">
+      <app-sheet-edge />
       @for (group of groups(); track group.key) {
         <h2>{{ group.title }}</h2>
         <app-flavor-list [items]="group.items" />

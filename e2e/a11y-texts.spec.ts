@@ -100,7 +100,7 @@ for (const language of ['en', 'de'] as const) {
     const t = (key: string, params?: Record<string, string>) =>
       text(language, key, params);
 
-    test('search fields and the grip of sheets are named in the app language', async ({
+    test('search fields are named in the app language, and sheets have no grip', async ({
       page,
     }) => {
       await start(page, language);
@@ -123,11 +123,14 @@ for (const language of ['en', 'de'] as const) {
         }),
       ).click();
       await expect(
+        page.getByRole('heading', { level: 1, name: t('LIST_FILTER_TITLE') }),
+      ).toBeVisible();
+      await expect(
         openDialog(page).getByRole('button', {
           name: t('A11Y.RESIZE_DIALOG'),
           exact: true,
         }),
-      ).toBeVisible();
+      ).toHaveCount(0);
 
       for (const name of IONIC_NAMES) {
         await expect(

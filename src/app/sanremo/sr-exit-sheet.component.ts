@@ -23,6 +23,7 @@ import { trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../components/ui/stepper/stepper.component';
 import { SanremoProfileExit } from '../../stores/sanremo/profile-codec';
@@ -62,6 +63,7 @@ const UNITS: Readonly<Record<number, readonly [string, string]>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
@@ -81,6 +83,7 @@ const UNITS: Readonly<Record<number, readonly [string, string]>> = {
       (closed)="close($event)"
     />
     <ion-content>
+      <app-sheet-edge />
       <div class="sr-body">
         <h2 class="bq-section-title" id="sr-exit-kind">
           {{ 'SANREMO_PROFILE_EXIT_KIND' | translate }}

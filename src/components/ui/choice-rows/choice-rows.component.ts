@@ -26,15 +26,11 @@ export interface ChoiceRowsOption<T> {
 let nextId = 0;
 
 /**
- * A single choice as rows with a radio mark, for a sheet
- * or a choice that has no room for a pill. A tap, Space or Enter chooses a
+ * A single choice as rows with a radio mark in a sheet. A tap, Space or Enter chooses a
  * row; the arrow keys only move the focus between the rows, so nothing is
  * chosen while a keyboard or switch control reads them (WCAG 3.2.2). Ionic's
  * radio group chooses on the arrow keys, which is why this is no
- * ion-radio-group. As a pill (`pill`) two short words stand side by side
- * like a segment, and turn into rows again where they no longer fit, e.g. at
- * large text sizes. A disabled row says why in its hint and chooses nothing.
- * Flush (`flush`), the rows stand on the sheet without a card, 48 high.
+ * ion-radio-group. A disabled row says why in its hint and chooses nothing.
  */
 @Component({
   selector: 'app-choice-rows',
@@ -74,7 +70,6 @@ let nextId = 0;
     </div>
   `,
   styleUrl: './choice-rows.component.scss',
-  host: { '[class.pill]': 'pill()', '[class.flush]': 'flush()' },
 })
 export class ChoiceRowsComponent<T> {
   public readonly options = input.required<readonly ChoiceRowsOption<T>[]>();
@@ -82,10 +77,6 @@ export class ChoiceRowsComponent<T> {
   public readonly value = input<T>();
   /** Id of the text that names the choice. */
   public readonly labelledBy = input<string | null>(null);
-  /** Two short words side by side while they fit. */
-  public readonly pill = input(false);
-  /** Rows on the ground of a sheet, as wide as it, without a card. */
-  public readonly flush = input(false);
   /** A row was chosen by a tap, Space or Enter, also the one chosen before. */
   public readonly chosen = output<T>();
 

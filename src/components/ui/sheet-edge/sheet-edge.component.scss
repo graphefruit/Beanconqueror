@@ -14,10 +14,19 @@ span {
 }
 
 .more::before {
+  --line: var(--bq-card-line);
+
   content: '';
   position: absolute;
   top: 1px;
-  inset-inline: calc(-1 * var(--padding-start));
+  inset-inline: 0;
   height: 1px;
-  background: var(--bq-card-line);
+  // Drawn beyond its box to both edges of what scrolls, however far in the content stands, a
+  // centred column of a tablet as well; it adds nothing to scroll sideways.
+  border-image: linear-gradient(var(--line) 0 0) fill 0 / 0 / 0 100vw;
+
+  // High contrast has no such pale colour.
+  @media (forced-colors: active) {
+    --line: CanvasText;
+  }
 }

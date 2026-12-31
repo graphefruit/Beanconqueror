@@ -13,6 +13,7 @@ import { IonContent, IonItem, IonLabel, IonList } from '@ionic/angular';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import QRCode from 'qrcode';
 
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { UIHelper } from '../../services/uiHelper';
@@ -38,6 +39,7 @@ import { srText } from './sr-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonContent,
@@ -52,6 +54,7 @@ import { srText } from './sr-text';
       (closed)="close($event)"
     />
     <ion-content>
+      <app-sheet-edge />
       <div class="sr-body">
         <p class="sr-text">
           <b>{{ recipe().name }}</b> · {{ stages() }}

@@ -266,7 +266,7 @@ describe('Sanremo profile sheets', () => {
         .querySelector('ion-radio-group')
         .dispatchEvent(new CustomEvent('ionChange', { detail: { value: 1 } }));
       await fixture.whenStable();
-      element.querySelector<HTMLButtonElement>('.segment button').click();
+      element.querySelector<HTMLButtonElement>('app-segment button').click();
       await fixture.whenStable();
       expect(element.querySelectorAll('app-stepper').length).toBe(2);
 
@@ -291,7 +291,7 @@ describe('Sanremo profile sheets', () => {
         .dispatchEvent(new CustomEvent('ionChange', { detail: { value: 3 } }));
       await fixture.whenStable();
 
-      expect(element.querySelector('.segment')).toBeNull();
+      expect(element.querySelector('app-segment')).toBeNull();
       expect(
         [...element.querySelectorAll('.bq-stepper-label')].map(textOf),
       ).toEqual(['Target', 'Water for', 'Pause', 'Pressure at most']);

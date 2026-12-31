@@ -12,6 +12,7 @@ import { checkmarkOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { MachineLink as Link } from '../../../stores/preparations/preparation-type-rules';
 import { closeMachineSheet } from './machine-sheet';
@@ -27,7 +28,13 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
   selector: 'app-machine-disconnect-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [SheetHeadComponent, TranslatePipe, IonIcon, IonContent],
+  imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    TranslatePipe,
+    IonIcon,
+    IonContent,
+  ],
   styleUrl: './machine-test-sheet.component.scss',
   template: `
     <app-sheet-head
@@ -37,6 +44,7 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
       (closed)="answer()"
     />
     <ion-content>
+      <app-sheet-edge />
       <ul>
         @for (key of lines(); track key) {
           <li>

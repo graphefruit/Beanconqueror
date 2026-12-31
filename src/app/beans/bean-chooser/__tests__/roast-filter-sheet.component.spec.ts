@@ -133,6 +133,6 @@ describe('RoastFilterSheetComponent', () => {
     expect(await chooseRoast(modals, false, given)).toEqual(LIGHT);
     expect(opened.component).toBe(RoastFilterSheetComponent);
     expect(opened.componentProps).toEqual(given);
-    expect(opened.cssClass).toContain('bq-sheet--flat');
+    expect(opened.cssClass).toContain('bq-sheet');
   });
 });

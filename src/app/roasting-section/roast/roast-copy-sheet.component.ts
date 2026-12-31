@@ -5,6 +5,7 @@ import { IonContent } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { CopyRow } from '../../../stores/roasts/roast-rules';
@@ -13,13 +14,20 @@ import { CopyRow } from '../../../stores/roasts/roast-rules';
 @Component({
   selector: 'app-roast-copy-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonContent, PiecesComponent, SheetHeadComponent],
+  imports: [
+    TranslatePipe,
+    IonContent,
+    PiecesComponent,
+    SheetEdgeComponent,
+    SheetHeadComponent,
+  ],
   template: `
     <app-sheet-head
       [title]="'ROAST_BECOMES' | translate"
       (closed)="close($event)"
     />
     <ion-content>
+      <app-sheet-edge />
       <p class="lead">{{ 'ROAST_BECOMES_DESCRIPTION' | translate }}</p>
       <dl class="rows">
         @for (row of rows(); track row.label) {
