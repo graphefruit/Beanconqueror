@@ -818,7 +818,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // The answers of a sheet side by side, alike in width, "Cancel" as an outline
-  // before the main one; where they do not fit, each fills its own line.
+  // before the main one; where the words of both do not fit, each fills its own line.
   .bq-answers {
     display: flex;
     flex-wrap: wrap;
@@ -826,6 +826,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     ion-button {
       flex: 1 1 8em;
+      min-width: fit-content;
     }
   }
 
@@ -1208,6 +1209,10 @@ $bq-page: ':where(.bq-page):is(html *)';
   @container bq-ion-segment (max-width: 14em) {
     ion-segment-button {
       grid-area: auto / 1;
+
+      :is(ion-label, .tab-label) {
+        margin-block: calc(var(--bq-space-1) * 1.5);
+      }
     }
   }
 
