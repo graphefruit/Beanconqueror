@@ -392,6 +392,42 @@ describe('VirtualListComponent', () => {
     expect(top('item-30')).toBe(-20);
   });
 
+  it('comes back to an anchor where the content above went without a change of the items', async () => {
+    // As the terms searched last, which show while the search is empty.
+    host.contentAbove.set(true);
+    await settle();
+    host.items.set(items(100));
+    await settle();
+    host.contentAbove.set(false);
+    await settle();
+    await scrollTo(3020);
+    expect(top('item-30')).toBe(-20);
+
+    const anchor = host.list().anchor();
+    host.items.set(items(3));
+    await settle();
+    host.items.set(items(100));
+    host.list().restore(anchor);
+    await settle();
+
+    expect(scroller().scrollTop).toBe(3020);
+    expect(top('item-30')).toBe(-20);
+  });
+
+  it('brings a row to the top where the content above went without a change of the items', async () => {
+    host.contentAbove.set(true);
+    await settle();
+    host.items.set(items(100));
+    await settle();
+    host.contentAbove.set(false);
+    await settle();
+
+    host.list().scrollToKey('item-50');
+    await settle();
+
+    expect(top('item-50')).toBe(0);
+  });
+
   it('measures the rows again when asked to', async () => {
     host.items.set(items(100, 40));
     host.estimate.set(40);
