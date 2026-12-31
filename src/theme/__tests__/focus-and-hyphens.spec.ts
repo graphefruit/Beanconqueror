@@ -5,6 +5,8 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { AlertController } from '@ionic/angular';
+
 /** A page with the styles of the app. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,6 +29,24 @@ describe('the styles of every page', () => {
   });
 
   afterEach(() => element.remove());
+
+  it('draw no focus ring round a question, on which nothing can be pressed', async () => {
+    const alert = await TestBed.inject(AlertController).create({
+      header: 'Sure?',
+      buttons: ['No'],
+      animated: false,
+    });
+    try {
+      await alert.present();
+      const wrapper = alert.querySelector<HTMLElement>('.alert-wrapper');
+      // As after a text field, when the browser shows where the focus is.
+      wrapper.focus({ focusVisible: true });
+      expect(wrapper.matches(':focus-visible')).toBeTrue();
+      expect(getComputedStyle(wrapper).outlineStyle).toBe('none');
+    } finally {
+      await alert.dismiss();
+    }
+  });
 
   it('hyphenate a long word only, and leave no part of it short', () => {
     const style = getComputedStyle(element.querySelector('p'));
