@@ -85,6 +85,8 @@ function presetSet(
     return new Set(
       FORM_FIELDS.filter(
         (key) =>
+          // It says nothing of what it measures, so nobody gets it unasked.
+          key !== 'brew_temperature_time' &&
           !(espresso && key === 'coffee_blooming_time') &&
           !(style === S.POUR_OVER && key === 'coffee_first_drip_time'),
       ),

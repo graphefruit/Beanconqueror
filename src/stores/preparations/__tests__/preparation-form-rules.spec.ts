@@ -96,6 +96,14 @@ describe('presetFields', () => {
     expect(presetFields('all', S.PERCOLATION)).toContain('tds');
   });
 
+  it('leaves the temperature time out of "Measure everything", whatever the style', () => {
+    for (const style of Object.values(S)) {
+      expect(presetFields('all', style))
+        .withContext(style)
+        .not.toContain('brew_temperature_time');
+    }
+  });
+
   it('keeps the fields of the template for "As template"', () => {
     expect(presetFields('template', S.POUR_OVER)).toEqual([]);
   });
@@ -467,6 +475,19 @@ describe('savedPreparation', () => {
     );
 
     expect(Object.hasOwn(saved.manage_parameters, 'vessel')).toBeFalse();
+  });
+
+  it('switches the temperature time of the template off for "Measure everything"', () => {
+    template.manage_parameters.brew_temperature_time = true;
+
+    const saved = savedPreparation(
+      { ...newPreparationDraft(T.V60, 'V60'), preset: 'all' },
+      storedPreparation(''),
+      template,
+    );
+
+    expect(saved.manage_parameters.brew_temperature_time).toBeFalse();
+    expect(saved.manage_parameters.tds).toBeTrue();
   });
 
   it('lets a new method follow the template for "As template"', () => {
