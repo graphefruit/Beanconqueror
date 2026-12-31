@@ -2,6 +2,7 @@
 <app-sheet-head [title]="'SEARCH_BLUETOOTH_DEVICES' | translate" [closable]="false"
   actionIcon="refresh-outline" [actionName]="'A11Y.SEARCH_DEVICES_AGAIN' | translate" (acted)="research()" />
 <ion-content>
+  <app-sheet-edge />
 
   @if (busy(); as busy) {
     <div class="chooser-card chooser-busy">

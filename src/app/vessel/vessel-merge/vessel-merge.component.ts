@@ -22,6 +22,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import {
   setSheetDismissible,
   SheetHeadComponent,
@@ -69,6 +70,7 @@ interface Row {
     IonFooter,
     IonItem,
     IonList,
+    SheetEdgeComponent,
     SheetHeadComponent,
     ButtonHintComponent,
   ],
@@ -123,6 +125,7 @@ interface Row {
       <p class="into">{{ into() }}</p>
     </app-sheet-head>
     <ion-content>
+      <app-sheet-edge />
       <h2 id="vessel-merge-sources" class="question">{{ question() }}</h2>
       <p class="lead">{{ 'VESSEL.MERGE_SOURCES_HINT' | translate }}</p>
       <ion-list

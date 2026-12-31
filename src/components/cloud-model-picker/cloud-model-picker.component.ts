@@ -41,6 +41,7 @@ import {
   radioChosenByKey,
 } from '../ui/choice-sheet/choice-sheet.component';
 import { SaveLineComponent } from '../ui/save-line/save-line.component';
+import { SheetEdgeComponent } from '../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../ui/sheet/open-sheet';
 
@@ -69,6 +70,7 @@ export interface ModelSheetProps {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    SheetEdgeComponent,
     SheetHeadComponent,
     SaveLineComponent,
     SearchbarNameDirective,

@@ -1,5 +1,6 @@
 <app-sheet-head [title]="(multiple() ? 'CHOOSE_MILLS' : 'CHOOSE_MILL') | translate" (closed)="dismiss()" />
 <ion-content>
+  <app-sheet-edge />
   <!-- A new grinder first, as in every choice sheet; once saved it is chosen. -->
   <ion-list class="bq-rows" inset>
     <ion-item button detail="false" lines="none" class="new" (click)="addNew()">

@@ -42,6 +42,7 @@ import {
   sleep,
 } from '../../classes/devices';
 import { storedOrReported } from '../../classes/storedOrReported';
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
@@ -252,6 +253,7 @@ function isKnownKind(
     FormsModule,
     NgTemplateOutlet,
     TranslatePipe,
+    SheetEdgeComponent,
     SheetHeadComponent,
     IonContent,
     IonButton,

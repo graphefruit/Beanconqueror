@@ -614,4 +614,17 @@ test('high contrast keeps the ticked box and the chosen sort of the filter marke
   const sorts = page.getByRole('radiogroup').first();
   const chosen = sorts.getByRole('radio', { checked: true });
   expect(await ground(chosen, 'dot')).not.toBe(canvas);
+
+  // Scrolled, the line below the head is drawn in a colour of the system.
+  await chosen.evaluate((radio) => radio.scrollIntoView({ block: 'start' }));
+  await expect
+    .poll(() =>
+      chosen.evaluate((radio) => {
+        const line = radio
+          .closest('app-filter-sheet')!
+          .querySelector('app-sheet-edge span.more');
+        return line ? getComputedStyle(line, '::before').borderImageSource : '';
+      }),
+    )
+    .toMatch(/canvastext|rgb\(0, 0, 0\)/i);
 });
