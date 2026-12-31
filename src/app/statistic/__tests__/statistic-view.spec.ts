@@ -460,11 +460,48 @@ describe('statistic views', () => {
       };
       const axis = chartView('brews.perDay', days, context()).axis ?? [];
       expect(axis.filter((label) => label.text !== '')).toEqual([
-        { text: '27 Jan', spare: false },
+        { text: 'Jan\u00a027', spare: false },
         { text: '30', spare: true },
-        { text: '2 Feb', spare: false },
+        { text: 'Feb\u00a02', spare: false },
         { text: '5', spare: true },
       ]);
+    });
+
+    it('writes the days of a German chart as ordinals over the change of month', () => {
+      const before = moment.locale();
+      moment.locale('de');
+      try {
+        const days: ColumnsData = {
+          kind: 'columns',
+          unit: 'day',
+          quantity: 'brews',
+          points: Array.from({ length: 5 }, (_, day) => ({
+            at: moment('2026-10-29T10:00:00').add(day, 'days').unix(),
+            value: 1,
+          })),
+          total: 5,
+        };
+        const axis =
+          chartView('brews.perDay', days, context({ texts: german })).axis ??
+          [];
+        expect(axis.map((label) => label.text)).toEqual([
+          '29.\u00a0Okt.',
+          '',
+          '31.',
+          '',
+          '',
+        ]);
+        const later = { ...days, points: days.points.slice(3) };
+        expect(
+          chartView(
+            'brews.perDay',
+            later,
+            context({ texts: german }),
+          ).axis?.map((label) => label.text),
+        ).toEqual(['1.\u00a0Nov.', '2.']);
+      } finally {
+        moment.locale(before);
+      }
     });
 
     it('sets the months of several years as far apart as their labels need, none past the end', () => {

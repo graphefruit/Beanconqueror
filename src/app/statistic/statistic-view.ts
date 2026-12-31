@@ -527,12 +527,18 @@ function axisWith(
  * changes.
  */
 export function axisOf(
+  texts: StatisticTexts,
   unit: 'month' | 'day',
   times: readonly number[],
 ): AxisLabel[] {
   const years = !oneYear(times);
   const [short, whole] =
-    unit === 'day' ? ['D', 'D MMM'] : ['MMM', years ? 'MMM YYYY' : 'MMM'];
+    unit === 'day'
+      ? [
+          texts.translate('STATISTIC_AXIS_DAY'),
+          texts.translate('PREPARATION_LIST_DATE'),
+        ]
+      : ['MMM', years ? 'MMM YYYY' : 'MMM'];
   return axisWith(
     times.length,
     moment.unix(times[0]).format(whole).length + 1,
@@ -700,7 +706,7 @@ function columnsView(
           (value) => valueSaid(texts, value, data.quantity).shown,
         ),
     dense: values.length >= DENSE_COLUMNS,
-    axis: empty ? undefined : axisOf(data.unit, times),
+    axis: empty ? undefined : axisOf(texts, data.unit, times),
     table: empty
       ? undefined
       : id === 'brews.perDay'
@@ -793,7 +799,7 @@ function historyView(
       ofMonths.total,
       runningMonth(data.at[data.at.length - 1], context.now),
     ),
-    axis: axisOf('month', data.at),
+    axis: axisOf(texts, 'month', data.at),
     table: {
       head: [ofMonths.head, ...series.map((one) => one.name)],
       rows: months.map((month, index) => ({

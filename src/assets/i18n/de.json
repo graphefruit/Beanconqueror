@@ -3743,6 +3743,7 @@
     "STATISTIC_BY_DATE_OPEN": "nach Öffnungsdatum",
     "STATISTIC_SAY_EMPTY_STOCK": "Bei den vorrätigen Bohnen gibt es dazu nichts.",
     "STATISTIC_TOTAL_OF_YEAR": "{{total}} {{year}}",
+    "STATISTIC_AXIS_DAY": "D.",
     "STATISTIC_COLUMN_MONTH_OF": "Monat {{year}}",
     "STATISTIC_REST_RATING_ONE": "{{count}} weiteres Land",
     "STATISTIC_REST_RATING_TWO": "{{count}} weitere Länder",

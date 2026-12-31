@@ -3743,6 +3743,7 @@
     "STATISTIC_BY_DATE_OPEN": "by opening date",
     "STATISTIC_SAY_EMPTY_STOCK": "Nothing for this among the available beans.",
     "STATISTIC_TOTAL_OF_YEAR": "{{total}} of {{year}}",
+    "STATISTIC_AXIS_DAY": "D",
     "STATISTIC_COLUMN_MONTH_OF": "Month {{year}}",
     "STATISTIC_REST_RATING_ONE": "{{count}} more country",
     "STATISTIC_REST_RATING_TWO": "{{count}} more countries",

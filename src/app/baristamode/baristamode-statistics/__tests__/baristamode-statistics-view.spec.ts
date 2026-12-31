@@ -143,7 +143,7 @@ describe('barista statistics views', () => {
       [0, 50, 0],
     ]);
     expect(timeline.axis?.map((label) => label.text)).toEqual([
-      '10 Mar',
+      'Mar\u00a010',
       '11',
       '12',
     ]);
