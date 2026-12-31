@@ -4,6 +4,7 @@ import {
   WaterField,
 } from '../../../../stores/waters/water-card-rules';
 import { UnitField } from '../../../../stores/waters/water-form-rules';
+import { KhHint } from '../water-wording';
 
 /**
  * A value of the form: its name with the short name of hardness,
@@ -27,19 +28,7 @@ export interface AmountRow {
   readonly said: string;
   /** Where the alkalinity tells of the SCA recommendation; the others none. */
   readonly hintId: string | null;
-  /** The text with its range "(40–75 ppm)" apart, which never breaks. */
-  readonly hint:
-    | { readonly text: string; readonly range: string; readonly said: string }
-    | undefined;
-}
-
-/** "KH above … (40–75 ppm)" as the text and the range at its end. */
-export function apartRange(text: string): {
-  readonly text: string;
-  readonly range: string;
-} {
-  const match = /^(.*\S)\s+(\([^()]*\))$/su.exec(text);
-  return match ? { text: match[1], range: match[2] } : { text, range: '' };
+  readonly hint: KhHint | undefined;
 }
 
 /**

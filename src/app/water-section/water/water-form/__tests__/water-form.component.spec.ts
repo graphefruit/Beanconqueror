@@ -657,6 +657,24 @@ describe('WaterFormComponent', () => {
         );
       });
 
+      it('brings the converted values into view, clear of the message about them', async () => {
+        const scroll = spyOn(Element.prototype, 'scrollIntoView');
+        await choose('PPM');
+        await fixture.whenStable();
+
+        const last = element().querySelectorAll<HTMLElement>('.amount')[1];
+        expect(last.textContent).toContain('Total alkalinity');
+        expect(scroll.calls.all().map(({ object }) => object)).toEqual([last]);
+        expect(
+          parseFloat(getComputedStyle(last).scrollMarginBlockEnd),
+        ).toBeGreaterThan(100);
+
+        // Nothing was converted: nothing moves.
+        await choose('PPM');
+        await fixture.whenStable();
+        expect(scroll).toHaveBeenCalledTimes(1);
+      });
+
       it('shows the typed text again in the unit it was typed in', async () => {
         await choose('PPM', 'MMOL_L', 'DH');
         expect(hardness()).toEqual(['8.5', 'DH', '5', 'DH']);

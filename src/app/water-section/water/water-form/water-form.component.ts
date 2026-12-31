@@ -54,6 +54,7 @@ import WATER_TRACKING from '../../../../data/tracking/waterTracking';
 import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { WATER_TYPES } from '../../../../enums/water/waterTypes';
 import { IWater } from '../../../../interfaces/water/iWater';
+import { revealAfterRender } from '../../../../services/a11y/focus-when-shown';
 import {
   isBlank,
   RequiredFields,
@@ -102,13 +103,7 @@ import {
 import { focusControl, whenShown } from '../../../settings/group/focus-setting';
 import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
-import {
-  AmountRow,
-  apartRange,
-  GROUPS,
-  SHORT,
-  UnitGroup,
-} from './water-form-groups';
+import { AmountRow, GROUPS, SHORT, UnitGroup } from './water-form-groups';
 
 /** A profile to start a new water from. */
 interface PresetRow {
@@ -370,7 +365,7 @@ export class WaterFormComponent implements OnInit {
     const id = `${this.uid}-${field}`;
     const label = this.words.t(WATER_FIELD_LABELS[field]);
     const unit = this.unitShown(key);
-    const sca =
+    const hint =
       field === 'total_alkalinity'
         ? this.words.khHint({
             value: parseAmount(draft.total_alkalinity, this.words.language()),
@@ -387,7 +382,7 @@ export class WaterFormComponent implements OnInit {
       nameId: `${id}-name`,
       said: unit ? `${label}, ${this.unitHeard(key)}` : label,
       hintId: field === 'total_alkalinity' ? `${id}-hint` : null,
-      hint: sca && { ...apartRange(sca.shown), said: sca.said },
+      hint,
     };
   }
 
@@ -546,6 +541,12 @@ export class WaterFormComponent implements OnInit {
     if (changed.length === 0) {
       return;
     }
+    // With room below for the message (scroll margin).
+    revealAfterRender(this.injector, () =>
+      this.host.nativeElement
+        .querySelector(`#${this.uid}-${changed.at(-1)}`)
+        ?.closest('.amount'),
+    );
     const numbers = changed.map((field) => {
       const value = parseAmount(after[field], this.words.language());
       const said = this.words.amountSaid({

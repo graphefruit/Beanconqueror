@@ -22,6 +22,22 @@ import {
 } from '../../../stores/waters/water-hardness-rules';
 
 /**
+ * Where the alkalinity stands against the SCA recommendation, its range
+ * "(40–75 ppm)" apart, which never breaks.
+ */
+export interface KhHint {
+  readonly text: string;
+  readonly range: string;
+  readonly said: string;
+}
+
+/** "KH above … (40–75 ppm)" as the text and the range at its end. */
+function apartRange(text: string): Omit<KhHint, 'said'> {
+  const match = /^(.*\S)\s+(\([^()]*\))$/su.exec(text);
+  return match ? { text: match[1], range: match[2] } : { text, range: '' };
+}
+
+/**
  * The words of the water screens in the language of the app: values with
  * their units as shown and as said, brews and the last use. Reading the
  * language, a computed value that uses it follows a change of the language.
@@ -62,9 +78,7 @@ export class WaterWording {
    * alkalinity, said with "2.2 to 4.2 degrees of German hardness"; undefined
    * inside the recommendation and where there is nothing to compare.
    */
-  public khHint(
-    kh: WaterAmount | undefined,
-  ): { readonly shown: string; readonly said: string } | undefined {
+  public khHint(kh: WaterAmount | undefined): KhHint | undefined {
     const against = khAgainstSca(kh);
     const range = scaRange(kh?.unit);
     if (!against || !range) {
@@ -75,7 +89,7 @@ export class WaterWording {
     const min = this.number(range.low);
     const high = { value: range.high, unit: kh?.unit };
     return {
-      shown: this.t(key, { range: `${min}–${this.amount(high)}` }),
+      ...apartRange(this.t(key, { range: `${min}–${this.amount(high)}` })),
       said: this.t(key, {
         range: this.t('MILL_STATS_SAY_RANGE', {
           min,

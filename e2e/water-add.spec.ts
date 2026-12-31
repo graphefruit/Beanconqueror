@@ -224,3 +224,39 @@ test('a water without a name is not added, and closing with input asks first', a
     WATERS.spring,
   ]);
 });
+
+for (const textSize of ['100%', '200%']) {
+  test.describe(`on the smallest phone with text at ${textSize}`, () => {
+    test.use({ textSize, viewport: { width: 320, height: 568 } });
+
+    test('the message about the converted hardness leaves its values in sight', async ({
+      page,
+    }) => {
+      await startWithWaters(page);
+      await openAddWater(page);
+      await page.getByRole('button', { name: /^Custom water,/ }).click();
+      const inPpm = ', parts per million as calcium carbonate';
+      await waterField(page, `General hardness${inPpm}`).fill('150');
+      await waterField(page, `Total alkalinity${inPpm}`).fill('90');
+      const unit = page.getByRole('button', {
+        name: `Unit of the hardness${inPpm}`,
+      });
+      // The values are then at the foot of the page, where the message shows.
+      await unit.evaluate((row) => row.scrollIntoView({ block: 'end' }));
+      await unit.click();
+      await page.getByRole('radio', { name: /^°dH/ }).click();
+
+      const message = toast(page, 'Hardness converted');
+      await expect(message).toBeVisible();
+      const alkalinity = waterField(
+        page,
+        'Total alkalinity, degrees of German hardness',
+      );
+      await expect(alkalinity).toHaveValue('5');
+      await expect(alkalinity).toBeInViewport({ ratio: 1 });
+      const field = await alkalinity.boundingBox();
+      const over = await message.boundingBox();
+      expect(field!.y + field!.height).toBeLessThanOrEqual(over!.y);
+    });
+  });
+}

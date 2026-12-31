@@ -111,6 +111,10 @@ interface MineralRow {
         color: var(--bq-text-secondary);
       }
     }
+
+    .range {
+      white-space: nowrap;
+    }
   `,
   template: `
     @if (photo(); as path) {
@@ -141,7 +145,9 @@ interface MineralRow {
     @if (khHint(); as hint) {
       <p class="hint">
         <ion-icon name="information-circle-outline" aria-hidden="true" />
-        <span aria-hidden="true">{{ hint.shown }}</span>
+        <span aria-hidden="true"
+          >{{ hint.text }} <span class="range">{{ hint.range }}</span></span
+        >
         <span class="visually-hidden">{{ hint.said }}</span>
       </p>
     }

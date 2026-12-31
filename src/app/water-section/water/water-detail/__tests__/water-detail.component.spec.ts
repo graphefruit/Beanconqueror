@@ -148,6 +148,10 @@ describe('WaterDetailComponent', () => {
     expect(element().querySelector('.hint span')?.textContent).toBe(
       'KH above the SCA recommendation (40–75\u00a0ppm)',
     );
+    // The range never breaks.
+    const range = element().querySelector('.hint .range');
+    expect(range?.textContent).toBe('(40–75\u00a0ppm)');
+    expect(getComputedStyle(range).whiteSpace).toBe('nowrap');
 
     // In the unit of the water, and said in words.
     await show(
