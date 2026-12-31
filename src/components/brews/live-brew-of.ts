@@ -19,7 +19,7 @@ export interface FormOfLiveBrew extends Pick<
 
 /** A brew of the form for the live view, which gets nothing else of it. */
 export function liveBrewOf(
-  session: Pick<BrewSession, 'press'>,
+  session: Pick<BrewSession, 'offers' | 'press'>,
   graph: BrewBrewingGraphComponent,
   { changeFirstDrip, chooseReference, firstDrip, ...form }: FormOfLiveBrew,
 ): LiveBrew {
@@ -42,6 +42,7 @@ export function liveBrewOf(
       resize: (width, height) => graph.resizeMaximized(width, height),
       close: () => graph.closeMaximized(),
     },
+    canZeroPressure: computed(() => session.offers().has('zeroPressure')),
     zeroPressure: () => session.press('zeroPressure'),
   };
 }

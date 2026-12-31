@@ -183,16 +183,26 @@ export function chooseBean(
   );
 }
 
+/** Grind size, speed and timer follow a grinder that somebody chooses, also while new brews start empty. */
 export function chooseMill(
   draft: BrewDraft,
   mill: MillWithBurrs,
   sources: ChoiceSources,
 ): BrewDraft {
+  return withMill(draft, mill, sources, { fills: () => true });
+}
+
+function withMill(
+  draft: BrewDraft,
+  mill: MillWithBurrs,
+  sources: ChoiceSources,
+  follows: Partial<Pick<Asked, 'fills'>> = {},
+): BrewDraft {
   // A stored brew that names none was ground with those that the grinder came with.
   const isKept = draft.entry === 'edit' && draft.values.mill === mill.mill;
   const chosen = mill.mill_burr || isKept ? mill : millNow(mill.mill, sources);
   return withItsFields(draft, sources, (asks) =>
-    changeMill(draft, chosen, asks),
+    changeMill(draft, chosen, { ...asks, ...follows }),
   );
 }
 
@@ -274,7 +284,7 @@ function withOpenMill(draft: BrewDraft, sources: ChoiceSources): BrewDraft {
     return draft;
   }
   const mill = isOpen ? values.mill : firstChoice(sources).mill;
-  return begunWith('mill', chooseMill(draft, { mill }, sources));
+  return begunWith('mill', withMill(draft, { mill }, sources));
 }
 
 function withOpenMethod(draft: BrewDraft, sources: ChoiceSources): BrewDraft {

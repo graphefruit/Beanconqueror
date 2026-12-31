@@ -399,7 +399,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return withStartAxes(this.settings, espresso, this.startAxesOf.axes);
   }
 
-  /** A tap on the pressure, where a sensor measures it. */
+  /** A tap on the pressure, which does nothing where that cannot be set to zero. */
   public resetPressure() {
     this.session().press('zeroPressure');
   }
