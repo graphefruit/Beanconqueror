@@ -11,7 +11,7 @@ import { numberText, stepDecimals } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
-import { addedBurrs, NewBurr } from './burr-rules';
+import { addedBurrs, archivable, BurrMill, NewBurr } from './burr-rules';
 import {
   grindAt,
   grindExample,
@@ -180,6 +180,21 @@ export function scaleSummary(
         key: `MILL_SCALE_SUMMARY_${kind}_STEP`,
         params: { ...range, step: text(step) },
       };
+}
+
+/**
+ * Whether new burrs `uuid` may be discarded. The new base burrs would take the
+ * other new ones with them, and without the last active ones a grinder would
+ * be left with archived burrs only.
+ */
+export function discardable(
+  mill: BurrMill & { readonly burrs: readonly IMillBurr[] },
+  uuid: string,
+): boolean {
+  return (
+    mill.burrs.length === 1 ||
+    (uuid !== mill.config.uuid && archivable(mill, uuid))
+  );
 }
 
 /**

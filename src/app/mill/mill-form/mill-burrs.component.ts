@@ -35,7 +35,10 @@ import {
   keepingInstalled,
   withInstalled,
 } from '../../../stores/mills/burr-rules';
-import { withoutBurr } from '../../../stores/mills/mill-form-rules';
+import {
+  discardable,
+  withoutBurr,
+} from '../../../stores/mills/mill-form-rules';
 import { openChoice } from '../../settings/group/open-choice';
 
 interface BurrRow {
@@ -399,8 +402,7 @@ export class MillBurrsComponent {
           ? this.t('MILL_BURR_STAYS_INSTALLED', { name: this.nameOf(inMill) })
           : '',
       archivable: archivable(this.mill(), uuid),
-      // Discarding the new base burrs would discard the new ones with them.
-      discardable: !stored && !(base && this.mill().burrs.length > 1),
+      discardable: !stored && discardable(this.mill(), uuid),
       nameLabel:
         !stored && base && this.hasBrews() ? 'MILL_BURR_NAME_OLD' : 'NAME',
       name,

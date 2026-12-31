@@ -335,6 +335,29 @@ describe('MillBurrsComponent', () => {
     expect(action('MILL_BURR_ARCHIVE')).toBeUndefined();
   });
 
+  it('offers no discarding for new burrs while all others are archived', async () => {
+    show([burr('c40'), burr('new1')], ['c40']);
+    follow(['c40']);
+    heads()[0].click();
+    heads()[1].click();
+    fixture.detectChanges();
+    expect(action('MILL_BURR_DISCARD')).toBeDefined();
+
+    action('MILL_BURR_ARCHIVE').click();
+    await fixture.whenStable();
+    expect(toast).toHaveBeenCalledOnceWith('new1 are installed now', false);
+    expect(action('MILL_BURR_DISCARD')).toBeUndefined();
+
+    heads()[1].click();
+    fixture.detectChanges();
+    action('MILL_UNARCHIVE').click();
+    await fixture.whenStable();
+    action('MILL_BURR_DISCARD').click();
+    expect(
+      changes.at(-1)?.map(({ config, archived }) => [config.uuid, archived]),
+    ).toEqual([['c40', false]]);
+  });
+
   it('passes on the name of a burr', () => {
     show([burr('c40')]);
     heads()[0].click();
