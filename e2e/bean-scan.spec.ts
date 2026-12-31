@@ -35,7 +35,9 @@ test.describe('on Android', () => {
       type: 'ndef',
       tag: { ndefMessage: [uri('https://example.com')] },
     });
-    await expect(page.getByText('Not a BeanConqueror tag')).toBeVisible();
+    await expect(
+      page.getByText('Not an NFC tag of BeanConqueror'),
+    ).toBeVisible();
 
     // A code of another app: its content, and the camera reads on after "Scan again".
     await native.emit('CameraPreview', 'barcodeScanned', {
@@ -112,7 +114,7 @@ test.describe('on the iPhone', () => {
     await openScan(page, 'Scan pack, camera or NFC');
     const readNfc = page.getByRole('button', { name: 'Read NFC' });
     await readNfc.click();
-    await expect(page.getByText('Reading the tag …')).toBeVisible();
+    await expect(page.getByText('Reading the NFC tag …')).toBeVisible();
     await expect(
       page.getByText('Camera paused while NFC is reading.'),
     ).toBeVisible();

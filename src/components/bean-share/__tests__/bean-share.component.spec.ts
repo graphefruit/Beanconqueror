@@ -147,6 +147,29 @@ describe('BeanShareComponent', () => {
     );
   });
 
+  it('draws a thawed bean with its own sign, not a snowflake in brackets', async () => {
+    const markOf = (host: HTMLElement) =>
+      picture(host).querySelector('.share-bean svg.share-mark path').outerHTML;
+    const frozenDate = '2027-01-10T10:00:00.000Z';
+    const frozen = markOf(
+      await show(makeBean({ frozenDate, frozenId: 'F-7' })),
+    );
+    fixture.destroy();
+
+    const host = await show(
+      makeBean({
+        frozenDate,
+        unfrozenDate: '2027-01-12T10:00:00.000Z',
+        frozenId: 'F-7',
+      }),
+    );
+
+    expect(markOf(host)).not.toBe(frozen);
+    expect(picture(host).querySelector('.share-bean').textContent.trim()).toBe(
+      'Yirgacheffe',
+    );
+  });
+
   it('draws the marks of the bean card inline and names them', async () => {
     const host = await show(
       makeBean({

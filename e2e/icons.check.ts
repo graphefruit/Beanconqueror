@@ -73,6 +73,42 @@ describe('the files of the icons', () => {
     }
   });
 
+  test('are there for each kind of preparation', () => {
+    const rules = readFileSync(
+      join(ASSETS, '../stores/preparations/preparation-type-rules.ts'),
+      'utf8',
+    );
+    const names = [...rules.matchAll(/'(beanconqueror-[a-z0-9-]+)'/g)].map(
+      ([, name]) => name,
+    );
+    assert.ok(names.length > 40);
+    for (const name of names) {
+      assert.ok(icons.includes(`${name}.svg`), name);
+    }
+  });
+
+  // An ion-icon does not come out in a picture, so the signs are copied there.
+  test('are the ones drawn in the shared pictures', () => {
+    const drawn = {
+      'brew-share': ['nodo-snowflake', 'iconoven-thaw'],
+      'bean-share': ['nodo-snowflake', 'iconoven-thaw', 'nodo-flame'],
+    };
+    for (const [picture, signs] of Object.entries(drawn)) {
+      const html = readFileSync(
+        join(ASSETS, `../components/${picture}/${picture}.component.html`),
+        'utf8',
+      );
+      for (const sign of signs) {
+        const paths = svgOf(`beanconqueror-${sign}.svg`).matchAll(
+          / d="([^"]+)"/g,
+        );
+        for (const [, path] of paths) {
+          assert.ok(html.includes(path), `${sign} in ${picture}`);
+        }
+      }
+    }
+  });
+
   // They are masks in another size than the stars and beans they are shown at.
   test('of a rating are scaled to their place, and a half one turns with the text', () => {
     const styles = readFileSync(join(ASSETS, '../app/app.scss'), 'utf8');
@@ -85,6 +121,10 @@ describe('the files of the icons', () => {
       rule('.bean-display .star-half:dir(rtl)'),
       /transform: scaleX\(-1\)/,
     );
+    // Drawn to their edge, so five stars that overlap look like one bar.
+    const brewStars = styles.split('\n  .brew-stars {')[1]?.split('\n  }')[0];
+    assert.ok(brewStars);
+    assert.doesNotMatch(brewStars, /margin[\w-]*:\s*-/);
     const halves = styles.match(/linear-gradient\(\s*90deg[^;]*/g) ?? [];
     assert.equal(halves.length, 2);
     for (const half of halves) {

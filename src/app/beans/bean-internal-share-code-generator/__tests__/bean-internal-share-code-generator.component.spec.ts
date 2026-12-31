@@ -266,6 +266,21 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     expect(outcome()).toBe('The tag is write-protected. Use another tag.');
   });
 
+  it('writes NFC on its button in ink, as large as a fingertip', async () => {
+    await open();
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--bq-text-primary', 'rgb(1, 2, 3)');
+    host.style.setProperty('--bq-touch-target', '44px');
+
+    const button = Array.from(host.querySelectorAll('ion-button')).find(
+      (one) => one.textContent.trim() === 'NFC',
+    );
+    const style = getComputedStyle(button);
+
+    expect(style.getPropertyValue('--color').trim()).toBe('rgb(1, 2, 3)');
+    expect([style.minWidth, style.minHeight]).toEqual(['44px', '44px']);
+  });
+
   it('says nothing when the sheet was closed', async () => {
     const component = await open();
 

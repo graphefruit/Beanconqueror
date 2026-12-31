@@ -7,5 +7,16 @@
   }
   .container {
     display: flex;
+    flex-wrap: wrap;
+
+    // The buttons go below the field where large text leaves it no room.
+    ion-searchbar {
+      flex: 1;
+    }
+
+    .buttons {
+      display: flex;
+      margin-inline-start: auto;
+    }
   }
 }

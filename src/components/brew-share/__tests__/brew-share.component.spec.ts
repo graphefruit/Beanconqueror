@@ -511,6 +511,23 @@ describe('BrewShareComponent', () => {
     );
   });
 
+  it('draws a thawed bean with its own sign, not a snowflake in brackets', async () => {
+    const markOf = (host: HTMLElement) =>
+      picture(host).querySelector('.share-bean svg.share-mark path').outerHTML;
+    const brew = makeBrew();
+    brew.getBean().frozenDate = '2027-01-01';
+    const frozen = markOf(await show(brew));
+    fixture.destroy();
+    brew.getBean().unfrozenDate = '2027-01-03';
+
+    const host = await show(brew);
+
+    expect(markOf(host)).not.toBe(frozen);
+    expect(
+      picture(host).querySelector('.share-bean').textContent,
+    ).not.toContain('(');
+  });
+
   it('tells and logs when the graph cannot be drawn and keeps the card', async () => {
     const error = new Error('no file');
     graphHelper.brewGraphImage.and.rejectWith(error);

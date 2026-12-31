@@ -736,13 +736,12 @@ ion-alert {
         var(--beanconqueror-icon-star-full-color) 50%
       );
     }
-    /** Fix for iphone 5 - beans would be to near **/
+    // Smaller than the beans: five stars fit the column of a small phone and keep a gap.
     .star-half,
     .star-full,
     .star-empty {
-      margin-left: -3px;
-      height: 20px !important;
-      width: 20px !important;
+      height: 17px !important;
+      width: 17px !important;
     }
   }
 

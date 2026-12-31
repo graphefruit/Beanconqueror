@@ -318,9 +318,12 @@ describe('BeanScanComponent', () => {
       nfc.present({ ndefMessage: [uriRecord('https://example.com')] });
       await settle();
 
-      expect(text('.nfc-text')).toBe('Not a BeanConqueror tag');
+      expect(text('.nfc-text')).toBe('Not an NFC tag of BeanConqueror');
       expect(element().querySelector('.nfc.warn')).not.toBeNull();
-      expect(said()).toContain(['Not a BeanConqueror tag', 'assertive']);
+      expect(said()).toContain([
+        'Not an NFC tag of BeanConqueror',
+        'assertive',
+      ]);
       expect(nfc.reading).toBeTrue();
       expect(dismiss).not.toHaveBeenCalled();
     });
@@ -332,7 +335,7 @@ describe('BeanScanComponent', () => {
       await settle();
 
       expect(text('.nfc-text')).toBe(
-        'Not read. Hold your phone still on the tag for 1–2 seconds.',
+        'NFC tag not read. Hold your phone still on it for 1–2 seconds.',
       );
     });
 
@@ -498,7 +501,7 @@ describe('BeanScanComponent', () => {
       expect(nfc.prompts).toEqual([
         'Hold the top of your iPhone near the tag.',
       ]);
-      expect(text('.nfc-text')).toBe('Reading the tag …');
+      expect(text('.nfc-text')).toBe('Reading the NFC tag …');
       expect(text('.aim')).toBe('Camera paused while NFC is reading.');
 
       nfc.present({ ndefMessage: [uriRecord(TAG_LINK)] });
@@ -557,7 +560,7 @@ describe('BeanScanComponent', () => {
       await settle();
 
       expect(text('.nfc-text')).toBe(
-        'Not read. Hold your phone still on the tag for 1–2 seconds.',
+        'NFC tag not read. Hold your phone still on it for 1–2 seconds.',
       );
       expect(button('Read NFC')).toBeDefined();
     });
@@ -571,7 +574,7 @@ describe('BeanScanComponent', () => {
       await settle();
 
       expect(nfc.reading).toBeFalse();
-      expect(text('.nfc-text')).toBe('Not a BeanConqueror tag');
+      expect(text('.nfc-text')).toBe('Not an NFC tag of BeanConqueror');
       expect(camera.startBarcodeScanner).toHaveBeenCalledTimes(1);
     });
 
