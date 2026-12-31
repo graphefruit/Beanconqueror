@@ -39,9 +39,18 @@ import { largeTextOfApp } from '../ui/cell-grid/large-text';
         <ng-content select="[header-slot=end]" />
       </ion-buttons>
       @if (title()) {
-        <div class="titles" [class.rolled]="rolled()">
+        <div
+          class="titles"
+          [class.rolled]="rolled()"
+          [class.two-lines]="large()"
+        >
           <div class="shown">
-            <h1 tabindex="-1" [attr.id]="titleId() || null">{{ title() }}</h1>
+            <h1
+              tabindex="-1"
+              [attr.id]="titleId() || null"
+              [attr.aria-level]="inPane() ? 2 : null"
+              [textContent]="title()"
+            ></h1>
             <div class="line">
               {{ subtitle() }}<ng-content select="[header-line]" />
             </div>
@@ -53,7 +62,6 @@ import { largeTextOfApp } from '../ui/cell-grid/large-text';
               class="running"
               tabindex="-1"
               aria-hidden="true"
-              [class.two-lines]="large()"
               (pointerdown)="$event.preventDefault()"
               (click)="runningPressed.emit()"
             >
@@ -78,6 +86,8 @@ export class HeaderComponent {
   public readonly start = input(false, { transform: booleanAttribute });
   /** By it the page finds its title when that has to take the focus. */
   public readonly titleId = input<string>();
+  /** Beside a list, whose title is the heading of the page. */
+  public readonly inPane = input(false, { transform: booleanAttribute });
   public readonly runningName = input('');
   /** Whether the rest of the head has rolled away; undefined where none does. */
   public readonly rolled = input<boolean>();

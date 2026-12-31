@@ -76,8 +76,7 @@ interface UseText {
  * What the detail of a method shows below its head: its first photo, which
  * opens all of them, the title with the picture of its type, the line of use, the last success, the machine, the
  * accessories, the note and the fields. A page on a phone, the right column
- * on a wide tablet and a modal over a brew give it its head; the tablet puts
- * its bar after the title (`[bqAfterTitle]`).
+ * on a wide tablet and a modal over a brew give it its head.
  */
 @Component({
   selector: 'app-preparation-detail-view',
@@ -137,7 +136,6 @@ interface UseText {
       </span>
       <span class="visually-hidden">{{ useSaid() }}</span>
     </p>
-    <ng-content select="[bqAfterTitle]" />
 
     @if (success(); as card) {
       <h2 class="bq-section-title">

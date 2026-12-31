@@ -949,4 +949,24 @@ describe('WaterPage', () => {
     expect(fixture.componentInstance.query()).toBe('ni');
     expect(names(fixture.componentInstance)).toEqual(['Niche']);
   });
+
+  it('heads the right column with the bar of the details, and counts the filter set', async () => {
+    entries.set([water('Niche'), water('Old', true)]);
+    split.set(true);
+    const fixture = TestBed.createComponent(WaterPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const bar = element.querySelector('app-detail-bar');
+    expect(bar.querySelector('h1').textContent).toBe('BREW_DATA_WATER');
+    expect(bar.querySelector('.back')).toBeNull();
+    expect(element.querySelector('app-list-head .badge')).toBeNull();
+
+    bar.querySelector<HTMLElement>('.edit').click();
+    expect(fixture.componentInstance.editing()?.name).toBe('Niche');
+    fixture.componentInstance.formClosed(false);
+    fixture.componentInstance.showArchive();
+    fixture.detectChanges();
+    expect(element.querySelector('app-list-head .badge').textContent).toBe('1');
+  });
 });

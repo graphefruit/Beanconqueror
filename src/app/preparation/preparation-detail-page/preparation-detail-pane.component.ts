@@ -11,15 +11,24 @@ import {
 } from '@angular/core';
 
 import {
-  CardAction,
-  CardActionsComponent,
-} from '../../../components/ui/card-actions/card-actions.component';
+  IonButton,
+  IonContent,
+  IonFooter,
+  IonHeader,
+  IonIcon,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { flashOutline } from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
-  preparationBar,
+  preparationFoot,
   PreparationRole,
 } from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
@@ -31,52 +40,64 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
 
 /**
  * The detail of a method in the right column beside the list on a wide
- * tablet: no head of its own, the title with its picture, then
- * "Edit · Brew (Barista) · …" on a card; the sheet of "…" has no "Details".
- * Edit and the machine settings open in that column, which the list page
- * decides (`edit`, `machine`); `gone` once the method has left the list.
+ * tablet: the bar of the details without Back, what the page shows and at the
+ * foot its main action; the sheet of "…" has no "Details". Edit and the
+ * machine settings open as the list page decides (`edit`, `machine`); `gone`
+ * once the method has left the list.
  */
 @Component({
   selector: 'app-preparation-detail-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardActionsComponent, PreparationDetailViewComponent],
-  styles: `
-    :host {
-      display: block;
-      padding-top: var(--bq-space-3);
-    }
-
-    .bar-card {
-      margin: var(--bq-space-3) var(--bq-gutter) 0;
-      padding: var(--bq-card-pad);
-      border-radius: var(--bq-radius-card);
-      background: var(--bq-surface-card);
-      box-shadow:
-        var(--bq-shadow-card),
-        inset 0 0 0 1px var(--bq-card-edge);
-      overflow: hidden;
-    }
-  `,
+  host: { class: 'ion-page' },
+  imports: [
+    TranslatePipe,
+    DetailBarComponent,
+    PreparationDetailViewComponent,
+    IonButton,
+    IonContent,
+    IonFooter,
+    IonHeader,
+    IonIcon,
+  ],
+  styleUrl: './preparation-detail.page.scss',
   template: `
-    <app-preparation-detail-view
-      [preparation]="preparation()"
-      [power]="power()"
-      [titleId]="titleId"
-      (switchOn)="switchOn()"
-      (machineSettings)="machine.emit()"
-      (manageTools)="edit.emit()"
-      (fields)="fields()"
-    >
-      <div bqAfterTitle class="bar-card">
-        <app-card-actions
-          [actions]="bar()"
-          [name]="preparation().name"
-          [menuOpen]="menuOpen()"
-          (action)="act($event)"
-          (more)="more()"
-        />
-      </div>
-    </app-preparation-detail-view>
+    <ion-header>
+      <app-detail-bar
+        inPane
+        [title]="'BREW_DATA_PREPARATION_METHOD' | translate"
+        [name]="preparation().name"
+        [menuOpen]="menuOpen()"
+        editLabel="PREPARATION_FORM_EDIT_TITLE"
+        (edit)="edit.emit()"
+        (more)="more()"
+      />
+    </ion-header>
+    <ion-content>
+      <app-preparation-detail-view
+        [preparation]="preparation()"
+        [power]="power()"
+        [titleId]="titleId"
+        (switchOn)="switchOn()"
+        (machineSettings)="machine.emit()"
+        (manageTools)="edit.emit()"
+        (fields)="fields()"
+      />
+    </ion-content>
+    @if (main(); as action) {
+      <ion-footer class="ion-no-border">
+        <div class="foot">
+          <ion-button
+            class="bq-primary"
+            color="accent"
+            expand="block"
+            (click)="act(action.role)"
+          >
+            <ion-icon slot="start" [name]="action.icon" aria-hidden="true" />
+            {{ action.translationKey | translate }}
+          </ion-button>
+        </div>
+      </ion-footer>
+    }
   `,
 })
 export class PreparationDetailPaneComponent {
@@ -96,16 +117,12 @@ export class PreparationDetailPaneComponent {
   protected readonly power = computed(() =>
     this.menu.powerOf(this.preparation().config.uuid),
   );
-  protected readonly bar = computed((): CardAction[] =>
-    preparationBar(this.preparation()).map((entry) => ({
-      id: entry.role,
-      label: entry.translationKey,
-    })),
-  );
+  protected readonly main = computed(() => preparationFoot(this.preparation()));
 
   private readonly asked = computed(() => machineAsked(this.preparation()));
 
   public constructor() {
+    addIcons({ flashOutline });
     // Asked again for another method shown in the column, or another machine.
     effect(() => {
       this.asked();

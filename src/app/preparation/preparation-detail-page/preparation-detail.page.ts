@@ -29,7 +29,7 @@ import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.com
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
+import { preparationFoot } from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { PreparationMenu } from '../preparation-menu';
@@ -129,9 +129,7 @@ export class PreparationDetailPage {
   /** Brew or Barista; an archived method is brought back in the menu. */
   protected readonly main = computed(() => {
     const preparation = this.preparation();
-    return preparation && !preparation.finished
-      ? preparationBar(preparation)[1]
-      : undefined;
+    return preparation && preparationFoot(preparation);
   });
   protected readonly power = computed(() =>
     this.menu.powerOf(this.preparation()?.config.uuid ?? ''),

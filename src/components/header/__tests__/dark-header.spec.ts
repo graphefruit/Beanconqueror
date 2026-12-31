@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { IonHeader, provideIonicAngular } from '@ionic/angular';
 
+import { refreshTextScale } from '../../../classes/angular/text-scale';
 import { HeadLineComponent } from '../head-line.component';
 import { HeaderButtonComponent } from '../header-button.component';
 import { HeaderComponent } from '../header.component';
@@ -194,6 +195,38 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(place(more).from).toBe(794);
   });
 
+  it('keeps a long title to one line that ends in an ellipsis, and has all of it as its text', async () => {
+    const long =
+      'A method with a very long name of its own that nobody can read';
+    host.title.set(long);
+    await render();
+    expect(find('app-header').getBoundingClientRect().height).toBe(52);
+    expect(heading().getBoundingClientRect().height).toBeLessThan(25);
+    expect(getComputedStyle(heading()).textOverflow).toBe('ellipsis');
+    expect(heading().scrollWidth).toBeGreaterThan(heading().clientWidth);
+    expect(heading().textContent.trim()).toBe(long);
+    const [, more] = element().querySelectorAll('ion-button');
+    expect(place(more)).toEqual({ from: 340, top: 6, width: 44 });
+  });
+
+  it('gives it two lines at large text', async () => {
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      host.title.set(
+        'A method with a very long name of its own nobody can read',
+      );
+      await render();
+      const line = parseFloat(getComputedStyle(heading()).lineHeight);
+      expect(Math.round(heading().getBoundingClientRect().height / line)).toBe(
+        2,
+      );
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
   it('sets the title in the middle, also where one side alone has a button', async () => {
     const middle = () => {
       const { from, width } = placeOfWords(heading());
@@ -358,21 +391,6 @@ describe('HeaderComponent on the dark head of a screen', () => {
 
   it('has no such place where nothing rolls away', () => {
     expect(find('.running')).toBeNull();
-  });
-
-  it('lets a long title wrap and grows with it', async () => {
-    host.title.set('Sanremo YOU · Blooming Espresso with a long pause');
-    host.width.set(320);
-    await render();
-
-    const { height } = find('app-header').getBoundingClientRect();
-    expect(height).toBeGreaterThanOrEqual(52);
-    const box = heading().getBoundingClientRect();
-    expect(box.height).toBeGreaterThan(40);
-    expect(box.bottom).toBeLessThanOrEqual(
-      find('app-header').getBoundingClientRect().bottom,
-    );
-    expect(heading().scrollWidth).toBeLessThanOrEqual(heading().clientWidth);
   });
 
   it('goes on above the app of an iPhone, under the status bar', () => {

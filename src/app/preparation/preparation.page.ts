@@ -24,6 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import {
@@ -374,7 +375,7 @@ export class PreparationPage {
     this.open.set(new Set());
     this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
-      this.focusAfterRender('ion-button.filter');
+      this.focusAfterRender(HEAD_FILTER);
     }
   }
 
@@ -385,7 +386,7 @@ export class PreparationPage {
   public resetFilters(): void {
     const before = this.state();
     this.state.set(DEFAULT_LIST_STATE);
-    this.focusAfterRender('ion-button.filter');
+    this.focusAfterRender(HEAD_FILTER);
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -470,7 +471,7 @@ export class PreparationPage {
     }
     this.state.set(back);
     this.open.set(new Set());
-    this.focusAfterRender('ion-button.filter');
+    this.focusAfterRender(HEAD_FILTER);
     return false;
   }
 
@@ -532,7 +533,7 @@ export class PreparationPage {
             root.querySelector<HTMLElement>(
               `[data-preparation="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>('ion-button.filter') ||
+          root.querySelector<HTMLElement>(HEAD_FILTER) ||
           root.querySelector<HTMLElement>('app-add-button button');
         focusWhenShown(target);
       },

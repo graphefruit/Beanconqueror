@@ -242,7 +242,7 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
   await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');
   await expect(card(MILLS.electric)).not.toHaveAttribute('aria-current');
   const hand = page.getByRole('region', { name: MILLS.hand });
-  await hand.getByRole('button', { name: 'Edit', exact: true }).click();
+  await hand.getByRole('button', { name: 'Edit grinder' }).click();
 
   // The form takes the place of the detail; the list stays.
   const form = page.getByRole('region', { name: 'Edit grinder' });
@@ -270,10 +270,10 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
 
   // Closing without changes goes back to the detail, with the focus on Edit.
   const unused = page.getByRole('region', { name: MILLS.unused });
-  await unused.getByRole('button', { name: 'Edit', exact: true }).click();
+  await unused.getByRole('button', { name: 'Edit grinder' }).click();
   await form.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(
-    unused.getByRole('button', { name: 'Edit', exact: true }),
+    unused.getByRole('button', { name: 'Edit grinder' }),
   ).toBeFocused();
   await expect(card(MILLS.hand)).toBeVisible();
 });

@@ -12,7 +12,6 @@ import {
   IonButton,
   IonContent,
   IonHeader,
-  IonIcon,
   ModalController,
 } from '@ionic/angular';
 
@@ -24,6 +23,7 @@ import { ListHeadComponent } from '../../components/list-head/list-head.componen
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import { AddButtonComponent } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { DetailBarComponent } from '../../components/ui/detail/detail-bar.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
@@ -75,11 +75,11 @@ type VesselEntry = DeepReadonly<IVessel>;
     SubordinateHeadingsDirective,
     TranslatePipe,
     HeaderComponent,
+    DetailBarComponent,
     IonHeader,
     IonBackButton,
     IonButton,
     IonContent,
-    IonIcon,
     BarTitleComponent,
     ListHeadComponent,
     AddButtonComponent,

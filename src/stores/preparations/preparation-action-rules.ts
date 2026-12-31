@@ -45,7 +45,7 @@ const A = PREPARATION_ACTION;
 const EDIT: PreparationActionEntry = {
   role: A.EDIT,
   translationKey: 'EDIT',
-  icon: 'pencil-outline',
+  icon: 'create-outline',
 };
 
 const MAIN: Readonly<
@@ -92,6 +92,16 @@ export function preparationBar(
   preparation: PreparationActionFields,
 ): PreparationActionEntry[] {
   return [EDIT, mainAction(preparation)];
+}
+
+/**
+ * The main action at the foot of the detail; none for an archived method, which is
+ * brought back in the menu.
+ */
+export function preparationFoot(
+  preparation: PreparationActionFields,
+): PreparationActionEntry | undefined {
+  return preparation.finished ? undefined : mainAction(preparation);
 }
 
 /** What the menu of a method depends on of it. */

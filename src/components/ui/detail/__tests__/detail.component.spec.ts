@@ -13,6 +13,7 @@ import { DetailHeadComponent } from '../detail-head.component';
   template: `
     <app-detail-bar
       title="Brew"
+      [inPane]="inPane()"
       name="Kiambu AA"
       editLabel="BREW_DETAIL_EDIT"
       (edit)="edits = edits + 1"
@@ -26,6 +27,7 @@ import { DetailHeadComponent } from '../detail-head.component';
   `,
 })
 class HostComponent {
+  public readonly inPane = signal(false);
   public readonly width = signal(360);
   public readonly name = signal('Kiambu AA');
   public edits = 0;
@@ -75,6 +77,20 @@ describe('detail building blocks', () => {
     // Its name with the object is checked in the details that use it.
     edit.click();
     expect(fixture.componentInstance.edits).toBe(1);
+  });
+
+  it('leaves the heading of the page to the list where it stands beside one', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+    const bar = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-bar',
+    );
+    expect(bar.querySelector('h1').getAttribute('aria-level')).toBeNull();
+
+    fixture.componentInstance.inPane.set(true);
+    await fixture.whenStable();
+    expect(bar.querySelector('h1').getAttribute('aria-level')).toBe('2');
+    expect(bar.querySelector('.back')).toBeNull();
   });
 
   it('puts the name in the place of the title once the head has rolled away, and leads back up from it', async () => {

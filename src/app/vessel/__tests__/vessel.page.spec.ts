@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
@@ -28,6 +28,8 @@ import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { VesselActionRunner } from '../../../stores/vessels/vessel-action-runner';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
+import { VesselCardComponent } from '../vessel-card/vessel-card.component';
+import { VesselDetailComponent } from '../vessel-detail/vessel-detail.component';
 import { VesselFormComponent } from '../vessel-form/vessel-form.component';
 import { VesselMergeComponent } from '../vessel-merge/vessel-merge.component';
 import { VesselPage } from '../vessel.page';
@@ -43,6 +45,7 @@ function vessel(
 }
 
 describe('VesselPage', () => {
+  const split = signal(false);
   const entries = signal<readonly DeepReadonly<IVessel>[]>([]);
   const settings = signal<DeepReadonly<ISettings>>(new Settings());
   const hidden = signal<ReadonlySet<string>>(new Set());
@@ -83,6 +86,7 @@ describe('VesselPage', () => {
       ),
     };
     entries.set([]);
+    split.set(false);
     hidden.set(new Set());
     usage.set(new Map());
     settings.set(new Settings());
@@ -112,7 +116,7 @@ describe('VesselPage', () => {
         { provide: UIToast, useValue: { showInfoToast } },
         {
           provide: TabletLayoutService,
-          useValue: { tablet: signal(false), split: signal(false) },
+          useValue: { tablet: signal(false), split },
         },
         { provide: NavController, useValue: { navigateForward } },
         { provide: ReducedMotion, useValue: { on: signal(false) } },
@@ -359,5 +363,30 @@ describe('VesselPage', () => {
   it('says "preparation" in English, not "method"', () => {
     expect(en.VESSEL.PREPARATIONS).toBe('Preparations');
     expect(en.VESSEL.RECENT).not.toMatch(/method/i);
+  });
+
+  it('heads the right column with the bar of the details, and counts the filter set', async () => {
+    entries.set([vessel('Niche'), vessel('Old', 0, true)]);
+    split.set(true);
+    // The card and the detail are tested on their own.
+    TestBed.overrideComponent(VesselPage, {
+      remove: { imports: [VesselCardComponent, VesselDetailComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    const fixture = TestBed.createComponent(VesselPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const bar = element.querySelector('app-detail-bar');
+    expect(bar.querySelector('h1').textContent).toBe('BREW_DATA_VESSEL');
+    expect(bar.querySelector('.back')).toBeNull();
+    expect(element.querySelector('app-list-head .badge')).toBeNull();
+
+    bar.querySelector<HTMLElement>('.edit').click();
+    expect(fixture.componentInstance.editing()?.name).toBe('Niche');
+    fixture.componentInstance.formClosed(false);
+    fixture.componentInstance.showArchive();
+    fixture.detectChanges();
+    expect(element.querySelector('app-list-head .badge').textContent).toBe('1');
   });
 });

@@ -1,4 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService } from '@ngx-translate/core';
@@ -13,7 +16,6 @@ import { PreparationDetailViewComponent } from '../preparation-detail-view.compo
 
 /** What the tests reach of the pane beyond its template. */
 interface PaneView {
-  bar(): { id: string; label: string }[];
   power(): MachinePower;
   menuOpen(): boolean;
   act(role: string): Promise<void>;
@@ -52,20 +54,34 @@ describe('PreparationDetailPaneComponent', () => {
     });
     TestBed.overrideComponent(PreparationDetailPaneComponent, {
       remove: { imports: [PreparationDetailViewComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
-    TestBed.overrideTemplate(PreparationDetailPaneComponent, '');
     fixture = TestBed.createComponent(PreparationDetailPaneComponent);
     fixture.componentRef.setInput('preparation', v60);
     await fixture.whenStable();
     pane = fixture.componentInstance as unknown as PaneView;
   });
 
-  it('has the bar Edit · Brew before More', () => {
-    expect(pane.bar().map((place) => place.label)).toEqual([
-      'EDIT',
-      'PREPARATION_ACTION_BREW',
-    ]);
+  it('has the bar of the details with Edit and "…", and the main action at its foot', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const bar = element.querySelector('ion-header app-detail-bar');
+    expect(bar.querySelector('h1').textContent).toBe(
+      'BREW_DATA_PREPARATION_METHOD',
+    );
+    expect(
+      [...bar.querySelectorAll('ion-button')].map((one) => one.classList[0]),
+    ).toEqual(['edit', 'more']);
     expect(actions.readPower.calls.allArgs()).toEqual([[v60]]);
+
+    const main = element.querySelector<HTMLElement>('ion-footer ion-button');
+    expect(main.textContent.trim()).toBe('PREPARATION_ACTION_BREW');
+    main.click();
+    await fixture.whenStable();
+    expect(actions.run.calls.mostRecent().args[1]).toBe('BREW');
+
+    fixture.componentRef.setInput('preparation', { ...v60, finished: true });
+    await fixture.whenStable();
+    expect(element.querySelector('ion-footer')).toBeNull();
   });
 
   it('asks the list page to edit, from the bar and from the menu', async () => {

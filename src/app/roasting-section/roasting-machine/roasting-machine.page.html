@@ -116,6 +116,7 @@
     [searchable]="showSearch()"
     [query]="query()"
     [filterLabel]="filterSay()"
+    [filterCount]="chips().length"
     (filterPressed)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"

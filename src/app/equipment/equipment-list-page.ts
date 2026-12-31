@@ -14,14 +14,11 @@ import {
 
 import { IonContent, ModalController, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  ellipsisHorizontal,
-  ellipsisHorizontalOutline,
-  pencilOutline,
-} from 'ionicons/icons';
+import { ellipsisHorizontal, ellipsisHorizontalOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ActiveChip } from '../../components/ui/active-chips/active-chips.component';
 import { ScrollAway } from '../../components/ui/add-button/add-button.component';
 import {
@@ -420,7 +417,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   public constructor() {
     // The "…" of a list head is the outline one (V5 3.2).
-    addIcons({ ellipsisHorizontal, ellipsisHorizontalOutline, pencilOutline });
+    addIcons({ ellipsisHorizontal, ellipsisHorizontalOutline });
     const destroyRef = inject(DestroyRef);
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
@@ -566,7 +563,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   private focusFilter(): void {
     focusAfterRender(this.injector, () =>
-      this.host.nativeElement.querySelector<HTMLElement>('ion-button.filter'),
+      this.host.nativeElement.querySelector<HTMLElement>(HEAD_FILTER),
     );
   }
 
@@ -717,7 +714,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       () => {
         const root = this.host.nativeElement;
         const target =
-          root.querySelector<HTMLElement>('.pane-edit, .pane-bar .edit') ??
+          root.querySelector<HTMLElement>('.pane-bar .edit') ??
           root.querySelector<HTMLElement>('.pane-add, .pane-empty button');
         if (target) {
           void focusControl(target);

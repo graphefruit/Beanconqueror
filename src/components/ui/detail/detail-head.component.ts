@@ -138,7 +138,7 @@ import { largeTextOfApp } from '../cell-grid/large-text';
       margin-block-start: var(--bq-space-2);
     }
 
-    :host(.bare) .word {
+    :host(.bare) :is(.word, .part) {
       white-space: normal;
       overflow-wrap: anywhere;
     }

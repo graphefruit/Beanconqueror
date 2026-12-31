@@ -80,18 +80,16 @@
   <!-- Projected content is built even where it is not shown: only with the column. -->
   <div bqDetail class="column">
     @if (split()) {
-      <ion-content>
-        @if (pane(); as preparation) {
-          <app-preparation-detail-pane
-            [preparation]="preparation"
-            (edit)="act(preparation, 'EDIT')"
-            (machine)="openMachine(preparation)"
-            (gone)="chosen.set(null)"
-          />
-        } @else {
-          <h2 [id]="paneTitle" class="visually-hidden">{{ 'PREPARATION_LIST_TITLE' | translate }}</h2>
-        }
-      </ion-content>
+      @if (pane(); as preparation) {
+        <app-preparation-detail-pane
+          [preparation]="preparation"
+          (edit)="act(preparation, 'EDIT')"
+          (machine)="openMachine(preparation)"
+          (gone)="chosen.set(null)"
+        />
+      } @else {
+        <h2 [id]="paneTitle" class="visually-hidden">{{ 'PREPARATION_LIST_TITLE' | translate }}</h2>
+      }
     }
   </div>
 </app-split-view>

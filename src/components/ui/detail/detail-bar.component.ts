@@ -9,7 +9,7 @@ import {
 
 import { IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
+import { createOutline, ellipsisHorizontal } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -30,6 +30,7 @@ import { DetailHeadComponent } from './detail-head.component';
   template: `
     <app-header
       [title]="title()"
+      [inPane]="inPane()"
       [runningName]="name()"
       [rolled]="rolled()"
       (runningPressed)="toTop()"
@@ -44,7 +45,7 @@ import { DetailHeadComponent } from './detail-head.component';
         >
           <ion-icon
             slot="icon-only"
-            name="beanconqueror-chevron-back"
+            name="chevron-back-outline"
             aria-hidden="true"
           />
         </ion-button>
@@ -56,7 +57,7 @@ import { DetailHeadComponent } from './detail-head.component';
         [attr.aria-label]="editLabel() | translate"
         (click)="edit.emit()"
       >
-        <ion-icon slot="icon-only" name="pencil-outline" aria-hidden="true" />
+        <ion-icon slot="icon-only" name="create-outline" aria-hidden="true" />
       </ion-button>
       <ion-button
         header-slot="end"
@@ -94,7 +95,7 @@ export class DetailBarComponent {
   protected readonly rolled = computed(() => this.head()?.rolled());
 
   public constructor() {
-    addIcons({ ellipsisHorizontal, pencilOutline });
+    addIcons({ ellipsisHorizontal, createOutline });
   }
 
   protected toTop(): void {

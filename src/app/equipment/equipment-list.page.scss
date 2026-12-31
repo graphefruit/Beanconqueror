@@ -17,15 +17,6 @@ app-split-view {
   contain: layout;
 }
 
-// Head of the right column: Edit and "…" at its end.
-.pane-head {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: var(--bq-head-row);
-  padding: var(--bq-space-1) calc(var(--bq-head-edge) - var(--bq-head-outset)) 0;
-}
-
 div.pane-empty {
   display: flex;
   flex-direction: column;

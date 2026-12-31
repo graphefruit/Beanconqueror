@@ -199,6 +199,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       width: var(--bq-touch-target);
       height: 100%;
     }
+
+    .searchbar-clear-icon {
+      width: var(--bq-search-icon);
+    }
   }
 
   // On the dark head of a list it is an area of 40 without an edge, in a target
@@ -206,6 +210,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   :is(#{on-head.$ground}) ion-searchbar.bq-search {
     --background: var(--bq-surface-fill);
     --color: var(--bq-text-primary);
+    --clear-button-color: var(--bq-text-secondary);
 
     .searchbar-input {
       min-height: var(--bq-touch-target);
@@ -366,8 +371,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
 
       // The open search takes the place of the whole bar. What it offers lies over the
-      // list, out of the bar.
+      // list, out of the bar; Ionic contains the bar itself, too, which cuts it off.
       &:has(> app-bar-title.searching) {
+        contain: none;
+
         &::part(container) {
           contain: none;
           overflow: visible;
@@ -379,15 +386,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
-    // Its own × closes it.
-    app-bar-title ion-searchbar.bq-search {
-      .searchbar-input {
-        padding-inline-end: var(--bq-touch-target);
-      }
-
-      .searchbar-clear-button {
-        display: none;
-      }
+    // Room for the × that closes it.
+    app-bar-title ion-searchbar.bq-search .searchbar-input {
+      padding-inline-end: var(--bq-touch-target);
     }
 
     // Back is a plain chevron, not the filled circle of the legacy screens.
@@ -1483,6 +1484,20 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     > :first-child {
       border-inline-end: 1px solid var(--bq-border-subtle);
+    }
+  }
+
+  // As narrow as a phone, so the head and the cards of a list keep the edge of a phone.
+  .bq-split:not(.bq-split--list) > .bq-split-list:has(ion-header) {
+    --bq-gutter: var(--bq-space-4);
+
+    ion-header {
+      --bq-head-inset: 0px;
+    }
+
+    ion-content {
+      --padding-start: 0;
+      --padding-end: 0;
     }
   }
 

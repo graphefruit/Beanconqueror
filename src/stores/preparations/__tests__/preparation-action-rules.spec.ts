@@ -5,6 +5,7 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import {
   PreparationActionEntry,
   preparationBar,
+  preparationFoot,
   preparationMenu,
   PreparationRole,
   toolMenu,
@@ -44,6 +45,18 @@ const roles = (entries: readonly PreparationActionEntry[]): PreparationRole[] =>
   entries.map((entry) => entry.role);
 const groups = (menu: readonly (readonly PreparationActionEntry[])[]) =>
   menu.map(roles);
+
+describe('preparationFoot', () => {
+  it('has the main action, none for an archived method', () => {
+    expect(preparationFoot(prep())?.role).toBe('BREW');
+    expect(preparationFoot(prep(PreparationDeviceType.SANREMO_YOU))?.role).toBe(
+      'BARISTA',
+    );
+    expect(
+      preparationFoot(prep(PreparationDeviceType.NONE, { finished: true })),
+    ).toBeUndefined();
+  });
+});
 
 describe('preparationBar', () => {
   it('offers editing and brewing on a card of a method', () => {
