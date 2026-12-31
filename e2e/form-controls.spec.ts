@@ -139,7 +139,7 @@ for (const dark of [false, true]) {
       page.getByRole('dialog', { name: 'Roast style' }),
     ).toBeVisible();
     // The content is slotted into the dialog: it is found on the page.
-    await expect(page.getByRole('radio', { name: /Cinnamon/ })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Unknown' })).toBeChecked();
 
     // The ring of a radio is drawn in its shadow root; the surface is the
     // first background behind it that is not transparent.

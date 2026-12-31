@@ -194,7 +194,7 @@ test('Tab and Shift+Tab go round in a dialog above the page', async ({
   await expectTabGoesRound(
     page,
     close,
-    page.getByRole('button', { name: 'Save' }),
+    page.getByRole('button', { name: /^More fields/ }),
   );
 
   await page.keyboard.press('Escape');

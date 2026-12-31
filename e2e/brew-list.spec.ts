@@ -30,7 +30,7 @@ import { currentMainNavItem, openTab } from './support/navigation';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
-import { toast } from './support/toast';
+import { toast, toastRunsOut } from './support/toast';
 import { isUncovered, scrollToEnd, tallScreen } from './support/virtual-list';
 
 /**
@@ -428,6 +428,8 @@ test('the list stays with the brew after a card action and returns to the top fo
 
   await expect(last).toBeInViewport();
   await expect(brewCardOf(page, firstUuid)).toHaveCount(0);
+  // The message lies over the keys at the foot of the list until its time is over.
+  await toastRunsOut(page, 'Favourite added');
   await expect.poll(() => isUncovered(brewCardHeart(last))).toBe(true);
 
   await brewSearch(page).fill('e');

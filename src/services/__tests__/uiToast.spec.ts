@@ -57,8 +57,9 @@ const TRANSLATIONS: Record<string, string> = {
   FORGET: 'Forget',
   LINK_LOST: 'Link lost',
   TOAST_ERROR: 'Fehler',
-  TOAST_KEYS_ONE_A11Y: '{{first}} available',
-  TOAST_KEYS_TWO_A11Y: '{{first}} and {{second}} available',
+  TOAST_WITH_ONE_KEY_SCREEN_READER: '{{message}}. {{keyName}} available',
+  TOAST_WITH_TWO_KEYS_SCREEN_READER:
+    '{{message}}. {{firstKeyName}} and {{secondKeyName}} available',
 };
 
 class FakeLiveRegion implements LiveRegion {
@@ -336,7 +337,14 @@ describe('UIToast', () => {
       void uiToast.showUndoToast('RESET_DONE');
       await drainMicrotasks();
       const [toast] = toasts;
+      toast.dispatchEvent(new PointerEvent('pointerenter', { clientX: 9 }));
+      toast.dispatchEvent(new PointerEvent('pointermove', { clientX: 12 }));
+      await advance(20_000);
+      expect(toast.closedWith).toBeUndefined();
+
+      toast.dispatchEvent(new PointerEvent('pointerleave'));
       toast.dispatchEvent(new PointerEvent('pointerenter'));
+      toast.dispatchEvent(new PointerEvent('pointerdown'));
       await advance(20_000);
       expect(toast.closedWith).toBeUndefined();
 
@@ -352,6 +360,40 @@ describe('UIToast', () => {
       expect(toast.closedWith).toBe('timeout');
       toast.remove();
     });
+  });
+
+  it('goes in time also where it appears under a mouse that rests there', async () => {
+    const uiToast = createService();
+    void uiToast.showInfoToast('LINK_KEPT');
+    await drainMicrotasks();
+    const at = { clientX: 180, clientY: 650, pointerType: 'mouse' };
+    toasts[0].dispatchEvent(new PointerEvent('pointerenter', at));
+    // The browser tells of the resting mouse once more as the page is laid out.
+    toasts[0].dispatchEvent(new PointerEvent('pointermove', at));
+
+    await advance(INFO_TOAST_DURATION_MS);
+    expect(toasts[0].closedWith).toBe('timeout');
+  });
+
+  it('counts the time to undo only while the message shows, not below a newer one', async () => {
+    const uiToast = createService();
+    const undone = uiToast.showUndoToast('RESET_DONE');
+    await drainMicrotasks();
+    await advance(3000);
+
+    void uiToast.showErrorToast('LINK_LOST');
+    await drainMicrotasks();
+    await advance(10_000);
+    expect(toasts[0].closedWith).toBeUndefined();
+
+    // It shows again with the time that was left.
+    toasts[1].close('cancel');
+    await drainMicrotasks();
+    await advance(UNDO_TOAST_MS - 3000 - 1);
+    expect(toasts[0].closedWith).toBeUndefined();
+    await advance(1);
+    expect(toasts[0].closedWith).toBe('timeout');
+    expect(await undone).toBeFalse();
   });
 
   it('still announces a toast that has no shadow root', async () => {

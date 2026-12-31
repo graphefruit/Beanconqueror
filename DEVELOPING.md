@@ -329,7 +329,8 @@ A toast that says what was done stays 4 s, one with "Undo" 8 s, one with two key
 90 ms for each letter; while VoiceOver or TalkBack is on at least 7 and 15 s
 (`@capacitor/screen-reader`, read once at start and kept current through its `stateChange` event by
 `ScreenReaderState`, `src/services/a11y/screen-reader-state.service.ts`; native only). It never goes
-from under a finger, the mouse or the focus. An error (`showErrorToast()`) stays until it is closed
+from under a finger, the mouse or the focus, and its time stands still while a newer one lies over it.
+An error (`showErrorToast()`) stays until it is closed
 and is the only one that is announced at once. `src/services/toast-place.ts` keeps all of them 12
 above the tab bar, a "+", the foot of the page or dialog on top and the keyboard.
 

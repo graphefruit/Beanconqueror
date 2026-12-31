@@ -300,12 +300,13 @@ export class PreparationMenu {
     to: 'on' | 'off',
   ): Promise<void> {
     const switched = await this.machineLink.switchPower(preparation, to);
+    const [done, failed] = MACHINE_SWITCH_TOASTS[to];
     if (switched) {
       this.learn(preparation.config.uuid, to);
+      void this.uiToast.showInfoToast(done);
+    } else {
+      void this.uiToast.showErrorToast(failed);
     }
-    void this.uiToast.showInfoToast(
-      MACHINE_SWITCH_TOASTS[to][switched ? 0 : 1],
-    );
   }
 
   /**

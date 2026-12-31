@@ -123,7 +123,7 @@ const OWN_LAYOUT = `
     gap: 8px;
   }
   .toast-button-inner { justify-content: center; gap: 6px; }
-  .toast-button-icon { font-size: 1.25rem; }
+  .toast-button-icon { flex: none; font-size: 1.25rem; }
   .toast-layout-stacked .toast-button-group {
     flex: none;
     flex-wrap: wrap;
@@ -184,24 +184,63 @@ function layoutOf(
   };
 }
 
+/** The time a message is shown for. */
+interface ShownTime {
+  /** It shows, or shows again. */
+  run(): void;
+  /** Another one lies over it. */
+  stop(): void;
+}
+
 /**
- * Closes `toast` after `duration`, but not from under a finger, the mouse or
- * the focus: then a moment after they have left it.
+ * Closes `toast` once it was shown for `duration`, without one never; not from
+ * under a finger, the mouse or the focus, but a moment after they have left it.
+ * It may appear under a mouse that rests: that counts once it moves.
  */
-function closeAfter(toast: HTMLIonToastElement, duration: number): void {
+function shownFor(
+  toast: HTMLIonToastElement,
+  duration: number | undefined,
+): ShownTime {
   let isOn = false;
-  let timer: ReturnType<typeof setTimeout>;
+  let rests = '';
+  let left = duration;
+  let since = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const place = ({ clientX, clientY }: PointerEvent) => `${clientX} ${clientY}`;
   const close = () => {
+    timer = undefined;
     if (isOn || document.activeElement === toast) {
-      timer = setTimeout(close, AFTER_USE_MS);
+      left = AFTER_USE_MS;
+      run();
       return;
     }
+    left = undefined;
     void toast.dismiss(undefined, 'timeout');
   };
-  toast.addEventListener('pointerenter', () => (isOn = true));
+  const run = () => {
+    if (left !== undefined && timer === undefined) {
+      since = Date.now();
+      timer = setTimeout(close, left);
+    }
+  };
+  const stop = () => {
+    if (left !== undefined && timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      left = Math.max(0, left - (Date.now() - since));
+    }
+  };
+  toast.addEventListener('pointerenter', (event) => (rests = place(event)));
+  toast.addEventListener('pointermove', (event) => {
+    isOn ||= place(event) !== rests;
+  });
+  toast.addEventListener('pointerdown', () => (isOn = true));
   toast.addEventListener('pointerleave', () => (isOn = false));
-  timer = setTimeout(close, duration);
-  void toast.onDidDismiss().then(() => clearTimeout(timer));
+  void toast.onDidDismiss().then(() => {
+    stop();
+    left = undefined;
+  });
+  return { run, stop };
 }
 
 function addOwnLayout(toast: HTMLElement): void {
@@ -255,6 +294,8 @@ export class UIToast {
   private readonly screenReader = inject(ScreenReaderState);
   /** The toasts shown by their key, which a newer one replaces. */
   private readonly keyed = new Map<string, HTMLIonToastElement>();
+  /** Those at the foot, from the oldest; only the last one shows (_bq-blocks.scss). */
+  private readonly atFoot: ShownTime[] = [];
 
   public constructor() {
     addIcons({
@@ -455,7 +496,7 @@ export class UIToast {
       icon,
       header,
       buttons,
-      // It closes itself (`closeAfter`), as Ionic does not wait for a finger on it.
+      // It closes itself (`shownFor`), as Ionic does not wait for a finger on it.
       duration: 0,
       position: 'bottom',
       animated: false,
@@ -471,9 +512,13 @@ export class UIToast {
     if (buttons.length > 0) {
       bringInReach(toast);
     }
-    if (duration !== undefined) {
-      closeAfter(toast, Math.max(duration, message.length * MS_PER_LETTER));
-    }
+    const time = shownFor(
+      toast,
+      duration && Math.max(duration, message.length * MS_PER_LETTER),
+    );
+    this.atFoot.at(-1)?.stop();
+    this.atFoot.push(time);
+    time.run();
     const leave = keepAtFoot(toast, above);
     await this.present(
       toast,
@@ -481,6 +526,8 @@ export class UIToast {
       isError ? 'assertive' : 'polite',
     );
     const { role } = await toast.onDidDismiss();
+    this.atFoot.splice(this.atFoot.indexOf(time), 1);
+    this.atFoot.at(-1)?.run();
     leave();
     untie?.();
     return role;
@@ -572,12 +619,16 @@ export class UIToast {
 
   /** The message, and what can be done about it: "…. Show and Undo available". */
   private saidWith(message: string, ...keys: string[]): string {
-    const key = keys.length > 1 ? 'TOAST_KEYS_TWO_A11Y' : 'TOAST_KEYS_ONE_A11Y';
-    const possible = this.translate.instant(key, {
-      first: keys[0],
-      second: keys[1],
-    }) as string;
-    return `${message}. ${possible}`;
+    return keys.length > 1
+      ? (this.translate.instant('TOAST_WITH_TWO_KEYS_SCREEN_READER', {
+          message,
+          firstKeyName: keys[0],
+          secondKeyName: keys[1],
+        }) as string)
+      : (this.translate.instant('TOAST_WITH_ONE_KEY_SCREEN_READER', {
+          message,
+          keyName: keys[0],
+        }) as string);
   }
 
   private textOf(message: string, translate = true): string {

@@ -285,16 +285,23 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // The title of a form is as large as every title of a page, but wraps
   // instead of ending in an ellipsis: in place of ion-title, which keeps one
-  // line.
+  // line. As with `app-header` the head has room for two lines.
   ion-toolbar.bq-head .bq-form-title {
     flex: 1;
     min-width: 0;
-    padding: var(--bq-space-2);
+    padding-inline: var(--bq-space-2);
     font-size: var(--bq-type-head-title);
     font-weight: 600;
-    line-height: var(--bq-leading-heading);
+    line-height: 1.1;
     overflow-wrap: break-word;
-    hyphens: auto;
+    hyphens: manual;
+
+    > [role='heading'] {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
   }
 
   // ── The dark head of a page (_on-head.scss) ───────────────────────────────
@@ -663,20 +670,25 @@ $bq-page: ':where(.bq-page):is(html *)';
   ion-toolbar.bq-head .bq-form-title.centred {
     padding-inline-end: calc(var(--bq-touch-target) + var(--bq-space-2));
     text-align: center;
-    hyphens: manual;
   }
 
   // Beside "Save" it moves to the middle as far as it has the room, and else
-  // takes all of it, over two lines: the room before it gives way first.
+  // takes all of it, over two lines: most of what gives way is the room before it.
   ion-toolbar.bq-head:has(app-head-save) :is(.titles, .bq-form-title.centred) {
     display: flex;
     align-items: center;
     padding-inline: 0 var(--bq-space-1);
-    hyphens: auto;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 0 9999 var(--bq-space-4);
+    }
 
     &::before {
-      content: '';
-      flex: 0 9999 calc(var(--bq-touch-target) + var(--bq-space-1) / 2);
+      flex-basis: calc(
+        var(--bq-touch-target) + var(--bq-space-1) / 2 + var(--bq-space-4)
+      );
     }
 
     > :first-child {
@@ -2065,7 +2077,8 @@ $bq-page: ':where(.bq-page):is(html *)';
   &::part(content) {
     min-width: 0;
     padding: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
 
   &::part(header) {
@@ -2121,9 +2134,15 @@ $bq-page: ':where(.bq-page):is(html *)';
   --max-height: 70vh;
 }
 
-:root ion-toast.bq-toast-keys::part(container) {
-  padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 1.5)
-    calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+:root ion-toast.bq-toast-keys {
+  &::part(container) {
+    padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 1.5)
+      calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+  }
+
+  &::part(content) {
+    padding-block: var(--bq-space-2);
+  }
 }
 
 // Two keys below the words, or one at large text, over the whole width. Only the
@@ -2164,5 +2183,10 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   &::part(content) {
     padding-block: calc(var(--bq-space-1) * 2.5);
+  }
+
+  // Its room goes to the words; "Error" and the edge say the same.
+  &.bq-toast-large::part(icon) {
+    display: none;
   }
 }

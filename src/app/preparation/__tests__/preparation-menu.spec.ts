@@ -89,7 +89,10 @@ describe('PreparationMenu', () => {
       'showAssociatedBrews',
       'addBrewWithPreparation',
     ]);
-    toast = jasmine.createSpyObj<UIToast>('Toast', ['showInfoToast']);
+    toast = jasmine.createSpyObj<UIToast>('Toast', [
+      'showInfoToast',
+      'showErrorToast',
+    ]);
     link = jasmine.createSpyObj<MachineLink>('MachineLink', [
       'readPower',
       'switchPower',
@@ -207,9 +210,10 @@ describe('PreparationMenu', () => {
 
     link.switchPower.and.resolveTo(false);
     await menu.run(sanremo, 'TURN_MACHINE_OFF', () => undefined);
-    expect(toast.showInfoToast.calls.allArgs()).toContain([
+    expect(toast.showErrorToast).toHaveBeenCalledOnceWith(
       'TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK',
-    ]);
+    );
+    expect(toast.showInfoToast).toHaveBeenCalledTimes(1);
     expect(menu.powers().get('p1')).toBe('on');
   });
 

@@ -83,7 +83,10 @@ describe('the state of a machine on all its screens', () => {
         { provide: UIAnalytics, useValue: {} },
         {
           provide: UIToast,
-          useValue: { showInfoToast: () => Promise.resolve() },
+          useValue: {
+            showInfoToast: () => Promise.resolve(),
+            showErrorToast: () => Promise.resolve(),
+          },
         },
         { provide: ModalController, useValue: {} },
         { provide: NavController, useValue: {} },

@@ -125,7 +125,8 @@ const ROAST_TYPES: readonly ChoiceOption<string>[] = Object.keys(
 
 const NBSP = '\u00a0';
 /** A dot between two plain texts, kept on the line of both: it never starts or ends a line. */
-const DOT = `${NBSP}·${NBSP}`;
+// A long message breaks behind it.
+const DOT = `${NBSP}· `;
 
 const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
   roast_length: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',
@@ -616,10 +617,12 @@ export class RoastFormComponent {
           count: fill.kept,
         }),
     ].filter((text) => text);
-    void this.uiToast.showInfoToast(
-      said.length ? said.join(DOT) : this.text('ROAST_LAST_ALREADY'),
-      false,
-    );
+    const message = said.join(DOT) || this.text('ROAST_LAST_ALREADY');
+    if (fill.taken) {
+      void this.uiToast.showInfoToast(message, false);
+    } else {
+      void this.uiToast.showNoteToast(message, false);
+    }
   }
 
   protected save(): Promise<void> {

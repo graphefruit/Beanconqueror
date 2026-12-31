@@ -432,7 +432,7 @@ describe('RoastFormComponent', () => {
       expect(field('ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE').value).toBe(
         '8:00',
       );
-      expect(text()).toContain('2:30\u00a0·\u00a024');
+      expect(text()).toContain('2:30\u00a0· 24');
 
       await type(length, '7:75');
       await leave(length);
@@ -517,7 +517,7 @@ describe('RoastFormComponent', () => {
       expect(warning()).toBe('more than 0\u00a0g');
       await save();
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_RECORDED\u00a0·\u00a00\u00a0g left',
+        'ROAST_RECORDED\u00a0· 0\u00a0g left',
       );
     });
 
@@ -564,9 +564,27 @@ describe('RoastFormComponent', () => {
       );
       expect(field('BEAN_DATA_WEIGHT_AFTER_ROASTING').value).toBe('');
       expect(showInfoToast).toHaveBeenCalledWith(
-        'ROAST_LAST_TAKEN_OTHER\u00a0·\u00a0ROAST_LAST_KEPT_ONE',
+        'ROAST_LAST_TAKEN_OTHER\u00a0· ROAST_LAST_KEPT_ONE',
         false,
       );
+    });
+
+    it('shows no tick where nothing of the last roast was taken over', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      const button = element().querySelector<HTMLElement>('button.add-row');
+      button.click();
+      await render();
+      expect(showInfoToast).toHaveBeenCalledTimes(1);
+
+      button.click();
+      await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '10:00');
+      button.click();
+
+      expect(showInfoToast).toHaveBeenCalledTimes(1);
+      expect(showNoteToast.calls.allArgs()).toEqual([
+        ['ROAST_LAST_ALREADY', false],
+        ['ROAST_LAST_KEPT_ONE', false],
+      ]);
     });
 
     it('stores the roasted bean once, with the note of this roast, and can take it back', async () => {
@@ -587,7 +605,7 @@ describe('RoastFormComponent', () => {
       expect(closed).toHaveBeenCalledOnceWith(true);
       expect(showUndoToast).toHaveBeenCalledWith(
         // 3,000 g less the 120 g of the last roast and the 120 g of this one.
-        'ROAST_RECORDED\u00a0·\u00a0left 2,760\u00a0g',
+        'ROAST_RECORDED\u00a0· left 2,760\u00a0g',
       );
       // Taken back: only the bean of before is left.
       expect(db.uuids('BEANS')).toEqual(['last']);
@@ -835,7 +853,7 @@ describe('RoastFormComponent', () => {
 
       expect(db.writes('BEANS')).toBe(writes + 1);
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_SAVED\u00a0·\u00a0ROAST_HEAD_LEFT',
+        'ROAST_SAVED\u00a0· ROAST_HEAD_LEFT',
       );
       expect(withoutConfig(stored('roasted'))).toEqual(
         withoutConfig({
@@ -974,7 +992,7 @@ describe('RoastFormComponent', () => {
       );
       expect(withoutConfig(stored('other'))).toEqual(withoutConfig(other));
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_SAVED_PARTS_OTHER\u00a0·\u00a0ROAST_HEAD_LEFT',
+        'ROAST_SAVED_PARTS_OTHER\u00a0· ROAST_HEAD_LEFT',
       );
     });
   });

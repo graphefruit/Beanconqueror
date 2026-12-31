@@ -20,13 +20,32 @@ const CHANGES = [
 /** The upper edge of the keyboard, which lies over the page on a phone. */
 let keyboardTop = Number.POSITIVE_INFINITY;
 
-window.addEventListener('keyboardWillShow', (event) => {
-  const { keyboardHeight = 0 } = event as Event & { keyboardHeight?: number };
-  keyboardTop = window.innerHeight - keyboardHeight;
-});
-window.addEventListener('keyboardWillHide', () => {
-  keyboardTop = Number.POSITIVE_INFINITY;
-});
+/**
+ * The page as it was before the keyboard came: an iPhone makes it smaller for
+ * that, and tells of the keyboard once more when it changes.
+ */
+let before: { readonly width: number; readonly height: number } | undefined;
+
+// Capturing, like `place` in `keepAtFoot`: WebKit calls those first, and in turn.
+window.addEventListener(
+  'keyboardWillShow',
+  (event) => {
+    const { keyboardHeight = 0 } = event as Event & { keyboardHeight?: number };
+    if (before?.width !== window.innerWidth) {
+      before = { width: window.innerWidth, height: window.innerHeight };
+    }
+    keyboardTop = before.height - keyboardHeight;
+  },
+  true,
+);
+window.addEventListener(
+  'keyboardWillHide',
+  () => {
+    before = undefined;
+    keyboardTop = Number.POSITIVE_INFINITY;
+  },
+  true,
+);
 
 /** Shown, and on the page shown, not one hidden below it. */
 function isShown(element: HTMLElement): boolean {

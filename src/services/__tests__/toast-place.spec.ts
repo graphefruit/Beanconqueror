@@ -21,6 +21,13 @@ describe('the place of a short message', () => {
 
   const fromBelow = (edge: number) => Math.round(window.innerHeight - edge);
 
+  beforeEach(() => {
+    // What other tests have left on the page would count as a foot, or lie over it.
+    document
+      .querySelectorAll('ion-modal, ion-footer, ion-tab-bar, app-add-button')
+      .forEach((left) => left.remove());
+  });
+
   afterEach(() => {
     window.dispatchEvent(new Event('keyboardWillHide'));
     made.splice(0).forEach((element) => element.remove());
@@ -71,6 +78,25 @@ describe('the place of a short message', () => {
 
     window.dispatchEvent(new Event('keyboardWillHide'));
     expect(fromBelow(footEdge())).toBe(56);
+  });
+
+  it('is on the edge of a page that was made smaller for the keyboard, also as that changes', () => {
+    const height = spyOnProperty(window, 'innerHeight').and.returnValue(844);
+    spyOnProperty(window.visualViewport, 'height').and.returnValue(844);
+    const keyboard = (keyboardHeight: number) =>
+      window.dispatchEvent(
+        Object.assign(new Event('keyboardWillShow'), { keyboardHeight }),
+      );
+    keyboard(336);
+    expect(footEdge()).toBe(508);
+
+    height.and.returnValue(508);
+    expect(footEdge()).toBe(508);
+    keyboard(336);
+    expect(footEdge()).toBe(508);
+    keyboard(290);
+    height.and.returnValue(554);
+    expect(footEdge()).toBe(554);
   });
 
   it('stays 12 above it as it changes, until it is gone', () => {

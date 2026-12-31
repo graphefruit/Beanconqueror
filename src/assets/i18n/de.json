@@ -1428,8 +1428,8 @@
     "GRAPH_FLOW_PROFILE_SAVE_FAILED": "Das Flussprofil konnte nicht gespeichert werden, daher wurde auch der Graph nicht gespeichert. Bitte versuche es noch einmal.",
     "NAV_GRAPH_SECTION": "Referenzkurven",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Archivierte Referenzkurven anzeigen",
-    "EDIT_GRAPH": "Referenzkurve bearbeiten",
-    "ADD_GRAPH": "Referenzkurve hinzufügen",
+    "EDIT_GRAPH": "Referenz\u00adkurve bearbeiten",
+    "ADD_GRAPH": "Referenz\u00adkurve hinzufügen",
     "GRAPH": {
         "PLACE_HOLDER": {
             "NAME": "Name der Referenzkurve",
@@ -5114,8 +5114,8 @@
     "ROASTING_MACHINE_DELETED_ROASTS_MANY": "\u00a0· {{count}} Röstungen ohne Maschine",
     "ROASTING_MACHINE_DELETED_ROASTS_OTHER": "\u00a0· {{count}} Röstungen ohne Maschine",
     "ROASTING_MACHINE_EDIT_SAY": "Röstmaschine bearbeiten",
-    "ROASTING_MACHINE_FORM_NEW": "Neue Röstmaschine",
-    "ROASTING_MACHINE_FORM_EDIT": "Röstmaschine bearbeiten",
+    "ROASTING_MACHINE_FORM_NEW": "Neue Röst\u00admaschine",
+    "ROASTING_MACHINE_FORM_EDIT": "Röst\u00admaschine bearbeiten",
     "ROASTING_MACHINE_ADDED_FOR_ROAST": "„{{name}}“ angelegt und für diese Röstung gewählt.",
     "ROASTING_MACHINE_PICK_TITLE": "Röstmaschine wählen",
     "ROASTING_MACHINE_PICK_RECENT_GREEN": "Zuletzt mit diesem Rohkaffee",
@@ -5292,8 +5292,8 @@
     "FORM_DISCARD_KEEP": "Weiter bearbeiten",
     "FORM_DISCARD_YES": "Verwerfen",
     "TOAST_ERROR": "Fehler",
-    "TOAST_KEYS_ONE_A11Y": "{{first}} möglich",
-    "TOAST_KEYS_TWO_A11Y": "{{first}} und {{second}} möglich",
+    "TOAST_WITH_ONE_KEY_SCREEN_READER": "{{message}}. {{keyName}} möglich",
+    "TOAST_WITH_TWO_KEYS_SCREEN_READER": "{{message}}. {{firstKeyName}} und {{secondKeyName}} möglich",
     "SCALE_SEARCH": {
         "SEARCHING": "sucht …",
         "BLUETOOTH_OFF": "Bluetooth ist aus",

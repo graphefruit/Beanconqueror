@@ -46,6 +46,7 @@ describe('PreparationFormComponent', () => {
   let modalDismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let storedBrewsOf: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   let entries: ReturnType<typeof signal<IPreparation[]>>;
   let settings: Settings;
   let helper: Record<string, unknown>;
@@ -99,6 +100,7 @@ describe('PreparationFormComponent', () => {
     create = jasmine.createSpy('create');
     modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
+    showNoteToast = jasmine.createSpy('showNoteToast').and.resolveTo();
     settings = new Settings();
     helper = {};
     storedBrewsOf = jasmine.createSpy('storedBrewsOf').and.returnValue([]);
@@ -148,7 +150,7 @@ describe('PreparationFormComponent', () => {
           provide: UIImage,
           useValue: { deleteAddedPhotos: () => Promise.resolve() },
         },
-        { provide: UIToast, useValue: {} },
+        { provide: UIToast, useValue: { showNoteToast } },
         { provide: UIAlert, useValue: {} },
         { provide: RequiredFields, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent } },
@@ -764,10 +766,10 @@ describe('PreparationFormComponent', () => {
       await form().close();
       expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
       expect(saveTool).toHaveBeenCalledTimes(1);
+      expect(showNoteToast).toHaveBeenCalledTimes(1);
     });
 
     describe('saying what is archived on saving', () => {
-      let showNoteToast: jasmine.Spy;
       const chip = (name: string) =>
         [
           ...element().querySelectorAll<HTMLElement>(
@@ -782,11 +784,6 @@ describe('PreparationFormComponent', () => {
           until: jasmine.anything(),
         }),
       ];
-
-      beforeEach(() => {
-        showNoteToast = jasmine.createSpy('showNoteToast').and.resolveTo();
-        Object.assign(TestBed.inject(UIToast), { showNoteToast });
-      });
 
       it('says it for a stored accessory taken off, with how many brews keep it', async () => {
         storedBrewsOf.and.returnValue([

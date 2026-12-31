@@ -5292,8 +5292,8 @@
     "FORM_DISCARD_KEEP": "Keep editing",
     "FORM_DISCARD_YES": "Discard",
     "TOAST_ERROR": "Error",
-    "TOAST_KEYS_ONE_A11Y": "{{first}} available",
-    "TOAST_KEYS_TWO_A11Y": "{{first}} and {{second}} available",
+    "TOAST_WITH_ONE_KEY_SCREEN_READER": "{{message}}. {{keyName}} available",
+    "TOAST_WITH_TWO_KEYS_SCREEN_READER": "{{message}}. {{firstKeyName}} and {{secondKeyName}} available",
     "SCALE_SEARCH": {
         "SEARCHING": "searching …",
         "BLUETOOTH_OFF": "Bluetooth is off",
