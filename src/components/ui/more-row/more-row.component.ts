@@ -85,8 +85,9 @@ import { TranslatePipe } from '@ngx-translate/core';
       line-clamp: 2;
     }
 
+    /* Text, but never larger than the heading, which stops growing. */
     .count {
-      font-size: var(--bq-type-body);
+      font-size: min(var(--bq-type-body), 24px);
       color: var(--bq-text-secondary);
       font-weight: 400;
     }

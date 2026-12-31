@@ -92,5 +92,12 @@ describe('MoreRowComponent', () => {
     const count = getComputedStyle(button().querySelector('.count'));
     expect(count.fontSize).toBe('16px');
     expect(count.fontWeight).toBe('400');
+
+    // Large text: the heading stops growing, what follows it stays smaller.
+    host.style.setProperty('--bq-type-form-head', '26px');
+    host.style.setProperty('--bq-type-body', '32px');
+    expect(getComputedStyle(button().querySelector('.count')).fontSize).toBe(
+      '24px',
+    );
   });
 });

@@ -68,6 +68,21 @@ describe('a card of rows and the heading above it', () => {
     );
   });
 
+  it('keeps the order of the headings at large text', async () => {
+    document.documentElement.style.fontSize = '200%';
+    const host = await show(
+      ['page-title', 'section', 'state-head', 'form-head']
+        .map((name) => `<b style="font-size: var(--bq-type-${name})"></b>`)
+        .join(''),
+    );
+    const sizes = [...host.querySelectorAll('b')].map(
+      (part) => getComputedStyle(part).fontSize,
+    );
+    document.documentElement.style.fontSize = '';
+
+    expect(sizes).toEqual(['32px', '30px', '28px', '26px']);
+  });
+
   it('starts the title of a tab at the edge of the cards below, as strong as that of a list', async () => {
     const host = await show(
       '<ion-toolbar class="bq-head bq-head--main"><ion-title>Profile</ion-title></ion-toolbar>',
