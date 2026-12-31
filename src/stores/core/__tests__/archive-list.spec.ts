@@ -1,4 +1,10 @@
-import { archiveListRows, nameMatching } from '../archive-list';
+import {
+  archiveListRows,
+  byGroup,
+  inGroups,
+  ListGroups,
+  nameMatching,
+} from '../archive-list';
 
 describe('archiveListRows', () => {
   const grinder = (name: string) => ({ name, config: { uuid: name } });
@@ -56,6 +62,67 @@ describe('archiveListRows', () => {
       card(lists.archive[0]),
     ]);
     expect(archiveListRows(lists, 'archive', 'eur', true)).toEqual([]);
+  });
+});
+
+describe('the groups of a list', () => {
+  interface Part {
+    readonly name: string;
+    readonly use: string;
+    readonly config: { readonly uuid: string };
+  }
+  const part = (name: string, use: string): Part => ({
+    name,
+    use,
+    config: { uuid: name },
+  });
+  const groups: ListGroups<Part> = {
+    title: 'Use',
+    options: [
+      { value: 'any', label: 'General' },
+      { value: 'espresso', label: 'Espresso' },
+    ],
+    valueOf: (entry) => entry.use,
+  };
+  const parts = [
+    part('Tamper', 'espresso'),
+    part('Basket', 'espresso'),
+    part('Scale', 'any'),
+    part('Relic', 'gone'),
+  ];
+  const names = (some: readonly Part[]) => some.map((one) => one.name);
+
+  it('keep the entries of those picked, or all of them', () => {
+    expect(names(inGroups(parts, groups, ['any']))).toEqual(['Scale']);
+    expect(inGroups(parts, groups, [])).toBe(parts);
+    expect(inGroups(parts, undefined, ['any'])).toBe(parts);
+  });
+
+  it('order the entries, those of one group as they were', () => {
+    expect(names(byGroup(parts, groups))).toEqual([
+      'Relic',
+      'Scale',
+      'Tamper',
+      'Basket',
+    ]);
+  });
+
+  it('head their entries in that same order, and lose none', () => {
+    const rows = archiveListRows(
+      { open: parts, archive: [] },
+      'open',
+      '',
+      true,
+      groups,
+    );
+
+    expect(
+      rows.flatMap((row) => (row.kind === 'card' ? [row.entry] : [])),
+    ).toEqual(byGroup(parts, groups));
+    expect(rows.filter((row) => row.kind === 'group')).toEqual([
+      { kind: 'group', key: 'group-any', label: 'General', count: 1 },
+      { kind: 'group', key: 'group-espresso', label: 'Espresso', count: 2 },
+    ]);
   });
 });
 
