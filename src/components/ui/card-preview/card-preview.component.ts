@@ -12,7 +12,7 @@ import {
   CARD_LEVELS,
   CardLevel,
 } from '../../../interfaces/parameter/iCardLevel';
-import { ChipGroupComponent } from '../chip-group/chip-group.component';
+import { SegmentComponent } from '../segment/segment.component';
 
 /** The views the preview can show, smallest first. */
 const LEVELS = CARD_LEVELS.map((level) => ({
@@ -22,26 +22,23 @@ const LEVELS = CARD_LEVELS.map((level) => ({
 
 /**
  * The frame of the preview of a list card, only to look at: its title, the
- * view chosen with chips (a named radio group), a note when it shows
+ * view chosen with the segment, a note when it shows
  * examples instead of an entry, and the card (the content) with its own
  * margins. A card of examples carries the class `bq-sample-card`.
  */
 @Component({
   selector: 'app-card-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ChipGroupComponent],
+  imports: [TranslatePipe, SegmentComponent],
   styleUrl: './card-preview.component.scss',
   template: `
     <section [attr.aria-labelledby]="headId()">
       <h2 class="bq-section-title" [id]="headId()">
         {{ 'CARD_PREVIEW_TITLE' | translate }}
       </h2>
-      <p class="legend" aria-hidden="true">
-        {{ 'CARD_PREVIEW_LEVEL' | translate }}
-      </p>
-      <app-chip-group
+      <app-segment
         class="levels"
-        [label]="'CARD_PREVIEW_LEVEL' | translate"
+        label="CARD_PREVIEW_LEVEL"
         [options]="levels"
         [(value)]="level"
       />
