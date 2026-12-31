@@ -188,9 +188,9 @@ export class MillCommands {
    * move to it with their burrs set (in one save), then they are archived.
    * The target gets base burrs named `baseName` when it has none. Each step
    * leaves the data whole: when the brews are not saved, the target gets
-   * its burrs from before back, and each grinder its Bluetooth device. Resolves `moved` when only archiving the
-   * picks failed: the brews are with the target then, and merging again
-   * finishes it.
+   * its burrs from before back, and each grinder its Bluetooth device.
+   * Resolves `moved` when only archiving the picks failed: the brews are with
+   * the target then, and merging again finishes it.
    */
   public merge(
     targetUuid: string,

@@ -96,6 +96,7 @@ describe('grinder link rules', () => {
 
     it('knows it by its name when another phone gives it another id', () => {
       expect(is('other', 'invented grinder 1')).toBeTrue();
+      expect(is('other', 'INVENTED Grinder 1')).toBeTrue();
       expect(is('other', 'invented grinder 2')).toBeFalse();
     });
 

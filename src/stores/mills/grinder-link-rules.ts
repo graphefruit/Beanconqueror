@@ -27,6 +27,9 @@ export type FoundGrinder = Readonly<
     Partial<Pick<IConnectedMillDevice, 'label' | 'stayConnected'>>
 >;
 
+const isSame = (one: string, other: string): boolean =>
+  one.toLowerCase() === other.toLowerCase();
+
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
@@ -54,7 +57,7 @@ export function storedGrinder(
 
 /**
  * Whether `device` is the one of `mill`: by its id, or by its name, as each
- * iPhone gives a device an id of its own.
+ * iPhone gives a device an id of its own. Capitals make no difference.
  */
 export function isGrinderOf(
   mill: WithDevice,
@@ -63,8 +66,8 @@ export function isGrinderOf(
   const stored = storedGrinder(mill);
   return (
     !!stored &&
-    (stored.bluetoothId.toLowerCase() === id.toLowerCase() ||
-      (name !== '' && stored.bluetoothName === name))
+    (isSame(stored.bluetoothId, id) ||
+      (name !== '' && isSame(stored.bluetoothName, name)))
   );
 }
 
@@ -135,7 +138,7 @@ export function grinderStanding(
   if (connected && isGrinderOf(mill, connected)) {
     return 'connected';
   }
-  if (search?.id.toLowerCase() !== stored.bluetoothId.toLowerCase()) {
+  if (!search || !isSame(search.id, stored.bluetoothId)) {
     return 'away';
   }
   switch (search.state) {

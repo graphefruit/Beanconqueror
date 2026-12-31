@@ -283,6 +283,23 @@ describe('MillCommands', () => {
       expect(storedOne('b').name).toBe('Electric');
     });
 
+    it('belongs to one grinder also when its name is written in capitals', async () => {
+      await commands.connectGrinder('b', FOUND);
+      const again = {
+        ...FOUND,
+        bluetoothId: 'invented-id-9',
+        bluetoothName: 'INVENTED GRINDER 1',
+      };
+
+      expect(
+        await commands.restoreGrinder('a', { ...NEW, ...again }),
+      ).toBeFalse();
+      expect(owners()).toEqual(['b']);
+
+      expect(await commands.connectGrinder('a', again)).toBeTrue();
+      expect(owners()).toEqual(['a']);
+    });
+
     it('leaves every grinder that had it, also when damaged data had it twice', async () => {
       await commands.edit('c', { connectedMillDevice: NEW });
       await commands.edit('d', { connectedMillDevice: NEW });
