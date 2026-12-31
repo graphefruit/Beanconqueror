@@ -1,4 +1,8 @@
-import { BleThermometer } from '../../../../brew-session/__tests__/ble-sensors';
+import {
+  BlePressureSensor,
+  BleThermometer,
+  PRESSURE_SENSORS,
+} from '../../../../brew-session/__tests__/ble-sensors';
 import type {
   BrewSessionDriver,
   BrewSetup,
@@ -148,6 +152,16 @@ describe('BrewBrewingComponent and where its values come from', () => {
       await form.openLiveView();
       const count = pressure === SENSOR ? 1 : 0;
       expect(zeroButtons()).toEqual([count, count]);
+    });
+  }
+
+  for (const kind of ['bookoo', 'coffeeSensor'] as const) {
+    it(`sets no pressure to zero on a tap where the sensor cannot, as a ${kind}`, async () => {
+      const pressure = new BlePressureSensor(PRESSURE_SENSORS[kind]);
+      await open({ devices: { pressure } });
+      await form.openLiveView();
+      expect(liveValues()).toContain('pressure');
+      expect(zeroButtons()).toEqual([0, 0]);
     });
   }
 

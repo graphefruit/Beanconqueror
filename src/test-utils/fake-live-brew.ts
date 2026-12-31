@@ -58,6 +58,7 @@ export class FakeLiveBrew implements LiveBrew {
     resize: jasmine.createSpy('resize'),
     close: jasmine.createSpy('close'),
   };
+  public readonly canZeroPressure = signal(false);
   public readonly zeroPressure = jasmine.createSpy('zeroPressure');
 
   /** The timer ticks, and the brew is that old now. */

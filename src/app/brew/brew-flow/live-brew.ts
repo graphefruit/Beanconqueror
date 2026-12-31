@@ -83,6 +83,8 @@ export interface LiveBrew {
   readonly stopped$: Observable<void>;
   readonly firstDrip: LiveFirstDrip;
   readonly graph: LiveGraph;
+  /** The pressure comes from a sensor that can be set to zero. */
+  readonly canZeroPressure: Signal<boolean>;
   /** Sets the pressure sensor to zero. */
   zeroPressure(): void;
 }
