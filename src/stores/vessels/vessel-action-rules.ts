@@ -12,7 +12,7 @@ const entry = (
   icon: string,
 ): ActionEntry<VESSEL_ACTION> => ({ role, translationKey, icon });
 
-const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
+const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
 const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
 
 /** The buttons of an opened vessel card before its "…": edit and details. */

@@ -101,7 +101,7 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
     )
     .toEqual({
       oneLine: true,
-      symbol: 'beanconqueror-chevron-back',
+      symbol: 'chevron-back-outline',
       title: 'Brews',
     });
   const cards = associatedBrewCards(page);

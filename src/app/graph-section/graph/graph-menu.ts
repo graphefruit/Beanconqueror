@@ -5,7 +5,7 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
-  pencilOutline,
+  createOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -57,7 +57,7 @@ export class GraphMenu {
     addIcons({
       archiveOutline,
       arrowUndoOutline,
-      pencilOutline,
+      createOutline,
       trashOutline,
     });
     addShareIcon();

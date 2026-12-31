@@ -19,7 +19,7 @@ describe('millCardBar', () => {
 
   it('offers restoring as the main action of an archived grinder', () => {
     expect(millCardBar({ finished: true }, false)).toEqual([
-      { role: A.EDIT, translationKey: 'EDIT', icon: 'pencil-outline' },
+      { role: A.EDIT, translationKey: 'EDIT', icon: 'create-outline' },
       {
         role: A.UNARCHIVE,
         translationKey: 'MILL_UNARCHIVE',

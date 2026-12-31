@@ -8,7 +8,7 @@ import { sheetGroups, SheetOrder } from '../core/sheet-order';
 const EDIT: ActionEntry<MILL_ACTION> = {
   role: MILL_ACTION.EDIT,
   translationKey: 'EDIT',
-  icon: 'pencil-outline',
+  icon: 'create-outline',
 };
 
 const DETAIL: ActionEntry<MILL_ACTION> = {

@@ -7,8 +7,8 @@ import {
   arrowUndoOutline,
   cameraOutline,
   copyOutline,
+  createOutline,
   listOutline,
-  pencilOutline,
   reorderThreeOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -63,7 +63,7 @@ export class WaterMenu {
       cameraOutline,
       copyOutline,
       listOutline,
-      pencilOutline,
+      createOutline,
       reorderThreeOutline,
       trashOutline,
     });

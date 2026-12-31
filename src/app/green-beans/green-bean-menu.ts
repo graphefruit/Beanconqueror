@@ -5,9 +5,9 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
+  createOutline,
   imagesOutline,
   listOutline,
-  pencilOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -84,7 +84,7 @@ export class GreenBeanMenu {
       arrowUndoOutline,
       imagesOutline,
       listOutline,
-      pencilOutline,
+      createOutline,
       trashOutline,
     });
   }

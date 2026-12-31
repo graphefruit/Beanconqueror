@@ -49,7 +49,7 @@ describe('bean action rules', () => {
       expect(beanMenu(bean(), EVERYTHING)).toEqual([
         [
           { role: A.DETAIL, translationKey: 'DETAIL', icon: 'list-outline' },
-          { role: A.EDIT, translationKey: 'EDIT', icon: 'pencil-outline' },
+          { role: A.EDIT, translationKey: 'EDIT', icon: 'create-outline' },
         ],
         [
           {

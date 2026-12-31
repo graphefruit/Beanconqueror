@@ -52,7 +52,7 @@ function entry(
   return { role, translationKey, icon };
 }
 
-const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
+const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
 const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'beanconqueror-nodo-coffee');
 const FREEZE = entry(
   A.FREEZE,

@@ -16,7 +16,7 @@ const GROUPS: SheetGroup[] = [
   {
     actions: [
       { role: 'DETAIL', translationKey: 'DETAIL', icon: 'list-outline' },
-      { role: 'EDIT', translationKey: 'EDIT', icon: 'pencil-outline' },
+      { role: 'EDIT', translationKey: 'EDIT', icon: 'create-outline' },
     ],
   },
   {
@@ -348,7 +348,7 @@ describe('sheetGroupsOf', () => {
     expect(
       sheetGroupsOf(
         [
-          [{ role: 'EDIT', translationKey: 'EDIT', icon: 'pencil-outline' }],
+          [{ role: 'EDIT', translationKey: 'EDIT', icon: 'create-outline' }],
           [],
           [
             {
@@ -364,7 +364,7 @@ describe('sheetGroupsOf', () => {
     ).toEqual([
       {
         actions: [
-          { role: 'EDIT', translationKey: 'EDIT', icon: 'pencil-outline' },
+          { role: 'EDIT', translationKey: 'EDIT', icon: 'create-outline' },
         ],
       },
       {

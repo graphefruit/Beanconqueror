@@ -23,7 +23,7 @@ import {
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, pencilOutline } from 'ionicons/icons';
+import { addOutline, createOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -154,7 +154,7 @@ interface VesselRow {
             [attr.aria-label]="editName()"
             (click)="edit(vessel)"
           >
-            <ion-icon name="pencil-outline" aria-hidden="true" />
+            <ion-icon name="create-outline" aria-hidden="true" />
             <ion-label>
               <span class="name">{{ 'EDIT' | translate }}</span>
               <span class="sub">{{ vessel.name }}</span>
@@ -292,7 +292,7 @@ export class VesselChooserComponent {
   );
 
   public constructor() {
-    addIcons({ addOutline, pencilOutline });
+    addIcons({ addOutline, createOutline });
     // The chosen row stays at its place, so a long list opens at it.
     afterNextRender(() => {
       this.host.nativeElement

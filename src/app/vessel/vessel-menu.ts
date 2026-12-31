@@ -5,9 +5,9 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
+  createOutline,
   gitMergeOutline,
   listOutline,
-  pencilOutline,
   reorderThreeOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -63,7 +63,7 @@ export class VesselMenu {
       arrowUndoOutline,
       gitMergeOutline,
       listOutline,
-      pencilOutline,
+      createOutline,
       reorderThreeOutline,
       trashOutline,
     });

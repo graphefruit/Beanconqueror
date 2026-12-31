@@ -5,8 +5,8 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
+  createOutline,
   listOutline,
-  pencilOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -44,7 +44,7 @@ export class RoastingMachineMenu {
       archiveOutline,
       arrowUndoOutline,
       listOutline,
-      pencilOutline,
+      createOutline,
       trashOutline,
     });
   }

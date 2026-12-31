@@ -20,7 +20,7 @@ const entry = (
   icon: string,
 ): MachineActionEntry => ({ role, translationKey, icon });
 
-const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
+const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
 const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
 const UNARCHIVE = entry(
   A.UNARCHIVE,

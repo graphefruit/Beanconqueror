@@ -4,10 +4,10 @@ import { ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   analyticsOutline,
+  createOutline,
   cutOutline,
   downloadOutline,
   listOutline,
-  pencilOutline,
   trashOutline,
   trophy,
   trophyOutline,
@@ -55,7 +55,7 @@ export class BrewMenu {
       cutOutline,
       downloadOutline,
       listOutline,
-      pencilOutline,
+      createOutline,
       trashOutline,
       trophy,
       trophyOutline,

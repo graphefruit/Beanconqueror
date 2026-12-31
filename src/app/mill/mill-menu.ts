@@ -5,10 +5,10 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
+  createOutline,
   gitBranchOutline,
   gitMergeOutline,
   listOutline,
-  pencilOutline,
   reorderThreeOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -74,7 +74,7 @@ export class MillMenu {
       gitBranchOutline,
       gitMergeOutline,
       listOutline,
-      pencilOutline,
+      createOutline,
       reorderThreeOutline,
       trashOutline,
     });

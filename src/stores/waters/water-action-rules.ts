@@ -21,7 +21,7 @@ const entry = (
   icon: string,
 ): WaterActionEntry => ({ role, translationKey, icon });
 
-const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
+const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
 const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
 const UNARCHIVE = entry(A.UNARCHIVE, 'WATER_UNARCHIVE', 'arrow-undo-outline');
 const PHOTO = entry(A.PHOTO_CHANGE, 'WATER_PHOTO_CHANGE', 'camera-outline');

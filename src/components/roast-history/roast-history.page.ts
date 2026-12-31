@@ -92,7 +92,7 @@ interface Month {
         >
           <ion-icon
             slot="icon-only"
-            name="beanconqueror-chevron-back"
+            name="chevron-back-outline"
             aria-hidden="true"
           />
         </ion-button>

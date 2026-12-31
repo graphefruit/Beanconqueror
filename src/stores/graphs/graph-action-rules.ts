@@ -20,7 +20,7 @@ const entry = (
   icon: string,
 ): GraphActionEntry => ({ role, translationKey, icon });
 
-const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
+const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
 const UNARCHIVE = entry(A.UNARCHIVE, 'GRAPH_UNARCHIVE', 'arrow-undo-outline');
 
 type Archived = Pick<DeepReadonly<IGraph>, 'finished'>;

@@ -180,7 +180,7 @@ export function brewBar(): BrewActionEntry[] {
     {
       role: BREW_ACTION.EDIT,
       translationKey: 'EDIT',
-      icon: 'pencil-outline',
+      icon: 'create-outline',
     },
     {
       role: BREW_ACTION.REPEAT,
@@ -193,7 +193,7 @@ export function brewBar(): BrewActionEntry[] {
 /** Opening and editing head the sheet, under the words of the other sheets. */
 const HEAD: readonly BrewActionEntry[] = [
   { role: BREW_ACTION.DETAIL, translationKey: 'DETAIL', icon: 'list-outline' },
-  { role: BREW_ACTION.EDIT, translationKey: 'EDIT', icon: 'pencil-outline' },
+  { role: BREW_ACTION.EDIT, translationKey: 'EDIT', icon: 'create-outline' },
 ];
 
 /** Placed by the sheet itself, or the heart of the card. */

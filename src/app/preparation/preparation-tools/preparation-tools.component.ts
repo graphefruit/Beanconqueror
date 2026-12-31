@@ -27,8 +27,8 @@ import {
   archiveOutline,
   arrowUndoOutline,
   chevronBackOutline,
+  createOutline,
   ellipsisHorizontal,
-  pencilOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -190,7 +190,7 @@ export class PreparationToolsComponent {
       arrowUndoOutline,
       chevronBackOutline,
       ellipsisHorizontal,
-      pencilOutline,
+      createOutline,
       trashOutline,
     });
     announceHits(

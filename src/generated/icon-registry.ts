@@ -31,10 +31,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-calculator.svg',
   },
   {
-    name: 'beanconqueror-chevron-back',
-    path: 'beanconqueror-chevron-back.svg',
-  },
-  {
     name: 'beanconqueror-clock',
     path: 'beanconqueror-clock.svg',
   },

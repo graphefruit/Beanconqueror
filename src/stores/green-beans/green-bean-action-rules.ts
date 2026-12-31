@@ -70,7 +70,7 @@ export function greenBeanMenu(
   const archived = !!greenBean.finished;
   const rows: [GreenBeanActionEntry, boolean][] = [
     [DETAIL, !inDetail],
-    [entry(A.EDIT, 'EDIT', 'pencil-outline'), !inDetail],
+    [entry(A.EDIT, 'EDIT', 'create-outline'), !inDetail],
     [UNARCHIVE, archived],
     [ROAST, !archived],
     [

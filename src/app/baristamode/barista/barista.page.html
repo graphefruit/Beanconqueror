@@ -1,6 +1,6 @@
 <ion-header #ionHeader>
   <app-header [title]="'NAV_BARISTAMODE_SECTION' | translate">
-    <ion-back-button header-slot="start" icon="beanconqueror-chevron-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
     @if (machineConnected()) {
       <ion-chip header-slot="end" [chipButton]="('PREPARATION_DEVICE_CONNECTION' | translate) + ': ' + ('CONNECTED' | translate)" (click)="showPreparationEdit()" (long-press)="toggleDevInformation()" outline='true' class='machine-connected'>
         <ion-icon aria-hidden="true" name="beanconqueror-sanremo-you-logo" size='large' />
