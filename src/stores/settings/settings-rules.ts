@@ -65,7 +65,8 @@ const NEW_INSTALL_PREFILL: SettingsPatch = {
  * What the cards of brews and beans leave to "Detailed" on a new installation,
  * so standard keeps within its six values, and the bean card tells for what the
  * bean is roasted. Never defaults of the classes, which fill in what an old
- * backup leaves out.
+ * backup leaves out: of the bean card each value, of the brew card only the
+ * whole set where it is missing.
  */
 const NEW_INSTALL_CARDS: SettingsPatch = {
   visible_list_view_parameters: {

@@ -8,7 +8,6 @@ import {
 } from './brew-draft-rules';
 import {
   BrewOrderField,
-  isBrewOrderField,
   readBrewFieldOrder,
   StoredBrewOrder,
 } from './brew-field-order-rules';
