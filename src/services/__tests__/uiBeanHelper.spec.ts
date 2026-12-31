@@ -20,12 +20,10 @@ import type { ShareOptions } from '@capacitor/share';
 import { ShareWeb } from '@capacitor/share/dist/esm/web';
 import { of, throwError } from 'rxjs';
 
-import { BeanArchivePopoverComponent } from '../../app/beans/bean-archive-popover/bean-archive-popover.component';
+import { BeanArchiveFlow } from '../../app/beans/bean-archive/bean-archive-flow';
 import { BeanFormComponent } from '../../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
-import { BeanPopoverFreezeComponent } from '../../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { BeanPopoverListComponent } from '../../app/beans/bean-popover-list/bean-popover-list.component';
-import { BeanPopoverUnfreezeComponent } from '../../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 import { BeansDetailComponent } from '../../app/beans/beans-detail/beans-detail.component';
 import { CuppingPageComponent } from '../../app/cupping/cupping-page/cupping-page.component';
 import de from '../../assets/i18n/de.json';
@@ -47,7 +45,6 @@ import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIBeanStorage } from '../uiBeanStorage';
-import { UIBrewHelper } from '../uiBrewHelper';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
@@ -194,6 +191,10 @@ describe('UIBeanHelper', () => {
         },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent, trackBulkEvents } },
+        {
+          provide: BeanArchiveFlow,
+          useValue: { archive: () => Promise.resolve(true) },
+        },
         { provide: UIFileHelper, useValue: { downloadExternalFile } },
         {
           provide: UISettingsStorage,
@@ -292,44 +293,6 @@ describe('UIBeanHelper', () => {
       ).toEqual(['2']);
     });
 
-    it('gives a bean the time of its latest brew, as the sorted brews did, without building brews', async () => {
-      const at = (_day: number) => new Date(2026, 2, _day, 12).getTime() / 1000;
-      const timed = (_uuid: string, _bean: string, _at: number) => ({
-        ...storedBrew(_uuid, _bean),
-        config: { uuid: _uuid, unix_timestamp: _at },
-      });
-      await seed(
-        [storedBean('a'), storedBean('none')],
-        [
-          timed('1', 'a', at(5)),
-          timed('2', 'a', at(11)),
-          timed('3', 'a', at(8)),
-        ],
-      );
-      spyOn(UIBeanHelper, 'getInstance').and.returnValue(helper);
-      const legacyLast = UIBrewHelper.sortBrews(
-        helper.getAllBrewsForThisBean('a'),
-      )[0].config.unix_timestamp;
-      const built = spyOn(Brew.prototype, 'initializeByObject');
-      const bean = (_uuid: string, _finished: boolean) =>
-        Object.assign(new Bean(), {
-          config: { uuid: _uuid },
-          finished: _finished,
-          roastingDate: new Date(2026, 2, 1, 12).toISOString(),
-        });
-
-      expect(helper.getLastBrewAt('a')).toBe(legacyLast);
-      expect(bean('a', false).getLastUsed()).toBe(at(11));
-      expect(bean('none', false).getLastUsed()).toBe(-1);
-      expect(helper.getLastBrewAt('none')).toBeUndefined();
-      // An archived bean stops ageing with its last brew.
-      expect(bean('a', true).beanAgeInDays()).toBe(10);
-      expect(bean('none', true).beanAgeInDays()).toBe(
-        bean('none', false).beanAgeInDays(),
-      );
-      expect(built).not.toHaveBeenCalled();
-    });
-
     it('adds up the used weight per bean: the dose, or the ground weight without one', async () => {
       await seed(
         [storedBean('a'), storedBean('b')],
@@ -396,24 +359,6 @@ describe('UIBeanHelper', () => {
         },
       ],
       [
-        'freezing',
-        () => helper.freezeBean(bean),
-        {
-          component: BeanPopoverFreezeComponent,
-          id: 'bean-popover-freeze',
-          componentProps: { bean },
-        },
-      ],
-      [
-        'unfreezing',
-        () => helper.unfreezeBean(bean),
-        {
-          component: BeanPopoverUnfreezeComponent,
-          id: 'bean-popover-unfreeze',
-          componentProps: { bean },
-        },
-      ],
-      [
         'the code of a bean',
         () => helper.generateQRCode(bean),
         {
@@ -428,7 +373,7 @@ describe('UIBeanHelper', () => {
         {
           component: BeanFormComponent,
           id: 'bean-form',
-          componentProps: { template: bean },
+          componentProps: { template: { ...bean, roastingDate: '' } },
         },
       ],
       [
@@ -475,18 +420,6 @@ describe('UIBeanHelper', () => {
           },
         },
       ],
-      [
-        'archiving',
-        () => helper.archiveBeanWithRatingQuestion(bean),
-        {
-          component: BeanArchivePopoverComponent,
-          cssClass: 'popover-actions',
-          id: BeanArchivePopoverComponent.COMPONENT_ID,
-          breakpoints: [0, 0.75, 1],
-          initialBreakpoint: 0.75,
-          componentProps: { bean },
-        },
-      ],
     ];
 
     for (const [name, open, expected] of cases) {
@@ -504,13 +437,6 @@ describe('UIBeanHelper', () => {
         ]);
       });
     }
-
-    it('counts archiving and nothing else', async () => {
-      await helper.archiveBeanWithRatingQuestion(bean);
-      await helper.editBean(bean);
-
-      expect(trackEvent.calls.allArgs()).toEqual([['BEAN', 'ARCHIVE']]);
-    });
   });
 
   describe('a bean code', () => {

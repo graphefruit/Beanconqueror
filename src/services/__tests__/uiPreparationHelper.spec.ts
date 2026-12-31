@@ -70,12 +70,6 @@ describe('UIPreparationHelper', () => {
     helper = TestBed.inject(UIPreparationHelper);
   });
 
-  it('is the instance the old code reaches statically', () => {
-    expect(UIPreparationHelper.getInstance()).toBeInstanceOf(
-      UIPreparationHelper,
-    );
-  });
-
   it('opens the dialog to add a method, telling it whether to toast', async () => {
     await helper.addPreparation(true);
 

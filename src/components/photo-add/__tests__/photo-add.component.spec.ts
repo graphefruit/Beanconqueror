@@ -120,6 +120,7 @@ describe('PhotoAddComponent', () => {
    */
   function open(attachments: string[], uuid = ''): void {
     const bean = new Bean();
+    bean.name = 'Kiambu AA';
     bean.config.uuid = uuid;
     bean.attachments = attachments;
     fixture = TestBed.createComponent(PhotoAddComponent);
@@ -215,7 +216,7 @@ describe('PhotoAddComponent', () => {
   });
 
   describe('opening a photo', () => {
-    it('opens the tapped photo of the form in full', async () => {
+    it('opens the tapped photo of the form in full, named after the entry', async () => {
       open(['a.jpg', 'b.jpg', 'c.jpg'], 'bean-1');
 
       await tapPhoto(1, undefined);
@@ -223,9 +224,23 @@ describe('PhotoAddComponent', () => {
       expect(uiImage.openPhoto).toHaveBeenCalledOnceWith(
         ['a.jpg', 'b.jpg', 'c.jpg'],
         1,
+        'Kiambu AA',
       );
       expect(component.data().attachments).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
       expect(uiToast.showUndoToast).not.toHaveBeenCalled();
+    });
+
+    it('names the photo after the name typed in the form, before the stored one', async () => {
+      open(['a.jpg', 'b.jpg'], 'bean-1');
+      fixture.componentRef.setInput('name', ' Kiambu AB ');
+
+      await tapPhoto(0, undefined);
+
+      expect(uiImage.openPhoto).toHaveBeenCalledOnceWith(
+        ['a.jpg', 'b.jpg'],
+        0,
+        'Kiambu AB',
+      );
     });
 
     // WebKit does not focus a tapped button, so Ionic has no photo to give

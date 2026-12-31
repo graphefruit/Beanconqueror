@@ -25,6 +25,8 @@ export interface EditBounds {
 
 const BAR = SANREMO_MAX_PRESSURE / 10;
 const RAW = 10;
+/** The pause of a pulse stage counts in 0.5 s, five of the usual 0.1 s. */
+const PAUSE_RAW = 5;
 
 export type SanremoProfileField =
   'maxVolume' | 'maxTime' | 'pmax' | 'finalWeight';
@@ -32,10 +34,10 @@ export type SanremoProfileField =
 export const PROFILE_FIELD_BOUNDS: Readonly<
   Record<SanremoProfileField, EditBounds>
 > = {
-  maxVolume: { min: 0, max: 300, step: 1 },
-  maxTime: { min: 0, max: 180, step: 1 },
+  maxVolume: { min: 0, max: 400, step: 1 },
+  maxTime: { min: 0, max: 300, step: 1 },
   pmax: { min: 2, max: BAR, step: 0.1 },
-  finalWeight: { min: 0, max: 120, step: 0.5 },
+  finalWeight: { min: 0, max: 350, step: 0.5 },
 };
 
 /** The bounds, widened to a value outside them, so stepping never cuts it. */
@@ -86,25 +88,38 @@ export function withProfileField(
   }
 }
 
-export type SanremoStageField = 'target' | 'ramp' | 'limit' | 'temperature';
+export type SanremoStageField =
+  'target' | 'ramp' | 'pause' | 'limit' | 'temperature';
 
 const TARGET_BOUNDS: readonly EditBounds[] = [
   { min: 0, max: BAR, step: 0.1 },
   { min: 0, max: 10, step: 0.1 },
   { min: 0, max: 100, step: 1 },
+  { min: 0.5, max: 10, step: 0.1 },
 ];
+/** What a pulse stage without own values pours for (0.1 s) and up to (bar × 10). */
+const PULSE_RAMP = 30;
+const PULSE_LIMIT = 3;
+/** 5 s in 0.5 s. */
+const PULSE_PAUSE = 10;
 
 /** Bounds of a stage value; the limit is a flow in a pressure stage and a pressure otherwise. */
 export function stageBounds(
   stage: SanremoProfileStage,
   field: SanremoStageField,
 ): EditBounds {
+  const pulse = stage.mode === SANREMO_STAGE_MODE.pulse;
   switch (field) {
     case 'target':
       return TARGET_BOUNDS[stage.mode] ?? TARGET_BOUNDS[0];
     case 'ramp':
-      return { min: 0, max: 30, step: 0.5 };
+      return { min: pulse ? 0.5 : 0, max: 30, step: 0.5 };
+    case 'pause':
+      return { min: 0, max: 60, step: 0.5 };
     case 'limit':
+      if (pulse) {
+        return { min: 0.1, max: BAR, step: 0.1 };
+      }
       return stage.mode === SANREMO_STAGE_MODE.pressure
         ? TARGET_BOUNDS[SANREMO_STAGE_MODE.flow]
         : TARGET_BOUNDS[SANREMO_STAGE_MODE.pressure];
@@ -121,13 +136,16 @@ export function stageValue(
 }
 
 function stageRaw(stage: SanremoProfileStage, field: SanremoStageField) {
+  const pulse = stage.mode === SANREMO_STAGE_MODE.pulse;
   switch (field) {
     case 'target':
       return stage.target;
     case 'ramp':
-      return stage.ramp;
+      return pulse && stage.ramp === 0 ? PULSE_RAMP : stage.ramp;
+    case 'pause':
+      return pulse ? stage.shape * PAUSE_RAW : 0;
     case 'limit':
-      return stage.limit;
+      return pulse && stage.limit === 0 ? PULSE_LIMIT : stage.limit;
     case 'temperature':
       return stage.opt16;
   }
@@ -138,11 +156,18 @@ export function withStageValue(
   field: SanremoStageField,
   value: number,
 ): SanremoProfileStage {
+  if (field === 'pause') {
+    return { ...stage, shape: Math.round(raw(value) / PAUSE_RAW) };
+  }
   const key = field === 'temperature' ? 'opt16' : field;
   return { ...stage, [key]: raw(value) };
 }
 
-/** Another mode: the target is kept within its range, the limit starts off. */
+/**
+ * Another mode: the target is kept within its range, the limit starts off.
+ * Course and ramp mean pause and pour in a pulse stage, so they start anew
+ * there and when leaving it.
+ */
 export function withStageMode(
   stage: SanremoProfileStage,
   mode: number,
@@ -150,8 +175,15 @@ export function withStageMode(
   if (stage.mode === mode) {
     return stage;
   }
-  const max = raw((TARGET_BOUNDS[mode] ?? TARGET_BOUNDS[0]).max);
-  return { ...stage, mode, target: Math.min(stage.target, max), limit: 0 };
+  const { min, max } = TARGET_BOUNDS[mode] ?? TARGET_BOUNDS[0];
+  const target = Math.min(Math.max(stage.target, raw(min)), raw(max));
+  const changed = { ...stage, mode, target, limit: 0 };
+  if (mode === SANREMO_STAGE_MODE.pulse) {
+    return { ...changed, shape: PULSE_PAUSE, ramp: PULSE_RAMP };
+  }
+  return stage.mode === SANREMO_STAGE_MODE.pulse
+    ? { ...changed, shape: 0, ramp: 0 }
+    : changed;
 }
 
 export type SanremoStageUnit = 'bar' | 'ml/s' | '%';
@@ -160,6 +192,7 @@ const TARGET_UNITS: Readonly<Record<number, SanremoStageUnit>> = {
   [SANREMO_STAGE_MODE.pressure]: 'bar',
   [SANREMO_STAGE_MODE.flow]: 'ml/s',
   [SANREMO_STAGE_MODE.duty]: '%',
+  [SANREMO_STAGE_MODE.pulse]: 'ml/s',
 };
 
 /** The unit of the target or of the limit of a stage in `mode`; an unknown mode counts as pressure. */
@@ -249,18 +282,20 @@ export function exitValue(exit: SanremoProfileExit): number {
 export function exitBounds(kind: number): EditBounds {
   switch (kind) {
     case SANREMO_EXIT.time:
-      return { min: 0, max: 120, step: 0.5 };
+      return { min: 0, max: 300, step: 0.5 };
     case SANREMO_EXIT.stageVolume:
     case SANREMO_EXIT.totalVolume:
-      return { min: 0, max: 250, step: 1 };
+      return { min: 0, max: 400, step: 1 };
     case SANREMO_EXIT.pressureAbove:
     case SANREMO_EXIT.pressureBelow:
       return TARGET_BOUNDS[SANREMO_STAGE_MODE.pressure];
     case SANREMO_EXIT.flowAbove:
     case SANREMO_EXIT.flowBelow:
       return TARGET_BOUNDS[SANREMO_STAGE_MODE.flow];
+    case SANREMO_EXIT.equilibrium:
+      return { min: 0.4, max: 10, step: 0.2 };
     default:
-      return { min: 0, max: 100, step: 0.5 };
+      return { min: 0, max: 350, step: 0.5 };
   }
 }
 
@@ -274,6 +309,7 @@ const EXIT_START: Readonly<Record<number, number>> = {
   [SANREMO_EXIT.flowBelow]: 2,
   [SANREMO_EXIT.stageWeight]: 36,
   [SANREMO_EXIT.totalWeight]: 36,
+  [SANREMO_EXIT.equilibrium]: 1.2,
 };
 
 /** A new end condition of the kind with its usual start value. */

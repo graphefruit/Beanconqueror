@@ -27,6 +27,9 @@
   @if (recognisedText()) {
     <p class="recognised">{{ recognisedText() }}</p>
   }
+  @if (productPageText()) {
+    <p class="recognised">{{ productPageText() }}</p>
+  }
 
   <div class="bq-card group">
     <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().bean }" />
@@ -195,7 +198,9 @@
           [mix]="draft().beanMix"
           [green]="green()"
           [set]="beanFields()"
+          [recognised]="recognisedOrigin()"
           (originsChange)="setOrigins($event)"
+          (mixChange)="set('beanMix', $event)"
         />
       }
       @case ('row') {
@@ -255,7 +260,7 @@
       </app-field-row>
     }
     @case ('attachments') {
-      <photo-add id="bean-form-attachments" [(data)]="photos" />
+      <photo-add id="bean-form-attachments" [(data)]="photos" [name]="draft().name" />
     }
     @default {
       <app-bean-date-row

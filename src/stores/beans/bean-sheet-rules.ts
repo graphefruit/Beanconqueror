@@ -96,17 +96,57 @@ export function chooseSortOrder(
 export function filterRoasters(
   beans: readonly BeanFields<'name' | 'roaster'>[],
 ): string[] {
-  const byName = [...beans].sort((a, b) => a.name.localeCompare(b.name));
-  return [...new Set(byName.map((bean) => bean.roaster))]
-    .filter((roaster) => roaster !== '')
-    .sort((a, b) => {
-      const upperA = a.toUpperCase();
-      const upperB = b.toUpperCase();
-      if (upperA < upperB) {
-        return -1;
+  const byUpper = new Map<string, Set<string>>();
+  let hasCaseCollision = false;
+  for (const bean of beans) {
+    const roaster = bean.roaster;
+    if (roaster === '') {
+      continue;
+    }
+    const upper = roaster.toUpperCase();
+    let group = byUpper.get(upper);
+    if (!group) {
+      group = new Set([roaster]);
+      byUpper.set(upper, group);
+    } else if (!group.has(roaster)) {
+      group.add(roaster);
+      hasCaseCollision = true;
+    }
+  }
+  const uppers = [...byUpper.keys()].sort((a, b) => (a < b ? -1 : 1));
+  if (!hasCaseCollision) {
+    return uppers.map((upper) => [...byUpper.get(upper)][0]);
+  }
+  // Only compute earliest bean name when two roasters differ solely in case.
+  const colliding = new Set<string>();
+  for (const group of byUpper.values()) {
+    if (group.size > 1) {
+      for (const roaster of group) {
+        colliding.add(roaster);
       }
-      return upperA > upperB ? 1 : 0;
-    });
+    }
+  }
+  const earliestName = new Map<string, string>();
+  for (const bean of beans) {
+    if (!colliding.has(bean.roaster)) {
+      continue;
+    }
+    const prev = earliestName.get(bean.roaster);
+    if (prev === undefined || bean.name.localeCompare(prev) < 0) {
+      earliestName.set(bean.roaster, bean.name);
+    }
+  }
+  const result: string[] = [];
+  for (const upper of uppers) {
+    const group = [...byUpper.get(upper)];
+    if (group.length > 1) {
+      group.sort((a, b) =>
+        earliestName.get(a).localeCompare(earliestName.get(b)),
+      );
+    }
+    result.push(...group);
+  }
+  return result;
 }
 
 /**
@@ -150,6 +190,35 @@ export function suggestedBeanRating(
   const sum = rated.reduce((total, rating) => total + rating * ratio, 0);
   const steps = Math.round(sum / rated.length / scale.bean_rating_steps);
   return +(steps * scale.bean_rating_steps).toFixed(2);
+}
+
+/** How a bean rating is entered: whole stars, else − and +. */
+export interface BeanRatingControl {
+  readonly value: number;
+  readonly max: number;
+  readonly step: number;
+  readonly stars: boolean;
+}
+
+/**
+ * The control of a bean rating `value` on the scale and steps of the
+ * settings. Whole stars on the scale 5; any other scale, or a `stored`
+ * rating between or beyond the stars, steps with − and +. Decided by what
+ * was stored, so the control and its focus stay while stepping. A stored
+ * rating above today's scale is shown as it is, not cut.
+ */
+export function beanRatingControl(
+  value: number,
+  stored: number,
+  scale: number,
+  step: number,
+): BeanRatingControl {
+  return {
+    value,
+    max: Math.max(scale, value),
+    step,
+    stars: scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
+  };
 }
 
 /** The filter of the bean list that lets every bean pass. */

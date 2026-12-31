@@ -7,8 +7,8 @@ import { DeepReadonly } from '../core/read-only';
 
 /**
  * Rules about a single bean for new code, as pure functions of store data.
- * Each gives the same result as the method of the same name on `Bean`; the
- * current time comes in as a parameter.
+ * One with the name of a method of `Bean` gives the same result; the current
+ * time comes in as a parameter.
  */
 
 type BeanFields<K extends keyof IBean> = Pick<DeepReadonly<IBean>, K>;
@@ -49,6 +49,18 @@ export function showsCostPerKg(bean: BeanFields<'weight' | 'cost'>): boolean {
     !!bean.cost &&
     bean.cost > 0
   );
+}
+
+/**
+ * The time of a stored date in milliseconds, undefined without a readable
+ * one. Dates are stored in UTC, with an offset or without a time, so their
+ * texts do not compare; one without a time means the start of the local day.
+ */
+export function storedTime(text: string | undefined): number | undefined {
+  const time = Date.parse(
+    /^\d{4}-\d{2}-\d{2}$/.test(text ?? '') ? `${text}T00:00:00` : (text ?? ''),
+  );
+  return Number.isNaN(time) ? undefined : time;
 }
 
 /** Days are counted between the starts of the local days. */

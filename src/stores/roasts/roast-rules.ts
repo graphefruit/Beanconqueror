@@ -323,15 +323,16 @@ export function development(
 
 /**
  * The green bean left for this roast: its weight less what the other
- * roasts used. `own` is what the stored roast being edited used, which is
- * free again for it. Null for a green bean without weight.
+ * roasts used, 0 once they used more. `own` is what the stored roast being
+ * edited used, which is free again for it. Null for a green bean without
+ * weight.
  */
 export function greenFree(
   greenWeight: number,
   used: number,
   own: number,
 ): number | null {
-  return greenWeight > 0 ? greenWeight - used + own : null;
+  return greenWeight > 0 ? Math.max(0, greenWeight - used + own) : null;
 }
 
 type LastRoastBean = DeepReadonly<

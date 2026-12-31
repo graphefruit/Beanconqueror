@@ -5,6 +5,7 @@ import { Storage } from '@ionic/storage';
 
 import { fillMissingChangeInfo } from '../../classes/changeTracking/changeTracking';
 import {
+  ASKED_EMPTY_STORAGE_KEY,
   ATTACHMENT_MANIFEST_STORAGE_KEY,
   DELETION_JOURNAL_STORAGE_KEY,
   DEVICE_STORAGE_KEY,
@@ -69,6 +70,7 @@ function localValues(prefix: string) {
       started_at: 6,
     },
     [FAILED_DATA_UPDATE_STORAGE_KEY]: { update: 'UPDATE_16', starts: 1 },
+    [ASKED_EMPTY_STORAGE_KEY]: { [`${prefix}-empty-bean`]: 250 },
   };
 }
 
@@ -79,9 +81,13 @@ function localValues(prefix: string) {
  */
 const LOCAL_KEYS = Object.keys(localValues('any'));
 
-/** Every import removes the note about an entry that is being deleted. */
+/**
+ * Every import removes the note about an entry that is being deleted and
+ * the beans asked about an emptied bag.
+ */
 const KEPT_BY_FAILED_IMPORT = LOCAL_KEYS.filter(
-  (_key) => _key !== PENDING_DELETION_STORAGE_KEY,
+  (_key) =>
+    _key !== PENDING_DELETION_STORAGE_KEY && _key !== ASKED_EMPTY_STORAGE_KEY,
 );
 
 /** A completed import replaces the note about the last import with its own. */
@@ -251,6 +257,7 @@ describe('Values local to one installation', () => {
     }
     expect(deviceB.data.get(LAST_RESTORE_STORAGE_KEY)).toEqual(restoreNote(3));
     expect(deviceB.data.has(PENDING_DELETION_STORAGE_KEY)).toBeFalse();
+    expect(deviceB.data.has(ASKED_EMPTY_STORAGE_KEY)).toBeFalse();
     expect(deviceB.data.get('BREWS')).toEqual(imported(entries('brew', 3)));
     expect((deviceB.data.get('SETTINGS') as any[])[0].user).toEqual(
       userProfile(),
@@ -276,6 +283,7 @@ describe('Values local to one installation', () => {
     expect(deviceB.data.get(LAST_RESTORE_STORAGE_KEY)).toEqual(restoreNote(2));
     // Neither the one of the device nor the one in the file is left.
     expect(deviceB.data.has(PENDING_DELETION_STORAGE_KEY)).toBeFalse();
+    expect(deviceB.data.has(ASKED_EMPTY_STORAGE_KEY)).toBeFalse();
     expect(deviceB.data.get('BREWS')).toEqual(imported(entries('brew', 2)));
     expect((deviceB.data.get('SETTINGS') as any[])[0].language).toBe('de');
   });
@@ -302,6 +310,7 @@ describe('Values local to one installation', () => {
         .toEqual(localValues('b')[key]);
     }
     expect(deviceB.data.has(PENDING_DELETION_STORAGE_KEY)).toBeFalse();
+    expect(deviceB.data.has(ASKED_EMPTY_STORAGE_KEY)).toBeFalse();
   });
 
   it('are not removed when a failed import removes the keys its file brought along', async () => {
@@ -367,7 +376,11 @@ describe('Values local to one installation', () => {
     expect(deviceB.data.get(LAST_RESTORE_STORAGE_KEY)).toEqual(restoreNote(2));
     expect(deviceB.data.get('BREWS')).toEqual(imported(entries('brew', 2)));
     expect([...deviceB.data.keys()].sort()).toEqual(
-      [...LOCAL_KEYS, 'SETTINGS', 'BREWS'].sort(),
+      [
+        ...LOCAL_KEYS.filter((key) => key !== ASKED_EMPTY_STORAGE_KEY),
+        'SETTINGS',
+        'BREWS',
+      ].sort(),
     );
   });
 

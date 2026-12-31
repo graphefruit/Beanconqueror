@@ -4,50 +4,218 @@
   height: 100%;
 }
 
-.chips {
+// The plot and, in the large graph, the names at the line ends to its right;
+// the names take at most 30 % of the width.
+.plot {
   display: flex;
-  align-items: flex-start;
-}
-
-// Maximized, the chips are the header strip; embedded they sit on the card.
-.chips.header {
-  background-color: var(--ion-header-background-color);
-}
-
-.chip-list {
   flex: 1 1 auto;
+  min-height: 0;
 }
 
 .chart {
   flex: 1 1 auto;
+  min-width: 0;
   // Embedded in a page that grows with its content it keeps this height.
   min-height: 150px;
   overflow: hidden;
 }
 
-.slider {
+// All names share one grid cell, so the column is as wide as the longest,
+// and each moves down to the end of its line. A name too long for the column
+// wraps, never cut off; its line stays before its first row.
+.names {
+  display: grid;
   flex: none;
-  min-height: 72px;
-  background: var(--ion-color-light);
+  align-content: start;
+  max-inline-size: 30%;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--bq-space-2);
+  list-style: none;
+  color: var(--bq-text-primary);
+  font-size: var(--graph-font);
+  font-weight: 500;
+  line-height: 1.35;
 
-  ion-item:last-child {
-    top: -10px;
+  li {
+    position: relative;
+    display: grid;
+    grid-area: 1 / 1;
+    grid-template-columns: auto minmax(0, 1fr);
+    hyphens: auto;
+    overflow-wrap: break-word;
+  }
+
+  li::before {
+    margin-block-start: 0.675em;
+    vertical-align: initial;
   }
 }
 
-ion-label {
-  display: block;
-  position: relative;
-  top: 5px;
+// With large text, or where the names are higher than the plot, they stand
+// as a legend below it in whole words, line by line, so the plot keeps its
+// width and no name covers another.
+.legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: calc(var(--bq-space-1) / 2) var(--bq-space-3);
+  margin: 0;
+  padding: var(--bq-space-1) 0 0;
+  list-style: none;
+  color: var(--bq-text-primary);
+  font-size: var(--graph-font);
+  font-weight: 500;
+  line-height: 1.35;
+
+  li {
+    overflow-wrap: anywhere;
+  }
 }
 
-ion-badge {
-  vertical-align: top;
-  --color: black;
-  color: black;
+// A short line in the colour of the series before its name or value.
+.legend li::before,
+.names li::before,
+.list li::before,
+.reference::before {
+  content: '';
+  display: inline-block;
+  inline-size: 1em;
+  margin-inline-end: var(--bq-space-1);
+  border-block-start: 3px solid var(--line);
+  vertical-align: middle;
+}
+
+.reference::before {
+  border-block-start-style: dashed;
+}
+
+// The values bar under the graph: the time and × in the first line, then the
+// values, name at the start and value at the end, its reference below it;
+// never more than a third of the graph's height, the values scroll inside.
+.values {
+  display: grid;
+  flex: none;
+  grid-template-areas:
+    'time hide'
+    'list list'
+    'slider slider';
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-block-size: 33%;
+  padding-block: calc(var(--bq-space-1) / 2) var(--bq-space-1);
+  padding-inline: var(--bq-gutter) var(--bq-space-3);
+  border-block-start: 1px solid var(--bq-border-subtle);
+  background: var(--bq-surface-card);
+  font-size: var(--graph-font);
+
+  &:has(> .scrolls) {
+    max-block-size: none;
+  }
+}
+
+.time {
+  grid-area: time;
+  align-self: center;
+  margin: 0;
+  font-size: 1.25em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hide {
+  grid-area: hide;
+  margin-inline-end: calc(-1.5 * var(--bq-space-1));
+}
+
+.list {
+  display: grid;
+  grid-area: list;
+  grid-template-columns: repeat(auto-fill, minmax(15em, 1fr));
+  gap: calc(var(--bq-space-1) / 2) var(--bq-space-4);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  color: var(--bq-text-primary);
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  }
+
+  // Too long for the bar it ends at a whole entry (fitValues), a line below,
+  // and a scroll stops at an entry again. Its first entry shows whole even
+  // where the bar then takes more than its third.
+  &.scrolls {
+    box-shadow: inset 0 -1px 0 var(--bq-border-subtle);
+    scroll-snap-type: y mandatory;
+  }
+
+  li {
+    scroll-snap-align: end;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: end;
+}
+
+// A number never leaves its unit.
+.value,
+.reference {
+  white-space: nowrap;
+}
+
+.reference {
+  grid-column: 2 / -1;
+  justify-self: end;
+  color: var(--bq-text-secondary);
+}
+
+// Slider, − and + in ink: the accent is kept for the one main action.
+.slider {
+  display: flex;
+  grid-area: slider;
+  align-items: center;
+  gap: var(--bq-space-2);
+
+  ion-range {
+    flex: 1 1 auto;
+    --bar-background-active: var(--bq-text-primary);
+    --knob-background: var(--bq-text-primary);
+  }
+}
+
+ion-button {
+  flex: none;
+  margin: 0;
+  --color: var(--bq-text-primary);
+}
+
+// − and + in a ring of 44, as the slider's ends.
+.step {
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  --border-radius: 50%;
+  --padding-start: 0;
+  --padding-end: 0;
+
+  &::part(native) {
+    box-shadow: inset 0 0 0 1.5px var(--bq-border-strong);
+  }
 }
 
 .hint {
   flex: 1 1 auto;
-  padding: 16px;
+  padding: var(--bq-space-4);
+}
+
+.list li::before {
+  align-self: center;
 }

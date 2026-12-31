@@ -1,4 +1,5 @@
 import {
+  backedUpForUpdate,
   dataUpdateSignal,
   highestOrderPosition,
   keepsEarlierMigrationBackup,
@@ -7,6 +8,14 @@ import {
 } from './data-update-rules';
 
 describe('Data update rules', () => {
+  it('knows a backup before the updates only when one was written', () => {
+    expect(backedUpForUpdate('done')).toBeTrue();
+    expect(backedUpForUpdate('open:UPDATE_17')).toBeTrue();
+    expect(backedUpForUpdate('backup_failed')).toBeFalse();
+    // Nothing was open at the start, so nothing was backed up.
+    expect(backedUpForUpdate(undefined)).toBeFalse();
+  });
+
   it('keeps a backup of an earlier start when an update was done', () => {
     expect(
       keepsEarlierMigrationBackup('UPDATE_16', false, undefined),

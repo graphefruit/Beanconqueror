@@ -19,6 +19,7 @@ import { IBean } from '../../../../interfaces/bean/iBean';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UIImage } from '../../../../services/uiImage';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -112,6 +113,7 @@ describe('BeansDetailComponent', () => {
           },
         },
         { provide: BeanMenu, useValue: menu },
+        { provide: UIImage, useValue: { viewPhotos: () => Promise.resolve() } },
         { provide: RoastIndexStore, useValue: { index: roastsIndex } },
         { provide: AppClock, useValue: { today: signal(NOW) } },
         { provide: BeanStore, useValue: { byUuid: stored } },
@@ -398,7 +400,7 @@ describe('BeansDetailComponent', () => {
     expect(line).toContain('The Barn');
     expect(line).not.toContain('TA1');
     expect(readable(element.querySelector('ion-footer'))).toBe(
-      en.POPOVER_UNFREEZE_COFFEE_BEAN,
+      en.BEAN_ACTION_THAW,
     );
     element.querySelector<HTMLElement>('ion-footer ion-button').click();
     await fixture.whenStable();
@@ -460,7 +462,7 @@ describe('BeansDetailComponent', () => {
       '250 g → 212 g · 3 portions',
     ]);
     expect(readable(element.querySelector('ion-footer'))).toBe(
-      en.POPOVER_UNFREEZE_COFFEE_BEAN,
+      en.BEAN_ACTION_THAW,
     );
   });
 

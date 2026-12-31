@@ -81,7 +81,14 @@ describe('MachineWrites and MachineStops', () => {
           provide: UIAlert,
           useValue: { showMessage: () => Promise.resolve() },
         },
-        { provide: UIToast, useValue: { showUndoToast, announceUndone } },
+        {
+          provide: UIToast,
+          useValue: {
+            showUndoToast,
+            showInfoToast: () => Promise.resolve(),
+            announceUndone,
+          },
+        },
         { provide: ModalController, useValue: { create } },
         { provide: TabletLayoutService, useValue: { tablet: () => true } },
         {

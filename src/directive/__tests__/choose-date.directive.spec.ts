@@ -7,18 +7,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
-
+import { VALUE_PICKER_PORT } from '../../services/ports/value-picker-port';
+import { FakeValuePickerPort } from '../../test-utils/fake-value-picker-port';
 import { ChooseDateOverlayDirective } from '../choose-date.directive';
 import { TransformDateDirective } from '../transform-date';
-
-interface PickerOptions {
-  mode: string;
-  date: Date;
-  okText: string;
-  success: (_date: Date | undefined) => void;
-  error: () => void;
-}
 
 @Component({
   imports: [ChooseDateOverlayDirective],
@@ -60,32 +52,19 @@ class FieldHostComponent {
 }
 
 describe('ChooseDateOverlayDirective without a zone', () => {
-  let shown: PickerOptions[];
+  let picker: FakeValuePickerPort;
   let capacitor: boolean;
-  const global = window as unknown as { cordova?: unknown };
-  const originalCordova = global.cordova;
 
   beforeEach(() => {
-    shown = [];
+    picker = new FakeValuePickerPort();
     capacitor = true;
-    global.cordova = {
-      plugins: {
-        DateTimePicker: {
-          show: (_options: PickerOptions) => shown.push(_options),
-        },
-      },
-    };
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        provideTranslateService(),
+        { provide: VALUE_PICKER_PORT, useValue: picker },
         { provide: Platform, useValue: { is: () => capacitor } },
       ],
     });
-  });
-
-  afterEach(() => {
-    global.cordova = originalCordova;
   });
 
   async function render<T>(_host: new () => T): Promise<ComponentFixture<T>> {
@@ -106,34 +85,36 @@ describe('ChooseDateOverlayDirective without a zone', () => {
   for (const host of [EagerHostComponent, OnPushHostComponent]) {
     describe(`in a ${host.name}`, () => {
       it('shows the date the native picker chose', async () => {
+        const chosen = new Date('2026-03-04T10:00:00.000Z');
+        picker.answer = { ok: true, value: { kind: 'chosen', date: chosen } };
         const fixture = await render(host);
         pick(fixture);
-        expect(shown.length).toBe(1);
-        expect(shown[0].mode).toBe('date');
-
-        const chosen = new Date('2026-03-04T10:00:00.000Z');
-        shown[0].success(chosen);
+        await fixture.whenStable();
         await fixture.whenStable();
 
         expect(shownText(fixture)).toBe(chosen.toISOString());
       });
 
-      it('clears the date when the picker deletes it', async () => {
-        const fixture = await render(host);
-        pick(fixture);
-        shown[0].success(new Date('2026-03-04T10:00:00.000Z'));
+      it('opens on the stored date and keeps it when closed', async () => {
+        const stored = '2026-03-04T10:00:00.000Z';
+        const fixture = TestBed.createComponent<EagerHostComponent>(host);
+        fixture.componentInstance.date = stored;
         await fixture.whenStable();
 
         pick(fixture);
-        shown[1].success(undefined);
         await fixture.whenStable();
 
-        expect(shownText(fixture)).toBe('');
+        expect(picker.starts).toEqual([new Date(stored)]);
+        expect(shownText(fixture)).toBe(stored);
       });
     });
   }
 
   it('shows the chosen date in the field, without passing the click on', async () => {
+    picker.answer = {
+      ok: true,
+      value: { kind: 'chosen', date: new Date(2026, 2, 4, 12) },
+    };
     const fixture = await render(FieldHostComponent);
     const host = fixture.nativeElement as HTMLElement;
     const parentClick = jasmine.createSpy('parentClick');
@@ -144,9 +125,7 @@ describe('ChooseDateOverlayDirective without a zone', () => {
 
     expect(parentClick).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(field);
-    expect(shown[0].okText).toBe('CHOOSE');
 
-    shown[0].success(new Date(2026, 2, 4, 12));
     await fixture.whenStable();
 
     expect(field.value).toBe('04.03.2026');
@@ -158,7 +137,7 @@ describe('ChooseDateOverlayDirective without a zone', () => {
     pick(fixture);
     await fixture.whenStable();
 
-    expect(shown.length).toBe(0);
+    expect(picker.starts).toEqual([]);
     const picked = new Date(shownText(fixture)).getTime();
     expect(Date.now() - picked).toBeGreaterThan(23 * 3600 * 1000);
     expect(Date.now() - picked).toBeLessThan(25 * 3600 * 1000);

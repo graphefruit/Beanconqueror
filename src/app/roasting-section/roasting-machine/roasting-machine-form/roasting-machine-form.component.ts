@@ -144,7 +144,7 @@ type Machine = DeepReadonly<IRoastingMachine>;
           [value]="note()"
           (valueChange)="note.set($event)"
         />
-        <photo-add class="photos" [(data)]="photos" />
+        <photo-add class="photos" [(data)]="photos" [name]="typedName()" />
       </section>
     </ion-content>
   `,

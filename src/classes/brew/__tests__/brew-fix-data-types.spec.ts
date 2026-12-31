@@ -1,19 +1,16 @@
-import { IBrew } from '../../../interfaces/brew/iBrew';
 import { Brew } from '../brew';
 
 /**
- * Input fields and old backups may hold numbers as text. Before a brew is
- * stored they are turned into numbers, so sums, sorting and comparisons work.
+ * Input fields may leave numbers as text in a brew. Before it is stored they
+ * are turned into numbers, so sums, sorting and comparisons work.
  */
-describe('Brew numbers stored as text', () => {
-  function stored(values: Record<string, unknown>): Brew {
-    const brew = new Brew();
-    brew.initializeByObject(values as unknown as IBrew);
-    return brew;
+describe('Brew numbers entered as text', () => {
+  function entered(values: Record<string, unknown>): Brew {
+    return Object.assign(new Brew(), values);
   }
 
   it('turns the amounts and times typed as text into numbers', () => {
-    const brew = stored({
+    const brew = entered({
       brew_quantity: '250',
       grind_weight: '16.5',
       mill_speed: '800',
@@ -37,14 +34,14 @@ describe('Brew numbers stored as text', () => {
   });
 
   it('turns an emptied field into 0', () => {
-    const brew = stored({ grind_weight: '' });
+    const brew = entered({ grind_weight: '' });
 
     expect(brew.fixDataTypes()).toBeTrue();
     expect(brew.grind_weight).toBe(0);
   });
 
   it('reports nothing to fix when all numbers are numbers', () => {
-    const brew = stored({ brew_quantity: 250, grind_weight: 16.5 });
+    const brew = entered({ brew_quantity: 250, grind_weight: 16.5 });
 
     expect(brew.fixDataTypes()).toBeFalse();
     expect(brew.brew_quantity).toBe(250);

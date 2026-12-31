@@ -6,6 +6,8 @@ import { KeyboardStyle } from '@capacitor/keyboard';
 import { Style } from '@capacitor/status-bar';
 
 import { THEME_MODE_ENUM } from '../../../enums/settings/themeMode';
+import { createMockUILog } from '../../../test-utils';
+import { UILog } from '../../uiLog';
 import { UISettingsStorage } from '../../uiSettingsStorage';
 import { THEME_PLUGINS, ThemePlugins } from '../theme-plugins';
 import { ThemeService } from '../theme.service';
@@ -28,6 +30,7 @@ describe('ThemeService', () => {
   let tokens: HTMLStyleElement;
   let metas: HTMLMetaElement[];
   let service: ThemeService;
+  let uiLog: ReturnType<typeof createMockUILog>;
 
   function addMeta(media: string): HTMLMetaElement {
     const meta = document.createElement('meta');
@@ -69,6 +72,7 @@ describe('ThemeService', () => {
     keyboard = jasmine.createSpyObj('Keyboard', {
       setStyle: Promise.resolve(),
     });
+    uiLog = createMockUILog();
     const fakes: ThemePlugins = {
       getPlatform: () => platform,
       colorScheme: {
@@ -90,6 +94,7 @@ describe('ThemeService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: THEME_PLUGINS, useValue: fakes },
+        { provide: UILog, useValue: uiLog },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => ({ theme_mode: themeMode }) },
@@ -260,6 +265,17 @@ describe('ThemeService', () => {
     themeMode = THEME_MODE_ENUM.LIGHT;
     await service.adjustTheme();
     expect(metas.map((meta) => meta.content)).toEqual([LIGHT_BAR, LIGHT_BAR]);
+  });
+
+  it('goes on with the other bars when the system refuses one of the calls', async () => {
+    statusBar.setStyle.and.rejectWith(new Error('not implemented'));
+
+    await expectAsync(service.initialize()).toBeResolved();
+
+    expect(edgeToEdge.setNavigationBarColor).toHaveBeenCalledOnceWith({
+      color: LIGHT_BAR,
+    });
+    expect(uiLog.error).toHaveBeenCalledTimes(1);
   });
 
   it('makes no native calls on the web', async () => {

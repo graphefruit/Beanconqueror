@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
+import { BeanArchiveFlow } from '../../app/beans/bean-archive/bean-archive-flow';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../../app/brew/brew-rating/brew-rating.component';
@@ -242,6 +243,10 @@ describe('UIBrewHelper brew data', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: BeanArchiveFlow,
+          useValue: { archiveEmpty: () => Promise.resolve(false) },
+        },
         UIBrewHelper,
         { provide: ModalController, useValue: modalController },
         { provide: UIToast, useValue: { showInfoToast: () => undefined } },
@@ -843,38 +848,22 @@ describe('UIBrewHelper brew data', () => {
     });
 
     describe('and offering to archive it', () => {
-      let archiveBeanWithRatingQuestion: jasmine.Spy;
+      let archiveEmpty: jasmine.Spy;
 
       beforeEach(() => {
-        archiveBeanWithRatingQuestion = jasmine
-          .createSpy('archiveBeanWithRatingQuestion')
-          .and.resolveTo();
-        spyOn(UIBeanHelper, 'getInstance').and.returnValue({
-          archiveBeanWithRatingQuestion,
-        } as unknown as UIBeanHelper);
+        archiveEmpty = spyOn(
+          TestBed.inject(BeanArchiveFlow),
+          'archiveEmpty',
+        ).and.resolveTo(true);
         bean.weight = 20;
         brews.entries = [brewOf('bean-1', 18)];
       });
 
-      it('archives the bean when the user agrees', async () => {
-        showConfirm.and.resolveTo('YES');
-
+      it('opens the archive sheet at once with the grams left', async () => {
         await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bean);
 
-        expect(showConfirm).toHaveBeenCalledOnceWith(
-          'BEAN_LOOKS_LIKE_CONSUMED',
-          undefined,
-          true,
-        );
-        expect(archiveBeanWithRatingQuestion).toHaveBeenCalledOnceWith(bean);
-      });
-
-      it('keeps the bean when the user declines', async () => {
-        showConfirm.and.resolveTo('NO');
-
-        await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bean);
-
-        expect(archiveBeanWithRatingQuestion).not.toHaveBeenCalled();
+        expect(showConfirm).not.toHaveBeenCalled();
+        expect(archiveEmpty).toHaveBeenCalledOnceWith(bean, 2);
       });
 
       it('does not ask while more than five grams are left', async () => {
@@ -882,8 +871,7 @@ describe('UIBrewHelper brew data', () => {
 
         await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bean);
 
-        expect(showConfirm).not.toHaveBeenCalled();
-        expect(archiveBeanWithRatingQuestion).not.toHaveBeenCalled();
+        expect(archiveEmpty).not.toHaveBeenCalled();
       });
     });
   });

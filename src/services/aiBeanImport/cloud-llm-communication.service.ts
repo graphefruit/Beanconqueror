@@ -1,11 +1,14 @@
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 
 const DEFAULT_TEMPERATURE = 0.1;
+/** A model that thinks first or copies a long note can take over a minute. */
+const REQUEST_TIMEOUT_MS = 120_000;
 const TEMPERATURE_REJECTION_PATTERNS: readonly RegExp[] = [
   /["'`]?\btemperature\b["'`]?(?:\s+(?:parameter|setting|value))?\s+(?:is\s+)?(?:unsupported|not supported|deprecated)\b/i,
   /\b(?:unsupported|not supported|deprecated)\b(?:\s+(?:parameter|setting|value))?[\s:'"`-]*\btemperature\b["'`]?/i,
   /\btemperature\b[\s\S]{0,160}\bonly\s+(?:the\s+)?default\b/i,
   /\bonly\s+(?:the\s+)?default\b[\s\S]{0,160}\btemperature\b/i,
+  /\btemperature\b\s+is\s+controlled\s+by\b/i,
 ];
 const temperatureRejectingIdentities = new Set<string>();
 
@@ -70,6 +73,8 @@ interface ProviderProtocol {
     messages: CloudLLMMessage[],
     options: BuildOptions,
   ): object;
+  /** Whether the answer ends where its limit was reached, not where the model was done. */
+  isCutOff(body: unknown): boolean;
   parseResponse(body: unknown): CloudLLMResponse;
 }
 
@@ -81,6 +86,17 @@ function dig(obj: unknown, ...keys: (string | number)[]): unknown {
     cur = (cur as Record<string | number, unknown>)[k];
   }
   return cur;
+}
+
+/**
+ * The text of an answer. A Mistral model that thinks answers with a list of
+ * blocks instead of a text; its thoughts are blocks without a text of their own.
+ */
+function answerText(content: unknown): string {
+  const texts: unknown[] = Array.isArray(content)
+    ? content.map((block: unknown) => dig(block, 'text'))
+    : [content];
+  return texts.filter((text) => typeof text === 'string').join('');
 }
 
 // ── OpenAI-compatible protocol ───────────────────────────────────────
@@ -120,12 +136,16 @@ class OpenAICompatibleProtocol implements ProviderProtocol {
     };
   }
 
+  isCutOff(body: unknown): boolean {
+    return dig(body, 'choices', 0, 'finish_reason') === 'length';
+  }
+
   // API response shape is not validated — access defensively.
   parseResponse(body: unknown): CloudLLMResponse {
     const usage = dig(body, 'usage') as
       { prompt_tokens: number; completion_tokens: number } | undefined;
     return {
-      content: String(dig(body, 'choices', 0, 'message', 'content') ?? ''),
+      content: answerText(dig(body, 'choices', 0, 'message', 'content')),
       model: String(dig(body, 'model') ?? ''),
       usage,
     };
@@ -160,7 +180,8 @@ class AnthropicProtocol implements ProviderProtocol {
     const userMsgs = messages.filter((m) => m.role !== 'system');
     return {
       model,
-      max_tokens: 4096,
+      // What the model thinks before it answers counts as well.
+      max_tokens: 16000,
       ...(options.includeTemperature
         ? { temperature: DEFAULT_TEMPERATURE }
         : {}),
@@ -169,11 +190,20 @@ class AnthropicProtocol implements ProviderProtocol {
     };
   }
 
+  isCutOff(body: unknown): boolean {
+    return dig(body, 'stop_reason') === 'max_tokens';
+  }
+
   // API response shape is not validated — access defensively.
   parseResponse(body: unknown): CloudLLMResponse {
     const usage = dig(body, 'usage') as Record<string, unknown> | undefined;
+    const blocks = dig(body, 'content');
+    // A model that thinks puts its thoughts first, in blocks without a text.
+    const answer: unknown = Array.isArray(blocks)
+      ? blocks.find((block) => typeof dig(block, 'text') === 'string')
+      : undefined;
     return {
-      content: String(dig(body, 'content', 0, 'text') ?? ''),
+      content: String(dig(answer, 'text') ?? ''),
       model: String(dig(body, 'model') ?? ''),
       usage: usage
         ? {
@@ -282,6 +312,35 @@ function isTemperatureRejection(error: unknown): boolean {
   );
 }
 
+/** Sends the request once and reads the answer. */
+async function request(
+  protocol: ProviderProtocol,
+  requestBody: object,
+  signal: AbortSignal,
+): Promise<CloudLLMResponse> {
+  const response = await fetch(protocol.url, {
+    method: 'POST',
+    headers: protocol.headers,
+    body: JSON.stringify(requestBody),
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
+    throw new CloudLLMHttpError(response.status, errorBody);
+  }
+
+  const body: unknown = await response.json();
+  if (protocol.isCutOff(body)) {
+    // What can be read of it is a part, such as the label without the page.
+    const cutOff = new Error('Cloud LLM answer was cut off at its limit');
+    // The app log keeps only the name of an error.
+    cutOff.name = 'CutOffError';
+    throw cutOff;
+  }
+  return protocol.parseResponse(body);
+}
+
 async function sendOnce(
   protocol: ProviderProtocol,
   model: string,
@@ -289,30 +348,24 @@ async function sendOnce(
   options: BuildOptions,
   signal?: AbortSignal,
 ): Promise<CloudLLMResponse> {
+  signal?.throwIfAborted();
   const requestBody = protocol.buildRequestBody(model, messages, options);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const cancel = () => controller.abort();
   signal?.addEventListener('abort', cancel);
-  if (signal?.aborted) {
-    controller.abort();
-  }
+  // The native request does not know the signal; its late answer is dropped.
+  const aborted = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () =>
+      reject(new DOMException('', 'AbortError')),
+    );
+  });
 
   try {
-    const response = await fetch(protocol.url, {
-      method: 'POST',
-      headers: protocol.headers,
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text().catch(() => '');
-      throw new CloudLLMHttpError(response.status, errorBody);
-    }
-
-    const body: unknown = await response.json();
-    return protocol.parseResponse(body);
+    return await Promise.race([
+      aborted,
+      request(protocol, requestBody, controller.signal),
+    ]);
   } catch (error: unknown) {
     if (signal?.aborted) {
       // Cancelled by the user: no time-out to report.
@@ -320,7 +373,7 @@ async function sendOnce(
     }
     if (error instanceof Error && error.name === 'AbortError') {
       const timeoutError = new Error(
-        'Cloud LLM request timed out after 30 seconds',
+        `Cloud LLM request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds`,
       );
       // The app log keeps only the name of an error.
       timeoutError.name = 'TimeoutError';

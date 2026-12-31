@@ -134,7 +134,9 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
   await expect(
     page.getByRole('button', { name: 'Archive, remove filter' }),
   ).toBeVisible();
-  await expect(page.getByText('1 of 4 grinders')).toBeVisible();
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: '1 of 4 grinders' }),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Add grinder', exact: true }),

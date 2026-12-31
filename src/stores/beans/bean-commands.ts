@@ -4,6 +4,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { newShareCode } from './bean-action-rules';
+import { ArchivedValues, unarchivedValues } from './bean-archive-rules';
 import {
   frozenFieldsOnEdit,
   leftAloneInFrozenGroup,
@@ -37,9 +38,33 @@ export class BeanCommands {
     });
   }
 
-  public unarchive(uuid: string): Promise<boolean> {
+  /**
+   * Undo of `archive`: back in stock, with the rating and note from
+   * `before` where `after`, what archiving wrote, still stands.
+   */
+  public undoArchive(
+    uuid: string,
+    before: ArchivedValues,
+    after: ArchivedValues,
+  ): Promise<boolean> {
     return this.beans.update(uuid, (bean) => {
       bean.finished = false;
+      Object.assign(bean, unarchivedValues(bean, before, after));
+    });
+  }
+
+  /** Back in stock; `finish` takes it to the archive again, as it stands. */
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.setFinished(uuid, false);
+  }
+
+  public finish(uuid: string): Promise<boolean> {
+    return this.setFinished(uuid, true);
+  }
+
+  private setFinished(uuid: string, finished: boolean): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.finished = finished;
     });
   }
 

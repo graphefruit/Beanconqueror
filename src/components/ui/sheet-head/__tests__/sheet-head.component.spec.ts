@@ -51,6 +51,29 @@ describe('SheetHeadComponent', () => {
     expect(element.querySelector('button.close')).not.toBeNull();
   });
 
+  it('offers one symbol before "✕", named, in the target of "✕"', () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(SheetHeadComponent);
+    fixture.componentRef.setInput('title', 'Bluetooth-Geräte suchen');
+    fixture.componentRef.setInput('closable', false);
+    fixture.componentRef.setInput('actionIcon', 'refresh-outline');
+    fixture.componentRef.setInput('actionName', 'Erneut suchen');
+    const acted = jasmine.createSpy('acted');
+    fixture.componentInstance.acted.subscribe(acted);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const buttons = element.querySelectorAll('button');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Erneut suchen');
+    expect(buttons[0].classList).toContain('close');
+    expect(buttons[0].querySelector<HTMLIonIconElement>('ion-icon')?.name).toBe(
+      'refresh-outline',
+    );
+    buttons[0].click();
+    expect(acted).toHaveBeenCalledTimes(1);
+  });
+
   it('takes the handle of a sheet out of the reading tree', () => {
     const modal = document.createElement('div');
     const handle = document.createElement('button');

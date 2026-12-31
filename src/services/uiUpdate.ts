@@ -1,8 +1,7 @@
 import { inject, Service } from '@angular/core';
 
-import { ModalController, Platform } from '@ionic/angular';
+import { Platform } from '@ionic/angular';
 
-import { App } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { TranslateService } from '@ngx-translate/core';
 
@@ -17,7 +16,7 @@ import { Version } from '../classes/version/iVersion';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBeanInformation } from '../interfaces/bean/iBeanInformation';
-import { UpdatePopoverComponent } from '../popover/update-popover/update-popover.component';
+import { repairCutTimes } from '../stores/brews/cut-time-migration-rules';
 import { BrewReferencesService } from './brewReferences/brew-references.service';
 import { ChangeTrackingMigrationService } from './changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from './changeTracking/duplicate-entries-migration.service';
@@ -49,7 +48,7 @@ import { UiVersionStorage } from './uiVersionStorage';
  * The updates that run on every imported backup, also when its VERSION
  * entry lists them as done: brews of an older app can be in it.
  */
-const REOPENED_AFTER_IMPORT = ['UPDATE_18', 'UPDATE_20'];
+const REOPENED_AFTER_IMPORT = ['UPDATE_18', 'UPDATE_20', 'UPDATE_21'];
 
 @Service()
 export class UIUpdate {
@@ -61,7 +60,6 @@ export class UIUpdate {
   private readonly uiLog = inject(UILog);
   private readonly uiVersionStorage = inject(UiVersionStorage);
   private readonly platform = inject(Platform);
-  private readonly modalCtrl = inject(ModalController);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly translate = inject(TranslateService);
@@ -85,8 +83,9 @@ export class UIUpdate {
   /**
    * `_afterImport`: the stored data was just replaced by a backup chosen
    * in the settings. Its VERSION entry tells which updates the installation
-   * it comes from had run, but UPDATE_18 and UPDATE_20 run on each of these
-   * backups. A backup restored at the start goes by its VERSION entry alone.
+   * it comes from had run, but those in REOPENED_AFTER_IMPORT run on each of
+   * these backups. A backup restored at the start goes by its VERSION entry
+   * alone.
    *
    * Before the first open update the current data is written into a backup
    * file, once; whether one of an earlier start is kept, see
@@ -102,7 +101,7 @@ export class UIUpdate {
    * Returns the outcome for Matomo, see dataUpdateSignal().
    */
   public async checkUpdate(
-    _afterImport: boolean = false,
+    _afterImport = false,
   ): Promise<DataUpdateSignal | undefined> {
     this.uiLog.info('Check updates');
     const dataState = await this.uiStorage.getDataState();
@@ -194,15 +193,15 @@ export class UIUpdate {
   }
 
   private async __updateDataVersion(_version): Promise<boolean> {
-    const promise: Promise<boolean> = new Promise(async (resolve, reject) => {
+    const promise = new Promise<boolean>(async (resolve, reject) => {
       try {
         switch (_version) {
           case 'UPDATE_1':
             this.__stored(await this.brewReferences.addStandardMill());
             // We made an update, filePath just could storage one image, but we want to storage multiple ones.
             if (this.uiBeanStorage.getAllEntries().length > 0) {
-              const beans: Array<any> = this.uiBeanStorage.getAllEntries();
-              let needsUpdate: boolean = false;
+              const beans: any[] = this.uiBeanStorage.getAllEntries();
+              let needsUpdate = false;
               for (const bean of beans) {
                 if (
                   bean.filePath !== undefined &&
@@ -258,16 +257,16 @@ export class UIUpdate {
             }
 
             if (this.uiPreparationStorage.getAllEntries().length > 0) {
-              const preparations: Array<any> =
+              const preparations: any[] =
                 this.uiPreparationStorage.getAllEntries();
-              let needsUpdate: boolean = false;
+              let needsUpdate = false;
               for (const preparation of preparations) {
                 if (preparation.style_type === undefined) {
                   preparation.style_type = preparation.getPresetStyleType();
                   needsUpdate = true;
                 }
                 if (needsUpdate) {
-                  const preparationBrews: Array<any> = this.uiBrewStorage
+                  const preparationBrews: any[] = this.uiBrewStorage
                     .getAllEntries()
                     .filter(
                       (e) =>
@@ -302,7 +301,7 @@ export class UIUpdate {
             }
             // Fix wrong types
             if (this.uiBrewStorage.getRawEntries().length > 0) {
-              const brews: Array<Brew> = this.uiBrewStorage.getAllEntries();
+              const brews: Brew[] = this.uiBrewStorage.getAllEntries();
               for (const brew of brews) {
                 if (brew.fixDataTypes()) {
                   this.__stored(
@@ -436,7 +435,7 @@ export class UIUpdate {
           case 'UPDATE_4':
             if (this.platform.is('capacitor') && this.platform.is('ios')) {
               // Greenbean and roasting machines just existing in this updated version then.
-              const allEntries: Array<Brew | Mill | Preparation | Bean> = [
+              const allEntries: (Brew | Mill | Preparation | Bean)[] = [
                 ...this.uiBrewStorage.getAllEntries(),
                 ...this.uiMillStorage.getAllEntries(),
                 ...this.uiPreparationStorage.getAllEntries(),
@@ -450,14 +449,14 @@ export class UIUpdate {
                 // An entry not stored keeps a name under which the app finds the
                 // photo as well, so there is nothing to repeat.
                 let notStored_v4 = 0;
-                let entryIndex: number = -1;
+                let entryIndex = -1;
                 for (const entry of allEntries) {
                   entryIndex++;
                   try {
                     this.uiLog.log(
                       `${_version} - Check entry ${entryIndex} of ${allEntries.length}`,
                     );
-                    let entryNeedsUpdate: boolean = false;
+                    let entryNeedsUpdate = false;
                     for (let i = 0; i < entry.attachments.length; i++) {
                       this.uiLog.log(`${_version} - Check attachments ${i}`);
                       // We don't have a real path here, just the name
@@ -583,7 +582,7 @@ export class UIUpdate {
               await this.uiSettingsStorage.saveSettings(settings_v6),
             );
 
-            const preparations_v6: Array<Preparation> =
+            const preparations_v6: Preparation[] =
               this.uiPreparationStorage.getAllEntries();
             for (const prep_v6 of preparations_v6) {
               for (const tool of prep_v6.tools) {
@@ -635,7 +634,7 @@ export class UIUpdate {
             // Already existing installation which has more then one bean.
             const settings_v9: Settings = this.uiSettingsStorage.getSettings();
             settings_v9.repeat_coffee_parameters = new RepeatBrewParameter();
-            const beansListV9: Array<Bean> = this.uiBeanStorage.getAllEntries();
+            const beansListV9: Bean[] = this.uiBeanStorage.getAllEntries();
             if (beansListV9.length > 0) {
               this.uiLog.info(
                 'Update 9 - We found more then zero beans, therefore its an existing instance, we need to update the beans, so the user will see all details again',
@@ -652,7 +651,7 @@ export class UIUpdate {
             this.__stored(
               await this.uiSettingsStorage.saveSettings(settings_v9),
             );
-            const preparationListV9: Array<Preparation> =
+            const preparationListV9: Preparation[] =
               this.uiPreparationStorage.getAllEntries();
             for (const prep of preparationListV9) {
               prep.repeat_coffee_parameters = new RepeatBrewParameter();
@@ -714,7 +713,7 @@ export class UIUpdate {
             );
             break;
           case 'UPDATE_15': {
-            const beans_v15: Array<Bean> = this.uiBeanStorage.getAllEntries();
+            const beans_v15: Bean[] = this.uiBeanStorage.getAllEntries();
             // Run again, it would convert the beans already stored a second
             // time if crackInSeconds() did not leave them alone.
             for (const bean of beans_v15) {
@@ -788,6 +787,24 @@ export class UIUpdate {
               return;
             }
             break;
+          case 'UPDATE_21': {
+            // Gives the brews whose graph was cut in 8.8 their right time;
+            // they showed about twice of it. They keep their change info:
+            // every device repairs its own copy the same way.
+            let repaired = 0;
+            const saved = await this.uiBrewStorage.backfillWithoutTouch(
+              (_brews) => (repaired = repairCutTimes(_brews)),
+            );
+            this.uiLog.info(
+              `Cut brew times - ${saved ? 'done' : 'not finished'}`,
+              { repaired: saved ? repaired : 0 },
+            );
+            if (!saved) {
+              resolve(false);
+              return;
+            }
+            break;
+          }
           default:
             break;
         }
@@ -855,7 +872,7 @@ export class UIUpdate {
     _silentUpdate: boolean,
   ): Promise<boolean> {
     const version: Version = this.uiVersionStorage.getVersion();
-    let somethingUpdated: boolean = false;
+    let somethingUpdated = false;
 
     this.uiLog.info('Check updates');
 
@@ -914,43 +931,5 @@ export class UIUpdate {
         `${_version} - ${_notStored} writes not stored, not run again`,
       );
     }
-  }
-
-  /** Never rejects: the start goes on without the update screen. */
-  public async checkUpdateScreen(): Promise<void> {
-    try {
-      let versionCode: string;
-      if (this.platform.is('capacitor')) {
-        versionCode = (await App.getInfo()).version;
-      } else {
-        // Hardcored for testing
-        versionCode = '8.8.0';
-      }
-      const version: Version = this.uiVersionStorage.getVersion();
-      const displayingVersions =
-        version.whichUpdateScreensShallBeDisplayed(versionCode);
-
-      if (displayingVersions.length > 0) {
-        await this.__showUpdateScreen(displayingVersions);
-
-        for (const v of displayingVersions) {
-          version.pushUpdatedVersion(v);
-        }
-        await this.uiVersionStorage.saveVersion(version);
-      }
-    } catch (ex) {
-      this.uiLog.error('Update screen - not shown', ex);
-    }
-  }
-
-  private async __showUpdateScreen(showingVersions: Array<string>) {
-    const modal = await this.modalCtrl.create({
-      component: UpdatePopoverComponent,
-      id: 'update-popover',
-      showBackdrop: true,
-      componentProps: { versions: showingVersions },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 }

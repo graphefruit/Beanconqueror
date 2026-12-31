@@ -14,12 +14,11 @@ import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { closeMachineSheet } from './machine-sheet';
-import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.component';
+import { MachineWifiSearchComponent } from './machine-wifi-search.component';
 
 /**
- * "Find machine": a Sanremo YOU that no longer
- * answers is searched in the Wi-Fi, as in the wizard. Answers the new
- * address; the page changes only that, so the learned lags stay.
+ * "Find machine": a machine that no longer answers is searched in the Wi-Fi,
+ * as in the wizard. Answers the new address; the page changes only that, so the learned lags stay.
  */
 @Component({
   selector: 'app-machine-search-sheet',
@@ -28,7 +27,7 @@ import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.compon
   imports: [
     SheetHeadComponent,
     TranslatePipe,
-    SanremoWifiSearchComponent,
+    MachineWifiSearchComponent,
     IonContent,
     IonFooter,
   ],
@@ -39,7 +38,7 @@ import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.compon
       (closed)="answer()"
     />
     <ion-content>
-      <app-sanremo-wifi-search
+      <app-machine-wifi-search
         [preparation]="preparation()"
         [connection]="preparation().connectedPreparationDevice"
         [address]="preparation().connectedPreparationDevice.url"
@@ -63,7 +62,7 @@ export class MachineSearchSheetComponent {
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
-  protected readonly search = viewChild.required(SanremoWifiSearchComponent);
+  protected readonly search = viewChild.required(MachineWifiSearchComponent);
 
   protected answer(url?: string): void {
     void closeMachineSheet(this.hostModal, url);

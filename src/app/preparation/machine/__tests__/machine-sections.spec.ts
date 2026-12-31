@@ -185,6 +185,36 @@ describe('machine sections', () => {
     });
   });
 
+  it('takes no late answer of a Meticulous for a new address or a page left', async () => {
+    const answers: ((count: number | undefined) => void)[] = [];
+    link.profileCount.and.callFake(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const preparation = method(PreparationDeviceType.METICULOUS, {});
+    const { fixture } = render(MachineMeticulousSectionComponent, preparation);
+    const reached: boolean[] = [];
+    fixture.componentInstance.reached.subscribe((is) => reached.push(is));
+
+    fixture.componentRef.setInput('preparation', {
+      ...preparation,
+      connectedPreparationDevice: {
+        ...preparation.connectedPreparationDevice,
+        url: 'http://10.0.0.57',
+      },
+    });
+    fixture.detectChanges();
+    answers[1](40);
+    answers[0](undefined);
+    await fixture.whenStable();
+    expect(reached).toEqual([true]);
+
+    const refreshed = fixture.componentInstance.refresh();
+    fixture.destroy();
+    answers[2](undefined);
+    await expectAsync(refreshed).toBeResolved();
+    expect(reached).toEqual([true]);
+  });
+
   describe('Meticulous in an app language with a region', () => {
     it('shows when it read the profiles, as in Traditional Chinese', async () => {
       TestBed.inject(TranslateService).use('zh_TW');
@@ -240,6 +270,29 @@ describe('machine sections', () => {
       ]);
       // No barista mode, no statistics of it.
       expect(element.textContent).not.toContain('STATISTICS');
+    });
+
+    it('leaves a Sanremo alone until the phone lets the app reach it, then asks once', () => {
+      const getDoses = jasmine.createSpy('getDoses').and.resolveTo(null);
+      const use = jasmine
+        .createSpy('use')
+        .and.returnValue({ device: { getDoses } });
+      TestBed.overrideProvider(SanremoMachines, { useValue: { use } });
+      const fixture = TestBed.createComponent(MachineStopSectionComponent);
+      fixture.componentRef.setInput(
+        'preparation',
+        method(PreparationDeviceType.SANREMO_YOU, {}),
+      );
+      fixture.componentRef.setInput('reachable', false);
+      fixture.detectChanges();
+      expect(use).not.toHaveBeenCalled();
+
+      for (const reachable of [true, false, true]) {
+        fixture.componentRef.setInput('reachable', reachable);
+        fixture.detectChanges();
+      }
+      expect(use).toHaveBeenCalledTimes(1);
+      expect(getDoses).toHaveBeenCalledTimes(1);
     });
 
     it('parts the barista mode and new brews of a Sanremo, its statistics under the barista mode', () => {

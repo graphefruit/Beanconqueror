@@ -19,6 +19,7 @@ import {
 } from '../../../../services/machine-link.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { DISCOVER_SERVICES } from '../machine-wifi-search.component';
 import { MachineWizardComponent } from '../machine-wizard.component';
 import { MachineWrites } from '../machine-writes';
 
@@ -149,7 +150,7 @@ describe('MachineWizardComponent', () => {
     known.connectedPreparationDevice.url = 'http://192.168.1.40';
     const { fixture, element } = open(known);
 
-    await until(fixture, () => !!element.querySelector('[name=sanremo-found]'));
+    await until(fixture, () => !!element.querySelector('[name=machine-found]'));
     await until(
       fixture,
       () => !element.textContent.includes('SANREMO_MACHINE_STOP_SEARCH'),
@@ -157,7 +158,7 @@ describe('MachineWizardComponent', () => {
     expect(element.textContent).toContain('SANREMO_MACHINE_FOUND_IN_WIFI');
     expect(element.textContent).toContain('Küche');
     const radio = element.querySelector<HTMLInputElement>(
-      'input[name=sanremo-found]',
+      'input[name=machine-found]',
     );
     expect(radio.checked).toBeTrue();
 
@@ -238,6 +239,118 @@ describe('MachineWizardComponent', () => {
     });
   });
 
+  it('finds a Meticulous in the Wi-Fi and stores its address only at Done', async () => {
+    spyOn(window, 'fetch').and.callFake((input) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url === 'http://192.168.1.40/api/v1/machine'
+        ? Promise.resolve(
+            Response.json({ name: 'MeticulousFierceFox', serial: '1234' }),
+          )
+        : Promise.reject(new Error('silent'));
+    });
+    const known = method('METICULOUS');
+    known.connectedPreparationDevice.url = 'http://192.168.1.7';
+    const { fixture, element } = open(known);
+    await until(
+      fixture,
+      () => !!element.querySelector('[name=machine-found]:checked'),
+    );
+    const row = element.querySelector('.m-row.radio');
+    expect(row?.querySelector('.m-plain')?.textContent).toBe(
+      'MeticulousFierceFox',
+    );
+    expect(row?.querySelector('.m-value')?.textContent).toBe('192.168.1.40');
+
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await settle(fixture);
+    expect(element.querySelector('app-sanremo-firmware')).toBeNull();
+    expect(writes.connection.calls.count()).toBe(0);
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+
+    const stored = written(writes);
+    expect(stored.type).toBe(PreparationDeviceType.METICULOUS);
+    expect(stored.url).toBe('http://192.168.1.40');
+  });
+
+  it('finds a Xenia by probing only announced addresses, and stores its address on Done', async () => {
+    const fetched = spyOn(window, 'fetch').and.callFake((input) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return Promise.resolve(
+        Response.json(
+          url === 'http://192.168.1.40/api/v2/status' ? { MA_STATUS: 0 } : {},
+        ),
+      );
+    });
+    let finishSearch: () => void = () => undefined;
+    const discover = jasmine
+      .createSpy('discover')
+      .and.callFake((_type: string, onFound: (ip: string) => void) => {
+        onFound('192.168.1.7');
+        onFound('192.168.1.40');
+        return new Promise<void>((resolve) => (finishSearch = resolve));
+      });
+    TestBed.overrideProvider(DISCOVER_SERVICES, { useValue: discover });
+    const { fixture, element } = open(method('XENIA'));
+    await until(
+      fixture,
+      () => !!element.querySelector('[name=machine-found]:checked'),
+    );
+
+    // Found while the search is still running, with no address count to show.
+    expect(element.textContent).toContain('SANREMO_MACHINE_STOP_SEARCH');
+    expect(element.querySelector('[role=progressbar]')).toBeNull();
+    expect(discover.calls.mostRecent().args[0]).toBe('_http._tcp');
+    expect(fetched).toHaveBeenCalledTimes(2);
+    const rows = element.querySelectorAll('.m-row.radio');
+    expect(rows.length).toBe(1);
+    expect(rows[0].querySelector('.m-plain')?.textContent).toBe(
+      'PREPARATION_DEVICE.TYPE.XENIA',
+    );
+    expect(rows[0].querySelector('.m-value')?.textContent).toBe('192.168.1.40');
+    finishSearch();
+    await until(
+      fixture,
+      () => !element.textContent.includes('SANREMO_MACHINE_STOP_SEARCH'),
+    );
+
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await settle(fixture);
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+
+    const stored = written(writes);
+    expect(stored.type).toBe(PreparationDeviceType.XENIA);
+    expect(stored.url).toBe('http://192.168.1.40');
+  });
+
+  it('asks all addresses for a Xenia where no announcement comes through', async () => {
+    spyOn(window, 'fetch').and.callFake((input) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url === 'http://192.168.1.40/api/v2/status'
+        ? Promise.resolve(Response.json({ MA_STATUS: 0 }))
+        : Promise.reject(new Error('silent'));
+    });
+    let end: () => void = () => undefined;
+    TestBed.overrideProvider(DISCOVER_SERVICES, {
+      useValue: () => new Promise<void>((resolve) => (end = resolve)),
+    });
+    const known = method('XENIA');
+    known.connectedPreparationDevice.url = 'http://192.168.1.7';
+    const { fixture, element } = open(known);
+    await settle(fixture);
+    expect(element.querySelector('[role=progressbar]')).toBeNull();
+
+    end();
+    await until(
+      fixture,
+      () => !!element.querySelector('[name=machine-found]:checked'),
+    );
+    expect(element.querySelector('.m-row.radio .m-value')?.textContent).toBe(
+      '192.168.1.40',
+    );
+  });
+
   /** The rows of a list that go on when pressed, named by the list. */
   function rowsOf(element: HTMLElement, list: string): HTMLButtonElement[] {
     return [
@@ -275,7 +388,10 @@ describe('MachineWizardComponent', () => {
     );
 
     machineRow(element, PreparationDeviceType.XENIA).click();
-    await settle(fixture);
+    await until(
+      fixture,
+      () => element.querySelector('app-machine-address') !== null,
+    );
     expect(element.querySelector('app-machine-address')).not.toBeNull();
 
     // Back again, the chosen machine is marked as the current one.
@@ -375,7 +491,10 @@ describe('MachineWizardComponent', () => {
   it('goes back a step and closes without storing', async () => {
     const { fixture, element } = open(method('PORTAFILTER'));
     machineRow(element, PreparationDeviceType.XENIA).click();
-    await settle(fixture);
+    await until(
+      fixture,
+      () => element.querySelector('app-machine-address') !== null,
+    );
     expect(element.querySelector('app-machine-address')).not.toBeNull();
 
     element.querySelector<HTMLElement>('ion-buttons ion-button').click();

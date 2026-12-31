@@ -37,7 +37,8 @@ export interface HeadSuggestion {
  * While the field has the focus and is empty, the terms searched last in
  * this list (`recent`) show below it.
  * What the page adds, e.g. its "+" button, follows right after the search,
- * so it comes next when tabbing.
+ * so it comes next when tabbing; a line marked `bqIntro` stands between
+ * the title and the search.
  */
 @Component({
   selector: 'app-list-head',
@@ -53,6 +54,7 @@ export interface HeadSuggestion {
   styleUrl: './list-head.component.scss',
   template: `
     <h1 class="title" tabindex="-1" [id]="titleId()">{{ title() }}</h1>
+    <ng-content select="[bqIntro]" />
     @if (searchable()) {
       <div class="search-row">
         <ion-searchbar

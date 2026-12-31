@@ -98,8 +98,12 @@
   }
 }
 
-// A text button, set apart from the chips.
+// A text button, set apart from the chips. Wider than the screen at the
+// largest text, it wraps rather than being cut off at the edge.
 .reset {
+  max-inline-size: calc(100vw - 2 * var(--bq-gutter, 16px));
+  white-space: normal;
+  text-align: start;
   padding: var(--bq-space-1) var(--bq-space-2);
   border: 0;
   border-radius: var(--bq-radius-pill);

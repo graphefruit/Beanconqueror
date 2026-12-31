@@ -40,6 +40,9 @@ export function constructBeanFromExtractedData(
   if (topLevelFields.cupping_points != null) {
     bean.cupping_points = String(topLevelFields.cupping_points);
   }
+  if (topLevelFields.note !== undefined) {
+    bean.note = topLevelFields.note;
+  }
   if (topLevelFields.roastingDate != null) {
     bean.roastingDate = topLevelFields.roastingDate;
   }
@@ -47,11 +50,6 @@ export function constructBeanFromExtractedData(
   // Assign origin fields
   bean.beanMix = originFields.beanMix;
   bean.bean_information = originFields.bean_information;
-
-  // Ensure at least one bean_information entry
-  if (bean.bean_information.length === 0) {
-    bean.bean_information = [createEmptyBeanInformation()];
-  }
 
   // Final validation
   const validated = validateBean(bean);

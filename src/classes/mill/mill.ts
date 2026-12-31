@@ -4,6 +4,7 @@ import {
   IMillBurr,
   ISpeedRange,
 } from '../../interfaces/mill/iMill';
+import { isArchived } from '../../stores/core/archive-rules';
 import { Config } from '../objectConfig/objectConfig';
 import { storedFields } from '../storedFields';
 
@@ -36,6 +37,9 @@ export class Mill implements IMill {
 
   public initializeByObject(millObj: IMill): void {
     Object.assign(this, storedFields(this, millObj));
+    // Some readers ask for yes, others for no. A damaged mark ("x") is neither,
+    // so the grinder was archived in one list and current in the next.
+    this.finished = isArchived(this);
   }
 
   public hasPhotos(): boolean {

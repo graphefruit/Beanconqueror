@@ -8,7 +8,7 @@ import { IGraph } from '../../interfaces/graph/iGraph';
 import type { UIAlert } from '../../services/uiAlert';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
-import { DeepReadonly } from '../core/read-only';
+import { finishedAs } from '../core/collection-store';
 import { GraphStore, toLegacyGraph } from './graph.store';
 
 /**
@@ -156,29 +156,11 @@ export class GraphCommands {
   }
 
   public archive(uuid: string): Promise<boolean> {
-    return this.graphs.update(uuid, (graph) => {
-      graph.finished = true;
-    });
+    return this.graphs.update(uuid, finishedAs(true));
   }
 
-  /**
-   * The entry first, then its profile file, so a failure leaves a file too
-   * many and never a graph without its file. Brews that use the graph as
-   * reference keep pointing to it, as before. Resolves whether the graph is
-   * gone.
-   */
-  public async delete(graph: DeepReadonly<IGraph>): Promise<boolean> {
-    const uuid = graph.config.uuid;
-    // A graph that a read collection no longer holds was already deleted,
-    // e.g. from a stale card after an import: that is no failure.
-    const gone =
-      this.graphs.isRead() &&
-      !this.graphs.entries().some((stored) => stored.config.uuid === uuid);
-    if (!gone && !(await this.graphs.remove(uuid))) {
-      return false;
-    }
-    await this.deleteProfile(graph.flow_profile);
-    return true;
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.graphs.update(uuid, finishedAs(false));
   }
 
   /** Replaces the file whole, so a crash keeps the one from before. */
@@ -198,7 +180,8 @@ export class GraphCommands {
     return false;
   }
 
-  private async deleteProfile(path: string | undefined): Promise<void> {
+  /** The profile file of a deleted graph; a missing file is no failure. */
+  public async deleteProfile(path: string | undefined): Promise<void> {
     if (!path) {
       return;
     }

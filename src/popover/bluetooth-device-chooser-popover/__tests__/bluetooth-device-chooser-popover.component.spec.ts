@@ -6,6 +6,7 @@ import { ModalController, Platform, provideIonicAngular } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 
+import { refreshTextScale } from '../../../classes/angular/text-scale';
 import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
@@ -86,7 +87,10 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
         { provide: UIToast, useValue: {} },
         {
           provide: TranslateService,
-          useValue: { instant: (key: string) => `text of ${key}` },
+          useValue: {
+            instant: (key: string) => `text of ${key}`,
+            getCurrentLang: () => 'en',
+          },
         },
         { provide: PreparationCommands, useValue: { showTdsEverywhere } },
         // For the Bluetooth service, not the chooser.
@@ -194,70 +198,75 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
       await advance(1000);
 
       expect(chooser.searchRunning()).toBeFalse();
-      expect(announce).not.toHaveBeenCalledWith(
-        'text of BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT',
-      );
+      expect(
+        announce.calls
+          .allArgs()
+          .some(([text]) => String(text).includes('NOTHING_FOUND')),
+      ).toBeFalse();
       chooser.ngOnDestroy();
       await advance(8000);
     }),
   );
 
   describe('hint why no device is found', () => {
-    const PERMISSION_MISSING =
-      'BLUETOOTH_DEVICE_CHOOSER_HINT.PERMISSION_MISSING';
+    const NO_LOCATION =
+      'text of BLUETOOTH_DEVICE_CHOOSER_HINT.NO_LOCATION text of BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW';
+    const NO_NEARBY =
+      'text of BLUETOOTH_DEVICE_CHOOSER_HINT.NO_NEARBY_DEVICES text of BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW';
+    const OFF = 'text of BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF';
 
     const cases: {
       name: string;
       location: [has: boolean, request?: boolean];
       bluetooth: [has: boolean, request?: boolean];
       enabled: boolean;
-      hint: string | undefined;
+      said: string | undefined;
     }[] = [
       {
         name: 'none when everything is allowed and on',
         location: [true],
         bluetooth: [true],
         enabled: true,
-        hint: undefined,
+        said: undefined,
       },
       {
         name: 'none when the user allows what was asked',
         location: [false, true],
         bluetooth: [false, true],
         enabled: true,
-        hint: undefined,
+        said: undefined,
       },
       {
-        name: 'the permission when the location is denied',
+        name: 'no access to the location when it is denied (Android up to 11)',
         location: [false, false],
         bluetooth: [true],
         enabled: true,
-        hint: PERMISSION_MISSING,
+        said: NO_LOCATION,
       },
       {
-        name: 'the permission when Bluetooth is denied',
+        name: 'no access to nearby devices when Bluetooth is denied (Android from 12)',
         location: [true],
         bluetooth: [false, false],
         enabled: true,
-        hint: PERMISSION_MISSING,
+        said: NO_NEARBY,
       },
       {
         name: 'the permission before Bluetooth being off',
         location: [true],
         bluetooth: [false, false],
         enabled: false,
-        hint: PERMISSION_MISSING,
+        said: NO_NEARBY,
       },
       {
-        name: 'Bluetooth being off',
+        name: 'Bluetooth being off, without a message of its own',
         location: [true],
         bluetooth: [true],
         enabled: false,
-        hint: 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF',
+        said: OFF,
       },
     ];
 
-    for (const { name, location, bluetooth, enabled, hint } of cases) {
+    for (const { name, location, bluetooth, enabled, said } of cases) {
       it(
         `is ${name}`,
         withMockClock(async () => {
@@ -277,12 +286,18 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
 
           const chooser = await openChooser();
 
-          expect(chooser.searchHint()).toBe(hint);
-          if (hint) {
-            expect(announce).toHaveBeenCalledWith(`text of ${hint}`);
-          } else {
-            expect(announce).not.toHaveBeenCalled();
-          }
+          expect(chooser.searchHint() !== undefined).toBe(said !== undefined);
+          expect(announce).toHaveBeenCalledOnceWith(
+            said ?? 'text of BLUETOOTH_DEVICE_CHOOSER.SEARCHING',
+          );
+          // Neither "Searching …" nor "nothing found" beside the finding.
+          expect(chooser.searching()).toBe(said === undefined);
+          expect(chooser.offersSearch()).toBe(said !== undefined);
+          expect(
+            showMessage.calls
+              .allArgs()
+              .some(([key]) => key === 'BLUETOOTH_NOT_ENABLED'),
+          ).toBeFalse();
           chooser.ngOnDestroy();
           await drainMicrotasks();
         }),
@@ -290,12 +305,33 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     }
 
     it(
+      'says on iOS that Bluetooth is off or not allowed, and what to do',
+      withMockClock(async () => {
+        TestBed.inject(Platform).is = (name: string) => name === 'ios';
+        spyOn(bleManager, 'enableIOSBluetooth').and.resolveTo(false);
+        (bleManager.isBleEnabled as jasmine.Spy).and.resolveTo(false);
+
+        const chooser = await openChooser();
+
+        expect(chooser.searchHint()).toEqual({
+          reason: 'bluetooth-off',
+          title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_OR_NOT_ALLOWED',
+          text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON_OR_ALLOW',
+        });
+        chooser.ngOnDestroy();
+        await drainMicrotasks();
+      }),
+    );
+
+    it(
       'stays until a search again finds everything allowed',
       withMockClock(async () => {
         (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(false);
         spyOn(bleManager, 'requestLocationPermissions').and.resolveTo(false);
         const chooser = await openChooser();
-        expect(chooser.searchHint()).toBe(PERMISSION_MISSING);
+        expect(chooser.searchHint()?.title).toBe(
+          'BLUETOOTH_DEVICE_CHOOSER_HINT.NO_LOCATION',
+        );
 
         (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(true);
         chooser.research();
@@ -308,30 +344,43 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     );
   });
 
-  describe('no devices found', () => {
-    const NO_DEVICES = 'text of BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT';
+  describe('the end of the search', () => {
+    const SEARCHING = 'text of BLUETOOTH_DEVICE_CHOOSER.SEARCHING';
+    const NO_DEVICES = [
+      'NOTHING_FOUND',
+      'NOTHING_FOUND_NEARBY',
+      'NOTHING_FOUND_OTHER_APP',
+    ]
+      .map((key) => `text of BLUETOOTH_DEVICE_CHOOSER.${key}`)
+      .join(' ');
 
     it(
-      'is announced when the search ends without a device',
+      'says what to check when the search ends without a device, and offers to search again',
       withMockClock(async () => {
         const chooser = await openChooser();
         await advance(SCAN_TIMEOUT);
 
         expect(chooser.searchRunning()).toBeFalse();
-        expect(announce).toHaveBeenCalledOnceWith(NO_DEVICES);
+        expect(chooser.nothingFound()).toBeTrue();
+        expect(chooser.offersSearch()).toBeTrue();
+        expect(announce.calls.allArgs()).toEqual([[SEARCHING], [NO_DEVICES]]);
         chooser.ngOnDestroy();
         await drainMicrotasks();
       }),
     );
 
     it(
-      'is not announced when the search ends with a device',
+      'counts the new devices when the search ends with one',
       withMockClock(async () => {
         const chooser = await openChooser();
         chooser.foundDevices.set([{ id: 'aa', type: 'LUNAR' }]);
         await advance(SCAN_TIMEOUT);
 
-        expect(announce).not.toHaveBeenCalled();
+        expect(announce.calls.allArgs()).toEqual([
+          [SEARCHING],
+          ['text of BLUETOOTH_DEVICE_CHOOSER.SEARCH_DONE_ONE'],
+        ]);
+        expect(chooser.offersSearch()).toBeFalse();
         chooser.ngOnDestroy();
         await drainMicrotasks();
       }),
@@ -347,7 +396,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
         await drainMicrotasks();
         await advance(SCAN_TIMEOUT);
 
-        expect(announce).not.toHaveBeenCalled();
+        expect(announce.calls.allArgs()).toEqual([[SEARCHING], [SEARCHING]]);
       }),
     );
   });
@@ -572,7 +621,17 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
 
           const chooser = await openChooser(type);
 
-          expect(chooser.newDevices()).toEqual([{ id: 'bb', type: 'X' }]);
+          expect(chooser.newDevices()).toEqual([
+            {
+              id: 'bb',
+              type: 'X',
+              title: 'X',
+              line: 'BB',
+              said: 'X, BB',
+              lead: 'BB',
+              word: '',
+            },
+          ]);
           chooser.ngOnDestroy();
           await drainMicrotasks();
         }),
@@ -647,10 +706,17 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     return fixture;
   }
 
+  /** Name and line of a radio, as two lines are read. */
+  function radioText(radio: Element): string {
+    return [...radio.querySelectorAll('.chooser-name, .chooser-line')]
+      .map((part) => (part.textContent ?? '').trim())
+      .join(' ');
+  }
+
   /** The radios of the found devices the chooser does not know. */
   function shownDevices(_element: HTMLElement): string[] {
     return [..._element.querySelectorAll('.chooser-new-devices ion-radio')].map(
-      (_radio) => (_radio.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      radioText,
     );
   }
 
@@ -664,7 +730,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     scan.next({ id: 'bb', type: 'DECENT' });
     await fixture.whenStable();
 
-    expect(shownDevices(element)).toEqual(['LUNAR-2 aa', '? DECENT bb']);
+    expect(shownDevices(element)).toEqual(['LUNAR-2 AA', 'DECENT BB']);
 
     scan.complete();
     await fixture.whenStable();
@@ -672,20 +738,78 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     fixture.destroy();
   });
 
-  it('says nothing was found once the search ends without a device', async () => {
+  it('says nothing was found once the search ends without a device, and offers to search again in the foot', async () => {
     const fixture = await render(BluetoothTypes.SCALE);
     const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('BLUETOOTH_DEVICE_CHOOSER.SEARCHING');
     expect(element.textContent).not.toContain(
-      'BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT',
+      'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND',
     );
 
     scan.complete();
     await fixture.whenStable();
 
-    expect(element.textContent).toContain(
-      'BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT',
+    const nothing = element.querySelector('.chooser-nothing');
+    expect(nothing?.querySelector('strong')?.textContent?.trim()).toBe(
+      'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND',
+    );
+    expect(
+      [...(nothing?.querySelectorAll('li') ?? [])].map((tip) =>
+        tip.textContent?.trim(),
+      ),
+    ).toEqual([
+      'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND_NEARBY',
+      'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND_OTHER_APP',
+    ]);
+    expect(element.textContent).not.toContain(
+      'BLUETOOTH_DEVICE_CHOOSER.SEARCHING',
+    );
+    const foot = element.querySelectorAll('.chooser-foot ion-button');
+    expect(foot[1].textContent?.trim()).toBe(
+      'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
     );
     fixture.destroy();
+  });
+
+  it('is a sheet: its title as the heading, searching again at its end, Close and Connect as pills in a fixed foot', async () => {
+    const fixture = await render(BluetoothTypes.SCALE);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const head = element.querySelector('app-sheet-head');
+    expect(head?.querySelector('h1')?.textContent?.trim()).toBe(
+      'SEARCH_BLUETOOTH_DEVICES',
+    );
+    const headButtons = head?.querySelectorAll('button') ?? [];
+    expect(headButtons.length).toBe(1);
+    expect(headButtons[0].getAttribute('aria-label')).toBe(
+      'A11Y.SEARCH_DEVICES_AGAIN',
+    );
+    const foot = element.querySelectorAll<HTMLIonButtonElement>(
+      'ion-footer .chooser-foot ion-button',
+    );
+    expect(foot.length).toBe(2);
+    // Close in ink, Connect the one main action.
+    expect(foot[0].classList).toContain('bq-secondary');
+    expect(foot[0].color).toBeUndefined();
+    expect(foot[1].classList).toContain('bq-primary');
+    expect(foot[1].color).toBe('accent');
+    fixture.destroy();
+  });
+
+  it('lets the foot scroll with the devices at large text', async () => {
+    const root = document.documentElement;
+    root.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('ion-footer')).toBeNull();
+      expect(element.querySelector('ion-content .chooser-foot')).not.toBeNull();
+      fixture.destroy();
+    } finally {
+      root.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('enables connecting once a device is chosen and hands a machine back', async () => {
@@ -695,7 +819,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     scan.next(machine);
     await fixture.whenStable();
     const connectButton = element.querySelectorAll<HTMLIonButtonElement>(
-      'ion-footer ion-button',
+      '.chooser-foot ion-button',
     )[1];
     expect(connectButton.disabled).toBeTrue();
 
@@ -762,7 +886,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       );
     }
 
-    it('shows them under their own heading with status and last connection, the id hidden', async () => {
+    it('shows them under their own heading with the end of their id, no date and no whole id', async () => {
       const fixture = await render(BluetoothTypes.SCALE);
       const element = fixture.nativeElement as HTMLElement;
 
@@ -777,17 +901,18 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       const radios = [
         ...(knownGroup(element)?.querySelectorAll('ion-radio') ?? []),
       ];
-      expect(
-        radios.map((radio) =>
-          (radio.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        ),
-      ).toEqual([
-        'LUNAR, BLUETOOTH_DEVICE_CHOOSER.STATUS.SEARCHING, BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED_UNKNOWN connected',
-        'Decent Scale, DECENT, BLUETOOTH_DEVICE_CHOOSER.STATUS.SEARCHING, BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED_UNKNOWN kitchen',
+      expect(radios.map(radioText)).toEqual([
+        'LUNAR CTED',
+        'Decent Scale CHEN',
       ]);
-      expect(radios[1].querySelector('i')?.getAttribute('aria-hidden')).toBe(
-        'true',
-      );
+      expect(radios[1].getAttribute('aria-label')).toBe('Decent Scale, CHEN');
+      expect(
+        radios[1].querySelector('.chooser-line')?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      // A long name keeps to one line; the title and the radio name hold it whole.
+      const name = radios[1].querySelector('.chooser-name');
+      expect(name?.classList).toContain('bq-oneline');
+      expect(name?.getAttribute('title')).toBe('Decent Scale');
       fixture.destroy();
     });
 
@@ -796,7 +921,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       const element = fixture.nativeElement as HTMLElement;
       const button = () =>
         element.querySelectorAll<HTMLIonButtonElement>(
-          'ion-footer ion-button',
+          '.chooser-foot ion-button',
         )[1];
 
       fixture.componentInstance.deviceSelection.set('kitchen');

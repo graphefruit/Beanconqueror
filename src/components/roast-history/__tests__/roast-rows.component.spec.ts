@@ -85,6 +85,16 @@ describe('RoastRowsComponent', () => {
     ]);
   });
 
+  it('sets nothing in bold at a roast without a date', () => {
+    stores.beans.set([{ ...roasted('kenya', 'nano', 1), roastingDate: '' }]);
+    show('green');
+
+    expect(element().querySelector('.parts.dated')).toBeNull();
+    expect(plain(element().querySelector('.parts .piece')?.textContent)).toBe(
+      '250 g → 212 g',
+    );
+  });
+
   it('keeps the rows of a group of a detail off a card of their own', () => {
     show('green');
     fixture.componentRef.setInput('inCard', true);

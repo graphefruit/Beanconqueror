@@ -16,6 +16,7 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
+  IonInput,
   IonSpinner,
   IonToggle,
   IonToolbar,
@@ -53,7 +54,9 @@ import {
   AiImportStage,
   aiImportSteps,
   aiProviderNameKey,
+  ProductPageResult,
 } from '../../../stores/beans/bean-ai-import-rules';
+import { productPageUrl } from '../../../stores/beans/product-page-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { isCloudAiProvider } from '../../../stores/settings/ai-provider-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -66,12 +69,27 @@ export type AiImportOutcome =
       readonly bean: IBean;
       /** The photos to attach; none when they are not kept. */
       readonly photos: readonly string[];
+      /** How many photos the bean was read from; 0 where the page alone gave it. */
       readonly photoCount: number;
+      /** What came of the product page, where one was given. */
+      readonly page?: ProductPageResult;
     }
   /** "Fill in by hand": an empty form with the photos to attach. */
-  | { readonly kind: 'manual'; readonly photos: readonly string[] }
+  | {
+      readonly kind: 'manual';
+      readonly photos: readonly string[];
+      /** The product page typed for the import. */
+      readonly url?: string;
+    }
   /** The settings of the import, at the setting to fix. */
   | { readonly kind: 'settings'; readonly setting: AiImportSetting };
+
+/** The bean read, by the cloud with what came of the product page. */
+interface ImportAnswer {
+  readonly bean: IBean;
+  readonly page?: ProductPageResult;
+  readonly pageOnly?: boolean;
+}
 
 /**
  * The photos of an AI import: the label in two columns, each photo with
@@ -90,6 +108,7 @@ export type AiImportOutcome =
     IonButtons,
     IonButton,
     IonIcon,
+    IonInput,
     IonContent,
     IonFooter,
     IonSpinner,
@@ -123,12 +142,19 @@ export class AiImportPage {
   /** The photos taken or chosen on the page, up to four. */
   protected readonly shots = signal<readonly string[]>([]);
   protected readonly attach = signal(true);
+  /** The address of the product page as typed; only the cloud reads it. */
+  protected readonly pageTyped = signal('');
+  /** An analysis was started with an address that is none. */
+  protected readonly pageRefused = signal(false);
   /** The step under way while the page waits; none while it shows the photos. */
   protected readonly stage = signal<AiImportStage | undefined>(undefined);
   protected readonly large = largeTextOf(() => this.host.nativeElement);
 
-  private readonly cloud = computed(() =>
+  protected readonly cloud = computed(() =>
     isCloudAiProvider(this.settings().ai_provider),
+  );
+  private readonly pageUrl = computed(() =>
+    this.cloud() ? productPageUrl(this.pageTyped()) : undefined,
   );
   protected readonly tiles = computed(() => {
     const count = this.number(this.shots().length);
@@ -139,6 +165,12 @@ export class AiImportPage {
     }));
   });
   protected readonly empty = computed(() => this.shots().length === 0);
+  protected readonly canStart = computed(
+    () => !this.empty() || (this.cloud() && this.pageTyped().trim() !== ''),
+  );
+  protected readonly leadKey = computed(() =>
+    this.cloud() ? 'AI_IMPORT_LEAD_CLOUD' : 'AI_IMPORT_LEAD',
+  );
   protected readonly full = computed(
     () => this.shots().length >= AI_IMPORT_MAX_PHOTOS,
   );
@@ -148,7 +180,9 @@ export class AiImportPage {
   }));
   protected readonly steps = computed(() => {
     const stage = this.stage();
-    return stage ? aiImportSteps(!this.cloud(), stage) : [];
+    return stage
+      ? aiImportSteps(!this.cloud(), stage, !!this.pageUrl(), !this.empty())
+      : [];
   });
   protected readonly waitHint = computed(() =>
     this.cloud() ? 'AI_IMPORT_WAIT_CLOUD_HINT' : 'AI_IMPORT_WAIT_DEVICE_HINT',
@@ -261,15 +295,34 @@ export class AiImportPage {
     await this.deletePhotos([path]);
   }
 
+  protected typePage(typed: string | null | undefined): void {
+    this.pageTyped.set(typed ?? '');
+    this.pageRefused.set(false);
+  }
+
+  /** Closes the keyboard; the analysis costs money and starts by its button only. */
+  protected leavePage(event: Event): void {
+    (event.target as HTMLElement).blur();
+  }
+
   /** "Start analysis": the page waits with its steps until the bean is read. */
   protected async analyse(): Promise<void> {
     const photos = this.shots();
-    if (photos.length === 0) {
+    if (!this.canStart()) {
       // The button is only marked off, so it can say why.
-      this.announcer.announce(this.text('AI_IMPORT_NEED_PHOTO'));
+      this.announcer.announce(
+        this.text(
+          this.cloud()
+            ? 'AI_IMPORT_NEED_PHOTO_OR_PAGE'
+            : 'AI_IMPORT_NEED_PHOTO',
+        ),
+      );
       return;
     }
     if (this.stage()) {
+      return;
+    }
+    if (this.refusesPage()) {
       return;
     }
     const run = ++this.runs;
@@ -281,17 +334,11 @@ export class AiImportPage {
         this.stage.set(stage);
       }
     };
-    progress('read');
+    progress(photos.length > 0 ? 'read' : 'page');
     this.announcer.announce(this.text('AI_IMPORT_WAIT_TITLE'));
     this.focus('#ai-import-wait');
     try {
-      const bean = cloud
-        ? await this.cloudImport.extractBeanDataFromImages(
-            [...photos],
-            progress,
-            abort.signal,
-          )
-        : await this.onDevice(photos, progress, run);
+      const answer = await this.read(photos, progress, run, abort);
       if (run !== this.runs) {
         // Cancelled: the answer of the device is dropped.
         return;
@@ -302,27 +349,70 @@ export class AiImportPage {
           : BEAN_TRACKING.ACTIONS.AI_IMPORT_SUCCESS,
       );
       const kept = this.attach() ? photos : [];
-      this.end({ kind: 'bean', bean, photos: kept, photoCount: photos.length });
+      this.end({
+        kind: 'bean',
+        bean: answer.bean,
+        photos: kept,
+        photoCount: answer.pageOnly ? 0 : photos.length,
+        ...(answer.page ? { page: answer.page } : {}),
+      });
     } catch (error) {
       if (run !== this.runs) {
         return;
       }
-      this.stage.set(undefined);
-      // The message can quote the answer of the provider.
-      this.uiLog.warn(
-        'AI bean import failed',
-        errorSummary(
-          (error as { originalError?: unknown } | undefined)?.originalError ??
-            error,
-        ),
-      );
-      this.track(
-        cloud
-          ? BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_FAILED
-          : BEAN_TRACKING.ACTIONS.AI_IMPORT_FAILED,
-      );
+      this.failed(error, cloud);
       await this.showProblem(error);
     }
+  }
+
+  /** An address that is none: said at the field, nothing starts. */
+  private refusesPage(): boolean {
+    if (!this.cloud() || this.pageTyped().trim() === '' || this.pageUrl()) {
+      return false;
+    }
+    this.pageRefused.set(true);
+    this.announcer.announce(this.text('AI_IMPORT_PAGE_INVALID'));
+    this.focus('#ai-import-page input');
+    return true;
+  }
+
+  private async read(
+    photos: readonly string[],
+    progress: (stage: AiImportStage) => void,
+    run: number,
+    abort: AbortController,
+  ): Promise<ImportAnswer> {
+    if (!this.cloud()) {
+      return { bean: await this.onDevice(photos, progress, run) };
+    }
+    const pageUrl = this.pageUrl();
+    const answer = await this.cloudImport.extractBeanDataFromImages(
+      [...photos],
+      progress,
+      abort.signal,
+      pageUrl,
+    );
+    if (pageUrl) {
+      answer.bean.url = pageUrl;
+    }
+    return answer;
+  }
+
+  private failed(error: unknown, cloud: boolean): void {
+    this.stage.set(undefined);
+    // The message can quote the answer of the provider.
+    this.uiLog.warn(
+      'AI bean import failed',
+      errorSummary(
+        (error as { originalError?: unknown } | undefined)?.originalError ??
+          error,
+      ),
+    );
+    this.track(
+      cloud
+        ? BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_FAILED
+        : BEAN_TRACKING.ACTIONS.AI_IMPORT_FAILED,
+    );
   }
 
   /**
@@ -346,12 +436,16 @@ export class AiImportPage {
     return reading;
   }
 
-  /** "Cancel" while waiting: back to the photos, which stay. */
+  /** "Cancel" while waiting: back to the photos, which stay, or the address. */
   protected cancelAnalysis(): void {
     this.runs++;
     this.abort?.abort();
     this.stage.set(undefined);
-    this.announcer.announce(this.text('AI_IMPORT_CANCELLED'));
+    this.announcer.announce(
+      this.text(
+        this.empty() ? 'AI_IMPORT_CANCELLED_NO_PHOTO' : 'AI_IMPORT_CANCELLED',
+      ),
+    );
     this.focus(() => this.startButton());
   }
 
@@ -362,7 +456,7 @@ export class AiImportPage {
     const action = await AiImportProblemSheetComponent.ask(
       this.modalController,
       this.tabletLayout.tablet(),
-      view,
+      { ...view, kept: view.kept && !this.empty() },
       this.text(view.title),
       {
         provider: this.text(aiProviderNameKey(settings.ai_provider)),
@@ -379,7 +473,11 @@ export class AiImportPage {
         }
         break;
       case 'manual':
-        this.end({ kind: 'manual', photos: this.attach() ? this.shots() : [] });
+        this.end({
+          kind: 'manual',
+          photos: this.attach() ? this.shots() : [],
+          ...(this.pageUrl() ? { url: this.pageUrl() } : {}),
+        });
         return;
       case 'settings':
         this.end({ kind: 'settings', setting: view.setting ?? 'ai.provider' });

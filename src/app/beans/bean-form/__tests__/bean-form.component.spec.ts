@@ -521,15 +521,19 @@ describe('BeanFormComponent', () => {
         name: 'Kiambu',
         roaster: 'Nord',
         weight: 250,
+        note: 'Grown high up.',
         bean_information: [{ country: 'Kenya' }],
       } as IBean;
       const { element } = await harness.open({ template, recognised: true });
 
       expect(element.querySelector('p.recognised')?.textContent).toContain(
-        'Recognised: 4 fields',
+        'Recognised: 5 fields',
       );
       expect(
         element.querySelectorAll('#bean-form-name app-recognised-mark').length,
+      ).toBe(1);
+      expect(
+        element.querySelectorAll('#bean-form-note app-recognised-mark').length,
       ).toBe(1);
       expect(
         element.querySelectorAll('#bean-form-cost app-recognised-mark').length,
@@ -756,6 +760,29 @@ describe('BeanFormComponent', () => {
       'From 2 photos recognised: 2 fields',
     );
   });
+
+  for (const [result, said] of [
+    ['read', 'Completed with details from the website.'],
+    [
+      'unreadable',
+      'The website could not be read. All details come from the bag.',
+    ],
+  ] as const) {
+    it(`says what the import made of the product page: ${result}`, async () => {
+      const { element } = await harness.open({
+        template: { name: 'Kiambu' },
+        recognised: true,
+        photoCount: 1,
+        productPage: result,
+      });
+
+      expect(
+        Array.from(element.querySelectorAll('p.recognised'), (line) =>
+          line.textContent?.trim(),
+        ),
+      ).toContain(said);
+    });
+  }
 
   describe('the photos of a template', () => {
     const template = () =>

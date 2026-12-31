@@ -80,7 +80,8 @@ const MACHINE_SWITCH_TOASTS = {
  * The sheet "More actions" of a method, of its card and of its detail: the
  * entries of `preparationMenu`, and the one picked carried out. A machine
  * that can be switched is asked for its state when the sheet opens, at most
- * five seconds; what it answered is kept for its card (`powers`).
+ * five seconds. Its card (`powers`), its details and its page (`powerOf`) all
+ * show what is asked and switched here, so none of them stays behind.
  */
 @Service()
 export class PreparationMenu {
@@ -100,8 +101,10 @@ export class PreparationMenu {
   private readonly learned = signal<ReadonlyMap<string, MachinePower>>(
     new Map(),
   );
-  /** What each machine answered when its menu was opened last. */
+  /** What each machine answered last, for the cards. */
   public readonly powers = this.learned.asReadonly();
+  /** The newest question to each machine, until it is answered. */
+  private readonly questions = signal<ReadonlyMap<string, symbol>>(new Map());
 
   public constructor() {
     // The icons of the sheet (preparation-action-rules).
@@ -254,9 +257,18 @@ export class PreparationMenu {
   }
 
   private learn(uuid: string, power: MachinePower): void {
-    const next = new Map(this.learned());
-    next.set(uuid, power);
-    this.learned.set(next);
+    // An answer still on its way is older than this one.
+    const questions = new Map(this.questions());
+    questions.delete(uuid);
+    this.questions.set(questions);
+    this.learned.update((learned) => new Map(learned).set(uuid, power));
+  }
+
+  /** The state of the machine of a method, "checking" while it is asked. */
+  public powerOf(uuid: string): MachinePower {
+    return this.questions().has(uuid)
+      ? 'checking'
+      : (this.learned().get(uuid) ?? 'checking');
   }
 
   /**
@@ -300,14 +312,20 @@ export class PreparationMenu {
 
   /**
    * Asks a machine that can be switched whether it is on, and keeps the
-   * answer; no answer in time counts as offline. Other machines are not asked.
+   * answer to the newest question; no answer in time counts as offline.
+   * Other machines are not asked.
    */
   public async readPower(preparation: PreparationEntry): Promise<MachinePower> {
     if (!switchesMachinePower(preparation.connectedPreparationDevice)) {
       return 'checking';
     }
+    const uuid = preparation.config.uuid;
+    const question = Symbol(uuid);
+    this.questions.update((open) => new Map(open).set(uuid, question));
     const power = await this.machineLink.readPower(preparation);
-    this.learn(preparation.config.uuid, power);
+    if (this.questions().get(uuid) === question) {
+      this.learn(uuid, power);
+    }
     return power;
   }
 

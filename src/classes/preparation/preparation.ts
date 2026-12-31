@@ -4,7 +4,6 @@ import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParamete
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { UIHelper } from '../../services/uiHelper';
-import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import {
   preparationIcon,
   presetStyleOf,
@@ -16,9 +15,7 @@ import { ManageBrewParameter } from '../parameter/manageBrewParameter';
 import { OrderBrewParameter } from '../parameter/orderBrewParameter';
 import { RepeatBrewParameter } from '../parameter/repeatBrewParameter';
 import { PreparationDeviceType } from '../preparationDevice';
-import { BluetoothPreparationDevice } from '../preparationDevice/bluetoothPreparationDevice';
 import { ConnectedPreparationDevice } from '../preparationDevice/connectedPreparationDevice';
-import { PreparationDevice } from '../preparationDevice/preparationDevice';
 import { storedFields } from '../storedFields';
 import { PreparationTool } from './preparationTool';
 
@@ -68,6 +65,10 @@ export class Preparation implements IPreparation {
 
   public initializeByObject(preparationObj: IPreparation): void {
     Object.assign(this, storedFields(this, preparationObj));
+    // Some readers ask for yes, others for no. A damaged mark ("x") is neither,
+    // so the method was archived in one list and current in the next. As with
+    // the grinders, only a real yes archives.
+    this.finished = (this.finished as unknown) === true;
 
     // We need to reassign brew order here, else the class would be dismissed.
     this.brew_order = new OrderBrewParameter();
@@ -130,18 +131,5 @@ export class Preparation implements IPreparation {
   }
   public hasDeviceConnection(): boolean {
     return this.connectedPreparationDevice?.type !== PreparationDeviceType.NONE;
-  }
-
-  private getUIPreparationHelperInstance(): UIPreparationHelper {
-    let uiPreparationHelper: UIPreparationHelper;
-    uiPreparationHelper = UIPreparationHelper.getInstance();
-
-    return uiPreparationHelper;
-  }
-
-  public getConnectedDevice(): PreparationDevice {
-    const connectedDevice: PreparationDevice =
-      this.getUIPreparationHelperInstance().getConnectedDevice(this);
-    return connectedDevice;
   }
 }

@@ -24,6 +24,7 @@ import {
 } from './support/mills';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
+import { tallScreen } from './support/virtual-list';
 
 /**
  * The buttons and the sheet "More actions" of a grinder card: details,
@@ -304,6 +305,8 @@ test('"Show brews" lists the brews of the grinder, newest first', async ({
   page,
 }) => {
   await startWithMills(page);
+  // All its brews at once: a list renders only those near the screen.
+  await tallScreen(page);
 
   // The hidden comma before the count starts a word of its own.
   await millAction(page, MILLS.hand, /^Show brews ?, 5$/);

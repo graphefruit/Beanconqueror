@@ -1,13 +1,9 @@
 import { BluetoothTypes, ScaleType } from '../../../classes/devices';
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
-import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
-import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../../core/read-only';
 import {
-  activeDeviceLastConnected,
   activeDeviceName,
   DEVICE_RESET_FIELDS,
   deviceConnection,
@@ -20,29 +16,6 @@ import {
 function settings(fields: Partial<ISettings> = {}): DeepReadonly<ISettings> {
   return Object.assign(new Settings(), fields);
 }
-
-function method(
-  name: string,
-  type: PreparationDeviceType,
-  finished = false,
-  methodType = PREPARATION_TYPES.PORTAFILTER,
-): IPreparation {
-  return {
-    name,
-    type: methodType,
-    finished,
-    config: { uuid: `uuid-${name}`, unix_timestamp: 0 },
-    connectedPreparationDevice: {
-      type,
-      url: '',
-      bluetoothId: '',
-      bluetoothName: '',
-      customParams: {},
-    },
-  } as IPreparation;
-}
-
-const none = (): string => '';
 
 describe('device rules', () => {
   describe('deviceConnection', () => {
@@ -57,45 +30,6 @@ describe('device rules', () => {
       expect(deviceConnection(withScale, BluetoothTypes.SCALE, true)).toBe(
         'connected',
       );
-    });
-  });
-
-  describe('activeDeviceLastConnected', () => {
-    const known = {
-      kind: BluetoothTypes.SCALE as KnownDeviceKind,
-      type: ScaleType.LUNAR,
-      id: 'S1',
-      name: 'PEARLS-5A1B2C',
-      label: '',
-      last_connected: 1700000000,
-      platform: '' as const,
-    };
-
-    it('is 0 without a device in use', () => {
-      expect(
-        activeDeviceLastConnected(
-          settings({ known_bluetooth_devices: [known] }),
-          BluetoothTypes.SCALE,
-        ),
-      ).toBe(0);
-    });
-
-    it('is the last connection of the device in use', () => {
-      expect(
-        activeDeviceLastConnected(
-          settings({ scale_id: 'S1', known_bluetooth_devices: [known] }),
-          BluetoothTypes.SCALE,
-        ),
-      ).toBe(1700000000);
-    });
-
-    it('is 0 for a device in use the list does not hold', () => {
-      expect(
-        activeDeviceLastConnected(
-          settings({ scale_id: 'S2', known_bluetooth_devices: [known] }),
-          BluetoothTypes.SCALE,
-        ),
-      ).toBe(0);
     });
   });
 
@@ -142,7 +76,6 @@ describe('device rules', () => {
     it('lists the four kinds with their connection', () => {
       const overview = devicesOverview(
         settings({ scale_id: 'S1', pressure_id: 'P1' }),
-        [],
         (kind) => (kind === BluetoothTypes.SCALE ? 'S1' : ''),
       );
 
@@ -179,7 +112,7 @@ describe('device rules', () => {
         ],
       });
       const scaleRow = (connectedId: string) =>
-        devicesOverview(two, [], (kind) =>
+        devicesOverview(two, (kind) =>
           kind === BluetoothTypes.SCALE ? connectedId : '',
         ).bluetooth[0];
 
@@ -188,6 +121,7 @@ describe('device rules', () => {
           kind: BluetoothTypes.SCALE,
           connection: 'connected',
           name: 'LUNAR-2',
+          short: 'S2',
           count: 2,
         });
       });
@@ -197,80 +131,10 @@ describe('device rules', () => {
           kind: BluetoothTypes.SCALE,
           connection: 'saved',
           name: 'LUNAR-1',
+          short: 'S1',
           count: 2,
         });
       });
-    });
-
-    it('lists the machines of the methods in use with their picture, the Move 2 as Bluetooth', () => {
-      const overview = devicesOverview(
-        settings(),
-        [
-          method('Espresso', PreparationDeviceType.MOVE2),
-          method(
-            'Sanremo',
-            PreparationDeviceType.SANREMO_YOU,
-            false,
-            PREPARATION_TYPES.SANREMO_YOU,
-          ),
-          method('V60', PreparationDeviceType.NONE),
-          method('Old', PreparationDeviceType.XENIA, true),
-        ],
-        none,
-      );
-
-      expect(overview.machines).toEqual([
-        {
-          preparationUuid: 'uuid-Espresso',
-          preparationName: 'Espresso',
-          type: PreparationDeviceType.MOVE2,
-          picture: { icon: 'beanconqueror-preparation-portafilter' },
-          bluetooth: true,
-        },
-        {
-          preparationUuid: 'uuid-Sanremo',
-          preparationName: 'Sanremo',
-          type: PreparationDeviceType.SANREMO_YOU,
-          picture: {
-            icon: 'beanconqueror-preparation-portafilter',
-            image:
-              'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
-          },
-          bluetooth: false,
-        },
-      ]);
-    });
-
-    it('skips a method stored without a connection', () => {
-      const old = {
-        ...method('Old', PreparationDeviceType.NONE),
-        connectedPreparationDevice: undefined,
-      } as unknown as IPreparation;
-
-      expect(devicesOverview(settings(), [old], none).machines).toEqual([]);
-    });
-
-    it('counts the known devices of all kinds, the one in use included', () => {
-      const overview = devicesOverview(
-        settings({
-          scale_id: 'S1',
-          known_bluetooth_devices: [
-            {
-              kind: BluetoothTypes.PRESSURE,
-              type: 'POPSICLE',
-              id: 'P1',
-              name: '',
-              label: '',
-              last_connected: 1,
-              platform: '',
-            },
-          ],
-        }),
-        [],
-        none,
-      );
-
-      expect(overview.knownCount).toBe(2);
     });
   });
 

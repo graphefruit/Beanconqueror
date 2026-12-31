@@ -45,32 +45,9 @@
 
 
 
-  /* Chart Styles */
-  .chart-card {
-    margin: 12px 5px;
-    background-color: var(--ion-color-light);
-    border-radius: 6px;
-    border: 1px solid rgba(0, 0, 0, 0.05);
-    box-shadow: none;
-    -webkit-box-shadow: none;
-  }
-
-  .chart-header {
-    font-size: var(--bq-type-caption);
-    font-weight: bold;
-    padding: 14px 16px 8px 16px;
-    color: var(--ion-text-color, #000000);
-    border-bottom: 1px solid rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.05);
-  }
-
-  .chart-content {
-    padding: 16px 12px;
-  }
-
-  .chart-container {
-    position: relative;
-    width: 100%;
-    height: 230px;
+  // In line with the tiles above, which stand in the grid's columns.
+  app-statistic-card {
+    --bq-gutter: 5px;
   }
 
   .no-brews-msg {

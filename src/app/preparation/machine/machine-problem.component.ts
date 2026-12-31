@@ -57,6 +57,13 @@ export class MachineProblemComponent {
 
   public constructor() {
     addIcons({ warningOutline });
-    afterNextRender(() => this.heading().nativeElement.focus());
+    afterNextRender(() => {
+      const heading = this.heading().nativeElement;
+      // On the page behind an open sheet it would take the focus from its field.
+      const sheet = document.activeElement?.closest('ion-modal');
+      if (!sheet || sheet.contains(heading)) {
+        heading.focus();
+      }
+    });
   }
 }

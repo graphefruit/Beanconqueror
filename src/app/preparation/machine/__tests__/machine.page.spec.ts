@@ -11,11 +11,18 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIImage } from '../../../../services/uiImage';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { PreparationActionRunner } from '../../../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
@@ -72,7 +79,9 @@ describe('MachinePage', () => {
       'readPower',
       'switchPower',
       'profileCount',
+      'allowed',
     ]);
+    link.allowed.and.resolveTo(true);
     link.readPower.and.resolveTo('off');
     link.switchPower.and.resolveTo(true);
     link.profileCount.and.resolveTo(40);
@@ -112,6 +121,13 @@ describe('MachinePage', () => {
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
+        // The menu of the method, which asks and switches the machine.
+        { provide: BrewUsageStore, useValue: {} },
+        { provide: PreparationActionRunner, useValue: {} },
+        { provide: UIPreparationHelper, useValue: {} },
+        { provide: UIBrewHelper, useValue: {} },
+        { provide: UIImage, useValue: {} },
+        { provide: UIAnalytics, useValue: {} },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -171,6 +187,59 @@ describe('MachinePage', () => {
       'm1',
     ]);
   });
+
+  it('keeps from the machine without access to the Wi-Fi, and goes on after the settings', async () => {
+    const network = { needed: true, openSettings: () => Promise.resolve() };
+    const openSettings = spyOn(network, 'openSettings').and.callThrough();
+    const { fixture, element } = setup(method(PreparationDeviceType.XENIA), [
+      { provide: LocalNetworkAccess, useValue: network },
+    ]);
+    // While the question is open, no section may talk to the machine.
+    expect(element.querySelector('app-machine-xenia-section')).toBeNull();
+    link.allowed.and.resolveTo(false);
+    await fixture.componentInstance['readPower']();
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+      'LOCAL_NETWORK_REFUSED_TITLE',
+    );
+    expect(element.querySelector('app-machine-xenia-section')).toBeNull();
+
+    link.allowed.and.resolveTo(true);
+    buttonNamed(element, 'SCAN_OPEN_SETTINGS').click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(element.querySelector('app-machine-xenia-section')).not.toBeNull();
+  });
+
+  for (const [sheet, button] of [
+    ['test', 'PREPARATION_MACHINE_TEST'],
+    ['cancelled address', 'PREPARATION_MACHINE_ADDRESS'],
+  ]) {
+    it(`goes on once the user allowed the Wi-Fi in the ${sheet} sheet`, async () => {
+      const { fixture, element } = setup(method(PreparationDeviceType.XENIA), [
+        { provide: LocalNetworkAccess, useValue: { needed: true } },
+      ]);
+      link.allowed.and.resolveTo(false);
+      await fixture.componentInstance['readPower']();
+      fixture.detectChanges();
+      expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+      link.allowed.and.resolveTo(true);
+      [...element.querySelectorAll<HTMLButtonElement>('button')]
+        .find((entry) => entry.textContent?.trim().startsWith(button))
+        .click();
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('app-machine-problem')).toBeNull();
+      expect(element.querySelector('app-machine-xenia-section')).not.toBeNull();
+    });
+  }
 
   it('leads back to the list when the method is not there', async () => {
     const other = {
@@ -249,6 +318,60 @@ describe('MachinePage', () => {
     expect(device.customParams).toEqual(
       jasmine.objectContaining({ residualLagTimeP1: 1.1 }),
     );
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
+  it('finds a Meticulous that does not answer again in the Wi-Fi', async () => {
+    const known = method(PreparationDeviceType.METICULOUS);
+    const { fixture, element } = setup(known);
+    await settle(fixture);
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+    link.profileCount.and.resolveTo(undefined);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-meticulous-section button')
+      .click();
+    await settle(fixture);
+    const problem = element.querySelector('app-machine-problem');
+    expect(problem?.querySelector('h3')?.textContent).toBe(
+      'SANREMO_MACHINE_AWAY_TITLE',
+    );
+
+    sheetAnswer = { data: 'http://10.0.0.57', role: SHEET_DONE };
+    link.profileCount.and.resolveTo(40);
+    writes.connection.and.callFake(() => {
+      entries.set([{ ...known, connectedPreparationDevice: written(writes) }]);
+      return Promise.resolve(true);
+    });
+    problem.querySelector<HTMLButtonElement>('button').click();
+    await settle(fixture);
+
+    expect(create.calls.mostRecent().args[0].component).toBe(
+      MachineSearchSheetComponent,
+    );
+    expect(written(writes).url).toBe('http://10.0.0.57');
+    expect(link.profileCount.calls.count()).toBe(3);
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
+  it('asks a Meticulous again that is found at the address it had', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.METICULOUS),
+    );
+    await settle(fixture);
+    link.profileCount.and.resolveTo(undefined);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-meticulous-section button')
+      .click();
+    await settle(fixture);
+
+    sheetAnswer = { data: 'http://10.0.0.2', role: SHEET_DONE };
+    link.profileCount.and.resolveTo(40);
+    element
+      .querySelector<HTMLButtonElement>('app-machine-problem button')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
     expect(element.querySelector('app-machine-problem')).toBeNull();
   });
 

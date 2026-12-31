@@ -2,6 +2,7 @@ import {
   applyAndroidTextZoom,
   appTextScale,
   followAndroidTextZoom,
+  isLargeText,
   measureTextScale,
   refreshTextScale,
 } from '../text-scale';
@@ -28,6 +29,21 @@ describe('measureTextScale', () => {
     const before = document.body.childElementCount;
     measureTextScale(document);
     expect(document.body.childElementCount).toBe(before);
+  });
+});
+
+describe('isLargeText', () => {
+  it('counts 130 % as large, as a browser measures it', () => {
+    // Chromium lays 1rem at 130 % out as 20.796875px, a hair under 1.3.
+    expect(isLargeText(20.796875 / 16)).toBeTrue();
+    expect(isLargeText(1.3)).toBeTrue();
+    expect(isLargeText(2)).toBeTrue();
+  });
+
+  it('keeps sizes below 130 % at the regular layout', () => {
+    expect(isLargeText(1)).toBeFalse();
+    expect(isLargeText(1.25)).toBeFalse();
+    expect(isLargeText(1.29)).toBeFalse();
   });
 });
 

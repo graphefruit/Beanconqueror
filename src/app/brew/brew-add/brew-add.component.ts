@@ -26,6 +26,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { Subscription } from 'rxjs';
 
+import { afterFrame } from '../../../classes/angular/after-frame';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -226,22 +227,11 @@ export class BrewAddComponent implements OnDestroy {
     )?.config.uuid;
     this.data.mill = millLists(this.millStore.entries()).open[0]?.config.uuid;
 
-    // A task after the frame: a timeout alone may run before it is painted.
-    let frame: number;
-    let task: ReturnType<typeof setTimeout>;
-    const afterFrame = (_then: () => void) => {
-      frame = requestAnimationFrame(() => {
-        task = setTimeout(_then);
-      });
-    };
+    const destroyRef = inject(DestroyRef);
     afterFrame(() => {
       this.formShown.set(true);
-      afterFrame(() => this.barShown.set(true));
-    });
-    inject(DestroyRef).onDestroy(() => {
-      cancelAnimationFrame(frame);
-      clearTimeout(task);
-    });
+      afterFrame(() => this.barShown.set(true), destroyRef);
+    }, destroyRef);
     const eventSubs = this.eventQueue.on(AppEventType.BREW_AUTOMATIC_SAVE);
     this.automaticSaveSubscription = eventSubs.subscribe((event) => {
       this.finish(true);
@@ -810,6 +800,7 @@ export class BrewAddComponent implements OnDestroy {
       '',
       this.settings.bean_sort.OPEN,
       this.settings.GET_BEAN_FILTER(),
+      this.settings.bean_rating,
     );
     return (open[0] ?? beans[0])?.config.uuid;
   }

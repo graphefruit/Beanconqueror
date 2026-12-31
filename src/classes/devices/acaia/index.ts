@@ -1,1 +1,1 @@
-export { AcaiaScale, EventType } from './acaia';
+export { AcaiaScale, acaiaValuesFor, EventType } from './acaia';

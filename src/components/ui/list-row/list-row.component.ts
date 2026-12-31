@@ -21,7 +21,16 @@ import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { valuesAsList } from '../card-values/card-values-rules';
-import { SublineFit, sublineFit, SublinePartWidth } from './subline-fit';
+import { SublineFit, sublineFit } from './subline-fit';
+import {
+  measureQueuedTexts,
+  measureSublineParts,
+  observeSubline,
+  rememberSublineLine,
+  SublineFont,
+  sublineFont,
+  sublineLine,
+} from './subline-measure';
 
 /**
  * A part of the line below the title made of pieces that share a unit
@@ -232,7 +241,8 @@ export class ListRowComponent {
   private readonly windowSize = windowSizes();
   private readonly sub = viewChild<ElementRef<HTMLElement>>('sub');
   /** The width of the line below the title, as last observed. */
-  private readonly subWidth = signal(0);
+  private observedWidth = 0;
+  private seenWindowSize = untracked(() => this.windowSize());
   protected readonly fit = signal<SublineFit>('all');
 
   protected readonly parts = computed((): readonly SublineGroup[] =>
@@ -248,74 +258,104 @@ export class ListRowComponent {
 
   public constructor() {
     addIcons({ checkmark, chevronDownOutline });
-    // Read in the read phase of all cards, written after; measured again when
-    // the parts, the text size or the width of the line change, also when a
-    // hidden page shows again.
     afterRenderEffect({
       earlyRead: () => {
         this.parts();
         this.textScale();
-        this.windowSize();
-        this.subWidth();
-        return this.fitSubline() ? untracked(() => this.measure()) : undefined;
+        const size = this.windowSize();
+        const resized = size !== this.seenWindowSize;
+        this.seenWindowSize = size;
+        const sub = this.fitSubline() ? this.sub()?.nativeElement : undefined;
+        return sub ? untracked(() => this.refit(sub, resized)) : undefined;
       },
       write: (measured) => {
-        const line = measured();
-        if (line) {
-          this.fit.set(
-            line === 'free' ? 'all' : sublineFit(line.parts, line.width, 2),
-          );
+        const next = measured();
+        if (next) {
+          this.fit.set(next);
         }
       },
     });
-    // Ends with the card: the effect stops watching when it is destroyed.
+    // One shared ResizeObserver watches all fitted sublines after layout.
     effect((onCleanup) => {
       const sub = this.sub()?.nativeElement;
       if (!sub || !this.fitSubline()) {
+        this.observedWidth = 0;
         return;
       }
-      const observer = new ResizeObserver(([entry]) =>
-        this.subWidth.set(Math.round(entry.contentRect.width)),
+      onCleanup(
+        observeSubline(sub, (width) => {
+          this.observedWidth = width;
+          if (width <= 0) {
+            return undefined;
+          }
+          const font = sublineFont(getComputedStyle(sub));
+          rememberSublineLine(this.kind(), { width, font });
+          const next = this.fitAt(width, font, false);
+          if (next) {
+            this.fit.set(next);
+            return undefined;
+          }
+          // Texts not measured yet: those of all cards of this report at once.
+          return () => {
+            const measured = this.fitAt(width, font, true);
+            if (measured) {
+              this.fit.set(measured);
+            }
+          };
+        }),
       );
-      observer.observe(sub);
-      onCleanup(() => observer.disconnect());
     });
   }
 
+  /** Rows of one kind have lines of one width and font, as far as known. */
+  private kind(): string {
+    return [
+      this.textScale(),
+      this.windowSize(),
+      this.checked() !== undefined,
+      this.current() !== undefined,
+    ].join('|');
+  }
+
   /**
-   * The width of the line below the title and the natural widths of its
-   * parts, long and short; none on a hidden page, which has no widths, and
-   * 'free' at large text, where it takes the lines it needs.
+   * The form of the line below the title after a render. A new card takes
+   * the line of the cards of its kind before it, without reading the layout,
+   * so its first frame already shows the right form; the observer corrects
+   * it once its own width is known.
    */
-  private measure():
-    { parts: SublinePartWidth[]; width: number } | 'free' | undefined {
-    const sub = this.sub()?.nativeElement;
-    if (!sub || sub.clientWidth === 0) {
+  private refit(sub: HTMLElement, resized: boolean): SublineFit | undefined {
+    if (resized || this.observedWidth > 0) {
+      // After a turn, the observer has not reported the new width yet.
+      const width = resized
+        ? sub.getBoundingClientRect().width
+        : this.observedWidth;
+      return this.fitAt(width, sublineFont(getComputedStyle(sub)), true);
+    }
+    const line = sublineLine(this.kind());
+    return line ? this.fitAt(line.width, line.font, false) : undefined;
+  }
+
+  /**
+   * Which form fits the subline at `subWidth`: none on a hidden page
+   * (`subWidth <= 0`) or while a text is unmeasured, `'all'` at large text,
+   * else what `sublineFit` gives. `measureNow` measures unknown texts first.
+   */
+  private fitAt(
+    subWidth: number,
+    font: SublineFont | 'free',
+    measureNow: boolean,
+  ): SublineFit | undefined {
+    if (subWidth <= 0) {
       return undefined;
     }
-    const style = getComputedStyle(sub);
-    if (style.maxHeight === 'none') {
-      return 'free';
+    if (font === 'free') {
+      return 'all';
     }
-    // The dot before each part lies in a margin of 1em cut off at the start;
-    // widths to the fraction of a pixel, as the browser fills its lines.
-    const dot = parseFloat(style.fontSize);
-    const width = (box: Element | null) =>
-      box ? box.getBoundingClientRect().width : 0;
-    const natural = (part: HTMLElement) =>
-      part.scrollWidth > part.clientWidth ? part.scrollWidth : width(part);
-    const parts = [...sub.querySelectorAll<HTMLElement>('.part')].map(
-      (part) => {
-        const shorter = part.querySelector('.shorter');
-        return {
-          long: shorter
-            ? dot + width(part.querySelector('.long'))
-            : natural(part),
-          short: shorter ? dot + width(shorter) : natural(part),
-          yields: part.classList.contains('yields'),
-        };
-      },
-    );
-    return { parts, width: width(sub.querySelector('.parts')) };
+    let measured = measureSublineParts(this.parts(), subWidth, font);
+    if (!measured && measureNow) {
+      measureQueuedTexts();
+      measured = measureSublineParts(this.parts(), subWidth, font);
+    }
+    return measured ? sublineFit(measured.parts, measured.width, 2) : undefined;
   }
 }

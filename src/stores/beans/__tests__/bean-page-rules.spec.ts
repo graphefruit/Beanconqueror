@@ -83,6 +83,7 @@ describe('bean page rules', () => {
         bean_roasting_type: 'UNKNOWN' as never,
         beanMix: 'SINGLE_ORIGIN' as never,
         decaffeinated: false,
+        note: 'Grown high up.',
         bean_information: [
           { country: 'Kenya', region: ' ', variety: 'SL28' } as never,
         ],
@@ -92,6 +93,7 @@ describe('bean page rules', () => {
         'name',
         'weight',
         'beanMix',
+        'note',
         'origin.country',
         'origin.variety',
       ]);
@@ -105,6 +107,16 @@ describe('bean page rules', () => {
         note: [
           'BEAN_PAGE_CONSUMED {"weight":"600 g"}',
           'BEAN_PAGE_ROASTS_OTHER {"count":5}',
+        ],
+      });
+    });
+
+    it('shows nothing left and how much more was used than recorded', () => {
+      expect(greenBeanStock(1000, { count: 6, used: 1200 }, 'de', t)).toEqual({
+        value: '0\u00a0g',
+        note: [
+          'GREEN_BEAN_OVER_USED {"weight":"200\u00a0g"}',
+          'BEAN_PAGE_ROASTS_OTHER {"count":6}',
         ],
       });
     });
@@ -185,15 +197,16 @@ describe('bean page rules', () => {
     ]);
   });
 
-  it('shows no weight loss of a roast without weights or with a heavier result', () => {
-    const [, loss] = roastValues(
-      {
-        weight: 130,
-        bean_roast_information: { green_bean_weight: 120 } as never,
-      },
-      '',
-      'en',
-    );
-    expect(loss.value).toBe('');
+  it('shows no weight loss of a roast without weights or with a heavier result, 0 for the same weight', () => {
+    const loss = (weight: number) =>
+      roastValues(
+        {
+          weight,
+          bean_roast_information: { green_bean_weight: 120 } as never,
+        },
+        '',
+        'en',
+      )[1].value;
+    expect([130, 0, 120].map(loss)).toEqual(['', '', '0']);
   });
 });

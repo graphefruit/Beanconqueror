@@ -3,17 +3,13 @@
   display: block;
 }
 
+// The name keeps to one line (bq-oneline) in the weight of a row; the short
+// id is a line of its own below.
 .known-name {
-  font-weight: 600;
   color: var(--bq-text-primary);
 }
 
-ion-label p {
+.known-line {
   color: var(--bq-text-secondary);
-}
-
-// The id of a device on iOS has no space to wrap at; the name keeps to one
-// line (bq-oneline).
-ion-label {
-  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }

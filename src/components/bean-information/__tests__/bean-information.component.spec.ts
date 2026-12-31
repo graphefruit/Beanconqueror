@@ -150,10 +150,8 @@ describe('BeanInformationComponent', () => {
       'getAllBrewsForThisBean',
       'detailBean',
       'cupBean',
-      'archiveBeanWithRatingQuestion',
       'generateQRCode',
       'freezeBean',
-      'unfreezeBean',
       'editBean',
       'repeatBean',
     ]);

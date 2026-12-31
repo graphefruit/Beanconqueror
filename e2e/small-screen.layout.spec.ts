@@ -64,8 +64,8 @@ interface Screen {
 
 // A name without spaces, longer than a line at 320 px and 200 % text.
 const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
-const DEVICE_NAMES =
-  '.bq-status .bq-oneline, .scale-status .bq-oneline, .known-name';
+/** Device names stay on one line, ending in "…", with the whole name as title. */
+const DEVICE_NAMES = '.device-name';
 
 const withLongScaleName = (data: FirstBrewData) => {
   const settings: StoredSettings = data.SETTINGS[0];
@@ -76,6 +76,23 @@ const withLongScaleName = (data: FirstBrewData) => {
       kind: 'SCALE',
       type: 'DIFLUIDMICROBALANCETI',
       id: 'AA:BB:CC:DD:EE:01',
+      name: LONG_NAME,
+      label: '',
+      last_connected: 1758000000,
+      platform: 'android',
+    },
+  ];
+};
+
+const withLongPressureName = (data: FirstBrewData) => {
+  const settings: StoredSettings = data.SETTINGS[0];
+  settings.pressure_id = 'AA:BB:CC:DD:EE:02';
+  settings.pressure_type = 'POPSICLE';
+  settings.known_bluetooth_devices = [
+    {
+      kind: 'PRESSURE',
+      type: 'POPSICLE',
+      id: 'AA:BB:CC:DD:EE:02',
       name: LONG_NAME,
       label: '',
       last_connected: 1758000000,
@@ -156,7 +173,7 @@ const SCREENS: Screen[] = [
     name: 'brew form',
     open: async (page) => {
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await page.locator('dashboard app-header-button button').click();
+      await page.locator('dashboard app-add-button button').click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('ion-modal brew-add')).toBeVisible();
     },
@@ -229,12 +246,23 @@ const SCREENS: Screen[] = [
     name: 'devices',
     open: fromProfile('settings/geraete', 'app-settings-group-page'),
     rows: true,
+    seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
   },
   {
     name: 'scale',
     open: fromDevices('waage'),
     rows: true,
     seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
+  },
+  {
+    // The status card of a device set up.
+    name: 'pressure sensor',
+    open: fromDevices('drucksensor'),
+    rows: true,
+    seed: withLongPressureName,
+    oneLine: DEVICE_NAMES,
   },
   {
     // Switched on, a stepper shows ✕ beside its value: four controls in one row.
@@ -257,8 +285,8 @@ const SCREENS: Screen[] = [
       overflow:
         'the head title, the name of the scale as one long word, reaches past the screen edge; Ionic ends it in "…"',
     },
+    // The name stands only in the head title there (known finding above).
     seed: withLongScaleName,
-    oneLine: DEVICE_NAMES,
   },
   {
     name: 'known devices',
@@ -279,7 +307,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await tab('brews')(page);
       // eslint-disable-next-line playwright/no-raw-locators -- the card by its tag, whatever its language
-      const card = page.locator('app-brew-card').first();
+      const card = page.locator('brew app-brew-card').first();
       // Its head opens it and shows the "…".
       await card.getByRole('button').first().click();
       // eslint-disable-next-line playwright/no-raw-locators -- the "…" of the card by its place, not its text

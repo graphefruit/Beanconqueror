@@ -94,6 +94,21 @@ describe('roastRowText', () => {
     );
   });
 
+  it('leaves out the date of a roast without one', () => {
+    const text = roastRowText(row({ date: '' }), 'green', words);
+
+    expect(text.parts).toEqual([
+      '250\u00a0g → 212\u00a0g',
+      '15.2\u00a0%',
+      'Kaffelogic Nano 7',
+    ]);
+    // Still only the machine is quieter.
+    expect(text.quietFrom).toBe(2);
+    expect(text.said).toBe(
+      '250 grams of green coffee, 212 grams roasted, weight loss 15.2 percent, Kaffelogic Nano 7',
+    );
+  });
+
   it('leaves no title for a green bean no longer stored', () => {
     expect(
       roastRowText(row({ greenBean: 'gone' }), 'machine', words).title,

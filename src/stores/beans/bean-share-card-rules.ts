@@ -24,8 +24,11 @@ export interface BeanShareSource {
   readonly bean: DeepReadonly<IBean>;
   /** What the settings show on bean cards. */
   readonly listParameters: Readonly<IBeanParameter>;
-  /** The rating is not 5 whole or half stars, so it is shown as a number. */
-  readonly customRating: boolean;
+  /**
+   * The highest rating, when it is not 5 whole or half stars: the rating is
+   * then shown as a number of it.
+   */
+  readonly customRatingMax?: number;
   readonly usage: BeanUsage;
   /** Milliseconds, for the age of the roast. */
   readonly now: number;
@@ -138,15 +141,17 @@ export function beanShareCard(source: BeanShareSource): BeanShareCard {
   add(
     'ROASTED_BEFORE',
     visible('roastingDate') && !!bean.roastingDate,
-    t(pluralKey('BEAN_AGE.DAYS_OLD', age, source.language), { count: age }),
+    // After its label "Roasted before": "10 days", in German "10 Tagen".
+    t(pluralKey('BEAN_AGE.DAYS_BEFORE', age, source.language), { count: age }),
   );
+  const grams = (value: number) => `${source.formatNumber(value)}\u00a0g`;
   add(
     'BEANS_AMOUNT_USED',
     visible('weight') && bean.weight > 0,
-    t('BEAN_WEIGHT_ALREADY_USED', {
-      gramUsed: source.formatNumber(source.usage.grams),
-      gramTotal: bean.weight,
-      leftOver: source.formatNumber(bean.weight - source.usage.grams),
+    t('SHARE_CARD.BEAN_USED', {
+      used: grams(source.usage.grams),
+      weight: grams(bean.weight),
+      rest: grams(Math.max(0, bean.weight - source.usage.grams)),
     }),
   );
   add(
@@ -220,7 +225,8 @@ export function beanShareCard(source: BeanShareSource): BeanShareCard {
     rating: shareCardRating(
       bean.rating,
       visible('rating'),
-      source.customRating,
+      source.customRatingMax,
+      source.formatNumber,
     ),
     rows,
     hasNote: rows.some((row) => row.note),
@@ -270,11 +276,15 @@ export function describeBeanShareCard(
   const parts = [
     ...card.marks.map((mark) => t(MARK_NAMES[mark])),
     card.roaster ? `${name}, ${card.roaster}` : name,
-    card.frozenId ? `${t('BEAN_DATA_FROZEN_ID')}: ${card.frozenId}` : '',
+    // Spelled, so a screen reader does not read the id as a word.
+    card.frozenId
+      ? `${t('BEAN_DATA_FROZEN_ID')}: ${[...card.frozenId].join(' ')}`
+      : '',
   ];
   if (card.roastRange !== undefined) {
+    // Beans on the picture, no stars: not read as a second rating.
     parts.push(
-      t('A11Y.STARS', {
+      t('A11Y.RATING_OF', {
         name: t('BEAN_DATA_ROAST_NAME'),
         rating: card.roastRange,
         max: SHARE_CARD_MAX_STARS,

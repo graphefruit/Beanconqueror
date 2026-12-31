@@ -1,5 +1,9 @@
 import {
   isFileReferenced,
+  photoAlt,
+  photoLoaded,
+  photoStep,
+  photoTitle,
   withCover,
   withNewCover,
   withoutPhoto,
@@ -102,6 +106,68 @@ describe('photo rules', () => {
     it('finds no photo that no entry shows', () => {
       expect(isFileReferenced('photo_new.jpg', stored)).toBeFalse();
       expect(isFileReferenced('photo_new.jpg', new Map())).toBeFalse();
+    });
+  });
+  describe('moving through the photos of a gallery', () => {
+    it('goes to the next and the previous photo', () => {
+      expect(photoStep(1, 3, 1)).toBe(2);
+      expect(photoStep(1, 3, -1)).toBe(0);
+    });
+
+    it('stays at the first and the last photo instead of going round', () => {
+      expect(photoStep(0, 3, -1)).toBe(0);
+      expect(photoStep(2, 3, 1)).toBe(2);
+    });
+
+    it('stays at the first place without photos', () => {
+      expect(photoStep(0, 0, 1)).toBe(0);
+    });
+  });
+
+  describe('which photos of a gallery are loaded', () => {
+    it('loads the photo shown and its neighbours only', () => {
+      expect([0, 1, 2, 3, 4].filter((at) => photoLoaded(at, 2))).toEqual([
+        1, 2, 3,
+      ]);
+      expect([0, 1, 2].filter((at) => photoLoaded(at, 0))).toEqual([0, 1]);
+    });
+  });
+
+  describe('the name of a photo for screen readers', () => {
+    it('names the entry and the place of the photo', () => {
+      expect(photoAlt('Kiambu AA', 1, 3, false)).toEqual({
+        key: 'PHOTO_ALT',
+        params: { name: 'Kiambu AA', index: 2, count: 3 },
+      });
+    });
+
+    it('says when the file of the photo is missing', () => {
+      expect(photoAlt('Kiambu AA', 0, 3, true).key).toBe('PHOTO_ALT_MISSING');
+    });
+
+    it('names only the place without a name of the entry', () => {
+      expect(photoAlt('', 0, 2, false)).toEqual({
+        key: 'PHOTO_OF',
+        params: { name: '', index: 1, count: 2 },
+      });
+      expect(photoAlt(' ', 0, 2, true).key).toBe('PHOTO_OF_MISSING');
+    });
+  });
+
+  describe('the title of a gallery', () => {
+    it('is the name of the entry', () => {
+      expect(photoTitle({ name: ' Kiambu AA ' })).toBe('Kiambu AA');
+    });
+
+    it('is the name of the bean of a brew', () => {
+      expect(photoTitle({ getBean: () => ({ name: 'Kiambu AA' }) })).toBe(
+        'Kiambu AA',
+      );
+    });
+
+    it('is empty when the entry has no name, or the bean of a brew is gone', () => {
+      expect(photoTitle({})).toBe('');
+      expect(photoTitle({ getBean: () => undefined })).toBe('');
     });
   });
 });

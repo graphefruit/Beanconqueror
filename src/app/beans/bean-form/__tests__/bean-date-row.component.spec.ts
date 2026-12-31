@@ -35,6 +35,7 @@ describe('BeanDateRowComponent', () => {
       TODAY: 'Today',
       YESTERDAY: 'Yesterday',
       BEAN_PAGE_DATE_PICK: 'Choose date',
+      DATE_REMOVE: 'Remove date',
       A11Y: {
         CELL_VALUE: '{{label}}: {{value}}',
         CELL_RECOGNISED: 'recognised',
@@ -85,7 +86,6 @@ describe('BeanDateRowComponent', () => {
   it('shows a date as a value named with its label, and sets now in the browser', async () => {
     const { buttons, chosen } = await show('2026-02-10T10:00:00.000Z');
 
-    expect(buttons().length).toBe(1);
     expect(buttons()[0].getAttribute('aria-label')).toBe(
       'Roast date: 10.02.2026',
     );
@@ -94,9 +94,10 @@ describe('BeanDateRowComponent', () => {
     expect(chosen).toEqual(['2026-03-01T18:30:00.000Z']);
   });
 
-  it('takes the date of the picker on a device, or clears it', async () => {
+  it('takes the date of the picker on a device', async () => {
     capacitor = true;
-    pickDate.and.resolveTo({ ok: true, value: { kind: 'cleared' } });
+    const date = new Date('2026-02-20T10:00:00.000Z');
+    pickDate.and.resolveTo({ ok: true, value: { kind: 'chosen', date } });
     const { buttons, chosen } = await show('2026-02-10T10:00:00.000Z');
 
     buttons()[0].click();
@@ -105,7 +106,19 @@ describe('BeanDateRowComponent', () => {
     expect(pickDate).toHaveBeenCalledOnceWith(
       new Date('2026-02-10T10:00:00.000Z'),
     );
+    expect(chosen).toEqual(['2026-02-20T10:00:00.000Z']);
+  });
+
+  it('removes the date with a button named with its label', async () => {
+    const { buttons, chosen } = await show('2026-02-10T10:00:00.000Z');
+
+    const remove = buttons()[1];
+    expect(remove.textContent?.trim()).toBe('Remove date');
+    expect(remove.getAttribute('aria-label')).toBe('Roast date: Remove date');
+    remove.click();
+
     expect(chosen).toEqual(['']);
+    expect(pickDate).not.toHaveBeenCalled();
   });
 
   it('puts the quick buttons of 44 below the label at its edge, also where both fit in a line', async () => {

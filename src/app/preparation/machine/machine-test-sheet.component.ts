@@ -98,6 +98,7 @@ export class MachineTestSheetComponent {
 
   private readonly reach = signal<TestStepState>('waiting');
   private readonly read = signal<TestStepState>('waiting');
+  private readonly reachDetail = signal('');
   private readonly detail = signal('');
   protected readonly running = computed(
     () => this.reach() === 'running' || this.read() === 'running',
@@ -108,7 +109,7 @@ export class MachineTestSheetComponent {
       {
         key: 'PREPARATION_MACHINE_TEST_REACHABLE',
         state: this.reach(),
-        detail: '',
+        detail: this.reachDetail(),
       },
       {
         key: READING_KEYS[this.reading()],
@@ -129,11 +130,17 @@ export class MachineTestSheetComponent {
     }
     this.say('PREPARATION_MACHINE_TEST_STARTED');
     this.detail.set('');
+    this.reachDetail.set('');
     this.read.set('waiting');
     this.reach.set('running');
     const answer = await this.link.reachable(this.preparation());
     if (answer !== 'ok') {
       this.reach.set('failed');
+      if (answer === 'blocked') {
+        this.reachDetail.set(this.text('LOCAL_NETWORK_REFUSED_TITLE'));
+        this.say('LOCAL_NETWORK_REFUSED_TITLE');
+        return;
+      }
       this.say('PREPARATION_MACHINE_TEST_FAILED_REACH');
       return;
     }

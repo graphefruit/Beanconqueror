@@ -1037,14 +1037,10 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'still stops the machine when more than ten grams came in the gap',
-      'every weight after it is refused as a jump, so the machine is never stopped',
-      async () => {
-        await interrupted(22, 31);
-        expect(stops().length).toBe(1);
-      },
-    );
+    it('still stops the machine when more than ten grams came in the gap', async () => {
+      await interrupted(22, 31);
+      expect(stops()).toEqual([[33060, STOP_P1]]);
+    });
 
     it('stops the machine no second time when it comes back after the stop', async () => {
       await startShot();

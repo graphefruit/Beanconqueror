@@ -102,14 +102,14 @@ test('a chosen reference is drawn under the live graph', async ({ page }) => {
   const before = await pixelsIn(canvas, WEIGHT_REFERENCE);
 
   await page
-    .getByRole('button', { name: 'Choose reference graph', exact: true })
+    .getByRole('button', { name: 'Choose reference curve', exact: true })
     .click();
-  const chooser = page.locator('app-brew-choose-graph-reference');
+  const chooser = page.locator('app-reference-choice-sheet');
   await expect(
-    chooser.getByRole('heading', { level: 1, name: 'Select reference graph' }),
+    chooser.getByRole('heading', { level: 1, name: 'Choose reference curve' }),
   ).toBeVisible();
-  await chooser.getByRole('radio').first().click();
-  await chooser.getByRole('button', { name: 'Choose', exact: true }).click();
+  // A tap takes the curve and closes; "None" comes first.
+  await chooser.getByRole('radio').nth(1).click();
   await expect(chooser).toBeHidden();
 
   await expect

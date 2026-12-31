@@ -5,6 +5,7 @@ import {
   ElementRef,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -123,13 +124,15 @@ function documentLanguage(): string {
         inputmode="decimal"
         autocomplete="off"
         [attr.id]="controlId()"
-        [value]="isOff() ? offWord : shown()"
+        [value]="textBefore() ?? (isOff() ? offWord : shown())"
         [attr.placeholder]="canUnset() ? '–' : null"
         [attr.enterkeyhint]="enterKeyHint()"
         [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
         [attr.aria-label]="fieldName()"
         [attr.aria-description]="isUnset() ? unsetWord : null"
+        (input)="follow($event, offWord)"
         (change)="type($event, offWord, offSaid, unsetWord)"
+        (blur)="endTyping()"
       />
       @if (unit() && !isOff()) {
         <span class="unit" aria-hidden="true">{{ unit() }}</span>
@@ -243,8 +246,9 @@ function documentLanguage(): string {
       border: 1px solid var(--bq-border-strong);
     }
 
+    /* --bq-stepper-field-width: a narrow row may make the field smaller. */
     :host(.outline) .value {
-      min-width: 80px;
+      min-width: var(--bq-stepper-field-width, 80px);
       min-height: var(--bq-touch-target);
       padding-inline: var(--bq-space-2);
       border: 1px solid var(--bq-border-strong);
@@ -304,6 +308,11 @@ export class StepperComponent {
 
   /** A new value, or null when switched off or not set. */
   public readonly valueChange = output<number | null>();
+  /**
+   * The number so far while one is typed, for a text that has to agree with the
+   * field at once; `valueChange` follows with the finished one.
+   */
+  public readonly typed = output<number>();
   /** What to announce after a change, for the live region of the page. */
   public readonly announce = output<string>();
 
@@ -314,6 +323,11 @@ export class StepperComponent {
   }));
   private readonly increase =
     viewChild.required<ElementRef<HTMLButtonElement>>('increase');
+
+  /** What the field showed when typing began: bound meanwhile, so no typed text is replaced. */
+  protected readonly textBefore = signal<string | null>(null);
+  /** The value when typing began; undefined while nobody types. */
+  private valueBefore: number | null | undefined;
 
   protected readonly canSwitchOff = computed(() => this.off() !== null);
   private readonly spokenUnit = computed(() => this.unitName() || this.unit());
@@ -338,7 +352,7 @@ export class StepperComponent {
   protected readonly chars = computed(() => Math.max(this.shown().length, 1));
   /** The value as said; undefined when not set. */
   protected readonly spoken = computed(() =>
-    this.isUnset() ? undefined : this.say(this.value()),
+    this.isUnset() ? undefined : this.sayValue(this.value()),
   );
   protected readonly fieldName = computed(() =>
     this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),
@@ -385,34 +399,68 @@ export class StepperComponent {
     unsetWord: string,
   ): void {
     const field = event.target as HTMLInputElement;
-    const cleared = this.canUnset() && field.value.trim() === '';
-    const typed = cleared
-      ? null
-      : parseStepperValue(
-          field.value,
-          this.bounds(),
-          documentLanguage(),
-          this.canSwitchOff() ? offWord : this.canUnset() ? '' : undefined,
-        );
-    const current = this.isOff() || this.isUnset() ? null : this.value();
-    const next = typed === undefined ? current : typed;
+    const typed = this.parse(field.value, offWord);
+    const current = this.current();
+    // Where `typed` is followed, the value has already moved on.
+    const before = this.valueBefore === undefined ? current : this.valueBefore;
+    const next = typed === undefined ? before : typed;
     // The value input does not change when the typed number is the current
     // one or is kept within the bounds to it, so the field is written here.
     field.value =
       next === null ? (this.canUnset() ? '' : offWord) : this.show(next);
+    this.endTyping();
     if (next !== current) {
-      this.set(next, offSaid, unsetWord);
+      this.valueChange.emit(next);
     }
+    if (next !== before) {
+      this.say(next, offSaid, unsetWord);
+    }
+  }
+
+  /** Tells the number so far and leaves the field to the one who types. */
+  protected follow(event: Event, offWord: string): void {
+    if (this.valueBefore === undefined) {
+      this.valueBefore = this.current();
+      this.textBefore.set(this.isOff() ? offWord : this.shown());
+    }
+    const typed = this.parse((event.target as HTMLInputElement).value, offWord);
+    if (typeof typed === 'number' && typed !== this.current()) {
+      this.typed.emit(typed);
+    }
+  }
+
+  protected endTyping(): void {
+    this.valueBefore = undefined;
+    this.textBefore.set(null);
+  }
+
+  private current(): number | null {
+    return this.isOff() || this.isUnset() ? null : this.value();
+  }
+
+  private parse(text: string, offWord: string): number | null | undefined {
+    return this.canUnset() && text.trim() === ''
+      ? null
+      : parseStepperValue(
+          text,
+          this.bounds(),
+          documentLanguage(),
+          this.canSwitchOff() ? offWord : this.canUnset() ? '' : undefined,
+        );
   }
 
   private set(next: number | null, offSaid: string, unsetWord: string): void {
     this.valueChange.emit(next);
+    this.say(next, offSaid, unsetWord);
+  }
+
+  private say(next: number | null, offSaid: string, unsetWord: string): void {
     this.announce.emit(
       next === null
         ? this.canUnset()
           ? `${this.label()} ${unsetWord}`
           : offSaid
-        : `${this.label()} ${this.say(next)}`,
+        : `${this.label()} ${this.sayValue(next)}`,
     );
   }
 
@@ -427,7 +475,7 @@ export class StepperComponent {
   }
 
   /** Said in the language of the device, which may not be the app's. */
-  private say(value: number): string {
+  private sayValue(value: number): string {
     return spokenValueText(value, this.step(), this.spokenUnit());
   }
 }

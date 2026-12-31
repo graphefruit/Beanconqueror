@@ -79,6 +79,25 @@
   overflow-wrap: break-word;
 }
 
+// Flush: the rows of a choice at the top of a sheet stand on its ground,
+// across its whole width, without lines between them.
+:host(.flush) .rows {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:host(.flush) .row {
+  min-height: var(--bq-space-12);
+  padding: var(--bq-space-3);
+}
+
+:host(.flush) .row + .row {
+  border-top: 0;
+}
+
 // A row that cannot be chosen: its name and mark faded, its hint (the
 // reason) stays readable.
 .row.disabled {

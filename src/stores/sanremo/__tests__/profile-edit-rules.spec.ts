@@ -7,6 +7,7 @@ import {
   addStage,
   defaultExit,
   editBounds,
+  exitBounds,
   exitValue,
   limitStart,
   PROFILE_FIELD_BOUNDS,
@@ -88,6 +89,43 @@ describe('Sanremo profile editing', () => {
     expect(flow.target).toBe(100);
     expect(flow.limit).toBe(0);
     expect(withStageMode(profile.stages[0], 0)).toBe(profile.stages[0]);
+  });
+
+  it('starts a pulse stage with 3 s of water and 5 s of pause, and leaves it clean', () => {
+    const pulse = withStageMode(
+      { ...profile.stages[0], mode: 2, target: 1000 },
+      3,
+    );
+
+    expect(pulse).toEqual(
+      jasmine.objectContaining({ mode: 3, target: 100, ramp: 30, shape: 10 }),
+    );
+    expect(stageValue(pulse, 'pause')).toBe(5);
+    expect(withStageValue(pulse, 'pause', 7.5).shape).toBe(15);
+    expect(stageBounds(pulse, 'pause').max).toBe(60);
+    expect(stageUnit(SANREMO_STAGE_MODE.pulse, 'target')).toBe('ml/s');
+    // Without values of its own the firmware pours 3 s up to 0.3 bar.
+    expect(stageValue({ ...pulse, ramp: 0 }, 'ramp')).toBe(3);
+    expect(stageValue(pulse, 'limit')).toBe(0.3);
+    expect(stageBounds(pulse, 'limit').min).toBe(0.1);
+    expect(stageBounds(pulse, 'ramp').min).toBe(0.5);
+
+    expect(withStageMode(pulse, 0)).toEqual(
+      jasmine.objectContaining({ mode: 0, target: 90, ramp: 0, shape: 0 }),
+    );
+    expect(stageValue(profile.stages[0], 'pause')).toBe(0);
+  });
+
+  it('starts a steady pressure at 1.2 s', () => {
+    expect(defaultExit(SANREMO_EXIT.equilibrium)).toEqual({
+      kind: 10,
+      raw: 12,
+    });
+    expect(exitBounds(SANREMO_EXIT.equilibrium)).toEqual({
+      min: 0.4,
+      max: 10,
+      step: 0.2,
+    });
   });
 
   it('switches the own temperature of a later stage on at 93 °C and off', () => {

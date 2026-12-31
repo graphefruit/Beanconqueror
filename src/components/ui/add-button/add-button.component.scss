@@ -5,16 +5,18 @@
   z-index: 10;
   inset-block-end: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
   inset-inline-end: var(--bq-space-4);
-  transition:
-    transform 0.2s ease-out,
-    opacity 0.2s ease-out;
 }
 
-// Away: slid down below its place and faded; `inert` takes it out of reach.
+// Away: the button slides down below its place and fades; `inert` takes it
+// out of reach. The host keeps the place, above which messages stand, and
+// lets touches through to the list.
 :host(.away) {
+  pointer-events: none;
+}
+
+:host(.away) .add {
   transform: translateY(calc(100% + var(--bq-space-4)));
   opacity: 0;
-  pointer-events: none;
   transition:
     transform 0.2s ease-in,
     opacity 0.2s ease-in;
@@ -34,6 +36,9 @@
   box-shadow: var(--bq-shadow-fab);
   color: var(--bq-action-primary-contrast);
   cursor: pointer;
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s ease-out;
 
   ion-icon {
     font-size: var(--bq-space-6);

@@ -1,3 +1,8 @@
+// Without a search the segment follows the title closely.
+app-list-head {
+  padding-block-end: 0;
+}
+
 .preview-intro {
   margin: var(--bq-space-3) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);

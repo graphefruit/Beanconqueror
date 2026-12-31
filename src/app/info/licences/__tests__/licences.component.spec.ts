@@ -45,7 +45,7 @@ describe('LicencesComponent', () => {
   }
 
   it('lists every licence with its title as a heading and its text closed', () => {
-    expect(cards().length).toBe(15);
+    expect(cards().length).toBe(14);
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );
@@ -75,7 +75,7 @@ describe('LicencesComponent', () => {
     await fixture.whenStable();
     expect(first.querySelector('ion-card-content')).toBeNull();
     expect(second.querySelector('ion-card-content').textContent).toContain(
-      'MIT License',
+      'icons8.com',
     );
     expect(
       second.querySelector('ion-icon[slot="start"]').getAttribute('name'),

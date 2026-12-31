@@ -80,6 +80,12 @@ export class Decoder {
     if (messageStart < 0 || bytes.length - messageStart < 6) {
       return [null, bytes];
     }
+    const cmd = bytes[messageStart + 2];
+    if (cmd !== 12 && cmd !== 8) {
+      // Only these two are known to carry their length; the messages behind it must not be lost.
+      this.log.log('Skipping message of type ' + cmd);
+      return [[], bytes.slice(messageStart + 2)];
+    }
     const messageEnd = messageStart + bytes[messageStart + 3] + 5;
     if (messageEnd > bytes.length) {
       return [null, bytes];
@@ -87,7 +93,6 @@ export class Decoder {
     if (messageStart > 0) {
       this.log.log('Ignoring ' + messageStart + ' bytes before header');
     }
-    const cmd = bytes[messageStart + 2];
     if (cmd === 12) {
       msgType = bytes[messageStart + 4];
       payloadIn = bytes.slice(messageStart + 5, messageEnd);
@@ -107,20 +112,10 @@ export class Decoder {
         bytes.slice(messageEnd),
       ];
     }
-    if (cmd === 8) {
-      return [
-        [this.parseSettings(bytes.slice(messageStart + 3).buffer)],
-        bytes.slice(messageEnd),
-      ];
-    }
-
-    this.log.log(
-      'Non event notification message command ' +
-        cmd +
-        ' ' +
-        bytes.slice(messageStart, messageEnd),
-    );
-    return [null, bytes.slice(messageEnd)];
+    return [
+      [this.parseSettings(bytes.slice(messageStart + 3).buffer)],
+      bytes.slice(messageEnd),
+    ];
   }
 
   private parseMessage(

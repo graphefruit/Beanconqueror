@@ -6,7 +6,6 @@ import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslateService } from '@ngx-translate/core';
 
 import { GraphAddComponent } from '../app/graph-section/graph/graph-add/graph-add.component';
-import { GraphDetailComponent } from '../app/graph-section/graph/graph-detail/graph-detail.component';
 import { GraphEditComponent } from '../app/graph-section/graph/graph-edit/graph-edit.component';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
@@ -53,30 +52,30 @@ export class UIGraphHelper {
     await editModal.onWillDismiss();
   }
 
-  public async detailGraph(_graph: DeepReadonly<IGraph>) {
-    const modal = await this.modalController.create({
-      component: GraphDetailComponent,
-      id: GraphDetailComponent.COMPONENT_ID,
-      componentProps: { graph: _graph },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
-  public async detailBrewGraph(_brew: Brew) {
-    const modal = await this.modalController.create({
-      component: GraphDetailComponent,
-      id: GraphDetailComponent.COMPONENT_ID,
-      componentProps: { brew: _brew },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+  public detailGraph(_graph: DeepReadonly<IGraph>): Promise<void> {
+    return this.openDetail({ graph: _graph });
   }
 
-  public async detailGraphRawData(_flowData: any) {
+  public detailBrewGraph(_brew: Brew): Promise<void> {
+    return this.openDetail({ brew: _brew });
+  }
+
+  public detailGraphRawData(_flowData: BrewFlow): Promise<void> {
+    return this.openDetail({ flowProfileData: _flowData });
+  }
+
+  /**
+   * The large graph, read when it is opened first. Loaded so, the large
+   * graph may open the forms of this helper (choosing a reference curve
+   * offers to add one) without the two needing each other to load.
+   */
+  private async openDetail(props: Record<string, unknown>): Promise<void> {
+    const { GraphDetailComponent } =
+      await import('../app/graph-section/graph/graph-detail/graph-detail.component');
     const modal = await this.modalController.create({
       component: GraphDetailComponent,
       id: GraphDetailComponent.COMPONENT_ID,
-      componentProps: { flowProfileData: _flowData },
+      componentProps: props,
     });
     await modal.present();
     await modal.onWillDismiss();

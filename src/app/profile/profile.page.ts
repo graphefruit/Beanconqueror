@@ -315,10 +315,7 @@ export class ProfilePage {
     const settings = this.settings();
     const states: Record<SettingsGroup, StateLine> = {
       geraete: devicesState(
-        devicesOverview(settings, this.preparationEntries(), (kind) =>
-          this.deviceState.connectedId(kind),
-        ),
-        settings.language,
+        devicesOverview(settings, (kind) => this.deviceState.connectedId(kind)),
       ),
       bruehen: brewingState(settings),
       bohnen: beansState(settings),

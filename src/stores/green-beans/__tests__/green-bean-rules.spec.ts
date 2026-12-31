@@ -240,6 +240,17 @@ describe('green bean rules', () => {
       expect(greenBeanMatches(kenya, 'null')).toBeFalse();
     });
 
+    it('ignores accents, in the name and in the search', () => {
+      const sidamo = {
+        ...greenBean('Äthiopien Sidamo'),
+        bean_information: [{ region: 'Sidamo', variety: 'Tipica' }] as never,
+      };
+      for (const text of ['athiopien', 'ÄTHIOPIEN', 'típica']) {
+        expect(greenBeanMatches(sidamo, text)).withContext(text).toBeTrue();
+      }
+      expect(greenBeanMatches(sidamo, 'kenia')).toBeFalse();
+    });
+
     it('reads a green bean of an older version without origins', () => {
       const older = {
         ...greenBean('Old'),

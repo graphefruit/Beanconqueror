@@ -1,14 +1,20 @@
+@let title = 'STATISTIC_CUSTOMIZE' | translate: { page: pageName() };
 <ion-header>
-  <app-header singleLine [title]="'STATISTIC_CUSTOMIZE' | translate: { page: pageName() }">
-    <ion-back-button
-      header-slot="start"
-      icon="beanconqueror-chevron-back"
-      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: pageName() }"
-      [defaultHref]="base + '/' + page"
-    />
+  <app-header class="bq-list-bar" singleLine title="">
+    <ng-container ngProjectAs="[header-slot=start]">
+      <ion-back-button
+        class="bq-backlink"
+        icon="chevron-back-outline"
+        [text]="pageName()"
+        [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: pageName() }"
+        [defaultHref]="backHref"
+      />
+      <app-bar-title [title]="title" titleId="statistic-customize-title" />
+    </ng-container>
   </app-header>
 </ion-header>
 <ion-content>
+  <app-list-head [title]="title" titleId="statistic-customize-title" searchName="" [searchable]="false" />
   <app-fields-preview-split listLabel="STATISTIC_CARDS" [split]="split()" [(view)]="view">
   <ng-template #list>
     <app-toggle-list
@@ -22,7 +28,17 @@
       (moved)="move($event)"
       (opened)="open($event)"
     />
-    @if (page === 'beans' || page === 'preps' || page === 'mills') {
+    @if (page === 'home') {
+      <h2 class="bq-section-title">{{ 'NAV_SETTINGS' | translate }}</h2>
+      <ion-list class="bq-rows" inset>
+        <ion-item lines="none">
+          <ion-toggle justify="space-between" [checked]="settings().show_archived_brews_on_dashboard"
+            (ionChange)="editor.change({ show_archived_brews_on_dashboard: $event.detail.checked })">
+            {{ 'HOME_SHOW_ARCHIVED_BREWS' | translate }}
+          </ion-toggle>
+        </ion-item>
+      </ion-list>
+    } @else if (page === 'beans' || page === 'preps' || page === 'mills') {
       <h2 class="bq-section-title">{{ 'NAV_SETTINGS' | translate }}</h2>
       <ion-list class="bq-rows" inset>
         <ion-item lines="none">
@@ -50,7 +66,21 @@
   </ng-template>
 
   <ng-template #preview let-beside>
-    @if (beside) {
+    @if (page === 'home') {
+      @if (beside) {
+        <section aria-labelledby="statistic-preview-title">
+          <h2 id="statistic-preview-title" class="bq-section-title">{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</h2>
+          <app-home-blocks [preview]="true" [level]="3" />
+        </section>
+      } @else {
+        <p id="statistic-preview-intro" class="preview-intro" aria-hidden="true">
+          {{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: pageName() } }}
+        </p>
+        <div role="group" aria-labelledby="statistic-preview-intro">
+          <app-home-blocks [preview]="true" />
+        </div>
+      }
+    } @else if (beside) {
       <section aria-labelledby="statistic-preview-title">
         <h2 id="statistic-preview-title" class="bq-section-title">{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</h2>
         <app-statistic-section [page]="page" [base]="base" [level]="3" [preview]="true" />

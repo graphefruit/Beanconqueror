@@ -9,6 +9,8 @@ import {
   exitValue,
   profileFieldValue,
   SanremoProfileField,
+  stageUnit,
+  stageValue,
   usedExits,
 } from './profile-edit-rules';
 import { simulateSanremoProfile } from './profile-sim';
@@ -31,7 +33,9 @@ const K = {
   modePressure: P + 'MODE_PRESSURE',
   modeFlow: P + 'MODE_FLOW',
   modePower: P + 'MODE_POWER',
+  modePulse: P + 'MODE_PULSE',
   soak: P + 'STAGE_SOAK',
+  pulse: P + 'STAGE_PULSE',
   linear: P + 'STAGE_LINEAR',
   maxFlow: P + 'STAGE_MAX_FLOW',
   maxPressure: P + 'STAGE_MAX_PRESSURE',
@@ -81,6 +85,7 @@ const EXIT_KEYS: Readonly<Record<number, string>> = {
   [SANREMO_EXIT.flowBelow]: P + 'EXIT_FLOW_BELOW',
   [SANREMO_EXIT.stageWeight]: P + 'EXIT_STAGE_WEIGHT',
   [SANREMO_EXIT.totalWeight]: P + 'EXIT_TOTAL_WEIGHT',
+  [SANREMO_EXIT.equilibrium]: P + 'EXIT_EQUILIBRIUM',
 };
 
 /** The end conditions in the order the editor offers them. */
@@ -94,6 +99,7 @@ export const EDITABLE_EXITS: readonly number[] = [
   SANREMO_EXIT.flowBelow,
   SANREMO_EXIT.stageWeight,
   SANREMO_EXIT.totalWeight,
+  SANREMO_EXIT.equilibrium,
 ];
 
 /** The name of an end condition, "Druck unter". */
@@ -110,8 +116,7 @@ export function srTextKeys(): string[] {
   ];
 }
 
-const MODE_KEYS = [K.modePressure, K.modeFlow, K.modePower];
-const MODE_UNITS = ['bar', 'ml/s', '%'];
+const MODE_KEYS = [K.modePressure, K.modeFlow, K.modePower, K.modePulse];
 
 function decimal(value: number, language: string, digits = 1): string {
   return numberText(value, language, { max: digits, min: digits });
@@ -134,7 +139,7 @@ export function stageTitle(
     value: duty
       ? whole(stage.target / 10, language)
       : decimal(stage.target / 10, language),
-    unit: MODE_UNITS[stage.mode] ?? 'bar',
+    unit: stageUnit(stage.mode, 'target'),
   };
   return {
     shown: { key: K.stageShown, params },
@@ -153,17 +158,28 @@ export function stageLine(
   if (stage.mode === SANREMO_STAGE_MODE.flow && stage.target === 0) {
     parts.push({ key: K.soak });
   }
-  if (stage.shape === 1 && stage.ramp > 0) {
+  const pulse = stage.mode === SANREMO_STAGE_MODE.pulse;
+  if (pulse) {
+    parts.push({
+      key: K.pulse,
+      params: {
+        on: whole(stageValue(stage, 'ramp'), language),
+        off: whole(stageValue(stage, 'pause'), language),
+      },
+    });
+  }
+  if (!pulse && stage.shape === 1 && stage.ramp > 0) {
     parts.push({
       key: K.linear,
       params: { s: whole(stage.ramp / 10, language) },
     });
   }
-  if (stage.limit > 0) {
+  const limit = stageValue(stage, 'limit');
+  if (limit > 0) {
     parts.push({
       key:
         stage.mode === SANREMO_STAGE_MODE.pressure ? K.maxFlow : K.maxPressure,
-      params: { value: decimal(stage.limit / 10, language) },
+      params: { value: decimal(limit, language) },
     });
   }
   if (index > 0 && stage.opt16 > 0) {
@@ -211,10 +227,13 @@ export function exitText(
 
 export type SanremoProfileMode = 'PRESSURE' | 'FLOW' | 'POWER';
 
-/** A profile with a flow stage counts as flow, as on the machine. */
+/** A profile with a flow or pulse stage counts as flow, as on the machine. */
 export function profileMode(profile: SanremoProfile): SanremoProfileMode {
   const modes = profile.stages.map((stage) => stage.mode);
-  if (modes.includes(SANREMO_STAGE_MODE.flow)) {
+  if (
+    modes.includes(SANREMO_STAGE_MODE.flow) ||
+    modes.includes(SANREMO_STAGE_MODE.pulse)
+  ) {
     return 'FLOW';
   }
   return modes.includes(SANREMO_STAGE_MODE.pressure) ? 'PRESSURE' : 'POWER';

@@ -1,11 +1,8 @@
-@if (attachments().length > 0) {
-  <div>
-    <swiper-container  class='swiper' [pagination]="{ clickable: true, dragable:true }" #photoSlides pager="true">
-      @for (attachment of attachments(); track attachment; let i = $index) {
-        <swiper-slide>
-          <async-image class="brew-image" filePath="{{attachment}}" />
-        </swiper-slide>
-      }
-    </swiper-container>
-  </div>
-}
+<div class="row">
+  @for (thumb of thumbs(); track $index) {
+    <button #thumb type="button" class="thumb" [attr.aria-label]="'PHOTO_THUMB' | translate: thumb.params" (click)="open(thumb.index)">
+      <ion-icon class="placeholder" aria-hidden="true" name="image-outline" />
+      <async-image class="cover" aria-hidden="true" [filePath]="thumb.path" />
+    </button>
+  }
+</div>

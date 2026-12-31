@@ -6,13 +6,16 @@ import { BREW_TEST_START, openAddBrew } from '../support/brew-form';
 import { detailName } from '../support/details';
 import { startWithFirstBrew } from '../support/first-brew';
 import {
+  galleryPhoto,
   MODELS_URL,
   openAutomaticBackups,
   openModelChooser,
   openSettingsWithOpenAi,
   openTimeDialog,
-  photoSlides,
-  showDataCorruption,
+  photoGallery,
+  showDatabaseNotRead,
+  showDataLoss,
+  showRestored,
   showStartError,
   startWithBeanPhotos,
   timeInput,
@@ -70,14 +73,57 @@ test('start error', async ({ page }) => {
   await shot(page, 'start-error');
 });
 
-test('data corruption question', async ({ page }) => {
-  await fixClock(page);
-  await startWithFirstBrew(page, BREW_TEST_START);
-  const { answer } = await showDataCorruption(page);
-  await shot(page, 'data-corruption');
-  // A test must not end while the page still waits for the answer.
-  await page.getByRole('button', { name: "Don't import backup" }).click();
-  expect(await answer).toBe(false);
+test.describe('pages of the start about the data', () => {
+  test.use({
+    allowedConsoleErrors: [
+      /^The database could not be read, the internal backup is not imported/,
+    ],
+  });
+
+  test('backup with more entries', async ({ page }) => {
+    await fixClock(page);
+    await startWithFirstBrew(page, BREW_TEST_START);
+    const { answer } = await showDataLoss(page);
+    await shot(page, 'start-data-loss');
+    // A test must not end while the page still waits for the answer.
+    await page.getByRole('button', { name: 'Keep current data' }).click();
+    await answer;
+  });
+
+  test('database not read', async ({ page }) => {
+    await fixClock(page);
+    await startWithFirstBrew(page, BREW_TEST_START);
+    await showDatabaseNotRead(page);
+    await shot(page, 'start-database-not-read');
+  });
+
+  for (const way of ['restart', 'renew', 'rescue'] as const) {
+    test(`database not opened, ${way}`, async ({ page }) => {
+      await fixClock(page);
+      await startWithFirstBrew(page, BREW_TEST_START);
+      await showDatabaseNotRead(page, way);
+      await shot(page, `start-database-${way}`);
+      if (way === 'renew') {
+        await page.getByRole('button', { name: 'Make a new database' }).click();
+        await expect(
+          page.getByRole('heading', { name: 'Make a new database?' }),
+        ).toBeVisible();
+        await shot(page, 'start-database-renew-question');
+      }
+    });
+  }
+
+  test('data restored', async ({ page }) => {
+    await fixClock(page);
+    await startWithFirstBrew(page, BREW_TEST_START);
+    const { answer } = await showRestored(page, {
+      counts: { BEANS: 312, BREWS: 4210, PREPARATION: 6, MILL: 3 },
+      newest: BREW_TEST_START.getTime(),
+    });
+    await shot(page, 'start-data-restored');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await answer;
+  });
 });
 
 test.describe('automatic backups', () => {
@@ -105,8 +151,9 @@ test('photo gallery', async ({ page, baseURL }) => {
     `${baseURL}/assets/img/water-presets/empirical-water-glacial.png`,
   ]);
   await card.locator('async-image').click();
-  await expect(photoSlides(page)).toHaveCount(2);
-  await expect(photoSlides(page).first().getByRole('img')).toBeVisible();
+  await expect(
+    galleryPhoto(photoGallery(page, BEANS.blend), BEANS.blend, 1, 2),
+  ).toBeVisible();
   await shot(page, 'photo-gallery');
 });
 
@@ -117,10 +164,9 @@ test('photos in the bean details', async ({ page, baseURL }) => {
   ]);
   await card.getByText(BEANS.blend).click();
   await expect(detailName(page)).toHaveText(BEANS.blend);
-  const photos = page.locator('photo-view');
+  const photos = page.getByRole('region', { name: 'Photos', exact: true });
   await photos.scrollIntoViewIfNeeded();
-  await expect(photoSlides(page)).toHaveCount(2);
-  await expect(photoSlides(page).first().getByRole('img')).toBeVisible();
+  await expect(photos.getByRole('button')).toHaveCount(2);
   await shot(page, 'bean-details-photos');
 });
 

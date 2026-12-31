@@ -1,7 +1,3 @@
-// Loaded first: preparation.ts and this helper import each other through the
-// brew detail page, which needs the finished Preparation class on load.
-import '../../../services/uiPreparationHelper';
-
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -199,10 +195,27 @@ describe('PreparationPage', () => {
     expect(page().status()).toBe('2 of 4 methods');
   });
 
-  it('removes a limit by its chip', () => {
-    page().showArchive();
-    page().removeChip('show');
-    expect(page().narrowed()).toBeFalse();
+  it('removes a limit by its chip and says which, with the count that shows', () => {
+    jasmine.clock().install();
+    try {
+      page().showArchive();
+      fixture.detectChanges();
+      jasmine.clock().tick(600);
+      announce.calls.reset();
+
+      page().removeChip('show');
+      fixture.detectChanges();
+      jasmine.clock().tick(600);
+
+      expect(page().narrowed()).toBeFalse();
+      expect(announce).toHaveBeenCalledOnceWith(
+        'LIST_FILTER_REMOVED',
+        'polite',
+        'preparation-list-status',
+      );
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
   it('finds archived methods under their own head and says the count once typing pauses', () => {

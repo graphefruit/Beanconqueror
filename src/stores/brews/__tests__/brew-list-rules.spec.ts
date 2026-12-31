@@ -3,6 +3,7 @@ import { Settings } from '../../../classes/settings/settings';
 import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
+import { foldSearchText } from '../../../services/beanSortFilterHelper/fold-search-text';
 import { jsonCopy } from '../../core/read-only';
 import {
   BREW_FIELD_DEFAULTS,
@@ -10,6 +11,7 @@ import {
   brewReferences,
   BrewReferences,
   bySegment,
+  countAboveRatingScale,
   filterAndSort,
   filterPressureProfiles,
   filterRatingMax,
@@ -199,10 +201,25 @@ describe('segmentOf', () => {
     ).toBe('open');
   });
 
-  it('puts a brew with a mark that is no yes or no in neither segment', () => {
-    expect(segmentOf(brew, marks(null, false, false))).toBeUndefined();
-    expect(segmentOf(brew, marks('false', false, false))).toBeUndefined();
+  it('is current with a mark that is no yes or no, so it never disappears', () => {
+    expect(segmentOf(brew, marks(null, false, false))).toBe('open');
+    expect(segmentOf(brew, marks(false, 'true', false))).toBe('open');
+    expect(segmentOf(brew, marks(false, false, 1))).toBe('open');
     expect(segmentOf(brew, marks(null, true, false))).toBe('archive');
+  });
+
+  it('is current with several beans when the mark of one is no yes or no', () => {
+    const references = brewReferences(
+      [
+        { config: { uuid: 'done' }, finished: true },
+        { config: { uuid: 'damaged' }, finished: 'maybe' },
+      ],
+      [],
+      [],
+    );
+    const two = { ...brew, beans: ['done', 'damaged'] };
+
+    expect(segmentOf(two, references)).toBe('open');
   });
 
   it('takes the first stored of several with one uuid', () => {
@@ -220,7 +237,7 @@ describe('segmentOf', () => {
 });
 
 describe('bySegment', () => {
-  it('splits the rows and counts every brew not current in the archive', () => {
+  it('splits the rows so that every brew is in one part and counted there', () => {
     const rows = toListRows([
       stored('a'),
       stored('b', { bean: 'done' }),
@@ -237,9 +254,9 @@ describe('bySegment', () => {
 
     const segments = bySegment(rows, marks);
 
-    expect(uuids(segments.open)).toEqual([]);
+    expect(uuids(segments.open)).toEqual(['a', 'c']);
     expect(uuids(segments.archive)).toEqual(['b']);
-    expect(segments.count).toEqual({ open: 0, archive: 3 });
+    expect(segments.count).toEqual({ open: 2, archive: 1 });
     expect(bySegment(rows, references).count).toEqual({
       open: 2,
       archive: 1,
@@ -309,6 +326,39 @@ describe('matchesFilter', () => {
     expect(both({ chart_data: true })).toEqual([false, true]);
     expect(both({ rating: { lower: 2, upper: 4 } })).toEqual([true, false]);
     expect(both({ rating: undefined })).toEqual([true, true]);
+  });
+
+  it('keeps brews rated above the scale maximum while the rating filter covers the full scale', () => {
+    const high = row('high', { rating: 8 });
+    const full = { ...noFilter(), rating: { lower: -1, upper: 5 } };
+
+    expect(matchesFilter(high, full, 5)).toBeTrue();
+    expect(
+      matchesFilter(high, { ...noFilter(), rating: { lower: 2, upper: 5 } }, 5),
+    ).toBeFalse();
+    expect(
+      matchesFilter(
+        high,
+        { ...noFilter(), rating: { lower: -1, upper: 4 } },
+        5,
+      ),
+    ).toBeFalse();
+  });
+});
+
+describe('countAboveRatingScale', () => {
+  it('counts only rows matching the other filters whose rating exceeds the scale', () => {
+    const rows = [
+      row('in-scale', { rating: 5, favourite: true }),
+      row('high-fav', { rating: 8, favourite: true }),
+      row('high-plain', { rating: 10, favourite: false }),
+    ];
+
+    expect(countAboveRatingScale(rows, noFilter(), 5)).toBe(2);
+    expect(
+      countAboveRatingScale(rows, { ...noFilter(), favourite: true }, 5),
+    ).toBe(1);
+    expect(countAboveRatingScale(rows, noFilter(), 10)).toBe(0);
   });
 });
 
@@ -456,6 +506,35 @@ describe('search', () => {
     expect(search(rows, '', references)).toBe(rows);
   });
 
+  it('finds a text whatever its accents, as the suggestions of the search do', () => {
+    const accented = toListRows([
+      stored('note', { note: 'Crème brûlée', bean: 'other' }),
+      stored('plain', { note: 'creme', bean: 'other' }),
+      stored('type', { coffee_type: 'Café crème', bean: 'other' }),
+      stored('bean', { bean: 'accents' }),
+      stored('prep', { bean: 'other', method_of_preparation: 'kännchen' }),
+    ]);
+    const named = brewReferences(
+      [
+        {
+          config: { uuid: 'accents' },
+          name: 'Café Central',
+          roaster: 'Rösterei Nørd',
+          finished: false,
+        },
+      ],
+      [],
+      [{ config: { uuid: 'kännchen' }, name: 'Kännchen', finished: false }],
+    );
+    const hits = (text: string) => uuids(search(accented, text, named));
+
+    expect(hits('creme')).toEqual(['note', 'plain', 'type']);
+    expect(hits('crème')).toEqual(['note', 'plain', 'type']);
+    expect(hits('cafe')).toEqual(['type', 'bean']);
+    expect(hits('rosterei')).toEqual(['bean']);
+    expect(hits('kannchen')).toEqual(['prep']);
+  });
+
   it('finds the same brews as a look at each brew and its references', () => {
     const many = toListRows(
       Array.from({ length: 300 }, (_, index) =>
@@ -471,8 +550,9 @@ describe('search', () => {
         }),
       ),
     );
-    const oneByOne = (text: string) =>
-      many.filter((entry) => {
+    const oneByOne = (typed: string) => {
+      const text = foldSearchText(typed);
+      return many.filter((entry) => {
         const texts = (
           byUuid: ReadonlyMap<string, { search: readonly string[] }>,
           uuid: unknown,
@@ -481,14 +561,15 @@ describe('search', () => {
             .get(uuid as string)
             ?.search.some((value) => value.includes(text)) ?? false;
         return (
-          entry.note.includes(text) ||
-          entry.coffeeType.includes(text) ||
+          foldSearchText(entry.note).includes(text) ||
+          foldSearchText(entry.coffeeType).includes(text) ||
           texts(references.preparations, entry.method_of_preparation) ||
           (entry.beans ?? [entry.bean]).some((bean) =>
             texts(references.beans, bean),
           )
         );
       });
+    };
     for (const text of [
       'e',
       'ke',

@@ -1,14 +1,11 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
-  Injector,
   input,
   linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
 
 import {
@@ -21,13 +18,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  cutOutline,
-  downloadOutline,
-  expandOutline,
-  shareSocialOutline,
-  trophy,
-} from 'ionicons/icons';
+import { cutOutline, downloadOutline, trophy } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
@@ -46,9 +37,9 @@ import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { BrewGraphViewComponent } from '../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
+import { GraphButtonComponent } from '../../../components/brews/graph/graph-button/graph-button.component';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
 import { ActionSheetComponent } from '../../../components/ui/action-sheet/action-sheet.component';
 import {
@@ -71,7 +62,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
-import { ShareService } from '../../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -99,6 +89,7 @@ import {
 } from '../../../stores/brews/flow-cut-rules';
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
 import { sanremoMachineValues } from '../../../stores/brews/sanremo-brew-rules';
+import { storedSeconds } from '../../../stores/core/local-day';
 import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import {
@@ -136,11 +127,7 @@ import { BrewMenu } from '../brew-menu';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
-/**
- * Lays out a brew whose preparation method is gone, as `getPreparation()`
- * does. Made on first use: the class of a method reaches this file through
- * its helpers, so it may not be defined yet while this file loads.
- */
+/** Lays out a brew whose preparation method is gone, as `getPreparation()` does. */
 let noPreparation: Preparation | undefined;
 
 /** The values of the recipe the card of the brew writes, by its field. */
@@ -203,7 +190,7 @@ type ShownText = Partial<ValueText> & { readonly shown: string };
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    BrewGraphViewComponent,
+    GraphButtonComponent,
     PhotoViewComponent,
     CardValuesComponent,
     CardRatingComponent,
@@ -234,7 +221,6 @@ export class BrewDetailComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
-  private readonly shareService = inject(ShareService);
   private readonly brewCommands = inject(BrewCommands);
   private readonly flowProfileReader = inject(FlowProfileReader);
   private readonly uiGraphHelper = inject(UIGraphHelper);
@@ -275,10 +261,6 @@ export class BrewDetailComponent {
   /** The graph of the brew as read from its file; undefined while it is read. */
   protected readonly flow = signal<BrewFlow | null | undefined>(undefined);
   protected readonly reference = signal<BrewFlow | null>(null);
-  /** The graph being read; shared only once it is there. */
-  private flowRead: Promise<void> = Promise.resolve();
-  private readonly injector = inject(Injector);
-  private readonly graphView = viewChild(BrewGraphViewComponent);
   protected readonly graphMarks = computed(() =>
     brewMarksIn(this.translate, this.data()),
   );
@@ -342,6 +324,17 @@ export class BrewDetailComponent {
   protected readonly name = computed(
     () => this.beans().name || this.t('BREW_CARD_NO_BEAN'),
   );
+  /** "Enlarge graph: Kiambu AA, 17.12.2026". */
+  protected readonly enlargeLabel = computed(() =>
+    this.t('GRAPH_ENLARGE', {
+      name: [
+        this.name(),
+        settingsDay(this.data().config.unix_timestamp, this.dateFormat()),
+      ]
+        .filter((part) => !!part)
+        .join(', '),
+    }),
+  );
   /** Roaster and age of the bean, or the count of beans; day and time. */
   protected readonly lines = computed((): string[][] => {
     const brew = this.data();
@@ -361,12 +354,16 @@ export class BrewDetailComponent {
               ? this.t('BREW_DETAIL_BEAN_AGE', { day: age })
               : '',
           ].filter((part) => !!part);
-    const at = brew.config.unix_timestamp;
-    const when = [
-      settingsDay(at, this.dateFormat()) ?? '',
-      timeText(at, this.language()),
-    ];
-    return first.length > 0 ? [first, when] : [when];
+    const at = storedSeconds(brew.config.unix_timestamp);
+    // An imported brew can be without a time.
+    const when =
+      at === undefined
+        ? []
+        : [
+            settingsDay(at, this.dateFormat()) ?? '',
+            timeText(at, this.language()),
+          ];
+    return [first, when].filter((line) => line.length > 0);
   });
   protected readonly picture = computed(() =>
     preparationPicture(this.preparation().type),
@@ -475,8 +472,6 @@ export class BrewDetailComponent {
     addIcons({
       cutOutline,
       downloadOutline,
-      expandOutline,
-      shareSocialOutline,
       trophy,
     });
     closeWhenGone(this.stored, () => this.dismiss());
@@ -488,8 +483,7 @@ export class BrewDetailComponent {
       BREW_TRACKING.ACTIONS.DETAIL,
     );
     this.loaded.set(true);
-    this.flowRead = this.loadFlow();
-    await this.flowRead;
+    await this.loadFlow();
   }
 
   /** Reads the graph of the brew with the reference it was made against. */
@@ -869,8 +863,7 @@ export class BrewDetailComponent {
     if (returningBrew) {
       this.data.set(returningBrew);
       // Editing can replace the graph or its reference.
-      this.flowRead = this.loadFlow();
-      await this.flowRead;
+      await this.loadFlow();
     }
   }
 
@@ -888,8 +881,6 @@ export class BrewDetailComponent {
         return;
       case BREW_ACTION.CUT_GRAPH:
         return this.cutFlowProfile();
-      case BREW_ACTION.SHARE_GRAPH:
-        return this.shareFlowProfile();
       case BREW_ACTION.EXPORT_GRAPH:
         return this.exportGraph();
       default:
@@ -897,7 +888,7 @@ export class BrewDetailComponent {
     }
   }
 
-  /** Shows the graph large, with its chips and the time slider. */
+  /** Shows the graph large, with the names of its lines and its values. */
   public async maximizeFlowGraph() {
     await this.uiGraphHelper.detailBrewGraph(this.data());
   }
@@ -932,36 +923,6 @@ export class BrewDetailComponent {
         return this.downloadVisualizerProfile();
       default:
         return;
-    }
-  }
-
-  public async shareFlowProfile() {
-    let shared = false;
-    // Shared from the sheet while the graph is still read: once it shows.
-    await this.flowRead;
-    if (this.data().flow_profile && !this.graphView()) {
-      await new Promise<void>((resolve) =>
-        afterNextRender(() => resolve(), { injector: this.injector }),
-      );
-    }
-    try {
-      const view = this.graphView();
-      if (view) {
-        shared = await this.shareService.shareFile(
-          '',
-          await view.exportImage(),
-        );
-      }
-    } catch (err) {
-      this.uiLog.error('Cant share profilechart', err);
-    }
-    if (!shared) {
-      await this.uiAlert.showMessage(
-        'SHARE_FLOW_PROFILE_FAILED',
-        undefined,
-        undefined,
-        true,
-      );
     }
   }
 

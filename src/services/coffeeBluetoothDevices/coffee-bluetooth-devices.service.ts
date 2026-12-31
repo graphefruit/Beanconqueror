@@ -81,6 +81,25 @@ const SCALE_SEARCH_TRIES = 3;
 /** Android answers GATT 133 when connecting right after the scan stopped. */
 const ANDROID_SCAN_SETTLE_MS = 500;
 
+/**
+ * After a scale went silent it is most likely still in range: Android connects it by its id,
+ * without the scan and the longer wait of the usual reconnecting, as a running brew has no weight
+ * meanwhile. The pause lets Android close the old link, or it answers GATT 133.
+ */
+const SILENT_RECONNECT_PAUSE_MS = 400;
+/** The direct connect may take this long before the usual reconnecting takes over. */
+const DIRECT_CONNECT_MS = 5_000;
+/** A scale that went silent on this many connections in a row without any data stays disconnected. */
+const MAX_CONNECTIONS_WITHOUT_DATA = 3;
+
+/** What one connecting of a scale hands on to the next. */
+interface ScaleReconnect {
+  /** Connections in a row that ended silent without any data. */
+  readonly withoutData: number;
+  /** Set for the direct connect: without an answer for this long it is given up. */
+  readonly answerWithinMs?: number;
+}
+
 type ScaleScan = 'found' | 'displaced' | 'ended' | 'stale';
 
 interface ActiveScan {
@@ -1118,7 +1137,10 @@ export class CoffeeBluetoothDevicesService {
     errorCallback: any = () => {},
     _timeout: number = 60000,
     _wasConnected: boolean = false,
+    _reconnect: ScaleReconnect = { withoutData: 0 },
   ) {
+    let withoutData = _reconnect.withoutData;
+    let answerTimer: ReturnType<typeof setTimeout> | undefined;
     const generation = this.scaleGeneration;
     // The reconnecting goes on only for the wanted scale and until another switch.
     const wanted = () =>
@@ -1133,26 +1155,141 @@ export class CoffeeBluetoothDevicesService {
     this.logger.log(
       'AutoConnectScale - We can start to connect to the type ' + deviceType,
     );
+    // Android tells nothing of a disconnect by the app itself, iOS may; after one it is not heard twice.
+    let left = false;
+    const connectAgain = (answerWithinMs?: number) => {
+      // As long as this scale is wanted and no switch came in between, try to reconnect.
+      if (wanted()) {
+        void this.autoConnectScale(
+          deviceType,
+          deviceId,
+          _scanForDevices && answerWithinMs === undefined,
+          successCallback,
+          errorCallback,
+          _timeout,
+          _wasConnected,
+          { withoutData, answerWithinMs },
+        );
+      }
+    };
+    const onLost = async (wentSilent = false) => {
+      clearTimeout(answerTimer);
+      this.scaleConnecting.delete(deviceId);
+      const settings = this.uiStettingsStorage.getSettings();
+      if (
+        this.uiHelper.isActualAppStateActive() === false &&
+        setupValues(settings, deviceId).stayConnected === false
+      ) {
+        //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
+        return;
+      }
+      if (this.isOtherThanCurrent(this.scale, deviceId)) {
+        this.ignoreOtherDisconnect();
+        errorCallback();
+        return;
+      }
+      this.logger.log(
+        'AutoConnectScale - ' + this.roleName(deviceId) + ' disconnected.',
+      );
+      // The end of a connection the app left itself is planned: iOS reports
+      // it only after the same scale is wanted again, in another mode.
+      if (_wasConnected === true && wanted()) {
+        if (settings.bluetooth_devices_show_connection_messages === true) {
+          this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
+        }
+        _wasConnected = false;
+      }
+
+      this.disconnectCallback();
+      errorCallback();
+
+      if (!wanted()) {
+        return;
+      }
+      if (withoutData >= MAX_CONNECTIONS_WITHOUT_DATA) {
+        this.logger.log(
+          'AutoConnectScale - ' +
+            this.roleName(deviceId) +
+            ' never sends data, it stays disconnected.',
+        );
+        return;
+      }
+      if (wentSilent && Capacitor.getPlatform() === 'android') {
+        await sleep(SILENT_RECONNECT_PAUSE_MS);
+        connectAgain(DIRECT_CONNECT_MS);
+        return;
+      }
+      if (Capacitor.getPlatform() === 'android') {
+        await this.searchDirectId(deviceId, 6000);
+        // Give it a short delay before reconnect
+        await sleep(500);
+      } else if (Capacitor.getPlatform() === 'ios') {
+        if (deviceType === ScaleType.LUNAR) {
+          await this.enableIOSBluetooth();
+          await this.searchDirectId(deviceId, 6000);
+          // Give it a short delay before reconnect
+          await sleep(500);
+        }
+      }
+
+      await sleep(2000);
+      connectAgain();
+    };
     try {
       this.scaleConnecting.add(deviceId);
+      if (_reconnect.answerWithinMs !== undefined) {
+        answerTimer = setTimeout(() => {
+          // Another connecting of this scale owns the link by now, or none is wanted.
+          if (this.scale || !wanted()) {
+            return;
+          }
+          left = true;
+          void this.disconnectById(deviceId).then(() => onLost());
+        }, _reconnect.answerWithinMs);
+      }
       ble.connect(
         deviceId,
         (data: PeripheralData) => {
+          clearTimeout(answerTimer);
           this.scaleConnecting.delete(deviceId);
-          if (this.isLeftDevice(this.scaleTarget(), deviceId)) {
+          if (left || this.isLeftDevice(this.scaleTarget(), deviceId)) {
             this.ignoreLeftConnect(deviceId);
             return;
           }
           this.logger.log(
             'AutoConnectScale - ' + this.roleName(deviceId) + ' connected.',
           );
+          try {
+            this.connectCallback(deviceType, data, deviceId);
+          } catch (ex) {
+            this.logger.error(
+              'AutoConnectScale - The connected scale cannot be used: ' +
+                messageOf(ex),
+            );
+            left = true;
+            this.disconnectCallback();
+            void this.disconnectById(deviceId);
+            errorCallback();
+            return;
+          }
           _wasConnected = true;
+          const scale = this.scale;
+          scale.connectionLost.subscribe(() => {
+            if (left || this.scale !== scale) {
+              return;
+            }
+            left = true;
+            withoutData = scale.hasSentData ? 0 : withoutData + 1;
+            this.logger.log(
+              'AutoConnectScale - ' + this.roleName(deviceId) + ' went silent.',
+            );
+            void this.disconnectById(deviceId).then(() => onLost(true));
+          });
           this.uiAnalytics.trackEvent(
             BLUETOOTH_TRACKING.TITLE,
             BLUETOOTH_TRACKING.ACTIONS.SCALE_USED,
             deviceType,
           );
-          this.connectCallback(deviceType, data, deviceId);
           successCallback();
 
           try {
@@ -1174,63 +1311,10 @@ export class CoffeeBluetoothDevicesService {
             }
           } catch (ex) {}
         },
-        async () => {
-          this.scaleConnecting.delete(deviceId);
-          const settings = this.uiStettingsStorage.getSettings();
-          if (
-            this.uiHelper.isActualAppStateActive() === false &&
-            setupValues(settings, deviceId).stayConnected === false
-          ) {
-            //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
-            return;
-          }
-          if (this.isOtherThanCurrent(this.scale, deviceId)) {
-            this.ignoreOtherDisconnect();
-            errorCallback();
-            return;
-          }
-          this.logger.log(
-            'AutoConnectScale - ' + this.roleName(deviceId) + ' disconnected.',
-          );
-          if (_wasConnected === true && this.scaleTarget()) {
-            if (settings.bluetooth_devices_show_connection_messages === true) {
-              this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
-            }
-            _wasConnected = false;
-          }
-
-          this.disconnectCallback();
-          errorCallback();
-
-          if (!wanted()) {
-            return;
-          }
-          if (Capacitor.getPlatform() === 'android') {
-            await this.searchDirectId(deviceId, 6000);
-            // Give it a short delay before reconnect
-            await sleep(500);
-          } else if (Capacitor.getPlatform() === 'ios') {
-            if (deviceType === ScaleType.LUNAR) {
-              await this.enableIOSBluetooth();
-              await this.searchDirectId(deviceId, 6000);
-              // Give it a short delay before reconnect
-              await sleep(500);
-            }
-          }
-
-          await sleep(2000);
-
-          // As long as this scale is wanted and no switch came in between, try to reconnect.
-          if (wanted()) {
-            this.autoConnectScale(
-              deviceType,
-              deviceId,
-              _scanForDevices,
-              successCallback,
-              errorCallback,
-              _timeout,
-              _wasConnected,
-            );
+        () => {
+          if (!left) {
+            withoutData = this.scale?.hasSentData ? 0 : withoutData;
+            void onLost();
           }
         },
       );

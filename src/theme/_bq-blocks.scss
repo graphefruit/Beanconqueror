@@ -69,18 +69,25 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     // The one main action (bq-primary, coral) and a second one (bq-secondary,
     // outline) are pills as wide as their text, in the letters of the rows.
-    ion-button:is(.bq-primary, .bq-secondary) {
-      --border-radius: var(--bq-radius-pill);
+    // Both, and a text button beside them, are 48 high.
+    ion-button:is(.bq-primary, .bq-secondary, .bq-text) {
       --padding-start: calc(var(--bq-space-4) + var(--bq-space-1));
       --padding-end: calc(var(--bq-space-4) + var(--bq-space-1));
+      min-height: var(--bq-button-height);
+    }
+
+    ion-button:is(.bq-primary, .bq-secondary) {
+      --border-radius: var(--bq-radius-pill);
       margin: 0;
       font-size: var(--bq-type-body);
       font-weight: 600;
       letter-spacing: normal;
     }
 
-    ion-button.bq-secondary {
-      font-weight: 500;
+    // The quiet edge of the outline, not the ink of its words.
+    ion-button.bq-secondary:not([color]) {
+      --border-color: var(--bq-border-strong);
+      --border-width: 1.5px;
     }
 
     // A text button beside them, e.g. Cancel, in coral.
@@ -148,12 +155,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
   }
 
-  // The search of a list head (app-list-head, V4 2.1): as high as the button
-  // beside it plus its 1px edge, the magnifier 20 at 12 from the edge and 8
-  // before the text, 4 at the end; the clear button (44) only with a text.
-  // Ionic renders the field in the light DOM.
+  // The search of a list head (app-list-head, V4 2.1): a tinted area as high
+  // as the button beside it plus its 1px edge, the magnifier 20 at 12 from the
+  // edge and 8 before the text, 4 at the end; the clear button (44) only with
+  // a text. Ionic renders the field in the light DOM.
   ion-searchbar.bq-search {
     --bq-search-icon: calc(var(--bq-space-4) + var(--bq-space-1));
+    --background: var(--bq-surface-icon);
+    --border-radius: var(--bq-radius-tile);
     --box-shadow: none;
     --icon-color: var(--bq-text-secondary);
 
@@ -190,6 +199,12 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // In a sheet of choices the field is an area without an edge; it keeps its
+  // size.
+  ion-searchbar.bq-search.bq-search-pick .searchbar-input {
+    border-color: transparent;
+  }
+
   // A symbol in a head stays at most 48: Ionic sizes it 3rem (in a selector
   // of 0,3,0), which at large text squeezed the title into an ellipsis.
   // Before the list bar, which keeps its 44.
@@ -201,6 +216,22 @@ $bq-page: ':where(.bq-page):is(html *)';
   // The bar of a V4 list above its title: Back in one row of 44.
   app-header.bq-list-bar ion-toolbar.bq-head {
     --min-height: var(--bq-touch-target);
+  }
+
+  // A list bar that holds nothing but the title of its list (Home) takes no
+  // room while the large title shows, so that title starts the page. Once it
+  // has scrolled away the bar lies over the list instead of pushing it down,
+  // which would make the list jump. The page keeps the status bar clear.
+  ion-header:has(> app-header.bq-list-bar):not(
+      :has(ion-buttons > :not(app-bar-title))
+    ) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+
+    &:not(:has(app-bar-title > button:not([hidden]))) ion-toolbar.bq-head {
+      --min-height: 0;
+    }
   }
 
   // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44;
@@ -533,9 +564,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
-  // The title of a form centred in its head, beside the × at the start.
+  // The title of a form centred in its head, beside the × at the start: the
+  // end keeps the room × takes (44 and the 4 of its buttons) and the 8 before
+  // the title.
   ion-toolbar.bq-head .bq-form-title.centred {
-    padding-inline-end: var(--bq-space-12);
+    padding-inline-end: calc(var(--bq-space-12) + var(--bq-space-2));
     text-align: center;
     hyphens: manual;
   }
@@ -611,9 +644,22 @@ $bq-page: ':where(.bq-page):is(html *)';
   // The fixed foot of a sheet: its actions apart from the content by a
   // hairline, on the colour of the sheet (filter sheet, AI import problems).
   .bq-sheet-foot {
-    padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+    padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
     border-block-start: 1px solid var(--bq-border-card);
     background: var(--bq-surface-sheet);
+  }
+
+  // The answers of a sheet below each other, the main action as wide as the
+  // sheet: "Cancel" below it in ink, as coral is kept for the one main action.
+  .bq-answers {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--bq-space-2);
+
+    ion-button.bq-text {
+      --color: var(--bq-text-primary);
+    }
   }
 
   // ── A card of content that is no rows, e.g. a chart or a choice ─────────
@@ -1053,6 +1099,11 @@ $bq-page: ':where(.bq-page):is(html *)';
   // there, so it is no .modal-sheet. It keeps 32 above and below on a short
   // screen. Over another modal (e.g. "Enter code" over "Scan pack") Ionic
   // takes the dimming away; a dialog always dims what lies behind it.
+  // A picture beside its controls (sharing): 600 wide.
+  &.bq-tablet ion-modal.bq-sheet.bq-sheet--wide:not(.modal-sheet) {
+    --width: min(600px, calc(100% - 2 * var(--bq-content-gutter)));
+  }
+
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: min(90%, calc(100% - 2 * var(--bq-space-8)));
@@ -1071,6 +1122,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     &::part(content) {
       border-radius: var(--bq-radius-card);
     }
+  }
+
+  // The search for Bluetooth devices keeps one size on a tablet, 600 by 660,
+  // so the cards do not move while devices are found.
+  &.bq-tablet ion-modal.bq-sheet.bq-device-chooser:not(.modal-sheet) {
+    --width: min(600px, calc(100% - 2 * var(--bq-content-gutter)));
+    --height: min(660px, calc(100% - 2 * var(--bq-space-8)));
   }
 
   // The details of a brew or bean: the whole screen of a phone, a window of
@@ -1144,6 +1202,22 @@ $bq-page: ':where(.bq-page):is(html *)';
     white-space: nowrap;
     text-overflow: ellipsis;
     vertical-align: bottom;
+  }
+
+  // The rows of the device pages, beside the hub too: 8 above and below the
+  // label and the name in 1.3, so a row with a line below its name is 56.
+  :is(app-devices-overview, app-device-content)
+    ion-list.bq-rows
+    ion-item
+    > ion-label {
+    margin-block: var(--bq-space-2);
+    line-height: 1.3;
+  }
+
+  // The state in the line of a device ("connected", "from another phone")
+  // stands out from its id and role.
+  .bq-state-word {
+    font-weight: 600;
   }
 
   // ── Picture of a preparation method (V4 2.12) ─────────────────────────────
@@ -1465,4 +1539,25 @@ $bq-page: ':where(.bq-page):is(html *)';
 :root[dir='rtl'] ion-fab.fab-horizontal-end {
   left: calc(var(--bq-space-4) + var(--ion-safe-area-left, 0px));
   right: unset;
+}
+
+// A toast takes at most 40 % of the screen, with large text too; what does
+// not fit scrolls inside it, reached by Tab (UIToast).
+:root ion-toast {
+  --max-height: 40vh;
+}
+:root ion-toast::part(container) {
+  overflow-y: auto;
+}
+// Stacked (UIToast): the buttons below the message, and once the toast
+// reaches its height only the message scrolls; the buttons stay in sight.
+:root ion-toast.bq-toast-stacked::part(container) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+:root ion-toast.bq-toast-stacked::part(content) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }

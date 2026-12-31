@@ -8,8 +8,8 @@ import { seedDatabase } from './seed';
 import { openSettings } from './settings';
 
 /**
- * The shared dialogs that several areas open (time, photos, cloud models, start error, data
- * corruption, automatic backups), for their specs and `e2e/screens/shared-overlays.screens.ts`.
+ * The shared dialogs that several areas open (time, photos, cloud models, start error, the pages
+ * of the start about the data, automatic backups), for their specs and `e2e/screens/shared-overlays.screens.ts`.
  * Ionic projects the content of a dialog into it, so the content is found from the page.
  */
 
@@ -30,11 +30,13 @@ export async function showStartError(page: Page): Promise<void> {
     };
     void app.uiAlert.showAppShetItSelfMessage();
   });
-  await expect(page.getByRole('dialog', { name: 'ERROR' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'The app could not start' }),
+  ).toBeVisible();
 }
 
-/** Counts of the stored data and of the backup, as the corruption check passes them. */
-export const CORRUPTION_COUNTS = {
+/** Counts of the stored data and of the backup, as the check at the start passes them. */
+export const LOSS_COUNTS = {
   actual: { BEANS: 1, BREWS: 0, PREPARATION: 1, MILL: 1 },
   backup: {
     BEANS: [{}, {}],
@@ -45,31 +47,91 @@ export const CORRUPTION_COUNTS = {
 };
 
 /**
- * Opens the data corruption question, which the backup check at the start of the app opens; the
- * browser has no backup file. `answer` resolves with whether the backup is to be imported.
+ * The steps of the start, which the browser cannot reach by itself: it has no backup file and its
+ * database can always be read. Called on the helper of the running app.
  */
-export async function showDataCorruption(
+type StartStep =
+  | 'askAboutDataLoss'
+  | '__importChosenBackupOfUnreadableDatabase'
+  | '__showRestored';
+
+function runStartStep(
   page: Page,
-): Promise<{ answer: Promise<boolean> }> {
-  const answer = page.evaluate((counts) => {
+  step: StartStep,
+  args: readonly unknown[],
+): Promise<void> {
+  return page.evaluate(
+    ([name, values]) => {
+      const ng = (window as unknown as { ng: AngularDevHooks }).ng;
+      const app = ng.getComponent(document.querySelector('app-root')!) as {
+        uiExportImportHelper: Record<
+          string,
+          (...values: unknown[]) => Promise<void>
+        >;
+      };
+      return app.uiExportImportHelper[name](...values);
+    },
+    [step, args] as const,
+  );
+}
+
+/**
+ * Opens the page the check at the start shows when the internal backup holds more entries than
+ * the device. `answer` resolves once the page is closed. Only "Keep" is answered in the tests:
+ * an import would replace the data of the test with these counts.
+ */
+export async function showDataLoss(
+  page: Page,
+): Promise<{ answer: Promise<void> }> {
+  const answer = runStartStep(page, 'askAboutDataLoss', [
+    LOSS_COUNTS.actual,
+    LOSS_COUNTS.backup,
+  ]);
+  await expect(
+    page.getByRole('heading', { name: 'Backup with more entries found' }),
+  ).toBeVisible();
+  // In an object: an async function would wait for a promise it returns.
+  return { answer };
+}
+
+/** What the start finds to help against a database it cannot use. */
+export type DatabaseWay = 'restart' | 'choose' | 'renew' | 'rescue';
+
+/**
+ * Opens the page the start shows when the database cannot be read; it stays open. `way` is what
+ * the start found to help: the database of the test works, so it would find nothing wrong.
+ */
+export async function showDatabaseNotRead(
+  page: Page,
+  way: DatabaseWay = 'choose',
+): Promise<void> {
+  await page.evaluate((found) => {
     const ng = (window as unknown as { ng: AngularDevHooks }).ng;
     const app = ng.getComponent(document.querySelector('app-root')!) as {
       uiExportImportHelper: {
-        showDataCorruptionPopover(
-          actual: object,
-          backup: object,
-        ): Promise<boolean>;
+        databaseRenewal: { way: () => Promise<DatabaseWay> };
       };
     };
-    return app.uiExportImportHelper.showDataCorruptionPopover(
-      counts.actual,
-      counts.backup,
-    );
-  }, CORRUPTION_COUNTS);
+    app.uiExportImportHelper.databaseRenewal.way = () => Promise.resolve(found);
+  }, way);
+  // The page stays open: the step ends only with the test, which rejects it.
+  runStartStep(page, '__importChosenBackupOfUnreadableDatabase', []).catch(
+    () => undefined,
+  );
   await expect(
-    page.getByRole('dialog', { name: 'Data corruption found' }),
+    page.getByRole('heading', { name: 'Your data could not be read' }),
   ).toBeVisible();
-  // In an object: an async function would wait for a promise it returns.
+}
+
+/** Opens the page that shows what the start restored without asking. */
+export async function showRestored(
+  page: Page,
+  file: { counts: object; newest?: number },
+): Promise<{ answer: Promise<void> }> {
+  const answer = runStartStep(page, '__showRestored', [file]);
+  await expect(
+    page.getByRole('heading', { name: 'Your data is back' }),
+  ).toBeVisible();
   return { answer };
 }
 
@@ -123,7 +185,7 @@ export async function openAutomaticBackups(page: Page): Promise<void> {
   await openSettings(page, 'Data & backup');
   await page.getByRole('button', { name: /^Restore automatic backup/ }).click();
   await expect(
-    page.getByRole('dialog', { name: 'Import automatic backup file' }),
+    page.getByRole('dialog', { name: 'Choose backup' }),
   ).toBeVisible();
 }
 
@@ -144,6 +206,25 @@ export async function startWithBeanPhotos(
   return { card: await findBean(page, BEANS.blend), data };
 }
 
-/** The photos of the gallery: one slide per photo, named "1 / 2", "2 / 2", … */
-export const photoSlides = (page: Page): Locator =>
-  page.getByRole('group', { name: /^\d+ \/ \d+$/ });
+/**
+ * The photos of an entry in full (gallery, or a photo of a form), titled
+ * after the entry. Ionic puts the content of a dialog into it through a slot,
+ * so the dialog is found by its element: the dark modal of the photos.
+ */
+export const photoGallery = (page: Page, name: string): Locator =>
+  // eslint-disable-next-line playwright/no-raw-locators -- see above
+  page.locator('ion-modal.bq-always-dark').filter({
+    has: page.getByRole('heading', { level: 1, name, exact: true }),
+  });
+
+/** Photo `index` (from 1) of `count` in a gallery or a photo of a form, named after its entry. */
+export const galleryPhoto = (
+  gallery: Locator,
+  name: string,
+  index: number,
+  count: number,
+): Locator =>
+  gallery.getByRole('img', {
+    name: `${name}, photo ${index} of ${count}`,
+    exact: true,
+  });

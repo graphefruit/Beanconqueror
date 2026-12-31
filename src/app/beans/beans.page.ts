@@ -65,11 +65,11 @@ import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
-import { Announcer } from '../../services/a11y/announcer.service';
 import {
   focusAfterRender,
   focusWhenShown,
 } from '../../services/a11y/focus-when-shown';
+import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { OnDeviceAiCapability } from '../../services/aiBeanImport/on-device-ai-capability';
@@ -150,9 +150,6 @@ import {
 
 type BeanEntry = DeepReadonly<IBean>;
 type Row = BeanRow<BeanEntry>;
-
-/** The count of a narrowed list is said once typing pauses. */
-const STATUS_PAUSE_MS = 600;
 
 /** The height of a closed card in each view, before it is measured. */
 const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
@@ -243,7 +240,6 @@ export class BeansPage {
   private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
-  private readonly announcer = inject(Announcer);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -363,6 +359,18 @@ export class BeansPage {
       shown: this.rows().shown,
       total: this.entries().length,
     });
+  });
+  private readonly statusSaid = listStatusAnnouncer('bean-list-status', () => {
+    const text = countKey(
+      'BEAN_LIST_COUNT',
+      this.rows().shown,
+      this.language(),
+    );
+    return {
+      narrowed: this.narrowed(),
+      status: this.status(),
+      count: this.t(text.key, text.params),
+    };
   });
   /** A chip for each filter value, in the words of the sheet. */
   public readonly chips = computed((): ActiveChip[] => {
@@ -513,18 +521,6 @@ export class BeansPage {
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
     );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const status = this.narrowed() ? this.status() : '';
-      clearTimeout(timer);
-      if (status) {
-        timer = setTimeout(
-          () => this.announcer.announce(status, 'polite', 'bean-list-status'),
-          STATUS_PAUSE_MS,
-        );
-      }
-    });
-    destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   public search(query: string): void {
@@ -583,6 +579,7 @@ export class BeansPage {
 
   /** The × of a chip: only its value goes; with none left the focus goes to the head. */
   public async removeChip(key: string): Promise<void> {
+    const label = this.chips().find((chip) => chip.key === key)?.label;
     const next = withoutBeanFilterValue(
       this.filter(),
       this.none(),
@@ -594,6 +591,7 @@ export class BeansPage {
     }
     this.chosenStates.set(next.states);
     this.open.set(null);
+    this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
       this.focusOn('ion-header ion-button.filter');
     }
@@ -645,10 +643,18 @@ export class BeansPage {
     const uuid = bean.config.uuid;
     const next = this.neighbour(uuid);
     let moved = false;
-    await this.menu.run(bean, role as BeanRole | undefined, () => {
-      moved = true;
-      this.moveFocus(next);
-    });
+    await this.menu.run(
+      bean,
+      role as BeanRole | undefined,
+      () => {
+        moved = true;
+        this.moveFocus(next);
+      },
+      (shown) => {
+        moved = true;
+        return this.reveal(shown, next);
+      },
+    );
     // A card that leaves the list by a filter, such as a favourite under
     // "Only favourites" whose heart is tapped, takes the focus along.
     if (!moved && !this.rows().rows.some(this.holds(uuid))) {
@@ -668,17 +674,12 @@ export class BeansPage {
     this.menuFor.set(bean.config.uuid);
     let role: BeanRole | undefined;
     try {
+      // The choice "Share …" is a level of the sheet: "…" stays expanded.
       role = await this.menu.pick(bean, { portion });
-      // The choice "Share …" is a sheet of "…" too: "…" stays expanded.
-      if (role === 'SHARE_CHOICE') {
-        await this.act(bean, role);
-      }
     } finally {
       this.menuFor.set(null);
     }
-    if (role !== 'SHARE_CHOICE') {
-      await this.act(bean, role);
-    }
+    await this.act(bean, role);
   }
 
   /** The beans that pass `filter`, sorted, as the cards of `states`. */
@@ -696,6 +697,7 @@ export class BeansPage {
         query.toLowerCase(),
         sort,
         filter,
+        this.settings().bean_rating,
       )
       .map((bean) => byUuid.get(bean.config.uuid))
       .filter((bean): bean is BeanEntry => bean !== undefined);
@@ -830,6 +832,7 @@ export class BeansPage {
     // The result and the note below it ask for the same state in turn.
     let last:
       { chosen: FilterState; list: BeanListResult<BeanEntry> } | undefined;
+    let lastCounts: { statesKey: string; map: Map<string, number> } | undefined;
     const listFor = (chosen: FilterState) => {
       if (last?.chosen !== chosen) {
         const { filter, sort, states } = this.fromFilterState(chosen);
@@ -848,16 +851,22 @@ export class BeansPage {
       },
       counts: (chosen) => {
         const { states } = this.fromFilterState(chosen);
+        const statesKey = `${this.query()}\u0000${states.join(',')}`;
+        if (lastCounts?.statesKey === statesKey) {
+          return lastCounts.map;
+        }
         const counts = beanSheetCounts(this.entries(), {
           query: this.query(),
           states,
         });
-        return new Map([
+        const map = new Map([
           ...[...counts.roasters].map(
             ([roaster, count]) => [ROASTER + roaster, count] as const,
           ),
           ...onlyCounts(counts),
         ]);
+        lastCounts = { statesKey, map };
+        return map;
       },
       // Nothing to show, but the archive holds matches: said so, as the list
       // does once the sheet is closed.
@@ -901,6 +910,58 @@ export class BeansPage {
     const rows = this.rows().rows;
     const at = rows.findIndex(this.holds(uuid));
     return (rows[at + 1] ?? rows[at - 1])?.bean.config.uuid;
+  }
+
+  /**
+   * After freezing or thawing: the list scrolls to the card of `uuid`, the
+   * bag of its portions as well, which takes the focus. A card the list does
+   * not show, such as a thawed bean while only frozen ones show, hands the
+   * focus on to `next`. Where only the states ticked hide it, such as a new
+   * bag while the beans in stock show, it returns how to show it: its state
+   * is added, never without the user's word.
+   */
+  private reveal(
+    uuid: string,
+    next: string | undefined,
+  ): (() => void) | undefined {
+    const hiddenIn = this.hiddenState(uuid);
+    this.open.set(null);
+    afterNextRender(
+      () => {
+        const row = this.rows().rows.find(this.holds(uuid));
+        if (!row) {
+          this.moveFocus(next);
+          return;
+        }
+        this.list()?.scrollToKey(row.key);
+        this.focusOn(
+          `[data-bean="${CSS.escape(row.bean.config.uuid)}"] button.head`,
+        );
+      },
+      { injector: this.injector },
+    );
+    return (
+      hiddenIn &&
+      (() => {
+        this.chosenStates.set([...this.states(), hiddenIn]);
+        this.reveal(uuid, next);
+      })
+    );
+  }
+
+  /** The state of `uuid` where the list hides it only because that state is not ticked. */
+  private hiddenState(uuid: string): BeanSegment | undefined {
+    const bean = this.beanStore.byUuid().get(uuid);
+    const holds = this.holds(uuid);
+    if (!bean || this.rows().rows.some(holds)) {
+      return undefined;
+    }
+    const state = segmentOf(bean);
+    const states = [...this.states(), state];
+    const shown =
+      this.offeredStates().includes(state) &&
+      this.listOf(this.filter(), this.sort(), states).rows.some(holds);
+    return shown ? state : undefined;
   }
 
   /** Once a card has left the list: the card of `uuid`, else the search. */
@@ -1016,7 +1077,9 @@ export class BeansPage {
     }
     const photos = [...outcome.photos];
     const template =
-      outcome.kind === 'bean' ? outcome.bean : { attachments: photos };
+      outcome.kind === 'bean'
+        ? outcome.bean
+        : { attachments: photos, ...(outcome.url ? { url: outcome.url } : {}) };
     if (photos.length > 0) {
       template.attachments = photos;
     }
@@ -1024,7 +1087,11 @@ export class BeansPage {
       template,
       reuseAttachments: photos.length > 0,
       ...(outcome.kind === 'bean'
-        ? { recognised: true, photoCount: outcome.photoCount }
+        ? {
+            recognised: true,
+            photoCount: outcome.photoCount,
+            ...(outcome.page ? { productPage: outcome.page } : {}),
+          }
         : {}),
     });
   }

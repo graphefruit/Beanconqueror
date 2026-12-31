@@ -60,7 +60,7 @@ export function cardLevelAllTo(from: CardGroup): CardGroup {
 /** A value in the editor of the views. */
 export interface CardLevelRow<K extends string> {
   readonly key: K;
-  /** Out of the form: keeps its group, not shown, not counted. */
+  /** Out of the form: not shown on the card, but keeps its group and counts. */
   readonly inForm: boolean;
   /** A fixed place on the card: it cannot be moved. */
   readonly placed: boolean;
@@ -70,9 +70,15 @@ export interface CardLevelRow<K extends string> {
 export interface CardLevelSection<K extends string> {
   readonly group: CardGroup;
   readonly rows: readonly CardLevelRow<K>[];
-  /** The values the view shows, those of the smaller views with them. */
+  /** Its own values, as many as its rows. */
   readonly count: number;
+  /** The limit of its own values; the smaller views have their own. */
   readonly max: number | undefined;
   /** No other value can come into this view. */
   readonly full: boolean;
+  /** The note of a view over its limit, from before the limit: a text key and its numbers. */
+  readonly over?: {
+    readonly key: string;
+    readonly params: Readonly<Record<string, number>>;
+  };
 }

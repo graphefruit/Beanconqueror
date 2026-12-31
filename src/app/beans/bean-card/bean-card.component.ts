@@ -2,8 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
+  linkedSignal,
   output,
 } from '@angular/core';
 
@@ -25,14 +28,16 @@ import {
   ListRowComponent,
   SublineGroup,
 } from '../../../components/ui/list-row/list-row.component';
+import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { beanBar, brewable } from '../../../stores/beans/bean-action-rules';
 import {
+  bagCardValue,
   bagDay,
   bagFrozenDate,
-  beanCardValue,
   BeanCardValue,
   beanLevelKeys,
   beanLine,
@@ -41,8 +46,13 @@ import {
   beanSigns,
   ORIGIN_KEYS,
   Part,
+  portionDifferingKeys,
   portionLines,
+  portionsDiffer,
+  portionsNote,
   portionsRest,
+  portionsUsage,
+  VISIBLE_PORTIONS,
 } from '../../../stores/beans/bean-card-rules';
 import {
   BeanCardKey,
@@ -54,6 +64,7 @@ import {
   isFrozen,
 } from '../../../stores/beans/bean-rules';
 import {
+  BeanUsage,
   BeanUsageStore,
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
@@ -121,6 +132,7 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
     CardActionsComponent,
     CardValuesComponent,
     ChoiceRowComponent,
+    MoreRowComponent,
     ThumbComponent,
   ],
   template: `
@@ -167,12 +179,17 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
           @if (bagLine(); as day) {
             <p class="frozen-on">{{ day }}</p>
           }
-          <ul class="portions" [attr.aria-label]="portionsName()">
-            @for (portion of portionRows(); track portion.uuid) {
+          <ul
+            class="portions"
+            [id]="portionsId()"
+            [attr.aria-label]="portionsName()"
+          >
+            @for (portion of visiblePortionRows(); track portion.uuid) {
               <li>
                 <app-choice-row
                   [label]="portion.label"
                   [valueLabel]="portion.frozenId"
+                  [description]="portion.description"
                   [said]="portion.said"
                   [controlId]="'portion-' + portion.uuid"
                   [action]="portion.brew"
@@ -183,6 +200,15 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
               </li>
             }
           </ul>
+          @if (portionsExpandable()) {
+            <app-more-row
+              label="BEAN_CARD_PORTIONS_ALL"
+              [count]="portionRows().length"
+              [controls]="portionsId()"
+              [expanded]="allPortions()"
+              (expandedChange)="showAllPortions($event)"
+            />
+          }
         </div>
       }
       @if (actionsShown()) {
@@ -204,6 +230,8 @@ export class BeanCardComponent {
   private readonly usageStore = inject(BeanUsageStore);
   private readonly today = inject(AppClock).today;
   private readonly settings = inject(SettingsStore).settings;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly t = appText();
 
   public readonly bean = input.required<BeanEntry>();
@@ -240,6 +268,20 @@ export class BeanCardComponent {
   private readonly usage = computed(
     () => this.usageStore.usage().get(this.bean().config.uuid) ?? NO_USAGE,
   );
+  /** Brew usage of the card: summed across portions when grouped. */
+  private readonly groupUsage = computed(() => {
+    const bag = this.portions();
+    if (bag.length <= 1) {
+      return this.usage();
+    }
+    const map = this.usageStore.usage();
+    return portionsUsage(bag, (uuid) => map.get(uuid) ?? NO_USAGE);
+  });
+  /** All portions of a long bag listed; folded again whenever the card opens or closes. */
+  protected readonly allPortions = linkedSignal({
+    source: this.expanded,
+    computation: () => false,
+  });
   // Each a part of the settings, so a change elsewhere in them leaves the
   // values of the cards as they are.
   private readonly onCard = computed(
@@ -255,6 +297,23 @@ export class BeanCardComponent {
     bean_card_view: this.views(),
   }));
   private readonly noteOn = computed(() => this.onCard().note === true);
+  /** The note of the card: of a bag only where all its portions share it. */
+  private readonly note = computed(() =>
+    this.portions().length > 1
+      ? (portionsNote(this.portions()) ?? '')
+      : String(this.bean().note ?? '').trim(),
+  );
+  /** The chosen values the portions of the bag hold differently. */
+  private readonly differing = computed(
+    () =>
+      new Set(
+        portionDifferingKeys(
+          this.cardSettings(),
+          this.level(),
+          this.portions(),
+        ),
+      ),
+  );
   private readonly ratingMax = computed(() => this.settings().bean_rating);
   private readonly ratingSteps = computed(
     () => this.settings().bean_rating_steps,
@@ -263,7 +322,12 @@ export class BeanCardComponent {
 
   /** The values of the view, closed and opened below. */
   private readonly keys = computed(() =>
-    beanLevelKeys(this.cardSettings(), this.bean(), this.level()),
+    beanLevelKeys(
+      this.cardSettings(),
+      this.bean(),
+      this.level(),
+      this.portions(),
+    ),
   );
   private readonly remaining = computed(() =>
     beanRemaining(this.bean(), this.usage()),
@@ -273,20 +337,26 @@ export class BeanCardComponent {
     const usage = this.usageStore.usage();
     return (bean: BeanEntry) => (usage.get(bean.config.uuid) ?? NO_USAGE).grams;
   });
-  /** A bag of portions in any state, or a frozen bean on its own: its portions. */
+  /** A bag of portions in any state: its portions. */
   private readonly portionsOfBag = computed(() => {
-    const bean = this.bean();
     const bag = this.portions();
-    if (bag.length <= 1 && !isFrozen(bean)) {
-      return undefined;
-    }
-    const portions = bag.length > 1 ? bag : [bean];
-    return portionsRest(portions, this.usedOf());
+    return bag.length > 1 ? portionsRest(bag, this.usedOf()) : undefined;
   });
-  /** Snowflake and flame at the end of the head (`beanSigns`). */
-  protected readonly signs = computed(() => beanSigns(this.bean()));
+  private readonly frozen = computed(() => isFrozen(this.bean()));
+  /**
+   * The flame at the end of the head (`beanSigns`); the snowflake of a
+   * frozen bean leads its rest instead.
+   */
+  protected readonly signs = computed(() =>
+    beanSigns(this.bean()).filter(
+      (sign) => !this.frozen() || sign.key !== 'FROZEN_BEANS',
+    ),
+  );
   protected readonly panelId = computed(
     () => `bean-${this.bean().config.uuid}-actions`,
+  );
+  protected readonly portionsId = computed(
+    () => `bean-${this.bean().config.uuid}-portions`,
   );
   protected readonly photo = computed(() =>
     hasPhotos(this.bean()) ? this.bean().attachments[0] : undefined,
@@ -308,7 +378,7 @@ export class BeanCardComponent {
 
   /** "12 Tage": the age of the bean, read on the day of the clock. */
   private readonly ageDays = computed(() =>
-    beanAgeInDays(this.bean(), this.today(), this.usage().lastBrewAt),
+    beanAgeInDays(this.bean(), this.today(), this.groupUsage().lastBrewAt),
   );
 
   /** Where each value stands in the view, and the cells. */
@@ -316,12 +386,12 @@ export class BeanCardComponent {
     const bean = this.bean();
     return beanCardView({
       level: this.level(),
-      expanded: this.expanded() && this.portions().length <= 1,
+      expanded: this.expanded(),
       keys: this.keys(),
-      value: (key) => this.cell(bean, key),
+      value: (key) => this.cell(bean, key, this.portions()),
       facts: this.facts(),
       origin: () => this.originCell(bean),
-      note: this.noteOn() ? String(bean.note ?? '').trim() : '',
+      note: this.noteOn() ? this.note() : '',
       t: this.t,
     });
   });
@@ -329,7 +399,8 @@ export class BeanCardComponent {
   /** The rest of the bag below the head, where the view shows it. */
   protected readonly rest = computed(() => {
     const portions = this.portionsOfBag();
-    if (!this.view().rest && !portions) {
+    const frozen = this.frozen();
+    if (!this.view().rest && !portions && !frozen) {
       return undefined;
     }
     return beanRestLine({
@@ -337,6 +408,7 @@ export class BeanCardComponent {
       remaining: this.remaining(),
       compact: this.level() === 'compact',
       portions,
+      frozen,
       language: this.language(),
       t: this.t,
     });
@@ -401,13 +473,17 @@ export class BeanCardComponent {
 
   /**
    * What an opened card adds after its further values: roast date, brews
-   * and last use.
+   * and last use; of a bean frozen on its own the day it was frozen and its
+   * paused age.
    */
   private readonly facts = computed((): BeanCardCell[] => {
     const bean = this.bean();
-    const usage = this.usage();
+    if (this.frozen() && this.portions().length <= 1) {
+      return this.frozenFacts(bean);
+    }
+    const usage = this.groupUsage();
     const facts: BeanCardCell[] = [];
-    if (bean.roastingDate) {
+    if (bean.roastingDate && !portionsDiffer(this.portions(), 'roastingDate')) {
       const day = this.day(moment(bean.roastingDate).unix());
       facts.push({
         key: 'roastDate',
@@ -439,6 +515,23 @@ export class BeanCardComponent {
     return facts;
   });
 
+  /** "Eingefroren am 17. Dez.", "Bohnenalter 29 Tage · pausiert". */
+  private frozenFacts(bean: BeanEntry): BeanCardCell[] {
+    const facts: BeanCardCell[] = [];
+    if (bean.frozenDate) {
+      const day = this.day(moment(bean.frozenDate).unix());
+      facts.push({
+        key: 'frozenOn',
+        label: this.t('BEAN_CARD_FROZEN_ON_LABEL'),
+        shown: day.shown,
+        spoken: day.spoken,
+      });
+    }
+    const age = this.cell(bean, 'roastingDate', this.portions());
+    // Keyed as the roast date: only compact adds it, the others show the age.
+    return age.shown ? [...facts, { ...age, key: 'roastDate' }] : facts;
+  }
+
   protected readonly portionsName = computed(() =>
     this.t('A11Y.BEANS_OF_GROUP', { name: this.bean().name }),
   );
@@ -462,11 +555,20 @@ export class BeanCardComponent {
    * "Portion 1 · 25 g" with the frozen id at the end of each row, which
    * opens the sheet of that portion; said "Portion 1, 25 g, Frozen ID KO1".
    * "Brew" at its end, where the sheet of the portion offers it, is said
-   * "Brew, Portion 1, KO1".
+   * "Brew, Portion 1, KO1". Each chosen value the portions hold differently,
+   * then the portion's own brews and last use, follow with their names as a
+   * quiet line, "Open date: 3 Dec · Brews: 2 · Last used: yesterday", which
+   * is said after the row.
    */
   protected readonly portionRows = computed(() => {
     const idLabel = this.t('BEAN_DATA_FROZEN_ID');
     const brew = this.t('BEAN_ACTION_BREW');
+    const differing = [...this.differing()];
+    const usage = this.usageStore.usage();
+    const notes =
+      this.noteOn() &&
+      this.level() === 'detailed' &&
+      portionsNote(this.portions()) === undefined;
     return portionLines(
       this.portions(),
       this.portionNumbers(),
@@ -475,10 +577,18 @@ export class BeanCardComponent {
       const name = this.t('BEAN_CARD_PORTION', { number });
       const weight = amountText(grams, 'g', this.language(), 1);
       const id = portion.frozenId;
+      const note = notes ? String(portion.note ?? '').trim() : '';
       return {
         uuid: portion.config.uuid,
         label: [name, weight].filter((part) => !!part).join(' · '),
         frozenId: id,
+        description: [
+          ...differing.map((key) => this.portionValue(portion, key)),
+          note ? `${this.t('NOTES')}: ${note}` : '',
+          ...this.portionBrews(usage.get(portion.config.uuid) ?? NO_USAGE),
+        ]
+          .filter((part) => !!part)
+          .join(' · '),
         said: [name, weight, id ? `${idLabel} ${id}` : '']
           .filter((part) => !!part)
           .join(', '),
@@ -492,6 +602,57 @@ export class BeanCardComponent {
       };
     });
   });
+
+  protected readonly portionsExpandable = computed(
+    () => this.portionRows().length > VISIBLE_PORTIONS,
+  );
+
+  protected readonly visiblePortionRows = computed(() =>
+    this.allPortions()
+      ? this.portionRows()
+      : this.portionRows().slice(0, VISIBLE_PORTIONS),
+  );
+
+  /** Opened, the first portion it adds takes the focus, so the list reads on from there. */
+  protected showAllPortions(open: boolean): void {
+    this.allPortions.set(open);
+    const first = this.portionRows()[VISIBLE_PORTIONS];
+    if (open && first) {
+      focusAfterRender(this.injector, () =>
+        this.host.nativeElement.querySelector<HTMLElement>(
+          `[id="portion-${first.uuid}"]`,
+        ),
+      );
+    }
+  }
+
+  /** "Brews: 2 · Last used: yesterday" of a portion brewed with; none before. */
+  private portionBrews(usage: BeanUsage): string[] {
+    if (usage.brews <= 0) {
+      return [];
+    }
+    const brews = numberText(usage.brews, this.language(), { max: 0 });
+    const last =
+      usage.lastBrewAt !== undefined
+        ? this.lastUsed(usage.lastBrewAt, this.dateFormats())
+        : '';
+    return [
+      `${this.t('BEAN_CARD_BREWS')}: ${brews}`,
+      last ? `${this.t('LAST_USE')}: ${last}` : '',
+    ];
+  }
+
+  /** "Open date: 3 Dec": a value of one portion with its name; '' without one. */
+  private portionValue(portion: BeanEntry, key: BeanCardKey): string {
+    // The age of the card would be that of the bag; a portion names its day.
+    if (key === 'roastingDate') {
+      return portion.roastingDate
+        ? `${this.t('BEAN_DATA_ROASTING_DATE')}: ${this.day(moment(portion.roastingDate).unix()).shown}`
+        : '';
+    }
+    const cell = this.cell(portion, key, []);
+    return cell.shown ? `${cell.label}: ${cell.shown}` : '';
+  }
 
   /**
    * Said after the name: the line below it in full words, the signs it does
@@ -526,15 +687,26 @@ export class BeanCardComponent {
     };
   }
 
-  /** A value of the card as a cell; its texts are empty without one. */
-  private cell(bean: BeanEntry, key: BeanCardKey): BeanCardCell {
+  /**
+   * A value of the card standing for `bean` or the portions of a bag
+   * (`bag`) as a cell; its texts are empty without one, and on a bag where
+   * its portions hold it differently.
+   */
+  private cell(
+    bean: BeanEntry,
+    key: BeanCardKey,
+    bag: readonly BeanEntry[],
+  ): BeanCardCell {
     const label = this.t(beanCardLabel(key));
+    if (key !== 'cost' && portionsDiffer(bag, key)) {
+      return { key, label, shown: '', spoken: '', wide: WIDE.includes(key) };
+    }
     if (key === 'cupped_flavor') {
       const flavors = shownFlavors(bean.cupped_flavor, this.translate);
       const shown = flavors.map((flavor) => flavor.label).join(' · ');
       return { key, label, shown, spoken: shown, flavors, wide: true };
     }
-    const words = this.words(bean, key);
+    const words = this.words(bean, key, bag);
     return {
       key,
       label,
@@ -546,7 +718,11 @@ export class BeanCardComponent {
   }
 
   /** A value of the card as shown and as said; undefined without one. */
-  private words(bean: BeanEntry, key: BeanCardKey): ValueText | undefined {
+  private words(
+    bean: BeanEntry,
+    key: BeanCardKey,
+    bag: readonly BeanEntry[],
+  ): ValueText | undefined {
     const language = this.language();
     switch (key) {
       case 'rating':
@@ -569,15 +745,25 @@ export class BeanCardComponent {
           return undefined;
         }
         const text = countKey('BEAN_AGE.DAYS', this.ageDays(), language);
+        const age = this.t(text.key, text.params);
+        // In the freezer it barely ages, which the card says.
         return countFigure(
-          this.t(text.key, text.params),
+          isFrozen(bean) ? `${age} · ${this.t('BEAN_CARD_PAUSED')}` : age,
           String(this.ageDays()),
         );
       }
-      case 'weight':
-        return restText(this.remaining().grams, bean.weight, language, this.t);
+      case 'weight': {
+        // A bag counts what is left of all its portions, as its rest does.
+        const rest =
+          bag.length > 1
+            ? this.portionsOfBag()
+            : { grams: this.remaining().grams, weight: bean.weight };
+        return rest
+          ? restText(rest.grams, rest.weight, language, this.t)
+          : undefined;
+      }
       default: {
-        const value = beanCardValue(bean, key);
+        const value = bagCardValue(bean, bag, key);
         return value ? this.value(value) : undefined;
       }
     }

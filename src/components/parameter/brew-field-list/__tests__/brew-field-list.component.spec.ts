@@ -170,6 +170,15 @@ describe('BrewFieldListComponent', () => {
     expect(open?.getAttribute('aria-haspopup')).toBe('dialog');
   });
 
+  it('writes nothing when opened on the card as shipped, with values out of the form', async () => {
+    const preparation = method();
+    const before = JSON.stringify(preparation);
+    await render(preparation);
+    expect(saveCustomParameters).not.toHaveBeenCalled();
+    expect(changes).toBe(0);
+    expect(JSON.stringify(preparation)).toBe(before);
+  });
+
   it('switches a field in the form in the copy, stores it and says so', async () => {
     const preparation = method();
     const fixture = await render(preparation);

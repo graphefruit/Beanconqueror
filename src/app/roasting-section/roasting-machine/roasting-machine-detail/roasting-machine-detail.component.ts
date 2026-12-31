@@ -151,7 +151,7 @@ export class RoastingMachineDetailComponent {
   protected readonly values = computed((): ValuePair[] => {
     const stats = this.stats();
     const amount = this.words.amount(stats);
-    const last = stats.last === null ? undefined : this.words.day(stats.last);
+    const last = stats.last ? this.words.day(stats.last) : undefined;
     return [
       {
         label: 'ROASTING_SECTION.ROASTING_MACHINE.TOTAL_ROAST_COUNT',
@@ -164,8 +164,8 @@ export class RoastingMachineDetailComponent {
       },
       {
         label: 'ROASTING_MACHINE_LAST_ROASTED',
-        value: last?.shown ?? '–',
-        said: last?.said ?? this.words.t('A11Y.CELL_EMPTY'),
+        value: last?.shown || '–',
+        said: last?.said || this.words.t('A11Y.CELL_EMPTY'),
       },
     ];
   });

@@ -82,10 +82,12 @@ describe('PreparationDetailPage', () => {
       'pick',
       'run',
       'readPower',
+      'powerOf',
       'switchPower',
       'machineSettings',
     ]);
     actions.readPower.and.resolveTo('off');
+    actions.powerOf.and.returnValue('off');
     actions.run.and.resolveTo(false);
     entries.set([
       storedPreparation('a', { name: 'V60 02' }),
@@ -140,6 +142,7 @@ describe('PreparationDetailPage', () => {
     );
     expect(actions.readPower.calls.count()).toBe(1);
     expect(page.power()).toBe('off');
+    expect(actions.powerOf.calls.mostRecent().args).toEqual(['b']);
   });
 
   it('has Brew in its foot, Barista with a Sanremo YOU, nothing when archived', async () => {
@@ -222,24 +225,6 @@ describe('PreparationDetailPage', () => {
     ]);
     TestBed.tick();
     expect(actions.readPower.calls.count()).toBe(2);
-  });
-
-  it('keeps the answer of the newest question to the machine', async () => {
-    let answerFirst: (power: MachinePower) => void = () => undefined;
-    configure([route('b')]);
-    actions.readPower.and.returnValues(
-      new Promise<MachinePower>((resolve) => (answerFirst = resolve)),
-      Promise.resolve('on'),
-    );
-    const fixture = TestBed.createComponent(PreparationDetailPage);
-    await fixture.whenStable();
-    const page = fixture.componentInstance as unknown as PageView;
-
-    await page.switchOn();
-    answerFirst('offline');
-    await Promise.resolve();
-
-    expect(page.power()).toBe('on');
   });
 
   it('switches the machine on, opens its page and the fields', async () => {

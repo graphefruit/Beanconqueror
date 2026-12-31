@@ -1,4 +1,4 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, provideIonicAngular } from '@ionic/angular';
@@ -78,6 +78,10 @@ describe('Choosing an automatic backup file to import', () => {
         },
         { provide: ShareService, useValue: {} },
         { provide: UIAlert, useValue: {} },
+        {
+          provide: ElementRef,
+          useValue: new ElementRef(document.createElement('div')),
+        },
       ],
     });
     const component = TestBed.runInInjectionContext(
@@ -92,7 +96,7 @@ describe('Choosing an automatic backup file to import', () => {
     return (await listedEntries(_internalBackup)).map((_entry) => _entry.file);
   }
 
-  it('labels the backups written before the data updates or of a declined restore instead of showing their names', async () => {
+  it('labels the backups written before an import or the data updates or of a declined restore instead of showing their names', async () => {
     const declined = file(
       'Beanconqueror_declined_backup_2026-11-09_10-00-00-000Z.zip',
       800,
@@ -105,13 +109,18 @@ describe('Choosing an automatic backup file to import', () => {
     ]);
 
     expect(
-      entries.map((_entry) => [_entry.file.name, _entry.titleKey]),
+      entries.map((_entry) => [
+        _entry.file.name,
+        _entry.titleKey,
+        _entry.hintKey,
+      ]),
     ).toEqual([
-      [beforeImport[1].name, undefined],
-      [automatic[0].name, undefined],
-      [beforeImport[0].name, undefined],
-      [beforeDataUpdate.name, 'BACKUP_BEFORE_DATA_UPDATE'],
-      [declined.name, 'BACKUP_DECLINED_AT_START'],
+      [beforeImport[1].name, 'START_DATA.BEFORE_IMPORT', undefined],
+      [automatic[0].name, undefined, undefined],
+      [beforeImport[0].name, 'START_DATA.BEFORE_IMPORT', undefined],
+      [beforeDataUpdate.name, 'BACKUP_BEFORE_DATA_UPDATE', undefined],
+      // It tells why it was kept.
+      [declined.name, 'BACKUP_DECLINED_AT_START', 'START_DATA.DECLINED_HINT'],
     ]);
   });
 
@@ -155,6 +164,7 @@ describe('Choosing an automatic backup file to import', () => {
     expect(backupListEntry(backup, true, 'YYYY-MM-DD')).toEqual({
       file: backup,
       titleKey: undefined,
+      hintKey: undefined,
       latest: true,
       size: '5kB',
       date: '2026-11-27 15:23',
@@ -232,12 +242,22 @@ describe('Sharing a backup file from the list', () => {
         },
         { provide: ShareService, useValue: { shareStoredFile } },
         { provide: UIAlert, useValue: { showMessage } },
+        {
+          provide: ElementRef,
+          useValue: new ElementRef(document.createElement('div')),
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
+      BACK: 'Back',
+      CHOOSE_BACKUP: 'Choose backup',
       BACKUP_BEFORE_DATA_UPDATE: 'Data before the update to 9.0',
       LATEST_AUTOMATIC_BACKUP: 'Latest automatic backup',
+      START_DATA: {
+        BEFORE_IMPORT: 'Before the import',
+        IMPORT_HINT: 'Replaces the data on this device; it is backed up first.',
+      },
       A11Y: {
         SHARE_BACKUP_FILE: 'Share {{name}} from {{date}}',
         SHARE_LATEST_BACKUP_FILE:
@@ -249,10 +269,15 @@ describe('Sharing a backup file from the list', () => {
 
   let component: SettingsChooseAutomaticBackupToImportComponent;
 
-  async function render(): Promise<HTMLElement> {
+  async function render(
+    _inputs: { chosen?: string; hintKey?: string } = {},
+  ): Promise<HTMLElement> {
     const fixture = TestBed.createComponent(
       SettingsChooseAutomaticBackupToImportComponent,
     );
+    for (const [name, value] of Object.entries(_inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
     component = fixture.componentInstance;
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
@@ -267,17 +292,19 @@ describe('Sharing a backup file from the list', () => {
     await Promise.all(buttons.map((_button) => _button.componentOnReady?.()));
     expect(buttons.map(nameOf)).toEqual([
       'Share Beanconqueror.zip, the latest automatic backup, from 09.11.2026 08:30',
-      `Share ${beforeImport.name} from 12.11.2026 11:00`,
+      'Share Before the import from 12.11.2026 11:00',
       'Share Data before the update to 9.0 from 10.11.2026 11:05',
     ]);
     const labels = [...element.querySelectorAll('ion-item ion-label')].map(
       (_label) =>
-        [..._label.children].map((_line) => _line.textContent).join(' '),
+        [..._label.children]
+          .map((_line) => _line.textContent?.replace(/\s+/g, ' ').trim())
+          .join(' | '),
     );
     expect(labels).toEqual([
-      'Beanconqueror.zip Latest automatic backup 1kB - 09.11.2026 08:30',
-      `${beforeImport.name} 1kB - 12.11.2026 11:00`,
-      'Data before the update to 9.0 1kB - 10.11.2026 11:05',
+      'Beanconqueror.zip | Latest automatic backup · 09.11.2026 08:30 · 1kB',
+      'Before the import | 12.11.2026 11:00 · 1kB',
+      'Data before the update to 9.0 | 10.11.2026 11:05 · 1kB',
     ]);
   });
 
@@ -291,6 +318,49 @@ describe('Sharing a backup file from the list', () => {
     expect(showMessage).not.toHaveBeenCalled();
     // Sharing does not choose the backup for the import.
     expect(component.importChoosenURI()).toBe('');
+  });
+
+  it('has the backup named when it opens already chosen, none when it is not listed', async () => {
+    await render({ chosen: beforeImport.name });
+    expect(component.importChoosenURI()).toBe(beforeImport.uri);
+
+    await render({ chosen: 'gone.zip' });
+    expect(component.importChoosenURI()).toBe('');
+  });
+
+  it('says what the import does to the current data below its button', async () => {
+    const element = await render({ hintKey: 'START_DATA.IMPORT_HINT' });
+
+    expect(
+      element.querySelector('.answers app-button-hint')?.textContent?.trim(),
+    ).toBe('Replaces the data on this device; it is backed up first.');
+  });
+
+  it('says nothing more when no hint is given', async () => {
+    const element = await render();
+
+    expect(element.querySelector('app-button-hint')).toBeNull();
+  });
+
+  it('is titled as the choice of a backup, with a way back and no close button', async () => {
+    const element = await render();
+
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      'Choose backup',
+    );
+    const back = element.querySelector<StencilElement>('ion-header ion-button');
+    await back.componentOnReady?.();
+    // Ionic moves the name bound by Angular into its shadow root on a render
+    // of its own, which may come a few frames after the button is ready.
+    for (let frame = 0; frame < 60 && !nameOf(back); frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    expect(nameOf(back)).toBe('Back');
+    expect(
+      [...element.querySelectorAll('ion-button')].map((_button) =>
+        _button.textContent?.trim(),
+      ),
+    ).not.toContain('Close');
   });
 
   it('tells the user when the backup could not be shared', async () => {
@@ -353,9 +423,7 @@ describe('Answering the choice of a backup', () => {
   }
 
   function importButton(_element: HTMLElement): HTMLIonButtonElement {
-    return _element.querySelectorAll<HTMLIonButtonElement>(
-      'ion-footer ion-button',
-    )[1];
+    return _element.querySelector<HTMLIonButtonElement>('.answers ion-button');
   }
 
   it('still offers the other backups when the automatic ones cannot be listed', async () => {
@@ -363,7 +431,7 @@ describe('Answering the choice of a backup', () => {
 
     expect(element.querySelector('h2')).toBeNull();
     expect(
-      [...element.querySelectorAll('ion-item .field-label')].map(
+      [...element.querySelectorAll('ion-item .name')].map(
         (_label) => _label.textContent,
       ),
     ).toEqual([backup.name]);

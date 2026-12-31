@@ -1,3 +1,5 @@
+import { fitWithin, whiteCanvas } from '../../classes/canvasImage';
+
 const JPEG_PREFIX = /^data:image\/jpeg;base64,/;
 
 function loadImage(base64: string): Promise<HTMLImageElement> {
@@ -9,40 +11,8 @@ function loadImage(base64: string): Promise<HTMLImageElement> {
   });
 }
 
-// JPEG has no alpha channel: without a white background, transparent pixels turn black.
-function whiteCanvas(
-  width: number,
-  height: number,
-): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, width, height);
-  }
-  return { canvas, ctx };
-}
-
-function canvasToBase64(canvas: HTMLCanvasElement): string {
-  return canvas.toDataURL('image/jpeg', 0.92).replace(JPEG_PREFIX, '');
-}
-
-/**
- * Size that keeps the aspect ratio and fits the longer edge into maxEdge.
- * Never enlarges.
- */
-export function fitWithin(
-  width: number,
-  height: number,
-  maxEdge: number,
-): { width: number; height: number } {
-  const scale = Math.min(1, maxEdge / Math.max(width, height));
-  return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-  };
+function canvasToBase64(canvas: HTMLCanvasElement, quality = 0.92): string {
+  return canvas.toDataURL('image/jpeg', quality).replace(JPEG_PREFIX, '');
 }
 
 /**
@@ -50,11 +20,13 @@ export function fitWithin(
  * Returns the input unchanged when it is already small enough.
  *
  * @param base64 Raw base64 string (no data URL prefix)
+ * @param quality JPEG quality of a shrunk image
  * @returns Raw base64 JPEG (no data URL prefix)
  */
 export async function downscaleBase64Image(
   base64: string,
   maxEdge: number,
+  quality?: number,
 ): Promise<string> {
   const img = await loadImage(base64);
   const { width, height } = fitWithin(img.width, img.height, maxEdge);
@@ -63,7 +35,7 @@ export async function downscaleBase64Image(
   }
   const { canvas, ctx } = whiteCanvas(width, height);
   ctx?.drawImage(img, 0, 0, width, height);
-  return canvasToBase64(canvas);
+  return canvasToBase64(canvas, quality);
 }
 
 /**

@@ -6,18 +6,22 @@ import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
-import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
+import { ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import {
   AddedScale,
   BluetoothDeviceChooserPopoverComponent,
 } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
+import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
+import { undoUnchanged } from '../settings/device-rules';
 import {
   activeId,
+  inUseFields,
   knownOfKind,
   sameDevice,
   withLabel,
@@ -26,6 +30,7 @@ import {
 import {
   addedScalePatch,
   differentRoles,
+  globalValuesPatch,
   readSetups,
   scaleTypeOf,
   setupOf,
@@ -89,16 +94,32 @@ export class DeviceCommands {
   private readonly uiLog = inject(UILog);
   private readonly commands = inject(SettingsCommands);
   private readonly settings = inject(SettingsStore).settings;
+  private readonly tabletLayout = inject(TabletLayoutService);
 
   /** The chooser connects the device and stores it. */
   public async connect(type: DeviceType): Promise<void> {
+    await this.openChooser({ bluetoothTypeSearch: type });
+  }
+
+  /**
+   * Opens the chooser: the whole screen of a phone, a dialog on a tablet,
+   * with the focus on its title. Resolves what it closed with.
+   */
+  private async openChooser<T>(
+    props: Record<string, unknown>,
+  ): Promise<T | undefined> {
     const modal = await this.modalCtrl.create({
       component: BluetoothDeviceChooserPopoverComponent,
       id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: { bluetoothTypeSearch: type },
+      componentProps: props,
+      ...(this.tabletLayout.tablet()
+        ? { cssClass: ['bq-sheet', 'bq-device-chooser'] }
+        : {}),
     });
     await modal.present();
-    await modal.onWillDismiss();
+    focusWhenShown(modal.querySelector<HTMLElement>('app-sheet-head h1'));
+    const { data } = await modal.onWillDismiss<T>();
+    return data;
   }
 
   /**
@@ -125,16 +146,10 @@ export class DeviceCommands {
    * first one; resolves the added scale, which still needs its role.
    */
   public async chooseSecondScale(): Promise<AddedScale | undefined> {
-    const modal = await this.modalCtrl.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: {
-        bluetoothTypeSearch: BluetoothTypes.SCALE,
-        addScale: true,
-      },
+    const data = await this.openChooser<{ added?: AddedScale }>({
+      bluetoothTypeSearch: BluetoothTypes.SCALE,
+      addScale: true,
     });
-    await modal.present();
-    const { data } = await modal.onWillDismiss<{ added?: AddedScale }>();
     return data?.added;
   }
 
@@ -173,16 +188,10 @@ export class DeviceCommands {
 
   /** "Switch device" for one of two scales: the new one takes its role. */
   public async switchScale(id: string): Promise<void> {
-    const modal = await this.modalCtrl.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: {
-        bluetoothTypeSearch: BluetoothTypes.SCALE,
-        replaceId: id,
-      },
+    await this.openChooser({
+      bluetoothTypeSearch: BluetoothTypes.SCALE,
+      replaceId: id,
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   /** Connects one of two scales now, with a search of its own; the result shows in DeviceState. */
@@ -214,14 +223,12 @@ export class DeviceCommands {
   }
 
   /** What a scale role change or forgetting may change, to undo it. */
-  public scaleState(): SettingsPatch {
+  public inUseState(type: DeviceType): SettingsPatch {
     const settings = this.settings();
     return {
-      scale_setups: Array.isArray(settings.scale_setups)
-        ? (settings.scale_setups as IScaleSetup[])
-        : undefined,
-      scale_id: settings.scale_id,
-      scale_type: settings.scale_type,
+      // The scale that takes over "Everything" replaces them with its own values.
+      ...(type === BluetoothTypes.SCALE ? globalValuesPatch(settings) : {}),
+      ...inUseFields(settings, type),
     };
   }
 
@@ -257,13 +264,19 @@ export class DeviceCommands {
     return knownIn(this.settings(), type, id);
   }
 
-  /** Lists a forgotten device again, as it was stored, with the scale roles of before (`scaleState`). */
+  /**
+   * Lists a forgotten device again, as it was stored, with the device in use
+   * and the scale roles and values of `before` (`inUseState`). A field is only
+   * written back while it still holds what forgetting left (`after`): a device
+   * connected or a value changed in the meantime stays.
+   */
   public restore(
     entry: IKnownBluetoothDevice,
-    scales: SettingsPatch = {},
+    before: SettingsPatch = {},
+    after: SettingsPatch = {},
   ): Promise<boolean> {
     return this.change((current) => ({
-      ...scales,
+      ...undoUnchanged(before, after, current),
       known_bluetooth_devices: [
         ...withoutDevice(current.known_bluetooth_devices ?? [], entry),
         entry,

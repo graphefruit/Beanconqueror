@@ -7,8 +7,9 @@ import { acaiaValuesFor } from '../acaia';
 describe('acaiaValuesFor', () => {
   const E = 'AA:BB:CC:DD:EE:0E';
   const F = 'AA:BB:CC:DD:EE:0F';
+  const UNKNOWN = 'AA:BB:CC:DD:EE:01';
 
-  it('takes the values of the scale, else the global ones', () => {
+  it('takes the values of the scale, else the global ones, and the name it is known by', () => {
     const settings = Object.assign(new Settings(), {
       scale_id: E,
       bluetooth_scale_acaia_connection_mode: 'V2',
@@ -17,8 +18,8 @@ describe('acaiaValuesFor', () => {
         kind: BluetoothTypes.SCALE,
         type: ScaleType.LUNAR,
         id,
-        name: '',
-        label: '',
+        name: id === E ? '' : 'PEARLS1A2B',
+        label: 'Kitchen',
         last_connected: 0,
         platform: '' as const,
       })),
@@ -31,13 +32,27 @@ describe('acaiaValuesFor', () => {
       getSettings: () => settings,
     } as unknown as UISettingsStorage);
 
-    expect(acaiaValuesFor(F)).toEqual({ heartbeat: 500, mode: 'V1' });
-    expect(acaiaValuesFor(E)).toEqual({ heartbeat: 1000, mode: 'V2' });
+    expect(acaiaValuesFor(F.toLowerCase())).toEqual({
+      heartbeat: 500,
+      mode: 'V1',
+      name: 'PEARLS1A2B',
+    });
+    for (const id of [E, UNKNOWN]) {
+      expect(acaiaValuesFor(id)).toEqual({
+        heartbeat: 1000,
+        mode: 'V2',
+        name: '',
+      });
+    }
   });
 
   it('keeps the defaults while the settings cannot be read', () => {
     spyOn(UISettingsStorage, 'getInstance').and.throwError('not ready');
 
-    expect(acaiaValuesFor(E)).toEqual({ heartbeat: 1000, mode: 'V2' });
+    expect(acaiaValuesFor(E)).toEqual({
+      heartbeat: 1000,
+      mode: 'V3',
+      name: '',
+    });
   });
 });

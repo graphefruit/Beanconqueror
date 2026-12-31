@@ -9,7 +9,7 @@ import { generateDataSet } from './support/synthetic-data';
 
 /**
  * A brew is shared as a picture of its brew card, with the graph below it
- * when it has one. The picture is drawn from the preview the dialog shows.
+ * when it has one. The picture is drawn from the preview the sheet shows.
  */
 
 // The browser cannot write the file to share; the app logs that as an error.
@@ -30,7 +30,7 @@ function picture(page: Page): Locator {
   return page.getByRole('img', { name: /^Image of the brew: / });
 }
 
-/** Height to width of the picture: 4:5 at least. */
+/** Height to width of the picture: 4:5 at least, 9:16 with a graph. */
 async function aspect(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
   return box!.height / box!.width;
@@ -47,12 +47,12 @@ test('a brew is shared as a picture of its card, in a colour of choice', async (
     page.getByRole('heading', { level: 1, name: 'Share brew' }),
   ).toBeVisible();
   await expect(picture(page)).toHaveAccessibleName(
-    /^Image of the brew: [\d.]+ [\d:]+\. Ethiopia Yirgacheffe Natural\. .*Grinder: Comandante C40\. In\/Out \(BR\): 18g \/ 300g \(1\s:\s16\.7\)\..* BeanConqueror$/,
+    /^Image of the brew: [\d.]+ [\d:]+\. Ethiopia Yirgacheffe Natural\. .*Grinder: Comandante C40\. In\/Out \(BR\): 18\sg \/ 300\sg \(1\s:\s16\.7\)\..* BeanConqueror$/,
   );
   await expect(picture(page)).toContainText('BeanConqueror');
   expect(await aspect(picture(page))).toBeGreaterThanOrEqual(1.249);
 
-  const colours = page.getByRole('group', { name: 'Colour' });
+  const colours = page.getByRole('radiogroup', { name: 'Colour' });
   await expect(colours.getByRole('radio')).toHaveCount(4);
   // The app is light, so the picture starts in the app's light colours.
   await expect(colours.getByRole('radio', { name: 'App light' })).toBeChecked();
@@ -60,9 +60,11 @@ test('a brew is shared as a picture of its card, in a colour of choice', async (
     'background-color',
     'rgb(234, 217, 196)',
   );
-  await colours.getByRole('radio', { name: 'App dark' }).check();
+  await colours.getByRole('radio', { name: 'App dark' }).click();
+  await expect(colours.getByRole('radio', { name: 'App dark' })).toBeChecked();
   await expect(picture(page)).toHaveCSS('background-color', 'rgb(22, 17, 14)');
-  await colours.getByRole('radio', { name: 'Sage' }).check();
+  await colours.getByRole('radio', { name: 'Sage' }).click();
+  await expect(colours.getByRole('radio', { name: 'Sage' })).toBeChecked();
   await expect(picture(page)).toHaveCSS('background-color', 'rgb(47, 94, 76)');
   // The keyboard moves through the colours with the arrow keys.
   await page.keyboard.press('ArrowRight');
@@ -73,19 +75,21 @@ test('a brew is shared as a picture of its card, in a colour of choice', async (
   );
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await drawn;
-  // The browser cannot write the file, so the app says it was not shared.
-  const failed = page.getByRole('alertdialog').filter({
-    hasText: 'The image could not be shared. Please try again.',
-  });
-  await expect(failed).toBeVisible();
-  await failed.getByRole('button', { name: 'OK' }).click();
+  // The browser cannot write the file, so the app says it was not shared,
+  // above "Share", which stays ready; the sheet stays open.
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'The image could not be shared. Please try again.' }),
+  ).toBeVisible();
+  await expect(picture(page)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(picture(page)).toHaveCount(0);
   await expect(options(page)).toBeFocused();
 });
 
-test('the graph of a brew goes below its card on the picture', async ({
+test('the graph of a brew goes below its card on the picture, named and in 9:16', async ({
   page,
 }) => {
   const data = generateDataSet({ brews: 1, beans: 1, archivedBeanShare: 0 });
@@ -98,27 +102,37 @@ test('the graph of a brew goes below its card on the picture', async ({
   await shareAsImage(page);
 
   await expect(picture(page)).toHaveAccessibleName(
-    /\. With graph\. BeanConqueror$/,
+    /\. With graph: .+\. BeanConqueror$/,
   );
-  const graph = picture(page).locator('img.share-graph');
+  const graph = picture(page).locator('.share-plot img');
   await expect(graph).toHaveAttribute('src', /^data:image\/png;base64,/);
-  // Drawn three times as sharp as it is shown.
+  // Every curve named on the margin beside it.
   await expect
     .poll(() =>
-      graph.evaluate((img: HTMLImageElement) => [
-        img.naturalWidth,
-        img.naturalHeight,
-      ]),
+      graph.evaluate(
+        (img) =>
+          img.closest('.share-graph')?.querySelectorAll('.share-curves li')
+            .length ?? 0,
+      ),
     )
-    .toEqual([900, 450]);
-  expect(await aspect(picture(page))).toBeGreaterThanOrEqual(1.249);
+    .toBeGreaterThan(0);
+  // Drawn three times as sharp as its plot, to the height of the plot.
+  await expect
+    .poll(() => graph.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(660);
+  expect(await aspect(picture(page))).toBeGreaterThanOrEqual(1.77);
 
   // A dark colour set draws the graph again, in its dark lines.
   const light = await graph.getAttribute('src');
   await page
-    .getByRole('group', { name: 'Colour' })
+    .getByRole('radiogroup', { name: 'Colour' })
     .getByRole('radio', { name: 'App dark' })
-    .check();
+    .click();
   await expect(graph).not.toHaveAttribute('src', light!);
   await expect(graph).toHaveAttribute('src', /^data:image\/png;base64,/);
+
+  // Without the graph the picture is 4:5 again.
+  await page.getByRole('switch', { name: 'Show graph' }).click();
+  await expect(graph).toHaveCount(0);
+  expect(await aspect(picture(page))).toBeLessThan(1.5);
 });

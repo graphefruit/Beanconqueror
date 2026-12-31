@@ -104,7 +104,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   await expect(button(page, 'Weight')).toBeVisible();
   await expect(button(page, 'Temperature')).toBeVisible();
   await shown(button(page, 'Pressure'), espresso);
-  await expect(button(page, 'Choose reference graph')).toBeVisible();
+  await expect(button(page, 'Choose reference curve')).toBeVisible();
   await expect(button(page, 'Maximize flow graph')).toBeVisible();
   await expect(button(page, 'Maximize controls')).toHaveCount(0);
   // The graph and its buttons are a named group, also for a screen reader.
@@ -418,7 +418,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     await expect(vesselField(page)).toHaveCount(0);
     // Without any timed field the graph and the timer stay with the devices.
     await expect(button(page, 'Start timer')).toBeVisible();
-    await expect(button(page, 'Choose reference graph')).toBeVisible();
+    await expect(button(page, 'Choose reference curve')).toBeVisible();
     await expect(button(page, 'Brew options')).toBeVisible();
   };
   const expectGlobalParameters = async () => {
@@ -468,7 +468,7 @@ test('the profile alone shows its field with the graph, without the time', async
   await openAddBrew(page);
   await expectNoSections(page);
   // The graph and the timer stay with the devices.
-  await expect(button(page, 'Choose reference graph')).toBeVisible();
+  await expect(button(page, 'Choose reference curve')).toBeVisible();
   await expect(button(page, 'Start timer')).toBeVisible();
   await expect(brewField(page, 'Bloom Time / Pre-infusion')).toHaveCount(0);
   await expect(brewField(page, 'Brew profile')).toBeVisible();

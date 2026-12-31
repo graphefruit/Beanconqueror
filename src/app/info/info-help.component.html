@@ -20,11 +20,19 @@
 
 <app-section-title>{{ 'INFO_HELP.SECTION_APP' | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
-  <ion-item [rowLink]="links.about" detail="true" lines="none">
+  <ion-item [rowLink]="links.about" detail="true">
     <ion-label>
       {{ 'INFO_HELP.ABOUT' | translate }}
       @if (version.value(); as app) {
         <p class="bq-state">{{ 'INFO_HELP.VERSION' | translate: app }}</p>
+      }
+    </ion-label>
+  </ion-item>
+  <ion-item [rowLink]="links.whatsNew" detail="true" lines="none">
+    <ion-label>
+      {{ 'WHATS_NEW.TITLE' | translate }}
+      @if (newest(); as newest) {
+        <p class="bq-state">{{ 'WHATS_NEW.VERSION' | translate: { version: newest } }}</p>
       }
     </ion-label>
   </ion-item>

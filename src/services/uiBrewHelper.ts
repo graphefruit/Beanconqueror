@@ -4,11 +4,9 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
-import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
-import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.component';
-import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { Bean } from '../classes/bean/bean';
@@ -25,6 +23,7 @@ import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { emptyBagLeft } from '../stores/beans/bean-archive-rules';
 import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
@@ -47,6 +46,7 @@ import { PreparationStore } from '../stores/preparations/preparation.store';
 import { VesselStore } from '../stores/vessels/vessel.store';
 import { WaterStore } from '../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBeanHelper } from './uiBeanHelper';
@@ -76,6 +76,7 @@ export class UIBrewHelper {
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly injector = inject(Injector);
+  private readonly screens = inject(ScreenLoader);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly translate = inject(TranslateService);
@@ -201,35 +202,31 @@ export class UIBrewHelper {
   }
 
   public checkIfBeanPackageIsConsumed(_bean: Bean): boolean {
-    const bean: Bean = _bean;
-    if (bean.weight > 0) {
-      const beanPackageWeight = bean.weight;
-      // Stored brews, without building 30,000 instances; a brew of several
-      // beans takes only its share of this one.
-      const usedWeightCount =
-        buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(bean.config.uuid)
-          ?.grams ?? 0;
-
-      // 5 grams is threshold
-      // If we just got 5 grams left, ask the user if he wants to archive his beans
-      if (beanPackageWeight - usedWeightCount <= 5) {
-        return true;
-      }
-    }
-    return false;
+    return this.beanPackageLeft(_bean) !== undefined;
   }
 
-  public async checkIfBeanPackageIsConsumedTriggerMessageAndArchive(_bean) {
-    if (this.checkIfBeanPackageIsConsumed(_bean)) {
-      const choice = await this.uiAlert.showConfirm(
-        'BEAN_LOOKS_LIKE_CONSUMED',
-        undefined,
-        true,
-      );
-      if (choice === 'YES') {
-        await UIBeanHelper.getInstance().archiveBeanWithRatingQuestion(_bean);
-      }
+  /**
+   * After a brew left at most 5 g in the bag of the bean: the archive sheet
+   * with the rest, unless it was asked at this weight of the bag before.
+   */
+  public async checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
+    _bean: Bean,
+  ): Promise<void> {
+    const left = this.beanPackageLeft(_bean);
+    if (left !== undefined) {
+      await this.injector.get(BeanArchiveFlow).archiveEmpty(_bean, left);
     }
+  }
+
+  /** The grams left when the bag looks used up (`emptyBagLeft`). */
+  private beanPackageLeft(_bean: Bean): number | undefined {
+    // Stored brews, without building 30,000 instances; a brew of several
+    // beans takes only its share of this one.
+    return emptyBagLeft(
+      Number(_bean.weight),
+      buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(_bean.config.uuid)
+        ?.grams ?? 0,
+    );
   }
 
   /** Whether the beans of a brew let fast repeat brew it as it is. */
@@ -361,6 +358,15 @@ export class UIBrewHelper {
     writeBeansToSave(brew);
   }
 
+  /**
+   * The brew form, edit and detail load when first opened, so the start
+   * bundle leaves them out. The app calls this after its first frame, so the
+   * first tap on "Brew" does not wait for the form's code.
+   */
+  public loadBrewForm() {
+    return import('../app/brew/brew-add/brew-add.component');
+  }
+
   public canOpenBrewFormIfNotShowMessage(): boolean {
     if (this.brewFormOpen) {
       void this.uiToast.showInfoToast('TOAST_BREW_ALREADY_OPEN');
@@ -378,6 +384,11 @@ export class UIBrewHelper {
     }
     this.brewFormOpen = true;
     try {
+      const form = await this.screens.load(() => this.loadBrewForm());
+      if (!form) {
+        return false;
+      }
+      const { BrewAddComponent } = form;
       const modal = await this.modalController.create({
         component: BrewAddComponent,
         id: BrewAddComponent.COMPONENT_ID,
@@ -526,21 +537,25 @@ export class UIBrewHelper {
     }
   }
   public async editBrew(_brew: Brew): Promise<Brew> {
-    const promise: Promise<Brew> = new Promise(async (resolve, reject) => {
-      const modal = await this.modalController.create({
-        component: BrewEditComponent,
-        id: BrewEditComponent.COMPONENT_ID,
-        componentProps: { brew: _brew },
-      });
-      await modal.present();
-      await modal.onWillDismiss();
-
-      const iBrew: IBrew = this.uiBrewStorage.getByUUID(_brew.config.uuid);
-      const returningBrew: Brew = new Brew();
-      returningBrew.initializeByObject(iBrew);
-      resolve(returningBrew);
+    const loaded = await this.screens.load(
+      () => import('../app/brew/brew-edit/brew-edit.component'),
+    );
+    if (!loaded) {
+      return _brew;
+    }
+    const { BrewEditComponent } = loaded;
+    const modal = await this.modalController.create({
+      component: BrewEditComponent,
+      id: BrewEditComponent.COMPONENT_ID,
+      componentProps: { brew: _brew },
     });
-    return promise;
+    await modal.present();
+    await modal.onWillDismiss();
+
+    const iBrew: IBrew = this.uiBrewStorage.getByUUID(_brew.config.uuid);
+    const returningBrew: Brew = new Brew();
+    returningBrew.initializeByObject(iBrew);
+    return returningBrew;
   }
   public async rateBrew(_brew: Brew): Promise<void> {
     const modal = await this.modalController.create({
@@ -555,6 +570,13 @@ export class UIBrewHelper {
     await modal.onWillDismiss();
   }
   public async detailBrew(_brew: Brew) {
+    const loaded = await this.screens.load(
+      () => import('../app/brew/brew-detail/brew-detail.component'),
+    );
+    if (!loaded) {
+      return;
+    }
+    const { BrewDetailComponent } = loaded;
     const modal = await this.modalController.create({
       component: BrewDetailComponent,
       id: BrewDetailComponent.COMPONENT_ID,

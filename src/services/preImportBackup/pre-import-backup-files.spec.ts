@@ -90,6 +90,15 @@ describe('PRE_IMPORT_BACKUP_FILES', () => {
       await expectAsync(files.list('pre-import')).toBeRejectedWith(error);
     });
 
+    it('copies a file into a folder that does not exist yet', async () => {
+      await files.write('inner/a.zip', new Blob(['a']));
+
+      await files.copy('inner/a.zip', 'pre-import/b.zip');
+
+      expect(await textOf('pre-import/b.zip')).toBe('a');
+      expect(await textOf('inner/a.zip')).toBe('a');
+    });
+
     it('renames and removes a file', async () => {
       await files.write('pre-import/a.zip.part', new Blob(['a']));
 

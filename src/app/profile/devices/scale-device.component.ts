@@ -27,10 +27,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
-import {
-  choiceLabel,
-  ChoiceOption,
-} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
@@ -40,6 +37,15 @@ import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  acaiaModeOptions,
+  effectiveAcaiaMode,
+  isAcaiaOpenMode,
+} from '../../../stores/settings/acaia-mode-rules';
+import {
+  deviceLine,
+  shortId,
+} from '../../../stores/settings/known-device-rules';
 import {
   readSetups,
   ROLE_NAME_KEYS,
@@ -66,11 +72,6 @@ import { DeviceResetComponent } from './device-reset.component';
 import { DEVICES_PATH, liveGraphStateKey, SCALE_SETUP_PAGES } from './devices';
 import { LiveWeightComponent } from './live-weight.component';
 import { openScaleRoleSheet } from './scale-role-sheet.component';
-
-const ACAIA_MODES: readonly ChoiceOption<string>[] = [
-  { value: 'V2', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V2' },
-  { value: 'V1', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V1' },
-];
 
 /**
  * The scale: the scales set up, each opening its own page (with none, the
@@ -128,7 +129,12 @@ export class ScaleDeviceComponent {
   private readonly modalCtrl = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
   protected readonly settings = this.editor.settings;
-  protected readonly isIos = inject(Platform).is('ios');
+  private readonly isIos = inject(Platform).is('ios');
+  private readonly acaiaModes = acaiaModeOptions(this.isIos);
+  protected readonly showAcaiaHeartbeat = computed(
+    () =>
+      !isAcaiaOpenMode(this.settings().bluetooth_scale_acaia_connection_mode),
+  );
   protected readonly steppers = computed(() =>
     offStepperStates(this.settings()),
   );
@@ -140,47 +146,45 @@ export class ScaleDeviceComponent {
   protected readonly timerOnOpenPatch = scaleTimerOnOpenPatch;
   /**
    * The rows behind Troubleshooting: log and reset; until a scale is set up
-   * also command delay and heartbeat, the connection mode only on iOS; the two
-   * scale timer switches only while they differ.
+   * also command delay, the Acaia connection mode and (in legacy modes) the
+   * heartbeat timer; the two scale timer switches only while they differ.
    */
   protected readonly expertCount = computed(
     () =>
-      (this.scaleRows().length ? 2 : this.isIos ? 5 : 4) +
+      (this.scaleRows().length ? 2 : this.showAcaiaHeartbeat() ? 5 : 4) +
       (this.timerOnOpen() === 'mixed' ? 2 : 0),
   );
   /**
-   * The scales set up, each with its role and state as words, and the name a
-   * screen reader hears: "Bookoo Themis, for espresso, connected, Battery 80%";
-   * the battery only of the connected scale once it reported it.
+   * The scales set up, each with the end of its id, its role only beside a
+   * second one and "connected" only for the connected one; a screen reader
+   * hears "BOOKOO_SC, 3 F 2 A, for filter, connected".
    */
   protected readonly scaleRows = computed(() => {
     const settings = this.settings();
-    const connected = this.deviceState.scale();
-    const connectedId = connected?.device_id?.toLowerCase();
-    const percent = connected?.battery();
-    const battery: string | undefined =
-      percent === undefined
-        ? undefined
-        : this.translate.instant('DEVICES.STATE.BATTERY', { percent });
-    return readSetups(settings).map((setup, index) => {
+    const connectedId = this.deviceState.scale()?.device_id?.toLowerCase();
+    const setups = readSetups(settings);
+    const ids = (settings.known_bluetooth_devices ?? []).map(
+      (entry) => entry.id,
+    );
+    return setups.map((setup, index) => {
       const name = scaleTitle(settings, setup.id);
-      const role: string = this.translate.instant(
-        setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
-        { role: this.translate.instant(ROLE_NAME_KEYS[setup.role]) },
-      );
-      const isConnected = connectedId === setup.id.toLowerCase();
-      const state: string = this.translate.instant(
-        isConnected
-          ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
-          : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
-      );
-      const shown = isConnected ? battery : undefined;
+      const role =
+        setups.length > 1
+          ? (this.translate.instant(
+              setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
+              { role: this.translate.instant(ROLE_NAME_KEYS[setup.role]) },
+            ) as string)
+          : undefined;
+      const state =
+        connectedId === setup.id.toLowerCase()
+          ? (this.translate.instant(
+              'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+            ) as string)
+          : undefined;
       return {
         id: setup.id,
         name,
-        role,
-        state: shown ? `${state} ·\u00a0${shown}` : state,
-        said: `${name}, ${role}, ${state}${shown ? `, ${shown}` : ''}`,
+        ...deviceLine(name, shortId(setup.id, ids), [role], state),
         page: SCALE_SETUP_PAGES[index],
         link: `${DEVICES_PATH}/${SCALE_SETUP_PAGES[index]}`,
       };
@@ -188,8 +192,11 @@ export class ScaleDeviceComponent {
   });
   protected readonly acaiaModeLabel = computed(() =>
     choiceLabel(
-      ACAIA_MODES,
-      this.settings().bluetooth_scale_acaia_connection_mode,
+      this.acaiaModes,
+      effectiveAcaiaMode(
+        this.settings().bluetooth_scale_acaia_connection_mode,
+        this.isIos,
+      ),
     ),
   );
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;
@@ -241,10 +248,13 @@ export class ScaleDeviceComponent {
   }
 
   protected async chooseAcaiaMode(): Promise<void> {
-    const current = this.settings().bluetooth_scale_acaia_connection_mode;
+    const current = effectiveAcaiaMode(
+      this.settings().bluetooth_scale_acaia_connection_mode,
+      this.isIos,
+    );
     const mode = await this.openChoice(
       this.translate.instant('SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE'),
-      ACAIA_MODES,
+      this.acaiaModes,
       current,
     );
     if (mode !== undefined && mode !== current) {

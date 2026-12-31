@@ -163,7 +163,7 @@ describe('settings rules', () => {
     expect(modelPlaceholder(AI_PROVIDER_ENUM.OPENAI)).toBe('gpt-4o-mini');
     expect(modelPlaceholder(AI_PROVIDER_ENUM.GOOGLE)).toBe('gemini-2.0-flash');
     expect(modelPlaceholder(AI_PROVIDER_ENUM.ANTHROPIC)).toBe(
-      'claude-sonnet-4-20250514',
+      'claude-haiku-5-5',
     );
     expect(modelPlaceholder(AI_PROVIDER_ENUM.MISTRAL)).toBe(
       'mistral-small-latest',

@@ -644,15 +644,55 @@ describe('UIExcel', () => {
       ]);
     });
 
-    it('known gap: stores unknown values and text in typed fields unchecked', async () => {
+    it('reads yes and no as text in English and German, as 1 and 0, and a cross as yes', async () => {
+      const beans = await importBeans([
+        { Name: 'No', Archived: 'no', Decaffeinated: 'false' },
+        { Name: 'Nein', Archived: 'Nein', Decaffeinated: ' FALSCH ' },
+        { Name: 'Zero', Archived: 0, Decaffeinated: '0' },
+        { Name: 'Yes', Archived: 'yes', Decaffeinated: 'true' },
+        { Name: 'Ja', Archived: 'Ja', Decaffeinated: 'WAHR' },
+        { Name: 'One', Archived: 1, Decaffeinated: '1' },
+        { Name: 'Cross', Archived: 'x', Decaffeinated: 'X' },
+      ]);
+
+      expect(
+        beans.map((bean) => [bean.name, bean.finished, bean.decaffeinated]),
+      ).toEqual([
+        ['No', false, false],
+        ['Nein', false, false],
+        ['Zero', false, false],
+        ['Yes', true, true],
+        ['Ja', true, true],
+        ['One', true, true],
+        ['Cross', true, true],
+      ]);
+      expect(issues).toEqual([]);
+    });
+
+    it('keeps a bean out of the archive and names the cell when it says neither yes nor no', async () => {
+      const [bean] = await importBeans([
+        { Name: 'Unclear', Archived: 'maybe', Decaffeinated: 'a bit' },
+      ]);
+
+      expect(bean.finished).toBeFalse();
+      expect(bean.decaffeinated).toBeFalse();
+      expect(issues).toEqual([
+        { row: 2, field: 'Decaffeinated' },
+        { row: 2, field: 'Archived' },
+      ]);
+      expect(uiLog.warn.calls.allArgs()).toEqual([
+        ['Excel import - row 2, Decaffeinated: not read'],
+        ['Excel import - row 2, Archived: not read'],
+      ]);
+    });
+
+    it('known gap: stores unknown values in typed fields unchecked', async () => {
       const [bean] = await importBeans([
         {
           Name: 'Unchecked',
           'Roast type': 'Light filter',
           'Degree of Roast': 3,
           Cost: 'twelve',
-          Decaffeinated: 'no',
-          Archived: 'false',
         },
       ]);
 
@@ -660,9 +700,6 @@ describe('UIExcel', () => {
       expect(bean.roast as unknown).toBe(3);
       // NaN, which the database stores as null.
       expect(bean.cost).toBeNull();
-      // Text in the yes/no fields counts as yes: the bean lands in the archive.
-      expect(bean.decaffeinated as unknown).toBe('no');
-      expect(bean.finished as unknown).toBe('false');
     });
 
     describe('variety information', () => {
@@ -1181,6 +1218,25 @@ describe('UIExcel', () => {
       expect(uiLog.warn).toHaveBeenCalledOnceWith(
         'Excel import - row 5, Buy Date: not read',
       );
+    });
+
+    it('reads yes and no as text and names a cell that says neither', async () => {
+      const beans = await importGreenBeans([
+        { Name: 'No', Archived: 'no', Decaffeinated: 'nein' },
+        { Name: 'Yes', Archived: 'ja', Decaffeinated: 'yes' },
+        { Name: 'Cross', Archived: 'x' },
+        { Name: 'Unclear', Archived: 'maybe' },
+      ]);
+
+      expect(
+        beans.map((bean) => [bean.name, bean.finished, bean.decaffeinated]),
+      ).toEqual([
+        ['No', false, false],
+        ['Yes', true, true],
+        ['Cross', true, false],
+        ['Unclear', false, false],
+      ]);
+      expect(issues).toEqual([{ row: 5, field: 'Archived' }]);
     });
 
     it('does not import the rating column', async () => {
@@ -1725,7 +1781,7 @@ describe('UIExcel', () => {
       ]);
     });
 
-    it('appends the milliseconds to the times when the setting is on', async () => {
+    it('appends the milliseconds in three digits to the times when the setting is on', async () => {
       settings.brew_milliseconds = true;
       brewStorage.entries = [
         brew(),
@@ -1751,13 +1807,26 @@ describe('UIExcel', () => {
         row[13],
       ];
       expect(times(withMilliseconds)).toEqual([
-        '12.5',
-        '30.4',
+        '12.005',
+        '30.004',
         '150.250',
-        '40.3',
-        '8.2',
+        '40.003',
+        '8.002',
       ]);
       expect(times(without)).toEqual(['12', '30', '150', '40', '8']);
+    });
+
+    it('writes no more than 999 milliseconds, also for a brew cut by an older version', async () => {
+      settings.brew_milliseconds = true;
+      // Such a cut stored the whole duration once more as milliseconds.
+      brewStorage.entries = [
+        brew({ brew_time: 25, brew_time_milliseconds: 24600 }),
+      ];
+
+      await excel.export();
+
+      const [, row] = (await exportedFile()).rows('NAV_BREWS');
+      expect(row[11]).toBe('25.999');
     });
 
     it('adds the water column only when the water section is switched on', async () => {

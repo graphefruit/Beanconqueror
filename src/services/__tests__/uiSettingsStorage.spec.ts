@@ -120,6 +120,21 @@ describe('UISettingsStorage experience mode for created settings', () => {
     ).toBeTrue();
   });
 
+  it('shows the welcome on a new installation only', async () => {
+    const fresh = await startSettingsStorage(createStorage());
+    expect(fresh.getSettings().welcome_page_showed).toBeFalse();
+
+    const used = createStorage({ BREWS: entries('brew', 3) });
+    const settingsStorage = await startSettingsStorage(used);
+
+    // Only the settings went missing: the app was set up before.
+    expect(settingsStorage.getSettings().welcome_page_showed).toBeTrue();
+    expect(
+      (used.data.get('SETTINGS') as { welcome_page_showed: boolean }[])[0]
+        .welcome_page_showed,
+    ).toBeTrue();
+  });
+
   it('keeps the advanced mode when data updates already ran', async () => {
     const storage = createStorage({
       VERSION: [{ updatedDataVersions: ['UPDATE_1', 'UPDATE_2'] }],

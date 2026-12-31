@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -27,7 +28,7 @@ describe('LiveViewSheetComponent', () => {
   let curves: ReturnType<typeof signal<readonly LiveCurve[]>>;
   let camera: ReturnType<typeof signal<boolean | undefined>>;
 
-  function show(): void {
+  function show(extra: Partial<LiveViewControls> = {}): void {
     TestBed.configureTestingModule({
       imports: [LiveViewSheetComponent],
       providers: [provideTranslateService()],
@@ -35,7 +36,7 @@ describe('LiveViewSheetComponent', () => {
     // Plain elements instead of the Ionic components, which would load icons.
     TestBed.overrideComponent(LiveViewSheetComponent, {
       set: {
-        imports: [TranslatePipe, SheetHeadComponent],
+        imports: [TranslatePipe, SheetHeadComponent, NgTemplateOutlet],
         schemas: [CUSTOM_ELEMENTS_SCHEMA],
       },
     });
@@ -48,6 +49,7 @@ describe('LiveViewSheetComponent', () => {
       curves,
       graphOnly: signal(true),
       camera,
+      ...extra,
     });
     fixture.detectChanges();
   }
@@ -105,7 +107,7 @@ describe('LiveViewSheetComponent', () => {
     }
   });
 
-  it('lists the curves as boxes with a line in their colour', () => {
+  it('lists the curves as boxes with a line in their colour after the name', () => {
     show();
     const boxes = Array.from(
       element().querySelectorAll<HTMLElement & { checked: boolean }>(
@@ -118,9 +120,9 @@ describe('LiveViewSheetComponent', () => {
       'Pressure',
     ]);
     expect(boxes.map((box) => box.checked)).toEqual([true, false]);
-    expect(
-      boxes[1].querySelector<HTMLElement>('.sample')?.style.borderColor,
-    ).toBe('rgb(34, 34, 34)');
+    const sample = boxes[1].nextElementSibling as HTMLElement | null;
+    expect(sample?.classList).toContain('sample');
+    expect(sample?.style.borderColor).toBe('rgb(34, 34, 34)');
 
     boxes[1].dispatchEvent(new CustomEvent('ionChange'));
     expect(toggleCurve).toHaveBeenCalledOnceWith('pressure');
@@ -168,6 +170,18 @@ describe('LiveViewSheetComponent', () => {
     );
 
     expect(cards).toEqual([['graphOnly'], ['reference'], ['camera']]);
+  });
+
+  it('lists the reference curve first with what is chosen, where asked to', () => {
+    show({ reference: signal('None'), referenceFirst: true });
+    const settings = Array.from(
+      element().querySelectorAll<HTMLElement>('[data-curve], [data-setting]'),
+    ).map((row) => row.dataset.setting ?? 'curve');
+
+    expect(settings[0]).toBe('reference');
+    expect(
+      element().querySelector('[data-setting=reference] .value')?.textContent,
+    ).toContain('None');
   });
 
   it('leaves the curves out while the graph has none', () => {

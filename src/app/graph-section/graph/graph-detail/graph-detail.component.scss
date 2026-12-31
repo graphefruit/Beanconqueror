@@ -1,19 +1,120 @@
 :host {
   ion-content {
-    --background: var(--ion-color-light);
+    --background: var(--bq-surface-card);
   }
-}
-
-.loading {
-  display: flex;
-  justify-content: space-between;
-  background-color: var(--ion-header-background-color);
 }
 
 .detail {
   display: flex;
   flex-direction: column;
   height: 100%;
+  padding-block-start: var(--ion-safe-area-top, 0);
+  padding-block-end: var(--ion-safe-area-bottom, 0);
+}
+
+// × at the start and "Values", "View" and "Share" at the end of the first
+// line, title and the line below it under them, from the 16 of the page.
+.head {
+  display: grid;
+  flex: none;
+  grid-template-areas:
+    'close . actions'
+    'titles titles titles';
+  grid-template-columns: var(--bq-touch-target) minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block-start: calc(var(--bq-space-1) / 2);
+  padding-inline: var(--bq-space-2);
+}
+
+.close {
+  grid-area: close;
+}
+
+.titles {
+  grid-area: titles;
+  min-width: 0;
+  padding: calc(var(--bq-space-1) / 2) var(--bq-space-2) var(--bq-space-2);
+}
+
+h1 {
+  margin: 0;
+  color: var(--bq-text-primary);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  margin: 0;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+}
+
+.actions {
+  display: flex;
+  grid-area: actions;
+  align-items: center;
+  gap: calc(var(--bq-space-1) / 2);
+}
+
+ion-button {
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin: 0;
+  --color: var(--bq-text-primary);
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
+// "Values" is a word button of 44; pressed, a pill ringed in ink, never in
+// the accent of the main action.
+.values-toggle {
+  min-height: var(--bq-touch-target);
+  padding-inline: var(--bq-space-3);
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-accent);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--bq-text-accent) 8%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--bq-text-primary);
+    color: var(--bq-text-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.loading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.hint {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--bq-space-2);
+  margin: 0;
+  padding-block: var(--bq-space-2);
+  padding-inline: var(--bq-gutter);
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    flex: none;
+    color: var(--bq-warn);
+    font-size: 1.25rem;
+  }
 }
 
 app-brew-graph-view {
@@ -21,11 +122,11 @@ app-brew-graph-view {
   min-height: 0;
 }
 
-.close {
-  margin: -1px 0 0;
-}
-
-.hint {
+// The reference only looked at, between head and graph.
+.viewed {
+  flex: none;
   margin: 0;
-  padding: 8px 16px;
+  padding-block: var(--bq-space-1);
+  padding-inline: var(--bq-gutter);
+  color: var(--bq-text-secondary);
 }
