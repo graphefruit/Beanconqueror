@@ -219,7 +219,7 @@ export class StepperComponent {
           { ...this.bounds(), min: this.stepMin() ?? this.min() },
           this.canSwitchOff(),
         );
-    if (typed !== undefined || this.valueBefore !== undefined) {
+    if (this.textBefore() !== null) {
       this.endTyping();
       this.write(field, next, offWord);
     }
