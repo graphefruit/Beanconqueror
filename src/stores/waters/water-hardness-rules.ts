@@ -20,16 +20,36 @@ const PER_MMOL: Readonly<
   MMOL_L: { factor: 1, digits: 2 },
 };
 
-/** The hardness of calcium and magnesium (mg/l) in `unit`, rounded as shown. */
-function hardnessIn(
+/** The unit under its key, mg/l of calcium carbonate as ppm; undefined for "Unknown". */
+function perMmol(unit: string) {
+  return PER_MMOL[unit === 'MG_L' ? 'PPM' : unit];
+}
+
+/** `mmol` in `unit`, rounded as shown. */
+function rounded(
+  mmol: number,
   unit: { readonly factor: number; readonly digits: number },
-  calcium: number,
-  magnesium: number,
 ): number {
   const scale = 10 ** unit.digits;
-  return (
-    Math.round(hardnessMmol(calcium, magnesium) * unit.factor * scale) / scale
-  );
+  return Math.round(mmol * unit.factor * scale) / scale;
+}
+
+/**
+ * The hardness `value` in the unit `to` instead of `from`, rounded as shown;
+ * as it is where one of them is unknown or both are the same. What would
+ * round to nothing keeps its first digit, so no value gets lost.
+ */
+export function convertHardness(
+  value: number,
+  from: string,
+  to: string,
+): number {
+  const [given, wanted] = [perMmol(from), perMmol(to)];
+  if (!given || !wanted || given === wanted || !(value > 0)) {
+    return value;
+  }
+  const mmol = value / given.factor;
+  return rounded(mmol, wanted) || Number((mmol * wanted.factor).toPrecision(1));
 }
 
 /**
@@ -55,7 +75,7 @@ export function hardnessFromIons(
 ): { value: number; unit: string } | undefined {
   const typed = draft.general_hardness_type;
   const unit = ['UNKNOWN', ''].includes(typed) ? 'MG_L' : typed;
-  const per = PER_MMOL[unit === 'MG_L' ? 'PPM' : unit];
+  const per = perMmol(unit);
   const calcium = parseAmount(draft.calcium, language);
   const magnesium = parseAmount(draft.magnesium, language);
   if (
@@ -68,7 +88,7 @@ export function hardnessFromIons(
   ) {
     return undefined;
   }
-  const value = hardnessIn(per, calcium, magnesium);
+  const value = rounded(hardnessMmol(calcium, magnesium), per);
   return value === parseAmount(draft.general_hardness, language)
     ? undefined
     : { value, unit };
@@ -93,7 +113,7 @@ export function calculatedHardness(
     return undefined;
   }
   return CALCULATOR_UNITS.map((unit) => ({
-    value: hardnessIn(PER_MMOL[unit], ca, mg),
+    value: rounded(hardnessMmol(ca, mg), PER_MMOL[unit]),
     unit,
   }));
 }
@@ -102,17 +122,35 @@ export function calculatedHardness(
 const SCA_KH = { low: 40, high: 75 };
 
 /**
+ * The SCA recommendation in `unit`, rounded as shown; undefined for mg/l and
+ * without a known unit.
+ */
+export function scaRange(
+  unit: string | undefined,
+): { readonly low: number; readonly high: number } | undefined {
+  return unit && unit in PER_MMOL
+    ? {
+        low: convertHardness(SCA_KH.low, 'PPM', unit),
+        high: convertHardness(SCA_KH.high, 'PPM', unit),
+      }
+    : undefined;
+}
+
+/**
  * Where the alkalinity `kh` is against the SCA recommendation of 40 to 75
- * ppm as CaCO₃, compared in ppm whatever its unit; undefined inside
- * it, or without a value (an empty field is 0) or a unit of hardness.
+ * ppm as CaCO₃, compared with the limits as shown in its unit; undefined
+ * inside it, or without a value (an empty field is 0) or a unit of hardness.
  */
 export function khAgainstSca(
   kh: WaterAmount | undefined,
 ): 'above' | 'below' | undefined {
-  const unit = kh?.unit ? PER_MMOL[kh.unit] : undefined;
-  if (!kh || !unit || kh.value <= 0) {
+  const range = scaRange(kh?.unit);
+  if (!kh || !range || kh.value <= 0) {
     return undefined;
   }
-  const ppm = (kh.value / unit.factor) * PER_MMOL.PPM.factor;
-  return ppm > SCA_KH.high ? 'above' : ppm < SCA_KH.low ? 'below' : undefined;
+  return kh.value > range.high
+    ? 'above'
+    : kh.value < range.low
+      ? 'below'
+      : undefined;
 }

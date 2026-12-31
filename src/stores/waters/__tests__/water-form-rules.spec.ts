@@ -6,7 +6,6 @@ import {
   savedWater,
   sharedUnit,
   waterDraft,
-  withUnit,
 } from '../water-form-rules';
 
 function stored(values: Partial<Water> = {}): Water {
@@ -174,7 +173,7 @@ describe('newWaterUnits', () => {
   });
 });
 
-describe('sharedUnit and withUnit', () => {
+describe('sharedUnit', () => {
   const draft = {
     ...waterDraft(undefined),
     general_hardness_type: 'PPM',
@@ -188,13 +187,5 @@ describe('sharedUnit and withUnit', () => {
       'PPM',
     );
     expect(sharedUnit(draft, ['calcium', 'magnesium'])).toBeUndefined();
-  });
-
-  it('sets the unit of each value of a group, and of no other', () => {
-    const next = withUnit(draft, ['calcium', 'magnesium'], 'MG_L');
-    expect(next.magnesium_type).toBe('MG_L');
-    expect(next.calcium_type).toBe('MG_L');
-    expect(next.general_hardness_type).toBe('PPM');
-    expect(draft.magnesium_type).toBe('MMOL_L');
   });
 });

@@ -37,7 +37,6 @@ import {
   WaterField,
   waterUnitKey,
 } from '../../../../stores/waters/water-card-rules';
-import { khAgainstSca } from '../../../../stores/waters/water-hardness-rules';
 import { toLegacyWater } from '../../../../stores/waters/water.store';
 import { SectionTitleComponent } from '../../../settings/group/section-title.component';
 import { WaterMenu } from '../water-menu';
@@ -139,10 +138,11 @@ interface MineralRow {
       <p class="meta">{{ meta() }}</p>
     }
     <app-value-row class="values" [values]="values()" />
-    @if (khHint()) {
+    @if (khHint(); as hint) {
       <p class="hint">
         <ion-icon name="information-circle-outline" aria-hidden="true" />
-        <span>{{ khHint() | translate }}</span>
+        <span aria-hidden="true">{{ hint.shown }}</span>
+        <span class="visually-hidden">{{ hint.said }}</span>
       </p>
     }
 
@@ -253,14 +253,9 @@ export class WaterDetailComponent {
   );
 
   /** Only outside the SCA recommendation. */
-  protected readonly khHint = computed(() => {
-    const sca = khAgainstSca(waterAmount(this.water(), 'total_alkalinity'));
-    return sca === 'above'
-      ? 'WATER_KH_ABOVE_SCA'
-      : sca === 'below'
-        ? 'WATER_KH_BELOW_SCA'
-        : '';
-  });
+  protected readonly khHint = computed(() =>
+    this.words.khHint(waterAmount(this.water(), 'total_alkalinity')),
+  );
 
   /** The unit all minerals share, named once in the heading. */
   private readonly mineralUnit = computed(() => {

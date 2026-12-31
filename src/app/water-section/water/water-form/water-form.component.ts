@@ -68,8 +68,6 @@ import { DeepReadonly } from '../../../../stores/core/read-only';
 import {
   parseAmount,
   WATER_FIELD_LABELS,
-  WATER_HARDNESS,
-  WATER_MINERALS,
   WATER_UNIT_KEYS,
   WaterField,
   waterPartText,
@@ -82,13 +80,10 @@ import {
   savedWater,
   sharedUnit,
   UnitField,
+  WaterDraft,
   waterDraft,
-  withUnit,
 } from '../../../../stores/waters/water-form-rules';
-import {
-  hardnessFromIons,
-  khAgainstSca,
-} from '../../../../stores/waters/water-hardness-rules';
+import { hardnessFromIons } from '../../../../stores/waters/water-hardness-rules';
 import {
   presetFields,
   WATER_PRESETS,
@@ -96,94 +91,24 @@ import {
 } from '../../../../stores/waters/water-presets';
 import { waterPicture } from '../../../../stores/waters/water-rules';
 import {
+  Conversions,
+  numbersToBringBack,
+  withUnit,
+} from '../../../../stores/waters/water-unit-rules';
+import {
   injectEquipmentForm,
   openFormModal,
 } from '../../../equipment/equipment-form';
 import { focusControl, whenShown } from '../../../settings/group/focus-setting';
 import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
-
-/**
- * A value of the form: its name with the short name of hardness,
- * alkalinity and dissolved solids below it, the field and its unit as shown;
- * the field is named with the unit in words. The alkalinity tells where it
- * stands against the SCA recommendation.
- */
-interface AmountRow {
-  readonly field: WaterField;
-  readonly id: string;
-  readonly label: string;
-  readonly short: string;
-  /** The unit as shown; nothing while it is unknown. */
-  readonly unit: string;
-  /**
-   * The name of the field, "Calcium, milligrams per litre", in an element
-   * of its own: Ionic takes the names of a field once, so they point to
-   * elements whose text follows the unit.
-   */
-  readonly nameId: string;
-  readonly said: string;
-  /** Where the alkalinity tells of the SCA recommendation; the others none. */
-  readonly hintId: string | null;
-  /** The text with its range "(40–75 ppm)" apart, which never breaks. */
-  readonly hint: { readonly text: string; readonly range: string } | undefined;
-}
-
-/** "KH above … (40–75 ppm)" as the text and the range at its end. */
-function apartRange(text: string): {
-  readonly text: string;
-  readonly range: string;
-} {
-  const match = /^(.*\S)\s+(\([^()]*\))$/su.exec(text);
-  return match ? { text: match[1], range: match[2] } : { text, range: '' };
-}
-
-/**
- * A group of values: hardness and alkalinity, whose unit one row
- * chooses, listed with the dissolved solids, which are always ppm; or the
- * minerals, which stay in their unit, mg/l, named in the heading.
- */
-interface UnitGroup {
-  readonly key: 'hardness' | 'minerals';
-  /** The heading as shown and as said: "Minerals · mg/L". */
-  readonly title: { readonly shown: string; readonly said: string };
-  /** Whether a row chooses the unit of the group. */
-  readonly unitChoice: boolean;
-  readonly fields: readonly UnitField[];
-  readonly unitTitle: string;
-  readonly unitId: string;
-  /** The unit all share as shown, or that they differ. */
-  readonly unit: string;
-  /** "Unit of the hardness, ppm as calcium carbonate". */
-  readonly unitSaid: string;
-  readonly rows: readonly AmountRow[];
-}
-
-/** The groups of the form and the values each lists. */
-const GROUPS = [
-  {
-    key: 'hardness',
-    title: 'WATER_FORM_HARDNESS',
-    unitTitle: 'WATER_FORM_UNIT_HARDNESS',
-    rows: WATER_HARDNESS,
-    fields: ['general_hardness', 'total_alkalinity'],
-  },
-  {
-    key: 'minerals',
-    title: 'WATER_MINERALS',
-    // In mg/l: no unit to choose.
-    unitTitle: '',
-    rows: WATER_MINERALS,
-    fields: WATER_MINERALS as readonly UnitField[],
-  },
-] as const;
-
-/** The short names shown below the name of a value. */
-const SHORT: Partial<Record<WaterField, string>> = {
-  general_hardness: 'WATER_GH_SHORT',
-  total_alkalinity: 'WATER_KH_SHORT',
-  tds: 'WATER_TDS_SHORT',
-};
+import {
+  AmountRow,
+  apartRange,
+  GROUPS,
+  SHORT,
+  UnitGroup,
+} from './water-form-groups';
 
 /** A profile to start a new water from. */
 interface PresetRow {
@@ -319,6 +244,11 @@ export class WaterFormComponent implements OnInit {
       : { ...waterDraft(undefined), ...newWaterUnits(this.words.language()) };
   });
   protected readonly draft = linkedSignal(() => this.initialDraft());
+  /** What the last change of the unit wrote, per value. */
+  private readonly conversions = linkedSignal((): Conversions => {
+    this.initialDraft();
+    return {};
+  });
   protected readonly waterForm = form(this.draft, (path) => {
     // Only spaces are no name either.
     validate(path.name, ({ value }) =>
@@ -442,7 +372,7 @@ export class WaterFormComponent implements OnInit {
     const unit = this.unitShown(key);
     const sca =
       field === 'total_alkalinity'
-        ? khAgainstSca({
+        ? this.words.khHint({
             value: parseAmount(draft.total_alkalinity, this.words.language()),
             unit: WATER_UNIT_KEYS.includes(key) ? key : undefined,
           })
@@ -457,13 +387,7 @@ export class WaterFormComponent implements OnInit {
       nameId: `${id}-name`,
       said: unit ? `${label}, ${this.unitHeard(key)}` : label,
       hintId: field === 'total_alkalinity' ? `${id}-hint` : null,
-      hint: sca
-        ? apartRange(
-            this.words.t(
-              sca === 'above' ? 'WATER_KH_ABOVE_SCA' : 'WATER_KH_BELOW_SCA',
-            ),
-          )
-        : undefined,
+      hint: sca && { ...apartRange(sca.shown), said: sca.said },
     };
   }
 
@@ -578,7 +502,7 @@ export class WaterFormComponent implements OnInit {
   /**
    * The unit of every value of `group`, chosen in a sheet that names each
    * unit in words, too. Values whose units differ keep theirs until one is
-   * chosen; the value is not converted, as before.
+   * chosen, which converts each from its own; the numbers can be taken back.
    */
   protected async chooseUnit(group: UnitGroup): Promise<void> {
     const chosen = await this.chooseUnitOf(
@@ -590,12 +514,74 @@ export class WaterFormComponent implements OnInit {
       })),
       sharedUnit(this.draft(), group.fields),
     );
+    const before = this.draft();
     if (chosen !== undefined) {
-      this.draft.update((draft) => withUnit(draft, group.fields, chosen));
+      const { draft, conversions } = withUnit(
+        before,
+        group.fields,
+        chosen,
+        this.words.language(),
+        this.conversions(),
+      );
+      this.draft.set(draft);
+      this.conversions.set(conversions);
     }
     this.host.nativeElement
       .querySelector<HTMLElement>(`#${group.unitId}`)
       ?.focus();
+    await this.offerUndoOfConversion(before, group.fields);
+  }
+
+  /**
+   * Tells the numbers a change of the unit converted, if any. "Undo" brings
+   * back the numbers of `before` that were not typed over since and keeps the
+   * new unit, which corrects a unit chosen wrongly.
+   */
+  private async offerUndoOfConversion(
+    before: WaterDraft,
+    fields: readonly UnitField[],
+  ): Promise<void> {
+    const after = this.draft();
+    const changed = fields.filter((field) => after[field] !== before[field]);
+    if (changed.length === 0) {
+      return;
+    }
+    const numbers = changed.map((field) => {
+      const value = parseAmount(after[field], this.words.language());
+      const said = this.words.amountSaid({
+        value,
+        unit: after[`${field}_type`],
+      });
+      return `${this.words.t(WATER_FIELD_LABELS[field])} ${said}`;
+    });
+    const undone = await this.uiToast.showUndoToast(
+      'WATER_FORM_CONVERTED',
+      undefined,
+      {
+        ...this.aboveSave(),
+        said: [this.words.t('WATER_FORM_CONVERTED'), ...numbers].join(', '),
+      },
+    );
+    const numbersBefore = numbersToBringBack(
+      before,
+      after,
+      this.draft(),
+      changed,
+    );
+    if (undone && Object.keys(numbersBefore).length > 0) {
+      this.draft.update((draft) => ({ ...draft, ...numbersBefore }));
+      this.uiToast.announceUndone();
+    }
+  }
+
+  /** A message over the save bar, clear of the values just changed. */
+  private aboveSave() {
+    return {
+      until: this.destroyRef,
+      above:
+        this.host.nativeElement.querySelector<HTMLElement>('ion-footer') ??
+        undefined,
+    };
   }
 
   /**
@@ -631,13 +617,7 @@ export class WaterFormComponent implements OnInit {
       {
         value: this.words.amount(calc),
       },
-      {
-        until: this.destroyRef,
-        // Over the save bar, clear of the values just changed.
-        above:
-          this.host.nativeElement.querySelector<HTMLElement>('ion-footer') ??
-          undefined,
-      },
+      this.aboveSave(),
     );
     if (
       undone &&

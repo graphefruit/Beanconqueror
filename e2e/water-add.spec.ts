@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
-import { toast } from './support/toast';
+import { toast, toastButton } from './support/toast';
 import {
   createWaterDataSet,
   startWithWaters,
@@ -152,15 +152,30 @@ test('a custom water starts with the units of the language, one row sets the uni
   ).toHaveCount(0);
   await waterField(page, 'Name').fill('Volvic');
   await waterField(page, 'Calcium, milligrams per litre').fill('11,5');
+  await waterField(
+    page,
+    'General hardness, parts per million as calcium carbonate',
+  ).fill('150');
   await page
     .getByRole('button', {
       name: 'Unit of the hardness, parts per million as calcium carbonate',
     })
     .click();
   await page.getByRole('radio', { name: /^°dH/ }).click();
+  // The hardness is converted, and Undo takes only its number back.
+  const hardness = waterField(
+    page,
+    'General hardness, degrees of German hardness',
+  );
+  await expect(hardness).toHaveValue('8.4');
   await expect(
-    waterField(page, 'General hardness, degrees of German hardness'),
-  ).toBeVisible();
+    page.getByRole('button', {
+      name: 'Unit of the hardness, degrees of German hardness',
+    }),
+  ).toBeFocused();
+  await toastButton(page, 'Hardness converted', 'Undo').click();
+  await expect(hardness).toHaveValue('150');
+  await hardness.fill('8.4');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await dialogsClosed(page);
@@ -171,7 +186,7 @@ test('a custom water starts with the units of the language, one row sets the uni
       calcium: 11.5,
       calcium_type: 'MG_L',
       magnesium_type: 'MG_L',
-      general_hardness: 0,
+      general_hardness: 8.4,
       general_hardness_type: 'DH',
     }),
   );

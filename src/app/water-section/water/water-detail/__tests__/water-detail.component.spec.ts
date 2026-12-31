@@ -76,8 +76,9 @@ describe('WaterDetailComponent', () => {
       WATER_UNIT_SAY_TDS: 'parts per million',
       WATER_MINERALS: 'Minerals',
       WATER_MINERALS_IN: 'Minerals in {{unit}}',
-      WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation (40–75 ppm)',
-      WATER_KH_BELOW_SCA: 'KH below the SCA recommendation (40–75 ppm)',
+      WATER_KH_ABOVE_SCA_IN: 'KH above the SCA recommendation ({{range}})',
+      WATER_KH_BELOW_SCA_IN: 'KH below the SCA recommendation ({{range}})',
+      MILL_STATS_SAY_RANGE: '{{min}} to {{max}}',
       WATER_NO_VALUE: 'no value',
       WATER_BREWS_WITH: 'Brews with this water',
       WATER_TYPE_PURE_COFFEE_WATER: 'Pure Coffee Water',
@@ -144,8 +145,22 @@ describe('WaterDetailComponent', () => {
         total_alkalinity_type: 'PPM' as WATER_UNIT,
       }),
     );
-    expect(element().querySelector('.hint')?.textContent?.trim()).toBe(
-      'KH above the SCA recommendation (40–75 ppm)',
+    expect(element().querySelector('.hint span')?.textContent).toBe(
+      'KH above the SCA recommendation (40–75\u00a0ppm)',
+    );
+
+    // In the unit of the water, and said in words.
+    await show(
+      entry({
+        total_alkalinity: 2,
+        total_alkalinity_type: 'DH' as WATER_UNIT,
+      }),
+    );
+    expect(element().querySelector('.hint span')?.textContent).toBe(
+      'KH below the SCA recommendation (2.2–4.2\u00a0°dH)',
+    );
+    expect(element().querySelector('.hint .visually-hidden')?.textContent).toBe(
+      'KH below the SCA recommendation (2.2 to 4.2 degrees of German hardness)',
     );
 
     await show(

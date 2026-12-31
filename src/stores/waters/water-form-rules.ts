@@ -129,16 +129,3 @@ export function sharedUnit(
   const units = new Set(fields.map((field) => draft[`${field}_type`]));
   return units.size === 1 ? [...units][0] : undefined;
 }
-
-/** `draft` with each of `fields` in `unit`. */
-export function withUnit(
-  draft: WaterDraft,
-  fields: readonly UnitField[],
-  unit: string,
-): WaterDraft {
-  const next = { ...draft };
-  for (const field of fields) {
-    next[`${field}_type`] = unit;
-  }
-  return next;
-}
