@@ -11,6 +11,7 @@ app-list-head {
   padding-block-end: 0;
 }
 
-.customize-list {
+// Named with the column, so it outweighs the margin of every card of rows.
+.column .customize-list {
   margin-block-start: var(--bq-section-gap);
 }

@@ -43,7 +43,7 @@
   <!-- "What do you record?" comes before the accessories. -->
   @if (mode() === 'new') {
     <fieldset class="capture">
-      <legend>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
+      <legend class="bq-section-title">{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
       <ion-list class="bq-rows" inset>
         <ion-radio-group id="preparation-form-presets" [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
           @for (preset of presets(); track preset.value) {
@@ -113,7 +113,7 @@
   } @else {
     <div class="tools">
       <div class="tools-head">
-        <h2 class="head" id="preparation-form-tools-title">{{ 'PREPARATION_FORM_TOOLS' | translate }}</h2>
+        <h2 class="bq-section-title" id="preparation-form-tools-title">{{ 'PREPARATION_FORM_TOOLS' | translate }}</h2>
         @if (mode() === 'edit') {
           <ion-button
             id="preparation-form-tools-manage"

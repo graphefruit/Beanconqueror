@@ -11,6 +11,12 @@
   }
 }
 
+// The row of the folded fields brings its own padding.
+.bq-card.more {
+  margin-block-start: var(--bq-card-gap);
+  padding: 0;
+}
+
 // The model is chosen in a sheet: a filled box like the name field below,
 // its value at the start, the arrow at the end.
 .model {

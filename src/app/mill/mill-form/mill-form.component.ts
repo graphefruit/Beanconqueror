@@ -30,7 +30,6 @@ import {
   IonIcon,
   IonInput,
   IonItem,
-  IonLabel,
   IonList,
   IonTextarea,
   IonToggle,
@@ -46,6 +45,7 @@ import { Mill } from '../../../classes/mill/mill';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
@@ -135,6 +135,7 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     StepperComponent,
     MillScaleComponent,
     MillBurrsComponent,
+    MoreRowComponent,
     IonButton,
     IonButtons,
     IonContent,
@@ -143,7 +144,6 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     IonIcon,
     IonInput,
     IonItem,
-    IonLabel,
     IonList,
     IonTextarea,
     IonToggle,

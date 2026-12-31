@@ -84,7 +84,7 @@ describe('PreparationFormComponent', () => {
   function order(): string[] {
     return [
       ...element().querySelectorAll<HTMLElement>(
-        '#preparation-form-type, #preparation-form-name-label, #preparation-form-note-label, .tools .head, fieldset legend, h2.bq-section-title, #preparation-form-fields',
+        '#preparation-form-type, #preparation-form-name-label, #preparation-form-note-label, legend.bq-section-title, h2.bq-section-title, #preparation-form-fields',
       ),
     ].map(
       (node) =>

@@ -123,29 +123,26 @@ ion-list.bq-rows.type-rows ion-item.after-tile {
 }
 
 .tools {
-  padding: var(--bq-space-4) var(--bq-gutter) 0;
+  padding: 0 var(--bq-gutter);
 }
 
 .tools-head {
   display: flex;
-  align-items: flex-start;
+  // At large text the button moves below the heading instead of being cut off.
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: var(--bq-space-3);
+  gap: 0 var(--bq-space-3);
 
-  // The button keeps its target, centred on the heading, without moving the
-  // heading or the chips below.
+  // The button stands beside the heading, in the room around it.
   ion-button {
-    margin-block: calc(var(--bq-space-3) * -1) calc(var(--bq-space-1) * -1);
+    margin-block: 0;
+    margin-inline: calc(var(--bq-space-1) * -1);
   }
-}
 
-.tools .head {
-  margin: 0;
-  padding-bottom: var(--bq-space-2);
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+  .bq-section-title {
+    padding-inline: 0;
+  }
 }
 
 ion-list.tools-row,
@@ -159,19 +156,10 @@ ion-list.fields-row {
 
 // "What do you record?": asked once, its rows with their fields.
 .capture {
-  margin: var(--bq-space-4) 0 0;
-  padding: var(--bq-space-2) 0 0;
+  margin: 0;
+  padding: 0;
   border: 0;
   min-width: 0;
-
-  // A section title like "Accessories", not a heading of its own size.
-  legend {
-    padding: 0 var(--bq-gutter) var(--bq-space-2);
-    font-size: var(--bq-type-caption);
-    font-weight: 600;
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-  }
 
   ion-item {
     --min-height: 56px;
