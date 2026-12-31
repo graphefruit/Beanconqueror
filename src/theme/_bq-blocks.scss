@@ -397,10 +397,25 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // Tab level: large title on the left.
-  ion-toolbar.bq-head--main ion-title {
-    font-size: var(--bq-type-screen-title);
-    text-align: start;
+  // Tab level: large title on the left, at the edge of the cards below it.
+  ion-toolbar.bq-head--main {
+    --padding-start: var(--bq-gutter);
+    --padding-end: var(--bq-gutter);
+
+    // Their margins would push the title in.
+    ion-buttons:empty {
+      display: none;
+    }
+
+    ion-title {
+      padding-inline: 0;
+      font-size: var(--bq-type-screen-title);
+      text-align: start;
+
+      .subtitle {
+        font-size: var(--bq-type-body);
+      }
+    }
   }
 
   // The bar at the top of a dark head (`app-header` with `dark`): 2 apart, a
@@ -498,14 +513,15 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Section title above a card of rows ────────────────────────────────────
+  // It stands on the page (18/650), larger and stronger than the names it leads.
   // Its text lines up with the edge of the card below.
   .bq-section-title {
     margin: 0;
     padding: var(--bq-group-before) var(--bq-gutter) var(--bq-group-after);
-    font-size: var(--bq-type-caption);
-    font-weight: 600;
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-state-head);
+    font-weight: 650;
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-primary);
   }
 
   // A row of a form that opens a sheet or a page: its label (14) over the
@@ -1183,12 +1199,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // Switches in ink: the coral is kept for the one call to action.
-  ion-list.bq-rows ion-toggle {
-    --track-background-checked: var(--bq-text-primary);
-    --handle-background-checked: var(--bq-surface-card);
-  }
-
   // ── A value set with a stepper, its name before it ───────────────────────
   // At large text sizes the stepper wraps below the name.
   .bq-stepper-row {
@@ -1333,7 +1343,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       padding-inline: calc(var(--knob-size) / 2);
     }
 
-    // Chosen or switched on is red here, in every row. The marks keep their size
+    // Chosen is red here, in every row. The marks keep their size
     // at large text, so the names get the room.
     ion-radio {
       --border-width: var(--bq-control-border-width);
@@ -1350,11 +1360,6 @@ $bq-page: ':where(.bq-page):is(html *)';
       --checkbox-background-checked: var(--bq-action-primary);
       --border-color-checked: var(--bq-action-primary);
       --checkmark-color: var(--bq-action-primary-contrast);
-    }
-
-    ion-toggle {
-      --track-background-checked: var(--bq-action-primary);
-      --handle-background-checked: var(--bq-action-primary-contrast);
     }
 
     ion-list.bq-rows {

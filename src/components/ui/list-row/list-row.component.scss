@@ -486,6 +486,16 @@
   min-height: var(--marks-line);
 }
 
+// Marks beside a word at the end of the title line, such as "Archived", keep
+// off it; at large text they stand below the text.
+@container (min-width: 12.5em) {
+  :host(.object:not(.large-text)) .head:has(.side) + .marks .marks-line {
+    &:not(:empty) {
+      padding-inline-start: var(--bq-space-2);
+    }
+  }
+}
+
 // The one line between head and values, from padding edge to padding edge,
 // 10 from each.
 .rule {

@@ -153,7 +153,14 @@ export class CardSignComponent {
           var(--bq-space-6) + var(--bq-space-1) - var(--bq-touch-target) +
             var(--bq-card-pad)
         );
-      margin-inline: calc(-1 * var(--bq-space-1)) calc(-1 * var(--bq-space-3));
+      /* The symbol fills its button as the text grows, so it takes less of the
+         room before it, and from 24 on it keeps off the rating. */
+      margin-inline: clamp(
+          -1 * var(--bq-space-1),
+          1rem - 20px,
+          var(--bq-space-1)
+        )
+        calc(-1 * var(--bq-space-3));
       padding: 0;
       border: 0;
       border-radius: var(--bq-radius-pill);

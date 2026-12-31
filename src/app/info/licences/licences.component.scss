@@ -7,3 +7,9 @@
   border-top: 1px solid var(--bq-border-subtle);
   padding-top: var(--bq-space-3);
 }
+
+// The rows line up with the title of their card.
+:host ion-item {
+  --padding-start: var(--bq-gutter);
+  --padding-end: var(--bq-gutter);
+}

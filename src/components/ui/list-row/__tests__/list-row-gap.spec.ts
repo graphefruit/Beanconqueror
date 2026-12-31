@@ -12,11 +12,14 @@ import { ListRowComponent } from '../list-row.component';
     panelId="card"
     [objectCard]="object()"
     [line]="line()"
-  />`,
+    [side]="side()"
+    ><span bqMarks class="mark" [hidden]="!side()">★ 4</span></app-list-row
+  >`,
 })
 class HostComponent {
   public readonly object = signal(true);
   public readonly line = signal(true);
+  public readonly side = signal('');
 }
 
 describe('ListRowComponent in a list', () => {
@@ -39,5 +42,17 @@ describe('ListRowComponent in a list', () => {
 
   it('stands 8 off the next card in the compact view', async () => {
     expect(await below(true, false)).toBe('8px');
+  });
+
+  it('keeps its marks 8 off a word at the end of the title line', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.side.set('Archived');
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.width = '320px';
+    await fixture.whenStable();
+    const box = (selector: string) =>
+      host.querySelector(selector).getBoundingClientRect();
+
+    expect(box('.mark').left - box('.side').right).toBeCloseTo(8, 0);
   });
 });

@@ -41,4 +41,17 @@ describe('HeaderComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[role="heading"]'),
     ).toBeNull();
   });
+
+  it('takes the large title of a tab from the head blocks', () => {
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.componentRef.setInput('title', 'Profile');
+    fixture.componentRef.setInput('main', '');
+    fixture.detectChanges();
+
+    const toolbar = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-toolbar',
+    );
+    expect(toolbar.classList).toContain('bq-head');
+    expect(toolbar.classList).toContain('bq-head--main');
+  });
 });

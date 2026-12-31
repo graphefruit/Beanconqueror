@@ -479,6 +479,8 @@ $bq-font-stack-base:
   --bq-type-section: min(1.25rem, 30px);
   --bq-type-group-head: 1.25rem;
   --bq-type-state-head: 1.125rem;
+  // A heading within a form (17/700), such as "More fields".
+  --bq-type-form-head: 1.0625rem;
   // The name over or below a value, and the unit behind it: 13.
   --bq-type-label: 0.8125rem;
   // A value at its place on a card (22), and on the head of a screen (28).
@@ -501,14 +503,10 @@ $bq-font-stack-base:
   --bq-type-backlink: min(1.0625rem, 22px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
-  // Titles of a list (28, at most 32) and of a detail (24, at most 30) grow a
-  // little with the text size: at 200 % the page keeps room for its content.
+  // The title of a list (28, at most 32) grows a little with the text size: at
+  // 200 % the page keeps room for its content.
   --bq-type-page-title: min(var(--bq-type-title), 32px);
-  --bq-type-detail-title: max(
-    var(--bq-type-body),
-    min(var(--bq-type-headline), 30px)
-  );
-  // The name of a brew or bean in its details: 22, at most 34, so the name
+  // The name of an entry in its details: 22, at most 34, so the name
   // stays above its groups at 200 %; never less than 17.
   --bq-type-detail-name: max(1.0625rem, min(1.375rem, 34px));
   // A value a step above the text (20), e.g. a calculated result, grows the

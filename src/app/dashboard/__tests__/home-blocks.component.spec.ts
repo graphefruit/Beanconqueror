@@ -283,6 +283,36 @@ describe('HomeBlocksComponent', () => {
     expect(t.element.querySelector('[data-block="home.low"] .more')).toBeNull();
   });
 
+  it('heads a block 18/650, with 10 to its card, however tall "All" beside it is', async () => {
+    const t = setUp();
+    withMethods(t);
+    await t.render();
+    for (const [name, value] of [
+      ['--bq-type-state-head', '18px'],
+      ['--bq-leading-subhead', '1.3'],
+      ['--bq-group-before', '26px'],
+      ['--bq-group-after', '10px'],
+      ['--bq-gutter', '16px'],
+      ['--bq-touch-target', '44px'],
+      ['--bq-space-3', '12px'],
+      ['--bq-text-primary', 'rgb(1, 2, 3)'],
+    ]) {
+      t.element.style.setProperty(name, value);
+    }
+    const section = t.element.querySelector('[data-block="home.repeat"]');
+    const heading = getComputedStyle(section.querySelector('h2'));
+
+    expect(heading.fontSize).toBe('18px');
+    expect(heading.fontWeight).toBe('650');
+    expect(heading.color).toBe('rgb(1, 2, 3)');
+    expect(getComputedStyle(section).marginTop).toBe('26px');
+    expect(section.querySelector('.more')).not.toBeNull();
+    // 23.4 of the heading and 10 below it.
+    expect(
+      section.querySelector('.head').getBoundingClientRect().height,
+    ).toBeCloseTo(33.4, 0);
+  });
+
   it('repeats the newest brew of each open method, the last first, and names an archived bean', async () => {
     const t = setUp();
     withMethods(t);
@@ -302,6 +332,10 @@ describe('HomeBlocksComponent', () => {
       'Repeat: V60 02, Today 13:40, Bean kiambu, kiambu archived, choose the bean anew',
     );
     expect(t.text('[data-repeat="a"] .note')).toEqual(['kiambu archived']);
+    // The sign of repeating is that of the menu of a bean.
+    expect(rows[0].querySelector('.sign').getAttribute('name')).toBe(
+      'repeat-outline',
+    );
     expect(t.text('[data-repeat] .when')).toEqual([
       'Today 13:40',
       'Today 11:40',

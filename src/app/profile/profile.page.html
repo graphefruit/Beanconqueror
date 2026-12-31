@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header [title]="'NAV_PROFILE' | translate" [subtitle]="nickname()" />
+  <app-header main [title]="'NAV_PROFILE' | translate" [subtitle]="nickname()" />
 </ion-header>
 <ion-content [scrollEvents]="split()" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
   @if (split()) {

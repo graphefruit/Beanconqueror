@@ -274,7 +274,7 @@ test('every settings group, the logs and the folded rows of the devices pass axe
   await expectNoAxeViolations(page);
 });
 
-test('the hint of a Sanremo graph is readable and the log switch fills in ink', async ({
+test('the hint of a Sanremo graph is readable and the log switch fills in red', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
@@ -300,16 +300,16 @@ test('the hint of a Sanremo graph is readable and the log switch fills in ink', 
   });
   await log.click();
   await expect(log).toBeChecked();
-  // The coral is kept for the one call to action.
-  const fillAndInk = () =>
+  // On is red, in light and dark.
+  const fillAndRed = () =>
     log.evaluate((toggle) => {
       const probe = document.createElement('div');
-      probe.style.color = 'var(--bq-text-primary)';
+      probe.style.color = 'var(--bq-action-primary)';
       document.body.append(probe);
-      const ink = getComputedStyle(probe).color;
+      const red = getComputedStyle(probe).color;
       probe.remove();
       const icon = toggle.shadowRoot!.querySelector('.toggle-icon')!;
-      return [getComputedStyle(icon).backgroundColor, ink];
+      return [getComputedStyle(icon).backgroundColor, red];
     });
   for (const dark of [false, true]) {
     await setDarkTheme(page, dark);
@@ -317,11 +317,11 @@ test('the hint of a Sanremo graph is readable and the log switch fills in ink', 
     await expect
       .poll(
         async () => {
-          const [fill, ink] = await fillAndInk();
-          return fill === ink ? 'ink' : `${fill} instead of ${ink}`;
+          const [fill, red] = await fillAndRed();
+          return fill === red ? 'red' : `${fill} instead of ${red}`;
         },
         { message: dark ? 'dark' : 'light' },
       )
-      .toBe('ink');
+      .toBe('red');
   }
 });

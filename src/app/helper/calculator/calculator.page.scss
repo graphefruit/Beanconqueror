@@ -56,6 +56,7 @@ ion-label {
 
 // The result a step larger than the fields above it.
 .field-value {
+  font-family: var(--bq-font-family-digits);
   font-size: var(--bq-type-value-large);
   font-weight: 600;
   line-height: var(--bq-leading-subhead);

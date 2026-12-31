@@ -302,4 +302,17 @@ describe('WaterDetailComponent', () => {
     expect(title?.id).toBe('water-pane-title');
     expect(element().querySelector('h1')).toBeNull();
   });
+
+  it('sets the name 22/600 and the minerals in the digits font', async () => {
+    await show(entry({ calcium: 40 }));
+    element().style.setProperty('--bq-type-detail-name', '22px');
+    element().style.setProperty('--bq-font-family-digits', 'Digits');
+
+    const name = getComputedStyle(element().querySelector('h2.title'));
+    expect(name.fontSize).toBe('22px');
+    expect(name.fontWeight).toBe('600');
+    expect(
+      getComputedStyle(element().querySelector('.field-value')).fontFamily,
+    ).toBe('Digits');
+  });
 });

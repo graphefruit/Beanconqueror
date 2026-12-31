@@ -144,4 +144,13 @@ describe('LicencesComponent', () => {
     expect(click.defaultPrevented).toBe(true);
     expect(cards()[0].querySelector('ion-card-content')).toBeNull();
   });
+
+  it('starts its rows below the title of their card', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--bq-gutter', '16px');
+    const row = getComputedStyle(projectLink(cards()[0]));
+
+    expect(row.getPropertyValue('--padding-start').trim()).toBe('16px');
+    expect(row.getPropertyValue('--padding-end').trim()).toBe('16px');
+  });
 });

@@ -112,11 +112,11 @@ app-bean-origins {
 
 .more-group {
   margin: 0;
-  padding: calc(var(--bq-space-1) * 2.5) var(--bq-space-4) var(--bq-space-1);
-  font-size: var(--bq-type-caption);
-  font-weight: 400;
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-placeholder);
+  padding: var(--bq-space-6) var(--bq-space-4) var(--bq-group-after);
+  font-size: var(--bq-type-form-head);
+  font-weight: 700;
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-primary);
 }
 
 // The edge of a card drawn inside it, as the frames do: a border would take

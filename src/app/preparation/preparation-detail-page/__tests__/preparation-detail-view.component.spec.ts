@@ -403,4 +403,20 @@ describe('PreparationDetailViewComponent', () => {
       'Machine · Bluetooth',
     );
   });
+
+  it('sets the name 22/600 and the numbers in the digits font', async () => {
+    const root = (await render(v60(), { titleId: 'pane-title' }))
+      .nativeElement as HTMLElement;
+    root.style.setProperty('--bq-type-detail-name', '22px');
+    root.style.setProperty('--bq-font-family-digits', 'Digits');
+
+    const name = getComputedStyle(root.querySelector('h2.title'));
+    expect(name.fontSize).toBe('22px');
+    expect(name.fontWeight).toBe('600');
+    for (const number of ['.use b', 'li.tool .value', 'app-value-row .value']) {
+      expect(getComputedStyle(root.querySelector(number)).fontFamily)
+        .withContext(number)
+        .toBe('Digits');
+    }
+  });
 });

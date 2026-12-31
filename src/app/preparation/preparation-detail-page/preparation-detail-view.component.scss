@@ -45,8 +45,8 @@
 
 .title {
   margin: 0;
-  font-size: var(--bq-type-detail-title);
-  font-weight: 700;
+  font-size: var(--bq-type-detail-name);
+  font-weight: 600;
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-primary);
   overflow-wrap: anywhere;
@@ -82,6 +82,7 @@
   }
 
   b {
+    font-family: var(--bq-font-family-digits);
     font-size: var(--bq-type-body);
     font-weight: 600;
     color: var(--bq-text-primary);
@@ -294,6 +295,7 @@
 
 .value {
   margin-inline-start: auto;
+  font-family: var(--bq-font-family-digits);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: end;

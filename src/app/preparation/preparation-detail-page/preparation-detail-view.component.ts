@@ -449,7 +449,8 @@ export class PreparationDetailViewComponent {
       { label: 'PREPARATION_DETAIL_GRIND', value: facts.grind || '–' },
       {
         label: 'PREPARATION_DETAIL_RATING',
-        value: `★ ${this.number(facts.rating, 1)}`,
+        value: this.number(facts.rating, 1),
+        star: true,
       },
     ];
     const said = spokenName([

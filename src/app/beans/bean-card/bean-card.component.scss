@@ -33,3 +33,9 @@
     border-top: 1px solid var(--bq-border-subtle);
   }
 }
+
+// Here it is an action below the portions, no heading as in a form.
+app-more-row {
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+}

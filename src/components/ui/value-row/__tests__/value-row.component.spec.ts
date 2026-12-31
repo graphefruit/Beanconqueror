@@ -101,4 +101,30 @@ describe('ValueRowComponent', () => {
       '150 ppm as calcium carbonate',
     );
   });
+
+  it('sets a value in the digits font, a rating with its star in brass', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.values.set([
+      { label: 'BREWS', value: '12' },
+      { label: 'RATING', value: '4.5', star: true },
+    ]);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--bq-font-family-digits', 'Digits');
+    host.style.setProperty('--bq-brass', 'rgb(1, 2, 3)');
+    host.style.color = 'rgb(4, 5, 6)';
+    const [brews, rating] = host.querySelectorAll('.value');
+
+    expect(getComputedStyle(brews).fontFamily).toBe('Digits');
+    expect(brews.querySelector('.star')).toBeNull();
+    expect(rating.textContent).toBe('★ 4.5');
+    expect(getComputedStyle(rating).color).toBe('rgb(4, 5, 6)');
+    expect(getComputedStyle(rating.querySelector('.star')).color).toBe(
+      'rgb(1, 2, 3)',
+    );
+  });
 });
