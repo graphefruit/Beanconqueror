@@ -1,10 +1,11 @@
-import { computed } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Brew } from '../../../classes/brew/brew';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { AccessoryStore } from '../../accessories/accessory.store';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
 import { StoreHub } from '../../core/store-hub';
 import { lastUseOf, referencedGraph } from '../brew-usage-rules';
@@ -261,11 +262,67 @@ describe('buildBrewsByRef', () => {
 describe('BrewUsageStore', () => {
   let source: FakeStoreSource;
 
+  const replaced = signal<ReadonlyMap<string, { config: { uuid: string } }>>(
+    new Map(),
+  );
+
   beforeEach(() => {
     source = new FakeStoreSource();
+    replaced.set(new Map());
     TestBed.configureTestingModule({
-      providers: [{ provide: UIBrewStorage, useValue: source }],
+      providers: [
+        { provide: UIBrewStorage, useValue: source },
+        { provide: AccessoryStore, useValue: { replaced } },
+      ],
     });
+  });
+
+  it('counts a brew once for a shared accessory it names and made with a tool it stands for', async () => {
+    const store = TestBed.inject(BrewUsageStore);
+    await source.load([
+      storedBrew(
+        {
+          accessories: ['basket', 'tamper'],
+          method_of_preparation_tools: ['tool', 'tool-2'],
+          grind_weight: 18,
+        },
+        1,
+      ),
+      storedBrew(
+        { method_of_preparation_tools: ['tool'], grind_weight: 16 },
+        5,
+      ),
+      storedBrew({ accessories: ['tamper'] }, 3),
+      storedBrew({}, 9),
+      null,
+    ]);
+    const counts = () =>
+      [...store.byAccessory()].map(([uuid, usage]) => [
+        uuid,
+        usage.brews,
+        lastUseOf(usage),
+      ]);
+    expect(counts()).toEqual([
+      ['basket', 1, 1],
+      ['tamper', 2, 3],
+    ]);
+
+    // The section is switched on: the accessories stand for their tools.
+    const basket = { config: { uuid: 'basket' } };
+    replaced.set(
+      new Map([
+        ['tool', basket],
+        ['tool-2', basket],
+      ]),
+    );
+    expect(counts()).toEqual([
+      ['basket', 2, 5],
+      ['tamper', 2, 3],
+    ]);
+    expect(store.byAccessory().get('basket')?.grindWeight).toBe(34);
+
+    source.change([storedBrew({ method_of_preparation_tools: ['tool'] }, 7)]);
+    expect(counts()).toEqual([['basket', 1, 7]]);
   });
 
   it('follows the brews and reads them once per change and kind', async () => {

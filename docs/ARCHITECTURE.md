@@ -471,7 +471,9 @@ writes:
   not all was deleted, and the card then shows a message instead of the
   toast. The cards ask, delete and report through one function,
   `confirmAndDelete()` (`src/stores/delete-flow.ts`). A water and a roasting
-  machine take nothing along.
+  machine take nothing along. Nor does a shared accessory: it is taken out of
+  the brews that name it with one `updateStored`, which leaves everything else
+  in them as stored, and two brews that share their uuid untouched.
   `WaterCommands.delete` (`src/stores/waters/water-commands.ts`) and the
   card `roasting-machine-information-card` first check that the collection of the entry takes writes, take the entry out
   of all brews or beans naming it with one `updateMany`, then remove it.
@@ -987,6 +989,16 @@ new code ◀─signal── CollectionStore      entries
   (`src/stores/waters/water-commands.ts`: add, edit, archive, delete); a
   write that fails tells the user once (`storedOrReported`) and shows no
   success.
+- `AccessoryStore` (`src/stores/accessories/accessory.store.ts`) holds the
+  accessories shared by all preparations. An accessory can stand for tools of
+  preparations (`tool_uuids`); neither the preparations nor their brews are
+  rewritten for that. `replaced` leads from such a tool to its accessory and
+  is empty while the section is switched off; names, usage and choices read
+  only it. `BrewUsageStore.byAccessory` counts a brew once, whether it names
+  the accessory or was made with a tool it stands for. The writes go through
+  `AccessoryCommands`; archiving and deleting with Undo through
+  `AccessoryActionRunner`, which tells the brews that lose the accessory from
+  those that keep their tool.
 - `BaristamodeBrewStore` (`src/stores/baristamode/baristamode-brew.store.ts`)
   holds the shots of the barista mode, their own collection
   (`BARISTAMODE_BREWS`), not brews. The shot list sorts a copy newest first

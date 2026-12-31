@@ -87,7 +87,7 @@ export class SettingsSectionsComponent {
         // The section stays on when a method fails; its water field can still
         // be switched on per method.
         await storedOrReported(this.uiAlert, () =>
-          this.preparationCommands.recordWater(),
+          this.preparationCommands.recordField('water'),
         );
       }
     } catch (error) {

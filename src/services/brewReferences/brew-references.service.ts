@@ -7,6 +7,7 @@ import {
   beanUuidsOfBrew,
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
+import { sharedUuids } from '../../stores/core/stored-entry-fields';
 import {
   assignVessels,
   vesselsToAdd,
@@ -409,18 +410,4 @@ function storedUuids(_entries: readonly unknown[]): Set<unknown> {
     uuids.add(entry?.config?.uuid);
   }
   return uuids;
-}
-
-/** The uuids that more than one of the entries has. */
-function sharedUuids(_entries: readonly (StoredEntry | null)[]): Set<unknown> {
-  const seen = new Set<unknown>();
-  const shared = new Set<unknown>();
-  for (const entry of _entries) {
-    const uuid = entry?.config?.uuid;
-    if (seen.has(uuid)) {
-      shared.add(uuid);
-    }
-    seen.add(uuid);
-  }
-  return shared;
 }

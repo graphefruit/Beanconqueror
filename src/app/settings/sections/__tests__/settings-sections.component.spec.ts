@@ -20,7 +20,7 @@ describe('SettingsSectionsComponent', () => {
   const stored = signal<DeepReadonly<ISettings>>(new Settings());
   let saves: boolean;
   let change: jasmine.Spy<(patch: SettingsPatch) => Promise<boolean>>;
-  let recordWater: jasmine.Spy<() => Promise<boolean>>;
+  let recordField: jasmine.Spy<(field: string) => Promise<boolean>>;
   let showLoadingSpinner: jasmine.Spy;
   let hideLoadingSpinner: jasmine.Spy;
   let showMessage: jasmine.Spy;
@@ -35,7 +35,7 @@ describe('SettingsSectionsComponent', () => {
       }
       return Promise.resolve(saves);
     });
-    recordWater = jasmine.createSpy('recordWater').and.resolveTo(true);
+    recordField = jasmine.createSpy('recordField').and.resolveTo(true);
     showLoadingSpinner = jasmine
       .createSpy('showLoadingSpinner')
       .and.resolveTo();
@@ -52,7 +52,7 @@ describe('SettingsSectionsComponent', () => {
       providers: [
         { provide: SettingsStore, useValue: { settings: stored } },
         { provide: SettingsCommands, useValue: { change } },
-        { provide: PreparationCommands, useValue: { recordWater } },
+        { provide: PreparationCommands, useValue: { recordField } },
         {
           provide: UIAlert,
           useValue: { showLoadingSpinner, hideLoadingSpinner, showMessage },
@@ -101,7 +101,7 @@ describe('SettingsSectionsComponent', () => {
       [{ show_graph_section: true }],
       [{ show_graph_section: false }],
     ]);
-    expect(recordWater).not.toHaveBeenCalled();
+    expect(recordField).not.toHaveBeenCalled();
     expect(showLoadingSpinner).not.toHaveBeenCalled();
   });
 
@@ -113,7 +113,7 @@ describe('SettingsSectionsComponent', () => {
     expect(change.calls.allArgs()).toEqual([
       [{ show_water_section: true, manage_parameters: { water: true } }],
     ]);
-    expect(recordWater).toHaveBeenCalledTimes(1);
+    expect(recordField).toHaveBeenCalledOnceWith('water');
     expect(page.settings().show_water_section).toBeTrue();
     expect(hideLoadingSpinner).toHaveBeenCalled();
     expect(showMessage).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('SettingsSectionsComponent', () => {
     await open().toggle('show_water_section', false);
 
     expect(change.calls.allArgs()).toEqual([[{ show_water_section: false }]]);
-    expect(recordWater).not.toHaveBeenCalled();
+    expect(recordField).not.toHaveBeenCalled();
     expect(showLoadingSpinner).not.toHaveBeenCalled();
   });
 
@@ -134,7 +134,7 @@ describe('SettingsSectionsComponent', () => {
     await page.toggle('show_water_section', true);
 
     expect(page.settings().show_water_section).toBeFalse();
-    expect(recordWater).not.toHaveBeenCalled();
+    expect(recordField).not.toHaveBeenCalled();
     expect(showMessage).toHaveBeenCalledOnceWith(
       'STORAGE_SAVE_FAILED',
       undefined,
@@ -145,7 +145,7 @@ describe('SettingsSectionsComponent', () => {
   });
 
   it('keeps water on and tells the user when the methods could not be saved', async () => {
-    recordWater.and.resolveTo(false);
+    recordField.and.resolveTo(false);
     const page = open();
 
     await page.toggle('show_water_section', true);
@@ -161,7 +161,7 @@ describe('SettingsSectionsComponent', () => {
   });
 
   it('logs an error while recording the water and still hides the spinner', async () => {
-    recordWater.and.rejectWith(new Error('storage full'));
+    recordField.and.rejectWith(new Error('storage full'));
 
     await open().toggle('show_water_section', true);
 

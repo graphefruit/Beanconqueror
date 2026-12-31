@@ -157,7 +157,7 @@ describe('SettingsGroupPage rendered', () => {
         { provide: TextToSpeechService, useValue: { available: true } },
         {
           provide: PreparationCommands,
-          useValue: { recordWater: () => Promise.resolve(true) },
+          useValue: { recordField: () => Promise.resolve(true) },
         },
         { provide: PreparationStore, useValue: { entries: signal([]) } },
         {

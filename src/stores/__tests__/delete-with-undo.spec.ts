@@ -108,6 +108,23 @@ describe('deleteWithUndo', () => {
     );
   });
 
+  it('asks the sheet without dependents when it always asks, and can archive instead', async () => {
+    const always = { name: 'Ode', asksAlways: true };
+
+    expect(await deleteWithUndo(ui, flow(always))).toBe('deleted');
+    expect(steps[0]).toBe('ask');
+    expect(steps.join()).not.toContain('confirm');
+
+    steps = [];
+    expect(
+      await deleteWithUndo(
+        ui,
+        flow({ ...always, ask: () => Promise.resolve('archive') }),
+      ),
+    ).toBe('archived');
+    expect(steps).toEqual(['archive']);
+  });
+
   it('backs up without dependents only once the question is answered, when it always backs up', async () => {
     expect(
       await deleteWithUndo(

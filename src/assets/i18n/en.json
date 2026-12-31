@@ -4360,6 +4360,13 @@
         "BEV_TARED_START": "Tared at the start, vessel not subtracted",
         "BEV_TARED": "Scale tared, vessel not subtracted"
     },
+    "ACCESSORY": {
+        "ARCHIVED_UNDO": "“{{name}}” archived",
+        "UNARCHIVED_UNDO": "“{{name}}” restored",
+        "DELETED_UNDO": "“{{name}}” deleted",
+        "DELETE_SHEET_TEXT_TAKEN": "Brewed with it since combining: {{count}}. These brews keep their values, only without this accessory. Brewed before: {{taken}}. They keep the accessory, which belongs to its method again. All data is backed up first.",
+        "DELETE_SHEET_TEXT_ONLY_TAKEN": "Only brewed with it before combining: {{taken}}. These brews keep the accessory, which belongs to its method again. All data is backed up first."
+    },
     "A11Y": {
         "CELL_VALUE": "{{label}}: {{value}}",
         "CELL_EMPTY": "empty",

@@ -26,6 +26,15 @@ export function withNewCover(
   return [...added, ...photos.filter((photo) => !added.includes(photo))];
 }
 
+/** The change of a stored entry that puts the photos `paths` first (`withNewCover`). */
+export function withPhotosFirst(
+  paths: readonly string[],
+): (entry: { attachments: string[] }) => void {
+  return (entry) => {
+    entry.attachments = withNewCover(entry.attachments ?? [], paths);
+  };
+}
+
 /** Puts photo `index` first; the others keep their order. */
 export function withCover(photos: readonly string[], index: number): string[] {
   if (index <= 0 || index >= photos.length) {

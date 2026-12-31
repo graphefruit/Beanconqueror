@@ -1,8 +1,10 @@
-import { inject, Service, Signal } from '@angular/core';
+import { inject, Injector, Service, Signal } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { accessoriesOfBrew } from '../accessories/accessory-rules';
+import { AccessoryStore } from '../accessories/accessory.store';
 import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
 import {
   field,
@@ -40,6 +42,19 @@ export function buildEquipmentUsage(
   storedBrews: readonly unknown[],
   key: UsageKey,
 ): ReadonlyMap<string, EquipmentUsage> {
+  return buildUsage(storedBrews, (brew) => [
+    key === 'graph' ? referencedGraph(brew) : (field(brew, key, '') as string),
+  ]);
+}
+
+/**
+ * The usage of what `uuidsOf` names of each stored brew, as
+ * `buildEquipmentUsage` counts it; a brew counts for each uuid it has.
+ */
+function buildUsage(
+  storedBrews: readonly unknown[],
+  uuidsOf: (brew: Record<string, unknown>) => Iterable<string>,
+): ReadonlyMap<string, EquipmentUsage> {
   const usage = new Map<
     string,
     Mutable<EquipmentUsage> & { beans: Set<unknown>; lastAt: unknown }
@@ -53,36 +68,34 @@ export function buildEquipmentUsage(
         unix_timestamp?: unknown;
       } | null
     )?.unix_timestamp;
-    const uuid =
-      key === 'graph'
-        ? referencedGraph(brew)
-        : (field(brew, key, '') as string);
-    let sum = usage.get(uuid);
-    if (!sum) {
-      sum = {
-        brews: 0,
-        grindWeight: 0,
-        quantity: 0,
-        beans: new Set(),
-        lastBrew: brew,
-        lastAt: at,
-      };
-      usage.set(uuid, sum);
-    } else if ((at as number) > (sum.lastAt as number)) {
-      sum.lastBrew = brew;
-      sum.lastAt = at;
-    }
-    sum.brews++;
-    sum.grindWeight += numberField(brew, 'grind_weight');
-    const beverage = numberField(brew, 'brew_beverage_quantity');
-    sum.quantity +=
-      beverage > 0 ? beverage : numberField(brew, 'brew_quantity');
-    if (hasBeanParts(brew)) {
-      for (const bean of beanUuidsOfBrew(brew)) {
-        sum.beans.add(bean);
+    for (const uuid of uuidsOf(brew)) {
+      let sum = usage.get(uuid);
+      if (!sum) {
+        sum = {
+          brews: 0,
+          grindWeight: 0,
+          quantity: 0,
+          beans: new Set(),
+          lastBrew: brew,
+          lastAt: at,
+        };
+        usage.set(uuid, sum);
+      } else if ((at as number) > (sum.lastAt as number)) {
+        sum.lastBrew = brew;
+        sum.lastAt = at;
       }
-    } else {
-      sum.beans.add(field(brew, 'bean', ''));
+      sum.brews++;
+      sum.grindWeight += numberField(brew, 'grind_weight');
+      const beverage = numberField(brew, 'brew_beverage_quantity');
+      sum.quantity +=
+        beverage > 0 ? beverage : numberField(brew, 'brew_quantity');
+      if (hasBeanParts(brew)) {
+        for (const bean of beanUuidsOfBrew(brew)) {
+          sum.beans.add(bean);
+        }
+      } else {
+        sum.beans.add(field(brew, 'bean', ''));
+      }
     }
   }
   return usage;
@@ -130,14 +143,16 @@ export function buildBrewsByRef(
 
 /**
  * Brew count, weights, beans and last brew of every grinder, preparation
- * method and water for their cards, and the brews of each of them and of each
- * bean, from the stored brews without building brew instances. Recomputed
- * once after each change of the brews, when it is read next.
+ * method, water and shared accessory for their cards, and the brews of each
+ * bean and of the equipment, from the stored brews without building brew
+ * instances. Recomputed once after each change of the brews, when it is read
+ * next.
  */
 @Service()
 export class BrewUsageStore {
   private readonly brews = inject(UIBrewStorage);
   private readonly hub = inject(StoreHub);
+  private readonly injector = inject(Injector);
   private readonly version = collectionVersion(this.brews);
 
   public readonly byMill = this.usageBy('mill');
@@ -146,6 +161,17 @@ export class BrewUsageStore {
   public readonly byVessel = this.usageBy('vessel');
   /** The brews brewed against each reference curve of the library. */
   public readonly byGraph = this.usageBy('graph');
+  /**
+   * The brews made with each shared accessory: those that name it and those
+   * made with a tool it stands for, each once.
+   */
+  public readonly byAccessory = this.settledUsage(() => {
+    // Created late: most screens that count brews ask for no accessory.
+    const replaced = this.injector.get(AccessoryStore).replaced();
+    return buildUsage(this.brews.getRawEntries(), (brew) =>
+      accessoriesOfBrew(brew, replaced),
+    );
+  });
 
   private readonly brewsByRef: Record<
     BrewRefKey,
@@ -196,11 +222,19 @@ export class BrewUsageStore {
   }
 
   private usageBy(key: UsageKey): Signal<ReadonlyMap<string, EquipmentUsage>> {
+    return this.settledUsage(() =>
+      buildEquipmentUsage(this.brews.getRawEntries(), key),
+    );
+  }
+
+  private settledUsage(
+    read: () => ReadonlyMap<string, EquipmentUsage>,
+  ): Signal<ReadonlyMap<string, EquipmentUsage>> {
     return readSettled(
       this.hub,
       this.brews,
       this.version,
-      () => buildEquipmentUsage(this.brews.getRawEntries(), key),
+      read,
       new Map<string, EquipmentUsage>(),
     );
   }

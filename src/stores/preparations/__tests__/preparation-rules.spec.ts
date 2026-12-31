@@ -18,7 +18,7 @@ import {
   toolsMatching,
   toolUses,
   toolUsesAcross,
-  withWaterRecorded,
+  withFieldRecorded,
 } from '../preparation-rules';
 
 const { OPEN, ARCHIVE } = PREPARATION_SEGMENT;
@@ -547,7 +547,7 @@ describe('brewsWithoutTool', () => {
   });
 });
 
-describe('withWaterRecorded', () => {
+describe('withFieldRecorded', () => {
   function stored(uuid: string, water: boolean): IPreparation {
     const preparation = new Preparation();
     preparation.config.uuid = uuid;
@@ -559,7 +559,7 @@ describe('withWaterRecorded', () => {
     const without = stored('without', false);
     const entries = [without, stored('with', true)];
 
-    const changed = withWaterRecorded(entries);
+    const changed = withFieldRecorded(entries, 'water');
 
     expect(changed.map((each) => each.config.uuid)).toEqual(['without']);
     expect(changed[0].manage_parameters.water).toBeTrue();
@@ -569,8 +569,20 @@ describe('withWaterRecorded', () => {
     expect(without.manage_parameters.water).toBeFalse();
   });
 
+  it('switches the tools on the same way, and nothing else', () => {
+    const entry = stored('a', false);
+    entry.manage_parameters.method_of_preparation_tool = false;
+
+    const [changed] = withFieldRecorded([entry], 'method_of_preparation_tool');
+
+    expect(changed.manage_parameters).toEqual({
+      ...entry.manage_parameters,
+      method_of_preparation_tool: true,
+    });
+  });
+
   it('changes nothing when every method records the water', () => {
-    expect(withWaterRecorded([stored('a', true)])).toEqual([]);
+    expect(withFieldRecorded([stored('a', true)], 'water')).toEqual([]);
   });
 });
 

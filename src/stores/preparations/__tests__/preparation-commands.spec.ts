@@ -120,7 +120,7 @@ describe('PreparationCommands', () => {
     await storage.reinitializeStorage();
     const writes = db.writes('PREPARATION');
 
-    expect(await commands.recordWater()).toBeTrue();
+    expect(await commands.recordField('water')).toBeTrue();
 
     expect(db.writes('PREPARATION')).toBe(writes + 1);
     expect(stored().map((each) => each.manage_parameters.water)).toEqual([
@@ -142,7 +142,7 @@ describe('PreparationCommands', () => {
     await storage.reinitializeStorage();
     db.failingWrites.add('PREPARATION');
 
-    expect(await commands.recordWater()).toBeFalse();
+    expect(await commands.recordField('water')).toBeFalse();
 
     expect(stored().map((each) => each.manage_parameters.water)).toEqual([
       false,

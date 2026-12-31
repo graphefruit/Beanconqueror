@@ -2,6 +2,7 @@ import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { StorageClass } from '../../classes/storageClass';
+import { UIAccessoryStorage } from '../../services/uiAccessoryStorage';
 import { UIAlert } from '../../services/uiAlert';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -30,6 +31,7 @@ const STORAGES: Record<string, Type<StorageClass>> = {
   ROASTING_MACHINES: UIRoastingMachineStorage,
   WATER: UIWaterStorage,
   VESSEL: UIVesselStorage,
+  ACCESSORY: UIAccessoryStorage,
   GRAPH: UIGraphStorage,
 };
 
@@ -80,6 +82,7 @@ describe('DeleteCommands', () => {
       'deleteRoastingMachine',
       'deleteWater',
       'deleteVessel',
+      'deleteAccessory',
       'deleteGraph',
       'deleteBrew',
     ] as const) {
@@ -1240,6 +1243,128 @@ describe('DeleteCommands', () => {
     });
   });
 
+  describe('a shared accessory, keeping the brews made with it', () => {
+    const named = (uuid: string, ...accessories: string[]) =>
+      stored(uuid, { accessories }, 2);
+    const seed = (brews: Stored[]): Record<string, Stored[]> => ({
+      ACCESSORY: [stored('kept'), stored('doomed', {}, 4)],
+      BREWS: brews,
+    });
+    const brewsNow = () => database.values.get('BREWS') as Stored[];
+
+    it('takes it out of 30,000 brews with one save, then deletes it', async () => {
+      await start(
+        seed(
+          Array.from({ length: 30_000 }, (_, i) =>
+            i % 2 === 0
+              ? named(`brew-${i}`, 'doomed')
+              : named(`brew-${i}`, 'kept', 'doomed'),
+          ),
+        ),
+      );
+      expect(commands.accessoryBrewCount('doomed')).toBe(30_000);
+
+      expect(await commands.deleteAccessory('doomed')).toBe('deleted');
+
+      expect(database.written()).toEqual([
+        NOTE,
+        'BREWS',
+        'ACCESSORY',
+        'DELETION_JOURNAL',
+      ]);
+      const [first, second] = brewsNow();
+      expect('accessories' in first).toBeFalse();
+      expect(second.accessories).toEqual(['kept']);
+      expect(brewsNow().length).toBe(30_000);
+      expect(
+        brewsNow().every(
+          (brew, i) =>
+            brew.config.uuid === `brew-${i}` &&
+            brew.config.rev === 3 &&
+            (i % 2 === 0
+              ? !('accessories' in brew)
+              : (brew.accessories as string[]).join() === 'kept'),
+        ),
+      ).toBeTrue();
+      expect(database.uuids('ACCESSORY')).toEqual(['kept']);
+      expect(noted()).toEqual(['doomed']);
+      expect(commands.accessoryBrewCount('doomed')).toBe(0);
+    });
+
+    it('changes nothing else of a brew that lacks fields and keeps numbers as text', async () => {
+      const older = {
+        grind_weight: '16,5',
+        brew_quantity: '250',
+        rating: null as number | null,
+        method_of_preparation_tools: ['doomed'],
+        from_a_newer_version: { kept: true },
+      };
+      await start(
+        seed([
+          stored('older', { ...older, accessories: ['doomed'] }, 2),
+          named('other', 'kept'),
+        ]),
+      );
+
+      expect(await commands.deleteAccessory('doomed')).toBe('deleted');
+
+      const { config, ...rest } = brewsNow()[0];
+      expect(rest).toEqual(older);
+      expect(config.rev).toBe(3);
+      expect(brewsNow()[1]).toEqual(named('other', 'kept'));
+    });
+
+    it('leaves both of two brews that share a uuid as they are, and is deleted', async () => {
+      const twins = [
+        stored('twin', { accessories: ['doomed'], note: 'first' }, 2),
+        stored('twin', { accessories: ['doomed'], note: 'second' }, 2),
+      ];
+      await start(seed([...twins, named('single', 'doomed')]));
+
+      expect(await commands.deleteAccessory('doomed')).toBe('deleted');
+
+      expect(brewsNow().slice(0, 2)).toEqual(twins);
+      expect('accessories' in brewsNow()[2]).toBeFalse();
+      expect(database.uuids('ACCESSORY')).toEqual(['kept']);
+    });
+
+    it('keeps it and its brews when the brews cannot be saved', async () => {
+      const brews = [named('brew', 'doomed')];
+      await start(seed(brews));
+      database.failingWrites.add('BREWS');
+
+      expect(await commands.deleteAccessory('doomed')).toBe('reported');
+
+      expect(database.uuids('ACCESSORY')).toEqual(['kept', 'doomed']);
+      expect(brewsNow()).toEqual(brews);
+      expect(storages.BREWS.getRawEntries()).toEqual(brews);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+
+    it('is deleted at the next start when the app ended after its brews were saved', async () => {
+      await start(seed([named('brew', 'doomed')]));
+      // The app ends before the accessory is removed.
+      const removing = storages.ACCESSORY.applyChanges.bind(storages.ACCESSORY);
+      spyOn(storages.ACCESSORY, 'applyChanges').and.callFake((changes) =>
+        changes.remove?.length
+          ? new Promise(() => undefined)
+          : removing(changes),
+      );
+      void commands.deleteAccessory('doomed');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect('accessories' in brewsNow()[0]).toBeFalse();
+      expect(database.uuids('ACCESSORY')).toEqual(['kept', 'doomed']);
+      expect(database.values.has(NOTE)).toBeTrue();
+      (storages.ACCESSORY.applyChanges as jasmine.Spy).and.callFake(removing);
+
+      await commands.finishInterrupted();
+
+      expect(database.uuids('ACCESSORY')).toEqual(['kept']);
+      expect(database.uuids('BREWS')).toEqual(['brew']);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+  });
+
   describe('a reference curve, leaving its brews without a reference', () => {
     const against = (type: string, uuid: string) => ({
       reference_flow_profile: { type, uuid },
@@ -1541,6 +1666,11 @@ describe('DeleteCommands', () => {
     { command: 'deleteWater', key: 'WATER', brew: { water: 'doomed' } },
     { command: 'deleteVessel', key: 'VESSEL', brew: { vessel: 'doomed' } },
     {
+      command: 'deleteAccessory',
+      key: 'ACCESSORY',
+      brew: { accessories: ['doomed'] },
+    },
+    {
       command: 'deleteGraph',
       key: 'GRAPH',
       brew: { reference_flow_profile: { type: 'GRAPH', uuid: 'doomed' } },
@@ -1671,6 +1801,11 @@ describe('DeleteCommands', () => {
         }),
       },
       { key: 'WATER', dependentKey: 'BREWS', fields: (water) => ({ water }) },
+      {
+        key: 'ACCESSORY',
+        dependentKey: 'BREWS',
+        fields: (accessory) => ({ accessories: [accessory] }),
+      },
     ];
     const STARTED = Date.now() - 60_000;
     const DAY = 24 * 60 * 60 * 1000;
@@ -1707,6 +1842,7 @@ describe('DeleteCommands', () => {
           GREEN_BEANS: [],
           ROASTING_MACHINES: [],
           WATER: [],
+          ACCESSORY: [],
           BREWS: [],
           [key]: [stored('kept'), stored('doomed', {}, 4)],
           [dependentKey]: dependents,
