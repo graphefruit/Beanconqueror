@@ -21,7 +21,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
  * room for the branches that were open then.
  */
 const LARGEST_KNOT = 80;
-const IN_KNOTS = 132;
+const IN_KNOTS = 127;
 
 type Imports = ReadonlyMap<string, readonly string[]>;
 
