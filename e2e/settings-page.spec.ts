@@ -560,7 +560,7 @@ test.describe('at 320 pt', () => {
       });
       await expect(title).toBeVisible();
       const drawn = await title.evaluate((heading) => ({
-        head: heading.closest('ion-header')!.getBoundingClientRect().height,
+        head: heading.closest<HTMLElement>('ion-header')!.offsetHeight,
         size: getComputedStyle(heading).fontSize,
         cut:
           heading.scrollWidth > heading.clientWidth ||
