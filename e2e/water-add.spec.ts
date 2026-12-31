@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
@@ -286,12 +286,12 @@ for (const textSize of ['100%', '200%']) {
 
         // The range of the hint stays in its card.
         const range = page.getByText(/^\([^()]*\)$/).filter({ visible: true });
-        const card = page.locator('.bq-card').filter({ has: range });
-        const right = async (part: Locator) => {
-          const box = await part.boundingBox();
-          return box!.x + box!.width;
-        };
-        expect(await right(range)).toBeLessThanOrEqual(await right(card));
+        const past = await range.evaluate(
+          (part) =>
+            part.getBoundingClientRect().right -
+            part.closest('.bq-card')!.getBoundingClientRect().right,
+        );
+        expect(past).toBeLessThanOrEqual(0);
       });
     }
   });
