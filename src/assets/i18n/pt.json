@@ -1060,7 +1060,6 @@
     "SHARE_BEAN_URL": "Compartilhar como URL",
     "SHARE_BEAN_IMAGE": "Compartilhar como imagem",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Parar extração automaticamente",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Esta configuração é usada apenas para extrações do tipo 'espresso'. A extração será automaticamente interrompida quando nenhum fluxo for detectado.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "A proporção de extração será calculada com este valor para todas as extrações, exceto para 'espresso'",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "A proporção de extração será calculada com este valor apenas para extrações do tipo 'espresso'",
     "ONLY_BEST_BREWS": "So as melhores extrações",

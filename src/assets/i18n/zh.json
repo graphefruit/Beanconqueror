@@ -1060,7 +1060,6 @@
     "SHARE_BEAN_URL": "以URL方式分享",
     "SHARE_BEAN_IMAGE": "以图像方式分享",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "浓缩咖啡 - 自动停止冲泡",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "此设置仅适用于'浓缩咖啡'类型的冲泡方式。当不再检测到流量变化时，冲泡将自动停止。",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "该值将用于计算所有冲泡方式的冲泡比例，但不适用于'浓缩咖啡'类型。",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "该值仅用于计算'浓缩咖啡'类型的冲泡方式的冲泡比例。",
     "ONLY_BEST_BREWS": "只显示最佳冲泡",

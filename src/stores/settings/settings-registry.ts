@@ -165,7 +165,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'bluetooth_scale_espresso_stop_on_no_weight_change',
       alsoField: 'bluetooth_scale_espresso_stop_on_no_weight_change_min_flow',
       labelKey: `${STEPPER}ESPRESSO_STOP_BELOW`,
-      descKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION',
+      descKey: 'SMART_SCALE_ESPRESSO_STOP_BELOW_HINT',
       searchKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE',
     },
     {

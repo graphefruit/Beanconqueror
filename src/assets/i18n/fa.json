@@ -1149,7 +1149,6 @@
     "SHARE_BEAN_URL": "اشتراک‌گذاری به‌صورت پیوند",
     "SHARE_BEAN_IMAGE": "اشتراک‌گذاری به‌صورت تصویر",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "اسپرسو - توقف خودکار عصاره‌گیری",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "این تنظیم فقط برای دم‌آوری از نوع اسپرسو استفاده می‌شود. در صورت تشخیص ندادن جریان، عصاره‌گیری به‌طور خودکار متوقف می‌شود.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "نسبت دم‌آوری برای همه روش‌ها به‌جز اسپرسو با این مقدار محاسبه می‌شود",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "نسبت دم‌آوری فقط برای اسپرسو با این مقدار محاسبه می‌شود",
     "SMART_SCALE_DID_NOT_SEND_ANY_WEIGHT_DESCRIPTION": "به نظر می‌رسد ترازوی بلوتوثی به‌درستی متصل نشده است. این اتفاق معمولاً در دستگاه‌های iOS با ترازوهای Acaia رخ می‌دهد. ترازو را دوباره متصل کنید و مطمئن شوید کارت وزن به‌روزرسانی می‌شود.",

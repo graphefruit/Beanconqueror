@@ -1060,7 +1060,6 @@
     "SHARE_BEAN_URL": "URL olarak paylaş",
     "SHARE_BEAN_IMAGE": "Resim olarak paylaş",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Demlemeyi otomatik olarak durdur",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Bu ayar yalnızca 'espresso' türündeki hazırlama yöntemleri için kullanılır. Akış değişikliği algılanmadığında demleme otomatik olarak durdurulur.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Bu değerle tüm hazırlama yöntemleri için demleme oranı hesaplanabilir, ancak 'espresso' türü için değildir",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Bu değerle sadece 'espresso' türü hazırlama yöntemleri için demleme oranı hesaplanabilir",
     "ONLY_BEST_BREWS": "Sadece en iyi demlemeler",

@@ -1,5 +1,6 @@
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import fr from '../../../assets/i18n/fr.json';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
@@ -199,6 +200,13 @@ function settings(fields: Partial<ISettings> = {}): ISettings {
 }
 
 describe('settings registry', () => {
+  it('shows no hint on the espresso stop that leaves out its conditions in a language not translated yet', () => {
+    const hint = settingEntry('scale.espressoStop')?.descKey;
+
+    expect(translated(en, hint)).toContain('5 seconds and 1 : 1');
+    expect(translated(fr, hint) ?? '').toMatch(/^$|5/);
+  });
+
   const dictionaries: Record<string, Translations> = { en, de };
 
   it('gives every entry its own id', () => {

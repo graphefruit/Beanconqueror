@@ -1060,7 +1060,6 @@
     "SHARE_BEAN_URL": "Κοινή χρήση ως URL",
     "SHARE_BEAN_IMAGE": "Κοινή χρήση ως εικόνα",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Εσπρέσο - Αυτόματη διακοπή παρασκευής",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Αυτή η ρύθμιση χρησιμοποιείται μόνο για παρασκευάσματα τύπου 'εσπρέσο'. Η παρασκευή θα σταματήσει αυτόματα όταν δεν ανιχνευτεί ροή.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Η αναλογία παρασκευής θα υπολογιστεί με αυτή την τιμή για όλες τις παρασκευές, αλλά όχι για τον τύπο 'εσπρέσο'",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Η αναλογία παρασκευής θα υπολογίζεται με αυτή την τιμή μόνο για παρασκευές τύπου 'εσπρέσο'",
     "ONLY_BEST_BREWS": "Μόνο οι καλύτερες παρασκευές",

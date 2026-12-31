@@ -1060,7 +1060,6 @@
     "SHARE_BEAN_URL": "Sdílet jako URL",
     "SHARE_BEAN_IMAGE": "Sdílet jako obrázek",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso – Automatické zastavení extrakce",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Toto nastavení se používá pouze pro nápoje typu „espresso“. Extrakce se automaticky zastaví, jakmile není detekován žádný průtok.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Poměr přípravy se pro všechny nápoje vypočítá s touto hodnotou, ale ne pro typ „espresso“",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Poměr extrakce bude vypočítán s touto hodnotou pouze u nápojů typu „espresso“",
     "ONLY_BEST_BREWS": "Jen ty nejlepší přípravy vaření",

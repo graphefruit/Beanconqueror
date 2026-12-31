@@ -88,7 +88,7 @@
         unit="g/s" [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS_PER_SECOND' | translate" [min]="0.05" [max]="1" [step]="0.01"
         [value]="steppers().espressoStop.value" [off]="steppers().espressoStop.off"
         (valueChange)="editor.change(offPatch('espressoStop', $event))" (announce)="announce($event)" />
-      <p class="bq-stepper-hint">{{ "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION" | translate }}</p>
+      <p class="bq-stepper-hint">{{ "SMART_SCALE_ESPRESSO_STOP_BELOW_HINT" | translate }}</p>
     </div>
   </ion-item>
   <ion-item>

@@ -1060,7 +1060,6 @@
     "SHARE_BEAN_URL": "Bagikan sebagai URL",
     "SHARE_BEAN_IMAGE": "Bagikan sebagai gambar",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Stop seduhan otomatis",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Setting ini hanya digunakan untuk brews jenis 'espresso'. Minuman akan berhenti secara otomatis ketika tidak ada aliran yang terdeteksi.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Rasio minuman akan dihitung dengan nilai ini untuk semua seduhan, tetapi tidak untuk jenis 'espresso'",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Rasio seduhan akan dihitung dengan nilai ini hanya untuk jenis 'espresso'",
     "ONLY_BEST_BREWS": "Hanya seduhan terbaik",
