@@ -1,5 +1,6 @@
 import { IGrindScale } from '../../../interfaces/mill/iMill';
 import { buildEquipmentUsage } from '../../brews/brew-usage.store';
+import { burrUses } from '../burr-rules';
 import { millGrindStats } from '../grind-stats';
 import { lastEnteredGrind } from '../last-grind';
 import { millCardFacts } from '../mill-card-rules';
@@ -154,6 +155,46 @@ describe('millGrindStats', () => {
         'en',
       ).lastGrind,
     ).toBe('14');
+  });
+
+  it('agrees with each burrs of the grinder on their last grind size', () => {
+    const df64 = {
+      ...mill(CLICKS),
+      burrs: ['c40', 'ssp'].map((uuid, index) => ({
+        config: { uuid, unix_timestamp: index + 1 },
+        name: uuid,
+        archived: false,
+      })),
+    };
+    const brews = [
+      brew({ at: 1, grind: '20' }),
+      { ...brew({ at: 5, grind: '22', bean: 'kenia' }), mill_speed: 900 },
+      brew({ at: 9, grind: '', bean: 'kenia' }),
+      brew({ at: 3, grind: '30', burr: 'ssp' }),
+      brew({ at: 4, grind: '31', burr: 'ssp', prep: 'aeropress' }),
+      brew({ at: 8, grind: '0', burr: 'ssp' }),
+    ];
+    const uses = burrUses(brews, df64);
+    const { rows } = millGrindStats(brews, df64);
+    const latest = ['c40', 'ssp'].map(
+      (uuid) =>
+        rows
+          .filter((row) => row.burr === uuid)
+          .map((row) => row.last)
+          .filter((last) => last !== undefined)
+          .sort((a, b) => b.at - a.at)[0],
+    );
+
+    expect(latest.map((last) => [last.text, last.speed])).toEqual([
+      ['22', 900],
+      ['31', undefined],
+    ]);
+    expect(
+      ['c40', 'ssp'].map((uuid) => [
+        uses.get(uuid)?.lastGrind,
+        uses.get(uuid)?.lastSpeed,
+      ]),
+    ).toEqual(latest.map((last) => [last.text, last.speed]));
   });
 
   it('ranks the trophy first, then the rating, then the newest brew', () => {

@@ -540,6 +540,19 @@ describe('burrChoices', () => {
     ]);
   });
 
+  it('gives the grind entered last where the latest brew has none', () => {
+    const brews = [
+      brew({ at: CREATED + 600, grind: '14.5' }),
+      brew({ at: CREATED + 700, grind: '' }),
+      brew({ at: CREATED + 800, grind: '0' }),
+      brew({ at: CREATED + 900, burr: 'ssp', grind: '' }),
+    ];
+
+    expect(
+      burrChoices(mill([BASE, SSP]), brews).map((row) => row.lastGrind),
+    ).toEqual(['14.5', '']);
+  });
+
   it('keeps the archived burrs of an edited brew as a row of its own', () => {
     const old = burr('old', { archived: true });
     const oneLeft = mill([{ ...BASE, archived: true }, old, SSP]);
