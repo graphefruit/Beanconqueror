@@ -50,8 +50,6 @@
   // Inactive icons draw a white glyph on it: 4.54:1; the disc is 4.54:1 on
   // white cards and 3.29:1 on the page.
   --beanconqueror-icon-color-inactive: #767676;
-  --beanconqueror-icon-star-full-color: #504027;
-  --beanconqueror-icon-star-empty-color: #bfb9b0;
 
   --beanconqueror-background-highlight-color: #ffacab;
 
@@ -133,8 +131,6 @@
   // 3.84:1 on cards, 4.56:1 on the page. Light mode needs none.
   --beanconqueror-icon-color-inactive: #363636;
   --beanconqueror-icon-edge-inactive: var(--bq-border-strong);
-  --beanconqueror-icon-star-full-color: #bdb5a8;
-  --beanconqueror-icon-star-empty-color: #38342e;
 
   --ion-color-inactive: #555555;
 }

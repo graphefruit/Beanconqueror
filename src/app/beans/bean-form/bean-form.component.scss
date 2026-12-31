@@ -8,15 +8,15 @@
 }
 
 // The cards of the page hold cells and rows edge to edge; the cells and rows
-// keep the text edge themselves. Cards stand 10 apart, 6 below their title.
+// keep the text edge themselves.
 .group {
-  margin-block-start: calc(var(--bq-space-1) * 2.5);
+  margin-block-start: var(--bq-card-gap);
   padding: 0;
   overflow: visible;
 }
 
 .bq-form-group-title + .group {
-  margin-block-start: calc(var(--bq-space-1) * 1.5);
+  margin-block-start: 0;
 }
 
 // A switch row: a control of 44 and the room of the cells above and below

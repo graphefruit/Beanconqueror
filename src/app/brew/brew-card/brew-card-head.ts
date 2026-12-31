@@ -31,6 +31,7 @@ export function brewLineWraps(textScale: number): boolean {
       display: block;
       margin-block-start: calc(var(--bq-space-1) / 2);
       overflow: hidden;
+      font-family: var(--bq-font-family-digits);
       font-size: 0.9375rem;
       font-weight: 600;
       line-height: var(--bq-leading-caption);
@@ -41,6 +42,7 @@ export function brewLineWraps(textScale: number): boolean {
 
     .unit,
     .joint {
+      font-family: var(--bq-font-family-brand);
       font-size: var(--bq-type-caption);
       font-weight: 400;
       color: var(--bq-text-secondary);

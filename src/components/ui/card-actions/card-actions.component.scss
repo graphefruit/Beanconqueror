@@ -62,7 +62,7 @@
   margin-inline-start: auto;
 }
 
-// The heart as it stood in the head: coral, no ring, 28 wide; its touch
+// The heart as it stood in the head: no ring, 28 wide; its touch
 // target reaches 44 into the gaps beside it.
 .heart {
   flex: none;
@@ -70,7 +70,7 @@
   height: 40px;
   padding: 0;
   border: 0;
-  color: var(--bq-text-accent);
+  color: var(--bq-heart);
 
   &::after {
     inset-inline: calc(-1 * var(--bq-space-2));

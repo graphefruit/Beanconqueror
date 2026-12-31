@@ -64,11 +64,11 @@
   }
 }
 
-// Heading of a group: 18/700 in the colour of the text.
+// Heading of a group: 20/700 in the colour of the text.
 .title {
   margin: 0;
-  padding: var(--bq-section-gap) var(--bq-gutter) var(--bq-head-gap);
-  font-size: var(--bq-type-lead);
+  padding: var(--bq-group-before) var(--bq-gutter) var(--bq-group-after);
+  font-size: var(--bq-type-section);
   font-weight: 700;
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-primary);

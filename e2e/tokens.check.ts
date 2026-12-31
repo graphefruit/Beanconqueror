@@ -34,8 +34,11 @@ const SCOPES: Record<Mode, readonly string[]> = {
   dark: [':root', '.ion-palette-dark', ':root.md', ':root.ion-palette-dark.md'],
 };
 
+// What a phone of 320 changes; it does not count for the widths above.
+const NARROW = /@media \(max-width: 320px\) \{\s*:root \{([^}]*)\}\s*\}/;
+
 // In the order in which the app loads them (angular.json).
-const LOADED = stylesheet('src/theme/variables.scss') + CSS;
+const LOADED = stylesheet('src/theme/variables.scss') + CSS.replace(NARROW, '');
 
 const RULES = [...LOADED.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
   ([, selectors, body]) => ({
@@ -222,6 +225,63 @@ describe('the corners', () => {
   });
 });
 
+describe('headings and the room around them', () => {
+  const px = (name: string, from = DECLARED.light) => {
+    const value = from.get(name);
+    assert.ok(value, `${name} is not declared`);
+    const [, number, unit] = value.match(/^(?:min\()?([\d.]+)(rem|px)/) ?? [];
+    return Number(number) * (unit === 'rem' ? 16 : 1);
+  };
+
+  test('a section leads its rows: larger than a name, a name larger than a hint', () => {
+    const sizes = [
+      '--bq-type-section',
+      '--bq-type-state-head',
+      '--bq-type-body',
+      '--bq-type-caption',
+    ].map((name) => px(name));
+
+    assert.deepEqual(sizes, [20, 18, 16, 14]);
+  });
+
+  test('have one set of measures', () => {
+    const measures = {
+      '--bq-card-gap': '12px',
+      '--bq-field-gap': '12px',
+      '--bq-section-pad': '16px',
+      '--bq-section-before': '18px',
+      '--bq-section-after': '18px',
+      '--bq-group-before': '26px',
+      '--bq-group-after': '10px',
+      '--bq-row-height': '52px',
+      '--bq-head-row': '52px',
+      '--bq-toggle-width': '46px',
+      '--bq-toggle-height': '28px',
+      '--bq-toggle-handle-size': '22px',
+      '--bq-toggle-border-width': '2px',
+    };
+
+    assert.deepEqual(
+      Object.fromEntries(
+        Object.keys(measures).map((name) => [name, token('light', name)]),
+      ),
+      measures,
+    );
+  });
+
+  test('a phone of 320 and large text give the words more room', () => {
+    const narrow = new Map(
+      [...(CSS.match(NARROW)?.[1] ?? '').matchAll(/(--[\w-]+): ([^;]+);/g)].map(
+        ([, name, value]) => [name, value],
+      ),
+    );
+
+    assert.equal(narrow.get('--bq-section-pad'), 'var(--bq-space-3)');
+    assert.equal(px('--bq-type-section', narrow), 19);
+    assert.equal(declared(['.bq-large']).get('--bq-section-pad'), '14px');
+  });
+});
+
 describe('contrast of the token pairs (WCAG AA)', () => {
   const GROUNDS = ['--bq-surface-page', '--bq-surface-card'];
   const PAIRS: Pair[] = [
@@ -234,8 +294,11 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     ['--bq-control-error', GROUNDS, TEXT],
     // A warning in words, e.g. "not reachable" in the device row.
     ['--bq-warn', GROUNDS, TEXT],
-    // The tab bar is drawn in the card colour.
-    ['--bq-nav-inactive', ['--bq-surface-card'], TEXT],
+    ['--ion-tab-bar-color', ['--ion-tab-bar-background'], TEXT],
+    ['--ion-tab-bar-color-selected', ['--ion-tab-bar-background'], TEXT],
+    // A switch that is off: its edge, and its knob on its own ground.
+    ['--bq-control-toggle-off-border', ['--bq-surface-card'], UI],
+    ['--bq-control-handle', ['--bq-control-toggle-off'], UI],
     // Segment labels, and the accent outline of the chosen one.
     ['--bq-text-secondary', ['--bq-segment-track'], TEXT],
     ['--bq-text-accent', ['--bq-segment-selected'], TEXT],
@@ -265,7 +328,9 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     ['--bq-selected-text', ['--bq-selected-fill'], TEXT],
     // Signs, and what a bar holds against its track.
     ['--bq-brass', [...GROUNDS, '--bq-track'], UI],
+    ['--bq-chart-bar', ['--bq-surface-card', '--bq-chart-track'], UI],
     ['--bq-bar-low', ['--bq-surface-card', '--bq-track'], UI],
+    ['--bq-heart', ['--bq-surface-card'], UI],
     ['--bq-ice', ['--bq-surface-card'], TEXT],
     ['--bq-ice', ['--bq-track'], UI],
     ['--bq-tile-symbol', ['--bq-tile'], UI],
@@ -327,8 +392,10 @@ describe('what lies on the dark head', () => {
     ['--bq-control-border', GROUNDS, UI],
     ['--bq-focus-ring', [...GROUNDS, '--bq-focus-ring-gap'], UI],
     ['--bq-brass', [...GROUNDS, '--bq-track'], UI],
-    ['--bq-bar-low', ['--bq-track'], UI],
+    ['--bq-chart-bar', [...GROUNDS, '--bq-chart-track'], UI],
+    ['--bq-bar-low', ['--bq-surface-card', '--bq-track'], UI],
     ['--bq-ice', [...GROUNDS, '--bq-track'], UI],
+    ['--bq-heart', GROUNDS, UI],
     // What Ionic colours by itself: a link and the line of a field in use, a
     // field in error, a note.
     ['--ion-color-primary', GROUNDS, TEXT],
@@ -475,13 +542,6 @@ const SOURCES: {
     source: 'handoff --app-text-link, V2 --bq-accent',
     light: '#9e2d45',
     dark: '#ff7a88',
-    against: '--bq-surface-card',
-  },
-  {
-    token: '--bq-nav-inactive',
-    source: 'handoff --app-nav-inactive',
-    light: '#75604f',
-    dark: '#c4b5a6',
     against: '--bq-surface-card',
   },
   {

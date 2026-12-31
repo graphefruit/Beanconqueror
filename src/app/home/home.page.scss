@@ -7,6 +7,10 @@
     ion-label {
       white-space: nowrap;
     }
+    // Not by its colour alone.
+    &.tab-selected ion-label {
+      font-weight: 600;
+    }
   }
 
   @media (max-width: 320px) {

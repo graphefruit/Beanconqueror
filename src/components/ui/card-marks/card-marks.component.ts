@@ -26,6 +26,7 @@ export interface CardRating {
   styles: `
     /* 15/600. */
     :host {
+      font-family: var(--bq-font-family-digits);
       font-size: 0.9375rem;
       font-weight: 600;
       line-height: var(--bq-leading-caption);
@@ -61,10 +62,10 @@ export class CardRatingComponent {
       margin-inline-start: var(--bq-space-1);
     }
 
-    /* 18 as the trophy, coral as the toggle. */
+    /* 18 as the trophy, in the colour of the toggle. */
     ion-icon {
       font-size: 1.125rem;
-      color: var(--bq-text-accent);
+      color: var(--bq-heart);
     }
   `,
   template: `<ion-icon name="heart" aria-hidden="true" />`,
@@ -145,13 +146,13 @@ export class CardSignComponent {
       border: 0;
       border-radius: var(--bq-radius-pill);
       background: transparent;
-      color: var(--bq-text-accent);
+      color: var(--bq-heart);
       cursor: pointer;
       /* The marks let taps through to the card; the heart takes its own. */
       pointer-events: auto;
     }
 
-    /* Coral as the button, over the colour of all icons (app.scss). */
+    /* As the button, over the colour of all icons (app.scss). */
     ion-icon {
       font-size: 1.375rem;
       color: inherit;

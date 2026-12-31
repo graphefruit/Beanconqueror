@@ -76,6 +76,7 @@ export interface SublineGroup {
   host: {
     '[class.open]': 'expanded()',
     '[class.object]': 'objectCard()',
+    '[class.dense]': 'objectCard() && !line()',
     '[class.current]': 'current() === true || checked() === true',
     '[class.ticks]': 'checked() !== undefined',
     '[class.one-line]': 'titleLines() === 1',

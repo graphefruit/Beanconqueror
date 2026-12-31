@@ -63,15 +63,15 @@ import { BeanRestLine } from './bean-card-texts';
       display: block;
       inline-size: calc(var(--fill) * 100%);
       block-size: 100%;
-      background: var(--bq-text-secondary);
+      background: var(--bq-brass);
     }
 
     :host(.low) .bars i {
-      box-shadow: inset 0 0 0 1px var(--bq-text-accent);
+      box-shadow: inset 0 0 0 1px var(--bq-bar-low);
     }
 
     :host(.low) .bars b {
-      background: var(--bq-text-accent);
+      background: var(--bq-bar-low);
     }
 
     /* High contrast takes edges drawn by a shadow and fills away. */
@@ -88,6 +88,7 @@ import { BeanRestLine } from './bean-card-texts';
     }
 
     .strong {
+      font-family: var(--bq-font-family-digits);
       font-weight: 600;
       color: var(--bq-text-primary);
     }

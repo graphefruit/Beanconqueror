@@ -1,6 +1,6 @@
 // The object card: head with the arrow at its end, the values, then
 // what an open card adds and its actions as the last line, each group 16
-// below the one before; 8 apart, 12 inside, on the page gutter, no
+// below the one before; 12 apart, 12 inside, on the page gutter, no
 // lines.
 // A closed row without values is 72 high: 8 above and below a
 // head of at least 56, 16 at the sides; an open one keeps 16 below.
@@ -372,16 +372,20 @@
 }
 
 // ── The card of a brew or bean ────────────────────────────────────────────
-// 12 above and below, 16 at the sides, 10 to the next card; the title 17/700
+// 12 above and below, 16 at the sides; the title 17/700
 // and the line below it in one block of 44 beside the tile, which is 2 lower
 // than the title. In dark mode an edge, as the surface alone is too close to
 // the page.
 :host(.object) {
-  margin-block-end: calc(var(--bq-card-gap) + var(--bq-space-1) / 2);
   padding: var(--bq-card-pad) var(--bq-space-4);
   box-shadow:
     var(--bq-shadow-card),
     inset 0 0 0 1px var(--bq-list-card-edge);
+}
+
+// The compact view, and beans to tick.
+:host(.dense) {
+  --bq-card-gap: var(--bq-space-2);
 }
 
 :host(.object.open) {

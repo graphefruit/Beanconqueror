@@ -685,19 +685,19 @@ ion-alert {
   .bean-display .star-half {
     -webkit-mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-half.svg') !important;
     mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-half.svg') !important;
-    background-color: var(--beanconqueror-icon-star-full-color) !important;
+    background-color: var(--bq-brass) !important;
     height: 20px !important;
     width: 20px !important;
   }
 
-  .bean-display .star-half:dir(rtl) {
+  .star-half:dir(rtl) {
     transform: scaleX(-1);
   }
 
   .star-full {
     -webkit-mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-full.svg') !important;
     mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-full.svg') !important;
-    background-color: var(--beanconqueror-icon-star-full-color) !important;
+    background-color: var(--bq-brass) !important;
     height: 20px !important;
     width: 20px !important;
   }
@@ -705,7 +705,7 @@ ion-alert {
   .star-empty {
     -webkit-mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-full.svg') !important;
     mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-full.svg') !important;
-    background-color: var(--beanconqueror-icon-star-empty-color) !important;
+    background-color: var(--bq-rating-empty) !important;
     height: 20px !important;
     width: 20px !important;
   }
@@ -725,15 +725,8 @@ ion-alert {
       mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-full.svg');
       background-image: linear-gradient(
         90deg,
-        var(--beanconqueror-icon-star-full-color) 50%,
-        var(--beanconqueror-icon-star-empty-color) 50%
-      );
-    }
-    .star-half:dir(rtl) {
-      background-image: linear-gradient(
-        90deg,
-        var(--beanconqueror-icon-star-empty-color) 50%,
-        var(--beanconqueror-icon-star-full-color) 50%
+        var(--bq-brass) 50%,
+        var(--bq-rating-empty) 50%
       );
     }
     // Smaller than the beans: five stars fit the column of a small phone and keep a gap.
@@ -838,8 +831,8 @@ ion-alert {
     /**margin-bottom: env(safe-area-inset-bottom);**/
   }
 
-  // On = accent fill. The 52x32 track with an inset handle replaces Ionic's
-  // 36x14 md track, whose off state was a faint grey.
+  // On = accent fill, off = an outline with a small knob. The 46x28 track with an
+  // inset handle replaces Ionic's 36x14 md track, whose off state was a faint grey.
   ion-toggle {
     --track-background: var(--bq-control-toggle-off);
     --track-background-checked: var(--ion-color-accent);
@@ -848,17 +841,20 @@ ion-alert {
     --handle-width: var(--bq-toggle-handle-size);
     --handle-height: var(--bq-toggle-handle-size);
     --handle-spacing: var(--bq-toggle-handle-inset);
+    --handle-box-shadow: none;
     --border-radius: var(--bq-radius-pill);
   }
   // Ionic exposes no variables for the track size or an outline.
   ion-toggle::part(track) {
     width: var(--bq-toggle-width);
     height: var(--bq-toggle-height);
+  }
+  ion-toggle:not(.toggle-checked)::part(track) {
     box-shadow: inset 0 0 0 var(--bq-toggle-border-width)
       var(--bq-control-toggle-off-border);
   }
-  ion-toggle.toggle-checked::part(track) {
-    box-shadow: none;
+  ion-toggle:not(.toggle-checked)::part(handle) {
+    transform: scale(0.73);
   }
 
   // Ionic's md defaults use the primary colour for the focus highlight (and

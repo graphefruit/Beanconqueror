@@ -90,7 +90,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       font-size: var(--bq-space-6);
     }
 
-    /* 18/700 in one line between the buttons, 4 from each: Ionic keeps 20,
+    /* 17/600 in one line between the buttons, 4 from each: Ionic keeps 20,
        which cut "Brühung" at 320. */
     ion-title {
       padding-inline: var(--bq-space-1);

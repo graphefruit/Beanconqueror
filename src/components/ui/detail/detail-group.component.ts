@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
+
+import { appTextScale } from '../../../classes/angular/text-scale';
+import { windowSizes } from '../../../classes/angular/window-size';
+import { largeText } from '../cell-grid/cell-grid-layout';
 
 let nextId = 0;
 
@@ -10,12 +19,16 @@ let nextId = 0;
 @Component({
   selector: 'app-detail-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.bq-large]': 'large()' },
   styles: `
-    /* A card: 12 round, 14 by 16 inside, 10 below. */
+    /* The values it holds stand 14 below each other. */
     :host {
+      --bq-values-gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+
       display: block;
-      margin-block-start: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
-      padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2) var(--bq-space-4);
+      margin-block-start: var(--bq-card-gap);
+      padding: var(--bq-section-before) var(--bq-section-pad)
+        var(--bq-section-after);
       border-radius: var(--bq-radius-card);
       background: var(--bq-surface-card);
       box-shadow:
@@ -23,13 +36,12 @@ let nextId = 0;
         inset 0 0 0 1px var(--bq-border-card);
     }
 
-    /* 15/700. */
     h3 {
       margin: 0;
-      margin-block-end: var(--bq-space-2);
-      font-size: var(--bq-type-group);
+      margin-block-end: var(--bq-space-3);
+      font-size: var(--bq-type-section);
       font-weight: 700;
-      line-height: 1.35;
+      line-height: var(--bq-leading-heading);
       color: var(--bq-text-primary);
       overflow-wrap: anywhere;
     }
@@ -43,6 +55,13 @@ let nextId = 0;
 })
 export class DetailGroupComponent {
   public readonly heading = input.required<string>();
+
+  private readonly textScale = appTextScale();
+  private readonly windowSize = windowSizes();
+  protected readonly large = computed(() => {
+    this.windowSize();
+    return largeText(window.innerWidth, 16 * this.textScale());
+  });
 
   protected readonly headingId = `detail-group-${nextId++}`;
 }

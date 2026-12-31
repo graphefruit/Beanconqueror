@@ -275,11 +275,11 @@ $bq-page: ':where(.bq-page):is(html *)';
   // wrapping into the buttons. Bar chrome keeps its size at large text sizes
   // (see --bq-type-screen-title).
   ion-toolbar.bq-head {
-    --min-height: 52px;
+    --min-height: var(--bq-head-row);
 
     ion-title {
       font-size: var(--bq-type-head-title);
-      font-weight: 700;
+      font-weight: 600;
       line-height: var(--bq-leading-heading);
       text-align: center;
       white-space: nowrap;
@@ -500,7 +500,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Its text lines up with the edge of the card below.
   .bq-section-title {
     margin: 0;
-    padding: var(--bq-section-gap) var(--bq-gutter) var(--bq-head-gap);
+    padding: var(--bq-group-before) var(--bq-gutter) var(--bq-group-after);
     font-size: var(--bq-type-caption);
     font-weight: 600;
     line-height: var(--bq-leading-caption);
@@ -754,22 +754,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     hyphens: manual;
   }
 
-  // A switch of a form page off as an outline on the card, on in the accent.
-  ion-toggle.bq-form-toggle {
-    --track-background: var(--bq-surface-card);
-    --handle-background: var(--bq-border-strong);
-  }
-
-  ion-toggle.bq-form-toggle::part(track) {
-    box-shadow: inset 0 0 0 var(--bq-toggle-border-width)
-      var(--bq-border-strong);
-  }
-
-  ion-toggle.bq-form-toggle.toggle-checked::part(track) {
-    box-shadow: none;
-  }
-
-  // A label as every label of a form; words break between each other only.
+  // The label of a switch as every label of a form; words break between each
+  // other only.
   ion-toggle.bq-form-toggle::part(label) {
     @include field-label.field-label;
     hyphens: manual;
@@ -799,13 +785,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
-  // The head of a group of a form page (bean, green bean, roast): 18/700,
-  // 20 below the card above it.
+  // The head of a group of a form page (bean, green bean, roast) above its card:
+  // 20/700.
   .bq-form-group-title {
     margin: 0;
-    padding: calc(var(--bq-space-1) * 5)
-      calc(var(--bq-gutter) + var(--bq-space-1)) 0;
-    font-size: var(--bq-type-lead);
+    padding: var(--bq-group-before) calc(var(--bq-gutter) + var(--bq-space-1))
+      var(--bq-group-after);
+    font-size: var(--bq-type-section);
     font-weight: 700;
     line-height: var(--bq-leading-subhead);
     color: var(--bq-text-primary);
@@ -1306,16 +1292,12 @@ $bq-page: ':where(.bq-page):is(html *)';
     --bq-border-subtle: var(--bq-card-line);
     --ion-item-border-color: var(--bq-card-line);
 
-    // What can be chosen or switched on has the edge of a field; off, a switch
-    // is empty but for a small knob of ink.
+    // What can be chosen has the edge of a field.
     --bq-control-border: var(--bq-border-field);
-    --bq-control-toggle-off: var(--bq-surface-card);
-    --bq-control-toggle-off-border: var(--bq-border-field);
-    --bq-control-handle: var(--bq-text-secondary);
-    --bq-toggle-width: 46px;
-    --bq-toggle-height: 28px;
-    --bq-toggle-handle-size: 22px;
-    --bq-toggle-border-width: 2px;
+
+    // A title in it leads a short list, not a part of a page.
+    --bq-group-before: var(--bq-section-gap);
+    --bq-group-after: var(--bq-head-gap);
 
     // With a search or a folded part it is as high from the start as it gets, so
     // the field stays under the finger while the list below it gets shorter, and
@@ -1372,11 +1354,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-toggle {
       --track-background-checked: var(--bq-action-primary);
       --handle-background-checked: var(--bq-action-primary-contrast);
-      --handle-box-shadow: none;
-
-      &:not(.toggle-checked)::part(handle) {
-        transform: scale(0.73);
-      }
     }
 
     ion-list.bq-rows {

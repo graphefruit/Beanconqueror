@@ -92,11 +92,11 @@ import { valuesAsList } from '../card-values/card-values-rules';
       min-height: calc(var(--bq-space-6) + var(--bq-space-1));
     }
 
-    /* 24/700, at most 36; broken between words only. */
+    /* 22/600, at most 34; broken between words only. */
     h2 {
       margin: 0;
       font-size: var(--bq-type-detail-name);
-      font-weight: 700;
+      font-weight: 600;
       line-height: var(--bq-leading-heading);
       color: var(--bq-text-primary);
       hyphens: manual;

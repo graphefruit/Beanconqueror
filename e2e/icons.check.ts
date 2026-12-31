@@ -117,16 +117,13 @@ describe('the files of the icons', () => {
     const all = rule('.star-half,\n  .star-full,\n  .star-empty');
     assert.match(all, /mask-repeat: no-repeat/);
     assert.match(all, /mask-size: 100% 100%/);
-    assert.match(
-      rule('.bean-display .star-half:dir(rtl)'),
-      /transform: scaleX\(-1\)/,
-    );
+    assert.match(rule('.star-half:dir(rtl)'), /transform: scaleX\(-1\)/);
     // Drawn to their edge, so five stars that overlap look like one bar.
     const brewStars = styles.split('\n  .brew-stars {')[1]?.split('\n  }')[0];
     assert.ok(brewStars);
     assert.doesNotMatch(brewStars, /margin[\w-]*:\s*-/);
     const halves = styles.match(/linear-gradient\(\s*90deg[^;]*/g) ?? [];
-    assert.equal(halves.length, 2);
+    assert.equal(halves.length, 1);
     for (const half of halves) {
       assert.equal(half.match(/\) 50%/g)?.length, 2, half);
     }

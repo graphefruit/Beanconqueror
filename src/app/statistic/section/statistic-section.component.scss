@@ -24,6 +24,7 @@ ion-list.stock {
 
 .stock-value {
   display: block;
+  font-family: var(--bq-font-family-digits);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -62,6 +63,7 @@ ion-list.stock {
 }
 
 .value {
+  font-family: var(--bq-font-family-digits);
   font-size: var(--bq-type-lead);
   font-weight: 600;
   line-height: var(--bq-leading-caption);
