@@ -330,6 +330,12 @@ describe('ReferenceChoiceSheetComponent', () => {
     expect(text).not.toContain('None');
   });
 
+  it('opens the sheet with its one sort ticked', async () => {
+    const { model, state } = await filter(open());
+
+    expect(model.sorts.map((sort) => sort.value)).toEqual([state.sort]);
+  });
+
   it('counts the boxes with the archive once it is ticked', async () => {
     segments.set({
       open: [row('b1', 400, { favourite: true })],

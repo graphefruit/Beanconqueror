@@ -149,6 +149,7 @@ test('a reference is found by the grinder of its brew', async ({ page }) => {
   data.MILL.push({
     ...data.MILL[0],
     name: 'Lever grinder',
+    finished: false,
     config: { ...data.MILL[0].config, uuid: 'lever-grinder' },
   });
   first.mill = 'lever-grinder';

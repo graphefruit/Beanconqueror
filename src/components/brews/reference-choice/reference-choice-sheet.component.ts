@@ -23,7 +23,12 @@ import {
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cloudUploadOutline } from 'ionicons/icons';
+import {
+  analyticsOutline,
+  cloudUploadOutline,
+  optionsOutline,
+  searchOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -33,6 +38,7 @@ import {
 } from '../../../app/brew/brew-filter/brew-filter-parts';
 import { PlainListDirective } from '../../../directive/plain-list.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { listStatusAnnouncer } from '../../../services/a11y/list-status';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
@@ -131,8 +137,6 @@ interface ChoiceRow {
 
 const ADD_ROLE = 'add';
 const BACK_ROLE = 'back';
-/** The only sort of the sheet, by the date. */
-const SORT_DATE = 'date';
 const FILTER_BUTTON = '.search-row ion-button.filter';
 
 /**
@@ -341,7 +345,12 @@ export class ReferenceChoiceSheetComponent {
   }));
 
   public constructor() {
-    addIcons({ cloudUploadOutline });
+    addIcons({
+      analyticsOutline,
+      cloudUploadOutline,
+      optionsOutline,
+      searchOutline,
+    });
   }
 
   /**
@@ -446,7 +455,9 @@ export class ReferenceChoiceSheetComponent {
 
   private filterModel(): FilterSheetModel {
     return {
-      sorts: [{ value: SORT_DATE, label: this.t('GRAPH_SORT_DATE') }],
+      sorts: [
+        { value: BREW_SORT_AFTER.BREW_DATE, label: this.t('GRAPH_SORT_DATE') },
+      ],
       orders: () => [
         this.t('GRAPH_NEWEST_FIRST'),
         this.t('GRAPH_OLDEST_FIRST'),
