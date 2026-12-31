@@ -937,6 +937,12 @@ new code ◀─signal── CollectionStore      entries
   through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
   archive) and deletes through `DeleteCommands`; a write that fails tells
   the user once (`storedOrReported`) and shows no success.
+  The Bluetooth device a grinder is stands at the grinder
+  (`IMill.connectedMillDevice`, read only through `storedGrinder` in
+  `src/stores/mills/grinder-link-rules.ts`) and belongs to one grinder:
+  connecting it takes it from the others in the same save, and a merged
+  grinder hands it to its target. It goes into the backup with the grinder;
+  its id and names never into the log, the tracking or the support info.
   The brew form picks the grinder with `withBurrs`: from two active burrs
   on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
   and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a

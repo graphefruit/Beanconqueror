@@ -31,6 +31,7 @@ import { UIAnalytics } from '../uiAnalytics';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { LOG_DIRECTORY, LOG_FILE_NAME, LOG_FOLDER, UILog } from '../uiLog';
+import { UIMillStorage } from '../uiMillStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
 
 const NATIVE_LOG_FILE_NAME = /^native_\d{8}_\d{9}\.log$/;
@@ -58,6 +59,7 @@ export class ShareService {
   private readonly uiLog = inject(UILog);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly uiMillStorage = inject(UIMillStorage);
   private readonly nativeLog = NativeLog;
 
   public async shareImage(_dataUrl: string) {
@@ -268,6 +270,7 @@ export class ShareService {
     try {
       const info = supportInfo(
         this.uiSettingsStorage.getSettings(),
+        this.uiMillStorage.getAllEntries(),
         await Device.getInfo(),
         (await App.getInfo()).version,
       );

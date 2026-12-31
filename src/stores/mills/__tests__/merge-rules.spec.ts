@@ -1,3 +1,5 @@
+import { GrinderType } from '../../../classes/devices/types';
+import { IConnectedMillDevice } from '../../../interfaces/mill/iConnectedMillDevice';
 import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
 import { burrIdOfBrew, burrsOf, installedBurr } from '../burr-rules';
 import {
@@ -37,6 +39,16 @@ function burr(uuid: string, fields: Partial<IMillBurr> = {}): IMillBurr {
     name: uuid,
     archived: false,
     ...fields,
+  };
+}
+
+function motto(id: string): IConnectedMillDevice {
+  return {
+    type: GrinderType.BOOKOO_MOTTO,
+    bluetoothId: id,
+    bluetoothName: `invented ${id}`,
+    label: '',
+    stayConnected: false,
   };
 }
 
@@ -196,6 +208,65 @@ describe('merge rules', () => {
         'Stock',
         'Red Clix',
       ]);
+    });
+
+    describe('and the Bluetooth device', () => {
+      const merge = (target: IMill, ...sources: IMill[]) =>
+        mergeChanges(
+          target,
+          sources.map((one) => ({ mill: one, name: one.name })),
+          'Original',
+          brews,
+          NOW,
+        );
+
+      it('gives the target the device of a source and takes it from the source', () => {
+        const changes = merge(
+          df64,
+          mill('ssp', { connectedMillDevice: motto('id-1') }),
+        );
+
+        expect(changes.target.connectedMillDevice).toEqual(motto('id-1'));
+        expect('connectedMillDevice' in changes.sources[0]).toBeFalse();
+        // Still current, for the write that gives the device to the target.
+        expect(changes.released).toEqual([mill('ssp')]);
+      });
+
+      it('keeps the device of the target; the source loses its own', () => {
+        const changes = merge(
+          mill('df64', { connectedMillDevice: motto('id-1') }),
+          mill('ssp', { connectedMillDevice: motto('id-2') }),
+        );
+
+        expect(changes.target.connectedMillDevice).toEqual(motto('id-1'));
+        expect('connectedMillDevice' in changes.sources[0]).toBeFalse();
+      });
+
+      it('takes the device of the first source picked that has one', () => {
+        const changes = merge(
+          df64,
+          mill('none'),
+          mill('second', { connectedMillDevice: motto('id-2') }),
+          mill('first', { connectedMillDevice: motto('id-1') }),
+        );
+
+        expect(changes.target.connectedMillDevice).toEqual(motto('id-2'));
+        expect(
+          changes.sources.some((one) => 'connectedMillDevice' in one),
+        ).toBeFalse();
+      });
+
+      it('leaves an entry it cannot read where it is', () => {
+        const damaged = { type: 'LATER' } as unknown as IConnectedMillDevice;
+        const changes = merge(
+          df64,
+          mill('ssp', { connectedMillDevice: damaged }),
+        );
+
+        expect('connectedMillDevice' in changes.target).toBeFalse();
+        expect(changes.sources[0].connectedMillDevice).toEqual(damaged);
+        expect(changes.released).toEqual([]);
+      });
     });
 
     it('keeps the burrs a target has and adds no base burrs then', () => {
@@ -464,6 +535,44 @@ describe('merge rules', () => {
       );
       expect(split.brews.map((one) => one.mill)).toEqual(['rc']);
       expect(burrIdOfBrew(split.mill, split.brews[0])).toBe('rc');
+    });
+
+    it('leaves the Bluetooth device with the grinder the burrs are split off', () => {
+      const own = mill('df64', {
+        burrs: [burr('df64'), burr('rc')],
+        connectedMillDevice: motto('id-1'),
+      });
+
+      const split = splitChanges(own, 'rc', [own], [], () => mill('blank'));
+
+      expect(split.target.connectedMillDevice).toEqual(motto('id-1'));
+      expect('connectedMillDevice' in split.mill).toBeFalse();
+    });
+
+    it('brings a merged grinder back without the device that went to the target', () => {
+      const once = mergeChanges(
+        df64,
+        [
+          {
+            mill: mill('ssp', { connectedMillDevice: motto('id-1') }),
+            name: 'SSP',
+          },
+        ],
+        'Original',
+        [],
+        NOW,
+      );
+
+      const split = splitChanges(
+        once.target,
+        'ssp',
+        [once.target, ...once.sources],
+        [],
+        () => mill('blank'),
+      );
+
+      expect(split.target.connectedMillDevice).toEqual(motto('id-1'));
+      expect('connectedMillDevice' in split.mill).toBeFalse();
     });
 
     it('says nothing about the bean feed when the grinder does not', () => {
