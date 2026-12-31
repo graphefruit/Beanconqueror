@@ -1,19 +1,12 @@
 <ion-header>
-  <ion-toolbar class="bq-head">
-    <ion-buttons slot="start">
-      <ion-button [attr.aria-label]="'PREPARATION_FORM_TYPE_CHANGE_BACK' | translate" (click)="back()">
-        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-    <ion-title>
-      <span role="heading" aria-level="1" tabindex="-1">{{ 'PREPARATION_FORM_TOOLS' | translate }}</span>
-    </ion-title>
-    <ion-buttons slot="end">
-      <ion-button class="bq-text" [disabled]="current().length < 2" (click)="sort()">{{
-        'PREPARATION_FORM_TOOLS_PAGE_ORDER' | translate
-      }}</ion-button>
-    </ion-buttons>
-  </ion-toolbar>
+  <app-header [title]="'PREPARATION_FORM_TOOLS' | translate">
+    <ion-button header-slot="start" [attr.aria-label]="'PREPARATION_FORM_TYPE_CHANGE_BACK' | translate" (click)="back()">
+      <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+    </ion-button>
+    <ion-button header-slot="end" class="bq-text" [disabled]="current().length < 2" (click)="sort()">{{
+      'PREPARATION_FORM_TOOLS_PAGE_ORDER' | translate
+    }}</ion-button>
+  </app-header>
 </ion-header>
 <ion-content>
   @if (searchable()) {

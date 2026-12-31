@@ -1,5 +1,6 @@
 @use 'sass:color';
 @use 'bq-mode-colours' as mode;
+@use 'on-head';
 
 // Call-to-action fill (coral). Change it here and every accent button, checked
 // control and range fill follows in both modes.
@@ -67,8 +68,8 @@ $bq-on-action-primary: #ffffff;
   --bq-tile-edge: rgba(122, 95, 74, 0.5);
   // The fine gap between pictures that stand side by side as one.
   --bq-tile-gap: #d2c0aa;
-  // Status and navigation bar, browser theme-color: the page colour of each
-  // mode. Both live on :root so the theme service can read the target mode's
+  // Navigation bar: the page colour of each mode; the status bar takes that of
+  // the head. Both live on :root so the theme service can read the target mode's
   // value before the palette class switches. Native plugins take plain hex, so
   // these must resolve to a #rrggbb palette value. src/index.html and the
   // Android resources (bq_system_bar) repeat them because they cannot read CSS.
@@ -499,8 +500,6 @@ $bq-font-stack-base:
   --bq-type-head-title: min(var(--bq-type-value), 20px);
   // Its line below ("Own fields"), capped as the title, so it stays smaller.
   --bq-type-head-subtitle: min(var(--bq-type-caption), 14px);
-  // Back of a list, "‹ Profile": 17 that grows, below the title.
-  --bq-type-backlink: min(1.0625rem, 22px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
   // The title of a list (28, at most 32) grows a little with the text size: at
@@ -529,6 +528,7 @@ $bq-font-stack-base:
   :root {
     --bq-section-pad: var(--bq-space-3);
     --bq-type-section: min(1.1875rem, 30px);
+    --bq-type-page-title: min(1.625rem, 28px);
   }
 }
 
@@ -975,7 +975,7 @@ ion-button.ion-color-accent.button-clear {
   --ion-toolbar-color: var(--bq-head-text);
 }
 
-.bq-on-head {
+#{on-head.$ground} {
   @include head-tokens;
   // The bar at its top: the line below the title and "Save" grow a little.
   --bq-type-head-subtitle: min(var(--bq-type-label), 16px);

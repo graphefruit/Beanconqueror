@@ -328,8 +328,8 @@ function escape(text: string): string {
 
 /** How the device page on show lays out its head, its rows and its sliders. */
 export interface DevicePageLayout {
-  /** The start of the text of the large title less the start of the first card. */
-  titleInset: number;
+  /** The start of the symbol of Back, first in the head, less the start of the first card. */
+  headInset: number;
   /** Per row the start of its label from the start of its card. */
   labelStarts: Record<string, number>;
   /** Per row the size of its label, and of the value of a slider. */
@@ -370,11 +370,9 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
     const firstCard = host
       .querySelector('ion-list.bq-rows')!
       .getBoundingClientRect();
-    // Where the text of the title starts, inside its padding.
-    const heading = host.querySelector('app-list-head h1')!;
-    const text = document.createRange();
-    text.selectNodeContents(heading);
-    const title = text.getBoundingClientRect();
+    // The symbol of 24 stands in the middle of its target.
+    const back = host.querySelector('ion-back-button')!.getBoundingClientRect();
+    const headStart = back.left + (back.width - 24) / 2;
 
     const labelStarts: Record<string, number> = {};
     const labelSizes: Record<string, number> = {};
@@ -436,7 +434,7 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
     );
 
     return {
-      titleInset: title.left - firstCard.left,
+      headInset: headStart - firstCard.left,
       labelStarts,
       labelSizes,
       foldIsOneCard,

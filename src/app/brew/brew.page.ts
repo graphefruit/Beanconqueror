@@ -24,6 +24,9 @@ import {
 } from '../../components/card-view-sheet/card-view-sheet';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
+import { HeadSuggestion } from '../../components/list-head/list-search.component';
 import {
   ActiveChip,
   ActiveChipsComponent,
@@ -33,7 +36,6 @@ import {
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
-import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
   FilterFacet,
@@ -44,10 +46,6 @@ import {
   FilterStateOption,
   pickFacetValues,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
-import {
-  HeadSuggestion,
-  ListHeadComponent,
-} from '../../components/ui/list-head/list-head.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -218,7 +216,6 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
 @Component({
   selector: 'brew',
   templateUrl: './brew.page.html',
-  styleUrls: ['./brew.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
@@ -661,7 +658,7 @@ export class BrewPage {
     }
     this.chosenStates.set(BREW_START);
     this.search('');
-    this.focusOn('ion-header ion-button.filter');
+    this.focusOn('ion-button.filter');
     const undone = await this.toast.showUndoToast(
       'LIST_FILTER_RESET_UNDO',
       undefined,
@@ -690,7 +687,7 @@ export class BrewPage {
     this.cards.open.set(null);
     this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
-      this.focusOn('ion-header ion-button.filter');
+      this.focusOn('ion-button.filter');
     }
   }
 

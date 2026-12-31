@@ -12,7 +12,6 @@ import {
 import {
   AlertController,
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
@@ -20,8 +19,6 @@ import {
   IonList,
   IonModalToken,
   IonSearchbar,
-  IonTitle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -38,6 +35,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { HeaderComponent } from '../../../components/header/header.component';
 import {
   ActionSheetComponent,
   sheetGroupsOf,
@@ -88,18 +86,16 @@ type Tool = DeepReadonly<IPreparationTool>;
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
+    HeaderComponent,
     PluralKeyPipe,
     SearchbarNameDirective,
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
     IonItem,
     IonList,
     IonSearchbar,
-    IonTitle,
-    IonToolbar,
   ],
   templateUrl: './preparation-tools.component.html',
   styleUrl: './preparation-tools.component.scss',
@@ -269,9 +265,7 @@ export class PreparationToolsComponent {
 
   /** The row that had the focus is gone; the title of the page takes it. */
   private focusTitle(): void {
-    this.host.nativeElement
-      .querySelector<HTMLElement>('[role="heading"]')
-      ?.focus();
+    this.host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
   }
 
   protected async edit(tool: Tool): Promise<void> {

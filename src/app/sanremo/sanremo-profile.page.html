@@ -1,13 +1,20 @@
-<ion-header class="ion-no-border">
-  <app-sr-page-head [back]="'SANREMO_PROFILE_PROFILES' | translate" (leave)="back()">
+<ion-header>
+  <app-header [title]="shown()?.recipe?.name ?? own()?.name ?? ''">
+    <app-header-button
+      header-slot="start"
+      icon="chevron-back-outline"
+      buttonClass="back"
+      [ariaLabel]="'SANREMO_PROFILE_BACK_TO' | translate: { name: 'SANREMO_PROFILE_PROFILES' | translate }"
+      (clicked)="back()"
+    />
     @if (shown()) {
-      <ion-button head-end fill="clear" aria-haspopup="dialog" [attr.aria-label]="'SANREMO_PROFILE_SHARE_TITLE' | translate" (click)="share()">
+      <ion-button header-slot="end" fill="clear" aria-haspopup="dialog" [attr.aria-label]="'SANREMO_PROFILE_SHARE_TITLE' | translate" (click)="share()">
         <ion-icon slot="icon-only" name="share-outline" aria-hidden="true" />
       </ion-button>
     }
     @if (own()) {
       <ion-button
-        head-end
+        header-slot="end"
         fill="clear"
         aria-haspopup="menu"
         [attr.aria-expanded]="menuOpen()"
@@ -17,11 +24,10 @@
         <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true" />
       </ion-button>
     }
-  </app-sr-page-head>
+  </app-header>
 </ion-header>
 <ion-content>
   @if (shown(); as profile) {
-    <h1 class="sr-h1">{{ profile.recipe.name }}</h1>
     <app-sr-profile-curve [profile]="profile.recipe.profile" [language]="language()" />
 
     @if (placement(); as place) {
@@ -100,7 +106,6 @@
       {{ (profile.own ? 'SANREMO_PROFILE_SAVED_NOTE' : 'SANREMO_PROFILE_SHIPPED_PROFILE_NOTE') | translate }}
     </p>
   } @else if (damaged()) {
-    <h1 class="sr-h1">{{ own()?.name }}</h1>
     <p class="sr-note">{{ 'SANREMO_PROFILE_DAMAGED_TEXT' | translate }}</p>
   }
 </ion-content>

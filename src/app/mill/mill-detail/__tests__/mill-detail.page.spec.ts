@@ -139,7 +139,7 @@ describe('MillDetailPage', () => {
       const fixture = TestBed.createComponent(MillDetailPage);
       await fixture.whenStable();
 
-      expect(bar(fixture, '.title').textContent).toBe('BREW_DATA_MILL');
+      expect(bar(fixture, 'h1').textContent).toBe('BREW_DATA_MILL');
       expect(barOf(fixture).editLabel()).toBe('EDIT_MILL');
       expect(barOf(fixture).name()).toBe('Grinder b');
       bar(fixture, '.edit').click();

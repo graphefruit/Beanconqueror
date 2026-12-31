@@ -38,6 +38,8 @@ import {
   ActionsPopoverComponent,
   popoverAction,
 } from '../../components/actions-popover/actions-popover.component';
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
+import { HeaderComponent } from '../../components/header/header.component';
 import { appLanguage } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -84,7 +86,6 @@ import {
 } from '../../stores/sanremo/slot-journal-rules';
 import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { SrConfirmSheetComponent } from './sr-confirm-sheet.component';
-import { SrPageHeadComponent } from './sr-page-head.component';
 import { SrProfileCurveComponent } from './sr-profile-curve.component';
 import { SrShareSheetComponent } from './sr-share-sheet.component';
 import { openSrSheet, SR_APPLY, SR_DELETE } from './sr-sheet';
@@ -161,7 +162,8 @@ interface Shown {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    SrPageHeadComponent,
+    HeaderButtonComponent,
+    HeaderComponent,
     SrProfileCurveComponent,
     IonButton,
     IonContent,

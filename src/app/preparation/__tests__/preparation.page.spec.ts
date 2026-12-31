@@ -471,8 +471,7 @@ describe('PreparationPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const head = element.querySelector('app-list-head');
-    expect(head.querySelector('h1')).not.toBeNull();
-    // Title and search scroll with the list; only the bar stays.
+    // The search scrolls with the list; the bar with the title stays.
     expect(head.closest('ion-content')).not.toBeNull();
     expect(head.lastElementChild.tagName).toBe('APP-ADD-BUTTON');
     element.querySelector<HTMLElement>('app-add-button button').click();
@@ -642,9 +641,7 @@ describe('PreparationPage', () => {
         await settle();
 
         expect(cards()).toEqual([]);
-        expect(
-          document.activeElement?.matches('ion-header ion-button.filter'),
-        ).toBe(true);
+        expect(document.activeElement?.matches('ion-button.filter')).toBe(true);
       });
 
       it('goes to the add button where no method is left', async () => {
@@ -720,9 +717,7 @@ describe('PreparationPage', () => {
         await settle();
 
         expect(cards()).toEqual(['Espresso', 'V60']);
-        expect(
-          document.activeElement?.matches('ion-header ion-button.filter'),
-        ).toBe(true);
+        expect(document.activeElement?.matches('ion-button.filter')).toBe(true);
       });
 
       it('shows an empty archive where all methods are current', () => {
@@ -908,9 +903,7 @@ describe('PreparationPage', () => {
 
         expect(page().narrowed()).toBeFalse();
         expect(cards()).toEqual(['Espresso', 'V60']);
-        expect(
-          document.activeElement?.matches('ion-header ion-button.filter'),
-        ).toBe(true);
+        expect(document.activeElement?.matches('ion-button.filter')).toBe(true);
       });
     });
 

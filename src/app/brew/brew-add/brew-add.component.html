@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header singleLine [title]="'ADD_BREW' | translate">
+  <app-header [title]="'ADD_BREW' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="confirmDismiss()" />
     <!-- From the signals of the form: it is built a frame after the head. -->
     <brew-device-chip header-slot="end" [device]="brewForm()?.preparationDeviceSection()" />

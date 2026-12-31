@@ -41,10 +41,6 @@ ion-header {
   box-shadow: none !important;
   -webkit-box-shadow: none !important;
   background-color: var(--ion-header-background-color);
-  &.header-md:after {
-    background: none;
-    height: 0px;
-  }
   ion-title {
     font-size: var(--bq-type-screen-title);
   }
@@ -516,7 +512,12 @@ ion-alert {
       --padding-end: 2.5%;
     }
 
-    // The tabs and search of a list, in the header, line up with the list.
+    // The bar at the top and the tabs and search of a list in it line up with
+    // the list.
+    ion-header:where(:not(ion-modal.bq-sheet *)) {
+      --bq-head-inset: 2.5%;
+    }
+
     ion-header .list-head {
       padding-left: 2.5%;
       padding-right: 2.5%;
@@ -551,6 +552,10 @@ ion-alert {
         > ion-content {
           --padding-start: var(--bq-content-inset);
           --padding-end: var(--bq-content-inset);
+        }
+
+        > ion-header {
+          --bq-head-inset: var(--bq-content-inset);
         }
 
         > ion-footer,

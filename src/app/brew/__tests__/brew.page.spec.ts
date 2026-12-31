@@ -848,7 +848,7 @@ describe('BrewPage', () => {
 
     element
       .querySelector('app-list-head ion-searchbar')
-      ?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      ?.dispatchEvent(new CustomEvent('ionFocus'));
 
     expect(fold).toHaveBeenCalled();
   });
@@ -861,8 +861,8 @@ describe('BrewPage', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('h1')?.textContent?.trim()).toBe('Brühungen');
-    // In the bar; Ionic moves the name from the host into its button.
-    const filter = element.querySelector('ion-header ion-button.filter');
+    // Beside the search; Ionic moves the name from the host into its button.
+    const filter = element.querySelector('app-list-head ion-button.filter');
     expect(
       filter?.shadowRoot?.querySelector('button')?.getAttribute('aria-label') ??
         filter?.getAttribute('aria-label'),

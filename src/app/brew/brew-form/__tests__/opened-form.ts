@@ -11,7 +11,6 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import english from '../../../../assets/i18n/en.json';
 import type { Measured } from '../../../../brew-session/brew-session';
-import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
@@ -75,10 +74,6 @@ export class OpenedForm<P> {
             trackEvent: (_title: string, action: string) =>
               this.tracked.push(action),
           },
-        },
-        {
-          provide: ThemeService,
-          useValue: { darkenStatusBar: () => undefined },
         },
         {
           provide: IonModalToken,

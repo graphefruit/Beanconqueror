@@ -1,5 +1,10 @@
 <ion-header>
-  <app-header main [title]="'NAV_PROFILE' | translate" [subtitle]="nickname()" />
+  <app-header>
+    <app-bar-title header-title [title]="'NAV_PROFILE' | translate" titleId="profile-title" />
+    @if (nickname()) {
+      <span header-slot="end" class="nickname">{{ nickname() }}</span>
+    }
+  </app-header>
 </ion-header>
 <ion-content [scrollEvents]="split()" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
   @if (split()) {

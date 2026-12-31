@@ -80,7 +80,7 @@ describe('PreparationSortToolsComponent', () => {
 
     expect(
       (fixture.nativeElement as HTMLElement)
-        .querySelector('[role="heading"][aria-level="1"]')
+        .querySelector('h1')
         ?.textContent?.trim(),
     ).toBe(en.SORT_PREPARATION_TOOLS);
     expect(labels()).toEqual(['Paper', 'Metal', `(${en.ARCHIVED}) - Cloth`]);

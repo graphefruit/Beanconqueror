@@ -1,33 +1,13 @@
-<ion-header>
-  <app-header class="bq-list-bar" singleLine title="">
-    <!-- Ionic reads the name of Back once: a new target needs a new button. -->
-    <ng-container ngProjectAs="[header-slot=start]">
-      @for (target of [backTo()]; track target) {
-        <ion-back-button
-          class="bq-backlink"
-          icon="chevron-back-outline"
-          [text]="target | translate"
-          [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
-          defaultHref="/home/profile"
-        />
-      }
-      <app-bar-title [title]="'PREPARATION_LIST_TITLE' | translate" titleId="preparation-list-title" />
-    </ng-container>
-    @if (searchable()) {
-      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="filters()" (clicked)="openFilter()" />
-    }
-  </app-header>
-</ion-header>
-
-<!-- Title and search scroll with the list, in its column beside the detail on a wide tablet; only the bar stays. -->
+<!-- The search scrolls with the list, in its column beside the detail on a wide tablet; the bar with the title stays. -->
 <ng-template #listHead>
   <app-list-head
-    [title]="'PREPARATION_LIST_TITLE' | translate"
-    titleId="preparation-list-title"
     [searchName]="'PREPARATION_LIST_SEARCH' | translate"
     [recent]="recent.terms()"
     [searchable]="searchable()"
     [query]="query()"
+    [filterLabel]="searchable() ? filterSay() : ''"
+    [filterCount]="filters()"
+    (filterPressed)="openFilter()"
     (searched)="search($event)"
     (typing)="typing.set($event)"
     (committed)="recent.remember($event)"
@@ -40,6 +20,21 @@
 
 <app-split-view [show]="split() ? 'both' : 'list'" [labelledBy]="paneTitle">
   <div bqList class="column">
+    <ion-header>
+      <app-header>
+        <!-- Ionic reads the name of Back once: a new target needs a new button. -->
+        <ng-container ngProjectAs="[header-slot=start]">
+          @for (target of [backTo()]; track target) {
+            <ion-back-button
+              icon="chevron-back-outline"
+              [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
+              defaultHref="/home/profile"
+            />
+          }
+        </ng-container>
+        <app-bar-title header-title [title]="'PREPARATION_LIST_TITLE' | translate" titleId="preparation-list-title" />
+      </app-header>
+    </ion-header>
     <ion-content>
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();

@@ -218,9 +218,9 @@ describe('FieldsBeansPage', () => {
   it('says the fields a bean always has in its form, without a switch', async () => {
     const fixture = await render();
 
-    expect(
-      words(element(fixture).querySelector('[role="heading"][aria-level="1"]')),
-    ).toBe(de.FIELDS_BEANS_FORM);
+    expect(words(element(fixture).querySelector('h1'))).toBe(
+      de.FIELDS_BEANS_FORM,
+    );
     const always = [...element(fixture).querySelectorAll('.always')];
     expect(always.length).toBe(4);
     expect(words(always[0].closest('ion-item'))).toBe(

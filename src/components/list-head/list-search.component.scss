@@ -1,29 +1,15 @@
-// Title 28/600 on the gutter, below it the search row of 44; the list starts
-// 8 below.
+// The field, and beside it what closes it in the bar.
 :host {
   display: block;
-  padding-block-end: var(--bq-space-2);
+  flex: 1;
+  min-width: 0;
 }
 
-.title {
-  margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-space-2);
-  font-size: var(--bq-type-page-title);
-  font-weight: 600;
-  line-height: var(--bq-leading-display);
-  color: var(--bq-text-primary);
-  overflow-wrap: anywhere;
-}
-
-.search-row {
-  display: flex;
-  align-items: center;
-  padding-inline: var(--bq-gutter);
+.entry {
+  position: relative;
 }
 
 ion-searchbar {
-  flex: 1;
-  min-width: 0;
   padding: 0;
 }
 
@@ -32,7 +18,7 @@ ion-searchbar {
 .recent {
   display: flex;
   flex-direction: column;
-  padding: var(--bq-space-1) var(--bq-gutter) 0;
+  padding-block-start: var(--bq-space-1);
 }
 
 .term,
@@ -76,7 +62,7 @@ ion-searchbar {
 .suggestions {
   display: flex;
   flex-direction: column;
-  padding: var(--bq-space-1) var(--bq-gutter) 0;
+  padding-block-start: var(--bq-space-1);
 }
 
 .suggestion {
@@ -131,4 +117,16 @@ ion-searchbar {
     color: var(--bq-text-secondary);
     font-variant-numeric: tabular-nums;
   }
+}
+
+// In the bar of a list they lie over the list, from edge to edge.
+:host(.in-bar) :is(.recent, .suggestions) {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: calc(-1 * var(--bq-head-edge));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 0 var(--bq-head-edge) var(--bq-space-2);
+  border-block-end: 2px solid var(--bq-head-line);
+  background: var(--bq-head);
 }

@@ -20,6 +20,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import { RowLinkDirective } from '../../directive/row-link.directive';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -48,6 +49,7 @@ import { PAGE_TITLES, Quantity, quantity, words } from './statistic-view';
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
+    BarTitleComponent,
     HeaderComponent,
     IonHeader,
     IonBackButton,

@@ -12,8 +12,8 @@ import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
-import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
-import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { isSettingsGroup } from '../../stores/profile-hub-rules';
 import {
   GROUP_LABEL_KEYS,

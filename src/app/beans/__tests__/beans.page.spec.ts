@@ -638,9 +638,7 @@ describe('BeansPage', () => {
       await fixture.whenStable();
       expect(settings().bean_filter.OPEN.bean_roaster).toBeUndefined();
       expect(page().filters()).toBe(0);
-      expect(
-        document.activeElement?.matches('ion-header ion-button.filter'),
-      ).toBeTrue();
+      expect(document.activeElement?.matches('ion-button.filter')).toBeTrue();
     } finally {
       fixture.nativeElement.remove();
     }

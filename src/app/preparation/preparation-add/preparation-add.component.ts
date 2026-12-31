@@ -10,20 +10,18 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonModalToken,
   IonSearchbar,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronBackOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { HeaderComponent } from '../../../components/header/header.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import {
   TypeGridComponent,
@@ -56,18 +54,16 @@ import { PreparationFormComponent } from '../preparation-edit/preparation-form.c
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    HeaderComponent,
     TypeGridComponent,
     // The form opens this grid to change its type.
     forwardRef(() => PreparationFormComponent),
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
     IonSearchbar,
     SearchbarNameDirective,
-    IonTitle,
-    IonToolbar,
   ],
   templateUrl: './preparation-add.component.html',
   styleUrl: './preparation-add.component.scss',

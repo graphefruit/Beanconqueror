@@ -151,7 +151,7 @@ describe('VesselDetailPage', () => {
     const fixture = TestBed.createComponent(VesselDetailPage);
     await fixture.whenStable();
 
-    expect(bar(fixture, '.title').textContent).toBe('BREW_DATA_VESSEL');
+    expect(bar(fixture, 'h1').textContent).toBe('BREW_DATA_VESSEL');
     expect(barOf(fixture).editLabel()).toBe('VESSEL.FORM_EDIT');
     bar(fixture, '.edit').click();
     bar(fixture, '.back').click();

@@ -36,7 +36,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
   ],
   template: `
     <ion-header>
-      <app-header singleLine [title]="'BEAN_CARD_LEVELS_TITLE' | translate">
+      <app-header [title]="'BEAN_CARD_LEVELS_TITLE' | translate">
         <ion-back-button
           header-slot="start"
           icon="chevron-back-outline"
@@ -60,7 +60,7 @@ export class FieldsBeanCardPage {
   protected readonly split = inject(TabletLayoutService).split;
   /** From the list of the beans back to it, else to Profile › Fields. */
   protected readonly back =
-    (inject(ActivatedRoute).snapshot.data['back'] as string | undefined) ??
+    (inject(ActivatedRoute).snapshot.data.back as string | undefined) ??
     '/home/profile/fields';
 }
 

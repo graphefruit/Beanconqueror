@@ -21,6 +21,8 @@ import type { Told } from './told';
 @Component({
   selector: 'app-form-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The plate below ends the head with its line.
+  host: { class: 'bq-head-goes-on' },
   imports: [
     FormLineComponent,
     HeaderButtonComponent,
@@ -28,9 +30,18 @@ import type { Told } from './told';
     IonButton,
     TranslatePipe,
   ],
+  styles: `
+    /* The title row keeps to the column of the form; narrow, its edge comes nearer. */
+    app-header {
+      --bq-head-edge: max(var(--bq-gutter), (100% - var(--bq-brew-column)) / 2);
+      --bq-head-edge-narrow: max(
+        var(--bq-space-3),
+        (100% - var(--bq-brew-column)) / 2
+      );
+    }
+  `,
   template: `
     <app-header
-      dark
       start
       titleId="brew-form-title"
       [title]="title()"

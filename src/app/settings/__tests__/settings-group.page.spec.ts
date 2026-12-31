@@ -259,21 +259,20 @@ describe('SettingsGroupPage rendered', () => {
   it('titles the page with the group', async () => {
     group = 'datenschutz';
     const page = await render();
-    expect(page.querySelector('[role="heading"]')?.textContent).toBe(
+    expect(page.querySelector('h1')?.textContent).toBe(
       t('SETTINGS_GROUP.PRIVACY'),
     );
     expect(page.querySelector('app-list-head')).toBeNull();
   });
 
-  it('gives the devices a large title below Back to the profile', async () => {
+  it('gives the devices a large title beside Back to the profile', async () => {
     group = 'geraete';
     const page = await render();
     const headings = page.querySelectorAll('h1, [role="heading"]');
     expect(headings.length).toBe(1);
-    expect(headings[0].closest('app-list-head')).not.toBeNull();
-    expect(headings[0].textContent).toBe(t('SETTINGS_GROUP.DEVICES'));
+    expect(headings[0].closest('app-bar-title')).not.toBeNull();
+    expect(headings[0].textContent.trim()).toBe(t('SETTINGS_GROUP.DEVICES'));
     const back = page.querySelector('ion-back-button');
-    expect(back?.classList).toContain('bq-backlink');
     // Ionic hands the name on to the button in its shadow root.
     expect(
       back?.shadowRoot?.querySelector('button')?.getAttribute('aria-label'),

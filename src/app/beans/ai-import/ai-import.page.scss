@@ -132,12 +132,6 @@
   }
 }
 
-// The head of other pages balances × with a fixed room; × of this page is
-// 12 wider, so the title keeps the middle.
-:host ion-toolbar.bq-head .bq-form-title.centred {
-  padding-inline-end: calc(var(--bq-space-12) + var(--bq-space-3));
-}
-
 .hint {
   margin: var(--bq-space-2) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);

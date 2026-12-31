@@ -3072,6 +3072,7 @@
     "LIST_HEAD_RECENT": "Recent searches",
     "LIST_HEAD_RECENT_CLEAR": "Clear history",
     "LIST_HEAD_TO_TOP": "Back to top",
+    "LIST_HEAD_SEARCH_CLOSE": "Close search",
     "LIST_LIMITS": "Limits",
     "LIST_LIMIT_REMOVE": "{{name}}, remove filter",
     "LIST_CHIP_FAVOURITES": "Favourites",

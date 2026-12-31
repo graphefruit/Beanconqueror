@@ -443,8 +443,10 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    // The bar has only the button to sort and filter.
-    const buttons = element.querySelectorAll('app-header ion-button');
+    // The head has only the button to sort and filter.
+    const buttons = element.querySelectorAll(
+      ':is(app-header, app-list-head) ion-button',
+    );
     expect(buttons.length).toBe(1);
     expect(buttons[0].classList).toContain('filter');
   });
@@ -727,8 +729,8 @@ describe('MillPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('app-list-head h1')).not.toBeNull();
-    // Title and search scroll with the list; only the bar stays.
+    expect(element.querySelector('app-bar-title h1')).not.toBeNull();
+    // The search scrolls with the list; the bar with the title stays.
     expect(element.querySelector('ion-header app-list-head')).toBeNull();
     expect(element.querySelector('ion-content app-list-head')).not.toBeNull();
     element

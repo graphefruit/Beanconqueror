@@ -939,8 +939,8 @@ describe('WaterPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('app-list-head h1')).not.toBeNull();
-    // Title and search scroll with the list; only the bar stays (V4 2.1).
+    expect(element.querySelector('app-bar-title h1')).not.toBeNull();
+    // The search scrolls with the list; the bar with the title stays.
     expect(element.querySelector('ion-header app-list-head')).toBeNull();
     expect(element.querySelector('ion-content app-list-head')).not.toBeNull();
     element
@@ -948,19 +948,5 @@ describe('WaterPage', () => {
       .dispatchEvent(new CustomEvent('ionInput', { detail: { value: 'ni' } }));
     expect(fixture.componentInstance.query()).toBe('ni');
     expect(names(fixture.componentInstance)).toEqual(['Niche']);
-  });
-
-  it('names the page in the bar once its title has scrolled away', async () => {
-    entries.set([water('Niche'), water('Hand')]);
-    const fixture = TestBed.createComponent(WaterPage);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-
-    const bar = element.querySelector('ion-header app-bar-title button');
-    expect(bar.getAttribute('aria-label')).toBe(
-      'WATER_SECTION.NAV_WATER. LIST_HEAD_TO_TOP',
-    );
-    expect(element.querySelector('#water-list-title')).not.toBeNull();
   });
 });

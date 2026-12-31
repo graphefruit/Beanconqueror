@@ -16,16 +16,13 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
   IonHeader,
   IonIcon,
   IonModalToken,
   IonSpinner,
-  IonTitle,
   IonToggle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -46,6 +43,7 @@ import {
 } from '../../../classes/preparationDevice/sanremo/sanremo-discovery';
 import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { HeaderComponent } from '../../../components/header/header.component';
 import { environment } from '../../../environments/environment';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -111,16 +109,14 @@ const SETTINGS: readonly {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    HeaderComponent,
     MachineAddressComponent,
     MachineProblemComponent,
     MachineWifiSearchComponent,
     SanremoFirmwareComponent,
     IonHeader,
-    IonToolbar,
-    IonButtons,
     IonButton,
     IonIcon,
-    IonTitle,
     IonContent,
     IonFooter,
     IonToggle,
@@ -250,7 +246,6 @@ export class MachineWizardComponent implements OnInit {
 
   protected readonly address = viewChild(MachineAddressComponent);
   protected readonly wifiSearch = viewChild(MachineWifiSearchComponent);
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   public constructor() {
     addIcons({
@@ -263,9 +258,12 @@ export class MachineWizardComponent implements OnInit {
     // Each step starts with its heading, so a screen reader starts there too.
     effect(() => {
       this.step();
-      afterNextRender(() => this.heading()?.nativeElement.focus(), {
-        injector: this.injector,
-      });
+      afterNextRender(
+        () => document.getElementById('machine-wizard-title')?.focus(),
+        {
+          injector: this.injector,
+        },
+      );
     });
   }
 

@@ -278,7 +278,7 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   private focusHeading(): void {
     const heading = (this.brewFlowContent?.nativeElement as HTMLElement)
       ?.closest('.ion-page')
-      ?.querySelector<HTMLElement>('ion-header [role="heading"]');
+      ?.querySelector<HTMLElement>('ion-header h1');
     if (heading) {
       heading.tabIndex = -1;
       heading.focus();

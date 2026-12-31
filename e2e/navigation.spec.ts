@@ -371,18 +371,15 @@ test('the statistics open from the profile and from their former link, and lead 
   await expectProfileTabSelected(page);
 });
 
-/** Whether the screen title is cut: in the header, or as the heading of a list head. */
+/** Whether the screen title is cut in its bar. */
 async function screenTitleIsCut(page: Page, title: string): Promise<boolean> {
   const span = page
     .getByRole('heading', { level: 1, name: title, exact: true })
     .filter({ visible: true });
   await expect(span).toBeVisible();
   return span.evaluate((element) => {
-    // The title of a redesigned list is the heading of its head, which wraps.
-    const inner =
-      element
-        .closest('ion-title')
-        ?.shadowRoot?.querySelector('.toolbar-title') ?? element;
+    // The large title of a list may get smaller and is laid out in a part of its own.
+    const inner = element.querySelector('span') ?? element;
     return inner.scrollWidth > inner.clientWidth;
   });
 }

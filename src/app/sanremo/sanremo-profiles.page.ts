@@ -9,7 +9,6 @@ import {
 import { ActivatedRoute } from '@angular/router';
 
 import {
-  IonButton,
   IonContent,
   IonHeader,
   IonIcon,
@@ -24,8 +23,10 @@ import { addOutline } from 'ionicons/icons';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
-import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
+import { HeaderComponent } from '../../components/header/header.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { UILog } from '../../services/uiLog';
 import {
   ownProfileRecipe,
@@ -59,7 +60,6 @@ import {
 import { openChoice } from '../settings/group/open-choice';
 import { sanremoLibraryPath, sanremoProfilePath } from './sanremo-paths';
 import { SanremoProfileLinks } from './sanremo-profile-links.service';
-import { SrPageHeadComponent } from './sr-page-head.component';
 import { srLine } from './sr-text';
 
 const GROUP_NAMES: Readonly<Record<string, string>> = {
@@ -87,12 +87,12 @@ interface Row {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    SrPageHeadComponent,
+    HeaderButtonComponent,
+    HeaderComponent,
     BarTitleComponent,
     ListHeadComponent,
     IonContent,
     IonHeader,
-    IonButton,
     IonIcon,
     IonItem,
     IonLabel,

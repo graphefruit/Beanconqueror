@@ -67,20 +67,4 @@ describe('a card of rows and the heading above it', () => {
       parseFloat(getComputedStyle(host.querySelector('ion-label')).fontSize),
     );
   });
-
-  it('starts the title of a tab at the edge of the cards below, as strong as that of a list', async () => {
-    const host = await show(
-      '<ion-toolbar class="bq-head bq-head--main"><ion-title>Profile</ion-title></ion-toolbar>',
-    );
-    const title = getComputedStyle(host.querySelector('ion-title'));
-
-    expect(title.fontSize).toBe('28px');
-    expect(title.fontWeight).toBe('600');
-    expect(title.paddingInlineStart).toBe('0px');
-    expect(
-      getComputedStyle(host.querySelector('ion-toolbar'))
-        .getPropertyValue('--padding-start')
-        .trim(),
-    ).toBe('16px');
-  });
 });

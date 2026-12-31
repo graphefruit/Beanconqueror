@@ -318,7 +318,7 @@ test('the title of the tab starts at the edge of the cards, as that of a list', 
   await openProfile(page);
 
   const seen = await page.evaluate(() => {
-    const words = document.querySelector('app-profile ion-title [role]')!;
+    const words = document.querySelector('app-profile ion-header h1')!;
     const card = document.querySelector('app-profile ion-list.bq-rows')!;
     return {
       off:

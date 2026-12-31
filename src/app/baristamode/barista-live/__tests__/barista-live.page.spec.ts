@@ -17,7 +17,7 @@ describe('BaristaLivePage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    const headings = element.querySelectorAll('[role=heading][aria-level="1"]');
+    const headings = element.querySelectorAll('h1');
     const back = element.querySelector('ion-back-button');
     expect([...headings].map(({ textContent }) => textContent)).toEqual([
       'Baristamode',

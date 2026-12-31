@@ -1,13 +1,12 @@
 <ion-header>
-  <app-header class="bq-list-bar" singleLine title="">
+  <app-header>
     <ion-back-button
       header-slot="start"
-      class="bq-backlink"
       icon="chevron-back-outline"
-      [text]="origin.name | translate"
       [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: origin.name | translate }"
       [defaultHref]="origin.link"
     />
+    <app-bar-title header-title [title]="'NAV_STATISTICS' | translate" titleId="statistic-title" />
   </app-header>
 </ion-header>
 <ion-content>
@@ -29,7 +28,6 @@
 </ion-content>
 
 <ng-template #overview let-beside>
-  <h1 class="page-title">{{ 'NAV_STATISTICS' | translate }}</h1>
   @if (!beside) {
     <app-statistic-range-row />
   }

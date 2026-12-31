@@ -143,7 +143,7 @@ describe('WaterDetailPage', () => {
     const fixture = TestBed.createComponent(WaterDetailPage);
     await fixture.whenStable();
 
-    expect(bar(fixture, '.title').textContent).toBe('BREW_DATA_WATER');
+    expect(bar(fixture, 'h1').textContent).toBe('BREW_DATA_WATER');
     expect(barOf(fixture).editLabel()).toBe('WATER_FORM_EDIT');
     bar(fixture, '.edit').click();
     bar(fixture, '.back').click();

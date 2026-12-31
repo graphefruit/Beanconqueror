@@ -1,4 +1,15 @@
 :host {
+  // In the bar beside the title, quiet; a long one ends in an ellipsis.
+  .nickname {
+    max-width: 40vw;
+    overflow: hidden;
+    padding-inline-end: 10px;
+    font-size: var(--bq-type-head-subtitle);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--bq-text-secondary);
+  }
+
   // Groups of entries on cards (ion-list.bq-rows, _bq-blocks.scss), after the
   // handoff's profile hub. The cards keep their own gutter.
   .hub {

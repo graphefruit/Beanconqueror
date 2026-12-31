@@ -71,12 +71,9 @@ describe('RoastingMachineDetailPage', () => {
     const fixture = show('gene');
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('app-detail-bar .title')?.textContent).toBe(
+    expect(element.querySelector('app-detail-bar h1')?.textContent).toBe(
       'Roasting machine',
     );
-    expect(
-      element.querySelector('app-detail-bar .edit .word')?.textContent,
-    ).toBe('Edit');
     expect(element.querySelector('h1.title')?.textContent).toBe(
       'Gene Café CBR-101',
     );

@@ -34,6 +34,8 @@ import {
 } from '../../components/card-view-sheet/card-view-sheet';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import {
   ActiveChip,
   ActiveChipsComponent,
@@ -42,7 +44,6 @@ import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
-import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
   FilterSheetComponent,
@@ -50,7 +51,6 @@ import {
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
-import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
   VirtualListComponent,
@@ -172,7 +172,6 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
 @Component({
   selector: 'beans',
   templateUrl: './beans.page.html',
-  styleUrls: ['./beans.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
@@ -488,7 +487,7 @@ export class BeansPage {
     }
     this.chosenStates.set(START_STATES);
     this.query.set('');
-    this.focusOn('ion-header ion-button.filter');
+    this.focusOn('ion-button.filter');
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -518,7 +517,7 @@ export class BeansPage {
     this.open.set(null);
     this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
-      this.focusOn('ion-header ion-button.filter');
+      this.focusOn('ion-button.filter');
     }
   }
 
@@ -823,7 +822,7 @@ export class BeansPage {
             root.querySelector<HTMLElement>(
               `[data-bean="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>('ion-header ion-button.filter') ||
+          root.querySelector<HTMLElement>('ion-button.filter') ||
           root.querySelector<HTMLElement>('app-add-button button');
         focusWhenShown(target);
       },

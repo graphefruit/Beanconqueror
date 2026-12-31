@@ -14,6 +14,7 @@ import {
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
+import { rollsAwayUnderBar } from '../../header/rolling-heads';
 import { valuesAsList } from '../card-values/card-values-rules';
 import { largeTextOfApp } from '../cell-grid/large-text';
 
@@ -208,6 +209,8 @@ export class DetailHeadComponent {
   );
 
   public constructor() {
+    // The bar says the name once it has rolled away.
+    rollsAwayUnderBar(this);
     afterRenderEffect(() => {
       this.words();
       this.textScale();

@@ -3072,6 +3072,7 @@
     "LIST_HEAD_RECENT": "Zuletzt gesucht",
     "LIST_HEAD_RECENT_CLEAR": "Verlauf löschen",
     "LIST_HEAD_TO_TOP": "Nach oben",
+    "LIST_HEAD_SEARCH_CLOSE": "Suche schließen",
     "LIST_LIMITS": "Eingrenzungen",
     "LIST_LIMIT_REMOVE": "{{name}}, Filter entfernen",
     "LIST_CHIP_FAVOURITES": "Favoriten",

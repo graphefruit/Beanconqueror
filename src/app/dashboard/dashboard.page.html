@@ -1,12 +1,11 @@
 <ion-header>
-  <app-header class="bq-list-bar" singleLine title="">
-    <app-bar-title header-slot="start" [title]="'NAV_HOME' | translate" titleId="home-title" />
+  <app-header>
+    <app-bar-title header-title [title]="'NAV_HOME' | translate" titleId="home-title" />
   </app-header>
 </ion-header>
 <ion-content>
   <div class="column">
-    <!-- The title scrolls with the page; only the bar stays. -->
-    <app-list-head [title]="'NAV_HOME' | translate" titleId="home-title" searchName="" [searchable]="false">
+    <app-list-head [searchable]="false">
       <!-- Right after the title when tabbing; it floats over the bottom end of the page. -->
       <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" (pressed)="add()" (long-press)="longPressAdd($event)" />
     </app-list-head>

@@ -9,7 +9,6 @@ import {
 } from './support/brew-list';
 import {
   detailBarButton,
-  detailBarEditWord,
   detailDefinition,
   detailTitle,
 } from './support/details';
@@ -87,14 +86,13 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
   await expect(
     page.getByRole('heading', { level: 2, name: PREPARATIONS.v60 }),
   ).toBeVisible();
-  // The bar of all details: Back, the kind, Edit as a word and "…".
+  // The bar of all details: Back, the kind, Edit and "…".
   const detail = preparationDetailPage(page);
   await expect(detailTitle(page, detail)).toHaveText('Preparation');
   await expect(detailBarButton(page, 'Back', detail)).toBeVisible();
   await expect(detailBarButton(page, 'Edit', detail)).toHaveAccessibleName(
     'Edit preparation',
   );
-  await expect(detailBarEditWord(detail)).toBeVisible();
   await expect(detailBarButton(page, 'More', detail)).toHaveAccessibleName(
     `More actions for ${PREPARATIONS.v60}`,
   );

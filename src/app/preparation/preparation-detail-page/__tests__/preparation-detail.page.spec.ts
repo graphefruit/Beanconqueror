@@ -274,9 +274,7 @@ describe('PreparationDetailPage', () => {
     const fixture = TestBed.createComponent(PreparationDetailPage);
     await fixture.whenStable();
 
-    expect(bar(fixture, '.title').textContent).toBe(
-      'BREW_DATA_PREPARATION_METHOD',
-    );
+    expect(bar(fixture, 'h1').textContent).toBe('BREW_DATA_PREPARATION_METHOD');
     expect(barOf(fixture).editLabel()).toBe('PREPARATION_FORM_EDIT_TITLE');
     bar(fixture, '.edit').click();
     bar(fixture, '.back').click();

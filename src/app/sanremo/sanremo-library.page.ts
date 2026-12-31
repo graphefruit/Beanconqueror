@@ -18,12 +18,13 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
+import { HeaderComponent } from '../../components/header/header.component';
 import { appLanguage } from '../../services/i18n/app-language';
 import { libraryLine } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
 import { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
 import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
-import { SrPageHeadComponent } from './sr-page-head.component';
 import { srLine } from './sr-text';
 
 const GROUP_TITLES: Readonly<Record<string, string>> = {
@@ -46,7 +47,8 @@ const GROUP_TITLES: Readonly<Record<string, string>> = {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    SrPageHeadComponent,
+    HeaderButtonComponent,
+    HeaderComponent,
     IonContent,
     IonHeader,
     IonItem,
@@ -55,14 +57,21 @@ const GROUP_TITLES: Readonly<Record<string, string>> = {
   ],
   styleUrl: './sanremo-page.scss',
   template: `
-    <ion-header class="ion-no-border">
-      <app-sr-page-head
-        [back]="'SANREMO_PROFILE_PROFILES' | translate"
-        (leave)="back()"
-      />
+    <ion-header>
+      <app-header [title]="title() | translate">
+        <app-header-button
+          header-slot="start"
+          icon="chevron-back-outline"
+          buttonClass="back"
+          [ariaLabel]="
+            'SANREMO_PROFILE_BACK_TO'
+              | translate: { name: 'SANREMO_PROFILE_PROFILES' | translate }
+          "
+          (clicked)="back()"
+        />
+      </app-header>
     </ion-header>
     <ion-content>
-      <h1 class="sr-h1">{{ title() | translate }}</h1>
       <p class="sr-note">{{ intro() }}</p>
       @if (rows().length > 0) {
         <ion-list class="bq-rows sr-gap" inset>

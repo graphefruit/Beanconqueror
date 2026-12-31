@@ -68,11 +68,9 @@ describe('PreparationToolModalSelectComponent', () => {
       selectedValues: ['metal'],
     });
 
-    expect(
-      element
-        .querySelector('[role="heading"][aria-level="1"]')
-        ?.textContent?.trim(),
-    ).toBe(en.BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL);
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      en.BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL,
+    );
     expect(element.querySelectorAll('ion-segment-button').length).toBe(2);
     expect(labels()).toEqual(['Paper filter', 'Metal filter']);
     expect(chooser.multipleSelection()).toEqual({ metal: true });

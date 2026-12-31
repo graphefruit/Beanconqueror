@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -31,22 +31,24 @@ class HostComponent {
   public edits = 0;
 }
 
+/** The bar in the header of a page, the head of the entry in its content. */
 @Component({
-  imports: [DetailBarComponent],
+  imports: [DetailBarComponent, DetailHeadComponent],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
-    <div [style.width.px]="width()">
-      <app-detail-bar
-        [title]="title()"
-        name="Nano"
-        editLabel="BREW_DETAIL_EDIT"
-      />
-    </div>
+    <section>
+      <ion-header>
+        <app-detail-bar
+          title="Bean"
+          name="Kiambu AA"
+          editLabel="BREW_DETAIL_EDIT"
+        />
+      </ion-header>
+      <ion-content><app-detail-head name="Kiambu AA" /></ion-content>
+    </section>
   `,
 })
-class BarHostComponent {
-  public readonly width = signal(400);
-  public readonly title = signal('Bean');
-}
+class PageHostComponent {}
 
 describe('detail building blocks', () => {
   beforeEach(() => {
@@ -68,55 +70,53 @@ describe('detail building blocks', () => {
       'app-detail-bar',
     );
 
-    const title = bar.querySelector('[role="heading"]');
-    expect([
-      title.textContent.trim(),
-      title.getAttribute('aria-level'),
-    ]).toEqual(['Brew', '1']);
+    expect(bar.querySelector('h1').textContent.trim()).toBe('Brew');
     const edit = bar.querySelector<HTMLElement>('.edit');
     // Its name with the object is checked in the details that use it.
     edit.click();
     expect(fixture.componentInstance.edits).toBe(1);
   });
 
-  it('keeps only the pencil of Edit where the title would be cut, and the word again once it fits', async () => {
-    const fixture = TestBed.createComponent(BarHostComponent);
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('de', {
-      BACK: 'Zurück',
-      EDIT: 'Bearbeiten',
-      BREW_DETAIL_EDIT: 'Bearbeiten',
-    });
-    translate.use('de');
-    const bar = () =>
-      (fixture.nativeElement as HTMLElement).querySelector('app-detail-bar');
-    const settle = async () => {
-      for (let frame = 0; frame < 3; frame++) {
-        await fixture.whenStable();
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      }
-      await fixture.whenStable();
-    };
-    // The unit tests do not lay out Ionic's toolbar: its title box is set
-    // here as it keeps one line between the buttons.
-    const box = bar().querySelector<HTMLElement>('ion-title');
-    box.style.cssText = 'display:block;width:120px;white-space:nowrap';
-    await settle();
-    expect(bar().classList).not.toContain('squeezed');
-
-    fixture.componentInstance.title.set('Röstmaschinenzubehör');
-    await settle();
-    expect(bar().classList).toContain('squeezed');
-    expect(getComputedStyle(bar().querySelector('.edit .word')).display).toBe(
-      'none',
+  it('puts the name in the place of the title once the head has rolled away, and leads back up from it', async () => {
+    let report: (inSight: boolean) => void;
+    spyOn(window, 'IntersectionObserver').and.callFake(
+      class {
+        public constructor(callback: IntersectionObserverCallback) {
+          report = (isIntersecting) =>
+            callback(
+              [{ isIntersecting } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver,
+            );
+        }
+        public observe(): void {
+          // What is in sight comes from the test.
+        }
+        public disconnect(): void {
+          // Nothing to stop.
+        }
+      } as unknown as (
+        callback: IntersectionObserverCallback,
+      ) => IntersectionObserver,
     );
+    const fixture = TestBed.createComponent(PageHostComponent);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const titles = page.querySelector('.titles');
+    const running = page.querySelector<HTMLElement>('.running');
+    expect(titles.classList).not.toContain('rolled');
 
-    // Without the word the title has its room: a short one fits with it.
-    box.style.width = '200px';
-    fixture.componentInstance.title.set('Bean');
-    await settle();
-    expect(bar().classList).not.toContain('squeezed');
-    translate.use('en');
+    report(false);
+    await fixture.whenStable();
+    expect(titles.classList).toContain('rolled');
+    expect(running.textContent.trim()).toBe('Kiambu AA');
+    expect(running.getAttribute('aria-hidden')).toBe('true');
+
+    const content = page.querySelector('ion-content') as HTMLElement & {
+      scrollToTop: (duration?: number) => Promise<void>;
+    };
+    content.scrollToTop = jasmine.createSpy('scrollToTop').and.resolveTo();
+    running.click();
+    expect(content.scrollToTop).toHaveBeenCalledOnceWith(0);
   });
 
   it('makes the name a heading, its lines in parts', async () => {

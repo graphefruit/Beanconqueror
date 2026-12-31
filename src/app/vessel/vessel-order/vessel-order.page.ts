@@ -22,12 +22,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { BarTitleComponent } from '../../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../../components/list-head/list-head.component';
 import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../../components/reorder-buttons/reorder-buttons.component';
-import { BarTitleComponent } from '../../../components/ui/bar-title/bar-title.component';
-import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
 import { UIAlert } from '../../../services/uiAlert';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { VesselActionRunner } from '../../../stores/vessels/vessel-action-runner';
@@ -73,7 +73,8 @@ import { VesselWording } from '../vessel-wording';
     }
 
     .sub {
-      margin: calc(-1 * var(--bq-space-2)) var(--bq-gutter) var(--bq-space-4);
+      margin: calc(var(--bq-space-3) + var(--bq-space-1) / 2) var(--bq-gutter)
+        var(--bq-space-4);
       font-size: var(--bq-type-body);
       color: var(--bq-text-secondary);
     }
@@ -96,34 +97,25 @@ import { VesselWording } from '../vessel-wording';
   `,
   template: `
     <ion-header>
-      <!-- The bar of the list it opens from: "‹ Vessels". -->
-      <app-header class="bq-list-bar" singleLine title="">
+      <app-header>
         <ion-back-button
           header-slot="start"
-          class="bq-backlink"
           icon="chevron-back-outline"
-          [text]="'VESSEL.NAV' | translate"
           [attr.aria-label]="
             'LIST_HEAD_BACK_TO' | translate: { name: 'VESSEL.NAV' | translate }
           "
           [defaultHref]="back"
         />
         <app-bar-title
-          header-slot="start"
+          header-title
           [title]="'VESSEL.ORDER_TITLE' | translate"
           titleId="vessel-order-title"
         />
       </app-header>
     </ion-header>
     <ion-content>
-      <app-list-head
-        titleId="vessel-order-title"
-        searchName=""
-        [title]="'VESSEL.ORDER_TITLE' | translate"
-        [searchable]="false"
-      >
-        <p class="sub">{{ 'VESSEL.NAV' | translate }}</p>
-      </app-list-head>
+      <app-list-head [searchable]="false" />
+      <p class="sub">{{ 'VESSEL.NAV' | translate }}</p>
       <ion-list
         class="bq-rows"
         inset

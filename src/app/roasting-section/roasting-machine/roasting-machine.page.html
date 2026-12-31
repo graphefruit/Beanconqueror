@@ -1,28 +1,22 @@
-<ion-header>
-  <app-header class="bq-list-bar" singleLine title="">
-    <!-- Ionic reads the name of Back once: a new target needs a new button. -->
-    <ng-container ngProjectAs="[header-slot=start]">
-      @for (target of [backTo()]; track target) {
-        <ion-back-button
-          class="bq-backlink"
-          icon="chevron-back-outline"
-          [text]="target | translate"
-          [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
-          defaultHref="/home/profile"
-        />
-      }
-      <app-bar-title [title]="kind.title | translate" titleId="roasting-machine-list-title" />
-    </ng-container>
-    @if (filterSay()) {
-      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" (clicked)="openFilter()" />
-    }
-  </app-header>
-</ion-header>
-
 <app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'roasting-machine-form-title' : 'roasting-machine-pane-title'">
   <div bqList class="column">
+    <ion-header>
+      <app-header>
+        <!-- Ionic reads the name of Back once: a new target needs a new button. -->
+        <ng-container ngProjectAs="[header-slot=start]">
+          @for (target of [backTo()]; track target) {
+            <ion-back-button
+              icon="chevron-back-outline"
+              [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
+              defaultHref="/home/profile"
+            />
+          }
+        </ng-container>
+        <app-bar-title header-title [title]="kind.title | translate" titleId="roasting-machine-list-title" />
+      </app-header>
+    </ion-header>
     <ion-content>
-      <!-- Title and search scroll with the list; only the bar stays. -->
+      <!-- The search scrolls with the list; the bar with the title stays. -->
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
@@ -116,13 +110,13 @@
 </app-split-view>
 
 <ng-template #listHead>
-  <!-- The head of the lists: the title, the search from nine machines on. -->
+  <!-- Below the bar of the list: the search from nine machines on. -->
   <app-list-head
-    [title]="kind.title | translate"
-    titleId="roasting-machine-list-title"
     [searchName]="'ROASTING_MACHINE_SEARCH' | translate"
     [searchable]="showSearch()"
     [query]="query()"
+    [filterLabel]="filterSay()"
+    (filterPressed)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
   >

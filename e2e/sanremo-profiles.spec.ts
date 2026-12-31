@@ -154,7 +154,7 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
 test.describe('with the largest text', () => {
   test.use({ textSize: '200%', viewport: { width: 320, height: 700 } });
 
-  test('the sort symbol in the head grows like the symbols of a list bar', async ({
+  test('the sort symbol in the head keeps its size, so the title has its room', async ({
     page,
   }) => {
     await connectYoumodMachine(page);
@@ -174,6 +174,6 @@ test.describe('with the largest text', () => {
         icon: size(host.querySelector('ion-icon')!),
       };
     });
-    expect(sizes).toEqual({ button: [44, 44], icon: [36, 36] });
+    expect(sizes).toEqual({ button: [44, 44], icon: [24, 24] });
   });
 });

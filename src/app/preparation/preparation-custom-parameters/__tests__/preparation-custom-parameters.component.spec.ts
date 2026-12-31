@@ -161,12 +161,8 @@ describe('PreparationCustomParametersComponent', () => {
     const { element, tabs } = await render(storedMethod(false));
 
     expect(element.classList).toContain('bq-page');
-    expect(
-      element
-        .querySelector('[role="heading"][aria-level="1"]')
-        ?.textContent?.trim(),
-    ).toBe('V60');
-    expect(element.querySelector('.subtitle')?.textContent?.trim()).toBe(
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe('V60');
+    expect(element.querySelector('app-header .line')?.textContent?.trim()).toBe(
       en.CARD_VIEWS_AS_TEMPLATE,
     );
     expect(sentence(element)).toBe(
@@ -183,18 +179,16 @@ describe('PreparationCustomParametersComponent', () => {
 
   it('says below the name that a method has own fields, and is named "Fields" while one is added without a name', async () => {
     const own = await render(storedMethod(true));
-    expect(own.element.querySelector('.subtitle')?.textContent?.trim()).toBe(
-      en.CARD_VIEWS_OWN,
-    );
+    expect(
+      own.element.querySelector('app-header .line')?.textContent?.trim(),
+    ).toBe(en.CARD_VIEWS_OWN);
 
     const adding = new Preparation();
     adding.use_custom_parameters = false;
     const added = await render(storedMethod(false), adding);
-    expect(
-      added.element
-        .querySelector('[role="heading"][aria-level="1"]')
-        ?.textContent?.trim(),
-    ).toBe(en.PREPARATION_DETAIL_FIELDS_SECTION);
+    expect(added.element.querySelector('h1')?.textContent?.trim()).toBe(
+      en.PREPARATION_DETAIL_FIELDS_SECTION,
+    );
   });
 
   it('shows the fields of the template for a method that follows it, and stores nothing on opening', async () => {

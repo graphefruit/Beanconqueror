@@ -1,0 +1,117 @@
+$shrunk: 0.72;
+
+:host {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--bq-head-row) - var(--bq-space-1));
+}
+
+.title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+h1 {
+  margin: 0;
+  outline: none;
+  font-size: var(--bq-type-page-title);
+  font-weight: 600;
+  line-height: var(--bq-leading-display);
+  letter-spacing: -0.012em;
+}
+
+span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform-origin: 0 50%;
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+
+:host(:dir(rtl)) span {
+  transform-origin: 100% 50%;
+}
+
+// Laid out wider, so the words end where the smaller ones do.
+.small span {
+  width: calc(100% / #{$shrunk});
+  transform: scale($shrunk);
+}
+
+.wraps span {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  hyphens: auto;
+}
+
+.measuring span {
+  width: max-content;
+  white-space: nowrap;
+}
+
+// Over the title, in the height of a target.
+.to-top {
+  position: absolute;
+  inset: calc((100% - var(--bq-touch-target)) / 2) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+// What the row below had comes up into the bar.
+.roll {
+  animation: come-up var(--motion-base) var(--motion-ease) backwards;
+}
+
+@keyframes come-up {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+// The open search takes the whole bar; the title stays its heading.
+:host(.searching) .title {
+  opacity: 0;
+}
+
+app-list-search {
+  position: absolute;
+  inset-block-start: calc(var(--bq-space-1) * 1.5);
+  inset-inline: var(--bq-head-edge);
+}
+
+.close {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: none;
+  color: var(--bq-text-secondary);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
+  ion-icon {
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: inherit;
+  }
+}

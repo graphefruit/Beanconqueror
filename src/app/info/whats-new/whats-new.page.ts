@@ -35,7 +35,7 @@ import { WhatsNewNews } from '../../../popover/whats-new/whats-new-news';
   `,
   template: `
     <ion-header>
-      <app-header singleLine [title]="'WHATS_NEW.TITLE' | translate">
+      <app-header [title]="'WHATS_NEW.TITLE' | translate">
         <ion-back-button
           header-slot="start"
           icon="chevron-back-outline"

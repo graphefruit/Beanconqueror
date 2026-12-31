@@ -22,15 +22,15 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../classes/storedOrReported';
-import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
-import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
   FilterSheetComponent,
@@ -38,7 +38,6 @@ import {
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
-import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
@@ -125,7 +124,6 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
     HeaderComponent,
     BarTitleComponent,
     ListHeadComponent,
-    HeaderButtonComponent,
     ActiveChipsComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
@@ -376,7 +374,7 @@ export class PreparationPage {
     this.open.set(new Set());
     this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
-      this.focusAfterRender('ion-header ion-button.filter');
+      this.focusAfterRender('ion-button.filter');
     }
   }
 
@@ -387,7 +385,7 @@ export class PreparationPage {
   public resetFilters(): void {
     const before = this.state();
     this.state.set(DEFAULT_LIST_STATE);
-    this.focusAfterRender('ion-header ion-button.filter');
+    this.focusAfterRender('ion-button.filter');
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -472,7 +470,7 @@ export class PreparationPage {
     }
     this.state.set(back);
     this.open.set(new Set());
-    this.focusAfterRender('ion-header ion-button.filter');
+    this.focusAfterRender('ion-button.filter');
     return false;
   }
 
@@ -534,7 +532,7 @@ export class PreparationPage {
             root.querySelector<HTMLElement>(
               `[data-preparation="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>('ion-header ion-button.filter') ||
+          root.querySelector<HTMLElement>('ion-button.filter') ||
           root.querySelector<HTMLElement>('app-add-button button');
         focusWhenShown(target);
       },

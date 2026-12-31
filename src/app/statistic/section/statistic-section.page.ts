@@ -6,6 +6,7 @@ import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { BarTitleComponent } from '../../../components/list-head/bar-title.component';
 import {
   isStatisticPage,
   StatisticPageId,
@@ -24,6 +25,7 @@ import { StatisticSectionComponent } from './statistic-section.component';
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    BarTitleComponent,
     HeaderComponent,
     IonHeader,
     IonBackButton,
@@ -32,22 +34,24 @@ import { StatisticSectionComponent } from './statistic-section.component';
   ],
   template: `
     <ion-header>
-      <app-header class="bq-list-bar" singleLine title="">
+      <app-header>
         <ion-back-button
           header-slot="start"
-          class="bq-backlink"
           icon="chevron-back-outline"
-          [text]="'NAV_STATISTICS' | translate"
           [attr.aria-label]="
             'LIST_HEAD_BACK_TO'
               | translate: { name: 'NAV_STATISTICS' | translate }
           "
           [defaultHref]="base"
         />
+        <app-bar-title
+          header-title
+          [title]="title | translate"
+          titleId="statistic-section-title"
+        />
       </app-header>
     </ion-header>
     <ion-content>
-      <h1 class="page-title">{{ title | translate }}</h1>
       <app-statistic-section [page]="page" [base]="base" />
     </ion-content>
   `,

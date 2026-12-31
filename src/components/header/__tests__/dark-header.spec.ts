@@ -1,7 +1,7 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideIonicAngular } from '@ionic/angular';
+import { IonHeader, provideIonicAngular } from '@ionic/angular';
 
 import { HeadLineComponent } from '../head-line.component';
 import { HeaderButtonComponent } from '../header-button.component';
@@ -9,15 +9,23 @@ import { HeaderComponent } from '../header.component';
 
 /** The head of a brew on a phone, with the tokens and blocks of the app. */
 @Component({
-  imports: [HeaderComponent, HeadLineComponent, HeaderButtonComponent],
+  imports: [
+    HeaderComponent,
+    HeadLineComponent,
+    HeaderButtonComponent,
+    IonHeader,
+  ],
   encapsulation: ViewEncapsulation.None,
   styleUrls: [
     '../../../theme/bq-tokens.scss',
     '../../../theme/_bq-blocks.scss',
   ],
-  template: `<div [style.width.px]="width()" [dir]="dir()">
+  template: `<ion-header
+    [style.width.px]="width()"
+    [style.--bq-head-edge]="edge()"
+    [dir]="dir()"
+  >
     <app-header
-      dark
       [titleId]="titleId()"
       [title]="title()"
       [subtitle]="subtitle()"
@@ -49,10 +57,11 @@ import { HeaderComponent } from '../header.component';
         />
       }
     </app-header>
-  </div>`,
+  </ion-header>`,
 })
 class HostComponent {
   public readonly width = signal(390);
+  public readonly edge = signal<string | null>(null);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly title = signal('New brew');
   public readonly titleId = signal<string | undefined>('brew-title');
@@ -137,7 +146,6 @@ describe('HeaderComponent on the dark head of a screen', () => {
   afterEach(() => element().remove());
 
   it('takes the colours of the head, and its title is the one heading of level 1', () => {
-    expect(find('app-header').classList).toContain('bq-on-head');
     expect(getComputedStyle(heading()).color).toBe('rgb(255, 255, 255)');
     expect(element().querySelectorAll('h1, [role="heading"]').length).toBe(1);
     expect(heading().textContent.trim()).toBe('New brew');
@@ -168,9 +176,10 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(place(more)).toEqual({ from: 340, top: 6, width: 44 });
   });
 
-  it('stands in the column of the form in the middle of a wider screen', async () => {
+  it('stands in the column that the page gives it, as the form in the middle of a wider screen', async () => {
     host.start.set(true);
     host.width.set(844);
+    host.edge.set('calc((100% - 600px) / 2)');
     await render();
     const [close, more] = element().querySelectorAll('ion-button');
     // Its signs reach from 122 to 722.
@@ -178,8 +187,9 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(place(more).from).toBe(688);
     expect(placeOfWords(heading()).from).toBeCloseTo(158, 0);
 
-    // Unless the page takes the whole width.
-    element().style.setProperty('--bq-brew-column', '100%');
+    // Without one it keeps to the edge of the screen.
+    host.edge.set(null);
+    await render();
     expect(place(close).from).toBe(6);
     expect(place(more).from).toBe(794);
   });
@@ -365,15 +375,41 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(heading().scrollWidth).toBeLessThanOrEqual(heading().clientWidth);
   });
 
-  it('goes on above the app of an iPhone while the status bar lies on it', () => {
+  it('goes on above the app of an iPhone, under the status bar', () => {
     const app = document.createElement('ion-app');
     document.body.append(app);
-    const strip = () => getComputedStyle(app).boxShadow;
-    expect(strip()).toBe('none');
-
-    document.documentElement.classList.add('bq-dark-status-bar');
-    expect(strip()).toContain('rgb(33, 25, 20)');
-    document.documentElement.classList.remove('bq-dark-status-bar');
+    expect(getComputedStyle(app).boxShadow).toContain('rgb(33, 25, 20)');
     app.remove();
   });
+
+  it('ends in a red line of 2 within its height', () => {
+    const line = getComputedStyle(find('ion-header'), '::after');
+    expect([line.height, line.bottom, line.backgroundColor]).toEqual([
+      '2px',
+      '0px',
+      'rgb(199, 53, 69)',
+    ]);
+  });
+
+  for (const sheet of ['bq-sheet', 'modal-sheet']) {
+    it(`stays light in a sheet (${sheet})`, () => {
+      const modal = document.createElement('ion-modal');
+      modal.classList.add(sheet);
+      const parent = element().parentElement;
+      modal.append(element());
+      parent.append(modal);
+      // Closed, Ionic draws nothing of what is in it.
+      modal.shadowRoot?.replaceChildren(document.createElement('slot'));
+      modal.style.display = 'block';
+
+      const head = getComputedStyle(find('ion-header'));
+      expect(head.getPropertyValue('--bq-text-primary')).toBe('#211914');
+      expect(head.backgroundColor).not.toBe('rgb(33, 25, 20)');
+      expect(getComputedStyle(find('ion-header'), '::after').content).toBe(
+        'none',
+      );
+      parent.append(element());
+      modal.remove();
+    });
+  }
 });

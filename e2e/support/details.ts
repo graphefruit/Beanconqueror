@@ -118,17 +118,6 @@ export function detailBarButton(
     : bar.getByRole('button', { name, exact: true });
 }
 
-/**
- * The word "Edit" in the bar of `scope`, shown where the bar has room; the
- * pencil stands in for it where it has not.
- */
-export function detailBarEditWord(scope: Locator): Locator {
-  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
-  return scope.locator('app-detail-bar .edit').getByText('Edit', {
-    exact: true,
-  });
-}
-
 /** The main button in the footer of the details. */
 export function detailMainButton(page: Page): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)

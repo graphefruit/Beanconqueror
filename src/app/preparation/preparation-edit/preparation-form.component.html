@@ -1,17 +1,12 @@
 <ion-header>
-  <ion-toolbar class="bq-head">
-    <ion-buttons slot="start">
-      <ion-button
-        [attr.aria-label]="(mode() === 'new' ? 'CLOSE' : 'PREPARATION_FORM_CLOSE_EDIT') | translate"
-        (click)="close()"
-      >
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-    <ion-title>
-      <span id="preparation-form-title" role="heading" aria-level="1" tabindex="-1">{{ title() | translate }}</span>
-    </ion-title>
-  </ion-toolbar>
+  <app-header [title]="title() | translate" titleId="preparation-form-title">
+    <ion-button header-slot="start"
+      [attr.aria-label]="(mode() === 'new' ? 'CLOSE' : 'PREPARATION_FORM_CLOSE_EDIT') | translate"
+      (click)="close()"
+    >
+      <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+    </ion-button>
+  </app-header>
 </ion-header>
 <ion-content>
   @if (intro()) {

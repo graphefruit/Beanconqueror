@@ -6,6 +6,7 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { HeaderComponent } from '../../../components/header/header.component';
 import { sanremoTestProfile } from '../../../stores/sanremo/__tests__/sanremo-test-profiles';
 import {
   dismissed,
@@ -19,7 +20,6 @@ import {
   sanremoProfilePath,
   sanremoProfilesPath,
 } from '../sanremo-paths';
-import { SrPageHeadComponent } from '../sr-page-head.component';
 import { SrProfileCurveComponent } from '../sr-profile-curve.component';
 import { closeSrSheet, openSrSheet, SR_APPLY } from '../sr-sheet';
 import { srLine, srText } from '../sr-text';
@@ -72,8 +72,8 @@ describe('Sanremo profile screens: shared parts', () => {
     const result = await openSrSheet(
       TestBed.inject(ModalController),
       false,
-      SrPageHeadComponent,
-      { back: 'x' },
+      HeaderComponent,
+      { title: 'x' },
       'Title',
       { canDismiss: () => Promise.resolve(true) },
     );
@@ -91,7 +91,7 @@ describe('Sanremo profile screens: shared parts', () => {
     await openSrSheet(
       TestBed.inject(ModalController),
       true,
-      SrPageHeadComponent,
+      HeaderComponent,
       {},
       'Tablet',
     );
@@ -111,22 +111,6 @@ describe('Sanremo profile screens: shared parts', () => {
       [3, SR_APPLY],
       [undefined, 'cancel'],
     ]);
-  });
-
-  it('leads back with the name of the page before', async () => {
-    const fixture = TestBed.createComponent(SrPageHeadComponent);
-    fixture.componentRef.setInput('back', 'Profiles');
-    let left = 0;
-    fixture.componentInstance.leave.subscribe(() => left++);
-    await fixture.whenStable();
-    const button = (fixture.nativeElement as HTMLElement).querySelector(
-      'button',
-    );
-
-    expect(button.getAttribute('aria-label')).toBe('Back to Profiles');
-    expect(textOf(button)).toBe('Profiles');
-    button.click();
-    expect(left).toBe(1);
   });
 
   it('draws the preview as one image with a text alternative', async () => {

@@ -69,11 +69,9 @@ describe('FieldsBeanCardPage', () => {
   it('shows the views and, after "Preview", the card on a phone', async () => {
     const { fixture, element } = await render();
 
-    expect(
-      element
-        .querySelector('[role="heading"][aria-level="1"]')
-        ?.textContent?.trim(),
-    ).toBe(de.BEAN_CARD_LEVELS_TITLE);
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      de.BEAN_CARD_LEVELS_TITLE,
+    );
     expect(element.querySelector('app-bean-card-levels')).not.toBeNull();
     expect(element.querySelector('app-bean-card-preview')).toBeNull();
 

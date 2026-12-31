@@ -8,14 +8,11 @@ import { By } from '@angular/platform-browser';
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonModalToken,
   IonSearchbar,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular';
 
 import {
@@ -25,6 +22,7 @@ import {
 } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
+import { HeaderComponent } from '../../../../components/header/header.component';
 import { TypeGridComponent } from '../../../../components/ui/type-grid/type-grid.component';
 import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
@@ -59,15 +57,13 @@ describe('PreparationAddComponent', () => {
           TranslatePipe,
           TypeGridComponent,
           FormStub,
+          HeaderComponent,
           IonButton,
-          IonButtons,
           IonContent,
           IonHeader,
           IonIcon,
           IonSearchbar,
           SearchbarNameDirective,
-          IonTitle,
-          IonToolbar,
         ],
       },
     });
@@ -98,9 +94,9 @@ describe('PreparationAddComponent', () => {
       h.textContent?.trim(),
     );
 
-    expect(
-      element(fixture).querySelector('[role="heading"]')?.textContent?.trim(),
-    ).toBe(en.PREPARATION_FORM_NEW_TITLE);
+    expect(element(fixture).querySelector('h1')?.textContent?.trim()).toBe(
+      en.PREPARATION_FORM_NEW_TITLE,
+    );
     expect(titles).toEqual([
       en.PREPARATION_STYLE_POUR_OVER,
       en.PREPARATION_STYLE_FULL_IMMERSION,

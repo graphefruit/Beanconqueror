@@ -35,9 +35,8 @@ test('the water page lists the current waters used last first with hardness, alk
   await expect
     .poll(() => waterNames(page))
     .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
-  // In the bar, not beside the search.
   await expect(
-    page.getByRole('banner').filter({ visible: true }).getByRole('button', {
+    page.getByRole('button', {
       name: 'Sort and filter, sorted by Used last first',
     }),
   ).toBeVisible();

@@ -99,11 +99,10 @@ function setUp() {
 }
 
 describe('DashboardPage', () => {
-  it('names the page Home in the bar and as its title', () => {
+  it('names the page Home in its bar', () => {
     const { element } = setUp();
 
-    expect(element.querySelector('app-bar-title')).not.toBeNull();
-    expect(element.querySelector('app-list-head h1')?.textContent?.trim()).toBe(
+    expect(element.querySelector('app-bar-title h1')?.textContent?.trim()).toBe(
       'Home',
     );
   });

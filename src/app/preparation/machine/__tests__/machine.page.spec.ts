@@ -162,13 +162,10 @@ describe('MachinePage', () => {
       'PREPARATION_DEVICE.TYPE.XENIA',
     );
     // The bar names the way back with the method, as every subpage does.
-    const backButton = element.querySelector<HTMLButtonElement>(
-      'app-sr-page-head button.back',
-    );
+    const backButton = element.querySelector<HTMLElement>('app-header .back');
     expect(backButton.getAttribute('aria-label')).toBe(
       'SANREMO_PROFILE_BACK_TO',
     );
-    expect(backButton.textContent?.trim()).toBe('Espresso');
     expect(element.querySelector('.m-sub')?.textContent?.trim()).toBe(
       'PREPARATION_MACHINE_SUBTITLE',
     );
@@ -249,7 +246,7 @@ describe('MachinePage', () => {
     const { fixture, element } = setup(other as DeepReadonly<IPreparation>);
     await settle(fixture);
 
-    const backButton = element.querySelector<HTMLButtonElement>('.bar .icon');
+    const backButton = element.querySelector<HTMLElement>('app-header .back');
     expect(backButton.getAttribute('aria-label')).toBe('BACK');
     backButton.click();
     expect(navigateBack).toHaveBeenCalledWith('/home/profile/preparations');
@@ -576,7 +573,7 @@ describe('MachinePage', () => {
     ]);
     await settle(fixture);
 
-    const close = element.querySelector<HTMLButtonElement>('.bar .icon');
+    const close = element.querySelector<HTMLElement>('app-header .back');
     expect(close.getAttribute('aria-label')).toBe('CLOSE');
     close.click();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'closed');

@@ -23,14 +23,14 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { BarTitleComponent } from '../../../components/ui/bar-title/bar-title.component';
+import { BarTitleComponent } from '../../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../../components/list-head/list-head.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import {
   FieldsPreviewSplitComponent,
   SplitView,
 } from '../../../components/ui/fields-preview-split/fields-preview-split.component';
-import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
 import {
   ToggleListComponent,
   ToggleListRow,

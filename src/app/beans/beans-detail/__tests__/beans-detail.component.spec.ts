@@ -294,11 +294,7 @@ describe('BeansDetailComponent', () => {
       'app-detail-bar',
     );
 
-    const title = bar.querySelector('[role="heading"]');
-    expect([readable(title), title.getAttribute('aria-level')]).toEqual([
-      'Bean',
-      '1',
-    ]);
+    expect(readable(bar.querySelector('h1'))).toBe('Bean');
     expect(
       [...bar.querySelectorAll('ion-button')].map((button) =>
         button.getAttribute('aria-label'),

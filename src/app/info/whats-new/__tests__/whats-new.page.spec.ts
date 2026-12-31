@@ -35,9 +35,9 @@ describe('WhatsNewPageComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(
-      element.querySelector('app-header [role=heading]')?.textContent.trim(),
-    ).toBe('WHATS_NEW.TITLE');
+    expect(element.querySelector('app-header h1')?.textContent.trim()).toBe(
+      'WHATS_NEW.TITLE',
+    );
     const toggles = [...element.querySelectorAll('h2 > button')];
     expect(toggles.map((each) => each.getAttribute('aria-expanded'))).toEqual([
       'true',

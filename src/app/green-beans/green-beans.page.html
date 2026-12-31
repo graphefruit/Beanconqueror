@@ -1,23 +1,17 @@
-<ion-header>
-  <app-header class="bq-list-bar" singleLine title="">
-    <ng-container ngProjectAs="[header-slot=start]">
-      <ion-back-button
-        class="bq-backlink"
-        icon="chevron-back-outline"
-        [text]="'NAV_PROFILE' | translate"
-        [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
-        defaultHref="/home/profile"
-      />
-      <app-bar-title [title]="'PROFILE_HUB.GREEN_BEANS' | translate" titleId="green-bean-list-title" />
-    </ng-container>
-    @if (searchable()) {
-      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="archive() ? 1 : 0" (clicked)="openFilter()" />
-    }
-  </app-header>
-</ion-header>
-
 <app-split-view [show]="layout()" [labelledBy]="editing() ? 'bean-form-title' : 'green-bean-pane-title'">
   <div bqList class="column">
+    <ion-header>
+      <app-header>
+        <ng-container ngProjectAs="[header-slot=start]">
+          <ion-back-button
+            icon="chevron-back-outline"
+            [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
+            defaultHref="/home/profile"
+          />
+        </ng-container>
+        <app-bar-title header-title [title]="'PROFILE_HUB.GREEN_BEANS' | translate" titleId="green-bean-list-title" />
+      </app-header>
+    </ion-header>
     <ion-content>
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
@@ -103,12 +97,13 @@
 
 <ng-template #listHead>
   <app-list-head
-    [title]="'PROFILE_HUB.GREEN_BEANS' | translate"
-    titleId="green-bean-list-title"
     [searchName]="'A11Y.SEARCH_GREEN_BEANS' | translate"
     [recent]="recent.terms()"
     [searchable]="searchable()"
     [query]="query()"
+    [filterLabel]="searchable() ? filterSay() : ''"
+    [filterCount]="archive() ? 1 : 0"
+    (filterPressed)="openFilter()"
     (searched)="search($event)"
     (typing)="typing.set($event)"
     (committed)="recent.remember($event)"

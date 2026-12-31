@@ -82,11 +82,9 @@ describe('FieldsPage', () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(
-      element
-        .querySelector('[role="heading"][aria-level="1"]')
-        ?.textContent?.trim(),
-    ).toBe(de.FIELDS_TITLE);
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      de.FIELDS_TITLE,
+    );
     expect(element.querySelector('app-section-title')?.textContent).toContain(
       de.PREPARATION_LIST_TITLE,
     );

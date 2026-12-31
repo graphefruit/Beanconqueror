@@ -700,9 +700,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
 
     it('goes back', async () => {
       const { element } = await page();
-      element
-        .querySelector<HTMLButtonElement>('app-sr-page-head .back')
-        .click();
+      element.querySelector<HTMLElement>('app-header .back').click();
       expect(bed.nav.back).toHaveBeenCalled();
     });
   });

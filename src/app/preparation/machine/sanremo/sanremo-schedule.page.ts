@@ -30,6 +30,8 @@ import {
   sanremoErrorKey,
   SanremoSchedulerSlot,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { HeaderButtonComponent } from '../../../../components/header/header-button.component';
+import { HeaderComponent } from '../../../../components/header/header.component';
 import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
@@ -46,7 +48,6 @@ import {
   SanremoMachine,
   SanremoMachines,
 } from '../../../../stores/sanremo/sanremo-machines.service';
-import { SrPageHeadComponent } from '../../../sanremo/sr-page-head.component';
 import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { SanremoWindowSheetComponent } from './sanremo-window-sheet.component';
 
@@ -78,7 +79,8 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    SrPageHeadComponent,
+    HeaderButtonComponent,
+    HeaderComponent,
     IonContent,
     IonHeader,
     IonIcon,
@@ -89,14 +91,22 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
   ],
   styleUrl: '../../../sanremo/sanremo-page.scss',
   template: `
-    <ion-header class="ion-no-border">
-      <app-sr-page-head
-        [back]="'PREPARATION_DEVICE.TYPE.SANREMO_YOU' | translate"
-        (leave)="back()"
-      />
+    <ion-header>
+      <app-header [title]="'SANREMO_MACHINE_SCHEDULE' | translate">
+        <app-header-button
+          header-slot="start"
+          icon="chevron-back-outline"
+          buttonClass="back"
+          [ariaLabel]="
+            'SANREMO_PROFILE_BACK_TO'
+              | translate
+                : { name: 'PREPARATION_DEVICE.TYPE.SANREMO_YOU' | translate }
+          "
+          (clicked)="back()"
+        />
+      </app-header>
     </ion-header>
     <ion-content>
-      <h1 class="sr-h1">{{ 'SANREMO_MACHINE_SCHEDULE' | translate }}</h1>
       @if (scheduler(); as current) {
         <ion-list class="bq-rows" inset>
           <ion-item>

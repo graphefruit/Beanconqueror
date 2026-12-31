@@ -78,7 +78,10 @@ export class VirtualRowDirective<T> {
   }
 }
 
-type ListTop = Pick<VirtualListComponent<unknown>, 'scrollToTop'>;
+type ListTop = Pick<
+  VirtualListComponent<unknown>,
+  'anchor' | 'restore' | 'scrollToTop'
+>;
 
 const lists = new WeakMap<Element, ListTop>();
 

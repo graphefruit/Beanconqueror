@@ -24,8 +24,9 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../classes/storedOrReported';
-import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { RoastHistoryPage } from '../../components/roast-history/roast-history.page';
 import {
   ActiveChip,
@@ -35,7 +36,6 @@ import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
-import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { DetailBarComponent } from '../../components/ui/detail/detail-bar.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
@@ -43,7 +43,6 @@ import {
   FilterSheetModel,
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
-import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SaveLineComponent } from '../../components/ui/save-line/save-line.component';
@@ -124,7 +123,6 @@ const ARCHIVE = 'archive';
     HeaderComponent,
     BarTitleComponent,
     ListHeadComponent,
-    HeaderButtonComponent,
     AddButtonComponent,
     ActiveChipsComponent,
     EmptyStateComponent,
@@ -331,7 +329,7 @@ export class GreenBeansPage {
     this.open.set(new Set());
     this.list()?.scrollToTop();
     if (!on) {
-      this.focusAfterRender('ion-header ion-button.filter');
+      this.focusAfterRender('ion-button.filter');
     }
   }
 
@@ -535,7 +533,7 @@ export class GreenBeansPage {
     this.archive.set(chosen.only.includes(ARCHIVE));
     this.open.set(new Set());
     this.list()?.scrollToTop();
-    this.focusAfterRender('ion-header ion-button.filter');
+    this.focusAfterRender('ion-button.filter');
   }
 
   private filterModel(): FilterSheetModel {
@@ -593,7 +591,7 @@ export class GreenBeansPage {
     this.focusAfterRender(
       uuid
         ? `[data-green-bean="${CSS.escape(uuid)}"] button.head`
-        : 'app-list-head .title',
+        : 'app-bar-title h1',
     );
   }
 

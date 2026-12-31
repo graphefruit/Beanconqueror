@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   inject,
   input,
   type OnInit,
@@ -12,7 +11,6 @@ import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import type { IBean } from '../../../interfaces/bean/iBean';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
 import type { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import type { BrewWay } from '../../../stores/brews/brew-entry-open-rules';
 import { BrewDuties } from './brew-duties';
@@ -56,7 +54,6 @@ export class BrewNewPage implements OnInit {
   public constructor() {
     // It is there before the brew, which asks it where it stands.
     inject(BREW_SESSION);
-    inject(ThemeService).darkenStatusBar(inject(DestroyRef));
   }
 
   public ngOnInit(): void {

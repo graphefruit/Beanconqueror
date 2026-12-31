@@ -3,13 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
-import { HeadSuggestion, ListHeadComponent } from '../list-head.component';
+import { ListHeadComponent } from '../list-head.component';
+import { HeadSuggestion } from '../list-search.component';
 
 @Component({
   imports: [ListHeadComponent],
   template: `<app-list-head
-    title="Mühlen"
-    titleId="mill-title"
     searchName="Mühlen durchsuchen"
     [recent]="recent()"
     [query]="query()"
@@ -19,6 +18,10 @@ import { HeadSuggestion, ListHeadComponent } from '../list-head.component';
     (committed)="committed.push($event)"
     (recentCleared)="cleared = cleared + 1"
     [suggestions]="suggestions()"
+    [filterLabel]="filterLabel()"
+    [filterCount]="2"
+    (filterPressed)="filters = filters + 1"
+    (entered)="entered = entered + 1"
     (suggested)="suggested.push($event)"
   >
     <button type="button" class="add">Mühle hinzufügen</button>
@@ -32,6 +35,9 @@ class HostComponent {
   public readonly committed: string[] = [];
   public readonly suggestions = signal<readonly HeadSuggestion[]>([]);
   public readonly suggested: string[] = [];
+  public readonly filterLabel = signal('Sortieren und filtern, 2 Filter aktiv');
+  public filters = 0;
+  public entered = 0;
   public cleared = 0;
   public readonly typing: boolean[] = [];
 }
@@ -79,40 +85,53 @@ describe('ListHeadComponent', () => {
     await settle();
   });
 
-  it('heads the list with its title, then the search, then what the page adds', () => {
-    const title = element().querySelector('h1');
-    expect(title.textContent.trim()).toBe('Mühlen');
-    expect(title.id).toBe('mill-title');
-    expect(title.getAttribute('tabindex')).toBe('-1');
-
+  it('has the search and at its end the button to sort and filter, then what the page adds', async () => {
+    // The title is that of the bar (app-bar-title).
+    expect(element().querySelector('h1')).toBeNull();
     const parts = [...element().querySelector('app-list-head').children].map(
       (part) => part.tagName.toLowerCase() + '.' + part.classList[0],
     );
-    expect(parts).toEqual(['h1.title', 'div.search-row', 'button.add']);
+    expect(parts).toEqual(['div.search-row', 'button.add']);
 
     const search = element().querySelector<
       HTMLElement & { placeholder: string }
     >('ion-searchbar');
     expect(search.getAttribute('role')).toBe('search');
     expect(search.placeholder).toBe('Mühlen durchsuchen');
+
+    const filter = element().querySelector<HTMLElement>('ion-button.filter');
+    // Ionic takes both over to the button in its shadow root.
+    while (!filter.shadowRoot?.querySelector('button')) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    const button = filter.shadowRoot.querySelector('button');
+    expect(button.getAttribute('aria-label')).toBe(
+      'Sortieren und filtern, 2 Filter aktiv',
+    );
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(element().querySelector('.badge').textContent).toBe('2');
+    filter.click();
+    expect(fixture.componentInstance.filters).toBe(1);
   });
 
-  it('leaves the button to sort and filter to the bar', () => {
-    expect(element().querySelector('.filter, ion-button')).toBeNull();
-    expect(element().querySelector('[aria-haspopup]')).toBeNull();
+  it('has no such button where the page names none', async () => {
+    fixture.componentInstance.filterLabel.set('');
+    await settle();
+    expect(element().querySelector('ion-button')).toBeNull();
   });
 
   it('leaves the search out without entries', async () => {
     fixture.componentInstance.searchable.set(false);
     await settle();
     expect(element().querySelector('.search-row')).toBeNull();
-    expect(element().querySelector('h1')).not.toBeNull();
+    expect(element().querySelector('.add')).not.toBeNull();
   });
 
-  it('lines up with the list beside the gutters of a tablet', () => {
-    expect(element().querySelector('app-list-head').classList).toContain(
-      'list-head',
-    );
+  it('says as the field gets the focus, so the page can prepare what it suggests', () => {
+    element()
+      .querySelector('ion-searchbar')
+      .dispatchEvent(new CustomEvent('ionFocus'));
+    expect(fixture.componentInstance.entered).toBe(1);
   });
 
   it('says only the short word in the field where its name does not fit', async () => {
@@ -198,7 +217,7 @@ describe('ListHeadComponent', () => {
         'LIST_HEAD_RECENT_CLEAR',
       );
       // Right below the search, before what the page adds.
-      expect(group.previousElementSibling.classList).toContain('search-row');
+      expect(group.previousElementSibling.classList).toContain('entry');
 
       fixture.componentInstance.query.set('ke');
       await settle();
@@ -208,7 +227,7 @@ describe('ListHeadComponent', () => {
     it('stay while the focus moves on in the head and go once it leaves', async () => {
       search().dispatchEvent(new CustomEvent('ionFocus'));
       await settle();
-      const head = element().querySelector('app-list-head');
+      const head = element().querySelector('app-list-search');
       head.dispatchEvent(
         new FocusEvent('focusout', {
           relatedTarget: element().querySelector('.recent .clear'),

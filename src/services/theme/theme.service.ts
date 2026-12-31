@@ -1,10 +1,8 @@
-import { DestroyRef, inject, Service, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { inject, Service, signal } from '@angular/core';
 
 import { SystemBarsStyle, SystemBarType } from '@capacitor/core';
 import { KeyboardStyle } from '@capacitor/keyboard';
 import { Style } from '@capacitor/status-bar';
-import { Observable, of } from 'rxjs';
 
 import { THEME_MODE_ENUM } from 'src/enums/settings/themeMode';
 import { UILog } from '../uiLog';
@@ -13,17 +11,16 @@ import { THEME_PLUGINS } from './theme-plugins';
 
 interface Theme {
   isDark: boolean;
-  statusBarStyle: Style;
+  /** Of the navigation bar, which follows the page. */
   systemBarsStyle: SystemBarsStyle;
-  /** Token holding the bar colour of this mode, defined on :root in bq-tokens.scss. */
+  /** Token holding its colour of this mode, defined on :root in bq-tokens.scss. */
   systemBarColorToken: string;
   keyboardStyle: KeyboardStyle;
 }
 
-// Style.Dark / SystemBarsStyle.Dark mean light icons for a dark bar.
+// SystemBarsStyle.Dark means light icons for a dark bar.
 const DarkTheme: Theme = {
   isDark: true,
-  statusBarStyle: Style.Dark,
   systemBarsStyle: SystemBarsStyle.Dark,
   systemBarColorToken: '--bq-system-bar-dark',
   keyboardStyle: KeyboardStyle.Dark,
@@ -31,16 +28,13 @@ const DarkTheme: Theme = {
 
 const LightTheme: Theme = {
   isDark: false,
-  statusBarStyle: Style.Light,
   systemBarsStyle: SystemBarsStyle.Light,
   systemBarColorToken: '--bq-system-bar-light',
   keyboardStyle: KeyboardStyle.Light,
 };
 
-/** The dark head of a screen, in the mode that is applied. */
+/** The head of every screen, dark in both modes: the status bar goes on from it. */
 const HEAD_COLOR_TOKEN = '--bq-head';
-/** On <html>: an iPhone shows a strip of the page above the app (_bq-blocks.scss). */
-const DARK_STATUS_BAR = 'bq-dark-status-bar';
 
 // The native plugins only accept #rrggbb.
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -54,8 +48,6 @@ export class ThemeService {
   private readonly darkMode = signal(false);
   /** Whether the dark theme is applied; follows a change of the system scheme at runtime. */
   public readonly dark = this.darkMode.asReadonly();
-  /** The dark heads below the status bar now, one for each screen that asked. */
-  private readonly darkHeads = new Set<symbol>();
 
   public isDarkMode() {
     return this.darkMode();
@@ -94,40 +86,8 @@ export class ThemeService {
   }
 
   /**
-   * Gives the status bar the colour of the dark head of a screen and light signs, in both
-   * modes. Every other page has a head in the colour of the page, so the bar goes back to
-   * that with the screen, and as long as `inFront` tells that such a page lies over it.
-   */
-  public darkenStatusBar(
-    screen: DestroyRef,
-    inFront: Observable<boolean> = of(true),
-  ): void {
-    const head = Symbol('dark head');
-    inFront
-      .pipe(takeUntilDestroyed(screen))
-      .subscribe((isInFront) => this.noteDarkHead(head, isInFront));
-    screen.onDestroy(() => this.noteDarkHead(head, false));
-  }
-
-  private noteDarkHead(head: symbol, isInFront: boolean): void {
-    const wasDark = this.isUnderDarkHead();
-    if (isInFront) {
-      this.darkHeads.add(head);
-    } else {
-      this.darkHeads.delete(head);
-    }
-    if (this.isUnderDarkHead() !== wasDark) {
-      void this.logRefused(this.paintStatusBar());
-    }
-  }
-
-  private isUnderDarkHead(): boolean {
-    return this.darkHeads.size > 0;
-  }
-
-  /**
-   * Reads the bar colour from the design tokens so status bar, navigation bar
-   * and theme-color follow the page colour. Returns undefined when the
+   * Reads a bar colour from the design tokens, so the status bar and theme-color
+   * follow the head, the navigation bar the page. Returns undefined when the
    * stylesheet is missing or the token is no plain hex value; the bars then
    * keep their current colour instead of receiving an invalid one.
    */
@@ -140,7 +100,7 @@ export class ThemeService {
 
   /**
    * The static theme-color tags in index.html follow the system scheme; once
-   * the app setting is known, every tag gets the colour of the applied mode.
+   * the app setting is known, every tag gets the head colour of the applied mode.
    */
   private setThemeColorMeta(color: string) {
     document
@@ -160,15 +120,9 @@ export class ThemeService {
     ]);
   }
 
-  /** The status bar alone, as the page or the dark head below it. */
+  /** The status bar: the colour of the head with light signs, in both modes. */
   private paintStatusBar(): Promise<void>[] {
-    const theme = untracked(this.darkMode) ? DarkTheme : LightTheme;
-    const isDark = this.isUnderDarkHead();
-    const { statusBarStyle, systemBarsStyle } = isDark ? DarkTheme : theme;
-    const color = this.getSystemBarColor(
-      isDark ? HEAD_COLOR_TOKEN : theme.systemBarColorToken,
-    );
-    document.documentElement.classList.toggle(DARK_STATUS_BAR, isDark);
+    const color = this.getSystemBarColor(HEAD_COLOR_TOKEN);
     if (color) {
       this.setThemeColorMeta(color);
     }
@@ -181,9 +135,9 @@ export class ThemeService {
     // The legacy status bar plugin and SystemBars together work on all supported API
     // levels. On Android the edge-to-edge plugin draws the colours.
     return [
-      statusBar.setStyle({ style: statusBarStyle }),
+      statusBar.setStyle({ style: Style.Dark }),
       systemBars.setStyle({
-        style: systemBarsStyle,
+        style: SystemBarsStyle.Dark,
         bar: SystemBarType.StatusBar,
       }),
       ...(color ? [statusBar.setBackgroundColor({ color })] : []),
@@ -193,7 +147,7 @@ export class ThemeService {
     ];
   }
 
-  /** All else that the system draws around the app: it follows the page under any head. */
+  /** All else that the system draws around the app: it follows the page. */
   private paintAroundPage(theme: Theme): Promise<void>[] {
     const { systemBars, edgeToEdge, androidNativeCalls, keyboard } =
       this.plugins;

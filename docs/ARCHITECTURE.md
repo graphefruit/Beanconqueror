@@ -2224,7 +2224,9 @@ file maps them onto Ionic's variables at the end.
   applied to Ionic's custom colour `accent` (`ionic-accent` mixin and
   `.ion-color-accent`). Ionic's built-in `primary` still comes from
   `variables.scss`.
-- The dark head of a screen: what lies on it carries the class `bq-on-head`
+- The dark head of a screen: the header of every page and of every dialog that
+  fills the screen has it of itself (`src/theme/_on-head.scss`); the header of a
+  sheet stays light. What goes on below the header carries the class `bq-on-head`
   (`bq-tokens.scss`). All that changes with the mode has its dark value there in
   both modes, also the names that Ionic reads by itself (`--ion-item-background`,
   `--ion-color-danger`, `--ion-color-primary` …), and the usual names
@@ -2239,8 +2241,8 @@ file maps them onto Ionic's variables at the end.
 
 - Focus ring: `--bq-focus-ring*` tokens, applied for `:focus-visible` in
   `src/app/app.scss` (double ring on coral fills).
-- Headings: `<app-header [heading]="true">` exposes the screen title as the
-  level-1 heading (`src/components/header/header.component.ts`); sections below
+- Headings: `app-header` shows the title of the screen as its `h1`, in a list
+  through `app-bar-title`, at the top and scrolled; sections below
   it use real heading elements (e.g. `h2` in `src/app/profile/profile.page.html`).
 - Tabs and the links of the navigation rail are reachable by keyboard; the
   rail marks the section shown with `aria-current="page"`, and focus stays on
@@ -2342,22 +2344,18 @@ as the live view does on a wide tablet, sets the property to `100%`.
 
 ### System bars and ThemeService
 
-`ThemeService` reads `--bq-system-bar-light` / `--bq-system-bar-dark` from the
-tokens and applies the colour to the `theme-color` meta tags, the status bar
-(`@capacitor/status-bar`, `SystemBars`), the Android navigation and status bar
-(edge-to-edge plugin) and the iOS keyboard style. The plugins are injected
-through `THEME_PLUGINS` (`src/services/theme/theme-plugins.ts`) so the service
-is unit-testable. `src/index.html` and the Android resources repeat the bar
-colours because they cannot read CSS. Covered by `e2e/system-bars.spec.ts`.
-
-A screen with a dark head (`bq-on-head`) calls
-`ThemeService.darkenStatusBar(destroyRef)`: in both modes the status bar takes
-the colour of that head (`--bq-head`) and light signs, and it goes back to the
-page with the screen. A page that stays alive behind others, as one of the tabs
-does, also hands over an observable that tells whether it is in front. The
-navigation bar keeps the colour of the page. The app begins below the notch of
-an iPhone (`ion-app` in `src/app/app.scss`), so the strip above it is drawn by
-`_bq-blocks.scss` as long as `<html>` has the class `bq-dark-status-bar`.
+`ThemeService` colours what the system draws around the app from the tokens. In
+both modes the status bar and the `theme-color` meta tags take the colour of the
+dark head (`--bq-head`), with light signs. The Android navigation bar and the
+strip beside a display cutout take the colour of the page
+(`--bq-system-bar-light` / `--bq-system-bar-dark`), as does the iOS keyboard
+style. The plugins (`@capacitor/status-bar`, `SystemBars`, the edge-to-edge
+plugin) are injected through `THEME_PLUGINS`
+(`src/services/theme/theme-plugins.ts`) so the service is unit-testable.
+`src/index.html` and the Android resources repeat the colours because they cannot
+read CSS. The app begins below the notch of an iPhone (`ion-app` in
+`src/app/app.scss`), so the strip above it is drawn by `_bq-blocks.scss`.
+Covered by `e2e/system-bars.spec.ts`.
 
 ### i18n
 

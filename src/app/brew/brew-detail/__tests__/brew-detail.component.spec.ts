@@ -317,7 +317,9 @@ describe('BrewDetailComponent', () => {
       return root().querySelector<HTMLButtonElement>(name);
     }
     const found = [
-      ...root().querySelectorAll<HTMLButtonElement>('button, ion-button'),
+      ...root().querySelectorAll<HTMLButtonElement>(
+        'button:not([aria-hidden]), ion-button',
+      ),
     ].find(
       (element) =>
         element.textContent.replace(/\s+/g, ' ').trim() === name ||

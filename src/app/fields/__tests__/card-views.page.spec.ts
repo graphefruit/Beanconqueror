@@ -77,11 +77,9 @@ describe('CardViewsPage', () => {
     );
     const { element, rows } = await render();
 
-    expect(
-      element
-        .querySelector('[role="heading"][aria-level="1"]')
-        ?.textContent?.trim(),
-    ).toBe(de.CARD_VIEWS_TITLE);
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      de.CARD_VIEWS_TITLE,
+    );
     expect(element.querySelector('.bq-lead')?.textContent?.trim()).toBe(
       de.CARD_VIEWS_INTRO,
     );

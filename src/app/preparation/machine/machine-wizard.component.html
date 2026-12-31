@@ -1,6 +1,6 @@
 <ion-header>
-  <ion-toolbar class="bq-head">
-    <ion-buttons slot="start">
+  <app-header [title]="'PREPARATION_MACHINE_WIZARD_TITLE' | translate" titleId="machine-wizard-title">
+    <ng-container ngProjectAs="[header-slot=start]">
       @if (stepNumber() === 1) {
         <ion-button
           [attr.aria-label]="'PREPARATION_MACHINE_WIZARD_CLOSE' | translate"
@@ -18,17 +18,12 @@
           />
         </ion-button>
       }
-    </ion-buttons>
-    <ion-title>
-      <h1 #heading tabindex="-1">
-        {{ 'PREPARATION_MACHINE_WIZARD_TITLE' | translate }}
-      </h1>
-    </ion-title>
-    <span slot="end" class="counter">{{
+    </ng-container>
+    <span header-slot="end" class="counter">{{
       'PREPARATION_MACHINE_WIZARD_STEP'
         | translate: { step: stepNumber(), count: steps().length }
     }}</span>
-  </ion-toolbar>
+  </app-header>
 </ion-header>
 
 <ion-content>

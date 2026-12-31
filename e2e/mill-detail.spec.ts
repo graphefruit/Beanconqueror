@@ -9,7 +9,6 @@ import {
 } from './support/brew-list';
 import {
   detailBarButton,
-  detailBarEditWord,
   detailDefinition,
   detailTitle,
 } from './support/details';
@@ -95,7 +94,7 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
           symbol: host?.querySelector('ion-icon')?.getAttribute('name'),
           title: host
             ?.closest('ion-toolbar')
-            ?.querySelector('[role="heading"][aria-level="1"]')
+            ?.querySelector('h1')
             ?.textContent?.trim(),
         };
       }),
@@ -174,7 +173,7 @@ test('the rows of scale, speed and timer open the form at their field', async ({
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
 });
 
-test('the bar is the one of every detail: Back, the kind, Edit as a word and "…"', async ({
+test('the bar is the one of every detail: Back, the kind, Edit and "…"', async ({
   page,
 }) => {
   await startWithMills(page);
@@ -187,8 +186,6 @@ test('the bar is the one of every detail: Back, the kind, Edit as a word and "�
   ).toBeVisible();
   const edit = detailBarButton(page, 'Edit', detail);
   await expect(edit).toHaveAccessibleName('Edit grinder');
-  // Where the bar has room, the word stands in place of the pencil.
-  await expect(detailBarEditWord(detail)).toBeVisible();
   await expect(detailBarButton(page, 'More', detail)).toHaveAccessibleName(
     `More actions for ${MILLS.hand}`,
   );
@@ -225,9 +222,7 @@ test('opened from the details of a brew, the grinder is a dialog that Back close
 test.describe('with the largest text on the smallest phone', () => {
   test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
 
-  test('keeps Edit as the pencil and "…" in targets of 44 side by side', async ({
-    page,
-  }) => {
+  test('keeps Edit and "…" in targets of 44 side by side', async ({ page }) => {
     await startWithMills(page);
     await millBarAction(page, MILLS.hand, 'Details');
     // The card behind the sliding page has an "Edit" and "…" of its own.
@@ -235,8 +230,6 @@ test.describe('with the largest text on the smallest phone', () => {
     const edit = detailBarButton(page, 'Edit', detail);
     const more = detailBarButton(page, 'More', detail);
     await expect(more).toBeVisible();
-    await expect(detailBarEditWord(detail)).toBeAttached();
-    await expect(detailBarEditWord(detail)).toBeHidden();
     await expect(edit).toHaveAccessibleName('Edit grinder');
 
     const [editBox, moreBox] = [

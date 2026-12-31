@@ -1,20 +1,10 @@
 // What the Sanremo YOU profile screens share (measured at 390):
-// a large title under the head, rows of a label over its value, notes
+// rows of a label over its value, notes
 // between the cards, and the foot with the one main button.
 @use 'sr-rows';
 
 ion-content {
   --padding-bottom: var(--bq-space-4);
-}
-
-// 28/700 under the bar of the head, then 16 to what follows.
-.sr-h1 {
-  margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-space-4);
-  font-size: var(--bq-type-screen-title);
-  font-weight: 700;
-  line-height: var(--bq-leading-heading);
-  overflow-wrap: break-word;
 }
 
 // A sentence between the cards, in the second colour.

@@ -1,41 +1,37 @@
 <ion-header>
-  <app-header class="bq-list-bar" singleLine title="">
+  <app-header>
     <!-- Ionic reads the name of Back once: a new target needs a new button. -->
     <ng-container ngProjectAs="[header-slot=start]">
       @for (target of [backTo()]; track target) {
         <ion-back-button
-          class="bq-backlink"
           icon="chevron-back-outline"
-          [text]="target | translate"
           [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
           defaultHref="/home/profile"
         />
       }
-      <app-bar-title [title]="kind.title | translate" titleId="graph-list-title" />
     </ng-container>
-    @if (filterSay()) {
-      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="chips().length" (clicked)="openFilter()" />
-    }
+    <app-bar-title header-title [title]="kind.title | translate" titleId="graph-list-title" />
   </app-header>
 </ion-header>
 
 <ion-content>
-  <!-- Title and search scroll with the list; only the bar stays. -->
+  <!-- The search scrolls with the list; the bar with the title stays. -->
   <app-list-head
-    [title]="kind.title | translate"
-    titleId="graph-list-title"
     [searchName]="'GRAPH_SEARCH' | translate"
     [searchable]="showSearch()"
     [query]="query()"
+    [filterLabel]="filterSay()"
+    [filterCount]="chips().length"
+    (filterPressed)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
   >
-    @if (purposeShown()) {
-      <p bqIntro class="purpose">{{ 'GRAPH_PURPOSE' | translate }}</p>
-    }
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too. -->
     <app-add-button [label]="'ADD_GRAPH' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
+  @if (purposeShown()) {
+    <p class="purpose">{{ 'GRAPH_PURPOSE' | translate }}</p>
+  }
   @let shown = rows();
   <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
     @if (chips().length > 0) {

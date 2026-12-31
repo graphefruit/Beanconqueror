@@ -14,7 +14,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import {
   CheckboxCustomEvent,
   IonButton,
-  IonButtons,
   IonCheckbox,
   IonContent,
   IonFooter,
@@ -25,8 +24,6 @@ import {
   IonList,
   IonRadio,
   IonRadioGroup,
-  IonTitle,
-  IonToolbar,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
@@ -37,6 +34,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { map } from 'rxjs';
 
+import { HeaderComponent } from '../../../components/header/header.component';
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -91,8 +89,8 @@ interface Row {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    HeaderComponent,
     IonButton,
-    IonButtons,
     IonCheckbox,
     IonContent,
     IonFooter,
@@ -103,32 +101,20 @@ interface Row {
     IonList,
     IonRadio,
     IonRadioGroup,
-    IonTitle,
-    IonToolbar,
   ],
   styleUrl: './mill-merge.component.scss',
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            [disabled]="busy()"
-            (click)="close()"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'MILL_MERGE' | translate
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
+      <app-header [title]="'MILL_MERGE' | translate">
+        <ion-button
+          header-slot="start"
+          [attr.aria-label]="'CLOSE' | translate"
+          [disabled]="busy()"
+          (click)="close()"
+        >
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      </app-header>
     </ion-header>
     <ion-content>
       <h2 class="question" tabindex="-1">

@@ -716,8 +716,9 @@ describe('copies of the tokens outside CSS', () => {
     ].map(([, colour, scheme]) => [scheme, colour.toLowerCase()]);
 
     assert.deepEqual(tags, [
-      ['light', light('--bq-system-bar-light')],
-      ['dark', light('--bq-system-bar-dark')],
+      // The status bar goes on from the dark head of every page.
+      ['light', light('--bq-head')],
+      ['dark', dark('--bq-head')],
     ]);
   });
 

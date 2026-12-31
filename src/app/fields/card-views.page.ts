@@ -55,7 +55,7 @@ import { SectionTitleComponent } from '../settings/group/section-title.component
   ],
   template: `
     <ion-header>
-      <app-header singleLine [title]="'CARD_VIEWS_TITLE' | translate">
+      <app-header [title]="'CARD_VIEWS_TITLE' | translate">
         <ion-back-button
           header-slot="start"
           icon="chevron-back-outline"

@@ -566,9 +566,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   private focusFilter(): void {
     focusAfterRender(this.injector, () =>
-      this.host.nativeElement.querySelector<HTMLElement>(
-        'ion-header ion-button.filter',
-      ),
+      this.host.nativeElement.querySelector<HTMLElement>('ion-button.filter'),
     );
   }
 

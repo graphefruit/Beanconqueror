@@ -30,6 +30,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
+import { HeaderButtonComponent } from '../../../components/header/header-button.component';
+import { HeaderComponent } from '../../../components/header/header.component';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { appText } from '../../../services/i18n/app-language';
@@ -44,7 +46,6 @@ import {
 } from '../../../stores/preparations/machine-rules';
 import { switchesMachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
-import { SrPageHeadComponent } from '../../sanremo/sr-page-head.component';
 import {
   preparationDetailLink,
   PREPARATIONS_PATH,
@@ -108,7 +109,8 @@ function testReading(type: PreparationDeviceType): TestReading {
     MachineMeticulousSectionComponent,
     MachineXeniaSectionComponent,
     MachineGaggimateSectionComponent,
-    SrPageHeadComponent,
+    HeaderButtonComponent,
+    HeaderComponent,
     IonHeader,
     IonContent,
     IonIcon,

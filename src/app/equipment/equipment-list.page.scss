@@ -1,10 +1,5 @@
-// The head keeps 8 below the search; the first card follows.
-app-virtual-list {
-  padding-block-start: 0;
-}
-
-// Wide tablets: the list and the right column below the head of
-// the page, each scrolling in its own content.
+// Wide tablets: the list and the right column, each with its own bar and
+// scrolling in its own content.
 app-split-view {
   flex: 1;
   height: auto;
@@ -12,6 +7,8 @@ app-split-view {
 }
 
 .column {
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -25,17 +22,8 @@ app-split-view {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--bq-space-1);
-  min-height: var(--bq-touch-target);
-  padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1)
-    var(--bq-space-4);
-  background: var(--bq-surface-page);
-
-  ion-button {
-    min-width: var(--bq-touch-target);
-    height: var(--bq-touch-target);
-    margin: 0;
-  }
+  min-height: var(--bq-head-row);
+  padding: var(--bq-space-1) calc(var(--bq-head-edge) - 10px) 0;
 }
 
 div.pane-empty {

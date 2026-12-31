@@ -264,7 +264,7 @@ for (const name of ['Scale', 'Live graph'] as const) {
   });
 }
 
-test('a device page starts its large title at the edge of its cards, starts its rows at one edge in one size, folds the expert values into one card and shows its sliders in the accent', async ({
+test('a device page starts its head at the edge of its cards, starts its rows at one edge in one size, folds the expert values into one card and shows its sliders in the accent', async ({
   page,
 }) => {
   await startOnSettings(page, undefined, 'Devices');
@@ -276,7 +276,7 @@ test('a device page starts its large title at the edge of its cards, starts its 
     cardWith(devicePage(page), /Troubleshooting & expert/),
   );
   const scale = await devicePageLayout(page);
-  expect(Math.abs(scale.titleInset)).toBeLessThanOrEqual(1);
+  expect(Math.abs(scale.headInset)).toBeLessThanOrEqual(1);
   expect(scale.foldIsOneCard).toBe(true);
   // 12 below the card above, a line under the open head (concept frame).
   expect(scale.foldGap).toBeCloseTo(12, 0);
@@ -298,7 +298,7 @@ test('a device page starts its large title at the edge of its cards, starts its 
   await backToDevices(page);
   await openDevicePage(page, 'Live graph');
   const graph = await devicePageLayout(page);
-  expect(Math.abs(graph.titleInset)).toBeLessThanOrEqual(1);
+  expect(Math.abs(graph.headInset)).toBeLessThanOrEqual(1);
   await expect
     .poll(async () => (await devicePageLayout(page)).slidersInAccent)
     .toBe(true);

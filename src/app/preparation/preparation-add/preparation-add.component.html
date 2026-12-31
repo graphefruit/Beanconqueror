@@ -2,8 +2,8 @@
   <app-preparation-form class="ion-page" [type]="type" [hideToastMessage]="hide_toast_message()" />
 } @else {
   <ion-header>
-    <ion-toolbar class="bq-head">
-      <ion-buttons slot="start">
+    <app-header [title]="(current() ? 'PREPARATION_FORM_TYPE_CHANGE_TITLE' : 'PREPARATION_FORM_NEW_TITLE') | translate">
+      <ng-container ngProjectAs="[header-slot=start]">
         @if (current()) {
           <ion-button [attr.aria-label]="'PREPARATION_FORM_TYPE_CHANGE_BACK' | translate" (click)="close()">
             <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
@@ -13,13 +13,8 @@
             <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
           </ion-button>
         }
-      </ion-buttons>
-      <ion-title>
-        <span role="heading" aria-level="1" tabindex="-1">{{
-          (current() ? 'PREPARATION_FORM_TYPE_CHANGE_TITLE' : 'PREPARATION_FORM_NEW_TITLE') | translate
-        }}</span>
-      </ion-title>
-    </ion-toolbar>
+      </ng-container>
+    </app-header>
   </ion-header>
   <ion-content>
     @if (current()) {

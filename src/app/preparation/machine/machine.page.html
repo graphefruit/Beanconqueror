@@ -1,27 +1,20 @@
-<ion-header class="ion-no-border">
-  @if (!inModal && preparation()) {
-    <!-- "‹ {method}" over the title, as on every machine subpage. -->
-    <app-sr-page-head [back]="methodName()" (leave)="leave()" />
-  } @else {
-    <div class="bar">
-      <button
-        type="button"
-        class="icon"
-        [attr.aria-label]="(inModal ? 'CLOSE' : 'BACK') | translate"
-        (click)="leave()"
-      >
-        <ion-icon
-          [name]="inModal ? 'close-outline' : 'chevron-back-outline'"
-          [flipRtl]="!inModal"
-          aria-hidden="true"
-        />
-      </button>
-    </div>
-  }
+<ion-header>
+  <app-header [title]="preparation() ? (machineName() | translate) : ''">
+    <app-header-button
+      header-slot="start"
+      [icon]="inModal ? 'close-outline' : 'chevron-back-outline'"
+      buttonClass="back"
+      [ariaLabel]="
+        inModal || !preparation()
+          ? ((inModal ? 'CLOSE' : 'BACK') | translate)
+          : ('SANREMO_PROFILE_BACK_TO' | translate: { name: methodName() })
+      "
+      (clicked)="leave()"
+    />
+  </app-header>
 </ion-header>
 <ion-content>
   @if (preparation(); as method) {
-    <h1 class="m-title">{{ machineName() | translate }}</h1>
     <p class="m-sub">
       {{
         'PREPARATION_MACHINE_SUBTITLE'

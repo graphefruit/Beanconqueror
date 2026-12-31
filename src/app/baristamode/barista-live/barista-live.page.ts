@@ -19,7 +19,7 @@ import { HeaderComponent } from '../../../components/header/header.component';
   ],
   template: `
     <ion-header>
-      <app-header singleLine [title]="'NAV_BARISTAMODE_SECTION' | translate">
+      <app-header [title]="'NAV_BARISTAMODE_SECTION' | translate">
         <ion-back-button
           header-slot="start"
           icon="beanconqueror-chevron-back"

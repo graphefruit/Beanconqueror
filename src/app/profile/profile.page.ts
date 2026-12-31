@@ -41,6 +41,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
+import { BarTitleComponent } from '../../components/list-head/bar-title.component';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
 import { RowLinkDirective } from '../../directive/row-link.directive';
@@ -184,6 +185,7 @@ const SOCIAL_LINKS: SocialLink[] = [
     IonLabel,
     IonButton,
     IonSearchbar,
+    BarTitleComponent,
     HeaderComponent,
     HubSearchComponent,
     SettingsGroupComponent,

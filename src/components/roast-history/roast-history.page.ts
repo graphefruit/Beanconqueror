@@ -9,13 +9,10 @@ import { ActivatedRoute } from '@angular/router';
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonModalToken,
-  IonTitle,
-  IonToolbar,
   ModalController,
   NavController,
 } from '@ionic/angular';
@@ -37,6 +34,7 @@ import {
   RoastRow,
 } from '../../stores/roasts/roast-history-rules';
 import { RoastIndexStore } from '../../stores/roasts/roast-index.store';
+import { HeaderComponent } from '../header/header.component';
 import { RoastHistoryAt } from './roast-row-texts';
 import { RoastRowsComponent } from './roast-rows.component';
 
@@ -58,30 +56,16 @@ interface Month {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    HeaderComponent,
     RoastRowsComponent,
     VirtualListComponent,
     VirtualRowDirective,
     IonHeader,
-    IonToolbar,
-    IonButtons,
     IonButton,
     IonIcon,
-    IonTitle,
     IonContent,
   ],
   styles: `
-    .back {
-      --color: var(--bq-text-primary);
-      min-height: var(--bq-touch-target);
-      font-size: var(--bq-type-backlink);
-      text-transform: none;
-      letter-spacing: normal;
-    }
-
-    .back ion-icon {
-      font-size: var(--bq-space-6);
-    }
-
     .meta {
       margin: var(--bq-space-2) var(--bq-gutter) 0;
       font-size: var(--bq-type-caption);
@@ -99,23 +83,20 @@ interface Month {
   `,
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
-        <ion-buttons slot="start">
-          <ion-button
-            class="back"
-            [attr.aria-label]="t('BACK')"
-            (click)="close()"
-          >
-            <ion-icon name="beanconqueror-chevron-back" aria-hidden="true" />
-            <span aria-hidden="true">{{ t('BACK') }}</span>
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            t('ROAST_HISTORY_TITLE')
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
+      <app-header [title]="t('ROAST_HISTORY_TITLE')">
+        <ion-button
+          header-slot="start"
+          class="back"
+          [attr.aria-label]="t('BACK')"
+          (click)="close()"
+        >
+          <ion-icon
+            slot="icon-only"
+            name="beanconqueror-chevron-back"
+            aria-hidden="true"
+          />
+        </ion-button>
+      </app-header>
     </ion-header>
     <ion-content>
       <p class="meta">{{ meta() }}</p>
@@ -163,7 +144,7 @@ export class RoastHistoryPage {
 
   /** A page takes both from its route. */
   public readonly at = input<RoastHistoryAt>(
-    (this.route?.data['at'] as RoastHistoryAt | undefined) ?? 'green',
+    (this.route?.data.at as RoastHistoryAt | undefined) ?? 'green',
   );
   /** The green bean or the machine. */
   public readonly uuid = input<string>(this.route?.paramMap.get('uuid') ?? '');
@@ -228,7 +209,7 @@ export class RoastHistoryPage {
     }
     // Up to the detail rather than back in the history, which a link opened
     // straight on this page does not have.
-    const list = this.route?.data['list'] as string | undefined;
+    const list = this.route?.data.list as string | undefined;
     await this.navController.navigateBack(
       list ? [list, this.uuid()] : '/home/profile',
     );

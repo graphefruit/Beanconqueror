@@ -13,8 +13,8 @@ import { chevronBackOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { BarTitleComponent } from '../../../components/ui/bar-title/bar-title.component';
-import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
+import { BarTitleComponent } from '../../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../../components/list-head/list-head.component';
 import { GROUP_LABEL_KEYS } from '../../../stores/settings/settings-registry';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { focusOnEnter } from '../../settings/group/focus-on-enter';
@@ -53,12 +53,10 @@ import {
   template: `
     @let pageTitle = title() | translate;
     <ion-header>
-      <app-header class="bq-list-bar" singleLine title="">
+      <app-header>
         <ng-container ngProjectAs="[header-slot=start]">
           <ion-back-button
-            class="bq-backlink"
             icon="chevron-back-outline"
-            [text]="backTo ? (backTo | translate) : ''"
             [attr.aria-label]="
               backTo
                 ? ('LIST_HEAD_BACK_TO'
@@ -67,8 +65,12 @@ import {
             "
             [defaultHref]="backHref"
           />
-          <app-bar-title [title]="pageTitle" titleId="device-page-title" />
         </ng-container>
+        <app-bar-title
+          header-title
+          [title]="pageTitle"
+          titleId="device-page-title"
+        />
       </app-header>
     </ion-header>
     <ion-content
@@ -76,12 +78,7 @@ import {
       (ionScrollStart)="scroll.start()"
       (ionScrollEnd)="scroll.end()"
     >
-      <app-list-head
-        [title]="pageTitle"
-        titleId="device-page-title"
-        searchName=""
-        [searchable]="false"
-      />
+      <app-list-head [searchable]="false" />
       <app-device-content [page]="page" [scrolling]="scroll.scrolling()" />
     </ion-content>
   `,

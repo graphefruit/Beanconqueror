@@ -5,13 +5,7 @@ ion-content {
   --padding-bottom: var(--bq-space-4);
 }
 
-ion-title h1 {
-  margin: 0;
-  font: inherit;
-}
-
 .counter {
-  padding-inline-end: var(--bq-space-3);
   font-size: var(--bq-type-caption);
   color: var(--bq-text-secondary);
   white-space: nowrap;

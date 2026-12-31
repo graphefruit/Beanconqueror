@@ -3,20 +3,10 @@
 // titles from _bq-blocks.scss. Used by the page, its sections, the sheets and
 // the wizard, each in its own encapsulated styles.
 
-// Title of the page under the bar (28/700 as every list title), and the line
-// below it 12 under the title.
-.m-title {
-  margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-space-3);
-  font-size: var(--bq-type-title);
-  font-weight: 700;
-  line-height: var(--bq-leading-display);
-  overflow-wrap: break-word;
-}
-
+// What the page is about, 14 below its bar.
 .m-sub {
   hyphens: manual;
-  margin: 0 var(--bq-gutter);
+  margin: calc(var(--bq-space-3) + var(--bq-space-1) / 2) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
@@ -255,10 +245,4 @@
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: 0;
   }
-}
-
-// Symbols of a head are 20 (concept .bq-icon), not Ionic's 24.
-ion-toolbar.bq-head ion-icon[slot='icon-only'] {
-  width: calc(var(--bq-space-4) + var(--bq-space-1));
-  height: calc(var(--bq-space-4) + var(--bq-space-1));
 }

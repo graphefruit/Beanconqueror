@@ -163,9 +163,7 @@ describe('Sanremo profile pages', () => {
       await fixture.whenStable();
 
       bed.modals.results.push({ data: 'name', role: 'choose' });
-      element
-        .querySelector<HTMLElement>('ion-header ion-button.filter')
-        .click();
+      element.querySelector<HTMLElement>('ion-button.filter').click();
       await settle();
       expect(bed.modals.propsOf(ChoiceSheetComponent).value).toBe('group');
       // Ionic moves the name from the host into its button.
@@ -239,7 +237,7 @@ describe('Sanremo profile pages', () => {
       item('Substance').click();
       expect(lastPath().at(-1)).toBe('preset-0');
       // Back leads to the list of profiles, whatever was open before.
-      element.querySelector<HTMLElement>('app-sr-page-head button').click();
+      element.querySelector<HTMLElement>('app-header .back').click();
       expect(bed.nav.navigateBack).toHaveBeenCalledWith([
         '/home/profile/preparations',
         'you',
@@ -290,7 +288,7 @@ describe('Sanremo profile pages', () => {
       expect(lines(element, 'ion-item.sr-add .sr-value')).toEqual(['2 of 12']);
 
       // "Profiles" leads to the list, also when the page was opened from elsewhere.
-      element.querySelector<HTMLElement>('app-sr-page-head button').click();
+      element.querySelector<HTMLElement>('app-header .back').click();
       expect(bed.nav.navigateBack).toHaveBeenCalledWith([
         '/home/profile/preparations',
         'you',
@@ -389,7 +387,9 @@ describe('Sanremo profile pages', () => {
       const { fixture, element, settle } = await open('own');
       const foot = () => element.querySelector('ion-footer');
 
-      element.querySelector<HTMLElement>('app-sr-page-head ion-button').click();
+      element
+        .querySelector<HTMLElement>('app-header ion-button:not(.back)')
+        .click();
       await settle();
       expect(bed.modals.propsOf(SrShareSheetComponent).recipe).toEqual(
         jasmine.objectContaining({ name: 'Blooming 18 g' }),
@@ -416,7 +416,7 @@ describe('Sanremo profile pages', () => {
         'duplicate',
       );
       const more = element.querySelectorAll<HTMLElement>(
-        'app-sr-page-head ion-button',
+        'app-header ion-button:not(.back)',
       )[1];
 
       more.click();
@@ -474,7 +474,7 @@ describe('Sanremo profile pages', () => {
       bed.modals.results.push({ role: SR_APPLY });
       // Nothing to share: the menu is the only button of the head.
       const head = element.querySelectorAll<HTMLElement>(
-        'app-sr-page-head ion-button',
+        'app-header ion-button:not(.back)',
       );
       expect(head.length).toBe(1);
       head[0].click();
@@ -502,7 +502,7 @@ describe('Sanremo profile pages', () => {
         'Pressure ceiling, 9.0 bar · ceiling 10 bar, saved as 9 bar',
       );
       expect(
-        element.querySelectorAll('app-sr-page-head ion-button').length,
+        element.querySelectorAll('app-header ion-button:not(.back)').length,
       ).toBe(1);
 
       item('Save as own').click();

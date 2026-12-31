@@ -1,0 +1,6 @@
+// What lies on the dark head: the header of a page and of a dialog that fills the
+// screen, and what goes on below it in the content (.bq-on-head). A sheet and a menu
+// keep a light head of their own. They are left out by the dialog, not by a class of
+// the header, so no sheet can forget it.
+$header: 'ion-header:not(ion-modal:is(.modal-sheet, .bq-sheet, .half-bottom-modal, .popover-actions, .bq-always-dark) *, ion-popover *)';
+$ground: '#{$header}, .bq-on-head';

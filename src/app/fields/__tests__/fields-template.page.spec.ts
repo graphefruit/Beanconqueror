@@ -80,11 +80,9 @@ describe('FieldsTemplatePage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(
-      element
-        .querySelector('[role="heading"][aria-level="1"]')
-        ?.textContent?.trim(),
-    ).toBe(de.FIELDS_TEMPLATE);
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      de.FIELDS_TEMPLATE,
+    );
     // The template has no own sentence: it is followed, it follows nothing.
     expect(element.querySelector('.follows')).toBeNull();
     const list = fixture.debugElement.query(

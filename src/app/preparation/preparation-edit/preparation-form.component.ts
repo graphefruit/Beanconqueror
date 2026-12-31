@@ -24,7 +24,6 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
   IonHeader,
@@ -35,8 +34,6 @@ import {
   IonRadio,
   IonRadioGroup,
   IonTextarea,
-  IonTitle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -48,6 +45,7 @@ import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParamete
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { HeaderComponent } from '../../../components/header/header.component';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
 import {
   ChoiceMultiSheetComponent,
@@ -171,11 +169,11 @@ const FIELD_LABELS = new OrderBrewParameter();
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
+    HeaderComponent,
     FormField,
     PhotoAddComponent,
     MultiChipGroupComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
     IonHeader,
@@ -186,8 +184,6 @@ const FIELD_LABELS = new OrderBrewParameter();
     IonRadio,
     IonRadioGroup,
     IonTextarea,
-    IonTitle,
-    IonToolbar,
   ],
   templateUrl: './preparation-form.component.html',
   styleUrl: './preparation-form.component.scss',

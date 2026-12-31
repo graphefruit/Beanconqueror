@@ -1,6 +1,7 @@
 @use 'field-box';
 @use 'field-label';
 @use 'bq-mode-colours' as mode;
+@use 'on-head';
 
 // Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
@@ -156,10 +157,10 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
   }
 
-  // The search of a list head (app-list-head, V4 2.1): a tinted area as high
-  // as the button beside it plus its 1px edge, the magnifier 20 at 12 from the
-  // edge and 8 before the text, 4 at the end; the clear button (44) only with
-  // a text. Ionic renders the field in the light DOM.
+  // The search of a page or a sheet: a box as high as the button beside it plus
+  // its 1px edge, the magnifier 20 at 12 from the edge and 8 before the text, 4 at
+  // the end; the clear button (44) only with a text. Ionic renders the field in
+  // the light DOM.
   ion-searchbar.bq-search {
     --bq-search-icon: calc(var(--bq-space-4) + var(--bq-space-1));
     --background: var(--bq-surface-icon);
@@ -200,6 +201,46 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // On the dark head of a list it is an area of 40 without an edge, in a target
+  // of 44, the magnifier 10 from its edge and 10 before the text.
+  :is(#{on-head.$ground}) ion-searchbar.bq-search {
+    --background: var(--bq-surface-fill);
+    --color: var(--bq-text-primary);
+
+    .searchbar-input {
+      min-height: var(--bq-touch-target);
+      padding-inline: calc(var(--bq-search-icon) + 20px) var(--bq-space-1);
+      border: 0 solid transparent;
+      border-block-width: 2px;
+      // The two transparent edges are part of the target, not of the area.
+      border-radius: var(--bq-radius-tile) / calc(var(--bq-radius-tile) + 2px);
+      background-clip: padding-box;
+      font-size: clamp(16px, 1rem, 20px);
+    }
+
+    &.searchbar-has-value .searchbar-input {
+      padding-inline-end: var(--bq-touch-target);
+    }
+
+    // Around the area, 1 off it.
+    .searchbar-input-container:has(:focus-visible)::after {
+      content: '';
+      position: absolute;
+      inset: -2px -4px;
+      border: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      border-radius: calc(var(--bq-radius-tile) + var(--bq-space-1));
+      pointer-events: none;
+    }
+
+    .searchbar-search-icon {
+      inset-inline-start: 10px;
+    }
+
+    .searchbar-clear-button {
+      inset-inline-end: 0;
+    }
+  }
+
   // In a sheet of choices the field is an area without an edge; it keeps its
   // size.
   ion-searchbar.bq-search.bq-search-pick .searchbar-input {
@@ -208,66 +249,10 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // A symbol in a head stays at most 48: Ionic sizes it 3rem (in a selector
   // of 0,3,0), which at large text squeezed the title into an ellipsis.
-  // Before the list bar, which keeps its 44.
+  // Before the dark head, which keeps its 44.
   ion-toolbar.bq-head ion-buttons ion-button.button-has-icon-only {
     width: clamp(var(--bq-touch-target), 3rem, var(--bq-space-12));
     height: clamp(var(--bq-touch-target), 3rem, var(--bq-space-12));
-  }
-
-  // The bar of a V4 list above its title: Back in one row of 44.
-  app-header.bq-list-bar ion-toolbar.bq-head {
-    --min-height: var(--bq-touch-target);
-  }
-
-  // A list bar that holds nothing but the title of its list (Home) takes no
-  // room while the large title shows, so that title starts the page. Once it
-  // has scrolled away the bar lies over the list instead of pushing it down,
-  // which would make the list jump. The page keeps the status bar clear.
-  ion-header:has(> app-header.bq-list-bar):not(
-      :has(ion-buttons > :not(app-bar-title))
-    ) {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-
-    &:not(:has(app-bar-title > button:not([hidden]))) ion-toolbar.bq-head {
-      --min-height: 0;
-    }
-  }
-
-  // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44;
-  // a symbol alone grows with the text, at most to 36. The head of the
-  // Sanremo pages has the same symbols.
-  app-header.bq-list-bar ion-toolbar.bq-head ion-button,
-  app-sr-page-head ion-button {
-    --padding-start: 0;
-    --padding-end: 0;
-    --padding-top: 0;
-    --padding-bottom: 0;
-    width: var(--bq-touch-target);
-    height: var(--bq-touch-target);
-    margin: 0;
-
-    ion-icon {
-      width: min(1.5rem, 36px);
-      height: min(1.5rem, 36px);
-    }
-  }
-
-  // The head of the live view on the page, Back and View 44 × 44
-  // beside the preparation in 17/600.
-  app-header.bq-live-head ion-toolbar.bq-head {
-    --background: var(--bq-surface-page);
-
-    ion-buttons ion-button.button-has-icon-only {
-      width: var(--bq-touch-target);
-      height: var(--bq-touch-target);
-    }
-
-    ion-title {
-      font-size: var(--bq-type-backlink);
-      font-weight: 600;
-    }
   }
 
   // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
@@ -294,20 +279,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // Ionic's md mode lays the title out after the buttons, so beside Back
-  // alone it sat right of the middle. Beside Back alone it is centred over the
-  // whole bar, as far from both edges as Back reaches (48 and the 4 + 4 of bar
-  // and buttons), so a long title ends before Back. Taps go through to Back.
-  ion-toolbar.bq-head:has(
-      ion-buttons[slot='start'] > ion-back-button:only-child
-    ):not(.bq-head--main):not(:has(ion-buttons[slot='end'] > *, .bq-backlink))
-    ion-title {
-    position: absolute;
-    inset: 0;
-    padding-inline: calc(var(--bq-space-12) + var(--bq-space-2));
-    pointer-events: none;
-  }
-
   // The title of a form is as large as every title of a page, but wraps
   // instead of ending in an ellipsis: in place of ion-title, which keeps one
   // line.
@@ -322,108 +293,99 @@ $bq-page: ':where(.bq-page):is(html *)';
     hyphens: auto;
   }
 
-  // Back is a plain chevron in ink, not the filled circle of the legacy
-  // screens.
-  ion-toolbar.bq-head ion-back-button {
-    --color: var(--bq-text-primary);
-    --background: transparent;
-    --icon-font-size: calc(var(--bq-space-4) + var(--bq-space-1));
-  }
+  // ── The dark head of a page (_on-head.scss) ───────────────────────────────
+  // 52 high, of which 4 lie above the row and the last 2 are its red line. A symbol
+  // of 24 stands in line with the edge of what is below, so its target of 44
+  // reaches 10 beyond it. What is pressed gets a ground.
+  #{on-head.$header} {
+    --bq-head-edge: calc(var(--bq-head-inset, 0px) + var(--bq-gutter));
+    --bq-head-edge-narrow: var(--bq-head-edge);
 
-  // The V4 lists name the page Back leads to: "‹ Profile" in 17/400 in the
-  // ink, as written, not in capitals (V5 3.2). At large text sizes it stays
-  // below the title of the page.
-  // The chevron (20) 4 from its edge, 2 before the word, 8 after it.
-  ion-toolbar.bq-head ion-back-button.bq-backlink {
-    // Inside a toolbar Ionic colours Back with the toolbar's colour.
-    --ion-toolbar-color: var(--bq-text-primary);
-    --color: var(--bq-text-primary);
-    --padding-start: var(--bq-space-1);
-    --padding-end: var(--bq-space-2);
-    min-height: var(--bq-touch-target);
-    font-size: var(--bq-type-backlink);
-  }
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      display: block;
+      height: 2px;
+      background: var(--bq-head-line);
+      pointer-events: none;
+    }
 
-  // Once the title of a list sits in its bar, a hairline parts the bar from
-  // the list scrolling below it. Drawn as a line below the header, as
-  // app.scss takes every shadow off the header.
-  ion-header:has(app-bar-title > button:not([hidden]))::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    bottom: -1px;
-    display: block;
-    height: 1px;
-    background: var(--bq-border-card);
-  }
+    // The head goes on below the bar and ends in a line of its own there.
+    &:has(.bq-head-goes-on)::after {
+      display: none;
+    }
 
-  ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {
-    padding-inline: calc(var(--bq-space-1) / 2) 0;
-    font-weight: 400;
-    letter-spacing: normal;
-    text-transform: none;
-  }
+    ion-toolbar.bq-head {
+      --background: transparent;
+      --padding-top: var(--bq-space-1);
+      --padding-start: calc(var(--bq-head-edge) - 10px);
+      --padding-end: var(--padding-start);
 
-  // The symbols of a detail head (V5 T10): one outline set at 24 with a
-  // stroke of 1.75 (on the 512 grid of Ionicons), each in a target of 44;
-  // Back takes beanconqueror-chevron-back, as Ionicons fix the stroke of
-  // their chevrons.
-  .bq-head-symbols {
-    --ionicon-stroke-width: 37px;
-
-    // A target of 44 that does not grow with the text: in a bar Ionic makes
-    // a button of a symbol 3rem round (0,3,0), which pushed the symbols apart
-    // at large text sizes; the second selector outweighs it and the head.
-    ion-button,
-    ion-toolbar.bq-head ion-buttons ion-button.button-has-icon-only {
-      --padding-start: 0;
-      --padding-end: 0;
-      --padding-top: 0;
-      --padding-bottom: 0;
-      width: var(--bq-touch-target);
-      height: var(--bq-touch-target);
-      min-width: var(--bq-touch-target);
-      min-height: var(--bq-touch-target);
-
-      ion-icon {
-        width: var(--bq-space-6);
-        height: var(--bq-space-6);
+      &::part(container) {
+        gap: calc(var(--bq-space-1) / 2);
       }
     }
 
-    // Above the 20 of the head of every page.
+    ion-buttons {
+      gap: calc(var(--bq-space-1) / 2);
+      margin: 0;
+    }
+
+    // The title of a list begins at the edge where no Back stands before it, and its
+    // buttons lie side by side.
+    ion-toolbar.bq-head:has(> app-bar-title) {
+      &::part(container),
+      ion-buttons {
+        gap: 0;
+      }
+
+      ion-buttons:empty {
+        display: none;
+      }
+
+      &:not(:has(> ion-buttons[slot='start'] > *)) app-bar-title {
+        margin-inline-start: 10px;
+      }
+
+      > ion-buttons[slot='start']:has(> *) ~ app-bar-title {
+        margin-inline-start: 2px;
+      }
+
+      // The open search takes the place of the whole bar. What it offers lies over the
+      // list, out of the bar.
+      &:has(> app-bar-title.searching) {
+        &::part(container) {
+          contain: none;
+          overflow: visible;
+        }
+
+        > ion-buttons {
+          visibility: hidden;
+        }
+      }
+    }
+
+    // Its own × closes it.
+    app-bar-title ion-searchbar.bq-search {
+      .searchbar-input {
+        padding-inline-end: var(--bq-touch-target);
+      }
+
+      .searchbar-clear-button {
+        display: none;
+      }
+    }
+
+    // Back is a plain chevron, not the filled circle of the legacy screens.
     ion-toolbar.bq-head ion-back-button {
+      --color: var(--bq-text-primary);
+      --background: transparent;
       --icon-font-size: var(--bq-space-6);
     }
   }
 
-  // Tab level: large title on the left, at the edge of the cards below it.
-  ion-toolbar.bq-head--main {
-    --padding-start: var(--bq-gutter);
-    --padding-end: var(--bq-gutter);
-
-    // Their margins would push the title in.
-    ion-buttons:empty {
-      display: none;
-    }
-
-    ion-title {
-      padding-inline: 0;
-      font-size: var(--bq-type-screen-title);
-      text-align: start;
-
-      .subtitle {
-        font-size: var(--bq-type-body);
-      }
-    }
-  }
-
-  // The bar at the top of a dark head (`app-header` with `dark`): 2 apart, a
-  // symbol of 24 in a target of 44, a word such as "Save" in the ink of the
-  // head. What is pressed gets a ground.
-  app-header.bq-on-head ion-buttons {
-    gap: calc(var(--bq-space-1) / 2);
-
+  :is(#{on-head.$header}, app-list-head) {
     ion-button {
       --padding-start: var(--bq-space-2);
       --padding-end: var(--bq-space-2);
@@ -447,12 +409,16 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
-    ion-button.button-has-icon-only {
+    // It does not grow with the text: in a bar Ionic makes the button of a symbol
+    // 3rem round (0,3,0), which pushed the title out at large text.
+    ion-button.button-has-icon-only,
+    ion-toolbar.bq-head ion-back-button {
       --padding-start: 0;
       --padding-end: 0;
       width: var(--bq-touch-target);
       min-width: var(--bq-touch-target);
       height: var(--bq-touch-target);
+      min-height: var(--bq-touch-target);
 
       ion-icon {
         width: var(--bq-space-6);
@@ -468,18 +434,25 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // The symbols over a photo, which has its own dark screen.
+  .bq-head-symbols ion-toolbar.bq-head ion-buttons {
+    ion-button.button-has-icon-only {
+      width: var(--bq-touch-target);
+      height: var(--bq-touch-target);
+    }
+  }
+
   // What stands in the place of the title once the head has rolled away: each
   // line ends in an ellipsis.
-  app-header.bq-on-head [header-running] {
+  app-header [header-running] {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   // An iPhone shows a strip of the page above the app, below its clock and
-  // signs. Over a dark head the app casts the colour of that on it
-  // (ThemeService.darkenStatusBar()).
-  &.bq-dark-status-bar ion-app {
+  // signs. The app casts the colour of its dark heads on it.
+  ion-app {
     box-shadow: 0 calc(-1 * env(safe-area-inset-top)) var(--bq-head);
   }
 
@@ -763,10 +736,9 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // The title of a form centred in its head, beside the × at the start: the
-  // end keeps the room × takes (44 and the 4 of its buttons) and the 8 before
-  // the title.
+  // end keeps the 44 that × takes and the 8 before the title.
   ion-toolbar.bq-head .bq-form-title.centred {
-    padding-inline-end: calc(var(--bq-space-12) + var(--bq-space-2));
+    padding-inline-end: calc(var(--bq-touch-target) + var(--bq-space-2));
     text-align: center;
     hyphens: manual;
   }
@@ -1512,6 +1484,28 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   .bq-split--detail > :first-child {
     display: none;
+  }
+
+  // Each column has a dark head. One without a bar of its own, such as an empty
+  // one, has the band alone, so the two do not part.
+  .bq-split:has(> .bq-split-list ion-header)
+    > .bq-split-detail:not(:has(ion-header)) {
+    display: flex;
+    flex-direction: column;
+
+    &::before {
+      content: '';
+      flex: none;
+      height: var(--bq-head-row);
+      background: linear-gradient(var(--bq-head-line) 0 0) bottom / 100% 2px
+        no-repeat var(--bq-head);
+    }
+
+    > .column {
+      flex: 1;
+      height: auto;
+      min-height: 0;
+    }
   }
 
   // A list beside its detail takes the full width of a tablet, not the

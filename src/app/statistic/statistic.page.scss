@@ -1,20 +1,3 @@
-// The overview: a large title that scrolls with the rows; only the
-// bar with Back stays.
-.page-title {
-  margin: 0;
-  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
-  font-size: var(--bq-type-page-title);
-  font-weight: 600;
-  line-height: var(--bq-leading-display);
-  color: var(--bq-text-primary);
-  overflow-wrap: anywhere;
-}
-
-// The period follows the title as closely as the rows follow it.
-.page-title + app-statistic-range-row {
-  margin-block-start: 0;
-}
-
 ion-list.pages {
   margin-block: var(--bq-space-3) var(--bq-space-6);
 }
@@ -45,16 +28,4 @@ ion-item.current {
   font-weight: 600;
   line-height: var(--bq-leading-heading);
   color: var(--bq-text-primary);
-}
-
-// At large text Back keeps its symbol only, its name stays.
-app-header {
-  display: block;
-  container-type: inline-size;
-}
-
-@container (max-width: 19em) {
-  ion-back-button.bq-backlink::part(text) {
-    display: none;
-  }
 }

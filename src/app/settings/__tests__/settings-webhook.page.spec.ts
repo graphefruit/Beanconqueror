@@ -35,8 +35,7 @@ describe('SettingsWebhookPageComponent', () => {
     harness.configure();
     const page = await harness.render();
 
-    const title = page.querySelector('[role="heading"]');
-    expect(title.getAttribute('aria-level')).toBe('1');
+    const title = page.querySelector('h1');
     expect(title.textContent.trim()).toBe(
       harness.t('PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION'),
     );

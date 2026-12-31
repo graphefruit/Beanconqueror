@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   inject,
   input,
   type OnInit,
@@ -9,7 +8,6 @@ import {
 
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
-import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { BrewDuties } from './brew-duties';
 import { BrewEntryState } from './brew-entry-state';
@@ -40,7 +38,6 @@ export class BrewStoredPage implements OnInit {
   public constructor() {
     // It is there before the brew, as what was measured of that lies in it.
     inject(BREW_SESSION);
-    inject(ThemeService).darkenStatusBar(inject(DestroyRef));
   }
 
   public ngOnInit(): void {

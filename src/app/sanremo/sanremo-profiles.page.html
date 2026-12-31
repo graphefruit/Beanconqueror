@@ -1,16 +1,20 @@
-<ion-header class="ion-no-border">
-  <app-sr-page-head [back]="'SANREMO_PROFILE_MACHINE' | translate" (leave)="back()">
-    <app-bar-title head-title [title]="'SANREMO_PROFILE_PROFILES' | translate" titleId="sanremo-profiles-title" />
-    <ion-button head-end class="filter" fill="clear" aria-haspopup="dialog" [attr.aria-label]="sortSaid()" (click)="chooseOrder()">
-      <ion-icon slot="icon-only" name="options-outline" aria-hidden="true" />
-    </ion-button>
-  </app-sr-page-head>
+<ion-header>
+  <app-header>
+    <app-header-button
+      header-slot="start"
+      icon="chevron-back-outline"
+      buttonClass="back"
+      [ariaLabel]="'SANREMO_PROFILE_BACK_TO' | translate: { name: 'SANREMO_PROFILE_MACHINE' | translate }"
+      (clicked)="back()"
+    />
+    <app-bar-title header-title [title]="'SANREMO_PROFILE_PROFILES' | translate" titleId="sanremo-profiles-title" />
+  </app-header>
 </ion-header>
 <ion-content>
   <app-list-head
-    [title]="'SANREMO_PROFILE_PROFILES' | translate"
-    titleId="sanremo-profiles-title"
     [searchName]="'SANREMO_PROFILE_SEARCH' | translate"
+    [filterLabel]="sortSaid()"
+    (filterPressed)="chooseOrder()"
     [query]="query()"
     (searched)="search($event)"
   />
