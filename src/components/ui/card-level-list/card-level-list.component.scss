@@ -146,7 +146,11 @@ ion-list.level-rows ion-item {
 }
 
 ion-reorder {
+  display: flex;
+  flex: none;
+  align-items: center;
   width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
   margin: 0;
   font-size: var(--bq-space-6);
 

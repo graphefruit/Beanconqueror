@@ -85,7 +85,11 @@ ion-toggle {
 // The handle: two lines of 24 in a target of 44 at every text size, in full
 // contrast (Ionic draws its own lines at 40 %).
 ion-reorder {
+  display: flex;
+  flex: none;
+  align-items: center;
   width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
   margin: 0;
   font-size: var(--bq-space-6);
 

@@ -165,6 +165,22 @@ describe('ToggleListComponent', () => {
     root.removeProperty('--bq-touch-target');
   });
 
+  it('keeps each handle a full target, also beside a name that wraps', async () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-touch-target', '44px');
+    element().style.width = '130px';
+    await fixture.whenStable();
+    const handles = [...element().querySelectorAll('ion-reorder')].map(
+      (handle) => handle.getBoundingClientRect(),
+    );
+    for (const { width, height } of handles) {
+      expect(width).toBeCloseTo(44, 0);
+      expect(height).toBeCloseTo(44, 0);
+    }
+    expect(new Set(handles.map(({ left }) => Math.round(left))).size).toBe(1);
+    root.removeProperty('--bq-touch-target');
+  });
+
   it('puts switch and handle below the name at large text, a handle alone beside it', async () => {
     const root = document.documentElement.style;
     root.setProperty('--bq-touch-target', '44px');

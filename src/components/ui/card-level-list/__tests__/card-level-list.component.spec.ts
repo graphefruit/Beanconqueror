@@ -282,6 +282,17 @@ describe('CardLevelListComponent', () => {
     expect(element.querySelector('.over')).toBeNull();
   });
 
+  it('gives the handle a full target', () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-touch-target', '44px');
+    const { width, height } = element
+      .querySelector('#level-a ion-reorder')
+      .getBoundingClientRect();
+    expect(width).toBeCloseTo(44, 0);
+    expect(height).toBeCloseTo(44, 0);
+    root.removeProperty('--bq-touch-target');
+  });
+
   it('gives only values that can change places a handle, the others an arrow', async () => {
     const handle = (key: Key) =>
       element.querySelector(`#level-${key} ion-reorder`) !== null;
