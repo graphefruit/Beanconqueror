@@ -186,16 +186,14 @@ describe('PreparationFormComponent', () => {
     it('names each preset with the number of its fields, the essentials chosen', () => {
       show({ type: PREPARATION_TYPES.V60 });
       const radios = [...element().querySelectorAll('ion-radio')];
-      const template = Object.entries(new Settings().manage_parameters).filter(
-        ([key, on]) => on && key !== 'set_last_coffee_brew',
-      ).length;
 
       // Bean and method count, as everywhere a number of fields shows.
       expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
         'The essentials, 10 fields',
         'To brew again, 15 fields',
-        jasmine.stringMatching(/^Measure everything, \d+ fields$/),
-        `As template, ${template} fields`,
+        'Measure everything, 24 fields',
+        // The first drip of the template is none of a filter without own fields.
+        'As template, 13 fields',
       ]);
       expect(form().draft().preset).toBe('minimal');
     });

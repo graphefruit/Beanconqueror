@@ -12,7 +12,6 @@ import { Settings } from '../classes/settings/settings';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../enums/settings/statisticBeanDateField';
 import { StatisticBeanScope } from '../interfaces/settings/iStatisticsSettings';
 import { LIVE_REGION } from '../services/a11y/live-region';
-import { CurrencyService } from '../services/currencyService/currency.service';
 import { IStatisticDateRange } from '../services/statistic/statistic-date-range';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../services/uiAlert';
@@ -239,10 +238,6 @@ export function configureStatistics(
       {
         provide: LIVE_REGION,
         useValue: { announce: (message: string) => heard.push(message) },
-      },
-      {
-        provide: CurrencyService,
-        useValue: { getActualCurrencySymbol: () => '€' },
       },
       { provide: ModalController, useValue: { create, dismiss } },
       {

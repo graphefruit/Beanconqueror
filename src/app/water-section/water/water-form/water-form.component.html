@@ -115,7 +115,8 @@
           @if (row.hint; as hint) {
             <p class="hint" [id]="row.hintId">
               <ion-icon name="information-circle-outline" aria-hidden="true" />
-              <span
+              <span class="visually-hidden">{{ hint.said }}</span>
+              <span aria-hidden="true"
                 >{{ hint.text }}
                 @if (hint.range) {
                   <span class="range">{{ hint.range }}</span>

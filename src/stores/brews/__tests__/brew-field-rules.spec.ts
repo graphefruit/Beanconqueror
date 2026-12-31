@@ -687,7 +687,10 @@ describe('fieldGroups', () => {
   ) {
     const own = of.use_custom_parameters ? of : settings;
     return fieldGroups(
-      brewFieldRows(sets(own as typeof settings), of.style_type === ESPRESSO),
+      brewFieldRows(sets(own as typeof settings), of.style_type === ESPRESSO, {
+        fresh: [],
+        repeated: [],
+      }),
       shownFields(settings, of, mill),
       own.brew_order,
     );

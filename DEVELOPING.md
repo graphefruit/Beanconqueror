@@ -1347,6 +1347,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
 | The heading of a card of the brew form: its text and its sign           | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
+| What a new or a repeated brew takes over with a method                  | `takeOver()`, `injectTakeOver()`, `brewFieldSummary()`                 | `brew-takeover-rules.ts`, `custom-parameter-editor.ts`        |
 | A field of a brew in the form, by its kind; a card of such fields       | `app-brew-field`, `app-fields-card` with a `FieldView`                 | `src/app/brew/brew-form/fields/`, `cards/`                    |
 | The box of such a field, typed or only read, with keys at its end       | `app-field-cell` with `<button bqEnd>`                                 | `src/app/brew/brew-form/fields/`                              |
 | The room around the boxes of a card, in the form and in its preview     | mixin `boxes`                                                          | `src/theme/_paper-card.scss`                                  |
@@ -1406,6 +1407,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A row that is one key, in a card or in a sheet                          | mixin `look`                                                           | `src/theme/_row-key.scss`                                     |
 | A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
+| A cost with the decimals and the symbol of its currency                 | `costValue()`                                                          | `src/stores/core/value-text.ts`                               |
+| Whether a filter brew can have two weights, by the scale set up         | `hasTwoWeights()`                                                      | `src/stores/settings/second-weight-rules.ts`                  |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
 | One of a few short words (segment), "More fields · n"                   | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
 | Roast degree as five colour fields                                      | `app-roast-swatches`                                                   | `src/components/ui/roast-swatches/`                           |
@@ -1414,6 +1417,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | An empty origin of a bean                                               | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
 | Focus an element Ionic has not rendered or shown yet                    | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                         | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
+| Scroll an element into view after the render that moves it              | `revealAfterRender()`                                                  | `src/services/a11y/focus-when-shown.ts`                       |
 | Whether the page around a component can be seen by the user             | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
 | Take what is still typed in a field before a key does something         | `leaveField()`                                                         | `src/services/a11y/leave-field.ts`                            |
 | Whether somebody types in the form of a brew, for what would move there | `FormTyping.isTyping()`                                                | `src/app/brew/brew-form/form-typing.ts`                       |
@@ -1423,6 +1427,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A line that does with fewer words before it wraps, by what fits into it | `fitLine()`, again with `refitOnResize()`                              | `src/components/ui/brew-bar/`, `src/classes/angular/`         |
 | Suggestions while typing in a field, or with its focus (combobox)       | `app-typeahead` (`onFocus`), `combobox.ts`; in a cell `suggestOnFocus` | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                  | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
+| The last grind size entered in brews, an empty one or 0 is none         | `lastEnteredGrind()`, `enteredGrind()`                                 | `src/stores/mills/last-grind.ts`                              |
 | Count values across entries, without blanks                             | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
@@ -1782,5 +1787,5 @@ the maintainer decides to use it, and only if the fallback build passed its test
       the backups in `pre-import/` stay. Unlike 9.0, 8.8 deletes daily backups older than eight
       days. Entries added or changed in 8.8 have no or outdated change info.
 - [ ] The fixed 9.0 (for example 9.0.2) adds a new data update step that fills in the missing
-      change info, after the backup like every update step. UPDATE_16 to UPDATE_21 count as done
+      change info, after the backup like every update step. UPDATE_16 to UPDATE_22 count as done
       and do not run again.

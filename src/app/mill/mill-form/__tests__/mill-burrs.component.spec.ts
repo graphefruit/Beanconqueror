@@ -1,8 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ModalController } from '@ionic/angular';
+
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { CHOSEN_ROLE } from '../../../../components/ui/choice-sheet/choice-sheet.component';
 import { IGrindScale, IMillBurr } from '../../../../interfaces/mill/iMill';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
+import { UIToast } from '../../../../services/uiToast';
 import { MillBurrsComponent } from '../mill-burrs.component';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -19,6 +24,9 @@ function burr(uuid: string, fields: Partial<IMillBurr> = {}): IMillBurr {
 describe('MillBurrsComponent', () => {
   let fixture: ComponentFixture<MillBurrsComponent>;
   let changes: IMillBurr[][];
+  let toast: jasmine.Spy;
+  let create: jasmine.Spy;
+  let answer: { data?: string; role?: string };
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -76,13 +84,31 @@ describe('MillBurrsComponent', () => {
 
   beforeEach(() => {
     changes = [];
-    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    answer = {};
+    toast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    create = jasmine.createSpy('create').and.callFake(() =>
+      Promise.resolve({
+        present: () => Promise.resolve(),
+        querySelector: () => null,
+        onWillDismiss: () => Promise.resolve(answer),
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        { provide: ModalController, useValue: { create } },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: UIToast, useValue: { showInfoToast: toast } },
+      ],
+    });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       MILL_BURR_BASE_NAME: 'Original',
       MILL_BURR_UNNAMED: 'unnamed',
       MILL_BURR_NEW: 'new',
       MILL_BURR_INSTALLED: 'installed',
+      MILL_BURR_NOW_INSTALLED: '{{name}} are installed now',
+      MILL_BURR_STAYS_INSTALLED: '{{name}} stay installed.',
       MILL_SCALE_SUMMARY_CLICKS: 'Clicks {{min}} to {{max}}',
       MILL_CARD_SAY_BREWS_ONE: '1 brew',
       MILL_CARD_SAY_BREWS_OTHER: '{{count}} brews',
@@ -131,7 +157,7 @@ describe('MillBurrsComponent', () => {
       ['NAME', 'MILL_BURR_NAME_PLACEHOLDER', true],
     ]);
     expect(texts('button.head .visually-hidden')).toEqual([
-      'Original, new, 0 brews',
+      'Original, installed, new, 0 brews',
       'unnamed, new, 0 brews',
     ]);
     // Only the new burrs can be discarded; the Original goes with them.
@@ -152,12 +178,14 @@ describe('MillBurrsComponent', () => {
   });
 
   it('names name, installed and brews on the closed row, never a scale, and opens it in place', () => {
-    fixture.componentRef.setInput('installed', 'ssp');
     fixture.componentRef.setInput(
       'uses',
       new Map([['ssp', { brews: 3, lastAt: 1, lastGrind: '', grams: 0 }]]),
     );
-    show([burr('c40', { name: 'Original' }), burr('ssp', { name: 'SSP' })]);
+    show([
+      burr('c40', { name: 'Original' }),
+      burr('ssp', { name: 'SSP', installed_at: 5 }),
+    ]);
     expect(texts('button.head .visually-hidden')).toEqual([
       'Original, 0 brews',
       'SSP, installed, 3 brews',
@@ -188,7 +216,6 @@ describe('MillBurrsComponent', () => {
   });
 
   it('opens to name, "Installed now" and archiving only, and archives and restores stored burrs', () => {
-    fixture.componentRef.setInput('installed', 'c40');
     show([burr('c40'), burr('ssp', { archived: true }), burr('sp2')]);
     expect(texts('h3')).toEqual(['Archived (1)']);
     heads()[0].click();
@@ -198,27 +225,137 @@ describe('MillBurrsComponent', () => {
       element().querySelectorAll('app-stepper, app-mill-scale').length,
     ).toBe(0);
     expect(action('MILL_BURR_INSTALL_NOW')).toBeUndefined();
-    action('MILL_BURR_ARCHIVE').dispatchEvent(new Event('click'));
-    expect(changes[0][0].archived).toBeTrue();
+    heads()[1].click();
+    fixture.detectChanges();
+    // Both active rows are open; archiving the last one keeps "c40" in.
+    [...element().querySelectorAll<HTMLElement>('ion-button')]
+      .filter((one) => one.textContent?.trim() === 'MILL_BURR_ARCHIVE')
+      .at(-1)
+      .click();
+    expect(changes[0].map((one) => one.archived)).toEqual([false, true, true]);
     action('MILL_UNARCHIVE').dispatchEvent(new Event('click'));
     expect(changes[1][1].archived).toBeFalse();
+    expect(changes.flat().every((one) => !('installed_at' in one))).toBeTrue();
+  });
 
-    fixture.componentRef.setInput('installed', 'other');
+  it('installs burrs after the ones installed before, also with a slow clock', () => {
+    const ahead = 9_999_999_999;
+    show([burr('c40', { installed_at: ahead }), burr('ssp')]);
+    heads()[1].click();
     fixture.detectChanges();
-    // Archiving closed the row.
-    heads()[0].click();
+
+    action('MILL_BURR_INSTALL_NOW').click();
+
+    expect(changes[0][1].installed_at).toBe(ahead + 1);
+  });
+
+  it('keeps the installed burrs in when others are added, and says so in the open row', () => {
+    show([burr('c40', { name: 'Original' })]);
+    follow(['c40']);
+    action('MILL_BURR_ADD').click();
     fixture.detectChanges();
-    action('MILL_BURR_INSTALL_NOW').dispatchEvent(new Event('click'));
-    expect(changes[2][0].installed_at).toBeGreaterThan(0);
+
+    expect(texts('button.head .visually-hidden')).toEqual([
+      'Original, installed, 0 brews',
+      'unnamed, new, 0 brews',
+    ]);
+    expect(texts('.stays')).toEqual(['Original stay installed.']);
+    action('MILL_BURR_INSTALL_NOW').click();
+    fixture.detectChanges();
+    expect(texts('.stays')).toEqual([]);
+    expect(heads()[1].textContent).toContain('installed');
+  });
+
+  it('keeps the installed burrs in when burrs installed once are restored', () => {
+    show([burr('c40'), burr('old', { archived: true, installed_at: 5 })]);
+    follow(['c40', 'old']);
+    heads()[1].click();
+    fixture.detectChanges();
+
+    action('MILL_UNARCHIVE').click();
+    fixture.detectChanges();
+
+    expect(texts('button.head .visually-hidden')).toEqual([
+      'c40, installed, 0 brews',
+      'old, 0 brews',
+    ]);
+  });
+
+  describe('archiving the installed burrs', () => {
+    async function archiveFirst(): Promise<void> {
+      heads()[0].click();
+      fixture.detectChanges();
+      action('MILL_BURR_ARCHIVE').click();
+      await fixture.whenStable();
+    }
+
+    it('installs the last ones left and says so', async () => {
+      show([burr('c40'), burr('ssp', { name: 'SSP' })]);
+      await archiveFirst();
+
+      expect(changes[0][0].archived).toBeTrue();
+      expect(changes[0][1].installed_at).toBeGreaterThan(0);
+      expect(toast).toHaveBeenCalledOnceWith('SSP are installed now', false);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('asks which are installed when several are left', async () => {
+      answer = { data: 'mp', role: CHOSEN_ROLE };
+      show([burr('c40'), burr('ssp'), burr('mp')]);
+      await archiveFirst();
+
+      const { options } = (
+        create.calls.mostRecent().args[0] as {
+          componentProps: { options: { value: string }[] };
+        }
+      ).componentProps;
+      expect(options.map((option) => option.value)).toEqual(['ssp', 'mp']);
+      expect(changes[0][0].archived).toBeTrue();
+      expect(changes[0].map((one) => (one.installed_at ?? 0) > 0)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+    });
+
+    it('archives nothing when the question is closed', async () => {
+      show([burr('c40'), burr('ssp'), burr('mp')]);
+      await archiveFirst();
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(changes).toEqual([]);
+    });
   });
 
   it('offers no archiving for the last active burrs', () => {
-    fixture.componentRef.setInput('installed', 'c40');
     show([burr('c40'), burr('ssp', { archived: true })]);
     heads()[0].click();
     fixture.detectChanges();
 
     expect(action('MILL_BURR_ARCHIVE')).toBeUndefined();
+  });
+
+  it('offers no discarding for new burrs while all others are archived', async () => {
+    show([burr('c40'), burr('new1')], ['c40']);
+    follow(['c40']);
+    heads()[0].click();
+    heads()[1].click();
+    fixture.detectChanges();
+    expect(action('MILL_BURR_DISCARD')).toBeDefined();
+
+    action('MILL_BURR_ARCHIVE').click();
+    await fixture.whenStable();
+    expect(toast).toHaveBeenCalledOnceWith('new1 are installed now', false);
+    expect(action('MILL_BURR_DISCARD')).toBeUndefined();
+
+    heads()[1].click();
+    fixture.detectChanges();
+    action('MILL_UNARCHIVE').click();
+    await fixture.whenStable();
+    action('MILL_BURR_DISCARD').click();
+    expect(
+      changes.at(-1)?.map(({ config, archived }) => [config.uuid, archived]),
+    ).toEqual([['c40', false]]);
   });
 
   it('passes on the name of a burr', () => {
@@ -235,7 +372,6 @@ describe('MillBurrsComponent', () => {
 
   describe('keeps the focus in the list', () => {
     it('on the row after "Archive", closed in the archived card, and after restoring', async () => {
-      fixture.componentRef.setInput('installed', 'c40');
       show([burr('c40'), burr('ssp')]);
       follow(['c40', 'ssp']);
       heads()[1].click();
@@ -255,7 +391,6 @@ describe('MillBurrsComponent', () => {
     });
 
     it('on the row after "Installed now"', async () => {
-      fixture.componentRef.setInput('installed', 'c40');
       show([burr('c40'), burr('ssp')]);
       follow(['c40', 'ssp']);
       heads()[1].click();

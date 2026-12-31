@@ -72,7 +72,11 @@ export class FieldsPage {
 
   private readonly language = appLanguage();
   private readonly overview = computed(() =>
-    fieldsOverview(this.preparationStore.entries(), this.language()),
+    fieldsOverview(
+      this.preparationStore.entries(),
+      this.settings(),
+      this.language(),
+    ),
   );
   /** Each method with its picture and "10 of 25 in the form" or "as the template". */
   protected readonly methods = computed(() => {

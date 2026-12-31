@@ -88,16 +88,9 @@
         unit="g/s" [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS_PER_SECOND' | translate" [min]="0.05" [max]="1" [step]="0.01"
         [value]="steppers().espressoStop.value" [off]="steppers().espressoStop.off"
         (valueChange)="editor.change(offPatch('espressoStop', $event))" (announce)="announce($event)" />
-      <p class="bq-stepper-hint">{{ "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION" | translate }}</p>
+      <p class="bq-stepper-hint">{{ "SMART_SCALE_ESPRESSO_STOP_BELOW_HINT" | translate }}</p>
     </div>
   </ion-item>
-  @if (!steppers().espressoStop.off) {
-  <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
-      <p>{{ "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION" | translate }}</p>
-    </ion-label>
-  </ion-item>
-  }
   <ion-item>
     <ion-toggle id="scale.espressoOneCup" justify="space-between" [checked]="settings().bluetooth_scale_espresso_just_one_cup"
       [helperText]="'SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION' | translate"
@@ -114,12 +107,6 @@
       [helperText]="'SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP' | translate"
       (ionChange)="editor.change({ bluetooth_scale_ignore_weight_button_active: $event.detail.checked })">
       {{ "SMART_SCALE_IGNORE_INCOMING_WEIGHT" | translate }}
-    </ion-toggle>
-  </ion-item>
-  <ion-item>
-    <ion-toggle id="scale.ignoreAnomalies" justify="space-between" disabled="true" [checked]="settings().bluetooth_ignore_anomaly_values"
-      [helperText]="'BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED' | translate">
-      {{ "IGNORE_ANOMALY_VALUES" | translate }}
     </ion-toggle>
   </ion-item>
 </ion-list>

@@ -1,10 +1,14 @@
 import { IGrindScale, IMillBurr } from '../../../interfaces/mill/iMill';
 import { BurrUse } from '../burr-rules';
-import { GrindStatRow, MillGrindStats } from '../grind-stats';
+import { GrindStatRow } from '../grind-stats';
 import {
+  beanState,
   detailBurrs,
   preparationChips,
+  RowState,
+  shortened,
   statSections,
+  visibleRows,
 } from '../mill-detail-rules';
 
 const CLICKS: IGrindScale = {
@@ -48,14 +52,16 @@ function row(values: Partial<GrindStatRow>): GrindStatRow {
     min: 20,
     max: 24,
     mostFrequent: 22,
+    last: { text: '22', at: 5, grind: 22 },
+    lastAt: 5,
     best: undefined,
     ...values,
   };
 }
 
-function stats(rows: GrindStatRow[]): MillGrindStats {
-  return { rows, bestBrews: [] };
-}
+/** Beans named "frozen" and "gone" are that; any other is in stock. */
+const byName = ({ bean }: GrindStatRow): RowState =>
+  bean === 'frozen' || bean === 'gone' ? bean : 'open';
 
 describe('mill-detail-rules', () => {
   describe('detailBurrs', () => {
@@ -95,70 +101,188 @@ describe('mill-detail-rules', () => {
     });
   });
 
+  describe('beanState', () => {
+    const bean = (values: object) => ({
+      finished: false,
+      frozenDate: '',
+      unfrozenDate: '',
+      ...values,
+    });
+    const DAY = '2026-01-01T08:00:00.000Z';
+    const LATER = '2026-02-01T08:00:00.000Z';
+
+    it('tells beans in stock, thawed, frozen, archived and deleted apart', () => {
+      expect(beanState(bean({}))).toBe('open');
+      expect(beanState(bean({ frozenDate: DAY }))).toBe('frozen');
+      expect(beanState(bean({ frozenDate: DAY, unfrozenDate: LATER }))).toBe(
+        'open',
+      );
+      expect(beanState(bean({ finished: true }))).toBe('gone');
+      expect(beanState(bean({ finished: true, frozenDate: DAY }))).toBe('gone');
+      expect(beanState(undefined)).toBe('gone');
+    });
+  });
+
+  describe('visibleRows', () => {
+    it('leaves out only the rows of archived and deleted beans', () => {
+      const rows = [
+        row({ bean: 'open' }),
+        row({ bean: 'gone' }),
+        row({ bean: 'frozen' }),
+      ];
+      expect(visibleRows(rows, byName).map((one) => one.bean)).toEqual([
+        'open',
+        'frozen',
+      ]);
+    });
+  });
+
+  describe('shortened', () => {
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, at) => row({ bean: `bean${at}` }));
+
+    it('shows six rows, and of seven the first five', () => {
+      expect(shortened(rows(6)).shown.length).toBe(6);
+      expect(shortened(rows(6)).more).toEqual([]);
+      const seven = rows(7);
+      expect(shortened(seven)).toEqual({
+        shown: seven.slice(0, 5),
+        more: seven.slice(5),
+      });
+    });
+  });
+
   describe('preparationChips', () => {
-    it('counts the brews per preparation, most first, then in order of the rows', () => {
+    it('counts the rows per preparation, most first, then in order of the rows', () => {
       expect(
         preparationChips([
-          row({ preparation: 'v60', brews: 3 }),
-          row({ preparation: 'aero', brews: 4 }),
-          row({ preparation: 'chemex', bean: 'b', brews: 1 }),
-          row({ preparation: 'v60', bean: 'b', brews: 2 }),
-          row({ preparation: 'chemex', brews: 4 }),
+          row({ preparation: 'aero', brews: 40 }),
+          row({ preparation: 'v60' }),
+          row({ preparation: 'chemex' }),
+          row({ preparation: 'v60', bean: 'b' }),
         ]),
       ).toEqual([
-        { preparation: 'v60', brews: 5 },
-        { preparation: 'chemex', brews: 5 },
-        { preparation: 'aero', brews: 4 },
+        { preparation: 'v60', rows: 2 },
+        { preparation: 'aero', rows: 1 },
+        { preparation: 'chemex', rows: 1 },
       ]);
     });
   });
 
   describe('statSections', () => {
+    const sectionsOf = (
+      rows: GrindStatRow[],
+      burrs?: IMillBurr[],
+      options: { preparation?: string; installed?: string } = {},
+    ) =>
+      statSections({ rows }, mill(burrs), {
+        preparation: '',
+        installed: undefined,
+        stateOf: byName,
+        ...options,
+      });
+
     it('gives a grinder without burrs one section without a name, filtered by preparation', () => {
-      const v60 = row({ preparation: 'v60', min: 20, max: 24 });
-      const aero = row({ preparation: 'aero', min: 10, max: 12 });
+      const v60 = row({ preparation: 'v60' });
+      const aero = row({ preparation: 'aero' });
 
-      const [all] = statSections(stats([v60, aero]), mill(), '');
-      const [only] = statSections(stats([v60, aero]), mill(), 'aero');
+      const [all] = sectionsOf([v60, aero]);
+      const [only] = sectionsOf([v60, aero], undefined, {
+        preparation: 'aero',
+      });
 
-      expect(all.name).toBeUndefined();
-      expect(all.scale).toEqual(CLICKS);
-      expect(all.rows).toEqual([v60, aero]);
-      expect(only.rows).toEqual([aero]);
+      expect(all).toEqual({
+        burr: 'df64',
+        name: undefined,
+        archived: false,
+        installed: true,
+        startsOpen: true,
+        hasBrews: true,
+        open: [v60, aero],
+        more: [],
+        frozen: [],
+      });
+      expect(only.open).toEqual([aero]);
     });
 
-    it('gives each burr its own section in the scale of the grinder, never mixing them', () => {
+    it('puts more than six beans in stock under "more" and the frozen ones apart', () => {
+      const open = Array.from({ length: 7 }, (_, at) =>
+        row({ bean: `bean${at}` }),
+      );
+      const frozen = row({ bean: 'frozen' });
+
+      const [section] = sectionsOf([frozen, ...open, row({ bean: 'gone' })]);
+
+      expect(section.open).toEqual(open.slice(0, 5));
+      expect(section.more).toEqual(open.slice(5));
+      expect(section.frozen).toEqual([frozen]);
+    });
+
+    it('gives each burr its own section, never mixing them', () => {
       const burrs = [
         burr('df64', { name: 'Original' }),
-        withOwnScale(burr('ssp', { name: 'SSP MP' }), CLICKS),
+        burr('ssp', { name: 'SSP MP' }),
         burr('old', { name: 'Gen 1', archived: true }),
         burr('unused', { name: 'Spare', archived: true }),
+        burr('past', { name: 'Past', archived: true }),
       ];
-      const original = row({ burr: 'df64', min: 10, max: 14 });
       const ssp = row({ burr: 'ssp', min: 38, max: 40 });
-      const old = row({ burr: 'old', min: 5, max: 5 });
 
-      const sections = statSections(
-        stats([original, ssp, old]),
-        mill(burrs, NUMBER),
-        '',
+      const sections = sectionsOf(
+        [
+          row({ burr: 'df64' }),
+          ssp,
+          row({ burr: 'old' }),
+          row({ burr: 'past', bean: 'gone' }),
+        ],
+        burrs,
+        { installed: 'ssp' },
       );
 
-      // Archived burrs only with brews to show.
+      // Archived burrs only with rows to show.
       expect(sections.map((one) => one.name)).toEqual([
         'Original',
         'SSP MP',
         'Gen 1',
       ]);
-      expect(sections[1].scale).toEqual(NUMBER);
-      expect(sections[1].rows).toEqual([ssp]);
+      expect(sections[1].open).toEqual([ssp]);
       expect(sections[2].archived).toBeTrue();
+      expect(sections.map((one) => one.installed)).toEqual([
+        false,
+        true,
+        false,
+      ]);
+      expect(sections.map((one) => one.startsOpen)).toEqual([
+        false,
+        true,
+        false,
+      ]);
     });
 
-    it('keeps an active burr without brews as a section with no rows', () => {
-      const burrs = [burr('df64'), burr('ssp')];
-      const sections = statSections(stats([row({})]), mill(burrs), '');
-      expect(sections[1].rows).toEqual([]);
+    it('keeps active burrs without rows and tells whether they have brews', () => {
+      const [first, second] = sectionsOf(
+        [row({ burr: 'df64', bean: 'gone' })],
+        [burr('df64'), burr('ssp')],
+        { installed: 'df64' },
+      );
+      expect([first.open, first.hasBrews]).toEqual([[], true]);
+      expect([second.open, second.hasBrews]).toEqual([[], false]);
+    });
+
+    it('leaves out burrs without a row of the chosen preparation and opens the first where the installed ones are among them', () => {
+      const sections = sectionsOf(
+        [
+          row({ burr: 'df64', preparation: 'v60' }),
+          row({ burr: 'ssp', preparation: 'aero', bean: 'frozen' }),
+          row({ burr: 'third', preparation: 'aero' }),
+        ],
+        [burr('df64'), burr('ssp'), burr('third')],
+        { preparation: 'aero', installed: 'df64' },
+      );
+      expect(sections.map((one) => [one.burr, one.startsOpen])).toEqual([
+        ['ssp', true],
+        ['third', false],
+      ]);
     });
   });
 });

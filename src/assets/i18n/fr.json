@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Définis la qualité à laquelle tes images doivent être enregistrées. Cela peut réduire ton utilisation de données.",
     "PAGE_SETTINGS_BREW_RATING": "Évaluation de l’infusion",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "La notation par défaut '-1 à 5' ne te convient pas ? Tu peux plutôt utiliser '-1 à 100'",
-    "UPDATE_ENTRY_OF": "Mettre à jour l’élément {{index}} de {{count}}",
     "SHARE": "Partager",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Accès aux fichiers partagés requis",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Pour que l'appli fonctionne pleinement, on te demande d'autoriser l'accès aux fichiers. Sinon, tu auras des problèmes en utilisant l'appli. C'est spécifiquement nécessaire pour le système de sauvegarde automatique.",
@@ -831,7 +830,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Paramètres d'affichage de liste",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Paramètres d'affichage de liste",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Décide quels paramètres doivent être affichés sur la vue en liste",
-    "IGNORE_ANOMALY_VALUES": "Ignorer les valeurs d'anomalie",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Par exemple: faire tourner une tasse sur la balance",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favori ajouté",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Favori supprimé",
@@ -1060,10 +1058,8 @@
     "SHARE_BEAN_URL": "Partager comme URL",
     "SHARE_BEAN_IMAGE": "Partager comme image",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Arrêt automatique de l'infusion",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Ce réglage n'est utilisé que pour les infusions de type \"espresso\". L'infusion s'arrête automatiquement lorsqu'aucun débit n'est détecté.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Le rapport d'infusion sera calculé avec cette valeur pour toutes les infusions, mais pas pour le type 'espresso'",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Le rapport d'infusion sera calculé avec cette valeur uniquement pour les infusions de type \"espresso\".",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION": "Le débit auquel l'infusion doit être arrêtée. L'infusion ne sera arrêtée que lorsqu'un minimum de 5 secondes s'est écoulé, 5 grammes sont dans la tasse ou si tu as entré le poids du café moulu - au moins un ratio d'infusion de 1:1 est atteint (par exemple : 18g in, 18g out). Après que ces conditions sont remplies, le débit minimum défini ici sera vérifié",
     "POPOVER_BEST_BREW": "Meilleure infusion",
     "PAGE_SETTINGS_BEST_BREW": "Activer les meilleurs infusions",
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Marque ton meilleur brassage pour des grains de cafés spécifiques. Chacun ne peut avoir qu'une seule meilleure infusion au lieu de plusieurs favoris.",
@@ -1266,7 +1262,6 @@
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Tube",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Récipients pour la congélation",
     "BEAN_DATA_FROZEN_NOTE": "Notes sur la congélation",
-    "IGNORE_ANOMALY_VALUES_DESCRIPTION": "En activant cette fonction, le graphique sera décalé d'une seconde.",
     "IMPORT_SHOT_FROM_METICULOUS": "Importer une infusion",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Toutes les entrées trouvées dans la liste Excel ont été transformées en nouveaux cafés, savoure une tasse délicieuse!",
     "IMPORT_UNSUCCESSFULLY": "L'importation n'a pas abouti",
@@ -1338,7 +1333,6 @@
     "BEAN_SORT_INFORMATION_REGION": "Région",
     "BEAN_SORT_INFORMATION_VARIETY": "Variété",
     "BEAN_SORT_INFORMATION_PROCESSING": "Traitement",
-    "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED": "Cette fonctionnalité a été désactivée due à des problèmes de fonctionnement. Veuillez utiliser la solution via \"Ignorer le poids actuel\" qui est globalement bien meilleure",
     "PAGE_SETTINGS_LANGUAGE_NORWEGIAN": "Norvégien",
     "VISUALIZER_SHOT_IMPORT_FAILED": "Importation de l'expresso depuis Visualizer a échouée",
     "PAGE_SETTINGS_LANGUAGE_PORTUGUESE": "Portugais",
@@ -1748,5 +1742,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Prérégle le poids cible à chaque fois que vous lancez une infusion. Vous pouvez toujours le modifier manuellement pour chaque infusion. Réglez-le sur 0 pour désactiver cette fonction.",
         "PREDICTIVE_MODE": "Arrêt intelligent (s'améliore à chaque infusion)",
         "PREDICTIVE_MODE_TOOLTIP": "Au lieu de se déclencher exactement au poids cible, l'application déclenche légèrement plus tôt afin de compenser les premières gouttes. Le décalage est déterminé automatiquement au fil des shots : si l'on règle 36 g, le premier shot délivre 38 g, le suivant environ 37 g, puis les valeurs convergent vers 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

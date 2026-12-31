@@ -21,12 +21,11 @@ export type SettingsGroup =
 
 /**
  * What a row needs of the device or platform to be shown at all: speech
- * output (iOS and Android), its voice controls (not in release builds),
- * Apple Health, iOS, folder access (Android, iOS app) and a scale that
- * weighs twice.
+ * output (iOS and Android), Apple Health, iOS, folder access (Android, iOS
+ * app) and a scale for filter that weighs twice.
  */
 export type SettingCapability =
-  'speech' | 'speechVoice' | 'health' | 'ios' | 'folders' | 'secondWeight';
+  'speech' | 'health' | 'ios' | 'folders' | 'secondWeight';
 
 export type SettingKind =
   'toggle' | 'select' | 'number' | 'text' | 'color' | 'action';
@@ -166,17 +165,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'bluetooth_scale_espresso_stop_on_no_weight_change',
       alsoField: 'bluetooth_scale_espresso_stop_on_no_weight_change_min_flow',
       labelKey: `${STEPPER}ESPRESSO_STOP_BELOW`,
-      descKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION',
+      descKey: 'SMART_SCALE_ESPRESSO_STOP_BELOW_HINT',
       searchKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE',
-    },
-    {
-      id: 'scale.ignoreAnomalies',
-      kind: 'toggle',
-      // Fixed off in the app; the search must not switch it either.
-      onlyInPlace: true,
-      field: 'bluetooth_ignore_anomaly_values',
-      labelKey: 'IGNORE_ANOMALY_VALUES',
-      descKey: 'IGNORE_ANOMALY_VALUES_DESCRIPTION',
     },
     {
       id: 'scale.ignoreWeightButton',
@@ -806,6 +796,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       visible: (s) => s.show_roasting_section,
       parent: 'sections.roasting',
     },
+    {
+      id: 'archive.waters',
+      kind: 'toggle',
+      field: 'show_archived_waters',
+      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_WATERS',
+      visible: (s) => s.show_water_section,
+      parent: 'sections.water',
+    },
   ]),
   ...rows('allgemein', 'statistics', [
     {
@@ -893,7 +891,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.pitch',
-      requires: 'speechVoice',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_pitch',
       labelKey: 'TEXT_TO_SPEECH.PITCH',
@@ -902,7 +900,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.rate',
-      requires: 'speechVoice',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_rate',
       labelKey: 'TEXT_TO_SPEECH.RATE',

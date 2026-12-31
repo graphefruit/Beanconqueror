@@ -68,6 +68,9 @@
                   <p>
                     {{ "LAST_USED_GRIND_SIZE_SETTING" | translate }}:
                     <span>{{ burr.lastGrind || '-' }}</span>
+                    @if (burr.installed) {
+                      <span class="installed">· {{ 'MILL_BURR_INSTALLED' | translate }}</span>
+                    }
                   </p>
                 </ion-radio>
                 <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />

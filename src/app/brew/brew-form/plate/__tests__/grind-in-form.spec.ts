@@ -223,8 +223,10 @@ describe('the grind size in the form of a brew', () => {
     });
 
     it('is for the burrs that are in it where nobody has chosen any', async () => {
-      const added = [burr('niche', 'Stock'), burr('ssp', 'SSP Red')];
-      added[1].config.unix_timestamp = 2;
+      const added = [
+        burr('niche', 'Stock'),
+        { ...burr('ssp', 'SSP Red'), installed_at: 2 },
+      ];
       await open({ brews: [], mills: [{ ...TWO, burrs: added }] });
       await type('13');
       const dose = form.number('Dose');

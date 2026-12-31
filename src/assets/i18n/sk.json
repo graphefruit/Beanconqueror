@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Definujte, v akej kvalite sa majú obrázky ukladať. Môže to znížiť spotrebu dát.",
     "PAGE_SETTINGS_BREW_RATING": "Hodnotenie prípravy",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Nie je pre vás predvolených ‚-1 až 5‘ správnou stupnicou? Môžete namiesto toho použiť stupnicu ‚-1 až 100‘.",
-    "UPDATE_ENTRY_OF": "Aktualizovať záznam {{index}} z {{count}}",
     "SHARE": "Zdieľať",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Vyžaduje sa prístup k zdieľaniu súborov",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Aby aplikácia mohla plne fungovať, žiadame vás o autorizáciu prístupu k súborom. V opačnom prípade budú s používaním aplikácie problémy. Je to potrebné najmä pre systém automatického zálohovania.",
@@ -831,7 +830,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Parametre zobrazenia zoznamu",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Parametre zobrazenia zoznamu",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Rozhodnite, ktoré parametre sa majú zobraziť na dlaždiciach zoznamu",
-    "IGNORE_ANOMALY_VALUES": "Ignorovať anomálne hodnoty",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Napríklad: Premiešavanie šálky krúžením",
     "TOAST_BEAN_FAVOURITE_ADDED": "Pridané medzi obľúbené",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Odstránené z obľúbených",
@@ -1045,10 +1043,8 @@
     "SHARE_BEAN_URL": "Zdieľať ako URL",
     "SHARE_BEAN_IMAGE": "Zdieľať ako obrázok",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION": "",
     "POPOVER_BEST_BREW": "Najlepšia príprava",
     "PAGE_SETTINGS_BEST_BREW": "Aktivovať najlepšie prípravy",
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Označte si svoju najlepšiu prípravu pre konkrétne zrná. Každé zrná môžu mať iba jednu najlepšiu prípravu namiesto viacerých obľúbených.",
@@ -1251,7 +1247,6 @@
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Tuba",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ skladovania pri zamrazení",
     "BEAN_DATA_FROZEN_NOTE": "",
-    "IGNORE_ANOMALY_VALUES_DESCRIPTION": "",
     "IMPORT_SHOT_FROM_METICULOUS": "Importovať shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "",
     "IMPORT_UNSUCCESSFULLY": "Import neúspešný",
@@ -1323,7 +1318,6 @@
     "BEAN_SORT_INFORMATION_REGION": "Región",
     "BEAN_SORT_INFORMATION_VARIETY": "Odroda",
     "BEAN_SORT_INFORMATION_PROCESSING": "Spracovanie",
-    "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED": "",
     "PAGE_SETTINGS_LANGUAGE_NORWEGIAN": "Nórčina",
     "VISUALIZER_SHOT_IMPORT_FAILED": "Import shotu z Visualizera zlyhal",
     "PAGE_SETTINGS_LANGUAGE_PORTUGUESE": "Portugalčina",
@@ -1607,5 +1601,8 @@
                 "Drobné opravy a vylepšenia"
             ]
         }
-    }
+    },
+    "PREPARATION_LIST_DATE": "D.\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
+    "STATISTIC_AXIS_DAY": "D."
 }

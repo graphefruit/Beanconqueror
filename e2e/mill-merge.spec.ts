@@ -81,6 +81,7 @@ test('merging a grinder as burrs and splitting it off again keeps every brew', a
       `The 1 brew of “${MILLS.electric}” then belongs to “${MILLS.hand}”.`,
     ),
   ).toBeVisible();
+  await expect(page.getByText('“Original” stay installed.')).toBeVisible();
   await page.getByRole('button', { name: 'Back up and merge' }).click();
 
   await expect(

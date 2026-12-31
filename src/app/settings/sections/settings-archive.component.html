@@ -55,4 +55,12 @@
     </ion-toggle>
   </ion-item>
   }
+  @if (settings().show_water_section) {
+  <ion-item>
+    <ion-toggle id="archive.waters" justify="space-between" [checked]="settings().show_archived_waters"
+      (ionChange)="editor.change({ show_archived_waters: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_WATERS" | translate }}
+    </ion-toggle>
+  </ion-item>
+  }
 </ion-list>

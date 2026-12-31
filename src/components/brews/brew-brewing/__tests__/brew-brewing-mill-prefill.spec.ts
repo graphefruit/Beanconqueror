@@ -60,7 +60,7 @@ describe('BrewBrewingComponent when the grinder changes', () => {
       mill('comandante', 'Comandante'),
       mill('df64', 'DF64', [
         burr('df64', 'Original', 1),
-        burr('ssp', 'SSP', 2),
+        { ...burr('ssp', 'SSP', 2), installed_at: 3 },
       ]),
     ];
     brews = [];

@@ -41,7 +41,6 @@
       {{ "TEXT_TO_SPEECH.BREW_START_END" | translate }}
     </ion-toggle>
   </ion-item>
-  @if (isSpeechVoiceAdjustable) {
   <ion-item>
     <ion-range id="speech.pitch" labelPlacement="stacked" [label]="'TEXT_TO_SPEECH.PITCH' | translate"
       [rangeLabel]="'TEXT_TO_SPEECH.PITCH' | translate" [disabled]="scrolling()" min="0.5" max="2" step="0.1" snaps="true"
@@ -56,7 +55,6 @@
       <span slot="end" aria-hidden="true">{{ rateRange.shown() | appNumber: 1 }}</span>
     </ion-range>
   </ion-item>
-  }
   <ion-item [button]="true" (click)="testSpeak()">
     <ion-label class="ion-text-wrap">
       {{ "TEXT_TO_SPEECH.TEST_SPEAK" | translate }}

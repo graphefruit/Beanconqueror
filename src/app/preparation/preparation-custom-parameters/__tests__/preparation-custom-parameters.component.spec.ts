@@ -18,6 +18,7 @@ import { BrewCardLevelsComponent } from '../../../../components/parameter/brew-c
 import { BrewFieldListComponent } from '../../../../components/parameter/brew-field-list/brew-field-list.component';
 import { BrewFieldPreviewComponent } from '../../../../components/parameter/brew-field-preview/brew-field-preview.component';
 import { BrewFieldsEditorComponent } from '../../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -43,6 +44,7 @@ function storedMethod(
   const preparation = new Preparation();
   preparation.name = 'V60';
   preparation.config.uuid = 'v60';
+  preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
   preparation.use_custom_parameters = useCustomParameters;
   preparation.manage_parameters.tds = false;
   Object.assign(preparation.brew_order, writtenBrewOrder(['note']));
@@ -235,6 +237,40 @@ describe('PreparationCustomParametersComponent', () => {
     expect(sentence(element)).toBeUndefined();
     expect(element.textContent).toContain(en.FIELDS_BACK_TO_TEMPLATE);
     expect(dialog.data.use_custom_parameters).toBeTrue();
+  });
+
+  it('says what a brew takes over by the hidden switch of a method, until it has fields of its own', async () => {
+    // Its own fields, which nobody sees now, still have a new brew start from the last one.
+    const stored = storedMethod(false) as IPreparation;
+    Object.assign(stored.manage_parameters, { set_last_coffee_brew: true });
+    stored.default_last_coffee_parameters.grind_size = false;
+    let undo: (undone: boolean) => void = () => undefined;
+    showUndoToast.and.returnValue(
+      new Promise<boolean>((resolve) => (undo = resolve)),
+    );
+    const { fixture, element } = await render(stored);
+    const grind = () =>
+      list(fixture)
+        .rows()
+        .find((row) => row.key === 'grind_size');
+    const count = () => element.querySelector('.list-head')?.textContent;
+
+    // By the choice of the template, though its own switch is off.
+    expect(grind().prefilled).toBeTrue();
+    expect(grind().preset).toBeUndefined();
+    // Following the template, a filter has no first drip in its form.
+    expect(count()).toContain('14 of 25');
+
+    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await fixture.whenStable();
+    expect(grind().prefilled).toBeFalse();
+    expect(count()).toContain('14 of 25');
+
+    undo(true);
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(grind().prefilled).toBeTrue();
+    expect(count()).toContain('14 of 25');
   });
 
   it('gives a method back its own hidden fields when the first change is undone', async () => {

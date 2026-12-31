@@ -131,19 +131,22 @@ describe('another choice', () => {
       archived: false,
       config: { uuid, unix_timestamp: at + 1 },
     }));
+    const [own, ssp] = burrs;
     const burrOf = (
       chosen: Pick<DraftValues, 'mill' | 'mill_burr'>,
       { brews = [ESPRESSO, V60], as = {} }: Asked = {},
+      inMill = burrs,
     ) => {
-      const mills = [mill('comandante'), mill('niche', { burrs })];
+      const mills = [mill('comandante'), mill('niche', { burrs: inMill })];
       const of = stored({ mills, brews });
       const draft: BrewDraft = { ...opened(of), ...as };
       return chooseMill(draft, chosen, sourcesOf(of)).values.mill_burr;
     };
 
-    // Those of the last brew are in it, before the first one those that were added last.
+    // Whatever the last brew was made with, it has those that were installed last.
+    const installed = [own, { ...ssp, installed_at: 3 }];
     expect(burrOf({ mill: 'niche' })).toBe('niche');
-    expect(burrOf({ mill: 'niche' }, { brews: [V60] })).toBe('ssp');
+    expect(burrOf({ mill: 'niche' }, {}, installed)).toBe('ssp');
     expect(burrOf({ mill: 'niche', mill_burr: 'ssp' })).toBe('ssp');
     expect(burrOf({ mill: 'comandante' })).toBeUndefined();
 

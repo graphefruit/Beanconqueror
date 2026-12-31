@@ -41,10 +41,12 @@ test('saving an edited water stores only the changed values', async ({
     '40',
   );
   await expect(waterField(page, 'Notes')).toHaveValue(TAP_NOTE);
-  // KH 5 °dH are 89 ppm: above the SCA recommendation, said with the field.
+  // KH 5 °dH is above the SCA recommendation, said with the field.
   await expect(
     waterField(page, 'Total alkalinity, degrees of German hardness'),
-  ).toHaveAccessibleDescription('KH above the SCA recommendation (40–75 ppm)');
+  ).toHaveAccessibleDescription(
+    'KH above the SCA recommendation (2.2 to 4.2 degrees of German hardness)',
+  );
   // Archiving is in the sheet, not in the form.
   await expect(page.getByRole('checkbox', { name: 'Archived?' })).toHaveCount(
     0,

@@ -1,5 +1,5 @@
 import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
-import { burrIdOfBrew, burrsOf, burrUses, installedBurr } from '../burr-rules';
+import { burrIdOfBrew, burrsOf, installedBurr } from '../burr-rules';
 import {
   mergeChanges,
   mergedFilter,
@@ -14,6 +14,7 @@ import {
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
 const MICRON: IGrindScale = { kind: 'micron', step: 10, min: 0, max: 1000 };
+const NOW = 1_800_000_000;
 const SPEED = { min: 600, max: 1400, step: 50 };
 
 function mill(uuid: string, fields: Partial<IMill> = {}): IMill {
@@ -108,6 +109,7 @@ describe('merge rules', () => {
         [{ mill: ssp, name: 'SSP MP' }],
         'Original',
         brews,
+        NOW,
       );
 
       expect(changes.target.burrs).toEqual([
@@ -136,6 +138,7 @@ describe('merge rules', () => {
         [{ mill: ssp, name: 'SSP MP' }],
         'Original',
         brews,
+        NOW,
       );
 
       expect(changes.brews.map((one) => [one.mill, one.mill_burr])).toEqual([
@@ -169,6 +172,7 @@ describe('merge rules', () => {
         ],
         'Original',
         all,
+        NOW,
       );
       const after = afterWrite(all, changes.brews);
       const mills = [changes.target, ...changes.sources, mill('other')];
@@ -204,6 +208,7 @@ describe('merge rules', () => {
         [{ mill: ssp, name: 'SSP' }],
         'Original',
         brews,
+        NOW,
       );
 
       expect(changes.target.burrs.map((one) => one.name)).toEqual([
@@ -223,6 +228,7 @@ describe('merge rules', () => {
         [{ mill: ssp, name: 'SSP' }],
         'Original',
         brews,
+        NOW,
       );
 
       expect(
@@ -243,6 +249,7 @@ describe('merge rules', () => {
         [{ mill: source, name: 'x' }],
         'Original',
         [brew('b1', 'ssp', 1, 'df64')],
+        NOW,
       );
 
       expect(changes.target.burrs.map((one) => one.config.uuid)).toEqual([
@@ -252,19 +259,48 @@ describe('merge rules', () => {
       expect(changes.target.burrs[0].archived).toBeFalse();
     });
 
-    it('leaves the newest brew to decide the installed burrs', () => {
-      const changes = mergeChanges(
-        df64,
+    it('leaves the burrs of the target installed, whatever the source was used or installed since', () => {
+      const source = mill('ssp', {
+        config: { uuid: 'ssp', unix_timestamp: 1 },
+        burrs: [burr('ssp', { installed_at: 1_750_000_000 }), burr('mp')],
+      });
+      const withoutBase = mill('df64', {
+        burrs: [burr('df64', { archived: true }), burr('own')],
+      });
+
+      for (const [target, stays] of [
+        [df64, 'df64'],
+        [withoutBase, 'own'],
+      ] as const) {
+        const { target: after } = mergeChanges(
+          target,
+          [{ mill: source, name: 'SSP' }],
+          'Original',
+          brews,
+          NOW,
+        );
+
+        expect(installedBurr(after)?.config.uuid).toBe(stays);
+        expect(
+          after.burrs.find((one) => one.config.uuid === 'ssp'),
+        ).not.toEqual(
+          jasmine.objectContaining({ installed_at: jasmine.anything() }),
+        );
+      }
+    });
+
+    it('stores the burrs of the target as installed when those of the source were added earlier', () => {
+      const own = burr('own');
+      const { target: after } = mergeChanges(
+        mill('df64', { burrs: [burr('df64', { archived: true }), own] }),
         [{ mill: ssp, name: 'SSP' }],
         'Original',
-        brews,
+        [],
+        NOW,
       );
-      const after = afterWrite(brews, changes.brews);
 
-      expect(
-        installedBurr(changes.target, burrUses(after, changes.target))?.config
-          .uuid,
-      ).toBe('ssp');
+      // SSP is from 2022, "own" from 2023.
+      expect(after.burrs[1]).toEqual({ ...own, installed_at: NOW });
     });
   });
 
@@ -301,6 +337,7 @@ describe('merge rules', () => {
         [{ mill: ssp, name: 'SSP MP' }],
         'Original',
         brews,
+        NOW,
       );
       const mills = [merged.target, ...merged.sources, archived];
 
@@ -322,6 +359,7 @@ describe('merge rules', () => {
         [{ mill: ssp, name: 'SSP MP' }],
         'Original',
         brews,
+        NOW,
       );
       const mills = [merged.target, ...merged.sources];
       const split = splitChanges(merged.target, 'ssp', mills, brews, () =>
@@ -355,6 +393,7 @@ describe('merge rules', () => {
       [{ mill: ssp, name: 'SSP MP' }],
       'Original',
       brews,
+      NOW,
     );
     const mergedBrews = afterWrite(brews, merged.brews);
     const mills = [merged.target, ...merged.sources];
@@ -439,6 +478,7 @@ describe('merge rules', () => {
         [{ mill: third, name: '' }],
         'Original',
         owned,
+        NOW,
       );
       const moved = afterWrite(owned, once.brews);
 
@@ -583,7 +623,13 @@ describe('merge rules', () => {
       a.trim().toLowerCase() === b.trim().toLowerCase();
 
     it('names the target and the burrs of a merged grinder', () => {
-      const merged = mergeChanges(df64, [{ mill: ssp, name: 'SSP' }], 'O', []);
+      const merged = mergeChanges(
+        df64,
+        [{ mill: ssp, name: 'SSP' }],
+        'O',
+        [],
+        NOW,
+      );
       const mills = [merged.target, ...merged.sources];
 
       expect(mergedMillByName(mills, ' df64 ssp', same)).toEqual({

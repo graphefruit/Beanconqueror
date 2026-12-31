@@ -63,6 +63,7 @@ import { MillDetailComponent } from './mill-detail.component';
           [mill]="shown"
           [heading]="shown.name"
           (edit)="edit($event)"
+          (changeBurrs)="menu.changeBurrs(shown)"
         />
       }
     </ion-content>
@@ -70,7 +71,7 @@ import { MillDetailComponent } from './mill-detail.component';
 })
 export class MillDetailPage extends EquipmentDetailPage<DeepReadonly<IMill>> {
   private readonly modalController = inject(ModalController);
-  private readonly menu = inject(MillMenu);
+  protected readonly menu = inject(MillMenu);
   // Not `modal`: Ionic reserves that name on a component shown in a modal.
   private readonly hostModal = inject(IonModalToken, { optional: true });
 

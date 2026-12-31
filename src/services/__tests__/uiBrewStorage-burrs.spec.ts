@@ -1,10 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 
+import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
+import { Preparation } from '../../classes/preparation/preparation';
 import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
+import { BrewCommands } from '../../stores/brews/brew-commands';
 import { MemoryDatabase } from '../../test-utils/memory-database';
+import { createMockUIAlert } from '../../test-utils/mock-services';
+import { BrewImportService } from '../brewImport/brew-import.service';
+import { UIAlert } from '../uiAlert';
+import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UIMillStorage } from '../uiMillStorage';
+import { UIPreparationStorage } from '../uiPreparationStorage';
 
 const CREATED = 1_700_000_000;
 
@@ -62,22 +70,30 @@ describe('UIBrewStorage burrs', () => {
 
   beforeEach(async () => {
     db = new MemoryDatabase();
-    TestBed.configureTestingModule({ providers: db.providers() });
+    TestBed.configureTestingModule({
+      providers: [
+        ...db.providers(),
+        { provide: UIAlert, useValue: createMockUIAlert() },
+      ],
+    });
     db.values.set('MILL', [
       mill('df64', [
         burr('df64', {
           name: 'Original',
           config: { uuid: 'df64', unix_timestamp: CREATED },
         }),
-        burr('ssp', { config: { uuid: 'ssp', unix_timestamp: CREATED + 500 } }),
+        burr('ssp', { installed_at: CREATED + 500 }),
         burr('old', { archived: true }),
+        burr('ek43'),
       ]),
       mill('c40'),
+      { ...mill('ek43'), finished: true },
     ]);
     db.values.set('BREWS', [
       storedBrew('on-base', 'df64'),
       storedBrew('on-old', 'df64', { mill_burr: 'old' }),
       storedBrew('on-c40', 'c40'),
+      storedBrew('on-ek43', 'df64', { mill_burr: 'ek43' }),
     ]);
     await TestBed.inject(UIMillStorage).initializeStorage();
     brews = TestBed.inject(UIBrewStorage);
@@ -92,32 +108,95 @@ describe('UIBrewStorage burrs', () => {
     expect(stored(added.config.uuid).mill_burr).toBe('ssp');
   });
 
-  it('takes the brews saved since into account for the installed burrs', async () => {
+  it('leaves the installed burrs in after a brew with others', async () => {
     let now = (CREATED + 1000) * 1000;
     spyOn(Date, 'now').and.callFake(() => (now += 2000));
-    const first = new Brew();
-    first.mill = 'df64';
-    await brews.add(first);
     const onBase = new Brew();
     onBase.mill = 'df64';
     onBase.mill_burr = 'df64';
-    await brews.add(onBase);
+    const first = await brews.add(onBase);
     const next = new Brew();
     next.mill = 'df64';
     const added = await brews.add(next);
 
-    expect('mill_burr' in stored(added.config.uuid)).toBeFalse();
+    expect('mill_burr' in stored(first.config.uuid)).toBeFalse();
+    expect(stored(added.config.uuid).mill_burr).toBe('ssp');
   });
 
-  it('reads the brews once for a batch of new brews', async () => {
-    const raw = spyOn(brews, 'getRawEntries').and.callThrough();
+  describe('a brew with other burrs than the installed ones', () => {
+    let mills: string;
+
+    beforeEach(() => {
+      mills = JSON.stringify(db.values.get('MILL'));
+      let now = (CREATED + 1000) * 1000;
+      spyOn(Date, 'now').and.callFake(() => (now += 2000));
+    });
+
+    /** `uuid` was made with them, no grinder is written, the next brew gets the installed ones. */
+    async function expectNothingInstalled(uuid: string): Promise<void> {
+      expect(stored(uuid).mill).toBe('df64');
+      expect(stored(uuid).mill_burr).toBe('ek43');
+      const next = new Brew();
+      next.mill = 'df64';
+      const added = await brews.add(next);
+
+      expect(stored(added.config.uuid).mill_burr).toBe('ssp');
+      expect(JSON.stringify(db.values.get('MILL'))).toBe(mills);
+    }
+
+    it('installs nothing when it is imported', async () => {
+      const beans = TestBed.inject(UIBeanStorage);
+      const methods = TestBed.inject(UIPreparationStorage);
+      await Promise.all([
+        beans.initializeStorage(),
+        methods.initializeStorage(),
+      ]);
+      await beans.add(Object.assign(new Bean(), { name: 'Any' }));
+      await methods.add(Object.assign(new Preparation(), { name: 'Any' }));
+      const { brew } = await TestBed.inject(BrewImportService).import({
+        v: 1,
+        app: { name: 'Any Sender', version: '1.0' },
+        brew: {
+          date: '2026-09-20T12:34:56.000Z',
+          waterIn: { value: 300, unit: 'ml' },
+          beverageOut: { value: 240, unit: 'g' },
+          brewTime: 210,
+          // Merged into the other grinder, whose burrs it is now.
+          grinderName: 'ek43',
+          preparationMethod: 'Any',
+          note: '',
+        },
+        imported: { source: 'any', sourceName: 'Any Sender', schema: 1 },
+      });
+
+      await expectNothingInstalled(brew.config.uuid);
+    });
+
+    it('installs nothing when the brew form or Barista mode saves it', async () => {
+      const brew = new Brew();
+      brew.mill = 'df64';
+      brew.mill_burr = 'ek43';
+      const { entry } = await TestBed.inject(BrewCommands).add(brew);
+
+      await expectNothingInstalled(entry.config.uuid);
+    });
+
+    it('installs nothing when it is repeated', async () => {
+      const copy = legacy('on-ek43');
+      const { entry } = await TestBed.inject(BrewCommands).add(copy);
+
+      expect(entry.config.uuid).not.toBe('on-ek43');
+      await expectNothingInstalled(entry.config.uuid);
+    });
+  });
+
+  it('gives each of a batch of new brews the installed burrs', async () => {
     const batch = [new Brew(), new Brew(), new Brew()];
     batch.forEach((one) => (one.mill = 'df64'));
     const { saved, added } = await brews.addMany(batch);
 
     expect(saved).toBeTrue();
     expect(added.map((one) => one.mill_burr)).toEqual(['ssp', 'ssp', 'ssp']);
-    expect(raw).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the active burrs a new brew names, as an import of a merged grinder does', async () => {
@@ -200,6 +279,7 @@ describe('UIBrewStorage burrs', () => {
       'df64',
       'ssp',
       'old',
+      'ek43',
     ]);
     expect(saved.future_field).toEqual({ keep: true });
   });

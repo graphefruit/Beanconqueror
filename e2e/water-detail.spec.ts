@@ -31,9 +31,9 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
       page.getByText(value, { exact: true }).filter({ visible: true }),
     ).toBeVisible();
   }
-  // KH 5 °dH are 89 ppm.
+  // In the unit of the water.
   await expect(
-    page.getByText('KH above the SCA recommendation (40–75 ppm)'),
+    page.getByText('KH above the SCA recommendation (2.2–4.2 °dH)'),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 2, name: /^Minerals/ }),

@@ -15,7 +15,7 @@ import {
   spokenFormats,
 } from '../preparations/preparation-card-rules';
 import { ratingDisplay } from '../settings/settings-view-rules';
-import { currencySymbol } from './currency';
+import { currencyDigits, currencySymbol } from './currency';
 import { storedSeconds } from './local-day';
 import {
   decimalSign,
@@ -370,8 +370,9 @@ export function dayText(
 }
 
 /**
- * A cost with two decimals in the language of the app and the symbol of the
- * `currency` chosen in the settings ('EUR').
+ * A cost in the language of the app with the decimals and the symbol of the
+ * `currency` chosen in the settings ('EUR'): "186,40 €", "1.500 ¥". A cost
+ * with more decimals than its currency has keeps them, two at most.
  */
 export function costValue(
   cost: number,
@@ -379,7 +380,10 @@ export function costValue(
   currency: string,
 ): ValueText {
   return figureText(
-    numberText(cost, language, { min: 2, max: 2 }),
+    numberText(cost, language, {
+      min: Math.min(2, currencyDigits(currency)),
+      max: 2,
+    }),
     currencySymbol(currency),
   );
 }

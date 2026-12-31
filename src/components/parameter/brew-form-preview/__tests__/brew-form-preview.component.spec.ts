@@ -14,6 +14,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import {
   BREW_ORDER_FIELDS,
   BrewOrderField,
@@ -76,6 +77,7 @@ function method(
   const preparation = withFields(new Preparation(), fields);
   preparation.name = 'V60 02';
   preparation.style_type = style;
+  preparation.use_custom_parameters = true;
   return preparation;
 }
 
@@ -124,6 +126,20 @@ describe('The preview of the form that is built anew', () => {
     all('.card').map((card) => textOf(card.querySelector('h3')));
   const cardOf = (heading: string) =>
     all('.card').find((card) => textOf(card.querySelector('h3')) === heading);
+
+  it('shows the form of the type for an old method without a style', async () => {
+    const espresso = method(BREW_ORDER_FIELDS, PREPARATION_STYLE_TYPE.ESPRESSO);
+    await show(espresso);
+    const expected = boxesIn(root());
+    fixture.destroy();
+    root().remove();
+
+    const old = method(BREW_ORDER_FIELDS, undefined);
+    old.type = PREPARATION_TYPES.PORTAFILTER;
+    old.style_type = undefined;
+    await show(old);
+    expect(boxesIn(root())).toEqual(expected);
+  });
 
   it('shows on the dark head what a brew begins with, in the rows of the form', async () => {
     await show(method());
@@ -351,7 +367,7 @@ describe('The preview of the form that is built anew', () => {
   });
 
   it('is the form of the template, which has no method and no machine', async () => {
-    await show(withFields(new Settings(), ['mill']));
+    await show(withFields(new Settings(), ['bean_type', 'mill']));
 
     expect(all('h2').map(textOf)).toEqual(['Vorschau · Vorlage']);
     expect(boxesIn(root())).toEqual([
@@ -360,6 +376,18 @@ describe('The preview of the form that is built anew', () => {
       'Mühle: Comandante C40',
       'Geräte: –',
     ]);
+  });
+
+  it('takes over what the template says where the own switch is off', async () => {
+    const preparation = method(['mill', 'water']);
+    preparation.manage_parameters.set_last_coffee_brew = false;
+    const template = new Settings();
+    template.manage_parameters.set_last_coffee_brew = true;
+    settings.set(template);
+    await show(preparation);
+
+    expect(boxesIn(root())).toContain('Mühle: Comandante C40');
+    expect(boxesIn(cardOf('Ausrüstung'))).toEqual(['Wasser: –']);
   });
 
   it('counts as many preset fields as the preview of the form of today', async () => {
@@ -379,7 +407,7 @@ describe('The preview of the form that is built anew', () => {
   });
 
   it('is a list for the head and one for each card, whose entries say what is in a field', async () => {
-    await show(method(['mill', 'water', 'rating']));
+    await show(method(['bean_type', 'mill', 'water', 'rating']));
 
     const lists = all('[role=list]');
     expect(

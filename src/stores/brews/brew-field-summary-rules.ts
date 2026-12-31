@@ -1,8 +1,13 @@
 import {
+  BREW_ORDER_FIELDS,
   BrewOrderField,
-  readBrewFieldOrder,
   StoredBrewOrder,
 } from './brew-field-order-rules';
+import {
+  StoredMethodFields,
+  StoredTemplateFields,
+  takeOver,
+} from './brew-takeover-rules';
 
 /**
  * What the fields of a method or of the settings add up to, as pure
@@ -17,9 +22,9 @@ export interface BrewFieldSets {
   readonly brew_order: StoredBrewOrder;
 }
 
-/** Whether `key` is switched on in `set`. */
-export function switchedOn(set: object, key: string): boolean {
-  return (set as Readonly<Record<string, unknown>>)[key] === true;
+/** Whether `key` is switched on in `set`, which an old entry can lack. */
+export function switchedOn(set: object | undefined, key: string): boolean {
+  return (set as Readonly<Record<string, unknown>> | undefined)?.[key] === true;
 }
 
 export interface BrewFieldSummary {
@@ -27,19 +32,9 @@ export interface BrewFieldSummary {
   readonly inForm: number;
   /** All fields the list of the fields shows. */
   readonly total: number;
-  /** The fields of the form preset from the last brew, in the form's order. */
+  /** The fields of the form that a new brew takes over, in the form's order. */
   readonly prefilled: readonly BrewOrderField[];
 }
-
-/**
- * Fields that are never preset: the method is the one the form is of, and
- * brew time and photos belong to each brew.
- */
-const NEVER_PRESET: ReadonlySet<BrewOrderField> = new Set([
-  'method_of_preparation',
-  'set_custom_brew_time',
-  'attachments',
-]);
 
 /** Whether the form shows `key`; an espresso has no water amount of its own. */
 export function brewFieldInForm(
@@ -67,30 +62,19 @@ export function brewFieldListed(
   );
 }
 
-/** Whether a new brew takes `key` over from the last brew. */
-export function brewFieldPrefilled(
-  sets: Pick<
-    BrewFieldSets,
-    'manage_parameters' | 'default_last_coffee_parameters'
-  >,
-  key: BrewOrderField,
-): boolean {
-  return (
-    switchedOn(sets.manage_parameters, 'set_last_coffee_brew') &&
-    !NEVER_PRESET.has(key) &&
-    switchedOn(sets.default_last_coffee_parameters, key)
-  );
-}
-
+/**
+ * What the form of `method` has and what a new brew takes over in it; without
+ * a method what the template has and gives to those that follow it.
+ */
 export function brewFieldSummary(
-  sets: BrewFieldSets,
-  espresso: boolean,
+  method: StoredMethodFields | undefined,
+  settings: StoredTemplateFields,
 ): BrewFieldSummary {
-  const order = readBrewFieldOrder(sets.brew_order);
-  const inForm = order.filter((key) => brewFieldInForm(sets, key, espresso));
+  const { inForm, fresh } = takeOver(method, settings);
+  const sets = method?.use_custom_parameters === true ? method : settings;
   return {
     inForm: inForm.length,
-    total: order.filter((key) => brewFieldListed(sets, key)).length,
-    prefilled: inForm.filter((key) => brewFieldPrefilled(sets, key)),
+    total: BREW_ORDER_FIELDS.filter((key) => brewFieldListed(sets, key)).length,
+    prefilled: fresh,
   };
 }

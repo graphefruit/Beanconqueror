@@ -178,6 +178,36 @@ for (const timezoneId of ['America/Los_Angeles', 'Pacific/Auckland']) {
   });
 }
 
+test.describe('on the smallest phone with large text', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
+
+  test('a refused roast date comes into view with its message', async ({
+    page,
+  }) => {
+    await startWithBeans(page);
+    await openAddBean(page);
+    await beanField(page, /^Name/).fill('Early Kenia');
+    await page
+      .getByRole('group', { name: 'Roast date' })
+      .getByRole('button', { name: 'Today' })
+      .click();
+    const date = page.getByRole('button', { name: /^Roast date: \d/ });
+    await page.clock.setSystemTime(BEAN_TEST_NOW.getTime() - 86_400_000);
+    // At the lower edge, the focus alone would leave the message hidden.
+    await date.evaluate((button) => button.scrollIntoView({ block: 'end' }));
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(date).toBeFocused();
+    // Scrolling stops at whole pixels: a fraction of one may be cut.
+    await expect(
+      page
+        .getByRole('paragraph')
+        .filter({ hasText: 'The roast date is in the future.' }),
+    ).toBeInViewport({ ratio: 0.99 });
+    await expect(date).toBeInViewport({ ratio: 0.99 });
+  });
+});
+
 test('Tab moves through the bean form in screen order', async ({ page }) => {
   await startWithBeans(page);
   await openAddBean(page);

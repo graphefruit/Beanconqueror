@@ -121,7 +121,7 @@ function bucketLabels(
     return {
       labels: at.map((time) => dayLabel(texts, time)),
       head: texts.translate('STATISTIC_COLUMN_DAY'),
-      axis: axisOf('day', at),
+      axis: axisOf(texts, 'day', at),
     };
   }
   if (segment === 'WEEKLY') {
@@ -140,7 +140,7 @@ function bucketLabels(
   return {
     labels: at.map(months.label),
     head: months.head,
-    axis: axisOf('month', at),
+    axis: axisOf(texts, 'month', at),
   };
 }
 

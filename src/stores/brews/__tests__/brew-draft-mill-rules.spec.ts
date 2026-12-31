@@ -47,17 +47,12 @@ const sources = (
 describe('takenMill', () => {
   const ON_BASE = brewOn(undefined, 300);
 
-  it('gives a new brew the burrs used, installed or added last', () => {
-    const taken = (mill: BurrMill, ...later: object[]) =>
-      takenMill(ON_BASE, 'new', sources(mill, ON_BASE, ...later));
+  it('gives a new brew the installed burrs, whichever were used last', () => {
+    const taken = (mill: BurrMill) =>
+      takenMill(ON_BASE, 'new', sources(mill, ON_BASE, brewOn('ssp', 400)));
 
     expect(taken(df64())).toEqual({ mill: 'df64', mill_burr: 'df64' });
-    expect(taken(df64(), brewOn('ssp', 400)).mill_burr).toBe('ssp');
     expect(taken(df64({}, { installed_at: 400 })).mill_burr).toBe('ssp');
-    expect(
-      taken(df64({}, { config: { uuid: 'ssp', unix_timestamp: 400 } }))
-        .mill_burr,
-    ).toBe('ssp');
     expect(taken(df64({ archived: true })).mill_burr).toBe('ssp');
   });
 
@@ -83,7 +78,7 @@ describe('onOtherBurrs', () => {
   const other = (
     brew: { mill?: string; mill_burr?: string },
     earlier: { mill?: string; mill_burr?: string } = {},
-    mill = df64(),
+    mill = df64({}, { installed_at: 400 }),
   ) =>
     onOtherBurrs(
       { mill: 'df64', ...brew },
@@ -129,7 +124,7 @@ describe('otherGrinder', () => {
       },
       origins: origin ? { grind_size: origin } : {},
     };
-    return otherGrinder(draft, sources(df64(), brewOn('ssp', 400)));
+    return otherGrinder(draft, sources(df64({}, { installed_at: 400 })));
   }
 
   it('is the one that a grind size was set for, with its burrs', () => {
@@ -256,7 +251,7 @@ describe('grindChoice', () => {
       mill: 'df64',
       method_of_preparation: 'v60',
     };
-    const from = sources(df64(), brewOn('ssp', 400));
+    const from = sources(df64({}, { installed_at: 400 }));
     const chosen = { group: 'kenya', mill: 'df64', preparation: 'v60' };
 
     expect(grindChoice({ ...values, mill_burr: 'df64' }, from)).toEqual({
@@ -282,7 +277,7 @@ describe('fittingGrind', () => {
     mill_timer_milliseconds: 500,
   });
   const from = sources(
-    df64(),
+    df64({}, { installed_at: 400 }),
     ground('df64', 300, '14'),
     ground('ssp', 400, '38'),
   );

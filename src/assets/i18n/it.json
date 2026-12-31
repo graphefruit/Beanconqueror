@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Definisci la qualità con cui salvare le immagini. Può incidere sull'utilizzo dei dati.",
     "PAGE_SETTINGS_BREW_RATING": "Voto preparazione",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "La valutazione predefinita 'da -1 a 5' non è abbastanza? Puoi utilizzare una scala 'da -1 a 100'",
-    "UPDATE_ENTRY_OF": "Aggiorna la voce {{index}} di {{count}}",
     "SHARE": "Condividi",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "È richiesto l'accesso alla condivisione dei file",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Per il corretto funzionamento dell'app, autorizza l'accesso ai file. Altrimenti ci saranno problemi nell'utilizzo dell'app. In particolare per il sistema di backup automatico.",
@@ -831,7 +830,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Parametri in elenco",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Parametri visibili in lista",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Scegli quali parametri mostrare nella visualizzazione elenco",
-    "IGNORE_ANOMALY_VALUES": "Ignorare valori anomali",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Ad esempio: scuotere un recipiente sulla bilancia",
     "TOAST_BEAN_FAVOURITE_ADDED": "Preferito aggiunto",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Preferito rimosso",
@@ -1060,10 +1058,8 @@
     "SHARE_BEAN_URL": "Condividi come URL",
     "SHARE_BEAN_IMAGE": "Condividi come immagine",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Interruzione automatica",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "La preparazione si interromperà automaticamente quando il caffè smetterà di scendere (solo modalità espresso).",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "La ratio sarà calcolata con questo valore per tutte le preparazioni in modalità filtro.",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "La ratio sarà calcolata con questo valore per tutte le preparazioni in modalità espresso.",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION": "Il flusso minimo che indica quando fermare la preparazione. La preparazione verrà interrotta solo quando saranno trascorsi almeno 5 secondi, ci saranno 5 grammi in tazza o, in alternativa, lo stesso peso di macinato usato (es: 18g in, 18g out). Da questo punto in poi, scendere sotto il flusso impostato fermerà la preparazione.",
     "POPOVER_BEST_BREW": "Migliore",
     "PAGE_SETTINGS_BEST_BREW": "Attiva preparazione preferita",
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Evidenzia la tua miglior preparazione per uno specifico caffè. Ogni caffè può avere solo un preferito.",
@@ -1266,7 +1262,6 @@
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Tubo",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Tipo di contenitore",
     "BEAN_DATA_FROZEN_NOTE": "Note sul congelato",
-    "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Attivando questa opzione, il grafico avrà un secondo di ritardo",
     "IMPORT_SHOT_FROM_METICULOUS": "Importa un'estrazione",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Tutte le voci dell'excel, sono state importate, buona preparazione!",
     "IMPORT_UNSUCCESSFULLY": "Importazione fallita",
@@ -1338,7 +1333,6 @@
     "BEAN_SORT_INFORMATION_REGION": "Regione",
     "BEAN_SORT_INFORMATION_VARIETY": "Varietà",
     "BEAN_SORT_INFORMATION_PROCESSING": "Processo",
-    "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED": "A causa di problemi, questa funzione è stata disattivata. Consigliamo di utilizzare la soluzione 'Ignora peso in trasmissione.'",
     "PAGE_SETTINGS_LANGUAGE_NORWEGIAN": "Norsk",
     "VISUALIZER_SHOT_IMPORT_FAILED": "Importazione in Visualizer fallita",
     "PAGE_SETTINGS_LANGUAGE_PORTUGUESE": "Português",
@@ -1748,5 +1742,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Imposta il peso target ogni volta che si avvia un'estrazione. È comunque possibile modificarlo per ogni singola erogazione. Impostare su 0 per disattivare.",
         "PREDICTIVE_MODE": "Arresto predittivo (apprende da ogni estrazione)",
         "PREDICTIVE_MODE_TOOLTIP": "Invece di erogare esattamente il peso target, l'estrazione viene fermata con un leggero anticipo per compensare eventuali gocciolamenti. L'anticipo viene impostato automaticamente tra estrazioni. Ad esempio: se impostando 36g di target, la prima erogazione produce 38g, la successiva produrrà circa 37g, etc fino a raggiungere un valore finale di 36g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

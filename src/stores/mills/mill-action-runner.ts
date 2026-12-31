@@ -93,18 +93,36 @@ export class MillActionRunner extends EquipmentActionRunner {
     });
   }
 
+  /** Installs `burr` in grinder `mill`; Undo installs `previous` again. */
+  public async installBurr(
+    mill: string,
+    burr: EquipmentRef,
+    previous: string,
+  ): Promise<boolean> {
+    if (
+      !(await this.stored(() => this.commands.installBurr(mill, burr.uuid)))
+    ) {
+      return false;
+    }
+    void this.offerUndo('MILL_BURR_NOW_INSTALLED', burr, () =>
+      this.commands.installBurr(mill, previous),
+    );
+    return true;
+  }
+
   /**
    * Backs up all data, then splits burrs `burrUuid` off grinder `target`.
-   * Says where the brews went, or why nothing changed.
+   * Says where the brews went and which burrs are installed then, when
+   * those before went, or why nothing changed.
    */
   public async split(target: string, burrUuid: string): Promise<boolean> {
-    const name = await this.alert.withLoadingSpinner(async () => {
+    const split = await this.alert.withLoadingSpinner(async () => {
       if (!(await this.backup.backupBeforeChange())) {
         return null;
       }
-      return (await this.commands.split(target, burrUuid)) ?? '';
+      return this.commands.split(target, burrUuid);
     }, 'PLEASE_WAIT_DO_NOT_CLOSE_APP');
-    if (name === null) {
+    if (split === null) {
       await this.alert.showMessage(
         'MILL_SPLIT_BACKUP_FAILED',
         'CARE',
@@ -113,12 +131,15 @@ export class MillActionRunner extends EquipmentActionRunner {
       );
       return false;
     }
-    if (name === '') {
+    if (!split) {
       await this.alert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
       return false;
     }
     void this.toast.showInfoToast(
-      this.translate.instant('MILL_SPLIT_DONE', { name }) as string,
+      this.translate.instant(
+        split.installed ? 'MILL_SPLIT_DONE_INSTALLED' : 'MILL_SPLIT_DONE',
+        { ...split },
+      ) as string,
       false,
     );
     return true;

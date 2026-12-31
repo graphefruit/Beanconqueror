@@ -5,7 +5,11 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { focusAfterRender, focusWhenShown } from '../focus-when-shown';
+import {
+  focusAfterRender,
+  focusWhenShown,
+  revealAfterRender,
+} from '../focus-when-shown';
 
 const frame = () => new Promise((next) => requestAnimationFrame(next));
 
@@ -70,6 +74,16 @@ describe('focusAfterRender', () => {
     TestBed.inject(ApplicationRef).tick();
     await frame();
   }
+
+  it('scrolls to its target after the next render, not before', async () => {
+    const scroll = spyOn(element, 'scrollIntoView');
+
+    revealAfterRender(TestBed.inject(Injector), () => element);
+    expect(scroll).not.toHaveBeenCalled();
+    await render();
+
+    expect(scroll).toHaveBeenCalledOnceWith({ block: 'nearest' });
+  });
 
   it('focuses its target after the next render, not before', async () => {
     document.body.append(element);

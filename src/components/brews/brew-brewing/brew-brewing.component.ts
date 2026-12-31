@@ -2723,7 +2723,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     const shown = managedBrewParameters(this.getPreparation(), this.settings);
-    const burr = this.data.mill_burr || burrInMill(mill, this.prefill.index);
+    const burr = this.data.mill_burr || burrInMill(mill);
     const { origins, change } = changeMill(
       {
         entry: this.brewTemplate ? 'repeat' : 'new',

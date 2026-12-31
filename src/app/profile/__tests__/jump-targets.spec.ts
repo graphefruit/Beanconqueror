@@ -135,6 +135,7 @@ const ALL_ON: Partial<ISettings> = {
   brew_save_automatic_active: true,
   show_graph_section: true,
   show_roasting_section: true,
+  show_water_section: true,
   text_to_speech_active: true,
   text_to_speech_weight: true,
   text_to_speech_brew_time: true,
@@ -236,9 +237,7 @@ async function idsOn(
   harness.platforms = ['ios', 'capacitor'];
   harness.inputs = inputs;
   harness.configure();
-  // The search asks DeviceState, the old live graph section the Bluetooth service.
   const scale = new FakeScale();
-  scale.supportsTwoWeights = true;
   harness.bluetooth.getScale.and.returnValue(scale);
   TestBed.inject(DeviceState).setScale(scale);
   harness.given({
@@ -256,6 +255,13 @@ async function idsOn(
 
 function visibleIn(entry: SettingEntry, settings: Partial<ISettings>): boolean {
   return entry.visible?.(settings as ISettings) ?? true;
+}
+
+/** Only a scale with two weights has its curves, which the live graph page shows. */
+function withTwoWeights(path: string): Partial<ISettings> {
+  return path.endsWith('/live-graph')
+    ? { scale_id: 'S1', scale_type: ScaleType.TIMEMORESCALE }
+    : {};
 }
 
 describe('jump targets of the settings search', () => {
@@ -320,7 +326,10 @@ describe('jump targets of the settings search', () => {
         return;
       }
       it(`finds the control of each setting on ${path} (state ${index + 1})`, async () => {
-        const ids = await idsOn(path, scenario);
+        const ids = await idsOn(path, {
+          ...scenario,
+          ...withTwoWeights(path),
+        });
         expect(due.filter((entry) => !ids.has(entry.id)).map((e) => e.id))
           .withContext(path)
           .toEqual([]);

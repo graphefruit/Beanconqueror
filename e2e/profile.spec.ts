@@ -30,7 +30,7 @@ async function setTheme(page: Page, theme: Theme): Promise<void> {
 
 async function switchOnWater(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^General/ }).click();
-  const water = page.getByRole('switch', { name: 'Water' });
+  const water = settingSwitch(page, 'Water');
   await water.click();
   await expect(water).toBeChecked();
   await page.goBack();

@@ -93,7 +93,7 @@ const BREWS = {
 };
 const INDEX = prefillIndex(Object.values(BREWS));
 
-/** Only the DF64 has a second set of burrs, which was used last. */
+/** Only the DF64 has a second set of burrs, which is installed. */
 function grinder(uuid: string): BurrMill {
   const burrs = uuid === 'df64' ? ['df64', 'ssp'] : [];
   return {
@@ -102,6 +102,7 @@ function grinder(uuid: string): BurrMill {
       config: { uuid: burr, unix_timestamp: 1 },
       name: burr,
       archived: false,
+      ...(burr === 'ssp' ? { installed_at: 2 } : {}),
     })),
   };
 }

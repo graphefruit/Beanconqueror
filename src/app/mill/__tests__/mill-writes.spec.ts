@@ -370,7 +370,7 @@ describe('Saving grinders', () => {
       expect(mill.grind_scale).toEqual(RED_CLIX);
       expect(mill.burrs?.map((burr) => Object.keys(burr).sort())).toEqual([
         ['archived', 'config', 'name'],
-        ['archived', 'config', 'name'],
+        ['archived', 'config', 'installed_at', 'name'],
       ]);
       expect(mill.burrs?.map((burr) => burr.name)).toEqual([
         'Original',

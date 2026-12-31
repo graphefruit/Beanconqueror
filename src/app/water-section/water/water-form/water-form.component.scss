@@ -17,6 +17,11 @@
     var(--bq-space-2) var(--bq-card-pad);
 }
 
+// The message about converted values lies over the end of the page.
+.amount-in ion-input {
+  scroll-margin-block-end: min(6.5rem, 40vh + 1rem);
+}
+
 :is(.unit-row, .amount) + .amount {
   border-block-start: 1px solid var(--bq-border-subtle);
 }
@@ -72,6 +77,8 @@
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
   overflow-wrap: anywhere;
+  // As much of the row as leaves the first converted value clear of the message.
+  scroll-margin-block-start: 0.75rem;
 }
 
 // The text button below the hardness (.bq-textlink).
@@ -81,7 +88,7 @@
 }
 
 // Where the alkalinity stands against the SCA recommendation (V4 K3); words
-// are not hyphenated, the range never breaks.
+// are not hyphenated, the range breaks only where it is wider than the line.
 .hint {
   display: flex;
   hyphens: manual;
@@ -101,7 +108,8 @@
 }
 
 .range {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 
 .presets-search {

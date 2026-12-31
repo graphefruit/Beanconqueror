@@ -4,12 +4,15 @@ import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
 import { Settings } from '../../classes/settings/settings';
 import { EXPERIENCE_MODE_ENUM } from '../../enums/settings/experienceMode';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { beanCardSource } from '../../stores/beans/bean-field-rows-rules';
+import { brewCardSource } from '../../stores/brews/brew-card-rules';
 import {
   DEFAULT_BREW_FIELD_ORDER,
   newInstallBrewOrder,
   readBrewFieldOrder,
   StoredBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
+import { cardLevelSections } from '../../stores/core/card-level-rules';
 import { jsonCopy } from '../../stores/core/read-only';
 import {
   newInstallationSettings,
@@ -247,6 +250,50 @@ describe('UISettingsStorage experience mode for created settings', () => {
 
       expect(lists(settings.getSettings())).toEqual(before);
     }
+  });
+
+  /** How many values a brew card and a bean card have of their own in standard. */
+  const inStandard = (settings: Settings) =>
+    [
+      cardLevelSections(brewCardSource(settings, false)),
+      cardLevelSections(beanCardSource(settings)),
+    ].map(
+      (sections) => sections.find(({ group }) => group === 'standard')?.count,
+    );
+
+  it('starts with cards that have room left, on a new installation only', async () => {
+    const fresh = await startSettingsStorage(createStorage());
+    expect(inStandard(fresh.getSettings())).toEqual([5, 5]);
+
+    for (const stored of [
+      { SETTINGS: [jsonCopy(new Settings())], BREWS: entries('brew', 3) },
+      { SETTINGS: [{}], BREWS: entries('brew', 3) },
+      { BREWS: entries('brew', 3) },
+    ]) {
+      const used = await startSettingsStorage(createStorage(stored));
+
+      expect(inStandard(used.getSettings())).toEqual([9, 7]);
+    }
+  });
+
+  it('takes the cards of an old backup as before, whatever a new installation starts with', async () => {
+    const storage = createStorage();
+    const settingsStorage = await startSettingsStorage(storage);
+    const { visible_list_view_parameters, ...backup } = jsonCopy(
+      new Settings(),
+    );
+    delete backup.bean_visible_list_view_parameters.cost;
+    storage.data.set('SETTINGS', [backup]);
+
+    await settingsStorage.reinitializeStorage();
+
+    const settings = settingsStorage.getSettings();
+    // What it leaves out is filled in as the versions before would.
+    expect(jsonCopy(settings.visible_list_view_parameters)).toEqual(
+      visible_list_view_parameters,
+    );
+    expect(settings.bean_visible_list_view_parameters.cost).toBeTrue();
+    expect(inStandard(settings)).toEqual([9, 7]);
   });
 
   // Brews without settings: the order stays as the parts give it, and the

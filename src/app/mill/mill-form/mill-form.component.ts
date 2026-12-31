@@ -66,7 +66,6 @@ import { changedFields } from '../../../stores/core/changed-fields';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   burrUses,
-  installedBurr,
   NewBurr,
   scaleChangeQuestion,
 } from '../../../stores/mills/burr-rules';
@@ -237,9 +236,6 @@ export class MillFormComponent implements OnInit {
   });
   protected readonly uses = computed(() =>
     burrUses(this.millBrews(), this.burrMill()),
-  );
-  protected readonly installed = computed(
-    () => installedBurr(this.burrMill(), this.uses())?.config.uuid,
   );
   /** How the old grind sizes, of all burrs, fit the scale. */
   protected readonly fit = computed(() =>

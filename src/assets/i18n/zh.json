@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "定义图像加载质量，这可以降低您的数据使用量。",
     "PAGE_SETTINGS_BREW_RATING": "冲泡评分",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "对冲泡进行-1到5分的评分太少了吗？你最高可以设置到100的评分区间",
-    "UPDATE_ENTRY_OF": "Update entry {{index}} of {{count}}",
     "SHARE": "分享",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "需要授权文件访问权限",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "为了让应用程序充分发挥作用，我们需要您授权文件访问。 否则应用程序内会有部分功能受限。 这是自动备份功能所需要的权限。",
@@ -831,7 +830,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "列表视图参数",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "列表视图参数",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "决定你的咖啡冲泡的哪个参数，应该显示在列表视图上",
-    "IGNORE_ANOMALY_VALUES": "忽略异常值",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "例如：在秤上旋转杯子",
     "TOAST_BEAN_FAVOURITE_ADDED": "喜爱已添加",
     "TOAST_BEAN_FAVOURITE_REMOVED": "喜爱已移除",
@@ -1060,10 +1058,8 @@
     "SHARE_BEAN_URL": "以URL方式分享",
     "SHARE_BEAN_IMAGE": "以图像方式分享",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "浓缩咖啡 - 自动停止冲泡",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "此设置仅适用于'浓缩咖啡'类型的冲泡方式。当不再检测到流量变化时，冲泡将自动停止。",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "该值将用于计算所有冲泡方式的冲泡比例，但不适用于'浓缩咖啡'类型。",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "该值仅用于计算'浓缩咖啡'类型的冲泡方式的冲泡比例。",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION": "停止冲泡所需的最小流量？冲泡将仅在达到至少5秒和5克或研磨重量的1:1冲泡比例时停止。之后，将检查设置的最小流量。",
     "POPOVER_BEST_BREW": "最佳冲泡",
     "PAGE_SETTINGS_BEST_BREW": "启用最佳冲泡",
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "为特定的咖啡豆标记您的最佳冲泡。每种咖啡豆只能有一个最佳冲泡。",
@@ -1266,7 +1262,6 @@
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "管",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "冷冻储存类型",
     "BEAN_DATA_FROZEN_NOTE": "冰冻风味叙述",
-    "IGNORE_ANOMALY_VALUES_DESCRIPTION": "激活此功能后，图表将落后一秒",
     "IMPORT_SHOT_FROM_METICULOUS": "导入一个冲泡记录",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "所有在excel列表中找到的条目，都被转换成新的豆子，享受美味的冲泡！",
     "IMPORT_UNSUCCESSFULLY": "导入失败",
@@ -1338,7 +1333,6 @@
     "BEAN_SORT_INFORMATION_REGION": "地区",
     "BEAN_SORT_INFORMATION_VARIETY": "品种",
     "BEAN_SORT_INFORMATION_PROCESSING": "处理中",
-    "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED": "由于一些问题，该功能已被禁用。请使用 “忽略当前重量 ”解决方案，它的效果会好很多",
     "PAGE_SETTINGS_LANGUAGE_NORWEGIAN": "挪威语",
     "VISUALIZER_SHOT_IMPORT_FAILED": "Visualizer冲煮记录导入失败",
     "PAGE_SETTINGS_LANGUAGE_PORTUGUESE": "葡萄牙语",
@@ -1748,5 +1742,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "每次开始冲泡时都会预先填充目标重量。您仍然可以在每次冲泡时手动调整。设置为 0 可禁用此功能。",
         "PREDICTIVE_MODE": "预测性停止（从每次冲泡中学习）",
         "PREDICTIVE_MODE_TOOLTIP": "这款应用不会精确控制咖啡粉的重量，而是会提前一点进行萃取，以补偿滴漏。萃取提前量会根据每次萃取的咖啡粉量自动调整——例如，设定目标重量为 36 克，第一次萃取量为 38 克，第二次约为 37 克，最终稳定在 36 克。"
-    }
+    },
+    "PREPARATION_LIST_DATE": "MMMD日",
+    "PREPARATION_LIST_DATE_YEAR": "YYYY年MMMD日"
 }

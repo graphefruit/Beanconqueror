@@ -48,10 +48,15 @@ function shownLevel(level: Signal<number>): Signal<number> {
           <ng-container [ngTemplateOutlet]="text" />
         </h3>
       }
-      @default {
+      @case (4) {
         <h4 class="bq-section-title">
           <ng-container [ngTemplateOutlet]="text" />
         </h4>
+      }
+      @default {
+        <h5 class="bq-section-title">
+          <ng-container [ngTemplateOutlet]="text" />
+        </h5>
       }
     }
   `,
@@ -63,7 +68,7 @@ function shownLevel(level: Signal<number>): Signal<number> {
 })
 export class SectionTitleComponent {
   /** The level on a page of its own. */
-  public readonly level = input<2 | 3>(2);
+  public readonly level = input<2 | 3 | 4>(2);
   protected readonly shownLevel = shownLevel(this.level);
 }
 

@@ -43,13 +43,13 @@ export function followingGrind(
 /** The burrs a brew is ground with: those it names, else those in its grinder. */
 function burrOf(
   { mill, mill_burr }: MillValues,
-  { index, openMill }: MillSources,
+  { openMill }: MillSources,
 ): string | undefined {
   if (mill_burr) {
     return mill_burr;
   }
   const open = openMill(mill);
-  return open && burrInMill(open, index);
+  return open && burrInMill(open);
 }
 
 /**
@@ -60,16 +60,14 @@ function burrOf(
 export function takenMill(
   { mill, mill_burr }: MillValues,
   entry: 'new' | 'repeat',
-  { index, openMill }: MillSources,
+  { openMill }: MillSources,
 ): MillValues | undefined {
   const open = openMill(mill);
   return (
     open && {
       mill,
       mill_burr:
-        entry === 'new'
-          ? burrInMill(open, index)
-          : takenBurr(open, { mill_burr }),
+        entry === 'new' ? burrInMill(open) : takenBurr(open, { mill_burr }),
     }
   );
 }

@@ -478,6 +478,7 @@ describe('BeanFormComponent', () => {
         await render();
         expect(row(element)?.textContent).toContain(FUTURE);
         expect(row(element)?.classList).toContain('error');
+        const scroll = spyOn(Element.prototype, 'scrollIntoView');
 
         await page.save();
         await render();
@@ -487,6 +488,10 @@ describe('BeanFormComponent', () => {
         expect(document.activeElement).toBe(
           element.querySelector('#bean-form-roastingDate .date'),
         );
+        // With the message, which is below the button.
+        expect(scroll.calls.all().map(({ object }) => object)).toEqual([
+          row(element),
+        ]);
       });
 
       it('is saved once it is today, or removed', async () => {

@@ -1,5 +1,6 @@
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import fr from '../../../assets/i18n/fr.json';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
@@ -173,8 +174,9 @@ const PARAMETER_PAGES =
 
 /** Inventory values the registry leaves out on purpose. */
 const EXEMPT: Record<string, string> = {
-  show_archived_waters: 'no control',
   bluetooth_ignore_negative_values:
+    'its control was fixed off and is gone; the value stays stored',
+  bluetooth_ignore_anomaly_values:
     'its control was fixed off and is gone; the value stays stored',
   brew_timer_show_hours: 'set in the time popover of the brew form',
   brew_timer_show_minutes: 'set in the time popover of the brew form',
@@ -198,6 +200,13 @@ function settings(fields: Partial<ISettings> = {}): ISettings {
 }
 
 describe('settings registry', () => {
+  it('shows no hint on the espresso stop that leaves out its conditions in a language not translated yet', () => {
+    const hint = settingEntry('scale.espressoStop')?.descKey;
+
+    expect(translated(en, hint)).toContain('5 seconds and 1 : 1');
+    expect(translated(fr, hint) ?? '').toMatch(/^$|5/);
+  });
+
   const dictionaries: Record<string, Translations> = { en, de };
 
   it('gives every entry its own id', () => {
@@ -265,6 +274,19 @@ describe('settings registry', () => {
     expect(wholeGrams?.visible?.(on)).toBe(true);
   });
 
+  it('shows the archived waters only with the section of the waters', () => {
+    const waters = SETTINGS_REGISTRY.find(
+      (entry) => entry.field === 'show_archived_waters',
+    );
+    expect(waters?.parent).toBe('sections.water');
+    expect(
+      waters?.visible?.(settings({ show_water_section: false })),
+    ).toBeFalse();
+    expect(
+      waters?.visible?.(settings({ show_water_section: true })),
+    ).toBeTrue();
+  });
+
   it('runs every visibility rule on the default settings', () => {
     const defaults = settings();
     for (const entry of SETTINGS_REGISTRY) {
@@ -306,10 +328,6 @@ describe('settings registry', () => {
         .withContext(id)
         .toBe('/home/profile/settings/datenschutz/webhook');
     }
-  });
-
-  it('lets the search not switch the value filter that is fixed off', () => {
-    expect(settingEntry('scale.ignoreAnomalies')?.onlyInPlace).toBeTrue();
   });
 
   it('lets the search not switch a switch that sets two values', () => {

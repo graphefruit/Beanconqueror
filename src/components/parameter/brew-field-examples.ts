@@ -1,14 +1,10 @@
 import { Preparation } from '../../classes/preparation/preparation';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { AppText } from '../../interfaces/i18n/appText';
 import {
   BrewOrderField,
   isBrewOrderField,
 } from '../../stores/brews/brew-field-order-rules';
-import {
-  brewFieldInForm,
-  brewFieldPrefilled,
-} from '../../stores/brews/brew-field-summary-rules';
+import type { TakeOver } from '../../stores/brews/brew-takeover-rules';
 import { numberText } from '../../stores/core/number-text';
 import { pluralKey } from '../../stores/core/plural-key';
 import { asShown, figureText, ValueText } from '../../stores/core/value-text';
@@ -71,10 +67,14 @@ export interface FieldExample {
   readonly isPreset: boolean;
 }
 
-/** @param data the method whose form it is, or the template, which belongs to no method */
+/**
+ * @param data the method whose form it is, or the template, which belongs to no method
+ * @param takes what a new brew takes over in it
+ */
 export function fieldExample(
   key: string,
   data: CustomParameters,
+  takes: Pick<TakeOver, 'inForm' | 'fresh'>,
   language: string,
   t: AppText,
 ): FieldExample {
@@ -83,9 +83,9 @@ export function fieldExample(
     return { value, isPreset: false };
   }
   if (key === 'brew_ratio') {
-    return { value: exampleRatio(data, language), isPreset: false };
+    return { value: exampleRatio(takes, language), isPreset: false };
   }
-  return isBrewOrderField(key) && brewFieldPrefilled(data, key)
+  return isBrewOrderField(key) && takes.fresh.includes(key)
     ? { value: exampleText(key, t), isPreset: true }
     : { value: '', isPreset: false };
 }
@@ -119,17 +119,14 @@ export function presetText(
  * "1:16.7" when the examples it is made of are preset: ground coffee and
  * water, or the beverage of a brew that has no field for the water.
  */
-function exampleRatio(data: CustomParameters, language: string): string {
-  const isEspresso =
-    data instanceof Preparation &&
-    data.style_type === PREPARATION_STYLE_TYPE.ESPRESSO;
-  const amount = brewFieldInForm(data, 'brew_quantity', isEspresso)
+function exampleRatio(
+  { inForm, fresh }: Pick<TakeOver, 'inForm' | 'fresh'>,
+  language: string,
+): string {
+  const amount = inForm.includes('brew_quantity')
     ? 'brew_quantity'
     : 'brew_beverage_quantity';
-  if (
-    !brewFieldPrefilled(data, 'grind_weight') ||
-    !brewFieldPrefilled(data, amount)
-  ) {
+  if (!fresh.includes('grind_weight') || !fresh.includes(amount)) {
     return '';
   }
   const ratio = EXAMPLE_GRAMS[amount] / EXAMPLE_GRAMS.grind_weight;

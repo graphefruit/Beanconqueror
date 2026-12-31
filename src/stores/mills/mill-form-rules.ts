@@ -11,7 +11,7 @@ import { numberText, stepDecimals } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
-import { addedBurrs, NewBurr } from './burr-rules';
+import { addedBurrs, archivable, BurrMill, NewBurr } from './burr-rules';
 import {
   grindAt,
   grindExample,
@@ -183,6 +183,21 @@ export function scaleSummary(
 }
 
 /**
+ * Whether new burrs `uuid` may be discarded. The new base burrs would take the
+ * other new ones with them, and without the last active ones a grinder would
+ * be left with archived burrs only.
+ */
+export function discardable(
+  mill: BurrMill & { readonly burrs: readonly IMillBurr[] },
+  uuid: string,
+): boolean {
+  return (
+    mill.burrs.length === 1 ||
+    (uuid !== mill.config.uuid && archivable(mill, uuid))
+  );
+}
+
+/**
  * The burrs without new burrs `uuid`; with the last new burrs, new base
  * burrs go as well, so the grinder is as it was. Stored burrs stay: they are
  * only archived.
@@ -216,8 +231,8 @@ function keepsSpeed(draft: MillDraft, stored: StoredMill | undefined): boolean {
 
 /**
  * The fields "Save" stores for `draft`. The scale is the grinder's, also for
- * old brews; "Rebuilt" (`rebuilt`) only adds burrs, so statistics and
- * suggestions start afresh for them. Scale, speed range, model and burrs a
+ * old brews; "Rebuilt" (`rebuilt`) only adds burrs and installs them, so
+ * statistics and suggestions start afresh for them. Scale, speed range, model and burrs a
  * grinder never had stay away.
  */
 export function savedMill(
@@ -232,7 +247,7 @@ export function savedMill(
           burrs: draft.burrs,
           config: stored?.config ?? { uuid: '', unix_timestamp: 0 },
         },
-        { ...rebuilt, hasBrews: true },
+        { ...rebuilt, hasBrews: true, installed: true },
       )
     : draft.burrs;
   const keepScale = draft.grind_scale.kind !== 'text' || !!stored?.grind_scale;

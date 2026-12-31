@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { Subject } from 'rxjs';
 
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../../enums/settings/webhookAuthType';
 import { environment } from '../../../../environments/environment';
@@ -72,6 +74,29 @@ describe('settings sections of the general tab', () => {
 
       expect(harness.stored().show_archived_green_beans).toBeTrue();
       expect(harness.stored().show_archived_mills).toBeTrue();
+    });
+
+    it('shows and stores the archived waters while their section is on', async () => {
+      const harness = new SectionHarness(SettingsArchiveComponent);
+      harness.configure();
+      harness.given({ show_water_section: true });
+      await harness.render();
+      const waters = () =>
+        harness.switch(harness.t('PAGE_SETTINGS_SHOW_ARCHIVED_WATERS'));
+      expect(waters()?.getAttribute('aria-checked')).toBe('true');
+
+      await harness.tap(waters());
+      expect(harness.stored().show_archived_waters).toBeFalse();
+      await harness.tap(waters());
+      expect(harness.stored().show_archived_waters).toBeTrue();
+      await harness.tap(waters());
+
+      await harness
+        .field<SettingsEditor>('editor')
+        .change({ show_water_section: false });
+      await harness.settle();
+      expect(waters()).toBeUndefined();
+      expect(harness.stored().show_archived_waters).toBeFalse();
     });
 
     it('names the switches of the statistics apart from those of the archive', async () => {
@@ -548,8 +573,6 @@ describe('settings sections of the general tab', () => {
     );
 
     beforeEach(() => {
-      // pnpm e2e serves the development build, which keeps pitch and rate.
-      environment.production = false;
       harness = new SectionHarness(SettingsSpeechComponent, [
         { provide: TextToSpeechService, useValue: speech },
       ]);
@@ -633,6 +656,14 @@ describe('settings sections of the general tab', () => {
       );
     });
 
+    it('names its own slider in the hint on late announcements', () => {
+      for (const { TEXT_TO_SPEECH: speechTexts } of [de, en]) {
+        expect(speechTexts.ANDROID_RATE_HINT).toMatch(
+          new RegExp(`[„“]${speechTexts.RATE}[“”]`),
+        );
+      }
+    });
+
     it('on iOS shows no hint on the Android rate', async () => {
       harness.platforms = ['ios'];
       await openSpeech();
@@ -653,11 +684,30 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().text_to_speech_pitch).toBe(3);
     });
 
-    it('leaves pitch and rate to the device in a store build', async () => {
+    it('offers pitch and rate in a store build too, only while speech is on', async () => {
       environment.production = true;
+      await harness.render();
+      expect(shown()).not.toContain(harness.t('TEXT_TO_SPEECH.PITCH'));
+
+      await harness.tap(harness.switch(harness.t('TEXT_TO_SPEECH.ACTIVATE')));
+
+      expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.PITCH'));
+      expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.RATE'));
+    });
+
+    it('shows a stored pitch and rate and keeps them as they are', async () => {
+      environment.production = true;
+      harness.given({ text_to_speech_pitch: 1.4, text_to_speech_rate: 3 });
       await openSpeech();
 
-      expect(shown()).not.toContain(harness.t('TEXT_TO_SPEECH.PITCH'));
+      const value = (id: string) =>
+        harness.element
+          .querySelector(`ion-range[id="${id}"] [slot="end"]`)
+          ?.textContent.trim();
+      expect(value('speech.pitch')).toBe('1.4');
+      expect(value('speech.rate')).toBe('3');
+      expect(harness.stored().text_to_speech_pitch).toBe(1.4);
+      expect(harness.stored().text_to_speech_rate).toBe(3);
     });
 
     it('says every test number in full and in order', async () => {

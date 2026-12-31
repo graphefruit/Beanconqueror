@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Tentukan bagaimana kualitas gambar anda disimpan. Ini dapat menurunkan penggunaan data anda.",
     "PAGE_SETTINGS_BREW_RATING": "Nilai seduhan",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Is the default '-1 to 5' not the right rating for you? You can instead use a '-1 to 100' scale",
-    "UPDATE_ENTRY_OF": "Update entry {{index}} dari {{count}}",
     "SHARE": "Share",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Memerlukan akses berbagi file",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Agar aplikasi berfungsi sepenuhnya, kami meminta Anda untuk mengotorisasi akses file. Kalau tidak, akan ada masalah menggunakan aplikasi. Ini secara khusus diperlukan untuk sistem pencadangan otomatis.",
@@ -831,7 +830,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Daftar parameter tampilan",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Daftar parameter tampilan",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Pilih parameter mana yang harus ditampilkan pada petak tampilan daftar",
-    "IGNORE_ANOMALY_VALUES": "Abaikan nilai abnormal",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Contoh: Melakukan swirl cup di atas timbangan",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favorit ditambahkan",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Favourit dihapus",
@@ -1060,10 +1058,8 @@
     "SHARE_BEAN_URL": "Bagikan sebagai URL",
     "SHARE_BEAN_IMAGE": "Bagikan sebagai gambar",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Stop seduhan otomatis",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Setting ini hanya digunakan untuk brews jenis 'espresso'. Minuman akan berhenti secara otomatis ketika tidak ada aliran yang terdeteksi.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Rasio minuman akan dihitung dengan nilai ini untuk semua seduhan, tetapi tidak untuk jenis 'espresso'",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Rasio seduhan akan dihitung dengan nilai ini hanya untuk jenis 'espresso'",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION": "Flow rate di mana seduhan harus dihentikan. Penyeduhan hanya akan dihentikan ketika minimal 5 detik telah berlalu, 5 gram ada di dalam cangkir atau jika Anda memasukkan berat kopi bubuk - setidaknya tercapai rasio penyeduhan 1:1 (misalnya: 18g masuk, 18g keluar). Setelah kondisi tersebut terpenuhi, flow rate minimum yang ditetapkan di sini akan dicek",
     "POPOVER_BEST_BREW": "Seduhan terbaik",
     "PAGE_SETTINGS_BEST_BREW": "Aktifkan seduhan terbaik",
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Tandai seduhan terbaik Anda untuk biji tertentu. Setiap biji kopi hanya dapat memiliki satu seduhan terbaik, bukan beberapa favorit.",
@@ -1266,7 +1262,6 @@
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Tube",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Jenis penyimpanan beku",
     "BEAN_DATA_FROZEN_NOTE": "Notes beku",
-    "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Mengaktifkannya akan menghasilkan grafik yang tertinggal satu detik",
     "IMPORT_SHOT_FROM_METICULOUS": "Mengimpor seduhan",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Semua entri yang ditemukan dalam daftar Excel, telah diubah menjadi entri biji baru, selamat menikmati!",
     "IMPORT_UNSUCCESSFULLY": "Impor tidak berhasil",
@@ -1338,7 +1333,6 @@
     "BEAN_SORT_INFORMATION_REGION": "Wilayah",
     "BEAN_SORT_INFORMATION_VARIETY": "Varietas",
     "BEAN_SORT_INFORMATION_PROCESSING": "Pengolahan",
-    "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED": "Fitur ini telah dinonaktifkan karena masalah. Harap gunakan solusi abaikan berat saat ini yang secara keseluruhan jauh lebih baik",
     "PAGE_SETTINGS_LANGUAGE_NORWEGIAN": "Norwegia",
     "VISUALIZER_SHOT_IMPORT_FAILED": "Import Visualizer gagal",
     "PAGE_SETTINGS_LANGUAGE_PORTUGUESE": "Portugis",
@@ -1748,5 +1742,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Mengisi otomatis target bobot setiap kali Anda memulai seduhan. Anda tetap bisa mengubahnya di setiap seduhan. Atur ke 0 untuk menonaktifkan.",
         "PREDICTIVE_MODE": "Penghentian Prediktif (belajar dari setiap seduhan)",
         "PREDICTIVE_MODE_TOOLTIP": "Alih-alih menghentikan ekstraksi tepat di target bobot, aplikasi akan menghentikannya sedikit lebih awal untuk memperhitungkan sisa tetesan kopi. Waktu jeda (lead time) ini dipelajari secara otomatis dari setiap seduhan — jika diatur ke 36g, seduhan pertama menghasilkan 38g, seduhan berikutnya ~37g, hingga akhirnya stabil di 36g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

@@ -6,8 +6,9 @@ import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
-import { burrUses, installedBurr, showsBurrChoice } from './burr-rules';
+import { installedBurr, showsBurrChoice } from './burr-rules';
 import { grindScaleOf, hearGrind, parseGrind, shownGrind } from './grind-scale';
+import { brewSeconds, enteredGrind, lastEnteredGrind } from './last-grind';
 import { MILL_MODELS, MillKind } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
@@ -23,7 +24,7 @@ export interface MillCardFacts {
   readonly brews: number;
   /** Unix seconds of the last brew; undefined without brews. */
   readonly lastAt: number | undefined;
-  /** Grind size of the last brew as shown, read in the scale of the grinder. */
+  /** The grind size entered last as shown, read in the scale of the grinder. */
   readonly lastGrind: string | undefined;
   /** How a screen reader says a grind size that fits the scale. */
   readonly lastGrindHeard: TranslatedText | undefined;
@@ -46,9 +47,9 @@ export function scaleKindKey(scale: IGrindScale): string {
 
 /**
  * The facts of the card of `mill`. `millBrews` gives the stored brews of the
- * grinder; it is only read for a grinder with two active burrs, whose
- * installed burrs depend on the brews. Old grind sizes stay as they are when
- * they do not fit the scale.
+ * grinder; it is only read where the last brew cannot tell the last grind
+ * size. Old grind sizes stay as they are when they do not fit
+ * the scale.
  */
 export function millCardFacts(
   mill: Mill,
@@ -63,21 +64,40 @@ export function millCardFacts(
   return {
     kind: MILL_MODELS.find((model) => model.id === mill.model)?.kind,
     scaleKey: scaleKindKey(grindScaleOf(mill)),
-    installed: showsBurrChoice(mill)
-      ? installedBurr(mill, burrUses(millBrews(), mill))?.name
-      : undefined,
+    installed: showsBurrChoice(mill) ? installedBurr(mill)?.name : undefined,
     brews: usage?.brews ?? 0,
     lastAt: lastBrew ? (config?.unix_timestamp ?? -1) : undefined,
-    ...lastGrindOf(mill, lastBrew, language),
+    ...lastGrindOf(mill, lastGrindText(lastBrew, millBrews), language),
   };
+}
+
+/**
+ * The grind size entered last. The last brew of the usage tells it, unless
+ * it has none or an old time in milliseconds made it the last.
+ */
+function lastGrindText(
+  lastBrew: Record<string, unknown> | undefined,
+  millBrews: () => readonly unknown[],
+): string {
+  if (!lastBrew) {
+    return '';
+  }
+  const config = field(lastBrew, 'config', null) as {
+    unix_timestamp?: unknown;
+  } | null;
+  const inSeconds = brewSeconds(lastBrew) === config?.unix_timestamp;
+  return (
+    (inSeconds ? enteredGrind(lastBrew) : undefined) ??
+    lastEnteredGrind(millBrews())?.text ??
+    ''
+  );
 }
 
 function lastGrindOf(
   mill: Mill,
-  lastBrew: Record<string, unknown> | undefined,
+  raw: string,
   language: string,
 ): Pick<MillCardFacts, 'lastGrind' | 'lastGrindHeard'> {
-  const raw = lastBrew ? field(lastBrew, 'grind_size', '') : '';
   const scale = grindScaleOf(mill);
   const value = parseGrind(raw, scale);
   const text = shownGrind(raw, scale, language);

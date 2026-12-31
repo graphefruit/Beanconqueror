@@ -270,14 +270,15 @@ describe('what a brew begins with', () => {
         name: uuid,
         archived: false,
         config: { uuid, unix_timestamp: at + 1 },
+        installed_at: at,
       }));
       const burrOf = (changes: Partial<Kitchen>) =>
         open(NEW, kitchen({ mills: [mill('niche', { burrs })], ...changes }))
           .entry.draft.values.mill_burr;
 
       expect(burrOf({ brews: [] })).toBe('ssp');
-      // The last brew with it was one on those that it came with.
-      expect(burrOf(nothing)).toBe('niche');
+      // Also after a brew on those that it came with.
+      expect(burrOf(nothing)).toBe('ssp');
     });
 
     it('is the method that was used last, unless its list is sorted in another way', () => {

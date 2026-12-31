@@ -4,7 +4,7 @@ import {
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject } from '../core/stored-entry-fields';
-import { brewSeconds } from '../mills/grind-stats';
+import { brewSeconds } from '../mills/last-grind';
 
 /**
  * "Stop at weight" of a machine the app stops itself (Sanremo YOU, Move 2,

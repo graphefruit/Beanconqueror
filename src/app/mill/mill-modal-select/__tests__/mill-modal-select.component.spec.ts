@@ -539,6 +539,25 @@ describe('MillModalSelectComponent', () => {
       expect(element.textContent).toContain('14');
     });
 
+    it('says which burrs are installed, whatever the last brew was made with', async () => {
+      storedBrews = [
+        {
+          config: { uuid: 'b2', unix_timestamp: 9 },
+          mill: 'df64',
+          mill_burr: 'ssp',
+          grind_size: '20',
+        },
+      ];
+      const fixture = await render({ withBurrs: true });
+      const rows = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-radio'),
+      ];
+
+      expect(
+        rows.map((row) => row.querySelector('.installed')?.textContent),
+      ).toEqual([`· ${en.MILL_BURR_INSTALLED}`, undefined, undefined]);
+    });
+
     it('shows the last grind size of burrs in the language of the app', async () => {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('de', en);

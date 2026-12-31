@@ -65,6 +65,67 @@ describe('millCardFacts', () => {
     expect(facts.lastGrindHeard).toBeUndefined();
   });
 
+  it('takes the last grind size entered, also where a later brew has none', () => {
+    const scale = { kind: 'number' as const, min: 0, max: 50, step: 0.5 };
+    const older = brew({
+      config: { unix_timestamp: 400 },
+      grind_size: '14.5',
+      mill_speed: 900,
+    });
+    for (const grind_size of ['', '0', ' ', null, undefined]) {
+      const lastBrew = brew({ grind_size });
+      const facts = millCardFacts(
+        mill({ grind_scale: scale }),
+        { brews: 2, lastBrew },
+        () => [older, lastBrew],
+        'en',
+      );
+      expect(facts.lastGrind).withContext(String(grind_size)).toBe('14.5');
+      // The last use is still that of the last brew.
+      expect(facts.lastAt).toBe(500);
+    }
+    const none = brew({ grind_size: '' });
+    expect(
+      millCardFacts(
+        mill({ grind_scale: scale }),
+        { brews: 1, lastBrew: none },
+        () => [none],
+        'en',
+      ).lastGrind,
+    ).toBeUndefined();
+  });
+
+  it('compares old times in milliseconds with those in seconds', () => {
+    // The usage takes the largest stored number for the latest.
+    const old = brew({
+      config: { unix_timestamp: 1_500_000_000_000 },
+      grind_size: '20',
+    });
+    const latest = brew({
+      config: { unix_timestamp: 1_700_000_000 },
+      grind_size: '14.5',
+    });
+    expect(
+      millCardFacts(
+        mill({ grind_scale: { kind: 'number', min: 0, max: 50 } }),
+        { brews: 2, lastBrew: old },
+        () => [old, latest],
+        'en',
+      ).lastGrind,
+    ).toBe('14.5');
+  });
+
+  it('reads no other brews where the last one has a grind size', () => {
+    const brews = jasmine.createSpy('brews').and.returnValue([]);
+    millCardFacts(
+      mill(),
+      { brews: 3, lastBrew: brew({ grind_size: '12' }) },
+      brews,
+      'en',
+    );
+    expect(brews).not.toHaveBeenCalled();
+  });
+
   it('has no last use and no grind size without brews', () => {
     const facts = millCardFacts(mill(), undefined, () => [], 'en');
     expect(facts.brews).toBe(0);
@@ -87,7 +148,7 @@ describe('millCardFacts', () => {
     ).toBeUndefined();
   });
 
-  it('reads the brews only for a grinder with two active burrs, and names the installed ones', () => {
+  it('names the installed burrs of a grinder with two active ones without reading its brews', () => {
     const base = {
       config: { uuid: 'm1', unix_timestamp: 100 },
       name: 'Original',
@@ -98,6 +159,7 @@ describe('millCardFacts', () => {
       config: { uuid: 'b2', unix_timestamp: 200 },
       name: 'SSP MP',
       archived: false,
+      installed_at: 300,
       grind_scale: { kind: 'clicks' as const, min: 0, max: 80, rc: true },
     };
     const number = { kind: 'number' as const, min: 0, max: 90 };
@@ -114,7 +176,6 @@ describe('millCardFacts', () => {
     expect(facts.scaleKey).toBe('MILL_SCALE_KIND_NUMBER');
     expect(facts.lastGrind).toBe('30');
 
-    brews.calls.reset();
     const one = millCardFacts(
       mill({ grind_scale: number, burrs: [base, { ...ssp, archived: true }] }),
       { brews: 1, lastBrew: brew({ grind_size: '30' }) },

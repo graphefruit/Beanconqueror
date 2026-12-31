@@ -159,7 +159,7 @@ describe('the one list of the fields', () => {
     };
 
     expect(BREW_ORDER_FIELDS.filter((key) => BREW_FIELDS[key].always)).toEqual(
-      brewFieldRows(sets, false)
+      brewFieldRows(sets, false, { fresh: [], repeated: [] })
         .filter((row) => row.always)
         .map(({ key }) => key),
     );

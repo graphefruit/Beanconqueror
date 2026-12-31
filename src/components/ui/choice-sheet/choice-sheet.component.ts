@@ -18,6 +18,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { PlainListDirective } from '../../../directive/plain-list.directive';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../sheet/open-sheet';
 
@@ -126,6 +127,7 @@ export async function openChosen<T>(
     IonList,
     IonRadio,
     IonRadioGroup,
+    PlainListDirective,
     SheetHeadComponent,
   ],
   template: `
@@ -151,7 +153,7 @@ export async function openChosen<T>(
             [attr.role]="headId ? 'group' : null"
             [attr.aria-labelledby]="headId"
           >
-            <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+            <ion-list class="bq-rows bq-choice bq-choice-rows" inset plainList>
               @for (option of section.options; track $index) {
                 <ion-item lines="none">
                   <ion-radio

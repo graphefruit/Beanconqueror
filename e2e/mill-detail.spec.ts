@@ -69,7 +69,7 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
     page.getByRole('heading', { level: 2, name: 'Grind size per bean' }),
   ).toBeVisible();
   const row = page.getByRole('button', {
-    name: `${BEANS.overused}, V60, 3 brews, 14 to 16 clicks, mostly 16 clicks, show brews`,
+    name: `${BEANS.overused}, V60, 3 brews, last 16 clicks, 14 to 16 clicks, show brews`,
   });
   await expect(row).toBeVisible();
   await expectNoAxeViolations(page);

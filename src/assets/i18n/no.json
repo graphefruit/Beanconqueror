@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Definer hvilken kvalitet bildene dine skal lagres i. Dette kan redusere datamengden.",
     "PAGE_SETTINGS_BREW_RATING": "Vurdering av brygg",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Er standardskalaen \"0 til 5\" ikke riktig for deg? Du kan i stedet bruke en skala fra 0 til 100.",
-    "UPDATE_ENTRY_OF": "Oppdater oppføring {{index}} av {{count}}",
     "SHARE": "Del",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Dele filtilgang kreves",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "For at appen skal fungere fullt ut ber vi deg godkjenne filtilgang. Uten dette vil det være problemer med å bruke appen. Dette er spesielt nødvendig for det automatiske sikkerhetskopieringssystemet.",
@@ -831,7 +830,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Listevisningsparametre",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Listevisningsparametre",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Bestem hvilke parametre som skal vises på infoflisene i listevisningen",
-    "IGNORE_ANOMALY_VALUES": "Ingorer avviksverdier",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "For eksempel: Rører i en kopp stående på vekten",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favoritt lagt til",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Favoritt fjernet",
@@ -1060,10 +1058,8 @@
     "SHARE_BEAN_URL": "Del som URL",
     "SHARE_BEAN_IMAGE": "Del som bilde",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Stopp bryggingen automatisk",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Denne innstillingen brukes kun for brygg av typen 'espresso'. Bryggingen vil automatisk stoppe når det ikke registreres noe gjennomstrømming.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Bryggeforholdet vil bli utregnet med denne verdien for alle brygg, men ikke for typen \"espresso\"",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Bryggeforholdet vil kun utregnes med denne verdien for brygg av typen \"espresso\"",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION": "Gjennomstrømmingshastighet som bryggingen skal stoppes på. Brygget vil kun stoppes når det har gått minimum 5 sekunder, 5 gram er i koppen eller hvis du har angitt vekten av kvernet kaffe - minst et bryggeforhold på 1:1 oppnås (feks 18g inn, 18g ut). Etter at disse forholdene er møtt, vil den minste gjennomstrømmingshastigheten som er angitt her, bli sjekket",
     "POPOVER_BEST_BREW": "Beste brygg",
     "PAGE_SETTINGS_BEST_BREW": "Aktiver beste brygg",
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Merk ditt beste brygg for en bestemt bønne. Hver bønne kan bare ha ett beste brygg, i stedet for flere favoritter.",
@@ -1266,7 +1262,6 @@
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Tube",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Oppbevart i",
     "BEAN_DATA_FROZEN_NOTE": "Nedfrysingsmerknader",
-    "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Når du aktiverer dette, vil grafen være ett sekund på etterskudd",
     "IMPORT_SHOT_FROM_METICULOUS": "Importér et brygg",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Opplasting av Excel-arket er fullført og importert til ny(e) bønneoppføring(er). God brygging!",
     "IMPORT_UNSUCCESSFULLY": "Importen feilet",
@@ -1338,7 +1333,6 @@
     "BEAN_SORT_INFORMATION_REGION": "Region",
     "BEAN_SORT_INFORMATION_VARIETY": "Varietet",
     "BEAN_SORT_INFORMATION_PROCESSING": "Foredling",
-    "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED": "Denne funksjonen har blitt deaktivert på grunn av problemer. Vennligst bruk løsningen for ignorer gjeldende vekt som er mye bedre totalt sett",
     "PAGE_SETTINGS_LANGUAGE_NORWEGIAN": "Norsk",
     "VISUALIZER_SHOT_IMPORT_FAILED": "Visualizer brygg-import feilet",
     "PAGE_SETTINGS_LANGUAGE_PORTUGUESE": "Portugisisk",
@@ -1748,5 +1742,8 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Forhåndsutfyller målvekt hver gang du starter et brygg. Du kan fortsatt overstyre den per brygg. Angi 0 for å deaktivere.",
         "PREDICTIVE_MODE": "Prediktiv stopp (lærer av hvert brygg)",
         "PREDICTIVE_MODE_TOOLTIP": "I stedet for å avslutte nøyaktig ved målvekten, avslutter appen litt tidlig for å kompensere for drypp-gjennomstrømning. Forsinkelsestiden læres automatisk på tvers av brygg – sett 36 g, første shot gir 38 g, neste shot ~37 g, og konvergerer mot 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D.\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
+    "STATISTIC_AXIS_DAY": "D."
 }

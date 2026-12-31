@@ -7,14 +7,15 @@ import {
   burrForSave,
   burrIdOfBrew,
   burrOfBrew,
-  BurrUse,
   burrUses,
   installedBurr,
+  keepingInstalled,
   keptBurrs,
   scaleChangeQuestion,
   shownBurrName,
   showsBurrChoice,
   takenBurr,
+  withInstalled,
 } from '../burr-rules';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -80,11 +81,6 @@ function brew(fields: {
   };
 }
 
-const uses = (entries: [string, number][]) =>
-  new Map<string, Pick<BurrUse, 'lastAt'>>(
-    entries.map(([id, lastAt]) => [id, { lastAt }]),
-  );
-
 describe('burr rules', () => {
   describe('activeBurrs and showsBurrChoice', () => {
     it('leaves out archived burrs and offers a choice from two active ones', () => {
@@ -127,31 +123,72 @@ describe('burr rules', () => {
   });
 
   describe('installedBurr (rule 7)', () => {
-    it('is the active burrs used, installed or added last', () => {
-      const df64 = mill([BASE, SSP]);
-      expect(installedBurr(df64, uses([]))).toBe(SSP);
-      expect(installedBurr(df64, uses([['df64', CREATED + 900]]))).toBe(BASE);
-      const installed = mill([{ ...BASE, installed_at: CREATED + 1000 }, SSP]);
-      expect(installedBurr(installed, uses([['ssp', CREATED + 999]]))).toBe(
-        installed.burrs[0],
-      );
+    const at = (one: IMillBurr, installed_at: unknown) =>
+      ({ ...one, installed_at }) as IMillBurr;
+
+    it('is the active burrs the user installed last', () => {
+      const df64 = mill([at(BASE, CREATED + 1000), at(SSP, CREATED + 999)]);
+      expect(installedBurr(df64)).toBe(df64.burrs[0]);
     });
 
-    it('counts milliseconds as seconds and lets other burrs win a tie', () => {
-      const df64 = mill([
-        { ...BASE, installed_at: (CREATED + 500) * 1000 },
-        SSP,
-      ]);
-      expect(installedBurr(df64, uses([]))).toBe(SSP);
+    it('is the base burrs until the user installs others, whatever was added or used since', () => {
+      expect(installedBurr(mill([SSP, BASE]))).toBe(BASE);
+    });
+
+    it('is the ones added first once the base burrs are archived', () => {
+      const later = burr('mp', { at: CREATED + 900 });
+      expect(
+        installedBurr(mill([{ ...BASE, archived: true }, later, SSP])),
+      ).toBe(SSP);
+    });
+
+    it('counts milliseconds as seconds and reads damaged times as none', () => {
+      const old = mill([BASE, at(SSP, (CREATED + 5) * 1000)]);
+      expect(installedBurr(old)?.name).toBe('SSP');
+      const later = mill([at(BASE, CREATED + 6), ...old.burrs.slice(1)]);
+      expect(installedBurr(later)?.name).toBe('Original');
+      for (const damaged of ['x', null, NaN, 0, -5]) {
+        expect(installedBurr(mill([BASE, at(SSP, damaged)]))).toBe(BASE);
+      }
     });
 
     it('never is archived burrs, and none without burrs', () => {
-      const df64 = mill([BASE, { ...SSP, archived: true }]);
-      expect(installedBurr(df64, uses([['ssp', CREATED + 9999]]))).toBe(BASE);
+      const archived = { ...at(SSP, CREATED + 9999), archived: true };
+      expect(installedBurr(mill([BASE, archived]))).toBe(BASE);
       expect(
-        installedBurr(mill([{ ...BASE, archived: true }]), uses([])),
+        installedBurr(mill([{ ...BASE, archived: true }])),
       ).toBeUndefined();
-      expect(installedBurr(mill(), uses([]))).toBeUndefined();
+      expect(installedBurr(mill())).toBeUndefined();
+    });
+  });
+
+  describe('withInstalled and keepingInstalled', () => {
+    it('installs burrs after all others, also with a clock that is slow', () => {
+      const burrs = [{ ...BASE, installed_at: CREATED + 1000 }, SSP];
+      expect(withInstalled(burrs, 'ssp', CREATED)[1].installed_at).toBe(
+        CREATED + 1001,
+      );
+      expect(withInstalled(burrs, 'ssp', CREATED + 5000)[1].installed_at).toBe(
+        CREATED + 5000,
+      );
+      expect(withInstalled(burrs, 'ssp', CREATED)[0]).toBe(burrs[0]);
+      expect(SSP.installed_at).toBeUndefined();
+    });
+
+    it('keeps the installed ones in when restored burrs were installed once', () => {
+      const old = burr('old', { archived: true, installed_at: CREATED + 50 });
+      const restored = [BASE, { ...old, archived: false }];
+
+      const kept = keepingInstalled(mill([BASE, old]), restored, CREATED);
+
+      expect(installedBurr(mill(restored))?.name).toBe('old');
+      expect(installedBurr(mill(kept))?.name).toBe('Original');
+    });
+
+    it('writes nothing where the same ones stay installed', () => {
+      expect(
+        keepingInstalled(mill([BASE]), [BASE, SSP], CREATED + 900),
+      ).toEqual([BASE, SSP]);
     });
   });
 
@@ -172,69 +209,60 @@ describe('burr rules', () => {
   });
 
   describe('burrForSave (rules 5 and 6)', () => {
-    const df64 = mill([BASE, SSP]);
-    const none = () => uses([]);
+    const df64 = mill([BASE, { ...SSP, installed_at: CREATED + 600 }]);
 
     it('gives a new brew without burrs the installed ones', () => {
-      expect(burrForSave(df64, brew({}), undefined, none)).toBe('ssp');
-      const baseLast = () => uses([['df64', CREATED + 900]]);
-      expect(burrForSave(df64, brew({}), undefined, baseLast)).toBeUndefined();
+      expect(burrForSave(df64, brew({}), undefined)).toBe('ssp');
+      expect(
+        burrForSave(mill([BASE, SSP]), brew({}), undefined),
+      ).toBeUndefined();
     });
 
     it('keeps the active burrs of the grinder a new brew was made with', () => {
       expect(
-        burrForSave(df64, brew({ burr: 'df64' }), undefined, none),
+        burrForSave(df64, brew({ burr: 'df64' }), undefined),
       ).toBeUndefined();
-      const lookups = jasmine.createSpy('uses').and.callFake(none);
-      expect(burrForSave(df64, brew({ burr: 'ssp' }), undefined, lookups)).toBe(
-        'ssp',
-      );
-      expect(lookups).not.toHaveBeenCalled();
+      expect(burrForSave(df64, brew({ burr: 'ssp' }), undefined)).toBe('ssp');
     });
 
     it('gives a repeated brew with archived or foreign burrs the installed ones', () => {
       const archived = mill([BASE, { ...SSP, archived: true }]);
       expect(
-        burrForSave(archived, brew({ burr: 'ssp' }), undefined, none),
+        burrForSave(archived, brew({ burr: 'ssp' }), undefined),
       ).toBeUndefined();
-      expect(burrForSave(df64, brew({ burr: 'x' }), undefined, none)).toBe(
-        'ssp',
-      );
+      expect(burrForSave(df64, brew({ burr: 'x' }), undefined)).toBe('ssp');
     });
 
     it('stores no burrs for grinders without burrs', () => {
-      expect(burrForSave(mill(), brew({}), undefined, none)).toBeUndefined();
+      expect(burrForSave(mill(), brew({}), undefined)).toBeUndefined();
       expect(
-        burrForSave(undefined, brew({ mill: 'gone' }), undefined, none),
+        burrForSave(undefined, brew({ mill: 'gone' }), undefined),
       ).toBeUndefined();
     });
 
     it('never changes the burrs of an edited brew of the same grinder', () => {
       const archived = mill([BASE, { ...SSP, archived: true }]);
       const stored = brew({ burr: 'ssp' });
-      const lookups = jasmine.createSpy('uses').and.callFake(none);
-      expect(burrForSave(archived, { ...stored }, stored, lookups)).toBe('ssp');
+      expect(burrForSave(archived, { ...stored }, stored)).toBe('ssp');
       const old = brew({});
-      expect(burrForSave(df64, { ...old }, old, lookups)).toBeUndefined();
+      expect(burrForSave(df64, { ...old }, old)).toBeUndefined();
       const foreign = brew({ burr: 'x' });
-      expect(burrForSave(df64, { ...foreign }, foreign, lookups)).toBe('x');
-      expect(lookups).not.toHaveBeenCalled();
+      expect(burrForSave(df64, { ...foreign }, foreign)).toBe('x');
     });
 
     it('gives an edited brew moved to another grinder its installed burrs', () => {
       const stored = brew({ mill: 'c40', burr: 'rc' });
-      expect(burrForSave(df64, { ...stored, mill: 'df64' }, stored, none)).toBe(
+      expect(burrForSave(df64, { ...stored, mill: 'df64' }, stored)).toBe(
         'ssp',
       );
       expect(
-        burrForSave(mill(), { ...stored, mill: 'df64' }, stored, none),
+        burrForSave(mill(), { ...stored, mill: 'df64' }, stored),
       ).toBeUndefined();
       expect(
         burrForSave(
           df64,
           { ...stored, mill: 'df64', mill_burr: 'df64' },
           stored,
-          none,
         ),
       ).toBeUndefined();
     });
@@ -269,6 +297,30 @@ describe('burr rules', () => {
         grams: 15,
       });
       expect(result.size).toBe(2);
+    });
+
+    it('takes the last grind size entered, also where a later brew has none', () => {
+      const result = burrUses(
+        [
+          { ...brew({ at: CREATED + 10, grind: '14.5' }), mill_speed: 900 },
+          brew({ at: CREATED + 10, grind: '15' }),
+          brew({ at: CREATED + 30, grind: '' }),
+          brew({ at: CREATED + 20, grind: '0' }),
+          brew({ at: (CREATED + 5) * 1000, burr: 'ssp', grind: '38' }),
+          brew({ at: CREATED + 6, burr: 'ssp', grind: '39' }),
+        ],
+        mill([BASE, SSP]),
+      );
+      // The last use counts without a grind size; of two at the same time
+      // the one stored first gives the grind size.
+      expect(result.get('df64')).toEqual(
+        jasmine.objectContaining({
+          lastAt: CREATED + 30,
+          lastGrind: '14.5',
+          lastSpeed: 900,
+        }),
+      );
+      expect(result.get('ssp')?.lastGrind).toBe('39');
     });
 
     it('keys a grinder without burrs by its own uuid', () => {
@@ -336,6 +388,34 @@ describe('burr rules', () => {
         'name',
       ]);
       expect(df64.burrs.length).toBe(2);
+    });
+  });
+
+  describe('addedBurrs and the installed ones', () => {
+    const add = {
+      uuid: 'new',
+      name: 'MP',
+      now: CREATED + 777,
+      baseName: 'Original',
+      hasBrews: true,
+    };
+
+    it('leaves the installed ones in, also when new burrs seem older', () => {
+      for (const burrs of [
+        undefined,
+        [BASE, SSP],
+        [{ ...BASE, archived: true }, SSP],
+      ]) {
+        const before = installedBurr(mill(burrs))?.config.uuid ?? 'df64';
+        const after = mill(addedBurrs(mill(burrs), { ...add, now: 5 }));
+        expect(installedBurr(after)?.config.uuid).toBe(before);
+      }
+    });
+
+    it('installs new burrs the grinder was rebuilt with', () => {
+      const old = mill([BASE, { ...SSP, installed_at: CREATED + 9000 }]);
+      const after = mill(addedBurrs(old, { ...add, installed: true }));
+      expect(installedBurr(after)?.config.uuid).toBe('new');
     });
   });
 
@@ -417,7 +497,6 @@ describe('burr rules', () => {
     }
     const started = performance.now();
     const result = burrUses(many, df64);
-    installedBurr(df64, result);
     expect(performance.now() - started).toBeLessThan(150);
     expect(result.get('ssp').brews).toBe(7500);
   });
@@ -444,7 +523,8 @@ describe('burrChoices', () => {
   });
 
   it('gives a row per active burrs with its last grind and marks the installed one', () => {
-    const df64 = mill([BASE, burr('old', { archived: true }), SSP], {
+    const installed = { ...SSP, installed_at: CREATED + 1 };
+    const df64 = mill([BASE, burr('old', { archived: true }), installed], {
       name: 'DF64',
     });
     const brews = [
@@ -458,6 +538,19 @@ describe('burrChoices', () => {
       { burr: 'df64', name: 'Original', lastGrind: '14', installed: false },
       { burr: 'ssp', name: 'SSP', lastGrind: '380', installed: true },
     ]);
+  });
+
+  it('gives the grind entered last where the latest brew has none', () => {
+    const brews = [
+      brew({ at: CREATED + 600, grind: '14.5' }),
+      brew({ at: CREATED + 700, grind: '' }),
+      brew({ at: CREATED + 800, grind: '0' }),
+      brew({ at: CREATED + 900, burr: 'ssp', grind: '' }),
+    ];
+
+    expect(
+      burrChoices(mill([BASE, SSP]), brews).map((row) => row.lastGrind),
+    ).toEqual(['14.5', '']);
   });
 
   it('keeps the archived burrs of an edited brew as a row of its own', () => {
@@ -485,8 +578,8 @@ describe('burrChoices', () => {
   it('names burrs without a name by nothing and a burr never used by no grind', () => {
     const df64 = mill([{ ...BASE, name: undefined }, SSP]);
     expect(burrChoices(df64, [])).toEqual([
-      { burr: 'df64', name: '', lastGrind: '', installed: false },
-      { burr: 'ssp', name: 'SSP', lastGrind: '', installed: true },
+      { burr: 'df64', name: '', lastGrind: '', installed: true },
+      { burr: 'ssp', name: 'SSP', lastGrind: '', installed: false },
     ]);
   });
 });

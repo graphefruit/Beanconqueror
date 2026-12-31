@@ -20,6 +20,8 @@ const DETAIL: ActionEntry<MILL_ACTION> = {
 /** What the menu of a grinder depends on besides the grinder. */
 export interface MillMenuContext {
   readonly brews: number;
+  /** Other burrs can be installed: there are two active ones. */
+  readonly changeBurrs?: boolean;
   /** Merging is offered: the grinder is current, and another one is. */
   readonly merge?: boolean;
   /** Burrs can be split off, or the archived grinder was merged. */
@@ -35,6 +37,11 @@ function shown(entries: readonly [ActionEntry<MILL_ACTION>, boolean][]) {
 }
 
 const A = MILL_ACTION;
+const CHANGE_BURRS: ActionEntry<MILL_ACTION> = {
+  role: A.CHANGE_BURRS,
+  translationKey: 'MILL_BURR_CHANGE',
+  icon: 'swap-horizontal-outline',
+};
 const SPLIT: ActionEntry<MILL_ACTION> = {
   role: A.SPLIT,
   translationKey: 'MILL_SPLIT',
@@ -77,14 +84,14 @@ const DELETE: ActionEntry<MILL_ACTION> = {
 
 const MILL_SHEET: SheetOrder<MILL_ACTION> = {
   head: [A.DETAIL, A.EDIT],
-  byUse: [A.SHOW_BREWS, A.SPLIT, A.MERGE],
+  byUse: [A.SHOW_BREWS, A.CHANGE_BURRS, A.SPLIT, A.MERGE],
   end: [A.ARCHIVE, A.UNARCHIVE, A.DELETE],
 };
 
 /**
  * The sheet "More actions" of a grinder card or of the grinder detail, in
- * groups: details and editing on top, then the brews, splitting and
- * merging, then archiving or restoring and deleting last (`sheetGroups`).
+ * groups: details and editing on top, then the brews, changing
+ * burrs, splitting and merging, then archiving or restoring and deleting last (`sheetGroups`).
  */
 export function millMenu(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
@@ -101,6 +108,7 @@ export function millMenu(
       [DETAIL, context.inDetail !== true],
       [EDIT, true],
       [brews, context.brews > 0],
+      [CHANGE_BURRS, context.changeBurrs === true],
       [SPLIT, context.split === true],
       [MERGE, !isArchived(mill) && context.merge === true],
       [ARCHIVE, !isArchived(mill)],

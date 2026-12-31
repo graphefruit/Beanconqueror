@@ -44,13 +44,19 @@ function brew(values: Record<string, unknown>) {
   };
 }
 
+function bean(uuid: string, name: string, values: object = {}) {
+  return { config: { uuid }, name, finished: false, ...values };
+}
+
 describe('MillGrindStatsComponent', () => {
   let brews: Record<string, unknown>[];
   let settings: ReturnType<typeof signal<ISettings>>;
   let showAssociatedBrews: jasmine.Spy;
+  let beans: ReturnType<typeof signal<object[]>>;
 
   beforeEach(() => {
     brews = [];
+    beans = signal([bean('guji', 'Guji'), bean('kenia', 'Kenia')]);
     settings = signal<ISettings>(new Settings());
     showAssociatedBrews = jasmine
       .createSpy('showAssociatedBrews')
@@ -63,12 +69,7 @@ describe('MillGrindStatsComponent', () => {
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => brews } },
         {
           provide: BeanStore,
-          useValue: {
-            entries: signal([
-              { config: { uuid: 'guji' }, name: 'Guji' },
-              { config: { uuid: 'kenia' }, name: 'Kenia' },
-            ]),
-          },
+          useValue: { entries: beans },
         },
         {
           provide: PreparationStore,
@@ -112,15 +113,12 @@ describe('MillGrindStatsComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(texts(element, 'button.line .visually-hidden')).toEqual([
-      'Guji, V60, 4 brews, 22 to 25 clicks, mostly 24 clicks, best brew 4.5 of 5 stars at 24 clicks, show brews',
+      'Guji, V60, 4 brews, last 25 clicks, 22 to 25 clicks, mostly 24 clicks, best brew 4.5 of 5 stars at 24 clicks, show brews',
     ]);
-    expect(texts(element, 'button.line .top > *')).toEqual([
-      'Guji',
-      'mostly 24',
-    ]);
+    expect(texts(element, 'button.line .top > *')).toEqual(['Guji', 'last 25']);
     expect(texts(element, 'button.line .bottom > *')).toEqual([
       'V60 · 4×',
-      '22–25 · best ★ 4.5 at 24',
+      '22–25, mostly 24 · best ★ 4.5 at 24',
     ]);
     // A list, not a slider: no bar, no axis, no legend of marks.
     for (const drawn of ['.track', '.range', '.dot', '.axis', '.legend']) {
@@ -140,7 +138,7 @@ describe('MillGrindStatsComponent', () => {
       '14',
     ]);
     expect(texts(element, 'button.line .visually-hidden')).toEqual([
-      'Guji, V60, 2 brews, 14 clicks, mostly 14 clicks, show brews',
+      'Guji, V60, 2 brews, last 14 clicks, 14 clicks, show brews',
     ]);
   });
 
@@ -148,6 +146,7 @@ describe('MillGrindStatsComponent', () => {
     brews = [
       brew({ grind_size: '24' }),
       brew({ method_of_preparation: 'aero', bean: 'kenia', grind_size: '12' }),
+      brew({ method_of_preparation: 'aero', bean: 'guji', grind_size: '14' }),
       brew({ method_of_preparation: 'aero', bean: 'kenia', grind_size: '14' }),
     ];
     const fixture = await render(entry({}));
@@ -158,9 +157,106 @@ describe('MillGrindStatsComponent', () => {
       'AeroPress · 2',
       'V60 · 1',
     ]);
-    element.querySelectorAll<HTMLElement>('[role="radio"]')[2].click();
+    element.querySelectorAll<HTMLElement>('[role="radio"]')[1].click();
     await fixture.whenStable();
-    expect(texts(element, 'button.line .bean')).toEqual(['Guji']);
+    expect(texts(element, 'button.line .bean')).toEqual(['Kenia', 'Guji']);
+  });
+
+  it('falls back to all when the chosen preparation has no row left', async () => {
+    beans.update((all) => [...all, bean('huila', 'Huila')]);
+    brews = [
+      brew({}),
+      brew({ method_of_preparation: 'aero', bean: 'kenia' }),
+      brew({ method_of_preparation: 'chemex', bean: 'huila' }),
+    ];
+    const fixture = await render(entry({}));
+    const element = fixture.nativeElement as HTMLElement;
+    const chosen = () => texts(element, '[aria-checked="true"]');
+    [...element.querySelectorAll<HTMLElement>('[role="radio"]')]
+      .find((chip) => chip.textContent?.includes('AeroPress'))
+      ?.click();
+    await fixture.whenStable();
+    expect(chosen()).toEqual(['AeroPress · 1']);
+
+    beans.set([
+      bean('guji', 'Guji'),
+      bean('kenia', 'Kenia', { finished: true }),
+      bean('huila', 'Huila'),
+    ]);
+    await fixture.whenStable();
+    expect(chosen()).toEqual(['All · 2']);
+    expect(texts(element, 'button.line .bean')).toEqual(['Huila', 'Guji']);
+  });
+
+  it('shows beans in stock, further ones and frozen ones under a heading each, no archived or deleted ones', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    beans.set([
+      ...names.map((name) => bean(name, name.toUpperCase())),
+      bean('ice', 'Ice', { frozenDate: '2026-01-01T08:00:00.000Z' }),
+      bean('past', 'Past', { finished: true }),
+    ]);
+    brews = ['past', 'gone', 'ice', ...names].map((uuid) =>
+      brew({ bean: uuid, rating: uuid === 'past' ? 5 : 0 }),
+    );
+    // A preparation with brews of an archived bean only gets no chip.
+    brews.push(brew({ bean: 'past', method_of_preparation: 'aero' }));
+    const fixture = await render(entry({}));
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(texts(element, 'button.line .bean')).toEqual([
+      'G',
+      'F',
+      'E',
+      'D',
+      'C',
+      'B',
+      'A',
+      'Ice',
+    ]);
+    expect(texts(element, 'h3')).toEqual(['More · 2', 'Frozen · 1']);
+    expect(element.querySelector('app-chip-group')).toBeNull();
+    // The best brews are those of all beans.
+    expect(texts(element, '.best-text')[0]).toMatch(/^Past V60/);
+  });
+
+  it('says that all beans are archived, of the grinder or of its burrs', async () => {
+    beans.set([
+      bean('guji', 'Guji', { finished: true }),
+      bean('kenia', 'Kenia'),
+    ]);
+    brews = [brew({})];
+    let fixture = await render(entry({}));
+    const notes = () =>
+      texts(fixture.nativeElement as HTMLElement, '.bq-card .note');
+    expect(notes()).toEqual(['All beans of this grinder are archived.']);
+
+    const burrs = ['c40', 'ssp', 'new'].map((uuid): IMillBurr => ({
+      config: { uuid, unix_timestamp: 1 },
+      name: uuid,
+      archived: false,
+    }));
+    brews.push(brew({ mill_burr: 'ssp', bean: 'kenia' }));
+    fixture = await render(entry({ burrs }));
+    expect(notes()).toEqual([
+      'All beans of these burrs are archived.',
+      'No brews with these burrs yet.',
+    ]);
+  });
+
+  it('shows a last setting that is text or was entered before an empty one', async () => {
+    brews = [
+      brew({ grind_size: '24' }),
+      brew({ grind_size: ' 24 fine ' }),
+      brew({ grind_size: '' }),
+      brew({ bean: 'kenia', grind_size: '' }),
+    ];
+    const fixture = await render(entry({}));
+    const element = fixture.nativeElement as HTMLElement;
+    expect(texts(element, 'button.line .visually-hidden')).toEqual([
+      'Kenia, V60, 1 brew, grind sizes as text, show brews',
+      'Guji, V60, 3 brews, last 24 fine, 24 clicks, mostly 24 clicks, show brews',
+    ]);
+    expect(texts(element, 'button.line .last')).toEqual(['last 24 fine']);
   });
 
   it('opens the brews of a row, narrowed to its bean, preparation and burrs', async () => {
@@ -199,7 +295,7 @@ describe('MillGrindStatsComponent', () => {
 
     expect(texts(element, 'h3')).toEqual(['Original', 'Red Clix']);
     expect(texts(element, 'button.line .visually-hidden')[1]).toContain(
-      'burrs Red Clix, 1 brew, 38 clicks, mostly 38 clicks',
+      'burrs Red Clix, 1 brew, last 38 clicks, 38 clicks, show brews',
     );
   });
 

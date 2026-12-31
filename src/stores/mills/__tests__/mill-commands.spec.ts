@@ -288,14 +288,16 @@ describe('MillCommands', () => {
       finish();
       await imported;
 
-      expect(await split).toBe(storedOne('c').name);
+      expect(await split).toEqual({ name: storedOne('c').name });
       expect(placed()).toEqual([['b5', 'c', '']]);
     });
 
     it('splits the burrs back: every brew where it was before', async () => {
       await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
 
-      expect(await commands.split('a', 'c')).toBe(storedOne('c').name);
+      expect(await commands.split('a', 'c')).toEqual({
+        name: storedOne('c').name,
+      });
 
       expect(placed()).toEqual([
         ['b1', 'a', ''],
@@ -335,10 +337,42 @@ describe('MillCommands', () => {
       ]);
       await TestBed.inject(UIBrewStorage).initializeStorage();
 
-      expect(await commands.split('a', uuid)).toBe('Red Clix');
+      expect(await commands.split('a', uuid)).toEqual({ name: 'Red Clix' });
 
       expect(storedOne(uuid).name).toBe('Red Clix');
       expect(placed()).toEqual([['b1', uuid, '']]);
+    });
+
+    it('installs the burrs asked for and names those installed once they are split off', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+      const writes = db.writes('BREWS');
+
+      expect(await commands.installBurr('a', 'c')).toBeTrue();
+
+      expect(storedOne('a').burrs.map((burr) => burr.installed_at)).toEqual([
+        undefined,
+        NOW / 1000,
+      ]);
+      expect(db.writes('BREWS')).toBe(writes);
+      expect(await commands.split('a', 'c')).toEqual({
+        name: storedOne('c').name,
+        installed: 'Original',
+      });
+    });
+
+    it('installs no burrs that are archived, unknown or cannot be saved', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+      const before = JSON.stringify(storedOne('a'));
+
+      expect(await commands.installBurr('a', 'x')).toBeFalse();
+      expect(await commands.installBurr('x', 'c')).toBeFalse();
+      db.failingWrites.add('MILL');
+      expect(await commands.installBurr('a', 'c')).toBeFalse();
+      db.failingWrites.delete('MILL');
+      expect(JSON.stringify(storedOne('a'))).toBe(before);
+
+      await commands.split('a', 'c');
+      expect(await commands.installBurr('a', 'c')).toBeFalse();
     });
 
     it('takes the burrs back when the brews cannot be saved', async () => {

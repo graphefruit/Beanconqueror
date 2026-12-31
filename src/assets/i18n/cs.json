@@ -561,7 +561,6 @@
     "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP": "Určete, v jaké kvalitě mají být vaše obrázky ukládány. To může snížit vaši spotřebu dat.",
     "PAGE_SETTINGS_BREW_RATING": "Hodnocení přípravy nápoje",
     "PAGE_SETTINGS_BREW_RATING_TOOLTIP": "Není pro vás výchozí hodnocení „-1 až 5“ to pravé? Místo toho můžete použít škálu „-1 až 100“",
-    "UPDATE_ENTRY_OF": "Aktualizovat vstup {{index}} z {{count}}",
     "SHARE": "Sdílet",
     "ANDROID_FILE_ACCESS_NEEDED_TITLE": "Vyžadován přístup ke sdílení souborům",
     "ANDROID_FILE_ACCESS_NEEDED_DESCRIPTION": "Aby mohla aplikace plně fungovat, žádáme Vás o autorizaci přístupu k souborům. V opačném případě budou s používáním aplikace problémy. Je to potřeba zejména pro systém automatického zálohování.",
@@ -831,7 +830,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Parametry zobrazení seznamu",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Parametry zobrazení seznamu",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Rozhodněte, které parametry se mají zobrazovat na dlaždicích zobrazení seznamu",
-    "IGNORE_ANOMALY_VALUES": "Ignoruj odchýlené hodnoty",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Například: Kroužení šálkem na váze",
     "TOAST_BEAN_FAVOURITE_ADDED": "Oblíbené přidáno",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Oblíbená položka odstraněna",
@@ -1060,10 +1058,8 @@
     "SHARE_BEAN_URL": "Sdílet jako URL",
     "SHARE_BEAN_IMAGE": "Sdílet jako obrázek",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso – Automatické zastavení extrakce",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Toto nastavení se používá pouze pro nápoje typu „espresso“. Extrakce se automaticky zastaví, jakmile není detekován žádný průtok.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Poměr přípravy se pro všechny nápoje vypočítá s touto hodnotou, ale ne pro typ „espresso“",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Poměr extrakce bude vypočítán s touto hodnotou pouze u nápojů typu „espresso“",
-    "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION": "Průtok, při kterém by se měl nálev zastavit. Nálev bude zastaven pouze tehdy, když uplynulo alespoň 5 sekund, v šálku je alespoň 5 g nebo – pokud jste zadali hmotnost mleté kávy – je dosaženo alespoň poměru extrakce 1:1 (např. 18 g dovnitř, 18 g ven). Jakmile jsou tyto podmínky splněny, zkontroluje se zde nastavený minimální průtok.",
     "POPOVER_BEST_BREW": "Nejlepší příprava vaření",
     "PAGE_SETTINGS_BEST_BREW": "Aktivujte nejlepší přípravu várky",
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Označte nejlepší způsob přípravy pro konkrétní zrnko. Každé zrnko může mít jen jeden nejlepší způsob přípravy místo více oblíbených.",
@@ -1266,7 +1262,6 @@
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Skumavka",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ zamražovacího úložiště",
     "BEAN_DATA_FROZEN_NOTE": "Poznámky o zmražení",
-    "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Aktivací této funkce vznikne graf, který bude o jednu sekundu pozadu",
     "IMPORT_SHOT_FROM_METICULOUS": "Importovat Shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Všechny nalezené položky v seznamu Excelu byly přeměněny na nové zrna, užijte si lahodný nápoj!",
     "IMPORT_UNSUCCESSFULLY": "Import byl neúspěšný",
@@ -1338,7 +1333,6 @@
     "BEAN_SORT_INFORMATION_REGION": "Region",
     "BEAN_SORT_INFORMATION_VARIETY": "Výběr",
     "BEAN_SORT_INFORMATION_PROCESSING": "Zpracovávání",
-    "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED": "Tato funkce byla zakázána z důvodu problémů. Použijte prosím řešení: Ignoruj aktuální hmotnost, je to celkově mnohem lepší.",
     "PAGE_SETTINGS_LANGUAGE_NORWEGIAN": "Norština",
     "VISUALIZER_SHOT_IMPORT_FAILED": "Import Shotu do Visualizeru se nezdařil",
     "PAGE_SETTINGS_LANGUAGE_PORTUGUESE": "Portugalština",
@@ -1748,5 +1742,8 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Při každém spuštění vaření se přednastaví cílová hmotnost. Tuto hodnotu lze u každého vaření individuálně změnit. Chcete-li tuto funkci deaktivovat, nastavte hodnotu na 0.",
         "PREDICTIVE_MODE": "Prediktivní zastavení (učí se z každého vaření)",
         "PREDICTIVE_MODE_TOOLTIP": "Místo toho, aby aplikace dávkovala přesně cílovou hmotnost, spouští dávkování o něco dříve, aby kompenzovala prosakování. Časový předstih se automaticky učí na základě jednotlivých dávek – při nastavení 36 g je první dávka 38 g, další ~37 g, až se hodnota ustálí na 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D.\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
+    "STATISTIC_AXIS_DAY": "D."
 }

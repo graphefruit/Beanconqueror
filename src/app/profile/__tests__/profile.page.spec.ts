@@ -14,13 +14,14 @@ import { NEVER, of } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
-import { BluetoothTypes } from '../../../classes/devices/types';
+import { BluetoothTypes, ScaleType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { Water } from '../../../classes/water/water';
 import LINK_TRACKING from '../../../data/tracking/linkTracking';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
+import { environment } from '../../../environments/environment';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
@@ -142,6 +143,7 @@ describe('ProfilePage', () => {
   let getTranslation: jasmine.Spy;
   const split = signal(false);
   let backupAt: number | undefined;
+  const speech = { available: false };
   const stored = {
     settings: signal(plain<ISettings>(new Settings())),
     preparations: signal<readonly DeepReadonly<IPreparation>[]>([]),
@@ -174,6 +176,7 @@ describe('ProfilePage', () => {
       .and.callFake(() => of(en));
     split.set(false);
     backupAt = undefined;
+    speech.available = false;
     stored.greenBeans.set([]);
     stored.roastingMachines.set([]);
 
@@ -200,7 +203,7 @@ describe('ProfilePage', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: { attachOnEvent: () => NEVER, getScale: () => undefined },
         },
-        { provide: TextToSpeechService, useValue: { available: false } },
+        { provide: TextToSpeechService, useValue: speech },
         {
           provide: BackupCommands,
           useValue: { lastAutomaticBackup: () => Promise.resolve(backupAt) },
@@ -865,6 +868,55 @@ describe('ProfilePage', () => {
     fixture.componentInstance.search(null);
     fixture.detectChanges();
     expect(page.querySelector('app-hub-search')).toBeNull();
+  });
+
+  /** The settings a search in German finds. */
+  async function found(query: string): Promise<string[]> {
+    useLanguage('de');
+    getTranslation.and.callFake((lang: string) => of(lang === 'de' ? de : en));
+    const fixture = open();
+    fixture.componentInstance.search(query);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const hits = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'app-hub-search .hit',
+    );
+    return [...hits].map((hit) => hit.parentElement?.textContent.trim());
+  }
+
+  it('finds the pitch of the voice in a store build where the app speaks', async () => {
+    const { production } = environment;
+    environment.production = true;
+    try {
+      settings.text_to_speech_active = true;
+      speech.available = true;
+      expect(await found('Tonhöhe')).toEqual([de.TEXT_TO_SPEECH.PITCH]);
+    } finally {
+      environment.production = production;
+    }
+  });
+
+  it('finds no pitch where the app does not speak', async () => {
+    settings.text_to_speech_active = true;
+    expect(await found('Tonhöhe')).toEqual([]);
+  });
+
+  it('finds the curves of the second weight for a scale that is set up, not connected', async () => {
+    settings.scale_id = 'S1';
+    settings.scale_type = ScaleType.TIMEMORESCALE;
+    expect(await found('raus')).toEqual(
+      jasmine.arrayContaining([
+        de.BREW_FLOW_WEIGHT_SECOND,
+        de.BREW_FLOW_WEIGHT_REALTIME_SECOND,
+      ]),
+    );
+  });
+
+  it('finds no curves of a second weight for another scale', async () => {
+    settings.scale_id = 'S1';
+    settings.scale_type = ScaleType.TIMEMORE_DOT;
+    expect(await found('raus')).toEqual([]);
   });
 
   it('switches a plain switch right in the hit', async () => {
