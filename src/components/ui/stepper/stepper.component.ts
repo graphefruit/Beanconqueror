@@ -247,7 +247,7 @@ export class StepperComponent {
       ? this.start()
       : steppedValue(
           typed ?? this.value(),
-          this.isOff() || typed === null,
+          typed === undefined ? this.isOff() : typed === null,
           direction,
           { ...this.bounds(), min: this.stepMin() ?? this.min() },
           this.canSwitchOff(),
@@ -321,7 +321,7 @@ export class StepperComponent {
    * number would be lost to the step.
    */
   private stillTyped(offWord: string): number | null | undefined {
-    return this.text() !== this.shown()
+    return this.textBefore() !== null && this.text() !== this.shown()
       ? this.read(this.text(), offWord)
       : undefined;
   }
@@ -337,7 +337,8 @@ export class StepperComponent {
   ): void {
     field.value =
       value === null ? (this.canUnset() ? '' : offWord) : this.show(value);
-    this.text.set(field.value);
+    // Off or not set, the field shows a word in place of the kept value.
+    this.text.set(value === null ? this.shown() : field.value);
   }
 
   private set(next: number | null, offSaid: string, unsetWord: string): void {

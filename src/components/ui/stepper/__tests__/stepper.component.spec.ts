@@ -469,6 +469,42 @@ describe('StepperComponent', () => {
       expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth);
     });
 
+    for (const text of ['0', 'Aus']) {
+      it(`steps on from the kept value after ${text} was typed`, async () => {
+        host().weight.set(0.5);
+        await settle();
+        field().value = text;
+        field().dispatchEvent(new Event('input'));
+        await type(text);
+        expect(host().off()).toBeTrue();
+
+        const decrease = () => (buttons()[0].click(), settle());
+        const increase = () => (buttons().at(-1).click(), settle());
+        await increase();
+        expect(host().off()).toBeFalse();
+        expect(host().weight()).toBe(0.5);
+        expect(field().style.getPropertyValue('--bq-stepper-chars')).toBe('3');
+        await increase();
+        expect(host().weight()).toBe(0.6);
+        await decrease();
+        await decrease();
+        expect(host().off()).toBeFalse();
+        expect(host().weight()).toBe(0.4);
+      });
+    }
+
+    it('steps from a number typed while it is off', async () => {
+      host().off.set(true);
+      await settle();
+      field().value = '0,7';
+      field().dispatchEvent(new Event('input'));
+      await settle();
+      buttons().at(-1).click();
+      await settle();
+      expect(host().off()).toBeFalse();
+      expect(host().weight()).toBe(0.8);
+    });
+
     it('shows no ✕ when it cannot be switched off', async () => {
       host().off.set(null);
       await settle();
