@@ -32,7 +32,10 @@ import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { StarRatingComponent } from '../../ui/star-rating/star-rating.component';
 import { exampleSaid, FieldExample, presetText } from '../brew-field-examples';
-import type { CustomParameters } from '../custom-parameter-editor';
+import {
+  injectTakeOver,
+  type CustomParameters,
+} from '../custom-parameter-editor';
 import { formExamples } from './form-examples';
 
 /** A box of the form with an example in it. */
@@ -85,6 +88,7 @@ export class BrewFormPreviewComponent {
   private readonly settings = inject(SettingsStore).settings;
   private readonly language = appLanguage();
   private readonly t = appText();
+  private readonly takeOverOf = injectTakeOver();
 
   /** A method, or the template, which belongs to no method. */
   public readonly data = input.required<CustomParameters>();
@@ -113,12 +117,14 @@ export class BrewFormPreviewComponent {
       PreparationDeviceType.NONE;
     const method = {
       ...data,
-      use_custom_parameters: true,
+      // The template is the form of filter and espresso alike.
+      use_custom_parameters: !isMethod || data.use_custom_parameters,
       style_type: isMethod ? data.style_type : PREPARATION_STYLE_TYPE.POUR_OVER,
     };
     const shown = shownFields(method, method);
     const exampleOf = formExamples({
       data,
+      takes: this.takeOverOf(data),
       style: method.style_type,
       fields: shown,
       language: this.language(),

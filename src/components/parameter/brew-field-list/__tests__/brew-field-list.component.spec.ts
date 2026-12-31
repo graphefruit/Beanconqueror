@@ -16,12 +16,14 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { writtenBrewOrder } from '../../../../stores/brews/brew-field-order-rules';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewFieldSheetComponent } from '../../brew-field-sheet/brew-field-sheet.component';
 import { BrewFieldListComponent } from '../brew-field-list.component';
 
 describe('BrewFieldListComponent', () => {
   let saveCustomParameters: jasmine.Spy;
   let create: jasmine.Spy;
+  let template: Settings;
   let changes: number;
 
   beforeEach(() => {
@@ -33,6 +35,7 @@ describe('BrewFieldListComponent', () => {
       onWillDismiss: () => Promise.resolve({}),
     });
     changes = 0;
+    template = new Settings();
     TestBed.configureTestingModule({
       imports: [BrewFieldListComponent],
       providers: [
@@ -51,6 +54,7 @@ describe('BrewFieldListComponent', () => {
           },
         },
         { provide: ModalController, useValue: { create } },
+        { provide: SettingsStore, useValue: { settings: signal(template) } },
         {
           provide: TabletLayoutService,
           useValue: { tablet: signal(false), split: signal(false) },
@@ -168,6 +172,17 @@ describe('BrewFieldListComponent', () => {
       'Mahlgrad, vorbelegt, auf der Karte, beim Wiederholen',
     );
     expect(open?.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('tells what the template takes over for a method whose own switch is off', async () => {
+    template.manage_parameters.set_last_coffee_brew = true;
+    template.default_last_coffee_parameters.brew_quantity = false;
+    const [, grind, water] = items(await render(method()));
+    const said = (row: HTMLElement) =>
+      row.querySelector('button.open')?.getAttribute('aria-label');
+
+    expect(said(grind)).toContain(', vorbelegt');
+    expect(said(water)).not.toContain('vorbelegt');
   });
 
   it('writes nothing when opened on the card as shipped, with values out of the form', async () => {

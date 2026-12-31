@@ -1,4 +1,5 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -9,7 +10,7 @@ import {
   detailTools,
   lastSuccess,
   machineAsked,
-  ownFieldCount,
+  ownFieldSummary,
   preparationUsageFacts,
   showsNote,
   successFacts,
@@ -98,7 +99,7 @@ describe('detailTools', () => {
   });
 });
 
-describe('showsNote and ownFieldCount', () => {
+describe('showsNote and ownFieldSummary', () => {
   it('shows a note only with text', () => {
     expect(showsNote({ note: ' \n ' })).toBeFalse();
     expect(showsNote({ note: 'Rinse the paper' })).toBeTrue();
@@ -114,8 +115,8 @@ describe('showsNote and ownFieldCount', () => {
       ([key, value]) => value && key !== 'set_last_coffee_brew',
     ).length;
 
-    expect(ownFieldCount(own)).toBe(on);
-    expect(ownFieldCount(template)).toBeUndefined();
+    expect(ownFieldSummary(own, new Settings())?.inForm).toBe(on);
+    expect(ownFieldSummary(template, new Settings())?.inForm).toBeUndefined();
   });
 
   it('does not count the water amount of an espresso, which its form does not show', () => {
@@ -128,7 +129,9 @@ describe('showsNote and ownFieldCount', () => {
       style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
     });
 
-    expect(ownFieldCount(espresso)).toBe(ownFieldCount(filter) - 1);
+    expect(ownFieldSummary(espresso, new Settings())?.inForm).toBe(
+      ownFieldSummary(filter, new Settings())?.inForm - 1,
+    );
   });
 });
 

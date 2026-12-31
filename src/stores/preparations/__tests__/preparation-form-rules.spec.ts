@@ -544,12 +544,29 @@ describe('the fields a new method records', () => {
     );
   });
 
+  it('counts for "Measure everything" what the form of the style has', () => {
+    const inForm = [S.POUR_OVER, S.FULL_IMMERSION, S.PERCOLATION, S.ESPRESSO];
+
+    expect(
+      inForm.map((style) => presetFieldSummary('all', style, template).inForm),
+    ).toEqual([24, 25, 25, 23]);
+  });
+
   it('counts the fields of the template for "As template"', () => {
     template.manage_parameters.tds = true;
 
-    expect(presetFieldSummary('template', S.POUR_OVER, template)).toEqual(
-      brewFieldSummary(template, false),
+    const summary = presetFieldSummary('template', S.ESPRESSO, template);
+    const all = brewFieldSummary(undefined, template);
+
+    // All of them but the water, which an espresso does not have.
+    expect(summary.inForm).toBe(all.inForm - 1);
+    expect(summary.prefilled).toEqual(
+      all.prefilled.filter((key) => key !== 'brew_quantity'),
     );
+    // And a filter that has no own fields does not have the first drip.
+    expect(
+      presetFieldSummary('template', S.POUR_OVER, template).prefilled,
+    ).toEqual(all.prefilled.filter((key) => key !== 'coffee_first_drip_time'));
   });
 
   it('follows the fields changed on their page while adding, until another preset is chosen', () => {

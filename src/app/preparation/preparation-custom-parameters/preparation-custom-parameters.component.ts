@@ -42,6 +42,7 @@ import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
+import { StoredMethodFields } from '../../../stores/brews/brew-takeover-rules';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   CustomParametersPatch,
@@ -52,6 +53,7 @@ import {
   ownFieldsOf,
   shownOwnFields,
 } from '../../../stores/preparations/preparation-form-rules';
+import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
@@ -135,6 +137,15 @@ export class PreparationCustomParametersComponent
   protected readonly version = signal(0);
   /** The fields of the method while it follows the template, for "Undo". */
   private followed?: OwnFields;
+  public readonly stored = computed((): StoredMethodFields => {
+    this.version();
+    // While it follows the template, `data` has the fields of that one.
+    return {
+      ...this.data,
+      ...(this.following() ? this.followed : {}),
+      style_type: styleOf(this.data),
+    };
+  });
   /** The first change took the template's fields as the method's own. */
   private adopted = false;
 

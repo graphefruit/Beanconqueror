@@ -30,6 +30,11 @@ import {
   BrewOrderField,
   writtenBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
+import {
+  StoredMethodFields,
+  TakeOver,
+  takeOver,
+} from '../../stores/brews/brew-takeover-rules';
 import { DeepReadonly, jsonCopy } from '../../stores/core/read-only';
 import {
   CustomParametersPatch,
@@ -40,6 +45,7 @@ import {
   ownFieldsOf,
   shownOwnFields,
 } from '../../stores/preparations/preparation-form-rules';
+import { styleOf } from '../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../stores/settings/backup-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -101,6 +107,11 @@ export interface MethodFieldsDialog {
   /** A method being added: changed in place, stored by its form on "Save". */
   readonly adding: Signal<Preparation | undefined>;
   /**
+   * The fields the method has stored; while it follows the template, the
+   * dialog shows that one's in their place.
+   */
+  readonly stored: Signal<StoredMethodFields>;
+  /**
    * Before a change of the method is stored: a method that follows the
    * template takes the shown fields as its own. The function returned takes
    * that back when storing failed.
@@ -111,6 +122,22 @@ export interface MethodFieldsDialog {
 export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
   'METHOD_FIELDS_DIALOG',
 );
+
+/**
+ * What a brew takes over with the fields that a page shows. A method changes
+ * in place, so whoever asks in a `computed()` reads what tells of a change.
+ */
+export function injectTakeOver(): (data: CustomParameters) => TakeOver {
+  const dialog = inject(METHOD_FIELDS_DIALOG, { optional: true });
+  const { settings } = inject(SettingsStore);
+  return (data) =>
+    data instanceof Preparation
+      ? takeOver(
+          dialog?.stored() ?? { ...data, style_type: styleOf(data) },
+          settings(),
+        )
+      : takeOver(undefined, data);
+}
 
 /** For a page with the brew parameters of the settings, and its tabs. */
 export function provideSettingsEditor(): Provider {

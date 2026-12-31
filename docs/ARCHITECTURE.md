@@ -830,6 +830,14 @@ new code ◀─signal── CollectionStore      entries
   as well and show the fields in groups of their own (`brew-detail-rules.ts`).
   The form of today still has a table of its own (`brewFieldLayout.ts`); a spec
   holds that it has the same fields.
+- What the pages of a method say of prefilling is what a brew does: `takeOver()`
+  (`src/stores/brews/brew-takeover-rules.ts`) asks the rules that fill the form
+  (`startsFromEarlierBrew`, `takenFields`, `shownFields`) and says which fields a
+  new and a repeated brew take over and by whose choice. The template can start
+  a brew for a method whose own switch is off, and a switch among its hidden own
+  fields counts as well; so the page of the fields, which shows a method that
+  follows the template with the fields of that one, gives it the stored ones
+  (`injectTakeOver`).
 - What becomes of a brew whose form is left without saving it is one rule,
   `leavingOf()` (`src/stores/brews/brew-leave-rules.ts`). An untouched brew
   closes at once, one that was begun can wait as the draft for the next "+", and

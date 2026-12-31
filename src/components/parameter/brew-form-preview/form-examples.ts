@@ -9,6 +9,7 @@ import {
   BREW_FIELDS,
   type BrewFieldKey,
 } from '../../../stores/brews/brew-fields';
+import type { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import {
   isTypedField,
   readField,
@@ -27,6 +28,8 @@ type ExampleOf = (key: BrewFieldKey) => FieldExample;
 
 export interface PreviewedForm {
   readonly data: CustomParameters;
+  /** What a new brew takes over in it. */
+  readonly takes: Pick<TakeOver, 'fresh'>;
   readonly style: PREPARATION_STYLE_TYPE;
   /** Those that a brew has with the method, see `shownFields()`. */
   readonly fields: readonly BrewFieldKey[];
@@ -63,6 +66,7 @@ function asInForm(key: BrewFieldKey, example: string): string {
  */
 export function formExamples({
   data,
+  takes,
   style,
   fields,
   language,
@@ -74,7 +78,7 @@ export function formExamples({
     grindScale: grindScaleOf(undefined),
     grindAsNumber: false,
   };
-  const typed: ExampleOf = (key) => fieldExample(key, data, language, t);
+  const typed: ExampleOf = (key) => fieldExample(key, data, takes, language, t);
   const values = valuesOf(fields, typed, writing);
   const facts = {
     fields,

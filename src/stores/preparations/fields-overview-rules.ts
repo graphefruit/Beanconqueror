@@ -1,5 +1,6 @@
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { BrewFieldSummary } from '../brews/brew-field-summary-rules';
+import { StoredTemplateFields } from '../brews/brew-takeover-rules';
 import { languageTag } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { ownFieldSummary } from './preparation-detail-rules';
@@ -25,6 +26,7 @@ export interface FieldsOverview {
  */
 export function fieldsOverview(
   preparations: readonly DeepReadonly<IPreparation>[],
+  settings: StoredTemplateFields,
   language: string,
 ): FieldsOverview {
   const methods = preparations
@@ -33,7 +35,7 @@ export function fieldsOverview(
     .map((preparation) => ({
       uuid: preparation.config.uuid,
       preparation,
-      fields: ownFieldSummary(preparation),
+      fields: ownFieldSummary(preparation, settings),
     }));
   return {
     methods,

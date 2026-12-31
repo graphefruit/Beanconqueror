@@ -29,7 +29,7 @@ function host(
   keys = ['grind_size', 'brew_quantity', 'note'],
 ) {
   const shown = (): ShownBrewField[] =>
-    brewFieldRows(preparation, false)
+    brewFieldRows(preparation, false, { fresh: [], repeated: [] })
       .filter((row) => keys.includes(row.key))
       .map((row) => ({
         ...row,

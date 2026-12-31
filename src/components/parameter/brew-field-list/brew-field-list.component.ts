@@ -38,6 +38,7 @@ import {
   BrewParameterSection,
   CustomParameterEditor,
   CustomParameters,
+  injectTakeOver,
   isBrewQuantityFixed,
 } from '../custom-parameter-editor';
 
@@ -90,6 +91,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   public readonly changed = output<void>();
 
   private readonly editor = new CustomParameterEditor();
+  private readonly takeOverOf = injectTakeOver();
   /** Counts the changes of a method, which keeps the same object. */
   private readonly changes = signal(0);
   private readonly espresso = computed(() => isBrewQuantityFixed(this.data()));
@@ -105,6 +107,12 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     undefined,
   );
   private writes = 0;
+  /** What a new and a repeated brew take over with these fields. */
+  private readonly takes = computed(() => {
+    this.changes();
+    this.version();
+    return this.takeOverOf(this.data());
+  });
   /** The shown rows: moved at once, read again once all moves are done. */
   public readonly rows = computed<readonly ShownBrewField[]>(() => {
     this.changes();
@@ -112,6 +120,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     const rows = brewFieldRows(
       this.data(),
       this.espresso(),
+      this.takes(),
       this.template(),
     ).map((row) => this.shown(row));
     const order = this.moving();
@@ -138,10 +147,10 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       grey: !row.inForm,
     })),
   );
-  /** "10 of 25 in the form". */
+  /** "10 of 25 in the form": those a brew has, whatever is switched on. */
   protected readonly count = computed(() =>
     this.t('PREPARATION_FORM_FIELDS_COUNT', {
-      count: this.rows().filter((row) => row.inForm).length,
+      count: this.takes().inForm.length,
       total: this.rows().length,
     }),
   );

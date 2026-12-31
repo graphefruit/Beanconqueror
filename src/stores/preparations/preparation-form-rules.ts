@@ -722,7 +722,7 @@ export function withOwnFields(
 
 /**
  * What the form of a new method records with `preset` as `brewFieldSummary`
- * counts it; "As template" counts the template's fields.
+ * counts it; "As template" counts those of the template its form has.
  */
 export function presetFieldSummary(
   preset: CapturePreset,
@@ -756,8 +756,8 @@ function ownFieldSummary(
   template: FieldTemplate,
 ): BrewFieldSummary {
   return brewFieldSummary(
-    fields.use_custom_parameters === true ? (fields as OwnFields) : template,
-    style === PREPARATION_STYLE_TYPE.ESPRESSO,
+    { ...(fields as OwnFields), style_type: style },
+    template,
   );
 }
 

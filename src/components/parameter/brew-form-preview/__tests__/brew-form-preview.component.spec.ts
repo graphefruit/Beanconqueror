@@ -76,6 +76,7 @@ function method(
   const preparation = withFields(new Preparation(), fields);
   preparation.name = 'V60 02';
   preparation.style_type = style;
+  preparation.use_custom_parameters = true;
   return preparation;
 }
 
@@ -351,7 +352,7 @@ describe('The preview of the form that is built anew', () => {
   });
 
   it('is the form of the template, which has no method and no machine', async () => {
-    await show(withFields(new Settings(), ['mill']));
+    await show(withFields(new Settings(), ['bean_type', 'mill']));
 
     expect(all('h2').map(textOf)).toEqual(['Vorschau · Vorlage']);
     expect(boxesIn(root())).toEqual([
@@ -360,6 +361,18 @@ describe('The preview of the form that is built anew', () => {
       'Mühle: Comandante C40',
       'Geräte: –',
     ]);
+  });
+
+  it('takes over what the template says where the own switch is off', async () => {
+    const preparation = method(['mill', 'water']);
+    preparation.manage_parameters.set_last_coffee_brew = false;
+    const template = new Settings();
+    template.manage_parameters.set_last_coffee_brew = true;
+    settings.set(template);
+    await show(preparation);
+
+    expect(boxesIn(root())).toContain('Mühle: Comandante C40');
+    expect(boxesIn(cardOf('Ausrüstung'))).toEqual(['Wasser: –']);
   });
 
   it('counts as many preset fields as the preview of the form of today', async () => {
@@ -379,7 +392,7 @@ describe('The preview of the form that is built anew', () => {
   });
 
   it('is a list for the head and one for each card, whose entries say what is in a field', async () => {
-    await show(method(['mill', 'water', 'rating']));
+    await show(method(['bean_type', 'mill', 'water', 'rating']));
 
     const lists = all('[role=list]');
     expect(
