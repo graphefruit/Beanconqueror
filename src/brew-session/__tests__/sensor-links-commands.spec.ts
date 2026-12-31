@@ -595,6 +595,7 @@ describe('SensorLinks and the sensors', () => {
         Object.assign((window as unknown as { ble: object }).ble, {
           write: refuse,
           writeWithoutResponse: refuse,
+          read: (...args: unknown[]) => (args[4] as () => void)(),
         });
       });
 
