@@ -119,8 +119,8 @@ describe('CardLevelSheetComponent', () => {
     expect(
       radios.map((radio) => radio.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      'Ab Kompakt „Kompakt“ ist voll (2 von 2). Neue Werte erst, wenn weniger als 2 drin sind.',
-      'Ab Standard auch in Ausführlich · Standard 3 von 4',
+      'Ab Kompakt Voll, 2 von 2',
+      'Ab Standard',
       'Nur in Ausführlich',
       'Nicht auf der Karte',
     ]);
@@ -177,18 +177,24 @@ describe('CardLevelSheetComponent', () => {
     expect(host.moved).toEqual([['b', 1]]);
   });
 
-  it('says the count of a full view over its limit, not its limit twice', async () => {
+  it('says how many values a view over its limit has and for how many it has room', async () => {
     host.sections.set([
       { ...SECTIONS[0], rows: [row('b')], count: 3, full: true },
     ]);
     await render('d');
     expect(
       element.querySelector('ion-radio')?.textContent?.replace(/\s+/g, ' '),
-    ).toContain('„Kompakt“ ist voll (3 von 2).');
+    ).toContain('Ab Kompakt 3 Werte, Platz für 2');
   });
 
-  it('offers no place for a value with a fixed place or not on the card', async () => {
+  it('offers no place for a value with a fixed place, alone in its view or not on the card', async () => {
     await render('c');
+    expect(element.querySelector('app-move-group')).toBeNull();
+    // Alone in its view it has no other place.
+    host.sections.set([
+      { ...SECTIONS[1], rows: [row('c', true, true), row('b')] },
+    ]);
+    await render('b');
     expect(element.querySelector('app-move-group')).toBeNull();
     host.sections.set([
       {

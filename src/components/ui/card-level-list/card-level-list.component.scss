@@ -65,8 +65,7 @@
   outline-offset: var(--bq-focus-ring-offset);
 }
 
-.note,
-.over {
+.note {
   margin: 0;
   padding: var(--bq-space-1) var(--bq-gutter) var(--bq-head-gap);
   font-size: var(--bq-type-caption);
@@ -74,26 +73,25 @@
   color: var(--bq-text-secondary);
 }
 
-.over {
-  margin: 0 var(--bq-gutter) var(--bq-space-2);
-  padding: var(--bq-space-2) var(--bq-space-3);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-mid);
-  color: var(--bq-text-primary);
+// Without a note the rows keep the same distance to their heading.
+.head + :is(.empty, ion-list) {
+  margin-top: var(--bq-head-gap);
 }
 
-// The place of a row in an empty view, edged as a card of example values
-// (.bq-sample-card): as high as a row, its text where a name stands.
+// The place of a row in an empty view, as high as a row, in the card
+// of the rows.
 .empty {
   display: flex;
   align-items: center;
   min-height: 52px;
   margin: 0 var(--bq-gutter);
   padding: var(--bq-space-2) var(--bq-card-pad);
-  border: 1px dashed var(--bq-border-strong);
+  border: 1px solid var(--bq-card-edge);
   border-radius: var(--bq-radius-card);
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
@@ -154,4 +152,13 @@ ion-reorder {
     display: block;
     margin-inline: auto;
   }
+}
+
+// Where the handle of the rows that move stands, as wide.
+.opens {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding-inline: var(--bq-space-3);
+  color: var(--bq-text-secondary);
 }
