@@ -1593,6 +1593,7 @@ without a start script can start a brew that does not record it.
 | Popsicle, Transducer Direct | When told    | Not possible, it sends while it is connected |
 | Bookoo                      | Not possible | With a command each                          |
 | CoffeeSensor                | Not possible | Not possible, it sends while it is connected |
+| Geisinger                   | Not possible | Not possible, it sends while it is connected |
 
 Whether it can be set to zero the driver says (`supportsZeroing`), and one that cannot is
 not told to. A new screen offers that only for a sensor that measures the brew, is there

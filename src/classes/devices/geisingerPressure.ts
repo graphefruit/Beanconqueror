@@ -41,6 +41,7 @@ function pressureOf(data: PeripheralData) {
  * connected one tells which it is, see hasSensor().
  */
 export class GeisingerPressure extends PressureDevice {
+  public override readonly supportsZeroing = false;
   private readonly logger = new Logger('GeisingerPressure');
   private readonly notifies: boolean;
   private reading: ReturnType<typeof setTimeout> | undefined;

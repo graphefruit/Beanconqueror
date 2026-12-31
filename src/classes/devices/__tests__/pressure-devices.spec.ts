@@ -107,20 +107,42 @@ describe('Pressure sensors', () => {
     expect(prs.getOldPressure()).toBe(2);
   });
 
-  it('sets a Popsicle to zero after connecting and when asked', async () => {
-    const popsicle = await connected(new PopsiclePressure(peripheral));
-    expect(ble.written.length).toBe(1);
-
-    await popsicle.updateZero();
-
-    expect(ble.written.length).toBe(2);
+  it('say whether they can be set to zero, for which not all have a command', () => {
+    const { PRS, POPSICLE, DIRECT } = PressureType;
+    const can = Object.values(PressureType).filter(
+      (type) => makePressureDevice(type, peripheral).supportsZeroing,
+    );
+    expect(new Set(can)).toEqual(new Set([PRS, POPSICLE, DIRECT]));
   });
 
-  it('sets a PRS to zero after connecting', async () => {
-    await connected(new PrsPressure(peripheral));
+  for (const type of [
+    PressureType.BOKOOPRESSURE,
+    PressureType.COFFEESENSOR,
+    PressureType.GEISINGER,
+  ]) {
+    it(`send nothing and are done at once where they cannot be set to zero (${type})`, async () => {
+      const sensor = await connected(makePressureDevice(type, peripheral));
+      await expectAsync(sensor.updateZero()).toBeResolved();
+      expect(ble.written).toEqual([]);
+    });
+  }
 
-    expect(ble.written.length).toBe(1);
-  });
+  /** Those that can be set to zero. */
+  const zeroed: [string, () => PressureDevice][] = [
+    ['Popsicle', () => new PopsiclePressure(peripheral)],
+    ['Transducer Direct', () => new TransducerDirectPressure(peripheral)],
+    ['PRS', () => new PrsPressure(peripheral)],
+  ];
+  for (const [name, make] of zeroed) {
+    it(`sets a ${name} to zero when asked, but not because it has connected`, async () => {
+      const sensor = await connected(make());
+      expect(ble.written.length).toBe(0);
+
+      await sensor.updateZero();
+
+      expect(ble.written.length).toBe(1);
+    });
+  }
 
   describe('found in a scan', () => {
     /**
@@ -218,13 +240,8 @@ describe('Pressure sensors', () => {
         (args[5] as () => void)();
     });
 
-    const sensors: [string, () => PressureDevice][] = [
-      ['Popsicle', () => new PopsiclePressure(peripheral)],
-      ['Transducer Direct', () => new TransducerDirectPressure(peripheral)],
-      ['PRS', () => new PrsPressure(peripheral)],
-    ];
-    for (const [name, make] of sensors) {
-      it(`connects a ${name} all the same and reports a failed zeroing`, async () => {
+    for (const [name, make] of zeroed) {
+      it(`tells that a ${name} was not set to zero`, async () => {
         const sensor = await connected(make());
 
         await expectAsync(sensor.updateZero()).toBeRejected();
