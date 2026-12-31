@@ -10,6 +10,12 @@ ion-item.current {
   --background: var(--bq-surface-card-open);
 }
 
+// A page on its own starts as far below the head as a list.
+app-statistic-section.page {
+  display: block;
+  padding-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
 // Beside the overview on a wide tablet: the page in one column of at most
 // 640, its title the heading of the region.
 .pane {

@@ -26,9 +26,11 @@ import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
 import { appTextScale } from '../../../../classes/angular/text-scale';
+import { windowSizes } from '../../../../classes/angular/window-size';
 import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-machine';
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
+import { NARROW_SCREEN } from '../../../../components/ui/cell-grid/cell-grid-layout';
 import { CellComponent } from '../../../../components/ui/cell/cell.component';
 import ROASTING_MACHINE_TRACKING from '../../../../data/tracking/roastingMachineTracking';
 import { IRoastingMachine } from '../../../../interfaces/roasting-machine/iRoastingMachine';
@@ -86,7 +88,7 @@ type Machine = DeepReadonly<IRoastingMachine>;
             />
           </ion-button>
         </ion-buttons>
-        @if (!largeText()) {
+        @if (!narrow()) {
           <!-- Not ion-title: the title may wrap. -->
           <div class="bq-form-title centred">
             <ng-container [ngTemplateOutlet]="title" />
@@ -98,8 +100,8 @@ type Machine = DeepReadonly<IRoastingMachine>;
           }}</ion-button>
         </ion-buttons>
       </ion-toolbar>
-      <!-- At large text the title below ✕ and Save, which leave it no room. -->
-      @if (largeText()) {
+      <!-- The title below ✕ and Save, where they leave it no room. -->
+      @if (narrow()) {
         <ion-toolbar class="bq-head title-row">
           <div class="bq-form-title">
             <ng-container [ngTemplateOutlet]="title" />
@@ -160,8 +162,13 @@ export class RoastingMachineFormComponent implements OnInit {
   private readonly uiAnalytics = inject(UIAnalytics);
   protected readonly t = appText();
   private readonly textScale = appTextScale();
-  /** From 175 % on the title gets a row of its own. */
-  protected readonly largeText = computed(() => this.textScale() >= 1.75);
+  private readonly windowSize = windowSizes();
+  /** Where ✕ and Save leave the title no room, it gets a row of its own. */
+  protected readonly narrow = computed(() => {
+    this.windowSize();
+    const scale = this.textScale();
+    return scale >= 1.75 || window.innerWidth / scale < NARROW_SCREEN;
+  });
 
   public static readonly COMPONENT_ID = 'roasting-machine-form';
   protected readonly titleId = 'roasting-machine-form-title';

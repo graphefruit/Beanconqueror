@@ -22,8 +22,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { BarTitleComponent } from '../../../components/list-head/bar-title.component';
-import { ListHeadComponent } from '../../../components/list-head/list-head.component';
 import {
   ReorderButtonsComponent,
   ReorderMove,
@@ -55,8 +53,6 @@ import { VesselWording } from '../vessel-wording';
   imports: [
     TranslatePipe,
     HeaderComponent,
-    BarTitleComponent,
-    ListHeadComponent,
     ReorderButtonsComponent,
     IonBackButton,
     IonContent,
@@ -70,13 +66,6 @@ import { VesselWording } from '../vessel-wording';
   styles: `
     ion-item {
       --min-height: var(--bq-touch-target);
-    }
-
-    .sub {
-      margin: calc(var(--bq-space-3) + var(--bq-space-1) / 2) var(--bq-gutter)
-        var(--bq-space-4);
-      font-size: var(--bq-type-body);
-      color: var(--bq-text-secondary);
     }
 
     .text {
@@ -97,7 +86,10 @@ import { VesselWording } from '../vessel-wording';
   `,
   template: `
     <ion-header>
-      <app-header>
+      <app-header
+        [title]="'VESSEL.ORDER_TITLE' | translate"
+        titleId="vessel-order-title"
+      >
         <ion-back-button
           header-slot="start"
           icon="chevron-back-outline"
@@ -106,16 +98,9 @@ import { VesselWording } from '../vessel-wording';
           "
           [defaultHref]="back"
         />
-        <app-bar-title
-          header-title
-          [title]="'VESSEL.ORDER_TITLE' | translate"
-          titleId="vessel-order-title"
-        />
       </app-header>
     </ion-header>
     <ion-content>
-      <app-list-head [searchable]="false" />
-      <p class="sub">{{ 'VESSEL.NAV' | translate }}</p>
       <ion-list
         class="bq-rows"
         inset

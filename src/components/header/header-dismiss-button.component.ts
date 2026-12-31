@@ -10,8 +10,7 @@ import { HeaderButtonComponent } from './header-button.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-header-button
-      icon="beanconqueror-chevron-back"
-      buttonClass="big-icon-only"
+      icon="chevron-back-outline"
       [ariaLabel]="'BACK' | translate"
       (clicked)="dismissed.emit()"
     />

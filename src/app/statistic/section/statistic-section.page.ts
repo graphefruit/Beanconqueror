@@ -52,7 +52,7 @@ import { StatisticSectionComponent } from './statistic-section.component';
       </app-header>
     </ion-header>
     <ion-content>
-      <app-statistic-section [page]="page" [base]="base" />
+      <app-statistic-section class="page" [page]="page" [base]="base" />
     </ion-content>
   `,
   styleUrl: '../statistic.page.scss',

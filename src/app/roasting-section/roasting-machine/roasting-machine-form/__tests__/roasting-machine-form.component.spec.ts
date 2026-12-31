@@ -281,6 +281,19 @@ describe('RoastingMachineFormComponent', () => {
     }
   });
 
+  it('gives the title a row of its own on a narrow phone at normal text, too', async () => {
+    const width = spyOnProperty(window, 'innerWidth').and.returnValue(320);
+    await show();
+    const rows = () => element().querySelectorAll('ion-header ion-toolbar');
+    expect(rows().length).toBe(2);
+    expect(rows()[0].querySelector('[role="heading"]')).toBeNull();
+
+    width.and.returnValue(390);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(rows().length).toBe(1);
+  });
+
   it('may leave beside the list at once while nothing changed', async () => {
     await show({ machine: entry('nano') });
 
