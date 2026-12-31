@@ -5,6 +5,7 @@ import { provideIonicAngular } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { applyAndroidTextZoom } from '../../../../classes/angular/text-scale';
 import { ReorderMove } from '../../../reorder-buttons/reorder-buttons.component';
 import { ToggleListComponent, ToggleListRow } from '../toggle-list.component';
 
@@ -60,6 +61,8 @@ describe('ToggleListComponent', () => {
   function items(): HTMLElement[] {
     return [...element().querySelectorAll<HTMLElement>('ion-item')];
   }
+
+  afterEach(() => applyAndroidTextZoom(document, 100));
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -160,6 +163,47 @@ describe('ToggleListComponent', () => {
     expect(toggle.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(middle(track) - middle(toggle))).toBeLessThan(1);
     root.removeProperty('--bq-touch-target');
+  });
+
+  it('puts switch and handle below the name at large text, a handle alone beside it', async () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-touch-target', '44px');
+    root.setProperty('--bq-space-6', '24px');
+    element().style.width = '288px';
+    const box = (row: HTMLElement, part: string) =>
+      row.querySelector(part).getBoundingClientRect();
+    const frames = async () => {
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+      }
+      await fixture.whenStable();
+    };
+    await frames();
+    const [a, , c, d] = items();
+    expect(box(a, 'ion-toggle').left).toBeGreaterThanOrEqual(
+      box(a, '.open').right,
+    );
+
+    applyAndroidTextZoom(document, 200);
+    await frames();
+    for (const [row, below] of [
+      [a, 'ion-toggle'],
+      [c, '.state'],
+    ] as const) {
+      const name = box(row, '.open');
+      expect(name.width).toBeCloseTo(row.getBoundingClientRect().width, 0);
+      expect(box(row, below).top).toBeGreaterThanOrEqual(name.bottom - 1);
+      expect(box(row, 'ion-reorder').top).toBeGreaterThanOrEqual(
+        name.bottom - 1,
+      );
+    }
+    expect(box(d, 'ion-reorder').left).toBeGreaterThanOrEqual(
+      box(d, '.open').right,
+    );
+    // The handle keeps its size and stays within the row.
+    expect(box(a, 'ion-reorder ion-icon').width).toBeCloseTo(24, 0);
+    root.removeProperty('--bq-touch-target');
+    root.removeProperty('--bq-space-6');
   });
 
   it('reports a switch, a tap on a row and a drop', () => {

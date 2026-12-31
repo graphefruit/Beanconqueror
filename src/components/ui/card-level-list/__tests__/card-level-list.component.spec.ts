@@ -6,6 +6,7 @@ import { ItemReorderEventDetail } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
+import { applyAndroidTextZoom } from '../../../../classes/angular/text-scale';
 import { CardLevelSection } from '../../../../interfaces/parameter/iCardLevel';
 import {
   CardLevelListComponent,
@@ -51,6 +52,8 @@ const NAMES = new Map<Key, CardLevelName>([
 describe('CardLevelListComponent', () => {
   let fixture: ComponentFixture<CardLevelListComponent<Key>>;
   let element: HTMLElement;
+
+  afterEach(() => applyAndroidTextZoom(document, 100));
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -121,6 +124,53 @@ describe('CardLevelListComponent', () => {
     fixture.componentInstance.movedAll.subscribe((group) => moved.push(group));
     buttons[1].click();
     expect(moved).toEqual(['standard']);
+  });
+
+  it('ends "All one level down" at the edge of the card, beside its heading and below it, and starts with the heading at large text', async () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-gutter', '16px');
+    root.setProperty('--bq-group-before', '26px');
+    root.setProperty('--bq-space-2', '8px');
+    const head = element.querySelector<HTMLElement>('.head');
+    const button = head.querySelector<HTMLElement>('.down');
+    const frames = async () => {
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+      }
+      await fixture.whenStable();
+    };
+    /** How far the words of the button are off the edges of the card. */
+    const words = () => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const text = range.getBoundingClientRect();
+      const card = head.getBoundingClientRect();
+      return {
+        start: text.left - (card.left + 16),
+        end: card.right - 16 - text.right,
+        below:
+          button.getBoundingClientRect().top >=
+          head.querySelector('h2').getBoundingClientRect().bottom - 1,
+      };
+    };
+
+    for (const [width, below] of [
+      ['600px', false],
+      ['260px', true],
+    ] as const) {
+      element.style.width = width;
+      await frames();
+      expect(words().below).toBe(below);
+      expect(Math.abs(words().end)).toBeLessThan(1);
+    }
+
+    applyAndroidTextZoom(document, 200);
+    await frames();
+    expect(words().below).toBeTrue();
+    expect(Math.abs(words().start)).toBeLessThan(1);
+    root.removeProperty('--bq-gutter');
+    root.removeProperty('--bq-group-before');
+    root.removeProperty('--bq-space-2');
   });
 
   it('offers "Add all" off the card while a value is there, also one out of the form', async () => {

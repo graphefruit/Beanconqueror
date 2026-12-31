@@ -19,6 +19,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { WordsPipe } from '../../../pipes/words';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
+import { largeTextOfApp } from '../cell-grid/large-text';
 
 /** A row of the list: what it switches and how it is named. */
 export interface ToggleListRow {
@@ -37,13 +38,15 @@ export interface ToggleListRow {
 
 /**
  * One sortable list of switches: per entry a row of at least
- * 52 with its name, a switch and a handle to drag it. A tap on the name asks
+ * 52 with its name, a switch and a handle to drag it, both below the name at
+ * large text. A tap on the name asks
  * the page to open the sheet of the entry, which moves it without dragging.
  * What the page puts into it, e.g. a search, stands between head and rows.
  * The ids of the rows are `idPrefix` and the key.
  */
 @Component({
   selector: 'app-toggle-list',
+  host: { '[class.bq-large]': 'large()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
@@ -87,37 +90,40 @@ export interface ToggleListRow {
               [lines]="last ? 'none' : 'full'"
               [class.off]="row.grey === true"
             >
-              <button
-                type="button"
-                class="open"
-                aria-haspopup="dialog"
-                [attr.aria-label]="row.say"
-                (click)="opened.emit(row.key)"
-              >
-                <!-- prettier-ignore -->
-                <span class="name">@for (word of row.name | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</span>
-                @if (row.hint) {
-                  <span class="hint">{{ row.hint }}</span>
+              <!-- One box in the row, as only that can wrap. -->
+              <div class="row">
+                <button
+                  type="button"
+                  class="open"
+                  aria-haspopup="dialog"
+                  [attr.aria-label]="row.say"
+                  (click)="opened.emit(row.key)"
+                >
+                  <!-- prettier-ignore -->
+                  <span class="name">@for (word of row.name | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</span>
+                  @if (row.hint) {
+                    <span class="hint">{{ row.hint }}</span>
+                  }
+                </button>
+                @if (row.state) {
+                  <span class="state">{{ row.state }}</span>
+                } @else if (row.state === undefined) {
+                  <ion-toggle
+                    [checked]="row.on"
+                    [attr.aria-label]="
+                      switchLabel() | translate: { name: row.name }
+                    "
+                    (ionChange)="
+                      switched.emit({ key: row.key, on: $event.detail.checked })
+                    "
+                  />
                 }
-              </button>
-              @if (row.state) {
-                <span class="state">{{ row.state }}</span>
-              } @else if (row.state === undefined) {
-                <ion-toggle
-                  [checked]="row.on"
-                  [attr.aria-label]="
-                    switchLabel() | translate: { name: row.name }
-                  "
-                  (ionChange)="
-                    switched.emit({ key: row.key, on: $event.detail.checked })
-                  "
-                />
-              }
-              @if (sortable()) {
-                <ion-reorder slot="end" aria-hidden="true">
-                  <ion-icon name="beanconqueror-grip" />
-                </ion-reorder>
-              }
+                @if (sortable()) {
+                  <ion-reorder aria-hidden="true">
+                    <ion-icon name="beanconqueror-grip" />
+                  </ion-reorder>
+                }
+              </div>
             </ion-item>
           }
         </ion-reorder-group>
@@ -126,6 +132,7 @@ export interface ToggleListRow {
   `,
 })
 export class ToggleListComponent {
+  protected readonly large = largeTextOfApp();
   public readonly rows = input.required<readonly ToggleListRow[]>();
   /** Off while only some of the entries show: their places are not those of all. */
   public readonly sortable = input(true);

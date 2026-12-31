@@ -29,6 +29,7 @@ import {
   CardLevelSection,
 } from '../../../interfaces/parameter/iCardLevel';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
+import { largeTextOfApp } from '../cell-grid/large-text';
 
 export type { CardLevelMove, CardLevelName };
 
@@ -58,14 +59,16 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
  * of its rows and its limit ("Standard 6 of 6 · full", "8 values, room for 6"
  * from before the limit), the button "All one level down" ("Remove all" in
  * detailed, "Add all" off the card) while the group has a value, and the
- * values in the order of the card. A value out of the form stays grey at its place, counts and moves with "all". A tap on a
- * value asks the page for its sheet, which changes its group and moves it
- * without dragging; the handle moves it within its group. A value with no
- * other place there has an arrow instead. The headings are
- * `idPrefix` and the group, the rows `idPrefix` and the key.
+ * values in the order of the card. A value out of the form stays grey at its
+ * place, counts and moves with "all". A tap on a value asks the page for its
+ * sheet, which changes its group and moves it without dragging; the handle
+ * moves it within its group. A value with no other place there has an arrow
+ * instead. The headings are `idPrefix` and the group, the rows `idPrefix` and
+ * the key.
  */
 @Component({
   selector: 'app-card-level-list',
+  host: { '[class.bq-large]': 'large()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
@@ -198,6 +201,7 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
   `,
 })
 export class CardLevelListComponent<K extends string> {
+  protected readonly large = largeTextOfApp();
   private readonly heads = viewChildren<ElementRef<HTMLElement>>('head');
 
   public readonly sections = input.required<readonly CardLevelSection<K>[]>();
