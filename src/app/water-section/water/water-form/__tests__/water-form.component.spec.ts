@@ -661,8 +661,9 @@ describe('WaterFormComponent', () => {
         await choose('PPM');
         await fixture.whenStable();
 
-        const last = element().querySelectorAll<HTMLElement>('.amount')[1];
-        expect(last.textContent).toContain('Total alkalinity');
+        const row = element().querySelectorAll('.amount')[1];
+        expect(row.textContent).toContain('Total alkalinity');
+        const last = row.querySelector('ion-input');
         // The focus is on the unit, which stays in sight in any case.
         const unit = element().querySelector('.unit-row .unit-value');
         expect(scroll.calls.all().map(({ object }) => object)).toEqual([

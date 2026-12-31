@@ -80,7 +80,6 @@ import {
   newWaterUnits,
   savedWater,
   sharedUnit,
-  UnitField,
   WaterDraft,
   waterDraft,
 } from '../../../../stores/waters/water-form-rules';
@@ -544,11 +543,10 @@ export class WaterFormComponent implements OnInit {
     // With room below for the message (scroll margin). Then back to the chosen
     // unit, whose row has the focus: large text leaves no room for them all.
     const form = this.host.nativeElement;
-    revealAfterRender(this.injector, () =>
-      form.querySelector(`#${this.uid}-${changed.at(-1)}`)?.closest('.amount'),
-    );
-    revealAfterRender(this.injector, () =>
-      form.querySelector(`#${unitId} .unit-value`),
+    revealAfterRender(
+      this.injector,
+      () => form.querySelector(`#${this.uid}-${changed.at(-1)}`),
+      () => form.querySelector(`#${unitId} .unit-value`),
     );
     const numbers = changed.map((field) => {
       const value = parseAmount(after[field], this.words.language());

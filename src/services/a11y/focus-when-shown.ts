@@ -36,14 +36,22 @@ export function focusAfterRender(
   afterNextRender(() => focusFound(target, frames), { injector });
 }
 
-/** Scrolls what `target` finds into view once Angular has rendered the change that moves it. */
+/**
+ * Scrolls what each of `targets` finds into view once Angular has rendered the
+ * change that moves it. Where not all fit, the last one stays in view.
+ */
 export function revealAfterRender(
   injector: Injector,
-  target: () => Element | null | undefined,
+  ...targets: (() => Element | null | undefined)[]
 ): void {
-  afterNextRender(() => target()?.scrollIntoView({ block: 'nearest' }), {
-    injector,
-  });
+  afterNextRender(
+    () => {
+      for (const target of targets) {
+        target()?.scrollIntoView({ block: 'nearest' });
+      }
+    },
+    { injector },
+  );
 }
 
 function focusFound(

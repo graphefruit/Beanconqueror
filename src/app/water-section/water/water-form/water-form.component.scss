@@ -18,8 +18,8 @@
 }
 
 // The message about converted values lies over the end of the page.
-.amount {
-  scroll-margin-block-end: min(6rem, 40vh + 1rem);
+.amount-in ion-input {
+  scroll-margin-block-end: min(6.5rem, 40vh + 1rem);
 }
 
 :is(.unit-row, .amount) + .amount {
