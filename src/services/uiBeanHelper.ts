@@ -25,6 +25,7 @@ import { BeanMapper } from '../mapper/bean/beanMapper';
 import { ServerBean } from '../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';
 import { newFrozenId } from '../stores/beans/bean-form-rules';
+import { rebuyTemplate } from '../stores/beans/bean-page-rules';
 import { BeanUsageStore } from '../stores/beans/bean-usage.store';
 import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
@@ -193,8 +194,7 @@ export class UIBeanHelper {
   }
 
   public async repeatBean(_bean: Bean) {
-    // The new bag has a roast of its own; the old date would give it a wrong age.
-    await this.openBeanForm({ template: { ..._bean, roastingDate: '' } });
+    await this.openBeanForm({ template: rebuyTemplate(_bean) });
   }
 
   public async addUserSharedBean(_compressedJson: string) {

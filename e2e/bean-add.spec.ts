@@ -1,7 +1,8 @@
 import { expect, test } from './fixtures';
-import { ROASTER_NORTH } from './support/bean-data';
+import { BEANS, ROASTER_NORTH } from './support/bean-data';
 import {
   BEAN_TEST_NOW,
+  beanAction,
   beanCard,
   beanCardHead,
   beanField,
@@ -122,6 +123,23 @@ test('a new bean is stored with its values and can be brewed', async ({
   await page.getByRole('tab', { name: 'Brews' }).click();
   await openAddBrew(page);
   await chooseInBrewSelect(page, 'Bean Type', 'Test Kenia');
+});
+
+test('buying a bean again asks for the new roast date and keeps the rest', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  expect((await storedBean(page, BEANS.alpha)).roastingDate).not.toBe('');
+
+  await beanAction(page, BEANS.alpha, 'Buy again');
+
+  await expect(beanField(page, /^Name/)).toHaveValue(BEANS.alpha);
+  await expect(beanField(page, /^Weight/)).toHaveValue('250');
+  const roastDate = page.getByRole('group', { name: 'Roast date' });
+  await expect(roastDate.getByRole('button', { name: 'Today' })).toBeVisible();
+  await expect(
+    roastDate.getByRole('button', { name: 'Yesterday' }),
+  ).toBeVisible();
 });
 
 test('Tab moves through the bean form in screen order', async ({ page }) => {
