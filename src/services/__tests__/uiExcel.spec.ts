@@ -261,6 +261,7 @@ describe('UIExcel', () => {
       parts?: Brew['bean_parts'],
       mill = new Mill(),
       millBurr?: string,
+      beanAge = 0,
     ): unknown[][] {
       const beans: Record<string, Bean> = {};
       for (const [uuid, name] of [
@@ -282,7 +283,7 @@ describe('UIExcel', () => {
       spyOn(brew, 'getMill').and.returnValue(mill);
       spyOn(brew, 'getExtractionYield').and.returnValue('0');
       spyOn(brew, 'getBrewRatio').and.returnValue('');
-      spyOn(brew, 'getCalculatedBeanAge').and.returnValue(0);
+      spyOn(brew, 'getCalculatedBeanAge').and.returnValue(beanAge);
       brewStorage.entries = [brew];
       const workbook = XLSX.utils.book_new();
       (
@@ -319,6 +320,20 @@ describe('UIExcel', () => {
       expect(single[1].at(-2)).toBe('');
       expect(mixed[1].slice(0, -2)).toEqual(single[1].slice(0, -2));
       expect(mixed[1].at(-2)).toBe('Ethiopia 10 g, Brazil 8 g');
+    });
+
+    it('leaves the bean age empty where the brew is older than the roast', () => {
+      const ageOf = (days: number) => {
+        const [header, row] = exportedRows(
+          undefined,
+          new Mill(),
+          undefined,
+          days,
+        );
+        return row[header.indexOf('BREW_INFORMATION_BEAN_AGE')];
+      };
+
+      expect([12, 0, -1, -3].map(ageOf)).toEqual([12, 0, '', '']);
     });
 
     it('names the burrs of a brew last, the base burrs for a brew without', () => {
