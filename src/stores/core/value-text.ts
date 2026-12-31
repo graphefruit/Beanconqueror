@@ -6,6 +6,7 @@ import { IMill } from '../../interfaces/mill/iMill';
 import {
   grindScaleOf,
   hearGrind,
+  NUMBER_TEXT,
   parseGrind,
   shownGrind,
 } from '../mills/grind-scale';
@@ -280,7 +281,8 @@ export function durationText(
 
 /**
  * A stored grind size in the scale of `mill`: "2,4", "24 Klicks", "2.4.7";
- * a size outside the scale, and old free text, as it is. Undefined for none.
+ * a size outside the scale, and old free text, as it is, a plain number as a
+ * figure. Undefined for none.
  */
 export function grindText(
   raw: unknown,
@@ -292,7 +294,7 @@ export function grindText(
   const shown = shownGrind(raw, scale, language);
   const value = parseGrind(raw, scale);
   if (value === undefined) {
-    return asShown(shown);
+    return NUMBER_TEXT.test(shown) ? figureText(shown) : asShown(shown);
   }
   const heard = hearGrind(value, scale, language);
   return withFigure({

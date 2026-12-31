@@ -219,6 +219,17 @@ describe('value texts', () => {
       expect(words(grindText(14, undefined, 'de', t))?.shown).toBe('14');
     });
 
+    it('makes a figure of a number without a scale, not of words', () => {
+      const figure = (raw: unknown) =>
+        grindText(raw, undefined, 'de', t)?.figure;
+
+      expect(figure('24')).toEqual({ number: '24', unit: '' });
+      expect(figure('18.5')).toEqual({ number: '18.5', unit: '' });
+      expect(figure(14)).toEqual({ number: '14', unit: '' });
+      expect(figure('fein')).toBeUndefined();
+      expect(figure('24 fein')).toBeUndefined();
+    });
+
     it('is undefined without a grind size', () => {
       expect(words(grindText('', undefined, 'de', t))).toBeUndefined();
       expect(
