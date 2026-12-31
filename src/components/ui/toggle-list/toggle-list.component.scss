@@ -14,7 +14,7 @@ ion-list.toggle-rows ion-item {
   gap: calc(var(--bq-space-1) / 2);
   min-width: 0;
   min-height: 52px;
-  // No padding at its end: switch and "always" keep 8 before them, so a
+  // No padding at its end: switch and state keep 8 before them, so a
   // long word gets the room at large text ("Bohnen-" / "sorte").
   padding: var(--bq-space-2) 0 var(--bq-space-2) var(--bq-card-pad);
   border: 0;
@@ -49,13 +49,13 @@ ion-list.toggle-rows ion-item {
 }
 
 .hint,
-.always {
+.state {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-.always {
+.state {
   flex: none;
   padding-inline: var(--bq-space-2) var(--bq-space-1);
 }
@@ -85,4 +85,11 @@ ion-reorder {
     display: block;
     margin-inline: auto;
   }
+}
+
+// Without a handle the row ends at the edge of the card.
+.open:last-child,
+.state:last-child,
+ion-toggle:last-child {
+  padding-inline-end: var(--bq-card-pad);
 }

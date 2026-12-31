@@ -11,11 +11,19 @@ import {
   signal,
 } from '@angular/core';
 
-import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
+import {
+  IonItem,
+  IonList,
+  IonSearchbar,
+  IonToggle,
+  ModalController,
+} from '@ionic/angular';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
@@ -27,6 +35,7 @@ import {
 import {
   BrewFieldRow,
   brewFieldRows,
+  brewFieldsMatching,
 } from '../../../stores/brews/brew-field-rows-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { sheetFrame } from '../../ui/sheet/open-sheet';
@@ -68,14 +77,24 @@ export interface BrewFieldSheetHost {
  * All fields of a method as one list in the order of the brew form: whether
  * each is in the form, a handle to drag it, and a tap on the row opens its
  * sheet with what else the former tabs set (preset, card, repeat) and the
- * moves without dragging. The switches for all fields follow the list.
+ * moves without dragging. A search above shows the fields it finds, by their
+ * name or another word for them, which cannot be dragged. The switches for
+ * all fields follow the list.
  */
 @Component({
   selector: 'app-brew-field-list',
   templateUrl: './brew-field-list.component.html',
   styleUrl: './brew-field-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonList, IonItem, IonToggle, ToggleListComponent],
+  imports: [
+    TranslatePipe,
+    IonList,
+    IonItem,
+    IonSearchbar,
+    IonToggle,
+    SearchbarNameDirective,
+    ToggleListComponent,
+  ],
 })
 export class BrewFieldListComponent implements BrewFieldSheetHost {
   private readonly modalController = inject(ModalController);
@@ -134,16 +153,27 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       return row ? [row] : [];
     });
   });
+  protected readonly query = signal('');
+  protected readonly searched = computed(() => this.query().trim());
+  protected readonly found = computed(() =>
+    brewFieldsMatching(this.rows(), this.searched(), this.t),
+  );
+  protected readonly noHits = computed(() =>
+    this.t('FIELDS_NO_HITS', { query: this.searched() }),
+  );
   /** The rows as the one list shows them. */
   protected readonly listRows = computed(() =>
-    this.rows().map((row): ToggleListRow => ({
+    this.found().map((row): ToggleListRow => ({
       key: row.key,
       name: row.name,
       hint: row.hint,
       say: row.say,
       on: row.inForm,
-      always: row.always,
-      locked: row.formLocked,
+      state: row.always
+        ? this.t('PREPARATION_FIELDS_ALWAYS')
+        : row.formLocked
+          ? ''
+          : undefined,
       // A field out of the form keeps its place, its name grey.
       grey: !row.inForm,
     })),
@@ -167,10 +197,25 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     };
   });
 
+  public constructor() {
+    const translate = inject(TranslateService);
+    announceHits(
+      () => this.query(),
+      () => {
+        if (this.searched() === '') {
+          return undefined;
+        }
+        const count = this.found().length;
+        return count === 0 ? this.noHits() : hitsText(translate, count);
+      },
+    );
+  }
+
   private shown(row: BrewFieldRow): ShownBrewField {
     const label = this.t(row.label);
     const name = row.alias ? `${label} / ${this.t(row.alias)}` : label;
     const parts = [
+      row.formLocked ? this.t('FIELDS_NOT_ESPRESSO') : '',
       row.prefilled ? this.t('PREPARATION_FIELDS_PREFILLED') : '',
       row.onCard ? this.t('PREPARATION_FIELDS_ON_CARD') : '',
       row.repeated ? this.t('PREPARATION_FIELDS_REPEATED') : '',

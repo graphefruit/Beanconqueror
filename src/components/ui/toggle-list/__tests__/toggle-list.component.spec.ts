@@ -14,13 +14,16 @@ import { ToggleListComponent, ToggleListRow } from '../toggle-list.component';
     headId="cards-head"
     idPrefix="card-"
     switchLabel="ON_THE_PAGE"
+    [sortable]="sortable()"
     [rows]="rows()"
     (switched)="switched.push($event)"
     (moved)="moved.push($event)"
     (opened)="opened.push($event)"
-  />`,
+    ><p class="between">Search</p></app-toggle-list
+  >`,
 })
 class HostComponent {
+  public readonly sortable = signal(true);
   public readonly rows = signal<ToggleListRow[]>([
     { key: 'a', name: 'By country', say: 'By country', on: true },
     {
@@ -30,7 +33,15 @@ class HostComponent {
       say: 'By roaster, preset',
       on: false,
     },
-    { key: 'c', name: 'Bean', say: 'Bean', on: true, always: true },
+    { key: 'c', name: 'Bean', say: 'Bean', on: true, state: 'always' },
+    {
+      key: 'd',
+      name: 'Water',
+      hint: 'not for espresso',
+      say: 'Water, not for espresso',
+      on: false,
+      state: '',
+    },
   ]);
   public readonly switched: { key: string; on: boolean }[] = [];
   public readonly moved: ReorderMove[] = [];
@@ -70,11 +81,49 @@ describe('ToggleListComponent', () => {
       'card-a',
       'card-b',
       'card-c',
+      'card-d',
     ]);
   });
 
-  it('names each row and switch, and says "always" instead of a switch', () => {
-    const [a, b, c] = items();
+  it('shows what the page puts between its head and its rows', () => {
+    const between = element().querySelector('.between');
+    const follows = (first: Element, second: Element) =>
+      !!(
+        first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    expect(follows(element().querySelector('#cards-head'), between)).toBeTrue();
+    expect(follows(between, element().querySelector('ion-list'))).toBeTrue();
+  });
+
+  it('is no empty list without a row', async () => {
+    fixture.componentInstance.rows.set([]);
+    await fixture.whenStable();
+    expect(element().querySelector('ion-list')).toBeNull();
+    expect(element().querySelector('#cards-head')).not.toBeNull();
+  });
+
+  it('has no handle and cannot be dragged while it is not sortable', async () => {
+    const group = () =>
+      element().querySelector<HTMLIonReorderGroupElement>('ion-reorder-group');
+    expect(group().disabled).toBeFalse();
+    expect(element().querySelectorAll('ion-reorder').length).toBe(4);
+
+    fixture.componentInstance.sortable.set(false);
+    await fixture.whenStable();
+
+    expect(group().disabled).toBeTrue();
+    expect(element().querySelectorAll('ion-reorder').length).toBe(0);
+    expect(element().querySelectorAll('ion-toggle').length).toBe(2);
+    group().dispatchEvent(
+      new CustomEvent('ionReorderEnd', {
+        detail: { from: 2, to: 0, complete: () => undefined },
+      }),
+    );
+    expect(fixture.componentInstance.moved).toEqual([]);
+  });
+
+  it('names each row and switch, and says a state instead of a switch', () => {
+    const [a, b, c, d] = items();
     expect(b.querySelector('.hint')?.textContent?.trim()).toBe('preset');
     expect(b.querySelector('button.open')?.getAttribute('aria-label')).toBe(
       'By roaster, preset',
@@ -83,7 +132,10 @@ describe('ToggleListComponent', () => {
       'By country on the page',
     );
     expect(c.querySelector('ion-toggle')).toBeNull();
-    expect(c.querySelector('.always')).not.toBeNull();
+    expect(c.querySelector('.state')?.textContent?.trim()).toBe('always');
+    // Its hint says it all: nothing at the place of the switch.
+    expect(d.querySelector('ion-toggle')).toBeNull();
+    expect(d.querySelector('.state')).toBeNull();
     expect(a.querySelector('ion-reorder')?.getAttribute('aria-hidden')).toBe(
       'true',
     );

@@ -5,11 +5,23 @@
   switchLabel="PREPARATION_FIELDS_IN_FORM"
   [title]="'PREPARATION_FORM_FIELDS' | translate"
   [count]="count()"
+  [sortable]="searched() === ''"
   [rows]="listRows()"
   (switched)="toggle($event.key, 'manage_parameters', $event.on)"
   (moved)="move($event)"
   (opened)="open($event)"
-/>
+>
+  <ion-searchbar
+    class="bq-search"
+    namePlaceholder
+    [searchName]="'FIELDS_SEARCH' | translate"
+    [value]="query()"
+    (ionInput)="query.set($event.detail.value ?? '')"
+  />
+  @if (found().length === 0) {
+    <p class="none">{{ noHits() }}</p>
+  }
+</app-toggle-list>
 
 <div class="list-head bq-rows-head" id="brew-field-list-all" role="heading" aria-level="2">
   <span class="list-title bq-rows-head-title">{{ 'PREPARATION_FIELDS_ALL' | translate }}</span>
