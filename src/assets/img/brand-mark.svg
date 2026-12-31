@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="90 90 844 844">
+  <!-- "brand-mark.svg#beans" is the beans alone, without the disc. -->
+  <view id="beans" viewBox="165 203 696 696" />
+  <style>#beans:target ~ circle { display: none; }</style>
   <circle cx="512" cy="512" r="422" fill="#ead9c4" />
   <path fill="#aa7661" d="M421,786c-2-5-5-6-8-9-5-4-9-4-17-5-2,0-11,5-12,4-73-85-75-231,3-354C474,282,625,218,739,279c1,1-3,8-2,11,2,5,8,8,11,10" />
   <path fill="#b88366" d="M748,299c3,2,21-1,24,1,107,76,118,243,29,384-91,145-258,203-373,130-6-4-1-10-7-28" />

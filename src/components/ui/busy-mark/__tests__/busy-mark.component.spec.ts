@@ -71,6 +71,40 @@ describe('BusyMarkComponent', () => {
     expect(mark.querySelector('img').getAttribute('alt')).toBe('');
   });
 
+  /** How much of its picture covers a point, from 0 to 1 of its width and height. */
+  async function cover(
+    mark: HTMLElement,
+  ): Promise<(...at: number[]) => number> {
+    const picture = mark.querySelector('img');
+    await picture.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 100;
+    const paper = canvas.getContext('2d');
+    paper.drawImage(picture, 0, 0, 100, 100);
+    return (x, y) => paper.getImageData(x * 100, y * 100, 1, 1).data[3] / 255;
+  }
+
+  it('shows the beans alone on the tile, as wide as their picture', async () => {
+    const mark = await show('logo', 'row');
+    const at = await cover(mark);
+
+    expect(mark.querySelector('img').getBoundingClientRect().width).toBeCloseTo(
+      36.5,
+      1,
+    );
+    // The edges of the beans, and above them where the disc would be.
+    expect(at(0.02, 0.42)).toBe(1);
+    expect(at(0.97, 0.42)).toBe(1);
+    expect(at(0.5, 0.03)).toBe(0);
+  });
+
+  it('shows the large logo with its disc', async () => {
+    const at = await cover(await show('logo', 'large'));
+
+    expect(at(0.5, 0.03)).toBe(1);
+    expect(at(0.02, 0.02)).toBe(0);
+  });
+
   it('turns the bean once in 2.4 s, over and over, by transform alone', async () => {
     const [turn, ...others] = (await show('bean', 'row')).getAnimations({
       subtree: true,

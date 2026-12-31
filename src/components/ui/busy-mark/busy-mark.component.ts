@@ -4,7 +4,7 @@ import { IonIcon } from '@ionic/angular';
 
 /**
  * The sign of something that runs: the bean, which turns, in a text, in a row or on its own;
- * or the logo, still on the ground of the pictures as the head of a card, and `large`,
+ * or the logo, its beans still on the ground of the pictures as the head of a card, and `large`,
  * swaying, on a page that has found nothing yet. It is only seen: a word beside it says what
  * is waited for. It moves as long as it is shown, and stands still where less motion is
  * asked for.
@@ -16,7 +16,14 @@ import { IonIcon } from '@ionic/angular';
   host: { 'aria-hidden': 'true', '[class]': '[look(), size()]' },
   template: `
     @if (look() === 'logo') {
-      <img src="assets/img/brand-mark.svg" alt="" />
+      <img
+        [src]="
+          size() === 'large'
+            ? 'assets/img/brand-mark.svg'
+            : 'assets/img/brand-mark.svg#beans'
+        "
+        alt=""
+      />
     } @else {
       <ion-icon name="beanconqueror-nodo-coffee-bean" />
     }
