@@ -9,6 +9,9 @@
     <div class="bq-form-title centred">
       <span role="heading" aria-level="1">{{ (editing() ? 'ROAST_FORM_EDIT' : 'ROAST_FORM_RECORD') | translate }}</span>
     </div>
+    <ion-buttons slot="end">
+      <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 <ion-content>
@@ -242,6 +245,3 @@
     </section>
   }
 </ion-content>
-<ion-footer class="ion-no-border">
-  <app-save-line [busy]="saving()" (save)="save()" />
-</ion-footer>

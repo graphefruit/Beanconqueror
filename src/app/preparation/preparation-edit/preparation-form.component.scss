@@ -222,14 +222,3 @@ ion-list.bq-rows ion-item.overview {
     padding: var(--bq-space-3) 0 var(--bq-space-2);
   }
 }
-
-// Save spans the width, as on every screen of the concept.
-.foot {
-  display: flex;
-  padding: var(--bq-space-1) var(--bq-gutter);
-
-  ion-button {
-    flex: 1;
-    min-height: var(--bq-space-12);
-  }
-}

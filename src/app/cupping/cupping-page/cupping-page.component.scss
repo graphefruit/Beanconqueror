@@ -5,12 +5,6 @@
   --bq-content-max-width: 852px;
 }
 
-// "Save" in the head in the accent colour, as the forms of the redesign.
-.head-save::part(native) {
-  color: var(--bq-text-accent);
-  font-weight: 600;
-}
-
 .page {
   padding-block-end: var(--bq-space-8);
 

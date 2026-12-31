@@ -666,6 +666,32 @@ $bq-page: ':where(.bq-page):is(html *)';
     hyphens: manual;
   }
 
+  // Beside "Save" it moves to the middle as far as it has the room, and else
+  // takes all of it, over two lines: the room before it gives way first.
+  ion-toolbar.bq-head:has(app-head-save) :is(.titles, .bq-form-title.centred) {
+    display: flex;
+    align-items: center;
+    padding-inline: 0 var(--bq-space-1);
+    hyphens: auto;
+
+    &::before {
+      content: '';
+      flex: 0 9999 calc(var(--bq-touch-target) + var(--bq-space-1) / 2);
+    }
+
+    > :first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+
+  // Nothing stands below the fields then, so the last one keeps off the edge.
+  ion-header:has(app-head-save) ~ ion-content {
+    --padding-bottom: calc(
+      var(--bq-space-6) + var(--ion-safe-area-bottom, 0px)
+    );
+  }
+
   // Words of the label of a switch break between each other only.
   ion-toggle.bq-form-toggle::part(label) {
     font-size: var(--bq-type-body);
@@ -1830,7 +1856,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   // A number in the digits of values.
   ion-input.bq-field[inputmode='decimal'] .native-input {
     font-family: var(--bq-font-family-digits);
-    font-size: var(--bq-type-subhead);
+    font-size: max(var(--bq-type-subhead), var(--bq-type-input));
     font-weight: 600;
     font-variant-numeric: tabular-nums lining-nums;
     line-height: 1.2;

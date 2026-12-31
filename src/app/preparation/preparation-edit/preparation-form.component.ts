@@ -25,7 +25,6 @@ import {
 import {
   IonButton,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonInput,
@@ -56,6 +55,7 @@ import {
   CHOSEN_ROLE,
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
@@ -169,12 +169,12 @@ const FIELD_LABELS = new OrderBrewParameter();
     NgTemplateOutlet,
     TranslatePipe,
     HeaderComponent,
+    HeadSaveComponent,
     FormField,
     PhotoAddComponent,
     MultiChipGroupComponent,
     IonButton,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonInput,
@@ -466,7 +466,6 @@ export class PreparationFormComponent implements OnInit {
   private readonly storedTools = linkedSignal(() => this.initialDraft().tools);
   private readonly managing = signal(false);
   private readonly equipment = injectEquipmentForm({
-    question: 'PREPARATION_FORM_DISCARD_CONFIRM',
     initial: () => ({
       draft: { ...this.initialDraft(), tools: this.storedTools() },
       photos: this.preparation()?.attachments ?? [],
@@ -479,6 +478,7 @@ export class PreparationFormComponent implements OnInit {
     photos: () => this.photos(),
   });
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   public constructor() {
     addIcons({ closeOutline, flashOutline });

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import {
   cardGraph,
   createGraphDataSet,
@@ -25,7 +26,9 @@ import { toast } from './support/toast';
 async function openAddGraph(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add reference curve' }).click();
   // A trial click waits until the sheet has finished sliding in.
-  await page.getByRole('button', { name: 'Cancel' }).click({ trial: true });
+  await page
+    .getByRole('button', { name: 'Close', exact: true })
+    .click({ trial: true });
 }
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save' });
@@ -114,14 +117,22 @@ test('"Delete graph" takes the uploaded profile back', async ({ page }) => {
   await expect(save(page)).toBeDisabled();
 });
 
-test('a cancelled sheet adds nothing', async ({ page }) => {
+test('closing asks first, keeps name and file on "Keep editing" and adds nothing', async ({
+  page,
+}) => {
   const data = createGraphDataSet();
   await startWithGraphs(page, data);
 
   await openAddGraph(page);
   await graphNameField(page).fill('Slayer');
   await upload(page).click();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await answerDiscardQuestion(page, 'Keep editing');
+  await expect(graphNameField(page)).toHaveValue('Slayer');
+  await expect(page.getByRole('button', { name: 'Show graph' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
 
   await dialogsClosed(page);
   expect(await storedGraphs(page)).toEqual(data.GRAPH);

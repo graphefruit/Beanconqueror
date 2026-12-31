@@ -65,7 +65,7 @@
 // than the shared `.bq-figure`.
 .line .figure {
   @include field-box.number-line;
-  font-size: var(--bq-type-subhead);
+  font-size: max(var(--bq-type-subhead), var(--bq-type-input));
   line-height: 1.2;
 }
 

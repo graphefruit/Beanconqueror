@@ -1,6 +1,18 @@
 <ion-header>
   <app-header [title]="'EDIT_GRAPH' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
+    <app-header-button
+      header-slot="start"
+      icon="close-outline"
+      [ariaLabel]="'CLOSE' | translate"
+      (clicked)="close()"
+    />
+    <app-head-save
+      header-slot="end"
+      [disabled]="saveDisabled()"
+      [busy]="form.saving()"
+      [done]="form.saved()"
+      (save)="editGraph(editGraphForm)"
+    />
   </app-header>
 </ion-header>
 <ion-content>
@@ -45,15 +57,3 @@
     </form>
   </ion-card>
 </ion-content>
-<ion-footer class="ion-no-border">
-  <ion-row>
-    <ion-col>
-      <ion-button (click)="dismiss()" color="accent" expand="block" fill="outline"
-      tappable>{{"CANCEL" | translate}}</ion-button>
-    </ion-col>
-    <ion-col>
-      <ion-button [disabled]='saveDisabled()' (click)="editGraph(editGraphForm)" color="accent" expand="block" tappable
-      type="submit">{{"SAVE" | translate}}</ion-button>
-    </ion-col>
-  </ion-row>
-</ion-footer>

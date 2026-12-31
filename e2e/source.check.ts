@@ -639,10 +639,10 @@ describe('src/index.html', () => {
   });
 });
 
-// The save line is off while a save runs; its unit test shows how.
+// The key in the head is held while a save runs; its unit test shows how.
 test('Save of the bean page ignores a second tap', () => {
   const save = read('src/app/beans/bean-form/bean-form.component.html').match(
-    /<app-save-line\b[^>]*>/,
+    /<app-head-save\b[^>]*>/,
   )?.[0];
 
   assert.match(save ?? '', /\[busy\]="busy\(\)"/);

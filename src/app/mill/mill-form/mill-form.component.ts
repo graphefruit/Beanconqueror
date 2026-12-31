@@ -25,7 +25,6 @@ import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonInput,
@@ -45,8 +44,8 @@ import { Mill } from '../../../classes/mill/mill';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
@@ -132,7 +131,7 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
   ],
   imports: [
     TranslatePipe,
-    SaveLineComponent,
+    HeadSaveComponent,
     FormField,
     PhotoAddComponent,
     StepperComponent,
@@ -142,7 +141,6 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonInput,
@@ -265,7 +263,6 @@ export class MillFormComponent implements OnInit {
       (this.translate.instant('MILL_MODEL_OTHER_GRINDER') as string),
   );
   private readonly equipment = injectEquipmentForm({
-    question: 'PAGE_MILL_DISCARD_CONFIRM',
     initial: () => ({
       draft: millDraft(this.mill()),
       photos: this.mill()?.attachments ?? [],
@@ -279,6 +276,7 @@ export class MillFormComponent implements OnInit {
   });
   protected readonly headingLevel = this.equipment.headingLevel;
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   protected readonly openedBurr = computed(() => {
     const focus = this.focus();

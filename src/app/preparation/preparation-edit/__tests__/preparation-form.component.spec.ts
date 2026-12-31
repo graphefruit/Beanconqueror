@@ -377,7 +377,11 @@ describe('PreparationFormComponent', () => {
       expect(text('.navrow.static .value')).toBe(
         'Bluetooth · connected in the next step',
       );
-      expect(text('ion-footer ion-button')).toBe('Next: connect');
+      expect(
+        element()
+          .querySelector('app-head-save button')
+          ?.getAttribute('aria-label'),
+      ).toBe('Next: connect');
     });
 
     it('changes the type on the grid and the style with it', async () => {

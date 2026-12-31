@@ -23,7 +23,6 @@ import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonInput,
@@ -37,7 +36,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { auditTime, map, of, startWith, switchMap } from 'rxjs';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
@@ -111,12 +110,11 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
   ],
   imports: [
     TranslatePipe,
-    SaveLineComponent,
+    HeadSaveComponent,
     FormField,
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonInput,
@@ -203,6 +201,9 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             >{{ title() | translate }}</span
           >
         </div>
+        <ion-buttons slot="end">
+          <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
     <ion-content>
@@ -268,9 +269,6 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
         <p class="applies">{{ text }}</p>
       }
     </ion-content>
-    <ion-footer class="ion-no-border">
-      <app-save-line [busy]="saving()" (save)="save()" />
-    </ion-footer>
   `,
 })
 export class VesselFormComponent {
@@ -385,13 +383,13 @@ export class VesselFormComponent {
   });
 
   private readonly equipment = injectEquipmentForm({
-    question: 'VESSEL.FORM_DISCARD_CONFIRM',
     initial: () => this.initialDraft(),
     current: () => this.draft(),
     closed: this.closed,
   });
   protected readonly headingLevel = this.equipment.headingLevel;
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   public constructor() {
     addIcons({ closeOutline });

@@ -7,7 +7,12 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { AlertController, ModalController, Platform } from '@ionic/angular';
+import {
+  AlertController,
+  ModalController,
+  ModalOptions,
+  Platform,
+} from '@ionic/angular';
 
 import { EMPTY } from 'rxjs';
 
@@ -20,6 +25,7 @@ import { UIFileHelper } from '../services/uiFileHelper';
 import { UIImage } from '../services/uiImage';
 import { UIToast } from '../services/uiToast';
 import { SettingsStore } from '../stores/settings/settings.store';
+import { AskedQuestions } from './asked-questions';
 
 /**
  * The services around the bean page, as spies. Toasts, closing and photo
@@ -36,9 +42,10 @@ export class BeanFormHarness {
   public readonly showMessage = jasmine
     .createSpy('showMessage')
     .and.resolveTo();
-  public readonly showConfirm = jasmine
-    .createSpy('showConfirm')
-    .and.resolveTo('YES');
+  /** The question before a form with changes closes; answered with "Discard". */
+  public readonly asked = Object.assign(new AskedQuestions(), {
+    atOnce: 'discard',
+  });
   /** The answer to a question with own buttons, e.g. "Remove 1 origin?". */
   public readonly ask = jasmine
     .createSpy('showConfirmWithYesNoTranslation')
@@ -74,7 +81,6 @@ export class BeanFormHarness {
         provide: UIAlert,
         useValue: {
           showMessage: this.showMessage,
-          showConfirm: this.showConfirm,
           showConfirmWithYesNoTranslation: this.ask,
         },
       },
@@ -122,6 +128,7 @@ export class BeanFormHarness {
       {
         provide: ModalController,
         useValue: {
+          create: (options: ModalOptions) => this.asked.create(options),
           dismiss: (_data: unknown, role: string, id: string) => {
             log(`dismiss ${role} ${id}`);
             return Promise.resolve(true);

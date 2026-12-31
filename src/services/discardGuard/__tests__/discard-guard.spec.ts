@@ -1,7 +1,16 @@
-import { AlertController, Platform } from '@ionic/angular';
+import { TestBed } from '@angular/core/testing';
 
+import { AlertController, ModalController, Platform } from '@ionic/angular';
+
+import { provideTranslateService } from '@ngx-translate/core';
+
+import { AskedQuestions } from '../../../test-utils/asked-questions';
 import { UIAlert } from '../../uiAlert';
-import { DiscardGuard, LeaveAnswer } from '../discard-guard';
+import {
+  DiscardGuard,
+  injectDiscardGuard,
+  LeaveAnswer,
+} from '../discard-guard';
 
 describe('DiscardGuard', () => {
   let answer: (choice: 'YES' | 'NO') => void;
@@ -407,5 +416,77 @@ describe('DiscardGuard', () => {
     expect(showConfirm).toHaveBeenCalledTimes(1);
     answer('NO');
     expect(await leaving).toBeFalse();
+  });
+
+  describe('of a form', () => {
+    let asked: AskedQuestions;
+
+    function guardOf(question?: string): DiscardGuard {
+      asked = new AskedQuestions();
+      TestBed.configureTestingModule({
+        providers: [
+          provideTranslateService(),
+          { provide: UIAlert, useValue: { showConfirm } },
+          {
+            provide: Platform,
+            useValue: { backButton: { subscribeWithPriority } },
+          },
+          { provide: AlertController, useValue: {} },
+          { provide: ModalController, useValue: asked },
+        ],
+      });
+      return TestBed.runInInjectionContext(() =>
+        injectDiscardGuard({ question, changed: () => true, close }),
+      );
+    }
+
+    it('asks what every form asks where it has no question of its own', async () => {
+      const form = guardOf();
+      const staying = form.leave();
+      await Promise.resolve();
+
+      expect([asked.title, asked.text]).toEqual([
+        'FORM_DISCARD_TITLE',
+        'FORM_DISCARD_TEXT',
+      ]);
+      await asked.answer('FORM_DISCARD_KEEP');
+      expect(await staying).toBeFalse();
+
+      // ✕, back, Escape and a tap beside it mean the same.
+      const again = form.leave();
+      await Promise.resolve();
+      await asked.close();
+      expect(await again).toBeFalse();
+      expect(close).not.toHaveBeenCalled();
+
+      const leaving = form.leave();
+      await Promise.resolve();
+      await asked.answer('FORM_DISCARD_YES');
+      expect(await leaving).toBeTrue();
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(showConfirm).not.toHaveBeenCalled();
+    });
+
+    it('asks its own question where it has one', async () => {
+      const leaving = guardOf('QUESTION').leave();
+      await Promise.resolve();
+
+      expect(showConfirm.calls.mostRecent().args[0]).toBe('QUESTION');
+      expect(asked.title).toBeUndefined();
+      answer('NO');
+      expect(await leaving).toBeFalse();
+    });
+
+    it('takes the question away with a form beside a list that goes away', async () => {
+      const leaving = guardOf().leave();
+      await Promise.resolve();
+      expect(asked.title).toBeDefined();
+
+      TestBed.resetTestingModule();
+
+      expect(await leaving).toBeFalse();
+      expect(asked.title).toBeUndefined();
+      expect(close).not.toHaveBeenCalled();
+    });
   });
 });

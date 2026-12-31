@@ -15,7 +15,6 @@ import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonToolbar,
@@ -37,10 +36,10 @@ import {
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
@@ -161,11 +160,10 @@ interface RoastHead {
     PiecesComponent,
     RoastSwatchesComponent,
     SegmentComponent,
-    SaveLineComponent,
+    HeadSaveComponent,
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonToolbar,
@@ -264,12 +262,12 @@ export class RoastFormComponent {
   protected readonly moreShown = signal(false);
 
   private readonly equipment = injectEquipmentForm({
-    question: 'ROAST_FORM_DISCARD',
     initial: () => this.start(),
     current: () => (this.start() ? this.draft() : null),
     closed: this.closed,
   });
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   /** The scale buttons only with a connected scale, as on the bean page. */
   protected readonly scaleShown = computed(() =>

@@ -7,6 +7,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
+import { QuestionSheetComponent } from '../../../../components/ui/question-sheet/question-sheet.component';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
@@ -211,7 +212,11 @@ describe('RoastFormComponent', () => {
         },
         {
           provide: UIToast,
-          useValue: { showUndoToast, showInfoToast, announceUndone },
+          useValue: {
+            showUndoToast,
+            showInfoToast,
+            announceUndone,
+          },
         },
         {
           provide: AlertController,
@@ -220,7 +225,6 @@ describe('RoastFormComponent', () => {
         {
           provide: UIAlert,
           useValue: {
-            showConfirm: () => Promise.resolve('YES'),
             showMessage: () => Promise.resolve(),
           },
         },
@@ -310,7 +314,7 @@ describe('RoastFormComponent', () => {
   }
 
   async function save(): Promise<void> {
-    element().querySelector<HTMLElement>('app-save-line ion-button').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await render();
     await new Promise((resolve) => setTimeout(resolve));
     await render();
@@ -587,11 +591,11 @@ describe('RoastFormComponent', () => {
       expect(announceUndone).toHaveBeenCalled();
     });
 
-    it('saves from the full-width button at the foot, once on a double tap', async () => {
+    it('saves from the head, once on a double tap', async () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
       const button = element().querySelector<HTMLElement>(
-        'ion-footer app-save-line ion-button',
+        'ion-header app-head-save button',
       );
       const writes = db.writes('BEANS');
 
@@ -602,7 +606,7 @@ describe('RoastFormComponent', () => {
       await render();
 
       expect(db.writes('BEANS')).toBe(writes + 1);
-      expect(element().querySelector('ion-header ion-button.save')).toBeNull();
+      expect(element().querySelector('ion-footer')).toBeNull();
     });
 
     it('hints at seconds over 59 without holding the roast up', async () => {
@@ -718,7 +722,13 @@ describe('RoastFormComponent', () => {
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
 
       await component.close();
+      expect(created.calls.mostRecent().args[0].component).toBe(
+        QuestionSheetComponent,
+      );
+      expect(closed).not.toHaveBeenCalled();
 
+      sheet = { data: 'discard', role: 'answered' };
+      await component.close();
       expect(closed).toHaveBeenCalledOnceWith(false);
     });
   });

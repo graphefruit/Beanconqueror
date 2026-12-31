@@ -12,6 +12,7 @@ import {
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { FlavorListComponent } from '../../../components/ui/flavor-list/flavor-list.component';
+import { QuestionSheetComponent } from '../../../components/ui/question-sheet/question-sheet.component';
 import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -114,6 +115,7 @@ describe('CuppingPageComponent', () => {
       return Promise.resolve({
         present: () => Promise.resolve(),
         onWillDismiss: () => Promise.resolve({}),
+        querySelector: () => null,
       } as never);
     });
     TestBed.configureTestingModule({
@@ -202,7 +204,7 @@ describe('CuppingPageComponent', () => {
     await open({ kind: 'brew', uuid: 'brew', context: '' });
     buttonsOf(1)[1].click();
     await settle();
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     expect(setBrewCupping).toHaveBeenCalledTimes(1);
     const [uuid, cupping, flavor] = setBrewCupping.calls.mostRecent().args as [
@@ -228,7 +230,7 @@ describe('CuppingPageComponent', () => {
 
   it('saves a bean through the bean commands', async () => {
     await open({ kind: 'bean', uuid: 'bean', context: '' });
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     expect(setBeanCupping).toHaveBeenCalledTimes(1);
     expect(setBrewCupping).not.toHaveBeenCalled();
@@ -237,7 +239,7 @@ describe('CuppingPageComponent', () => {
   it('stays open when the cupping could not be saved', async () => {
     setBrewCupping.and.resolveTo(false);
     await open({ kind: 'brew', uuid: 'brew', context: '' });
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     expect(modal.dismiss.calls.count()).toBe(0);
   });
@@ -265,10 +267,9 @@ describe('CuppingPageComponent', () => {
     field.dispatchEvent(new Event('change'));
     await settle();
     await fixture.componentInstance.guard.confirmDismiss();
-    expect(showConfirm).toHaveBeenCalledTimes(1);
-    expect(showConfirm.calls.mostRecent().args[0]).toBe(
-      'CUPPING.DISCARD_CONFIRM',
-    );
+    expect(sheetData.at(-1)?.component).toBe(QuestionSheetComponent);
+    // Closed without an answer, it keeps the cupping.
+    expect(modal.dismiss.calls.count()).toBe(0);
   });
 
   it('goes on to the next value with Enter', async () => {
@@ -319,7 +320,7 @@ describe('CuppingPageComponent', () => {
     const note = element().querySelector('textarea');
     note.value = 'Saftig';
     note.dispatchEvent(new Event('input'));
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
     expect(cupping.notes).toBe('Saftig');
@@ -373,7 +374,7 @@ describe('CuppingPageComponent', () => {
         },
       },
     ]);
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
     expect(cupping.finish).toBe(6);
@@ -389,7 +390,7 @@ describe('CuppingPageComponent', () => {
     brewRows.set([
       { uuid: 'brew', raw: { cupping: { ...STORED, brightness: 9 } } },
     ]);
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     expect(showConfirm.calls.mostRecent().args[0]).toBe(
       'CUPPING.CHANGED_MEANWHILE',
@@ -416,7 +417,7 @@ describe('CuppingPageComponent', () => {
       }
       return Promise.resolve('YES');
     });
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
     expect(cupping.finish).toBe(6);
@@ -438,7 +439,7 @@ describe('CuppingPageComponent', () => {
       }
       return Promise.resolve('YES');
     });
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     expect(showConfirm).toHaveBeenCalledTimes(2);
     expect(setBrewCupping).toHaveBeenCalledTimes(1);
@@ -453,7 +454,7 @@ describe('CuppingPageComponent', () => {
     brewRows.set([
       { uuid: 'brew', raw: { cupping: { ...STORED, brightness: 9 } } },
     ]);
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     expect(showConfirm).not.toHaveBeenCalled();
     const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
@@ -465,7 +466,7 @@ describe('CuppingPageComponent', () => {
     buttonsOf(1)[1].click();
     await settle();
     brewRows.set([]);
-    element().querySelector<HTMLElement>('.head-save').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await fixture.whenStable();
     expect(showMessage.calls.mostRecent().args[0]).toBe('CUPPING.GONE');
     expect(setBrewCupping).not.toHaveBeenCalled();

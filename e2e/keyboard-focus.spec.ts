@@ -68,7 +68,8 @@ async function showsFocusRing(target: Locator): Promise<boolean> {
       return false;
     }
 
-    const ringColor = getComputedStyle(document.documentElement)
+    // On the dark head it is another one than on the page.
+    const ringColor = getComputedStyle(element)
       .getPropertyValue('--bq-focus-ring')
       .trim();
     // Resolve the token to the rgb() form computed styles use.
@@ -105,39 +106,6 @@ async function showsFocusRing(target: Locator): Promise<boolean> {
         const match = spread.exec(style.boxShadow);
         return outline || (!!match && parseFloat(match[1]) >= 2);
       }),
-    );
-  });
-}
-
-/**
- * True when the focused control draws the double ring of solid (coral)
- * fills: an inner spread in the gap token at the ring offset and an outer
- * spread in the ring token at offset plus ring width, both on the control
- * itself (for ion-button, the native button inside its shadow root).
- */
-async function showsDoubleRing(target: Locator): Promise<boolean> {
-  return target.evaluate((element) => {
-    const tokens = getComputedStyle(document.documentElement);
-    const resolve = (token: string): string => {
-      const probe = document.createElement('div');
-      probe.style.color = tokens.getPropertyValue(token).trim();
-      document.body.append(probe);
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    };
-    const offset = parseFloat(
-      tokens.getPropertyValue('--bq-focus-ring-offset'),
-    );
-    const width = parseFloat(tokens.getPropertyValue('--bq-focus-ring-width'));
-    const shadow = getComputedStyle(element).boxShadow;
-    return (
-      shadow.includes(
-        `${resolve('--bq-focus-ring-gap')} 0px 0px 0px ${offset}px`,
-      ) &&
-      shadow.includes(
-        `${resolve('--bq-focus-ring')} 0px 0px 0px ${offset + width}px`,
-      )
     );
   });
 }
@@ -212,10 +180,14 @@ for (const theme of ['light', 'dark'] as const) {
     await expectFocusRing(page, page.getByRole('textbox', { name: /^Name/ }));
     const save = page.getByRole('button', { name: 'Save' });
     await expectFocusRing(page, save);
-    // A single ring would disappear into the coral fill; the gap keeps it apart.
-    await expect
-      .poll(() => showsDoubleRing(save), { message: 'double ring on Save' })
-      .toBe(true);
+    // The ring would disappear into the coral fill; a gap keeps it apart.
+    expect(
+      await save.evaluate(
+        (key) =>
+          parseFloat(getComputedStyle(key, '::before').top) -
+          parseFloat(getComputedStyle(key).outlineWidth),
+      ),
+    ).toBeGreaterThan(0);
   });
 }
 

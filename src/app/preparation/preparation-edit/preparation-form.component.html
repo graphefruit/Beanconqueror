@@ -6,6 +6,14 @@
     >
       <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
     </ion-button>
+    <app-head-save
+      header-slot="end"
+      [label]="link() ? 'NEXT' : 'SAVE'"
+      [say]="link() ? 'PREPARATION_FORM_SAVE_CONNECT' : ''"
+      [busy]="saving()"
+      [done]="saved()"
+      (save)="save()"
+    />
   </app-header>
 </ion-header>
 <ion-content>
@@ -203,13 +211,6 @@
     }
   }
 </ion-content>
-<ion-footer class="ion-no-border">
-  <div class="foot">
-    <ion-button class="bq-primary" color="accent" [disabled]="saving()" (click)="save()">{{
-      (link() ? 'PREPARATION_FORM_SAVE_CONNECT' : 'SAVE') | translate
-    }}</ion-button>
-  </div>
-</ion-footer>
 
 <ng-template #typeRows>
   <ion-list class="bq-rows type-rows" inset>

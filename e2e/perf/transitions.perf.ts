@@ -91,7 +91,7 @@ test('opening the grinder form', async ({ page }, testInfo) => {
   };
   for (const [way, open] of Object.entries(ways)) {
     const shown = await measureTap(page, open, {
-      selector: 'app-mill-form ion-footer ion-button',
+      selector: 'app-mill-form app-head-save button',
     });
     values[way] = shown.settled;
     values[`${way}LongestFrame`] = shown.longestFrame;

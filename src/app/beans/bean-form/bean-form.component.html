@@ -9,6 +9,9 @@
     <div class="bq-form-title centred">
       <span id="bean-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
     </div>
+    <ion-buttons slot="end">
+      <app-head-save [busy]="busy()" [done]="saved()" (save)="save()" />
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 <ion-content>
@@ -133,9 +136,6 @@
     </div>
   }
 </ion-content>
-<ion-footer class="ion-no-border">
-  <app-save-line [busy]="busy()" (save)="save()" />
-</ion-footer>
 
 <ng-template #fieldBlocks let-blocks>
   @for (block of blocks; track $index) {

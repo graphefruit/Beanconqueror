@@ -17,13 +17,11 @@ import {
 import { UIImage } from '../../services/uiImage';
 
 export interface EquipmentFormOptions {
-  /** Translation key of the question before closing with changes. */
-  readonly question: string;
   /** The values the form started from, compared with `current`. */
   readonly initial: () => unknown;
   readonly current: () => unknown;
-  /** The form's `closed` output. */
-  readonly closed: OutputEmitterRef<boolean>;
+  /** The form's `closed` output, where it also stands beside a list. */
+  readonly closed?: OutputEmitterRef<boolean>;
   /** The entry the photo field puts its photos on, if the form has one. */
   readonly photos?: () => object;
 }
@@ -34,8 +32,10 @@ export interface EquipmentForm {
   /** Beside the list, below the title of the page. */
   readonly headingLevel: 1 | 2;
   readonly guard: DiscardGuard;
-  /** While a save runs; the Save button is disabled then. */
+  /** While a save runs: "Save" is held then. */
   readonly saving: Signal<boolean>;
+  /** It is saved, and its modal closes. */
+  readonly saved: Signal<boolean>;
   /** Says `closed` and, in a modal, closes it with 'saved' or 'closed'. */
   leave(saved: boolean, data?: unknown): Promise<void>;
   /**
@@ -55,14 +55,16 @@ export function injectEquipmentForm(
   options: EquipmentFormOptions,
 ): EquipmentForm {
   const hostModal = inject(IonModalToken, { optional: true });
-  const leave = async (saved: boolean, data?: unknown): Promise<void> => {
-    options.closed.emit(saved);
-    await hostModal?.dismiss(data, saved ? 'saved' : 'closed');
+  const saved = signal(false);
+  const leave = async (isSaved: boolean, data?: unknown): Promise<void> => {
+    // Beside the list the form is gone at once, or takes another entry.
+    saved.set(isSaved && !!hostModal);
+    options.closed?.emit(isSaved);
+    await hostModal?.dismiss(data, isSaved ? 'saved' : 'closed');
   };
   const initial = computed(() => JSON.stringify(options.initial()));
   const saving = signal(false);
   const guard = injectDiscardGuard({
-    question: options.question,
     changed: () => JSON.stringify(options.current()) !== initial(),
     close: () => leave(false),
     saving,
@@ -94,6 +96,7 @@ export function injectEquipmentForm(
     headingLevel: hostModal ? 1 : 2,
     guard,
     saving: saving.asReadonly(),
+    saved: saved.asReadonly(),
     leave,
     run,
   };

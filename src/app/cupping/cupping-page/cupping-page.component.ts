@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 
 import {
-  IonButton,
   IonContent,
   IonHeader,
   IonIcon,
@@ -31,6 +30,7 @@ import { HeaderButtonComponent } from '../../../components/header/header-button.
 import { HeaderComponent } from '../../../components/header/header.component';
 import { CuppingNetComponent } from '../../../components/ui/cupping-net/cupping-net.component';
 import { FlavorListComponent } from '../../../components/ui/flavor-list/flavor-list.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { TooltipDirective } from '../../../directive/tooltip.directive';
@@ -100,9 +100,9 @@ function sameFlavor(a: IFlavor, b: IFlavor): boolean {
     TranslatePipe,
     IonHeader,
     IonContent,
-    IonButton,
     IonIcon,
     HeaderComponent,
+    HeadSaveComponent,
     HeaderButtonComponent,
     StepperComponent,
     TooltipDirective,
@@ -149,7 +149,8 @@ export class CuppingPageComponent {
     () => this.stored().flavor as IFlavor,
   );
   protected readonly flavor = linkedSignal(() => this.startFlavor());
-  private saving = false;
+  protected readonly saving = signal(false);
+  protected readonly saved = signal(false);
 
   protected readonly rows = CUPPING_VALUES.map((key) => {
     const label = `CUPPING_SCORE_${key.toUpperCase()}`;
@@ -199,7 +200,6 @@ export class CuppingPageComponent {
   );
 
   public readonly guard = injectDiscardGuard({
-    question: 'CUPPING.DISCARD_CONFIRM',
     changed: () => {
       // A typed value counts once its field is left; Escape and back leave
       // it without a blur, so it is taken here before asking.
@@ -212,7 +212,7 @@ export class CuppingPageComponent {
         'cancel',
         CuppingPageComponent.COMPONENT_ID,
       ),
-    saving: () => this.saving,
+    saving: this.saving,
   });
 
   constructor() {
@@ -308,11 +308,11 @@ export class CuppingPageComponent {
    * both places is saved only after asking.
    */
   protected async save(): Promise<void> {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
     leaveField(this.host.nativeElement);
-    this.saving = true;
+    this.saving.set(true);
     try {
       const merged = await this.mergedOrAsked();
       if (!merged) {
@@ -327,8 +327,9 @@ export class CuppingPageComponent {
         return;
       }
     } finally {
-      this.saving = false;
+      this.saving.set(false);
     }
+    this.saved.set(true);
     void this.uiToast.showInfoToast('CUPPING.SAVED');
     await this.modalController.dismiss(
       undefined,

@@ -9,6 +9,9 @@
     <div class="bq-form-title centred">
       <span id="mill-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ (mill() ? 'EDIT_MILL' : 'MILL_FORM_NEW') | translate }}</span>
     </div>
+    <ion-buttons slot="end">
+      <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 <ion-content>
@@ -137,6 +140,3 @@
     />
   </div>
 </ion-content>
-<ion-footer class="ion-no-border">
-  <app-save-line [busy]="saving()" (save)="save()" />
-</ion-footer>

@@ -9,6 +9,11 @@
     <div class="bq-form-title centred">
       <span id="water-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
     </div>
+    @if (!picking()) {
+      <ion-buttons slot="end">
+        <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
+      </ion-buttons>
+    }
   </ion-toolbar>
 </ion-header>
 @if (picking()) {
@@ -140,7 +145,4 @@
       />
     </div>
   </ion-content>
-  <ion-footer class="ion-no-border">
-    <app-save-line [busy]="saving()" (save)="save()" />
-  </ion-footer>
 }
