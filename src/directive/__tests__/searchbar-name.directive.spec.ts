@@ -1,6 +1,8 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { searchOutline } from 'ionicons/icons';
+
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { SearchbarNameDirective } from '../searchbar-name.directive';
@@ -114,5 +116,12 @@ describe('SearchbarNameDirective', () => {
       HTMLElement & { placeholder?: string }
     >('test-searchbar:not(.named)');
     expect(field.placeholder).toBeUndefined();
+  });
+
+  it('draws the magnifier as an outline', () => {
+    const field = (fixture.nativeElement as HTMLElement).querySelector<
+      HTMLElement & { searchIcon?: string }
+    >('test-searchbar');
+    expect(field.searchIcon).toBe(searchOutline);
   });
 });

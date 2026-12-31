@@ -8,7 +8,7 @@ import {
 
 import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { syncOutline } from 'ionicons/icons';
+import { repeatOutline } from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
@@ -129,7 +129,7 @@ export interface RepeatRowView {
           <ion-icon
             slot="end"
             class="sign"
-            name="sync-outline"
+            name="repeat-outline"
             aria-hidden="true"
           />
         </ion-item>
@@ -147,6 +147,6 @@ export class HomeRepeatRowsComponent {
   protected readonly wraps = computed(() => brewLineWraps(this.textScale()));
 
   public constructor() {
-    addIcons({ syncOutline });
+    addIcons({ repeatOutline });
   }
 }

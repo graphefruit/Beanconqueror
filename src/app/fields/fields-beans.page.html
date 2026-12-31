@@ -39,7 +39,7 @@
       <ion-searchbar
         class="search bq-field"
         [placeholder]="'FIELDS_SEARCH' | translate"
-        [attr.aria-label]="'FIELDS_SEARCH' | translate"
+        [searchName]="'FIELDS_SEARCH' | translate"
         [value]="query()"
         (ionInput)="query.set($event.detail.value ?? '')"
       />

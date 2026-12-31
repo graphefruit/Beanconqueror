@@ -28,6 +28,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../components/header/header.component';
 import { provideSettingsEditor } from '../../components/parameter/custom-parameter-editor';
 import { ItemButtonDirective } from '../../directive/item-button.directive';
+import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { appText } from '../../services/i18n/app-language';
 import {
@@ -67,6 +68,7 @@ import { SettingsEditor } from '../settings/settings-editor';
     IonToggle,
     IonSearchbar,
     ItemButtonDirective,
+    SearchbarNameDirective,
   ],
 })
 export class FieldsBeansPage {
