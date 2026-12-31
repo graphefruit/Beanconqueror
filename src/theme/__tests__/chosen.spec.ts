@@ -57,6 +57,8 @@ describe('all that is chosen is filled', () => {
   };
 
   beforeEach(async () => {
+    // As Ionic marks the page, which no test before may have started.
+    document.documentElement.classList.add('md');
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [provideTranslateService()],
