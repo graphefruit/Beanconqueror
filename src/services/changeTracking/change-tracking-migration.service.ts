@@ -5,6 +5,7 @@ import {
   fillMissingChangeInfo,
 } from '../../classes/changeTracking/changeTracking';
 import { StorageClass } from '../../classes/storageClass';
+import { UIAccessoryStorage } from '../uiAccessoryStorage';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -43,6 +44,7 @@ export class ChangeTrackingMigrationService {
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly uiVesselStorage = inject(UIVesselStorage);
+  private readonly uiAccessoryStorage = inject(UIAccessoryStorage);
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly uiGraphStorage = inject(UIGraphStorage);
@@ -98,6 +100,7 @@ export class ChangeTrackingMigrationService {
       this.uiPreparationStorage,
       this.uiWaterStorage,
       this.uiVesselStorage,
+      this.uiAccessoryStorage,
       this.uiGreenBeanStorage,
       this.uiRoastingMachineStorage,
       this.uiGraphStorage,

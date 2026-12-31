@@ -24,6 +24,7 @@ import {
 } from '../../../../native/folder-import';
 import { AttachmentManifestService } from '../../../../services/attachmentManifest/attachment-manifest.service';
 import { NotABackupError } from '../../../../services/backup-format-rules';
+import { UIAccessoryStorage } from '../../../../services/uiAccessoryStorage';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBaristamodeBrewStorage } from '../../../../services/uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -252,13 +253,14 @@ describe('DataBackupComponent files of an export and an import', () => {
     mills: UIMillStorage;
     waters: UIWaterStorage;
     vessels: UIVesselStorage;
+    accessories: UIAccessoryStorage;
     greenBeans: UIGreenBeanStorage;
     roastingMachines: UIRoastingMachineStorage;
     graphs: UIGraphStorage;
     baristaBrews: UIBaristamodeBrewStorage;
   };
 
-  /** Seven collections with a photo each, graphs of every kind. */
+  /** Eight collections with a photo each, graphs of every kind. */
   function seedDatabase(): void {
     database.values.set('BEANS', [
       entry('bean-1', { attachments: ['photo_bean.jpg', 'photo_bean2.png'] }),
@@ -282,6 +284,9 @@ describe('DataBackupComponent files of an export and an import', () => {
     ]);
     database.values.set('WATER', [
       entry('water-1', { attachments: ['photo_water.jpg'] }),
+    ]);
+    database.values.set('ACCESSORY', [
+      entry('accessory-1', { attachments: ['photo_accessory.jpg'] }),
     ]);
     database.values.set('GREEN_BEANS', [
       entry('green-1', { attachments: ['photo_green.jpg'] }),
@@ -307,6 +312,7 @@ describe('DataBackupComponent files of an export and an import', () => {
     'brews/brew-1_flow_profile.json',
     'graphs/graph-1_flow_profile.json',
     'importedGraph/brew-2_flow_profile.json',
+    'photo_accessory.jpg',
     'photo_bean.jpg',
     'photo_bean2.png',
     'photo_brew.jpg',
@@ -346,6 +352,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       mills: TestBed.inject(UIMillStorage),
       waters: TestBed.inject(UIWaterStorage),
       vessels: TestBed.inject(UIVesselStorage),
+      accessories: TestBed.inject(UIAccessoryStorage),
       greenBeans: TestBed.inject(UIGreenBeanStorage),
       roastingMachines: TestBed.inject(UIRoastingMachineStorage),
       graphs: TestBed.inject(UIGraphStorage),
@@ -384,6 +391,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       uiMillStorage: storages.mills,
       uiWaterStorage: storages.waters,
       uiVesselStorage: storages.vessels,
+      uiAccessoryStorage: storages.accessories,
       uiGreenBeanStorage: storages.greenBeans,
       uiRoastingMachineStorage: storages.roastingMachines,
       uiGraphStorage: storages.graphs,

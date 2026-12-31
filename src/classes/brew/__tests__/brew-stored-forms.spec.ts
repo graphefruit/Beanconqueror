@@ -24,6 +24,19 @@ describe('Brew read from older stored data', () => {
     expect(read({ grind_size: ' 1.2.3 ' }).grind_size).toBe(' 1.2.3 ');
   });
 
+  it('keeps the shared accessories it names when it is saved, and stores no list without some', () => {
+    const saved = (values: Record<string, unknown>) => {
+      const brew = read(values);
+      brew.fixDataTypes();
+      return JSON.parse(JSON.stringify(brew)) as Record<string, unknown>;
+    };
+
+    expect(saved({ accessories: ['accessory-1'] }).accessories).toEqual([
+      'accessory-1',
+    ]);
+    expect('accessories' in saved({ grind_size: 24 })).toBeFalse();
+  });
+
   it('leaves the stored entry as it is', () => {
     const stored = { grind_size: 24 };
     read(stored);

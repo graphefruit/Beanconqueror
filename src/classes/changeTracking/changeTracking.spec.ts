@@ -21,6 +21,7 @@ describe('changeTracking', () => {
     it('contains the entry collections but not settings or version', () => {
       expect([...CHANGE_TRACKED_COLLECTIONS].sort()).toEqual(
         [
+          'ACCESSORY',
           'BARISTAMODE_BREWS',
           'BEANS',
           'BREWS',

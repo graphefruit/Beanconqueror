@@ -1023,8 +1023,9 @@ describe('synthetic data set', () => {
       const eight = asEightEightData(small());
       const collections: Record<string, { config: object }[]> = { ...eight };
 
-      // 8.8 had no list of vessels.
+      // 8.8 had no list of vessels and of shared accessories.
       expect('VESSEL' in eight).toBeFalse();
+      expect('ACCESSORY' in eight).toBeFalse();
       for (const collection of CHANGE_TRACKED_COLLECTIONS) {
         for (const entry of collections[collection] ?? []) {
           expect(Object.keys(entry.config).sort()).toEqual([

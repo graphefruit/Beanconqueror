@@ -15,6 +15,7 @@ import { createMockTranslateService } from '../../test-utils/mock-services';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
 import { EventQueueService } from '../queueService/queue-service.service';
+import { UIAccessoryStorage } from '../uiAccessoryStorage';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -67,6 +68,7 @@ const TRACKED_STORAGES = [
   UIPreparationStorage,
   UIWaterStorage,
   UIVesselStorage,
+  UIAccessoryStorage,
   UIGreenBeanStorage,
   UIRoastingMachineStorage,
   UIGraphStorage,

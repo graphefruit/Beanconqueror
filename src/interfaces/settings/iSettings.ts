@@ -80,6 +80,8 @@ export interface ISettings {
    * `name:<search key>` or `bag:<bagKey>`.
    */
   bean_pack_suggestions_declined: string[];
+  /** Names, as search keys, not to suggest as a shared accessory again. */
+  accessory_suggestions_declined: string[];
   matomo_analytics: boolean;
   matomo_analytics_id: string;
   matomo_analytics_last_question: number;
@@ -123,6 +125,7 @@ export interface ISettings {
 
   show_roasting_section: boolean;
   show_water_section: boolean;
+  show_accessory_section: boolean;
   show_graph_section: boolean;
   use_numeric_keyboard_for_grind_size: boolean;
 

@@ -300,6 +300,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/services/statistic/': ['@statistic'],
   'src/services/textToSpeech/': ['@brew', '@settings'],
   'src/services/unwrapped/': ['@statistic'],
+  'src/stores/accessories/': ['@app', '@profile'],
   'src/stores/baristamode/': ['@barista'],
   'src/stores/beans/': ['@bean'],
   'src/stores/brews/': ['@brew'],

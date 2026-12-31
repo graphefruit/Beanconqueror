@@ -14,6 +14,7 @@ describe('attachmentRefs', () => {
         'MILL',
         'PREPARATION',
         'WATER',
+        'ACCESSORY',
         'GREEN_BEANS',
         'ROASTING_MACHINES',
         'BARISTAMODE_BREWS',

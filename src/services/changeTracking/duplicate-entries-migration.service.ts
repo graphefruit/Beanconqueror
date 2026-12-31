@@ -7,6 +7,7 @@ import {
   removeDuplicateEntries,
 } from '../../classes/changeTracking/duplicateEntries';
 import { StorageClass } from '../../classes/storageClass';
+import { UIAccessoryStorage } from '../uiAccessoryStorage';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -53,6 +54,7 @@ export class DuplicateEntriesMigrationService {
     inject(UIPreparationStorage),
     inject(UIWaterStorage),
     inject(UIVesselStorage),
+    inject(UIAccessoryStorage),
     inject(UIGreenBeanStorage),
     inject(UIRoastingMachineStorage),
     inject(UIGraphStorage),

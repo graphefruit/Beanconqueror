@@ -36,6 +36,7 @@ import {
   PreImportBackupError,
   PreImportBackupService,
 } from '../../services/preImportBackup/pre-import-backup.service';
+import { UIAccessoryStorage } from '../../services/uiAccessoryStorage';
 import { UIBaristamodeBrewStorage } from '../../services/uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -179,6 +180,7 @@ export class BackupCommands {
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly uiVesselStorage = inject(UIVesselStorage);
+  private readonly uiAccessoryStorage = inject(UIAccessoryStorage);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiVersionStorage = inject(UiVersionStorage);
   private readonly uiUpdate = inject(UIUpdate);
@@ -779,6 +781,7 @@ export class BackupCommands {
       this.uiRoastingMachineStorage,
       this.uiWaterStorage,
       this.uiVesselStorage,
+      this.uiAccessoryStorage,
       this.uiGraphStorage,
       this.uiBaristamodeBrewStorage,
       this.sanremoProfileStorage,
@@ -795,6 +798,7 @@ export class BackupCommands {
       this.uiGreenBeanStorage,
       this.uiRoastingMachineStorage,
       this.uiWaterStorage,
+      this.uiAccessoryStorage,
       this.uiGraphStorage,
       this.uiBaristamodeBrewStorage,
     ];

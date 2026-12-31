@@ -1,3 +1,4 @@
+import { Accessory } from '../classes/accessory/accessory';
 import { Bean } from '../classes/bean/bean';
 import BaristamodeBrew from '../classes/brew/baristamodeBrew';
 import { Brew } from '../classes/brew/brew';
@@ -138,6 +139,7 @@ export function createLegacyData(
     MILL: many('mill', 2, () => new Mill()),
     WATER: many('water', 2, () => new Water()),
     VESSEL: many('vessel', 2, () => new Vessel()),
+    ACCESSORY: many('accessory', 2, () => new Accessory()),
     GREEN_BEANS: many('green-bean', 2, () => new GreenBean()),
     ROASTING_MACHINES: many('roasting-machine', 1, () => new RoastingMachine()),
     GRAPH: [graph],

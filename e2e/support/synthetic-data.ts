@@ -202,6 +202,8 @@ export interface SyntheticBrew {
   cupping: Cupping;
   cupped_flavor: CuppedFlavor;
   method_of_preparation_tools: string[];
+  /** The uuids of the shared accessories; only with some. */
+  accessories?: string[];
   bean_weight_in: number;
   /** `src/interfaces/brew/iBrewBeanPart.ts`; only with two beans or more. */
   bean_parts?: { bean: string; grind_weight: number }[];
@@ -330,6 +332,8 @@ export interface SyntheticSettings {
   bluetooth_scale_maximize_on_start_timer: boolean;
   /** Shows the waters in the profile; the app leaves them out by default. */
   show_water_section?: boolean;
+  /** Shows the shared accessories in the profile; the app leaves them out by default. */
+  show_accessory_section?: boolean;
   /** Shows the frozen beans, and the tab for them in the bean form. */
   freeze_coffee_beans?: boolean;
   /** Fields of the brew form (`ManageBrewParameter`) that are not as the app switches them by default. */
@@ -374,6 +378,7 @@ export interface SyntheticDataSet {
   SETTINGS: SyntheticSettings[];
   VERSION: SyntheticVersion[];
   VESSEL: SyntheticVessel[];
+  ACCESSORY: never[];
   GREEN_BEANS: never[];
   ROASTING_MACHINES: never[];
   GRAPH: never[];
@@ -496,6 +501,7 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
       },
     ],
     VESSEL: [],
+    ACCESSORY: [],
     GREEN_BEANS: [],
     ROASTING_MACHINES: [],
     GRAPH: [],
@@ -628,7 +634,9 @@ export type EightEightBrew = Omit<
 
 /** The data set as 8.8 stores it, see `asEightEightData`. */
 export type EightEightDataSet = {
-  [K in Exclude<keyof SyntheticDataSet, 'VESSEL'>]: K extends 'SETTINGS'
+  [
+    K in Exclude<keyof SyntheticDataSet, 'VESSEL' | 'ACCESSORY'>
+  ]: K extends 'SETTINGS'
     ? Omit<SyntheticSettings, 'user'>[]
     : K extends 'BREWS'
       ? EightEightBrew[]
@@ -640,7 +648,7 @@ export type EightEightDataSet = {
  * open, the entries carry no change info and the settings no user profile, the first bean and
  * the two oldest brews are stored twice under their uuid, the brews have the empty grinder
  * of `withBrewsLeftWithoutStandardMill` and an empty vessel name and weight of their own, and
- * there is no list of vessels. Once the updates have run, the collections equal that data set
+ * there is no list of vessels or accessories. Once the updates have run, the collections equal that data set
  * again.
  */
 export function asEightEightData(data: SyntheticDataSet): EightEightDataSet {
@@ -654,7 +662,7 @@ export function asEightEightData(data: SyntheticDataSet): EightEightDataSet {
       },
     }));
   const [version] = left.VERSION;
-  const { VESSEL: _vessels, ...collections } = left;
+  const { VESSEL: _vessels, ACCESSORY: _accessories, ...collections } = left;
   return {
     ...collections,
     BEANS: untracked([...left.BEANS, left.BEANS[0]]),

@@ -22,6 +22,7 @@ import { DeletionJournalService } from '../deletionJournal/deletion-journal.serv
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { ShareService } from '../shareService/share-service.service';
+import { UIAccessoryStorage } from '../uiAccessoryStorage';
 import { UIAlert } from '../uiAlert';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
@@ -91,6 +92,7 @@ const STORAGES = [
   UIPreparationStorage,
   UIWaterStorage,
   UIVesselStorage,
+  UIAccessoryStorage,
   UIGreenBeanStorage,
   UIRoastingMachineStorage,
   UIGraphStorage,
@@ -269,6 +271,54 @@ describe('The data updates after an import of an 8.x backup', () => {
       }[]
     ).find((_brew) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID);
     expect(stored?.vessel).toBe(vessels[0].config.uuid);
+  });
+});
+
+describe('The data updates after an import of a backup with shared accessories', () => {
+  it('leave the accessories and the brews that name them as they are, and add no list to other brews', async () => {
+    spyOn(
+      StorageClass.prototype as unknown as {
+        showAlertSafely: () => Promise<void>;
+      },
+      'showAlertSafely',
+    ).and.resolveTo();
+    const device = await startInstallation(
+      createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 22 }),
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+    const backup = createLegacyData({
+      brews: 3,
+      beans: 1,
+      dataUpdatesDone: 22,
+    });
+    backup.ACCESSORY[0].attachments = ['photo_basket.jpg'];
+    const [withShared, withForeignTool] = backup.BREWS;
+    withShared.accessories = ['accessory-0', 'deleted-accessory'];
+    // The updates store this brew again without the tool nobody has.
+    withForeignTool.accessories = ['accessory-1'];
+    withForeignTool.method_of_preparation_tools = ['deleted-tool'];
+
+    await TestBed.inject(UIStorage).import(structuredClone(backup));
+    for (const type of STORAGES) {
+      await TestBed.inject<StorageClass>(type).reinitializeStorage();
+    }
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    const withoutConfig = (entries: unknown) =>
+      (entries as Record<string, unknown>[]).map(
+        ({ config: _config, ...fields }) => fields,
+      );
+    expect(withoutConfig(device.data.get('ACCESSORY'))).toEqual(
+      withoutConfig(backup.ACCESSORY),
+    );
+    const brews = device.data.get('BREWS') as {
+      accessories?: string[];
+      method_of_preparation_tools: string[];
+    }[];
+    expect(brews[0].accessories).toEqual(['accessory-0', 'deleted-accessory']);
+    expect(brews[1].method_of_preparation_tools).toEqual([]);
+    expect(brews[1].accessories).toEqual(['accessory-1']);
+    expect(brews.slice(2).some((brew) => 'accessories' in brew)).toBeFalse();
   });
 });
 
