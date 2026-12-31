@@ -11,12 +11,12 @@
     <!-- Also as text, for screen readers that skip a group's label. -->
     <span class="visually-hidden">{{ nameAndValue }}</span>
     <span class="label" aria-hidden="true"
-      ><span #labelText [attr.data-name]="box() ? name : null">{{
+      ><span [attr.data-name]="name">{{
         name
       }}</span></span
     >
     <span class="line" aria-hidden="true">
-      <span class="figure" [class.bq-figure]="inDigits()">
+      <span class="figure" [class.bq-figure]="!words()">
         <span class="value" [class.empty]="value() === ''">{{
           shown()
         }}</span>
@@ -30,7 +30,7 @@
 } @else {
   <div class="parts" [attr.data-text]="longText()">
     <label class="label" [id]="labelId" [for]="id"
-      ><span #labelText [attr.data-name]="box() ? name : null">{{ name }}</span>
+      ><span [attr.data-name]="name">{{ name }}</span>
       @if (required()) {
         <span class="required" aria-hidden="true">*</span>
       }
@@ -41,7 +41,7 @@
     <span class="line">
       <span
         class="figure"
-        [class.bq-figure]="inDigits()"
+        [class.bq-figure]="!words()"
         [attr.data-text]="typedText()"
       >
         @if (suggest(); as suggest) {
@@ -84,11 +84,18 @@
   </div>
 }
 <span class="keys"><ng-content select="[bqEnd]" /></span>
+@if (error()) {
+  <span class="note wrong" [id]="noteId"
+    ><ion-icon name="warning-outline" aria-hidden="true" />{{
+      error() | translate
+    }}</span
+  >
+}
 
-<!-- What is wrong with the value, else what to look at, else where it came from. -->
+<!-- What to look at, else where the value came from. -->
 <ng-template #noteTemplate>
   @if (error()) {
-    <span class="note" [id]="noteId">{{ error() | translate }}</span>
+    <!-- It stands below the box. -->
   } @else if (hint()) {
     <span class="note hint" [id]="noteId"
       ><ion-icon name="warning-outline" aria-hidden="true" />{{ hint() }}</span
@@ -127,7 +134,7 @@
       #field
       class="value"
       autocomplete="off"
-      [appSelectOnFocus]="inDigits()"
+      [appSelectOnFocus]="!words()"
       [placeholder]="placeholder()"
       [id]="id"
       [attr.inputmode]="keyboard()"

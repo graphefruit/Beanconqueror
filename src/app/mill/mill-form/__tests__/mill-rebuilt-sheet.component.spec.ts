@@ -110,15 +110,12 @@ describe('MillRebuiltSheetComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(element().querySelectorAll('ion-input').length).toBe(2);
-    // Redesigned fields: each is labelled by the name shown above its box.
     expect(
-      [...element().querySelectorAll('ion-input.bq-field')].map((input) => {
-        const id =
-          input.getAttribute('aria-labelledby') ??
-          input.querySelector('input')?.getAttribute('aria-labelledby') ??
-          '';
-        return element().querySelector(`#${id}`)?.textContent?.trim();
-      }),
+      [
+        ...element().querySelectorAll<HTMLIonInputElement>(
+          'ion-input.bq-field',
+        ),
+      ].map((input) => input.label),
     ).toEqual(['MILL_BURR_NAME_OLD', 'MILL_BURR_NAME_NEW']);
     expect(element().querySelector('h1')?.textContent).toContain(
       'MILL_REBUILT_NAMES',

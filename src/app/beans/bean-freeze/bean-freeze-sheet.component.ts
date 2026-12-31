@@ -24,7 +24,12 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, trashOutline, warningOutline } from 'ionicons/icons';
+import {
+  addOutline,
+  chevronForwardOutline,
+  trashOutline,
+  warningOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
@@ -348,7 +353,12 @@ export class BeanFreezeSheetComponent {
   );
 
   public constructor() {
-    addIcons({ addOutline, trashOutline, warningOutline });
+    addIcons({
+      addOutline,
+      chevronForwardOutline,
+      trashOutline,
+      warningOutline,
+    });
     // The sizes start from what is left, which the bean input gives.
     afterNextRender(() => {
       if (this.sizes().length === 0) {

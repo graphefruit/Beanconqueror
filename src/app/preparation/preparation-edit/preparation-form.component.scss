@@ -113,13 +113,9 @@ ion-list.bq-rows.type-rows ion-item.after-tile {
   color: var(--bq-text-secondary);
 }
 
-// A field (bq-field-group) on the page gutter.
+// A field on the page gutter.
 .field {
   padding: var(--bq-space-3) var(--bq-gutter) 0;
-}
-
-.bq-field.note {
-  min-height: 6.5em;
 }
 
 .tools {

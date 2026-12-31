@@ -419,7 +419,7 @@ describe('BeanFormComponent', () => {
         .click();
       await render();
       element.style.setProperty('--bq-type-form-head', '17px');
-      element.style.setProperty('--bq-space-4', '16px');
+      element.style.setProperty('--bq-section-pad', '16px');
       element.style.setProperty('--bq-space-6', '24px');
       element.style.setProperty('--bq-group-after', '10px');
 
@@ -740,15 +740,15 @@ describe('BeanFormComponent', () => {
         element.querySelector<HTMLButtonElement>('#bean-form-roast');
 
       expect(
-        row()?.querySelector('.bq-pick-shown.empty')?.textContent,
+        row()?.querySelector('.bq-pick-value.empty')?.textContent,
       ).toContain('–');
       expect(row()?.querySelector('.visually-hidden')).not.toBeNull();
 
       row()?.click();
       await new Promise((resolve) => setTimeout(resolve));
       await render();
-      expect(row()?.querySelector('.bq-pick-shown.empty')).toBeNull();
-      expect(row()?.querySelector('.bq-pick-shown')?.textContent).not.toBe('');
+      expect(row()?.querySelector('.bq-pick-value.empty')).toBeNull();
+      expect(row()?.querySelector('.bq-pick-value')?.textContent).not.toBe('');
     });
 
     it('chooses the storage of a frozen bean in a sheet', async () => {
@@ -1072,7 +1072,7 @@ describe('BeanFormComponent', () => {
     expect(field('note').value).toBe('Sweet\nlong');
   });
 
-  it('gives every label of its fields one size, cells, dates, rows and swatches alike', async () => {
+  it('gives every label over a control one size, dates, rows and swatches alike', async () => {
     // The tokens of the app are not loaded here.
     const root = document.documentElement.style;
     root.setProperty('--bq-type-caption', '13px');
@@ -1087,13 +1087,12 @@ describe('BeanFormComponent', () => {
     };
 
     expect([
-      size('#bean-form-name .label'),
       size('#bean-form-roastingDate .label'),
       size('#bean-form-openDate .label'),
       size('#bean-form-bean_roasting_type .amount-label'),
       size('#bean-form-rating .amount-label'),
       size('#bean-form-roast_range .head'),
-    ]).toEqual(['13px', '13px', '13px', '13px', '13px', '13px']);
+    ]).toEqual(['13px', '13px', '13px', '13px', '13px']);
     root.removeProperty('--bq-type-caption');
     root.removeProperty('--bq-type-body');
   });

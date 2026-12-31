@@ -55,20 +55,18 @@ const LOADED = 'loaded';
       by that much. The web view makes room for the keyboard itself. -->
     <div class="body">
       <div class="bq-field-group">
-        <span class="bq-field-label" id="bean-scan-code-label">{{
-          'SCAN_CODE_FIELD' | translate
-        }}</span>
         <!-- The invalid classes give the field aria-invalid. A frame after
           each blur, Ionic sets its ion- classes anew from its ng- classes; the
           tap on Load is such a blur. Ionic reads the aria attributes once, so
           both lines below are always there. -->
         <ion-input
+          labelPlacement="stacked"
+          [label]="'SCAN_CODE_FIELD' | translate"
           class="bq-field"
           [class.ion-invalid]="error() !== undefined"
           [class.ion-touched]="error() !== undefined"
           [class.ng-invalid]="error() !== undefined"
           [class.ng-touched]="error() !== undefined"
-          aria-labelledby="bean-scan-code-label"
           aria-describedby="bean-scan-code-hint bean-scan-code-error"
           [value]="text()"
           (ionInput)="type($event.detail.value)"

@@ -45,14 +45,9 @@ describe('MillBurrsComponent', () => {
     fixture.detectChanges();
   }
 
-  /** The name above a field, which the field is labelled by. */
+  /** The name in a field. */
   function nameOf(input: Element | null): string {
-    // Ionic moves the name to its native input once it is drawn.
-    const id =
-      input?.getAttribute('aria-labelledby') ??
-      input?.querySelector('input')?.getAttribute('aria-labelledby') ??
-      '';
-    return element().querySelector(`#${id}`)?.textContent?.trim() ?? '';
+    return (input as HTMLIonInputElement | null)?.label ?? '';
   }
 
   function heads(): HTMLButtonElement[] {

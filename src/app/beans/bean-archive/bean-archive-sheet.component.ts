@@ -141,6 +141,10 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       color: var(--bq-text-secondary);
     }
 
+    app-cell-grid {
+      padding-inline: var(--bq-gutter);
+    }
+
     .bq-answers {
       padding: var(--bq-space-3) var(--bq-gutter);
     }

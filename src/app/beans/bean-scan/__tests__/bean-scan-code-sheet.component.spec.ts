@@ -99,10 +99,7 @@ describe('BeanScanCodeSheetComponent', () => {
   it('names its field and describes what to type', async () => {
     const input = await field();
 
-    expect(element().querySelector('#bean-scan-code-label').textContent).toBe(
-      'Code or link',
-    );
-    expect(input.getAttribute('aria-labelledby')).toBe('bean-scan-code-label');
+    expect(input.labels[0].textContent.trim()).toBe('Code or link');
     expect(await description()).toBe(HINT);
     expect(input.getAttribute('aria-invalid')).not.toBe('true');
     // Without an error its line takes no room (:empty).

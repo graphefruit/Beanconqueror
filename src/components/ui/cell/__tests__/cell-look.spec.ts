@@ -23,7 +23,6 @@ import { CellComponent } from '../cell.component';
     [style.width.px]="width()"
   >
     <app-cell
-      box
       [label]="label()"
       [(value)]="value"
       [kind]="kind()"
@@ -69,7 +68,7 @@ class HostComponent {
   public readonly key = signal(false);
 }
 
-describe('CellComponent as a box', () => {
+describe('CellComponent, as it looks', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
 
@@ -265,6 +264,33 @@ describe('CellComponent as a box', () => {
     await render();
     expect(note().textContent.trim()).toBe('Please enter a name.');
     expect(field().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('says what is wrong below the box, with a sign and a red edge, and moves nothing in it', async () => {
+    const accent = 'rgb(158, 45, 69)';
+    const value = () => find('.value').getBoundingClientRect();
+    const before = value();
+    host.error.set('NAME_MISSING');
+    await render();
+    const box = find('.parts');
+    const note = find('.note');
+
+    expect(value()).toEqual(before);
+    expect(box.getBoundingClientRect().height).toBe(56);
+    expect(getComputedStyle(box).borderTopColor).toBe(accent);
+    expect(note.getBoundingClientRect().top).toBeCloseTo(
+      box.getBoundingClientRect().bottom + 4,
+      0,
+    );
+    expect(getComputedStyle(note).color).toBe(accent);
+    expect(note.querySelector('ion-icon')?.getAttribute('name')).toBe(
+      'warning-outline',
+    );
+
+    field().focus();
+    await render();
+    expect(getComputedStyle(box).outlineWidth).toBe('3px');
+    expect(getComputedStyle(find('app-cell')).outlineStyle).toBe('none');
   });
 
   it('marks a value that is new with a line, which moves nothing', async () => {

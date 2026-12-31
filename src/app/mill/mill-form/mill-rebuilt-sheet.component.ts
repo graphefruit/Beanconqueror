@@ -103,33 +103,25 @@ export const ANSWERED_ROLE = 'answer';
       } @else {
         <div class="bq-card names">
           @if (askBaseName()) {
-            <div class="bq-field-group">
-              <span class="bq-field-label" id="mill-rebuilt-old-label">{{
-                'MILL_BURR_NAME_OLD' | translate
-              }}</span>
-              <ion-input
-                class="bq-field"
-                aria-labelledby="mill-rebuilt-old-label"
-                [value]="baseName()"
-                [errorText]="'NAME_REQUIRED' | translate"
-                required
-                (ionInput)="baseName.set($event.detail.value ?? '')"
-              />
-            </div>
-          }
-          <div class="bq-field-group">
-            <span class="bq-field-label" id="mill-rebuilt-new-label">{{
-              'MILL_BURR_NAME_NEW' | translate
-            }}</span>
             <ion-input
+              labelPlacement="stacked"
+              [label]="'MILL_BURR_NAME_OLD' | translate"
               class="bq-field"
-              aria-labelledby="mill-rebuilt-new-label"
-              [value]="name()"
+              [value]="baseName()"
               [errorText]="'NAME_REQUIRED' | translate"
               required
-              (ionInput)="name.set($event.detail.value ?? '')"
+              (ionInput)="baseName.set($event.detail.value ?? '')"
             />
-          </div>
+          }
+          <ion-input
+            labelPlacement="stacked"
+            [label]="'MILL_BURR_NAME_NEW' | translate"
+            class="bq-field"
+            [value]="name()"
+            [errorText]="'NAME_REQUIRED' | translate"
+            required
+            (ionInput)="name.set($event.detail.value ?? '')"
+          />
         </div>
       }
     </ion-content>

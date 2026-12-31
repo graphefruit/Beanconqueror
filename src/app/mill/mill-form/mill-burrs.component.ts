@@ -128,20 +128,16 @@ interface BurrRow {
               </button>
               @if (open().has(row.uuid)) {
                 <div class="body">
-                  <div class="bq-field-group">
-                    <span class="bq-field-label" [id]="row.headId + '-name'">{{
-                      row.nameLabel | translate
-                    }}</span>
-                    <ion-input
-                      class="bq-field"
-                      [attr.aria-labelledby]="row.headId + '-name'"
-                      [placeholder]="'MILL_BURR_NAME_PLACEHOLDER' | translate"
-                      [value]="row.burr.name"
-                      [errorText]="'NAME_REQUIRED' | translate"
-                      required
-                      (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
-                    />
-                  </div>
+                  <ion-input
+                    labelPlacement="stacked"
+                    [label]="row.nameLabel | translate"
+                    class="bq-field"
+                    [placeholder]="'MILL_BURR_NAME_PLACEHOLDER' | translate"
+                    [value]="row.burr.name"
+                    [errorText]="'NAME_REQUIRED' | translate"
+                    required
+                    (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
+                  />
                   <div class="bq-btnline">
                     @if (!row.installed && !row.burr.archived) {
                       <ion-button

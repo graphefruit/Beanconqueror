@@ -84,11 +84,12 @@ describe('PreparationFormComponent', () => {
   function order(): string[] {
     return [
       ...element().querySelectorAll<HTMLElement>(
-        '#preparation-form-type, #preparation-form-name-label, #preparation-form-note-label, legend.bq-section-title, h2.bq-section-title, #preparation-form-fields',
+        '#preparation-form-type, .bq-field, legend.bq-section-title, h2.bq-section-title, #preparation-form-fields',
       ),
     ].map(
       (node) =>
         node.getAttribute('aria-label')?.split(',')[0] ??
+        (node as Partial<HTMLIonInputElement>).label ??
         node.textContent?.trim() ??
         '',
     );

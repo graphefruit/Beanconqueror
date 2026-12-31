@@ -15,12 +15,13 @@
   @if (mode() === 'new') {
     <ng-container *ngTemplateOutlet="typeRows" />
   }
-  <div class="field bq-field-group">
-    <span class="bq-field-label" id="preparation-form-name-label">{{ 'PREPARATION_FORM_NAME' | translate }}</span>
+  <div class="field">
     <ion-input
+      labelPlacement="stacked"
+      [label]="'PREPARATION_FORM_NAME' | translate"
       id="preparation-form-name"
       class="bq-field"
-      aria-labelledby="preparation-form-name-label"
+      placeholder="–"
       [formField]="prepForm.name"
       [errorText]="'NAME_REQUIRED' | translate"
       spellcheck="false"
@@ -271,11 +272,11 @@
 </ng-template>
 
 <ng-template #noteField>
-  <div class="field bq-field-group">
-    <span class="bq-field-label" id="preparation-form-note-label">{{ 'PREPARATION_FORM_NOTE' | translate }}</span>
+  <div class="field">
     <ion-textarea
+      labelPlacement="stacked"
+      [label]="'PREPARATION_FORM_NOTE' | translate"
       class="bq-field note"
-      aria-labelledby="preparation-form-note-label"
       [formField]="prepForm.note"
       [placeholder]="'PREPARATION_FORM_NOTE_PLACEHOLDER' | translate"
       autocapitalize="sentences"

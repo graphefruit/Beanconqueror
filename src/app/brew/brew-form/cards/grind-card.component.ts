@@ -21,7 +21,7 @@ import type { Told } from '../told';
   imports: [BrewFieldComponent, CellGridComponent, EarlierGrindsComponent],
   host: { '[class.with-earlier]': 'hasEarlier()' },
   template: `
-    <app-cell-grid box>
+    <app-cell-grid>
       <app-brew-field [view]="size()" (told)="told.emit($event)" />
     </app-cell-grid>
     @if (hasEarlier()) {

@@ -605,6 +605,20 @@ describe('RoastFormComponent', () => {
       expect(element().querySelector('ion-header ion-button.save')).toBeNull();
     });
 
+    it('hints at seconds over 59 without holding the roast up', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      const length = 'ROASTING_SECTION.BEAN.ROAST_LENGTH';
+      await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
+      await type(length, '7:75');
+      const writes = db.writes('BEANS');
+      expect(noteOf(length)).toBe('ROAST_CHECK_SECONDS');
+      expect(field(length).getAttribute('aria-invalid')).toBeNull();
+
+      await save();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+    });
+
     it('stores what the copy list shows', async () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');

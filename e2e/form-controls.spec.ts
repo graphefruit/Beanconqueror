@@ -175,23 +175,34 @@ for (const dark of [false, true]) {
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';
 
-  test(`a field shows a line under its value while it has the focus (${theme})`, async ({
+  test(`a field shows its edge, and a ring in its place while it has the focus (${theme})`, async ({
     page,
   }) => {
     await openAddBean(page);
     await setDark(page, dark);
 
-    // A cell has no box; the focus shows the ring around the cell
-    // and a line under the value.
     const name = textField(page, /^Name/);
+    const drawn = () =>
+      name.evaluate((field) => {
+        const box = getComputedStyle(field.closest('app-cell')!);
+        return {
+          edge: box.borderTopColor,
+          ring: box.outlineStyle === 'solid' ? box.outlineColor : '',
+          surface: box.backgroundColor,
+        };
+      });
+    await name.blur();
+    const { edge, ring, surface } = await drawn();
+    const ground = firstColour(surface);
+    expect(ring).toBe('');
+    expect(contrast(firstColour(edge, ground), ground)).toBeGreaterThanOrEqual(
+      3,
+    );
+
     await name.focus();
-    const edge = await name.evaluate((field) => ({
-      line: getComputedStyle(field).borderBottomColor,
-      surface: getComputedStyle(field.closest('.bq-card')!).backgroundColor,
-    }));
-    const surface = firstColour(edge.surface);
+    await expect.poll(async () => (await drawn()).ring).not.toBe('');
     expect(
-      contrast(firstColour(edge.line, surface), surface),
+      contrast(firstColour((await drawn()).ring, ground), ground),
     ).toBeGreaterThanOrEqual(3);
   });
 }

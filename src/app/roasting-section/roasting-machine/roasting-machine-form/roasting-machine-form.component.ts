@@ -31,6 +31,7 @@ import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-m
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
 import { NARROW_SCREEN } from '../../../../components/ui/cell-grid/cell-grid-layout';
+import { CellGridComponent } from '../../../../components/ui/cell-grid/cell-grid.component';
 import { CellComponent } from '../../../../components/ui/cell/cell.component';
 import ROASTING_MACHINE_TRACKING from '../../../../data/tracking/roastingMachineTracking';
 import { IRoastingMachine } from '../../../../interfaces/roasting-machine/iRoastingMachine';
@@ -67,6 +68,7 @@ type Machine = DeepReadonly<IRoastingMachine>;
   imports: [
     NgTemplateOutlet,
     CellComponent,
+    CellGridComponent,
     PhotoAddComponent,
     IonHeader,
     IonToolbar,
@@ -126,26 +128,28 @@ type Machine = DeepReadonly<IRoastingMachine>;
     </ng-template>
     <ion-content>
       <section
-        class="bq-card group"
+        class="bq-card bq-form-card"
         [attr.aria-label]="t('ROASTING_SECTION.BEAN.ROASTER_MACHINE')"
       >
-        <app-cell
-          class="name"
-          label="NAME"
-          kind="text"
-          [required]="true"
-          [error]="nameMissing() ? 'NAME_REQUIRED' : ''"
-          [value]="typedName()"
-          (valueChange)="setName($event)"
-        />
-        <app-cell
-          class="notes"
-          label="NOTES"
-          kind="text"
-          [multiline]="true"
-          [value]="note()"
-          (valueChange)="note.set($event)"
-        />
+        <app-cell-grid [maxColumns]="1">
+          <app-cell
+            class="name"
+            label="NAME"
+            kind="text"
+            [required]="true"
+            [error]="nameMissing() ? 'NAME_REQUIRED' : ''"
+            [value]="typedName()"
+            (valueChange)="setName($event)"
+          />
+          <app-cell
+            class="notes"
+            label="NOTES"
+            kind="text"
+            [multiline]="true"
+            [value]="note()"
+            (valueChange)="note.set($event)"
+          />
+        </app-cell-grid>
         <photo-add class="photos" [(data)]="photos" [name]="typedName()" />
       </section>
     </ion-content>

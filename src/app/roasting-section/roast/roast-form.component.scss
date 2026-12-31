@@ -1,19 +1,8 @@
-@use '../../../theme/hairline';
-
 // Words break between each other only, as the frames draw them; a word wider
 // than its line may still break, without a hyphen. With the class of the
 // page, so it wins over the automatic hyphens of every page (_bq-blocks).
 :host(.bq-page) {
   hyphens: manual;
-}
-
-// The cells bring their own padding, so the card only rounds and frames them.
-.roast-card {
-  padding: 0;
-}
-
-.roast-card + .roast-card {
-  margin-top: var(--bq-card-gap);
 }
 
 .head-line {
@@ -49,15 +38,6 @@
   color: var(--bq-text-secondary);
 }
 
-app-cell-grid {
-  display: block;
-}
-
-.bq-pick + app-cell-grid,
-.row {
-  @include hairline.from-text-edge;
-}
-
 // "Take over the last roast": an action in the accent, its values below.
 .add-row {
   display: flex;
@@ -65,9 +45,8 @@ app-cell-grid {
   gap: var(--bq-space-2);
   width: 100%;
   min-height: var(--bq-space-12);
-  padding: var(--bq-space-1) var(--bq-space-4);
+  padding: var(--bq-space-1) var(--bq-section-pad);
   border: 0;
-  @include hairline.from-text-edge;
   color: var(--bq-text-accent);
   font: inherit;
   font-weight: 600;
@@ -85,8 +64,12 @@ app-cell-grid {
     stroke-linejoin: round;
   }
 
-  .bq-pick-note {
+  app-pieces {
+    display: block;
+    font-size: var(--bq-type-caption);
     font-weight: 400;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
   }
 
   &:focus-visible {
@@ -94,15 +77,6 @@ app-cell-grid {
     outline-offset: calc(-1 * var(--bq-focus-ring-width));
     border-radius: var(--bq-radius-tile);
   }
-}
-
-app-more-row {
-  @include hairline.from-text-edge;
-}
-
-app-field-row,
-app-roast-swatches {
-  @include hairline.from-text-edge;
 }
 
 // The date shows as a value; a tap opens the calendar.
@@ -127,25 +101,10 @@ app-roast-swatches {
 // of its own below the value, across the card.
 .note {
   margin: 0;
-  padding: calc(var(--bq-space-1) / 2) var(--bq-space-4) var(--bq-space-2);
-  @include hairline.from-text-edge;
+  padding: calc(var(--bq-space-1) / 2) var(--bq-section-pad) var(--bq-space-2);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
-}
-
-// The edge of a card drawn inside it, as the frames do: a border would take
-// 2 pt from the cells, and a label like "Second-Crack-Minute" would wrap.
-.roast-card {
-  border: 0;
-  box-shadow:
-    var(--bq-shadow-card),
-    inset 0 0 0 1px var(--bq-card-edge);
-}
-
-// In dark mode the cards stand off the page by an edge, as there is no shadow.
-:host-context(.ion-palette-dark) .roast-card {
-  box-shadow: inset 0 0 0 1px var(--bq-border-card);
 }
 
 // A warning about a value: the value is kept, the row says what to check.

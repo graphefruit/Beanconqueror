@@ -1,5 +1,5 @@
-// A field drawn as a box: one that is typed in (`app-cell` with `box`) and one
-// that opens a choice (`.bq-pick.box`) stand side by side and look alike.
+// A field drawn as a box: one that is typed in (`app-cell`, `.bq-field`) and one
+// that opens a choice (`.bq-pick`) stand side by side and look alike.
 
 // At least 56 high, its name on top, the value on the lower edge.
 @mixin box {
@@ -16,6 +16,7 @@
 // The ring of the focus takes the place of the edge, whole and outside of it.
 @mixin focus {
   border-color: transparent;
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
   outline-offset: 0;
 }
 

@@ -5,8 +5,8 @@
 // and the width of the screen. A sheet sets --date-row-edge to its own.
 :host {
   display: block;
-  padding: calc(var(--bq-space-1) * 1.5) var(--date-row-edge, var(--bq-space-4))
-    0;
+  padding: calc(var(--bq-space-1) * 1.5)
+    var(--date-row-edge, var(--bq-section-pad)) 0;
 }
 
 .label {

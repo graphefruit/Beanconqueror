@@ -208,13 +208,12 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     <ion-content>
       <div class="bq-card">
         <div class="bq-field-group">
-          <span class="bq-field-label" id="vessel-form-name-label">{{
-            'NAME' | translate
-          }}</span>
           <ion-input
+            labelPlacement="stacked"
+            [label]="'NAME' | translate"
             class="bq-field"
             id="vessel-form-name"
-            aria-labelledby="vessel-form-name-label"
+            placeholder="–"
             [formField]="vesselForm.name"
             [errorText]="'NAME_REQUIRED' | translate"
             spellcheck="false"
@@ -235,20 +234,17 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             }
           </div>
         </div>
-        <div class="bq-field-group">
-          <span class="bq-field-label" id="vessel-form-weight-label">{{
-            'VESSEL.EMPTY_WEIGHT_GRAMS' | translate
-          }}</span>
-          <ion-input
-            class="bq-field"
-            id="vessel-form-weight"
-            aria-labelledby="vessel-form-weight-label"
-            [formField]="vesselForm.weight"
-            [errorText]="'VESSEL.WEIGHT_INVALID' | translate"
-            inputmode="decimal"
-            type="text"
-          />
-        </div>
+        <ion-input
+          labelPlacement="stacked"
+          [label]="'VESSEL.EMPTY_WEIGHT_GRAMS' | translate"
+          class="bq-field"
+          id="vessel-form-weight"
+          placeholder="–"
+          [formField]="vesselForm.weight"
+          [errorText]="'VESSEL.WEIGHT_INVALID' | translate"
+          inputmode="decimal"
+          type="text"
+        />
         @if (scaleShown()) {
           <div class="weigh">
             <p>{{ scaleText() }}</p>

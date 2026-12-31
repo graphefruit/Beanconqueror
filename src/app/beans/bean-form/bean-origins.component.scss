@@ -10,18 +10,14 @@
   align-items: center;
   min-height: var(--bq-touch-target);
   margin: 0;
-  padding: var(--bq-space-1) var(--bq-space-4);
+  padding: var(--bq-space-1) var(--bq-section-pad);
   @include hairline.from-text-edge;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-// A line between the parts of the card, from the text edge: below the mix
-// and below the row of an origin of a blend, above "More details" and above
-// copying and removing an origin.
-.origin:not(:first-child),
-app-more-row,
+// Copying and removing an origin stands apart from its fields.
 .actions {
   @include hairline.from-text-edge;
 }
@@ -33,7 +29,7 @@ app-more-row,
   align-items: center;
   justify-content: space-between;
   gap: var(--bq-space-1) var(--bq-space-3);
-  padding: var(--bq-space-1) var(--bq-space-4);
+  padding: var(--bq-space-1) var(--bq-section-pad);
 }
 
 // One row per origin of a blend: its share, what it is, and ⌄ / ⌃.
@@ -43,7 +39,7 @@ app-more-row,
   gap: var(--bq-space-2);
   width: 100%;
   min-height: calc(var(--bq-space-12) + var(--bq-space-2));
-  padding: var(--bq-space-2) var(--bq-space-4);
+  padding: var(--bq-space-2) var(--bq-section-pad);
   border: 0;
   @include hairline.from-text-edge;
   color: var(--bq-text-primary);
@@ -86,7 +82,7 @@ app-more-row,
   align-items: center;
   gap: 0 var(--bq-space-4);
   min-height: var(--bq-touch-target);
-  padding: 0 var(--bq-space-4);
+  padding: 0 var(--bq-section-pad);
 }
 
 // Copy and remove an origin: text buttons in the accent.
@@ -129,7 +125,7 @@ app-more-row,
   @include hairline.from-text-edge;
   border-radius: 0;
   color: var(--bq-text-accent);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  padding: var(--bq-space-2) var(--bq-section-pad);
 }
 
 :is(.origin-head, .text-button, .add):focus-visible {
