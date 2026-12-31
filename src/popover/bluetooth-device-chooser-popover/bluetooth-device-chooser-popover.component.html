@@ -16,13 +16,13 @@
   @if (problemNames(); as names) {
     <div class="chooser-card chooser-problem" role="alertdialog" aria-labelledby="chooser-problem-text">
         <div #problemText id="chooser-problem-text" tabindex="-1" class="field-label ion-padding-bottom">{{ problemKey() | translate: { name: names.device } }}</div>
-        @if (problem()?.reason !== "no-pressure") {
+        @if (canRetry()) {
           <ion-button (click)="retry()" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN" | translate }}</ion-button>
         }
         @if (names.previous; as previous) {
           <ion-button (click)="reconnectPrevious()" fill="outline" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.RECONNECT_PREVIOUS" | translate: { name: previous } }}</ion-button>
         }
-        <ion-button (click)="cancel()" fill="clear" color="accent" size="small" tappable>{{ "CANCEL" | translate }}</ion-button>
+        <ion-button (click)="cancel()" fill="clear" color="accent" size="small" tappable>{{ (canRetry() ? "CANCEL" : "OK") | translate }}</ion-button>
     </div>
   }
 

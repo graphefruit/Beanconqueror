@@ -1243,11 +1243,16 @@ devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
 
-One device can be a pressure sensor and a thermometer at once. Both kinds then
+A Geisinger thermometer can be a pressure sensor too (`isSensorPair()`). Both kinds then
 share its one connection (`SensorConnections`, beside the service), which ends
 when the last of them leaves. The search for one kind also lists a device that is
 connected as the other. Each driver needs its own characteristic: the plugin
 keeps one listener for each.
+
+Only the connected device tells whether it measures the pressure
+(`canAlsoBe()`). `SensorPairs` (`src/stores/devices/sensor-pairs.ts`) then offers
+to set it up as the other kind too, or sets one without a pressure sensor up as a
+thermometer instead.
 
 ### Preparation devices (machines)
 

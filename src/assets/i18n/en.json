@@ -1648,7 +1648,10 @@
             "PERMISSION": "No access to nearby devices or the location. Allow it in the settings.",
             "TIMEOUT": "{{name}} found, but not connected.",
             "FAILED": "{{name}} not connected.",
-            "NO_PRESSURE": "{{name}} only measures the temperature. Connect it as a thermometer.",
+            "NO_PRESSURE": "{{name}} does not measure pressure and cannot be used as a pressure sensor.",
+            "THERMOMETER_SET_UP": "{{name}} does not measure pressure and cannot be used as a pressure sensor. It is now set up as a thermometer.",
+            "THERMOMETER_ALREADY": "{{name}} does not measure pressure and cannot be used as a pressure sensor. It is already set up as a thermometer.",
+            "MODEL_UNREAD": "{{name}} did not answer whether it measures pressure.",
             "PAUSED": "Search for {{name}} stopped: app in background."
         },
         "SEARCHING": "Searching …",
@@ -1662,6 +1665,16 @@
         "NOTHING_FOUND_NEARBY": "Device on and nearby?",
         "NOTHING_FOUND_OTHER_APP": "Not connected to another app or phone?",
         "NOTHING_FOUND_LOCATION": "Location on?"
+    },
+    "SENSOR_PAIR": {
+        "MODEL_UNREAD": "{{name}} did not answer whether it measures pressure. Ask again?",
+        "PRESSURE": "{{name}} measures pressure too. Use it as a pressure sensor as well?",
+        "PRESSURE_INSTEAD": "{{name}} measures pressure too. Use it as the pressure sensor instead of {{other}}?",
+        "PRESSURE_FAILED": "The pressure sensor was not set up. Try again under pressure sensor.",
+        "TEMPERATURE": "{{name}} measures the temperature too. Use it as a thermometer as well?",
+        "TEMPERATURE_INSTEAD": "{{name}} measures the temperature too. Use it as the thermometer instead of {{other}}?",
+        "TEMPERATURE_FAILED": "The thermometer was not set up. Try again under thermometer.",
+        "NO_PRESSURE_INSTEAD": "{{name}} does not measure pressure, only the temperature. Use it as the thermometer instead of {{other}}?"
     },
     "KNOWN_DEVICES": {
         "FORGET_TITLE": "Forget device?",

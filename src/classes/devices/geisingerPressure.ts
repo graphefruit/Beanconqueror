@@ -26,6 +26,7 @@ declare const ble: {
 const PRESSURE_CHAR_UUID = 'ccb58b04-e9aa-48ed-9b13-5aae125ee3d8';
 const MODEL_CHAR_UUID = 'ce2ee436-9f89-495a-9ee6-64d62fb9c7a1';
 const MODEL_WITHOUT_PRESSURE = 1;
+const MODEL_WITH_PRESSURE = 2;
 const READ_EVERY_MS = 200;
 
 function pressureOf(data: PeripheralData) {
@@ -56,21 +57,19 @@ export class GeisingerPressure extends PressureDevice {
     return GeisingerThermometer.test(device);
   }
 
-  /**
-   * Whether the connected model measures the pressure. One whose model cannot
-   * be read counts as such, as it does have the characteristic.
-   */
+  /** Whether the connected model measures the pressure; rejects where it cannot be read. */
   public static async hasSensor(data: PeripheralData): Promise<boolean> {
     if (data.characteristics && !pressureOf(data)) {
       return false;
     }
-    try {
-      const model = await readGeisingerText(data.id, MODEL_CHAR_UUID);
-      return parseInt(model, 10) !== MODEL_WITHOUT_PRESSURE;
-    } catch {
-      new Logger('GeisingerPressure').error('Model not read');
-      return true;
+    const model = parseInt(
+      await readGeisingerText(data.id, MODEL_CHAR_UUID),
+      10,
+    );
+    if (model !== MODEL_WITHOUT_PRESSURE && model !== MODEL_WITH_PRESSURE) {
+      throw new Error('Unknown model');
     }
+    return model === MODEL_WITH_PRESSURE;
   }
 
   public connect(): void {
@@ -89,9 +88,14 @@ export class GeisingerPressure extends PressureDevice {
     }
   }
 
-  public disconnect(): void {
+  /** For one that another replaces on the same connection, whose notification goes on. */
+  public stopReading(): void {
     this.connected = false;
     clearTimeout(this.reading);
+  }
+
+  public disconnect(): void {
+    this.stopReading();
     if (this.notifies) {
       ble.stopNotification(
         this.device_id,
