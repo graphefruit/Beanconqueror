@@ -29,6 +29,11 @@ p {
   color: var(--bq-text-secondary);
 }
 
+// Kept whole with its dot at a line break.
+.installed {
+  white-space: nowrap;
+}
+
 .thumb {
   flex: none;
   width: 40px;
