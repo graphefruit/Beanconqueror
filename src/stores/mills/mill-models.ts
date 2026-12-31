@@ -3,10 +3,10 @@ import { nameMatches } from '../core/name-match';
 
 /**
  * Grinder models the grinder form offers, offline. A model fills in name,
- * scale, speed and timer; the user can change all of it. `source` is where
- * the values come from; `checked` only when the scale was found in what the
- * maker publishes (manual, product or grind-setting page), not in reviews
- * or shops. For turns the count of turns is an upper bound, so no setting a
+ * scale, speed, bean feed and timer. `source` is where the values come from,
+ * unless a comment says otherwise; `checked` only when the scale was found in
+ * what the maker publishes (manual, product or grind-setting page), not in
+ * reviews or shops. For turns the count of turns is an upper bound, so no setting a
  * grinder reaches is refused. Names are proper names: never translated.
  */
 
@@ -21,6 +21,8 @@ export interface MillModel {
   readonly scale: Readonly<IGrindScale>;
   /** Revolutions per minute, for grinders with an adjustable speed. */
   readonly speed?: Readonly<{ min: number; max: number; step: number }>;
+  /** The speed of its bean feed can be set. */
+  readonly feed?: true;
   readonly timer: boolean;
   /** Where the values come from, a web address. */
   readonly source: string;
@@ -51,6 +53,7 @@ const rpm = (min: number, max: number) => ({ min, max, step: 50 });
 interface Extra {
   readonly timer?: boolean;
   readonly speed?: { min: number; max: number; step: number };
+  readonly feed?: true;
   readonly checked?: boolean;
 }
 
@@ -108,7 +111,8 @@ const ROWS: Row[] = [
   ['timemore-sculptor-078', 'Timemore', 'Sculptor 078', 'electric', dial(0, 100, 1), 'https://timemore.com', { speed: rpm(500, 1500) }],
   ['zerno-z1', 'Zerno', 'Z1', 'electric', dial(0, 100, 1), 'https://zerno.co', { speed: rpm(300, 1800) }],
   ['weber-eg-1', 'Weber Workshops', 'EG-1', 'electric', dial(0, 100, 1), 'https://weberworkshops.com', { speed: rpm(200, 1500) }],
-  ['bookoo-motto-80', 'Bookoo', 'Motto 80', 'electric', { kind: 'micron', step: 1, min: 0, max: 1000 }, 'https://sigmacoffee.co.uk/products/bookoo-motto80', { speed: rpm(300, 1500) }],
+  // Speeds measured on a device: it refused 300 and took 500 to 1500.
+  ['bookoo-motto-80', 'Bookoo', 'Motto 80', 'electric', { kind: 'micron', step: 1, min: 0, max: 1000 }, 'https://sigmacoffee.co.uk/products/bookoo-motto80', { speed: rpm(500, 1500), feed: true }],
 ];
 
 export const MILL_MODELS: readonly MillModel[] = ROWS.map(
@@ -119,6 +123,7 @@ export const MILL_MODELS: readonly MillModel[] = ROWS.map(
     kind,
     scale,
     ...(extra.speed ? { speed: extra.speed } : {}),
+    ...(extra.feed ? { feed: extra.feed } : {}),
     timer: extra.timer ?? false,
     source,
     checked: extra.checked ?? false,
@@ -148,7 +153,9 @@ export type MillPreset = Required<
     'name' | 'model' | 'grind_scale' | 'has_adjustable_speed' | 'has_timer'
   >
 > &
-  Pick<IMill, 'speed_range'> & { readonly kind: MillKind };
+  Pick<IMill, 'speed_range' | 'has_adjustable_feed'> & {
+    readonly kind: MillKind;
+  };
 
 /**
  * The preset of model `id`; undefined for "Other grinder" and any id the list
@@ -167,5 +174,6 @@ export function modelPreset(id: string | undefined): MillPreset | undefined {
     has_adjustable_speed: model.speed !== undefined,
     has_timer: model.timer,
     ...(model.speed ? { speed_range: { ...model.speed } } : {}),
+    ...(model.feed ? { has_adjustable_feed: model.feed } : {}),
   };
 }

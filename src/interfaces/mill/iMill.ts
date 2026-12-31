@@ -58,6 +58,8 @@ export interface IMill {
   grind_scale?: IGrindScale;
   /** Revolutions per minute. */
   speed_range?: ISpeedRange;
+  /** Whether the speed of the bean feed can be set; missing: no. */
+  has_adjustable_feed?: boolean;
   /** Missing or empty: the grinder has one set of burrs. */
   burrs?: IMillBurr[];
   /** Whether the grinder can connect; never a device id (it stays on the phone). */

@@ -12,6 +12,7 @@ import type {
   SyntheticPreparation,
   SyntheticPreparationTool,
 } from './synthetic-data';
+import { waitForScrollRest } from './virtual-list';
 
 /**
  * Data and helpers for the tests of the preparation methods. The data set is the one of the bean
@@ -262,6 +263,7 @@ export async function openPreparationCard(
     await head.click();
   }
   await expect(head).toHaveAttribute('aria-expanded', 'true');
+  await waitForScrollRest(head);
 }
 
 /** Shows the archive through the row at the end of the current methods. */

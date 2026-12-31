@@ -24,6 +24,13 @@ export function millLists<M extends MillFields>(
   return archiveLists(mills, isArchived);
 }
 
+/** Whether the bean feed of a grinder can be set; only a stored yes counts. */
+export function hasAdjustableFeed(
+  mill: Pick<DeepReadonly<IMill>, 'has_adjustable_feed'> | undefined,
+): boolean {
+  return mill?.has_adjustable_feed === true;
+}
+
 /** The grind setting of a brew, with the grinder speed when it has one. */
 export function grindSetting(
   brew: Pick<IBrew, 'grind_size' | 'mill_speed'>,

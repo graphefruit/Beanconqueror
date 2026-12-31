@@ -1,7 +1,9 @@
 import {
   BluetoothTypes,
   deviceTypeOf,
+  GrinderType,
   makeDevice,
+  makeGrinderDevice,
   makePressureDevice,
   makeRefractometerDevice,
   makeTemperatureDevice,
@@ -109,6 +111,12 @@ const KINDS: readonly Kind[] = [
     known: [[RefractometerType.R2, named('DiFluid R2')]],
     make: makeRefractometerDevice,
   },
+  {
+    kind: BluetoothTypes.GRINDER,
+    types: GrinderType,
+    known: [[GrinderType.BOOKOO_MOTTO, named('BOOKOO MT80 0A1B2C3D')]],
+    make: makeGrinderDevice,
+  },
 ];
 
 describe('The Bluetooth devices the app knows', () => {
@@ -139,8 +147,31 @@ describe('The Bluetooth devices the app knows', () => {
 
     expect(deviceTypeOf(BluetoothTypes.PRESSURE, scale)).toBeUndefined();
     expect(deviceTypeOf(BluetoothTypes.SCALE, sensor)).toBeUndefined();
+    for (const other of [scale, sensor, named('BOOKOO MT80')]) {
+      expect(deviceTypeOf(BluetoothTypes.GRINDER, other)).toBeUndefined();
+    }
+    const grinder = named('bookoo mt80 0a1b2c3d');
+    for (const { kind } of KINDS) {
+      expect(deviceTypeOf(kind, grinder)).toBe(
+        kind === BluetoothTypes.GRINDER ? GrinderType.BOOKOO_MOTTO : undefined,
+      );
+    }
     // A machine is a preparation device.
     expect(deviceTypeOf(BluetoothTypes.MACHINE, scale)).toBeUndefined();
+  });
+
+  it('are found by the name an iPhone keeps in the advert', () => {
+    const grinder: PeripheralData = {
+      ...named(''),
+      advertising: { kCBAdvDataLocalName: 'BOOKOO MT80 0A1B2C3D' },
+    };
+
+    expect(deviceTypeOf(BluetoothTypes.GRINDER, grinder)).toBe(
+      GrinderType.BOOKOO_MOTTO,
+    );
+    expect(
+      makeGrinderDevice(GrinderType.BOOKOO_MOTTO, grinder)?.device_name,
+    ).toBe('BOOKOO MT80 0A1B2C3D');
   });
 
   it('are neither a device without a name nor an unknown one', () => {

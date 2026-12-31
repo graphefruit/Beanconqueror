@@ -16,7 +16,7 @@ import type {
   SyntheticMill,
   SyntheticPreparation,
 } from './synthetic-data';
-import { VIRTUAL_LIST } from './virtual-list';
+import { VIRTUAL_LIST, waitForScrollRest } from './virtual-list';
 
 /**
  * Data and helpers for the brew list. The beans are those of the bean tests; the brews are made
@@ -336,6 +336,7 @@ export async function openBrewCard(card: Locator): Promise<void> {
     await head.click();
   }
   await expect(head).toHaveAttribute('aria-expanded', 'true');
+  await waitForScrollRest(head);
 }
 
 /** The heart of an opened card, the first button of its bar. */

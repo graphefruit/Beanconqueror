@@ -7,6 +7,7 @@ import {
   scaleExample,
   scaleForKind,
   scaleSummary,
+  takenModel,
   withModel,
   withoutBurr,
 } from '../mill-form-rules';
@@ -53,9 +54,22 @@ describe('mill form rules', () => {
         grind_scale: TEXT_SCALE,
         has_adjustable_speed: false,
         speed_range: DEFAULT_SPEED,
+        has_adjustable_feed: false,
         has_timer: false,
         burrs: [],
       });
+    });
+
+    it('reads an adjustable feed only from a stored yes', () => {
+      expect(
+        millDraft(stored({ has_adjustable_feed: true })).has_adjustable_feed,
+      ).toBeTrue();
+      for (const value of [undefined, null, false, 'x', 1]) {
+        const mill = stored({ has_adjustable_feed: value as boolean });
+        expect(millDraft(mill).has_adjustable_feed)
+          .withContext(String(value))
+          .toBeFalse();
+      }
     });
 
     it('shows the stored switches, not what the brews would suggest', () => {
@@ -118,6 +132,40 @@ describe('mill form rules', () => {
       const chosen = withModel(millDraft(undefined), 'niche-zero');
       const other = withModel(chosen, undefined);
       expect(other).toEqual({ ...chosen, model: '' });
+    });
+
+    it('switches the bean feed on and off with the model', () => {
+      const motto = withModel(millDraft(undefined), 'bookoo-motto-80');
+      expect(motto.has_adjustable_feed).toBeTrue();
+      expect(withModel(motto, undefined)).toEqual({ ...motto, model: '' });
+      expect(withModel(motto, 'df64v').has_adjustable_feed).toBeFalse();
+    });
+  });
+
+  describe('takenModel', () => {
+    it('sets model, scale, speed and feed and leaves the rest of the grinder', () => {
+      const mill = stored({ has_adjustable_speed: false, attachments: ['a'] });
+      const before = structuredClone(mill);
+      expect(takenModel(mill, 'bookoo-motto-80')).toEqual({
+        ...before,
+        model: 'bookoo-motto-80',
+        grind_scale: { kind: 'micron', step: 1, min: 0, max: 1000 },
+        has_adjustable_speed: true,
+        speed_range: { min: 500, max: 1500, step: 50 },
+        has_adjustable_feed: true,
+      });
+      expect(mill).toEqual(before);
+    });
+
+    it('gives a grinder no speed range or feed its model does not have', () => {
+      const taken = takenModel(stored(), 'niche-zero');
+      expect(taken.has_adjustable_speed).toBeFalse();
+      expect('speed_range' in taken).toBeFalse();
+      expect('has_adjustable_feed' in taken).toBeFalse();
+    });
+
+    it('changes nothing for a model it does not know', () => {
+      expect(takenModel(stored(), 'other')).toEqual(stored());
     });
   });
 
@@ -323,6 +371,22 @@ describe('mill form rules', () => {
       const off = stored({ has_adjustable_speed: false });
       const switchedOn = { ...millDraft(off), has_adjustable_speed: true };
       expect(savedMill(switchedOn, off).speed_range).toEqual(DEFAULT_SPEED);
+    });
+
+    it('stores the bean feed only when it was changed', () => {
+      for (const value of [undefined, null, false, true, 'x']) {
+        const mill = stored({ has_adjustable_feed: value as boolean });
+        expect('has_adjustable_feed' in savedMill(millDraft(mill), mill))
+          .withContext(String(value))
+          .toBeFalse();
+      }
+      const old = stored();
+      const motto = withModel(millDraft(old), 'bookoo-motto-80');
+      expect(savedMill(motto, old).has_adjustable_feed).toBeTrue();
+      expect(savedMill(motto, undefined).has_adjustable_feed).toBeTrue();
+      const on = stored({ has_adjustable_feed: true });
+      const off = withModel(millDraft(on), 'df64v');
+      expect(savedMill(off, on).has_adjustable_feed).toBeFalse();
     });
 
     it('takes the scale back for all brews when it was wrong', () => {

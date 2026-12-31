@@ -439,6 +439,7 @@ describe('merge rules', () => {
         has_timer: true,
         has_adjustable_speed: true,
         speed_range: SPEED,
+        has_adjustable_feed: true,
         burrs: [burr('df64'), burr('rc', { name: 'Red Clix', note: 'axle' })],
       });
       const owned = [brew('b1', 'df64', 1, 'rc'), brew('b2', 'df64', 2)];
@@ -456,12 +457,21 @@ describe('merge rules', () => {
           has_adjustable_speed: true,
           grind_scale: CLICKS,
           speed_range: SPEED,
+          has_adjustable_feed: true,
           finished: false,
           config: { uuid: 'rc', unix_timestamp: 1_700_000_100 },
         }),
       );
       expect(split.brews.map((one) => one.mill)).toEqual(['rc']);
       expect(burrIdOfBrew(split.mill, split.brews[0])).toBe('rc');
+    });
+
+    it('says nothing about the bean feed when the grinder does not', () => {
+      const own = mill('df64', { burrs: [burr('df64'), burr('rc')] });
+
+      const split = splitChanges(own, 'rc', [own], [], () => mill('blank'));
+
+      expect('has_adjustable_feed' in split.mill).toBeFalse();
     });
 
     it('takes back the brews of all burrs that came from the grinder', () => {

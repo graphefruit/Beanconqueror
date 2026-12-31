@@ -20,6 +20,7 @@ import {
   TEXT_SCALE,
 } from './grind-scale';
 import { modelPreset } from './mill-models';
+import { hasAdjustableFeed } from './mill-rules';
 
 /**
  * The grinder form as pure functions: what it starts with, what a model
@@ -36,6 +37,7 @@ export interface MillDraft {
   has_adjustable_speed: boolean;
   /** Shown while speed is on; stored only then or when it was stored. */
   speed_range: ISpeedRange;
+  has_adjustable_feed: boolean;
   has_timer: boolean;
   burrs: IMillBurr[];
 }
@@ -63,15 +65,42 @@ export function millDraft(mill: StoredMill | undefined): MillDraft {
     grind_scale: grindScaleOf(mill),
     has_adjustable_speed: mill?.has_adjustable_speed ?? false,
     speed_range: jsonCopy((mill?.speed_range as ISpeedRange) ?? DEFAULT_SPEED),
+    has_adjustable_feed: hasAdjustableFeed(mill),
     has_timer: mill?.has_timer ?? false,
     burrs: jsonCopy((mill?.burrs ?? []) as IMillBurr[]),
   };
 }
 
 /**
+ * `mill`, a grinder or its draft, with the scale, speed and bean feed of model
+ * `id`; name and timer stay, and so does everything for an id the list does
+ * not know.
+ */
+export function takenModel<
+  M extends Partial<Pick<IMill, 'has_adjustable_feed'>>,
+>(mill: M, id: string) {
+  const preset = modelPreset(id);
+  if (!preset) {
+    return mill;
+  }
+  const { model, grind_scale, has_adjustable_speed, speed_range } = preset;
+  const has_adjustable_feed = hasAdjustableFeed(preset);
+  return {
+    ...mill,
+    model,
+    grind_scale,
+    has_adjustable_speed,
+    ...(speed_range ? { speed_range } : {}),
+    ...(has_adjustable_feed || mill.has_adjustable_feed !== undefined
+      ? { has_adjustable_feed }
+      : {}),
+  };
+}
+
+/**
  * The draft with model `id`: name (unless the user named the grinder
- * himself), scale, speed and timer from the model. Undefined is "Other
- * grinder", which only forgets the model.
+ * himself), scale, speed, bean feed and timer from the model. Undefined is
+ * "Other grinder", which only forgets the model.
  */
 export function withModel(draft: MillDraft, id: string | undefined): MillDraft {
   const preset = modelPreset(id);
@@ -81,12 +110,8 @@ export function withModel(draft: MillDraft, id: string | undefined): MillDraft {
   const name = draft.name.trim();
   const ownName = name !== '' && name !== modelPreset(draft.model)?.name;
   return {
-    ...draft,
+    ...takenModel(draft, preset.model),
     name: ownName ? draft.name : preset.name,
-    model: preset.model,
-    grind_scale: preset.grind_scale,
-    has_adjustable_speed: preset.has_adjustable_speed,
-    speed_range: preset.speed_range ?? draft.speed_range,
     has_timer: preset.has_timer,
   };
 }
@@ -219,7 +244,12 @@ type MillFields = Pick<
   IMill,
   'name' | 'note' | 'has_adjustable_speed' | 'has_timer'
 > &
-  Partial<Pick<IMill, 'model' | 'grind_scale' | 'speed_range' | 'burrs'>>;
+  Partial<
+    Pick<
+      IMill,
+      'model' | 'grind_scale' | 'speed_range' | 'has_adjustable_feed' | 'burrs'
+    >
+  >;
 
 /** An old grinder with speed on keeps having no range until one is set. */
 function keepsSpeed(draft: MillDraft, stored: StoredMill | undefined): boolean {
@@ -232,8 +262,8 @@ function keepsSpeed(draft: MillDraft, stored: StoredMill | undefined): boolean {
 /**
  * The fields "Save" stores for `draft`. The scale is the grinder's, also for
  * old brews; "Rebuilt" (`rebuilt`) only adds burrs and installs them, so
- * statistics and suggestions start afresh for them. Scale, speed range, model and burrs a
- * grinder never had stay away.
+ * statistics and suggestions start afresh for them. Scale, speed range, bean
+ * feed, model and burrs a grinder never had stay away.
  */
 export function savedMill(
   draft: MillDraft,
@@ -259,6 +289,10 @@ export function savedMill(
     has_adjustable_speed: draft.has_adjustable_speed,
     ...(keepsSpeed(draft, stored)
       ? { speed_range: jsonCopy(draft.speed_range) }
+      : {}),
+    // Left out, a stored value stays as it is, also a damaged one.
+    ...(draft.has_adjustable_feed !== hasAdjustableFeed(stored)
+      ? { has_adjustable_feed: draft.has_adjustable_feed }
       : {}),
     has_timer: draft.has_timer,
     ...(burrs.length > 0
