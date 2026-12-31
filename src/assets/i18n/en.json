@@ -517,6 +517,7 @@
     "PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS": "Show archived preparations",
     "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS": "Show archived grinders",
     "PAGE_SETTINGS_SHOW_ARCHIVED_ROASTING_MACHINES": "Show archived roasting machines",
+    "PAGE_SETTINGS_SHOW_ARCHIVED_WATERS": "Show archived waters",
     "PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING": "No grinders archived yet.",
     "TOAST_BREW_ADDED_SUCCESSFULLY": "Brew added successfully",
     "TOAST_BREW_REPEATED_SUCCESSFULLY": "Brew repeated successfully",

@@ -796,6 +796,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       visible: (s) => s.show_roasting_section,
       parent: 'sections.roasting',
     },
+    {
+      id: 'archive.waters',
+      kind: 'toggle',
+      field: 'show_archived_waters',
+      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_WATERS',
+      visible: (s) => s.show_water_section,
+      parent: 'sections.water',
+    },
   ]),
   ...rows('allgemein', 'statistics', [
     {

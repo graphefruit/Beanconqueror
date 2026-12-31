@@ -33,3 +33,17 @@ describe('Settings - archive of the roasting machines', () => {
     ).toBeFalse();
   });
 });
+
+describe('Settings - archive of the waters', () => {
+  const read = (stored: Partial<ISettings>) => {
+    const settings = new Settings();
+    settings.initializeByObject(stored as ISettings);
+    return settings.show_archived_waters;
+  };
+
+  it('shows the archive unless it was switched off', () => {
+    expect(read({})).toBeTrue();
+    expect(read({ show_archived_waters: true })).toBeTrue();
+    expect(read({ show_archived_waters: false })).toBeFalse();
+  });
+});

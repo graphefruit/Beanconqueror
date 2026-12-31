@@ -517,6 +517,7 @@
     "PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS": "Archivierte Zubereitungen anzeigen",
     "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS": "Anzeige archivierter Mühlen",
     "PAGE_SETTINGS_SHOW_ARCHIVED_ROASTING_MACHINES": "Anzeige archivierter Röstmaschinen",
+    "PAGE_SETTINGS_SHOW_ARCHIVED_WATERS": "Anzeige archivierter Wasser",
     "PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING": "Du hast noch keine Mühle archiviert.",
     "TOAST_BREW_ADDED_SUCCESSFULLY": "Brühung hinzugefügt",
     "TOAST_BREW_REPEATED_SUCCESSFULLY": "Brühung wiederholt",

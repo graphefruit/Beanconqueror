@@ -173,7 +173,6 @@ const PARAMETER_PAGES =
 
 /** Inventory values the registry leaves out on purpose. */
 const EXEMPT: Record<string, string> = {
-  show_archived_waters: 'no control',
   bluetooth_ignore_negative_values:
     'its control was fixed off and is gone; the value stays stored',
   bluetooth_ignore_anomaly_values:
@@ -265,6 +264,19 @@ describe('settings registry', () => {
     const wholeGrams = settingEntry('speech.wholeGrams');
     expect(wholeGrams?.visible?.(off)).toBe(false);
     expect(wholeGrams?.visible?.(on)).toBe(true);
+  });
+
+  it('shows the archived waters only with the section of the waters', () => {
+    const waters = SETTINGS_REGISTRY.find(
+      (entry) => entry.field === 'show_archived_waters',
+    );
+    expect(waters?.parent).toBe('sections.water');
+    expect(
+      waters?.visible?.(settings({ show_water_section: false })),
+    ).toBeFalse();
+    expect(
+      waters?.visible?.(settings({ show_water_section: true })),
+    ).toBeTrue();
   });
 
   it('runs every visibility rule on the default settings', () => {

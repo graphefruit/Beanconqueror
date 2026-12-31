@@ -74,6 +74,29 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().show_archived_mills).toBeTrue();
     });
 
+    it('shows and stores the archived waters while their section is on', async () => {
+      const harness = new SectionHarness(SettingsArchiveComponent);
+      harness.configure();
+      harness.given({ show_water_section: true });
+      await harness.render();
+      const waters = () =>
+        harness.switch(harness.t('PAGE_SETTINGS_SHOW_ARCHIVED_WATERS'));
+      expect(waters()?.getAttribute('aria-checked')).toBe('true');
+
+      await harness.tap(waters());
+      expect(harness.stored().show_archived_waters).toBeFalse();
+      await harness.tap(waters());
+      expect(harness.stored().show_archived_waters).toBeTrue();
+      await harness.tap(waters());
+
+      await harness
+        .field<SettingsEditor>('editor')
+        .change({ show_water_section: false });
+      await harness.settle();
+      expect(waters()).toBeUndefined();
+      expect(harness.stored().show_archived_waters).toBeFalse();
+    });
+
     it('names the switches of the statistics apart from those of the archive', async () => {
       const harness = new SectionHarness(SettingsStatisticsComponent);
       harness.configure();

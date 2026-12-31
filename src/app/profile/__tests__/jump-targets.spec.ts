@@ -135,6 +135,7 @@ const ALL_ON: Partial<ISettings> = {
   brew_save_automatic_active: true,
   show_graph_section: true,
   show_roasting_section: true,
+  show_water_section: true,
   text_to_speech_active: true,
   text_to_speech_weight: true,
   text_to_speech_brew_time: true,

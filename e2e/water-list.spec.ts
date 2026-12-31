@@ -2,9 +2,11 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { expectScreenContract } from './support/a11y-contract';
+import { openSettings, settingSwitch } from './support/settings';
 import {
   createWaterDataSet,
   openWaterCard,
+  openWaterPage,
   startWithWaters,
   storedWater,
   waterArchiveRow,
@@ -241,6 +243,27 @@ test('without archived waters shown the list has no archive row', async ({
     .poll(() => waterNames(page))
     .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
   await expect(waterArchiveRow(page)).toHaveCount(0);
+});
+
+test('the switch in the settings hides the archive of the waters and brings it back', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  await expect(waterArchiveRow(page)).toBeVisible();
+  const archived = settingSwitch(page, 'Show archived waters');
+
+  await openSettings(page, 'General');
+  await archived.click();
+  await expect(archived).not.toBeChecked();
+  await openWaterPage(page);
+  await expect(waterCards(page)).toHaveCount(3);
+  await expect(waterArchiveRow(page)).toHaveCount(0);
+
+  await openSettings(page, 'General');
+  await archived.click();
+  await expect(archived).toBeChecked();
+  await openWaterPage(page);
+  await expect(waterArchiveRow(page)).toBeVisible();
 });
 
 test('an empty list says that no water was added and adds the first', async ({
