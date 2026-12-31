@@ -74,6 +74,9 @@ test('the archive opens from its row with its chip, which says what shows after 
 
   await graphArchiveRow(page).click();
   await expect.poll(() => graphNames(page)).toEqual([GRAPHS.archived]);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),
+  ).toHaveCount(1);
   const chip = page.getByRole('button', { name: 'Archive, remove filter' });
   await expect(chip).toBeVisible();
   // The announcer holds the same words: the line is read as a paragraph.

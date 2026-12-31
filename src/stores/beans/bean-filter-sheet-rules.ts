@@ -5,7 +5,7 @@ import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import type { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import type { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
-import { countKey } from '../core/count-key';
+import { filterSaid } from '../core/filter-said';
 import { FilterValue, ratingRangeText } from '../core/filter-value';
 import type { DeepReadonly } from '../core/read-only';
 import { SELF_ROASTED_KEY } from './bean-card-rules';
@@ -208,12 +208,7 @@ export function beanFilterSaid(
     after ? t(after.label) : '',
     t(isReversed(sort) ? 'DESCENDING' : 'ASCENDING'),
   ].join(', ');
-  const said = t('LIST_FILTER_SAY', { order });
-  if (filters === 0) {
-    return said;
-  }
-  const set = countKey('LIST_FILTER_SAY_SET', filters, language);
-  return `${said}, ${t(set.key, set.params)}`;
+  return filterSaid(t('LIST_FILTER_SAY', { order }), filters, language, t);
 }
 
 /** A chip for each value that narrows the list, in the words of the sheet. */

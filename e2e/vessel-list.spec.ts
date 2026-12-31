@@ -168,6 +168,9 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
   expect(await listNames(page)).toEqual([VESSELS.typo, VESSELS.mug]);
 
   await page.getByRole('button', { name: /^Archive, 2 vessels$/ }).click();
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),
+  ).toHaveCount(1);
   // The archive as in the other lists: its chip with the count, and "+".
   await expect(
     page.getByRole('paragraph').filter({ hasText: '2 of 4 vessels' }),

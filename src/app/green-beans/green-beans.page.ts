@@ -68,6 +68,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIAlert } from '../../services/uiAlert';
 import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
 import { countKey } from '../../stores/core/count-key';
+import { filterSaid } from '../../stores/core/filter-said';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { greenBeanMain } from '../../stores/green-beans/green-bean-action-rules';
 import {
@@ -262,7 +263,12 @@ export class GreenBeansPage {
     const order = choice
       ? `${this.t(choice.label)}, ${this.t(choice.orders[reversed ? 1 : 0])}`
       : '';
-    return this.t('LIST_FILTER_SAY', { order });
+    return filterSaid(
+      this.t('LIST_FILTER_SAY', { order }),
+      this.chips().length,
+      this.language(),
+      this.t,
+    );
   });
 
   /** What shows without a card. */
