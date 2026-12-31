@@ -29,7 +29,7 @@ export abstract class GrinderDevice {
   public abstract readonly limits: Signal<
     Readonly<Partial<Record<SentValue, GrinderLimit>>>
   >;
-  /** False while a preset is chosen on the grinder; undefined when it does not tell. */
+  /** False while a preset is chosen on the grinder; undefined when that is not known. */
   public abstract readonly takesValues: Signal<boolean | undefined>;
   /** The burrs are being turned; a value told now is one on the way. */
   public abstract readonly isTurning: Signal<boolean>;
@@ -41,7 +41,10 @@ export abstract class GrinderDevice {
     this.device_name = data.name || '';
   }
 
-  /** True once the grinder has told its values. It is connected only then. */
+  /**
+   * True once the grinder has told how it is set, which need not be all of its
+   * values. It is connected only then.
+   */
   public abstract start(): Promise<boolean>;
   /** Never rejects; what was being started is over as well. */
   public abstract stop(): Promise<void>;

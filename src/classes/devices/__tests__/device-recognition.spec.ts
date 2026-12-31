@@ -169,6 +169,9 @@ describe('The Bluetooth devices the app knows', () => {
     expect(deviceTypeOf(BluetoothTypes.GRINDER, grinder)).toBe(
       GrinderType.BOOKOO_MOTTO,
     );
+    expect(
+      makeGrinderDevice(GrinderType.BOOKOO_MOTTO, grinder)?.device_name,
+    ).toBe('BOOKOO MT80 0A1B2C3D');
   });
 
   it('are neither a device without a name nor an unknown one', () => {

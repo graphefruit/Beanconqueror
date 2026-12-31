@@ -55,8 +55,9 @@ const STUCK_AFTER = 2;
 // taken. The smallest step was not measured.
 const SPEED: GrinderLimit = { min: 500, max: 1500, step: 1 };
 const LOWEST_FEED = 10;
-/** Measured on a device: "N" on its display, the presets are 0, 1 and 2. */
+// Measured on a device: "N" on its display is no preset.
 const NO_PRESET = -1;
+const PRESETS: readonly unknown[] = [0, 1, 2];
 const TURNING = 'ADJUSTMENTPURGE';
 
 const SENT_AS: Readonly<Record<SentValue, string>> = {
@@ -88,6 +89,19 @@ function isSame(one: GrinderReading, other: GrinderReading): boolean {
 }
 
 /**
+ * Its name, the only thing that tells it: it does not advertise its service.
+ * An iPhone may have it in the advert alone.
+ */
+function nameOf(device: LimitedPeripheralData): string | undefined {
+  const { kCBAdvDataLocalName } = fieldsOf(device.advertising);
+  return [device.name, kCBAdvDataLocalName].find(
+    (name): name is string =>
+      typeof name === 'string' &&
+      /^bookoo mt80 [0-9a-f]{8}$/i.test(name.trim()),
+  );
+}
+
+/**
  * The Bookoo Motto 80. It takes speed and feed only while no preset is chosen
  * on it. A grind size sent to it is answered with "success" and ignored, so
  * none is sent. Its answers to writes prove nothing: what is set is only in the
@@ -112,7 +126,10 @@ export class BookooMotto extends GrinderDevice {
   });
   public readonly takesValues = computed(() => {
     const preset = this.preset();
-    return preset === undefined ? undefined : preset === NO_PRESET;
+    if (preset === NO_PRESET) {
+      return true;
+    }
+    return PRESETS.includes(preset) ? false : undefined;
   });
   public readonly isTurning = computed(() => this.state() === TURNING);
   public readonly isStuck = computed(() => this.unanswered() >= STUCK_AFTER);
@@ -133,17 +150,11 @@ export class BookooMotto extends GrinderDevice {
   private loggedAt = 0;
 
   constructor(data: PeripheralData) {
-    super(data);
+    super({ ...data, name: nameOf(data) ?? data.name });
   }
 
-  /** It does not advertise its service, so only the name tells. */
   public static test(device: LimitedPeripheralData): boolean {
-    const { kCBAdvDataLocalName } = fieldsOf(device.advertising);
-    return [device.name, kCBAdvDataLocalName].some(
-      (name) =>
-        typeof name === 'string' &&
-        /^bookoo mt80 [0-9a-f]{8}$/i.test(name.trim()),
-    );
+    return nameOf(device) !== undefined;
   }
 
   public start(): Promise<boolean> {
@@ -187,24 +198,24 @@ export class BookooMotto extends GrinderDevice {
     this.unanswered.set(0);
     this.frames = new FrameReader();
     this.writing = Promise.resolve(true);
-    await this.stopping;
-    if (run !== this.run) {
-      return false;
-    }
+    // The time for it also counts while the last stop is still open.
     const told = this.until(() => this.isReady);
     const isReady = await Promise.race([
       told,
-      this.open(run).then((isOpen) => isOpen && told),
+      this.stopping.then(() => this.open(run)).then((isOpen) => isOpen && told),
     ]);
     if (!isReady && run === this.run) {
       this.logger.error('It told no values');
-      await this.stop();
+      void this.stop();
     }
     return isReady;
   }
 
   /** Listens and says hello, whereupon the grinder begins to tell its values. */
   private async open(run: number): Promise<boolean> {
+    if (run !== this.run) {
+      return false;
+    }
     try {
       this.subscribing = ble().startNotification(
         this.device_id,
@@ -348,8 +359,10 @@ export class BookooMotto extends GrinderDevice {
     this.highestFeed.update(
       (last) => numberOf(period.feedingRpmDynamicMax) ?? last,
     );
-    this.preset.update((last) => numberOf(period.selectPreset) ?? last);
-    this.state.set(period.devState);
+    this.preset.set(numberOf(period.selectPreset));
+    this.state.update((last) =>
+      typeof period.devState === 'string' ? period.devState : last,
+    );
     this.isReady = true;
     this.logReading();
     this.heard.next();

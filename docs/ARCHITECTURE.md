@@ -1465,6 +1465,7 @@ connects, reconnects and holds at most one device per type:
 | `PRESSURE`              | 6 sensors (`PressureType`)                                      | `makePressureDevice()`      |
 | `TEMPERATURE`           | 13 thermometers (`TemperatureType`)                             | `makeTemperatureDevice()`   |
 | `TDS`                   | DiFluid R2 refractometer (`RefractometerType`)                  | `makeRefractometerDevice()` |
+| `GRINDER`               | Bookoo Motto 80 (`GrinderType`); nothing connects it yet        | `makeGrinderDevice()`       |
 
 Types and factories: `src/classes/devices/types.ts`, `src/classes/devices/index.ts`;
 one driver class per device in `src/classes/devices/`. `index.ts` lists each type with

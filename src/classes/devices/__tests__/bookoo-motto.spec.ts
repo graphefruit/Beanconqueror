@@ -165,6 +165,25 @@ describe('The Bookoo Motto 80', () => {
       expect(ble.hears(NOTIFIED)).toBeFalse();
     });
 
+    it('is given up after five seconds, also when listening never begins', async () => {
+      ble.listeningTakes = 60_000;
+      const start = grinder.start();
+
+      expect(await after(start, 4_800)).toBeUndefined();
+      expect(await after(start, 300)).toBeFalse();
+    });
+
+    it('is given up after five seconds, also while the last stop is open', async () => {
+      ble.listeningTakes = 60_000;
+      void grinder.start();
+      await settle(50);
+      void grinder.stop();
+      const again = grinder.start();
+
+      expect(await after(again, 4_800)).toBeUndefined();
+      expect(await after(again, 300)).toBeFalse();
+    });
+
     it('is not connected when the hello cannot be written', async () => {
       ble.refuses = () => true;
 
@@ -281,6 +300,24 @@ describe('The Bookoo Motto 80', () => {
       expect(grinder.takesValues()).toBeTrue();
     });
 
+    it('does not say whether it takes values on a preset nobody knows', async () => {
+      await started();
+      const unknown = [
+        { ...PERIOD, selectPreset: 7 },
+        { ...PERIOD, selectPreset: null },
+        without('selectPreset'),
+      ];
+
+      for (const period of unknown) {
+        tells({ ...PERIOD, selectPreset: 1 });
+        expect(grinder.takesValues()).toBeFalse();
+        tells(period);
+        expect(grinder.takesValues())
+          .withContext(String(period['selectPreset']))
+          .toBeUndefined();
+      }
+    });
+
     it('sets the highest feed by its speed', async () => {
       await started();
       const step = 1;
@@ -298,6 +335,8 @@ describe('The Bookoo Motto 80', () => {
       await started();
 
       tells({ ...PERIOD, devState: 'ADJUSTMENTPURGE' });
+      expect(grinder.isTurning()).toBeTrue();
+      tells(without('devState'));
       expect(grinder.isTurning()).toBeTrue();
       tells(PERIOD);
       expect(grinder.isTurning()).toBeFalse();
@@ -438,6 +477,13 @@ describe('The Bookoo Motto 80', () => {
       expect(await grinder.write({ speed: 900 })).toBeFalse();
 
       expect(ble.written).toEqual([]);
+    });
+
+    it('is a value also on a preset nobody knows', async () => {
+      await started({ ...PERIOD, selectPreset: 7 });
+
+      expect(await grinder.write({ speed: 900 })).toBeTrue();
+      expect(requests()).toEqual([setting({ grindRpm: 900 })]);
     });
 
     it('is no feed before the highest one is told', async () => {
