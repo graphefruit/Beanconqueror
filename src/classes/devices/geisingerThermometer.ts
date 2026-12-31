@@ -94,11 +94,6 @@ export class GeisingerThermometer extends TemperatureDevice {
     );
   }
 
-  private async showAlert(_message: string) {
-    const { UIAlert } = await import('../../services/uiAlert');
-    UIAlert.getInstance()?.showMessage(_message, 'Info');
-  }
-
   private parseTemperatureUpdate(data: Uint8Array) {
     try {
       const text = new TextDecoder('utf-8').decode(data);
