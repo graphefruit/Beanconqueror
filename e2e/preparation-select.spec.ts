@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
 import { chooseInBrewSelect, openAddBrew, saveBrew } from './support/brew-form';
 import {
+  brewFilterSheet,
   brewPropertyRow,
   brewPropertySheet,
   openBrewProperty,
@@ -157,7 +158,9 @@ test('the brew filter chooses several methods and leaves them sorted by language
   ).not.toBeChecked();
   await methods.getByRole('button', { name: 'Close' }).click();
   await expect(methods).toHaveCount(0);
-  await page.locator('app-filter-sheet .foot ion-button').click();
+  await brewFilterSheet(page)
+    .getByRole('button', { name: /^Show / })
+    .click();
   await dialogsClosed(page);
   await expect
     .poll(async () => {

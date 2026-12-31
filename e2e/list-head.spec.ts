@@ -180,7 +180,10 @@ test.describe('the head of a list', () => {
     page,
   }) => {
     await startWithManyBrews(page);
-    const narrowed = page.getByText(/^\d+ of 60 brews/);
+    // The line on the page, not its copy that is read out.
+    const narrowed = page
+      .getByRole('paragraph')
+      .filter({ hasText: /^\d+ of 60 brews/ });
     // The terms searched last push the list down until the focus leaves the search.
     await brewSearch(page).fill('kenya');
     await page.keyboard.press('Enter');
