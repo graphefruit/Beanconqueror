@@ -7,7 +7,12 @@ import { UIMillStorage } from '../../services/uiMillStorage';
 import { finishedAs } from '../core/collection-store';
 import { DeepReadonly, jsonCopy, toPlainData } from '../core/read-only';
 import { StoreHub } from '../core/store-hub';
-import { keptBurrs } from './burr-rules';
+import {
+  activeBurrs,
+  installedBurr,
+  keptBurrs,
+  withInstalled,
+} from './burr-rules';
 import { mergeChanges, splitChanges } from './merge-rules';
 import { MillStore, toLegacyMill } from './mill.store';
 
@@ -15,6 +20,18 @@ import { MillStore, toLegacyMill } from './mill.store';
 export interface MergePick {
   readonly uuid: string;
   readonly name: string;
+}
+
+/** What splitting burrs off led to. */
+export interface SplitResult {
+  /** Name of the grinder the brews went to. */
+  readonly name: string;
+  /** Name of the burrs installed since then, when those before went. */
+  readonly installed?: string;
+}
+
+function unixNow(): number {
+  return Math.floor(Date.now() / 1000);
 }
 
 /**
@@ -58,6 +75,20 @@ export class MillCommands {
     });
   }
 
+  /** Installs active burrs of a grinder; the brews stay as they are. */
+  public async installBurr(uuid: string, burrUuid: string): Promise<boolean> {
+    const mill = this.mills.entries().find((one) => one.config.uuid === uuid);
+    if (
+      !mill ||
+      !activeBurrs(mill).some((burr) => burr.config.uuid === burrUuid)
+    ) {
+      return false;
+    }
+    return this.mills.update(uuid, (stored) => {
+      stored.burrs = withInstalled(stored.burrs, burrUuid, unixNow());
+    });
+  }
+
   /**
    * `picks` become burrs of the current grinder `targetUuid`, their brews
    * move to it with their burrs set (in one save), then they are archived.
@@ -91,6 +122,7 @@ export class MillCommands {
         sources,
         baseName,
         this.brews.getRawEntries(),
+        unixNow(),
       );
       if (!(await this.mills.replace(() => [changes.target]))) {
         return 'unchanged';
@@ -110,8 +142,8 @@ export class MillCommands {
   /**
    * Splits burrs `burrUuid` off grinder `targetUuid`: their brews go back to
    * the archived grinder with that uuid, which is brought back, or to a new
-   * grinder made from the burrs; then the burrs are archived. Resolves the
-   * name of the grinder the brews went to, undefined when it did not end:
+   * grinder made from the burrs; then the burrs are archived. Resolves
+   * where the brews went, undefined when it did not end:
    * when the brews are not saved, the grinder is as it was; when only
    * archiving the burrs failed, the brews are back and splitting again
    * finishes it.
@@ -119,7 +151,7 @@ export class MillCommands {
   public split(
     targetUuid: string,
     burrUuid: string,
-  ): Promise<string | undefined> {
+  ): Promise<SplitResult | undefined> {
     return this.hub.write(async () => {
       const mills = this.mills.entries();
       const target = mills.find((mill) => mill.config.uuid === targetUuid);
@@ -157,9 +189,16 @@ export class MillCommands {
         }
         return undefined;
       }
-      return (await this.mills.replace(() => [changes.target]))
-        ? changes.mill.name
-        : undefined;
+      if (!(await this.mills.replace(() => [changes.target]))) {
+        return undefined;
+      }
+      const installed = installedBurr(changes.target);
+      return {
+        name: changes.mill.name,
+        ...(installed?.config.uuid !== installedBurr(target)?.config.uuid
+          ? { installed: installed?.name }
+          : {}),
+      };
     });
   }
 

@@ -55,7 +55,8 @@ function find(mill: BurrMill, uuid: unknown): Burr | undefined {
     : undefined;
 }
 
-function seconds(at: unknown): number {
+/** A time stored with burrs in unix seconds; 0 for none. */
+export function burrSeconds(at: unknown): number {
   return typeof at === 'number' && Number.isFinite(at)
     ? at > 1e11
       ? Math.floor(at / 1000)
@@ -94,29 +95,59 @@ export function burrIdOfBrew(mill: BurrMill, brew: BrewBurrFields): string {
 }
 
 /**
- * The burrs a new brew gets: of the active ones, the one used, installed or
- * added last; of equal times not the base burrs. `uses` is keyed by burr
- * uuid, as `burrUses` gives it.
+ * The burrs that are in the grinder, which a new brew gets: of the active
+ * ones, those the user installed last; before the first time the base burrs,
+ * and once these are archived the ones added first. No brew changes them.
  */
-export function installedBurr<M extends BurrMill>(
-  mill: M,
-  uses: ReadonlyMap<string, Pick<BurrUse, 'lastAt'>>,
-): Burr | undefined {
-  let best: Burr | undefined;
-  let bestAt = -1;
-  for (const burr of activeBurrs(mill)) {
-    const at = Math.max(
-      seconds(uses.get(burr.config.uuid)?.lastAt),
-      seconds(burr.installed_at),
-      seconds(burr.config.unix_timestamp),
+export function installedBurr(mill: BurrMill): Burr | undefined {
+  const active = activeBurrs(mill);
+  const first = (at: (burr: Burr) => number) =>
+    active.reduce<Burr | undefined>(
+      (best, burr) => (best && at(best) <= at(burr) ? best : burr),
+      undefined,
     );
-    const base = burr.config.uuid === mill.config.uuid;
-    if (at > bestAt || (at === bestAt && !base)) {
-      best = burr;
-      bestAt = at;
-    }
-  }
-  return best;
+  const last = first((burr) => -burrSeconds(burr.installed_at));
+  return last && burrSeconds(last.installed_at) > 0
+    ? last
+    : (active.find((burr) => burr.config.uuid === mill.config.uuid) ??
+        first((burr) => burrSeconds(burr.config.unix_timestamp)));
+}
+
+/**
+ * `burrs` with those of `uuid` installed at `now` (unix seconds), but always
+ * after all others: a clock that is wrong must not swallow it.
+ */
+export function withInstalled(
+  burrs: readonly IMillBurr[],
+  uuid: string,
+  now: number,
+): IMillBurr[] {
+  const last = Math.max(
+    0,
+    ...burrs.map((burr) => burrSeconds(burr?.installed_at)),
+  );
+  return burrs.map((burr) =>
+    burr?.config?.uuid === uuid
+      ? { ...burr, installed_at: Math.max(now, last + 1) }
+      : burr,
+  );
+}
+
+/**
+ * `burrs`, what the burrs of `before` become by adding, restoring or merging,
+ * with the same ones installed: where others would count as installed now,
+ * those of before are stored as installed.
+ */
+export function keepingInstalled(
+  before: BurrMill,
+  burrs: readonly IMillBurr[],
+  now: number,
+): IMillBurr[] {
+  const uuid = installedBurr(before)?.config.uuid;
+  const after = { config: before.config, burrs };
+  return uuid !== undefined && installedBurr(after)?.config.uuid !== uuid
+    ? withInstalled(burrs, uuid, now)
+    : [...burrs];
 }
 
 /**
@@ -135,14 +166,12 @@ export function takenBurr(
  * The `mill_burr` a brew is saved with; undefined for the base burrs and for
  * grinders without burrs. A new brew keeps active burrs of its grinder, else
  * gets the installed ones. An edited brew keeps its burrs, whatever they
- * are, unless it moved to a grinder they are not of. `uses` is only asked
- * when the installed burrs are needed.
+ * are, unless it moved to a grinder they are not of.
  */
 export function burrForSave(
   mill: BurrMill | undefined,
   brew: BrewBurrFields,
   stored: BrewBurrFields | undefined,
-  uses: () => ReadonlyMap<string, Pick<BurrUse, 'lastAt'>>,
 ): string | undefined {
   const current =
     typeof brew.mill_burr === 'string' && brew.mill_burr !== ''
@@ -156,7 +185,7 @@ export function burrForSave(
   }
   const own = find(mill, current);
   const keep = stored === undefined ? own && own.archived !== true : own;
-  const chosen = keep ? own : installedBurr(mill, uses());
+  const chosen = keep ? own : installedBurr(mill);
   return chosen && chosen.config.uuid !== mill.config.uuid
     ? chosen.config.uuid
     : undefined;
@@ -242,7 +271,7 @@ export function burrChoices(
     return [];
   }
   const uses = burrUses(storedBrews, mill);
-  const installed = installedBurr(mill, uses)?.config.uuid;
+  const installed = installedBurr(mill)?.config.uuid;
   return rows.map((burr) => ({
     burr: burr.config.uuid,
     name: typeof burr.name === 'string' ? burr.name : '',
@@ -292,11 +321,15 @@ function asIs(mill: BurrMill): IMillBurr[] {
 /**
  * The burrs of `mill` with new ones. The first burrs of a grinder without
  * brews are its base burrs; with brews, the burrs so far become the base
- * burrs named `baseName`.
+ * burrs named `baseName`. The installed ones stay in unless the new ones were
+ * `installed`.
  */
 export function addedBurrs(
   mill: BurrMill,
-  burr: NewBurr & { readonly hasBrews: boolean },
+  burr: NewBurr & {
+    readonly hasBrews: boolean;
+    readonly installed?: boolean;
+  },
 ): IMillBurr[] {
   const burrs = asIs(mill);
   if (burrs.length === 0 && !burr.hasBrews) {
@@ -310,7 +343,9 @@ export function addedBurrs(
     name: burr.name,
     archived: false,
   });
-  return burrs;
+  return burr.installed
+    ? withInstalled(burrs, burr.uuid, burr.now)
+    : keepingInstalled(mill, burrs, burr.now);
 }
 
 /** The edited burrs with the stored ones a form left out, unchanged. */

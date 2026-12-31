@@ -6,7 +6,7 @@ import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
-import { burrUses, installedBurr, showsBurrChoice } from './burr-rules';
+import { installedBurr, showsBurrChoice } from './burr-rules';
 import { grindScaleOf, hearGrind, parseGrind, shownGrind } from './grind-scale';
 import { brewSeconds, enteredGrind, lastEnteredGrind } from './last-grind';
 import { MILL_MODELS, MillKind } from './mill-models';
@@ -47,9 +47,8 @@ export function scaleKindKey(scale: IGrindScale): string {
 
 /**
  * The facts of the card of `mill`. `millBrews` gives the stored brews of the
- * grinder; it is only read for a grinder with two active burrs, whose
- * installed burrs depend on the brews, and where the last brew cannot tell
- * the last grind size. Old grind sizes stay as they are when they do not fit
+ * grinder; it is only read where the last brew cannot tell the last grind
+ * size. Old grind sizes stay as they are when they do not fit
  * the scale.
  */
 export function millCardFacts(
@@ -65,9 +64,7 @@ export function millCardFacts(
   return {
     kind: MILL_MODELS.find((model) => model.id === mill.model)?.kind,
     scaleKey: scaleKindKey(grindScaleOf(mill)),
-    installed: showsBurrChoice(mill)
-      ? installedBurr(mill, burrUses(millBrews(), mill))?.name
-      : undefined,
+    installed: showsBurrChoice(mill) ? installedBurr(mill)?.name : undefined,
     brews: usage?.brews ?? 0,
     lastAt: lastBrew ? (config?.unix_timestamp ?? -1) : undefined,
     ...lastGrindOf(mill, lastGrindText(lastBrew, millBrews), language),

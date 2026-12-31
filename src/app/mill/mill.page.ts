@@ -95,7 +95,7 @@ type MillEntry = DeepReadonly<IMill>;
 export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiMillHelper = inject(UIMillHelper);
-  private readonly menu = inject(MillMenu);
+  protected readonly menu = inject(MillMenu);
   private readonly millStore = inject(MillStore);
 
   protected readonly kind: EquipmentKind<MillEntry> = {

@@ -1,7 +1,13 @@
 import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
-import { activeBurrs, baseBurr, burrIdOfBrew, burrsOf } from './burr-rules';
+import {
+  activeBurrs,
+  baseBurr,
+  burrIdOfBrew,
+  burrsOf,
+  keepingInstalled,
+} from './burr-rules';
 import { grindScaleOf } from './grind-scale';
 import { scaleFit } from './mill-rules';
 
@@ -83,26 +89,29 @@ function burrsFrom(source: MergeSource): IMillBurr[] {
  * `sources` become burrs of `target`. The target gets its base burrs named
  * `baseName` when it has none. Brews of a source move to the target with the
  * burrs they had: their own burrs, else the burrs with the source's uuid.
- * Taken over burrs keep the time they were added, so the newest brew, not
- * the merge, decides which burrs count as installed.
+ * The burrs installed in the target stay in: those of the sources lose when
+ * they were installed. `now` is in unix seconds.
  */
 export function mergeChanges(
   target: Mill,
   sources: readonly MergeSource[],
   baseName: string,
   storedBrews: readonly unknown[],
+  now: number,
 ): MergeChanges {
   const targetUuid = target.config.uuid;
   const burrs = plain<IMillBurr[]>(burrsOf(target));
   if (burrs.length === 0) {
     burrs.push(baseBurr(target, baseName));
   }
+  const before = { config: target.config, burrs: [...burrs] };
   for (const source of sources) {
     for (const burr of burrsFrom(source)) {
       // Burrs of the target that went to a source keep their place here.
       if (burr.config.uuid === targetUuid) {
         continue;
       }
+      delete burr.installed_at;
       const at = burrs.findIndex((one) => one.config.uuid === burr.config.uuid);
       if (at >= 0) {
         burrs[at] = burr;
@@ -127,7 +136,10 @@ export function mergeChanges(
     }
   }
   return {
-    target: { ...plain<IMill>(target), burrs },
+    target: {
+      ...plain<IMill>(target),
+      burrs: keepingInstalled(before, burrs, now),
+    },
     brews,
     sources: sources.map((source) => ({
       ...plain<IMill>(source.mill),

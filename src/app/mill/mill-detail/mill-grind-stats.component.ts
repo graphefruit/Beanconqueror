@@ -25,11 +25,7 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  burrsOf,
-  burrUses,
-  installedBurr,
-} from '../../../stores/mills/burr-rules';
+import { burrsOf, installedBurr } from '../../../stores/mills/burr-rules';
 import {
   formatGrind,
   grindRangeEnds,
@@ -297,7 +293,7 @@ export class MillGrindStatsComponent {
   private readonly installed = computed(() => {
     const mill = this.mill();
     return burrsOf(mill).length >= 2
-      ? installedBurr(mill, burrUses(this.brews(), mill))?.config.uuid
+      ? installedBurr(mill)?.config.uuid
       : undefined;
   });
 

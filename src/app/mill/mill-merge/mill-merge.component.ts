@@ -367,7 +367,13 @@ export class MillMergeComponent {
     const stored = sources.flatMap((source) =>
       this.usage.storedBrewsOf('mill', source.mill.config.uuid),
     );
-    const changes = mergeChanges(main, sources, base, stored);
+    const changes = mergeChanges(
+      main,
+      sources,
+      base,
+      stored,
+      Math.floor(Date.now() / 1000),
+    );
     const after = [
       ...this.usage.storedBrewsOf('mill', main.config.uuid),
       ...changes.brews,
@@ -397,11 +403,9 @@ export class MillMergeComponent {
     for (const source of sources) {
       lines.push(...this.sourceLines(source.mill, main));
     }
-    const installed = installedBurr(changes.target, uses);
+    const installed = installedBurr(changes.target);
     if (installed) {
-      lines.push(
-        this.t('MILL_MERGE_PREVIEW_INSTALLED', { name: installed.name }),
-      );
+      lines.push(this.t('MILL_BURR_STAYS_INSTALLED', { name: installed.name }));
     }
     lines.push(this.t('MILL_MERGE_PREVIEW_BACK'));
     return lines;

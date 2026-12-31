@@ -1,4 +1,4 @@
-import { BurrMill, installedBurr, showsBurrChoice } from '../mills/burr-rules';
+import { BurrMill, installedBurr } from '../mills/burr-rules';
 import {
   BeanGrindValues,
   BrewRef,
@@ -89,18 +89,9 @@ export function grindChain(
   };
 }
 
-/**
- * The burrs that are in a grinder; a brew that names none gets them. Only a
- * choice of several depends on the brews, so the index is not asked for else.
- */
-export function burrInMill(
-  mill: BurrMill,
-  index: () => PrefillIndex,
-): string | undefined {
-  const uses = showsBurrChoice(mill)
-    ? index().burrUsesByMill.get(mill.config.uuid)
-    : undefined;
-  return installedBurr(mill, uses ?? new Map())?.config.uuid;
+/** The burrs that are in a grinder; a brew that names none gets them. */
+export function burrInMill(mill: BurrMill): string | undefined {
+  return installedBurr(mill)?.config.uuid;
 }
 
 export type BrewRule = 'last-brew' | 'group-preparation' | 'preparation';

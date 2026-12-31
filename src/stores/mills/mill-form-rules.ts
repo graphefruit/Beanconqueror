@@ -216,8 +216,8 @@ function keepsSpeed(draft: MillDraft, stored: StoredMill | undefined): boolean {
 
 /**
  * The fields "Save" stores for `draft`. The scale is the grinder's, also for
- * old brews; "Rebuilt" (`rebuilt`) only adds burrs, so statistics and
- * suggestions start afresh for them. Scale, speed range, model and burrs a
+ * old brews; "Rebuilt" (`rebuilt`) only adds burrs and installs them, so
+ * statistics and suggestions start afresh for them. Scale, speed range, model and burrs a
  * grinder never had stay away.
  */
 export function savedMill(
@@ -232,7 +232,7 @@ export function savedMill(
           burrs: draft.burrs,
           config: stored?.config ?? { uuid: '', unix_timestamp: 0 },
         },
-        { ...rebuilt, hasBrews: true },
+        { ...rebuilt, hasBrews: true, installed: true },
       )
     : draft.burrs;
   const keepScale = draft.grind_scale.kind !== 'text' || !!stored?.grind_scale;

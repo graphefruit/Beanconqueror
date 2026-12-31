@@ -1782,5 +1782,5 @@ the maintainer decides to use it, and only if the fallback build passed its test
       the backups in `pre-import/` stay. Unlike 9.0, 8.8 deletes daily backups older than eight
       days. Entries added or changed in 8.8 have no or outdated change info.
 - [ ] The fixed 9.0 (for example 9.0.2) adds a new data update step that fills in the missing
-      change info, after the backup like every update step. UPDATE_16 to UPDATE_21 count as done
+      change info, after the backup like every update step. UPDATE_16 to UPDATE_22 count as done
       and do not run again.

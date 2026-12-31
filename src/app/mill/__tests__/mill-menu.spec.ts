@@ -64,7 +64,10 @@ describe('MillMenu', () => {
     created = [];
     answers = [];
     runner = Object.assign(
-      jasmine.createSpyObj<MillActionRunner>('MillActionRunner', ['split']),
+      jasmine.createSpyObj<MillActionRunner>('MillActionRunner', [
+        'split',
+        'installBurr',
+      ]),
       { hidden: signal<ReadonlySet<string>>(new Set()) },
     );
     runner.split.and.resolveTo(true);
@@ -174,6 +177,7 @@ describe('MillMenu', () => {
 
   it('offers splitting and merging for a current grinder with burrs', async () => {
     expect(await shown(DF64)).toEqual([
+      MILL_ACTION.CHANGE_BURRS,
       MILL_ACTION.SPLIT,
       MILL_ACTION.MERGE,
       MILL_ACTION.ARCHIVE,
@@ -199,6 +203,7 @@ describe('MillMenu', () => {
     entries.set([archived, SSP, NICHE]);
 
     expect(await shown(archived)).toEqual([
+      MILL_ACTION.CHANGE_BURRS,
       MILL_ACTION.SPLIT,
       MILL_ACTION.UNARCHIVE,
       MILL_ACTION.DELETE,
@@ -243,6 +248,35 @@ describe('MillMenu', () => {
 
     expect(merged).not.toHaveBeenCalled();
     expect(toast.showInfoToast.calls.count()).toBe(0);
+  });
+
+  it('installs the burrs chosen, with the installed ones marked', async () => {
+    answers.push({ data: 'ssp', role: CHOSEN_ROLE });
+
+    await menu.run(DF64, MILL_ACTION.CHANGE_BURRS, () => undefined);
+
+    expect(created.at(-1).componentProps).toEqual(
+      jasmine.objectContaining({
+        value: 'df64',
+        options: [
+          { value: 'df64', label: 'DF64' },
+          { value: 'ssp', label: 'SSP' },
+          { value: 'mp', label: 'MP' },
+        ],
+      }),
+    );
+    expect(runner.installBurr.calls.allArgs()).toEqual([
+      ['df64', { uuid: 'ssp', name: 'SSP' }, 'df64'],
+    ]);
+  });
+
+  it('installs nothing for the same burrs or none', async () => {
+    answers.push({ data: 'df64', role: CHOSEN_ROLE }, {});
+
+    await menu.changeBurrs(DF64);
+    await menu.changeBurrs(DF64);
+
+    expect(runner.installBurr.calls.count()).toBe(0);
   });
 
   it('splits a merged grinder off the grinder it went to, after asking', async () => {

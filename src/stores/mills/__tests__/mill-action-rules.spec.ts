@@ -61,6 +61,15 @@ describe('millMenu', () => {
     });
   });
 
+  it('offers changing the burrs right after the brews where there is a choice', () => {
+    const entries = millMenu(
+      { finished: false },
+      { brews: 12, changeBurrs: true, split: true },
+    );
+
+    expect(groups(entries)[1]).toEqual([A.SHOW_BREWS, A.CHANGE_BURRS, A.SPLIT]);
+  });
+
   it('leaves out the details in the detail', () => {
     expect(
       groups(millMenu({ finished: false }, { brews: 12, inDetail: true }))[0],
@@ -77,7 +86,10 @@ describe('millMenu', () => {
 
   it('draws restoring with an outline icon of Ionicons, as every entry', () => {
     const icons = [
-      ...millMenu({ finished: false }, { brews: 3, merge: true, split: true }),
+      ...millMenu(
+        { finished: false },
+        { brews: 3, merge: true, split: true, changeBurrs: true },
+      ),
       ...millMenu({ finished: true }, { brews: 3 }),
     ]
       .flat()

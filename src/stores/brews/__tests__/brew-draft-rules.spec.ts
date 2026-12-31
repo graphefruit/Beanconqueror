@@ -462,23 +462,17 @@ describe('draftFrom', () => {
 
   it('gives a new brew the burrs that are in its grinder and a repeated one its own', () => {
     const onSsp = { ...LAST, mill_burr: 'ssp' };
-    const since = { ...onSsp, config: { uuid: 'x', unix_timestamp: 1.8e9 } };
-    const burrOf = (
-      entry: DraftStart['entry'],
-      brew: object,
-      ...later: object[]
-    ) =>
-      draftFrom(
-        brew,
-        start({ entry, index: () => prefillIndex([brew, ...later]) }),
-      ).values.mill_burr;
+    const burrOf = (entry: DraftStart['entry'], brew: object) =>
+      draftFrom(brew, start({ entry, index: () => prefillIndex([brew]) }))
+        .values.mill_burr;
 
-    for (const entry of ['new', 'repeat'] as const) {
-      expect(burrOf(entry, onSsp)).toBe('ssp');
-      expect(burrOf(entry, LAST)).toBe('niche');
+    for (const [brew, own] of [
+      [onSsp, 'ssp'],
+      [LAST, 'niche'],
+    ] as const) {
+      expect(burrOf('new', brew)).toBe('niche');
+      expect(burrOf('repeat', brew)).toBe(own);
     }
-    expect(burrOf('new', LAST, since)).toBe('ssp');
-    expect(burrOf('repeat', LAST, since)).toBe('niche');
   });
 
   it('gives no origin to a field that is empty or keeps what it had', () => {

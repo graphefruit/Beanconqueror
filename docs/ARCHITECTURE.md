@@ -729,8 +729,7 @@ new code ◀─signal── CollectionStore      entries
   These rules look earlier brews up in the index of `BrewPrefillStore`
   (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
   method and per kind of machine, the newest grind settings per grinder, burrs
-  and method, with and without the bean, and when the burrs of each grinder
-  were used last. It is built in one pass after each change of the brews; a
+  and method, with and without the bean. It is built in one pass after each change of the brews; a
   form that opens and every other choice only look values up in it. The stop a
   new brew starts with is `newBrewStop`
   (`src/stores/preparations/stop-weight-rules.ts`).
@@ -935,7 +934,7 @@ new code ◀─signal── CollectionStore      entries
   and announces the result once; an edited brew keeps its values. A brew that
   takes its grinder over from an earlier one (`takenMill` in
   `brew-draft-mill-rules.ts`) gets it with burrs: a new brew with those that
-  are in it now, the ones used, added or installed last (`burrInMill`), a
+  are in it now, the ones the user installed last (`burrInMill`), a
   repeated one with those of the brew it repeats, unless they are archived.
   Without burrs it gets the installed ones when it is saved. Grind size, speed
   and timer only count for the grinder and the burrs they were used with: a

@@ -215,6 +215,7 @@ describe('The data updates of 9.0', () => {
         'UPDATE_19',
         'UPDATE_20',
         'UPDATE_21',
+        'UPDATE_22',
       ]),
     );
     for (const method of FILE_CHANGES) {
@@ -289,7 +290,7 @@ describe('The data updates without the list of the done ones, on an iPhone', () 
 
   it('all run after the import of a backup that has none, although this installation has done them', async () => {
     const device = await startInstallation(
-      createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 21 }),
+      createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 22 }),
       jasmine.createSpy('backup').and.resolveTo(true),
     );
     // Its beans keep their photo and their origin in fields of their own.
@@ -482,6 +483,53 @@ describe('The cut brews of a backup', () => {
     const [cut, other] = device.data.get('BREWS') as Record<string, unknown>[];
     expect(timeOf(cut)).toEqual([28, 500]);
     expect(timeOf(other)).toEqual(timeOf(backup.BREWS[1]));
+  });
+});
+
+describe('The installed burrs of a backup', () => {
+  /** What an import stores as installed for burrs a brew was made with. */
+  async function installedAfterImport(
+    _done: number,
+  ): Promise<(number | undefined)[]> {
+    spyOn(
+      StorageClass.prototype as unknown as {
+        showAlertSafely: () => Promise<void>;
+      },
+      'showAlertSafely',
+    ).and.resolveTo();
+    const backup = createLegacyData({
+      brews: 1,
+      beans: 1,
+      dataUpdatesDone: _done,
+    });
+    backup.MILL[0].burrs = ['mill-0', 'ssp'].map((uuid) => ({
+      config: { uuid, unix_timestamp: 1 },
+      name: uuid,
+      archived: false,
+    }));
+    backup.BREWS[0].mill_burr = 'ssp';
+    const device = await startInstallation(
+      backup,
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    const [mill] = device.data.get('MILL') as {
+      burrs: { installed_at?: number }[];
+    }[];
+    return mill.burrs.map((_burr) => _burr.installed_at);
+  }
+
+  it('are those used last in a backup from before the update', async () => {
+    const [original, ssp] = await installedAfterImport(21);
+
+    expect(original).toBeUndefined();
+    expect(ssp).toBeGreaterThan(0);
+  });
+
+  it('are what the user installed in a backup made after it', async () => {
+    expect(await installedAfterImport(22)).toEqual([undefined, undefined]);
   });
 });
 

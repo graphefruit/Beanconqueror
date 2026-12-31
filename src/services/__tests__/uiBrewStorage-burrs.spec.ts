@@ -69,7 +69,7 @@ describe('UIBrewStorage burrs', () => {
           name: 'Original',
           config: { uuid: 'df64', unix_timestamp: CREATED },
         }),
-        burr('ssp', { config: { uuid: 'ssp', unix_timestamp: CREATED + 500 } }),
+        burr('ssp', { installed_at: CREATED + 500 }),
         burr('old', { archived: true }),
       ]),
       mill('c40'),
@@ -92,32 +92,28 @@ describe('UIBrewStorage burrs', () => {
     expect(stored(added.config.uuid).mill_burr).toBe('ssp');
   });
 
-  it('takes the brews saved since into account for the installed burrs', async () => {
+  it('leaves the installed burrs in after a brew with others', async () => {
     let now = (CREATED + 1000) * 1000;
     spyOn(Date, 'now').and.callFake(() => (now += 2000));
-    const first = new Brew();
-    first.mill = 'df64';
-    await brews.add(first);
     const onBase = new Brew();
     onBase.mill = 'df64';
     onBase.mill_burr = 'df64';
-    await brews.add(onBase);
+    const first = await brews.add(onBase);
     const next = new Brew();
     next.mill = 'df64';
     const added = await brews.add(next);
 
-    expect('mill_burr' in stored(added.config.uuid)).toBeFalse();
+    expect('mill_burr' in stored(first.config.uuid)).toBeFalse();
+    expect(stored(added.config.uuid).mill_burr).toBe('ssp');
   });
 
-  it('reads the brews once for a batch of new brews', async () => {
-    const raw = spyOn(brews, 'getRawEntries').and.callThrough();
+  it('gives each of a batch of new brews the installed burrs', async () => {
     const batch = [new Brew(), new Brew(), new Brew()];
     batch.forEach((one) => (one.mill = 'df64'));
     const { saved, added } = await brews.addMany(batch);
 
     expect(saved).toBeTrue();
     expect(added.map((one) => one.mill_burr)).toEqual(['ssp', 'ssp', 'ssp']);
-    expect(raw).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the active burrs a new brew names, as an import of a merged grinder does', async () => {

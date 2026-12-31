@@ -152,7 +152,7 @@ describe('MillMergeComponent', () => {
       MILL_MERGE_PREVIEW_BURR: '{{name}} ({{brews}})',
       MILL_MERGE_PREVIEW_BREWS_OTHER:
         '{{count}} brews of {{source}} go to {{name}}.',
-      MILL_MERGE_PREVIEW_INSTALLED: 'Installed: {{name}}.',
+      MILL_BURR_STAYS_INSTALLED: '{{name}} stay installed.',
       MILL_MERGE_PREVIEW_SOURCE: 'The scale of {{name}} applies.',
       MILL_MERGE_PREVIEW_FIT_ONE:
         '{{count}} grind size of {{source}} does not fit.',
@@ -275,7 +275,7 @@ describe('MillMergeComponent', () => {
       '2 brews of DF64 SSP go to DF64 Gen 2.',
       'The scale of DF64 Gen 2 applies.',
       '1 grind size of DF64 SSP does not fit.',
-      'Installed: SSP MP.',
+      'Original stay installed.',
       'MILL_MERGE_PREVIEW_BACK',
     ]);
 

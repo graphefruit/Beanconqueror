@@ -341,7 +341,7 @@ describe('mill form rules', () => {
       expect(fields.burrs).toEqual([burr('c40'), burr('ssp')]);
     });
 
-    it('"Rebuilt" stores the new scale for the grinder and adds burrs with a name only', () => {
+    it('"Rebuilt" stores the new scale for the grinder and installs burrs with a name only', () => {
       const mill = stored({ grind_scale: CLICKS, has_adjustable_speed: false });
       const draft = { ...millDraft(mill), grind_scale: RED_CLIX };
       const fields = savedMill(draft, mill, {
@@ -361,6 +361,7 @@ describe('mill form rules', () => {
           config: { uuid: 'rc', unix_timestamp: CREATED + 50 },
           name: 'Red Clix',
           archived: false,
+          installed_at: CREATED + 50,
         },
       ]);
     });
@@ -388,6 +389,7 @@ describe('mill form rules', () => {
         config: { uuid: 'new', unix_timestamp: CREATED + 50 },
         name: 'SSP HU',
         archived: false,
+        installed_at: CREATED + 50,
       });
       expect(fields.grind_scale).toEqual(RED_CLIX);
       expect(fields.speed_range).toEqual(speed);

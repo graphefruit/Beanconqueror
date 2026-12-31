@@ -148,7 +148,7 @@ describe('millCardFacts', () => {
     ).toBeUndefined();
   });
 
-  it('reads the brews only for a grinder with two active burrs, and names the installed ones', () => {
+  it('names the installed burrs of a grinder with two active ones without reading its brews', () => {
     const base = {
       config: { uuid: 'm1', unix_timestamp: 100 },
       name: 'Original',
@@ -159,6 +159,7 @@ describe('millCardFacts', () => {
       config: { uuid: 'b2', unix_timestamp: 200 },
       name: 'SSP MP',
       archived: false,
+      installed_at: 300,
       grind_scale: { kind: 'clicks' as const, min: 0, max: 80, rc: true },
     };
     const number = { kind: 'number' as const, min: 0, max: 90 };
@@ -175,7 +176,6 @@ describe('millCardFacts', () => {
     expect(facts.scaleKey).toBe('MILL_SCALE_KIND_NUMBER');
     expect(facts.lastGrind).toBe('30');
 
-    brews.calls.reset();
     const one = millCardFacts(
       mill({ grind_scale: number, burrs: [base, { ...ssp, archived: true }] }),
       { brews: 1, lastBrew: brew({ grind_size: '30' }) },

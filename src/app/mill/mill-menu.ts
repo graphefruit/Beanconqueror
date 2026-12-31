@@ -10,6 +10,7 @@ import {
   listOutline,
   pencilOutline,
   reorderThreeOutline,
+  swapHorizontalOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -36,7 +37,12 @@ import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
 import { EquipmentRef } from '../../stores/equipment-action-runner';
-import { burrUses } from '../../stores/mills/burr-rules';
+import {
+  activeBurrs,
+  burrUses,
+  installedBurr,
+  showsBurrChoice,
+} from '../../stores/mills/burr-rules';
 import { mergedInto, splitSource } from '../../stores/mills/merge-rules';
 import { millMenu } from '../../stores/mills/mill-action-rules';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
@@ -76,6 +82,7 @@ export class MillMenu {
       listOutline,
       pencilOutline,
       reorderThreeOutline,
+      swapHorizontalOutline,
       trashOutline,
     });
   }
@@ -129,6 +136,7 @@ export class MillMenu {
     const merged = isArchived(mill) && !!mergedInto(mills, mill.config.uuid);
     const groups = millMenu(mill, {
       brews,
+      changeBurrs: showsBurrChoice(mill),
       merge: canMerge(mills, this.runner.hidden(), millLists),
       merged,
       split: splitSource(mill, mills).candidates.length > 0,
@@ -174,6 +182,9 @@ export class MillMenu {
         }
         break;
       }
+      case MILL_ACTION.CHANGE_BURRS:
+        await this.changeBurrs(mill);
+        break;
       case MILL_ACTION.SPLIT:
         if ((await this.split(mill)) && isArchived(mill)) {
           gone();
@@ -181,6 +192,28 @@ export class MillMenu {
         break;
       default:
         break;
+    }
+  }
+
+  /** Asks which burrs are in the grinder now; choosing the same is nothing. */
+  public async changeBurrs(mill: DeepReadonly<IMill>): Promise<void> {
+    const installed = installedBurr(mill)?.config.uuid;
+    const options = activeBurrs(mill).map((burr) => ({
+      value: burr.config.uuid,
+      label: burr.name?.trim() || this.t('MILL_BURR_UNNAMED'),
+    }));
+    const chosen = await this.chooseBurrs(
+      this.t('MILL_BURR_CHANGE'),
+      options,
+      installed,
+    );
+    const burr = options.find((option) => option.value === chosen);
+    if (burr && installed && burr.value !== installed) {
+      await this.runner.installBurr(
+        mill.config.uuid,
+        { uuid: burr.value, name: burr.label },
+        installed,
+      );
     }
   }
 

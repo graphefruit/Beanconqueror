@@ -297,7 +297,10 @@ describe('A new brew that starts from an earlier one', () => {
       ]) {
         it(`takes over ${burrs} with the grinder`, async () => {
           switches().mill = true;
-          stored.mills[1].burrs = [burr('niche', 1000), burr('ssp', 1500)];
+          const own = burr('niche', 1000);
+          const others = burr('ssp', 1500);
+          (storedAs ? others : own).installed_at = 1500;
+          stored.mills[1].burrs = [own, others];
           last.mill_burr = storedAs;
 
           expect((await open(way)).mill_burr).toBe(expected);
@@ -341,13 +344,6 @@ describe('A new brew that starts from an earlier one', () => {
         happens: () => (burrs[1].installed_at = 3000),
       },
       {
-        because: 'they were used since with another preparation',
-        happens: () => {
-          const since = onOthers(3000, { method_of_preparation: 'aeropress' });
-          stored = { ...stored, brews: [last, since] };
-        },
-      },
-      {
         because: 'its own are archived',
         happens: () => (burrs[0].archived = true),
       },
@@ -372,7 +368,17 @@ describe('A new brew that starts from an earlier one', () => {
       });
     }
 
+    it('keeps the installed ones though others were used since', async () => {
+      stored = { ...stored, brews: [last, onOthers(3000, {})] };
+
+      const brew = await open({ preparation: 'espresso' });
+
+      expect(brew.mill).toBe('niche');
+      expect(brew.mill_burr).toBe('niche');
+    });
+
     it('takes the grind size last used with them and the preparation', async () => {
+      burrs[1].installed_at = 1000;
       const before = onOthers(1800, {
         method_of_preparation: 'espresso',
         grind_size: '38',
