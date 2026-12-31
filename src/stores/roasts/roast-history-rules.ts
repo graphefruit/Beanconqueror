@@ -2,6 +2,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanRoastInformation } from '../../interfaces/bean/iBeanRoastInformation';
 import { IConfig } from '../../interfaces/objectConfig/iObjectConfig';
 import { weightLoss } from '../beans/bean-rules';
+import { groupedBy } from '../core/grouped-by';
 import { numberText } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { frozenPortions } from './roast-rules';
@@ -154,23 +155,6 @@ function withRests<B extends RoastedBean>(
     }
   }
   return roasts;
-}
-
-function groupedBy<R>(
-  roasts: readonly R[],
-  key: (roast: R) => string,
-): Map<string, R[]> {
-  const grouped = new Map<string, R[]>();
-  for (const roast of roasts) {
-    const uuid = key(roast);
-    const known = grouped.get(uuid);
-    if (known) {
-      known.push(roast);
-    } else if (uuid) {
-      grouped.set(uuid, [roast]);
-    }
-  }
-  return grouped;
 }
 
 export interface RoastStats {

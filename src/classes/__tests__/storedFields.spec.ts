@@ -1,4 +1,15 @@
-import { storedYesNo } from '../storedFields';
+import { storedTexts, storedYesNo } from '../storedFields';
+
+describe('storedTexts', () => {
+  it('keeps the texts of a list and reads all else as none', () => {
+    const list = ['a', 5, null, 'b', { a: 1 }];
+
+    expect(storedTexts(list)).toEqual(['a', 'b']);
+    for (const value of [undefined, null, 'a', 5, { 0: 'a' }]) {
+      expect(storedTexts(value)).toEqual([]);
+    }
+  });
+});
 
 describe('storedYesNo', () => {
   const cases: [string, unknown, boolean | undefined][] = [

@@ -67,6 +67,7 @@ export class Bean implements IBean {
   public unfrozenDate: string;
   public frozenId: string;
   public frozenGroupId: string;
+  public packGroupId: string;
   public frozenStorageType: BEAN_FREEZING_STORAGE_ENUM;
   public frozenNote: string;
 
@@ -130,6 +131,7 @@ export class Bean implements IBean {
     this.unfrozenDate = '';
     this.frozenId = '';
     this.frozenGroupId = '';
+    this.packGroupId = '';
     this.frozenStorageType = 'UNKNOWN' as BEAN_FREEZING_STORAGE_ENUM;
     this.frozenNote = '';
 

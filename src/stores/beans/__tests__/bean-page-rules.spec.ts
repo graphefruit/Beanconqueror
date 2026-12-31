@@ -65,6 +65,13 @@ describe('bean page rules', () => {
       expect(start.cupping).not.toBe(template.cupping);
     });
 
+    it('hands on no group of bags, not even to a bean bought again', () => {
+      const bean = { name: 'Kenia AA', packGroupId: 'group' };
+
+      expect('packGroupId' in newBeanStart(bean)).toBeFalse();
+      expect('packGroupId' in newBeanStart(rebuyTemplate(bean))).toBeFalse();
+    });
+
     it('keeps roast date, note, code, weight and cost of a bean read from a code, a link or photos', () => {
       const read = {
         roastingDate: '2026-02-20T10:00:00.000Z',
