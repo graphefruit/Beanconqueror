@@ -61,7 +61,8 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
   host: { '[class.large-text]': 'largeText()' },
   styleUrl: './step-list.component.scss',
   template: `
-    <ol [attr.aria-label]="label()">
+    <!-- WebKit takes a list without markers for none, unless it has its role. -->
+    <ol role="list" [attr.aria-label]="label()">
       @for (step of rows(); track step.key) {
         <li [class]="step.state">
           @if (step.icon) {
@@ -86,7 +87,10 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
             </div>
           }
           @if (step.detail) {
-            <span class="detail">{{ step.detail }}</span>
+            <!-- "0.0 bar" is not turned round in a line from right to left. -->
+            <span class="detail"
+              ><bdi>{{ step.detail }}</bdi></span
+            >
           }
         </li>
       }

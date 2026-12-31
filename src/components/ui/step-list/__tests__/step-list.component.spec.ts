@@ -17,6 +17,7 @@ import { StepListComponent, StepRow } from '../step-list.component';
   encapsulation: ViewEncapsulation.None,
   styleUrl: '../../../../theme/bq-tokens.scss',
   template: `<div
+    [dir]="dir()"
     [style.width.px]="width()"
     style="font-family: var(--bq-font-family-brand); hyphens: auto"
   >
@@ -27,6 +28,7 @@ class HostComponent {
   public readonly steps = signal<readonly StepRow[]>([]);
   public readonly label = signal<string | null>(null);
   public readonly width = signal(358);
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
 }
 
 const WAITING: StepRow = { key: 'SAVE', state: 'waiting', stateKey: 'WAITS' };
@@ -180,6 +182,28 @@ describe('StepListComponent', () => {
     expect(found.left).toBe(name.left);
   });
 
+  it('keeps the order of a value and its unit from right to left', async () => {
+    fixture.componentInstance.dir.set('rtl');
+    const [row] = await show({ ...DONE, detail: '0.0 bar' });
+
+    const detail = row.querySelector('.detail');
+    const text = document
+      .createTreeWalker(detail, NodeFilter.SHOW_TEXT)
+      .nextNode();
+    const place = (from: number, to: number) => {
+      const range = document.createRange();
+      range.setStart(text, from);
+      range.setEnd(text, to);
+      return range.getBoundingClientRect();
+    };
+    expect(place(0, 3).right).toBeLessThanOrEqual(place(4, 7).left);
+    // Below the name, from the start of the line on.
+    expect(place(4, 7).right).toBeCloseTo(
+      row.querySelector('.step').getBoundingClientRect().right,
+      0,
+    );
+  });
+
   /** Whether the state stands below the name, at the start of the line. */
   function isBelow(row: HTMLElement): boolean {
     const [name, state] = ['.step', '.state'].map((part) =>
@@ -217,6 +241,8 @@ describe('StepListComponent', () => {
     await show(DONE);
     const list = (fixture.nativeElement as HTMLElement).querySelector('ol');
     expect(list.hasAttribute('aria-label')).toBeFalse();
+    // Without its markers WebKit would not take it for a list.
+    expect(list.getAttribute('role')).toBe('list');
 
     fixture.componentInstance.label.set('Schritte');
     await show(DONE);
