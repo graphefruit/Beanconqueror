@@ -1,7 +1,8 @@
 import { expect, test } from './fixtures';
-import { ROASTER_NORTH } from './support/bean-data';
+import { BEANS, ROASTER_NORTH } from './support/bean-data';
 import {
   BEAN_TEST_NOW,
+  beanAction,
   beanCard,
   beanCardHead,
   beanField,
@@ -123,6 +124,59 @@ test('a new bean is stored with its values and can be brewed', async ({
   await openAddBrew(page);
   await chooseInBrewSelect(page, 'Bean Type', 'Test Kenia');
 });
+
+test('buying a bean again asks for the new roast date and keeps the rest', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  expect((await storedBean(page, BEANS.alpha)).roastingDate).not.toBe('');
+
+  await beanAction(page, BEANS.alpha, 'Buy again');
+
+  await expect(beanField(page, /^Name/)).toHaveValue(BEANS.alpha);
+  await expect(beanField(page, /^Weight/)).toHaveValue('250');
+  const roastDate = page.getByRole('group', { name: 'Roast date' });
+  await expect(roastDate.getByRole('button', { name: 'Today' })).toBeVisible();
+  await expect(
+    roastDate.getByRole('button', { name: 'Yesterday' }),
+  ).toBeVisible();
+});
+
+// West and east of the time zones the suite runs in.
+for (const timezoneId of ['America/Los_Angeles', 'Pacific/Auckland']) {
+  test.describe(`in ${timezoneId}`, () => {
+    test.use({ timezoneId });
+
+    test('a roast date in the future is said at the field and is not saved', async ({
+      page,
+    }) => {
+      await startWithBeans(page);
+      await openAddBean(page);
+      await beanField(page, /^Name/).fill('Early Kenia');
+      await page
+        .getByRole('group', { name: 'Roast date' })
+        .getByRole('button', { name: 'Today' })
+        .click();
+      const date = page.getByRole('button', { name: /^Roast date: \d/ });
+      await expect(date).toHaveAccessibleDescription('');
+
+      // The day before, "today" lies ahead.
+      await page.clock.setSystemTime(BEAN_TEST_NOW.getTime() - 86_400_000);
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(date).toHaveAccessibleDescription(
+        'The roast date is in the future.',
+      );
+      await expect(date).toBeFocused();
+      expect(await storedBeans(page)).toHaveLength(14);
+
+      await page
+        .getByRole('button', { name: 'Roast date: Remove date' })
+        .click();
+      await saveBean(page);
+      expect((await storedBean(page, 'Early Kenia')).roastingDate).toBe('');
+    });
+  });
+}
 
 test('Tab moves through the bean form in screen order', async ({ page }) => {
   await startWithBeans(page);

@@ -194,6 +194,14 @@ describe('bean share card rules', () => {
     }
   });
 
+  it('shows no age for a roast date in the future, but the date', () => {
+    bean.roastingDate = new Date(NOW + 2 * DAY).toISOString();
+    const labels = rows().map(([label]) => label);
+
+    expect(labels).not.toContain('ROASTED_BEFORE');
+    expect(labels).toContain('BEAN_DATA_ROASTING_DATE');
+  });
+
   it('shows the origins the settings show, numbered in a blend', () => {
     parameters.bean_information = true;
     parameters.country = true;

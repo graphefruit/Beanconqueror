@@ -501,24 +501,6 @@ export function search(
   );
 }
 
-/**
- * The top of the rating range in the filter of `segment`: the highest rating
- * of its brews, at least the top of the rating scale. Any segment but `open`
- * looks at the archived brews.
- */
-export function filterRatingMax(
-  segments: Pick<SegmentedRows, 'open' | 'archive'>,
-  segment: string,
-  scaleMax: number,
-): number {
-  const rows = segment === 'open' ? segments.open : segments.archive;
-  return rows.reduce(
-    (max, row) =>
-      typeof row.rating === 'number' && row.rating > max ? row.rating : max,
-    scaleMax,
-  );
-}
-
 /** The pressure profiles of all brews, each once and sorted, for the filter. */
 export function filterPressureProfiles(
   rows: readonly Pick<BrewListRow, 'pressure_profile'>[],
@@ -530,21 +512,6 @@ export function filterPressureProfiles(
     }
   }
   return [...profiles].sort();
-}
-
-/** Whether one of the chosen preparation methods has tools to filter by. */
-export function hasPreparationTools(
-  chosen: readonly string[],
-  preparations: readonly {
-    readonly config: { readonly uuid: string };
-    readonly tools?: readonly unknown[];
-  }[],
-): boolean {
-  return preparations.some(
-    (preparation) =>
-      chosen.includes(preparation.config.uuid) &&
-      (preparation.tools?.length ?? 0) > 0,
-  );
 }
 
 /** The field of a row that names its bean, grinder, method or water. */

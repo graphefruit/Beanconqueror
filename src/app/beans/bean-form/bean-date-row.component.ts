@@ -34,6 +34,7 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, RecognisedMarkComponent],
   styleUrl: './bean-date-row.component.scss',
+  host: { '[class.error]': "error() !== ''" },
   template: `
     <span class="label" [id]="labelId"
       >{{ label() | translate }}
@@ -46,6 +47,7 @@ let nextId = 0;
         <button
           type="button"
           class="date"
+          [attr.aria-describedby]="error() || hint() ? noteId : null"
           [attr.aria-label]="
             'A11Y.CELL_VALUE'
               | translate: { label: (label() | translate), value: shown() }
@@ -89,6 +91,9 @@ let nextId = 0;
         </button>
       </span>
     }
+    @if (error() || hint(); as note) {
+      <p class="note" [id]="noteId">{{ note | translate }}</p>
+    }
   `,
 })
 export class BeanDateRowComponent {
@@ -105,9 +110,14 @@ export class BeanDateRowComponent {
   /** The date format of the settings. */
   public readonly format = input('DD.MM.YYYY');
   public readonly recognised = input(false);
+  /** Translation key of what is wrong with the date; replaces the hint. */
+  public readonly error = input('');
+  /** Translation key of what to look at; it holds nothing up. */
+  public readonly hint = input('');
   public readonly valueChange = output<string>();
 
   protected readonly labelId = `bean-date-${nextId++}`;
+  protected readonly noteId = `${this.labelId}-note`;
   protected readonly shown = computed(() =>
     dateShown(this.value(), this.format()),
   );

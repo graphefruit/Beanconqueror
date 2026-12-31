@@ -65,12 +65,12 @@ import {
   beanFieldLabel,
 } from '../../../stores/beans/bean-field-rows-rules';
 import {
-  beanAgeInDays,
   hasPhotos,
   isBlend,
   isFrozen,
   isSelfRoasted,
   roastWeightLoss,
+  shownAgeInDays,
 } from '../../../stores/beans/bean-rules';
 import {
   BeanUsageStore,
@@ -465,7 +465,7 @@ export class BeansDetailComponent {
     buyDate: this.dayOf('buyDate'),
     frozenDate: this.dayOf('frozenDate'),
     unfrozenDate: this.dayOf('unfrozenDate'),
-    age: () => (this.shown().roastingDate ? this.cell('age', this.age()) : []),
+    age: () => this.cell('age', this.age()),
     frozenId: this.textOf('frozenId'),
     ean_article_number: this.textOf('ean_article_number'),
     cupping_points: this.textOf('cupping_points'),
@@ -650,11 +650,14 @@ export class BeansDetailComponent {
 
   /** "12 Tage": the age of the bean, read on the day of the clock. */
   private age(): ValueText | undefined {
-    const days = beanAgeInDays(
+    const days = shownAgeInDays(
       this.shown(),
       this.today(),
       this.usage().lastBrewAt,
     );
+    if (days === undefined) {
+      return undefined;
+    }
     const text = countKey('BEAN_AGE.DAYS', days, this.language());
     return countFigure(this.t(text.key, text.params), String(days));
   }

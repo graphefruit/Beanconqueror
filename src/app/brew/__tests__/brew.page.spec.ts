@@ -517,6 +517,51 @@ describe('BrewPage', () => {
     expect(await model.openFacet?.(mill, [])).toEqual(['old']);
   });
 
+  it('offers the water only while its section is on, and the accessories with their method', async () => {
+    useLanguage('en');
+    await (
+      TestBed.inject(UIPreparationStorage) as unknown as FakeStoreSource
+    ).load([
+      {
+        name: 'V60',
+        config: { uuid: 'prep' },
+        tools: [{ name: 'Sieve', config: { uuid: 'sieve' } }],
+      },
+    ]);
+    const shown = page();
+    brews.change([storedBrew('a', 1)]);
+    setFilter({
+      method_of_preparation: ['prep'],
+      method_of_preparation_tools: ['sieve', 'gone'],
+    });
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    const offered = async () => {
+      await shown.openFilter();
+      const [, , model] = open.calls.mostRecent().args;
+      return model.facets?.map((facet) => [
+        facet.title,
+        facet.options.map((option) => option.label),
+      ]);
+    };
+    const others = [
+      ['Bean Type', ['Done', 'Open']],
+      ['Preparation', ['V60']],
+      ['Grinder', ['Mill']],
+      ['Accessories', ['Sieve · V60']],
+    ];
+
+    settings.set({ ...settings(), show_water_section: false });
+    expect(await offered()).toEqual(others);
+    settings.set({ ...settings(), show_water_section: true });
+    expect(await offered()).toEqual([...others, ['Water', ['Tap']]]);
+
+    expect(shown.chips().map((chip) => chip.label)).toEqual([
+      'V60',
+      'Sieve · V60',
+      'Accessories',
+    ]);
+  });
+
   it('counts in the sheet what its choice would show', async () => {
     useLanguage('en');
     const shown = page();

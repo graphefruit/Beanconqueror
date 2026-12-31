@@ -109,6 +109,26 @@ export function beanAgeInDays(
   return days;
 }
 
+/**
+ * The age to show: none without a roast date, nor where the dates give a
+ * negative one, as with a roast date in the future or a bean frozen before it.
+ */
+export function shownAgeInDays(
+  bean: BeanFields<'roastingDate' | 'finished' | 'frozenDate' | 'unfrozenDate'>,
+  now: number,
+  lastBrewAt: number | undefined,
+): number | undefined {
+  const days = bean.roastingDate
+    ? beanAgeInDays(bean, now, lastBrewAt)
+    : undefined;
+  return days >= 0 ? days : undefined;
+}
+
+/** Whether the roast date is a local day after the one of `now`. */
+export function roastDateAhead(date: string | undefined, now: number): boolean {
+  return storedTime(date) > moment(now).endOf('day').valueOf();
+}
+
 export function isBlend(bean: { readonly beanMix?: BEAN_MIX_ENUM }): boolean {
   return (
     BEAN_MIX_ENUM[bean.beanMix as unknown as keyof typeof BEAN_MIX_ENUM] ===

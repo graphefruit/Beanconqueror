@@ -59,9 +59,9 @@ import {
   beanCardLabel,
 } from '../../../stores/beans/bean-field-rows-rules';
 import {
-  beanAgeInDays,
   hasPhotos,
   isFrozen,
+  shownAgeInDays,
 } from '../../../stores/beans/bean-rules';
 import {
   BeanUsage,
@@ -376,9 +376,9 @@ export class BeanCardComponent {
     withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
   }));
 
-  /** "12 Tage": the age of the bean, read on the day of the clock. */
+  /** The age of the bean, read on the day of the clock; none where it has none to show. */
   private readonly ageDays = computed(() =>
-    beanAgeInDays(this.bean(), this.today(), this.groupUsage().lastBrewAt),
+    shownAgeInDays(this.bean(), this.today(), this.groupUsage().lastBrewAt),
   );
 
   /** Where each value stands in the view, and the cells. */
@@ -450,12 +450,16 @@ export class BeanCardComponent {
     this.stateInHead() ? '' : this.archived(),
   );
 
-  /** "26 Tage alt", or "ohne Röstdatum". */
+  /** "26 Tage alt", or "ohne Röstdatum"; none with an age that cannot be. */
   private readonly ageInLine = computed(() => {
     if (!this.bean().roastingDate) {
       return this.t('BEAN_CARD_NO_ROAST_DATE');
     }
-    const text = countKey('BEAN_AGE.DAYS_OLD', this.ageDays(), this.language());
+    const days = this.ageDays();
+    if (days === undefined) {
+      return undefined;
+    }
+    const text = countKey('BEAN_AGE.DAYS_OLD', days, this.language());
     return this.t(text.key, text.params);
   });
 
@@ -741,15 +745,16 @@ export class BeanCardComponent {
               this.t,
             );
       case 'roastingDate': {
-        if (!bean.roastingDate) {
+        const days = this.ageDays();
+        if (days === undefined) {
           return undefined;
         }
-        const text = countKey('BEAN_AGE.DAYS', this.ageDays(), language);
+        const text = countKey('BEAN_AGE.DAYS', days, language);
         const age = this.t(text.key, text.params);
         // In the freezer it barely ages, which the card says.
         return countFigure(
           isFrozen(bean) ? `${age} · ${this.t('BEAN_CARD_PAUSED')}` : age,
-          String(this.ageDays()),
+          String(days),
         );
       }
       case 'weight': {

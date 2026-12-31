@@ -102,12 +102,35 @@ describe('bean form rules', () => {
     ];
     for (const [name, bean, expected] of cases) {
       it(`keeps ${JSON.stringify(expected)} with ${name}`, () => {
-        const result = frozenFieldsOnEdit(bean, () => 'new');
+        const result = frozenFieldsOnEdit(
+          bean,
+          fields('d', '', 'id'),
+          [{ frozenGroupId: 'g' }],
+          () => 'new',
+        );
         expect([
           result.frozenId,
           result.frozenGroupId,
           result.frozenStorageType,
         ]).toEqual(expected);
+      });
+    }
+
+    const opened: [string, string, string, string][] = [
+      // name, group stored, group of the other bean, expected
+      ['keeps the group while a portion is in it', 'g', 'g', 'g'],
+      ['clears a group no other bean is in', 'g', 'h', ''],
+      ['has no group without one', '', '', ''],
+      ['has no group stored as null', null, null, ''],
+    ];
+    for (const [name, frozenGroupId, other, expected] of opened) {
+      it(`of an opened bag, never frozen itself, ${name}`, () => {
+        const bag = { ...fields('', '', ''), frozenGroupId };
+
+        expect(
+          frozenFieldsOnEdit(bag, bag, [{ frozenGroupId: other }], () => 'new')
+            .frozenGroupId,
+        ).toBe(expected);
       });
     }
   });
