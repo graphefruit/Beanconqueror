@@ -1611,6 +1611,33 @@ describe('DataBackupComponent files of an export and an import', () => {
       ]);
     });
 
+    it('has a text for the owner of a missing file in every collection with files', async () => {
+      for (const storage of Object.values(storages)) {
+        await store(storage, [
+          entry('a', {
+            name: 'Entry',
+            attachments: ['not_there.jpg'],
+            flow_profile: 'not_there.json',
+          }),
+        ]);
+      }
+
+      const missing = (await commands.importFiles(IMPORT_DIR)) as {
+        collection: string;
+      }[];
+
+      const collections = [
+        ...new Set(missing.map(({ collection }) => collection)),
+      ];
+      expect(collections).toContain('ACCESSORY');
+      for (const { IMPORT_FILE_OWNER } of [en, de]) {
+        const owners: Record<string, string> = IMPORT_FILE_OWNER;
+        expect(
+          collections.filter((_name) => !owners[_name]?.includes('{{name}}')),
+        ).toEqual([]);
+      }
+    });
+
     it('names a file that cannot be copied and goes on with the next one', async () => {
       const copy = original('copy');
       spyOn(FilesystemWeb.prototype, 'copy').and.callFake(function (

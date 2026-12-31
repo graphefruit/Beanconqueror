@@ -2468,6 +2468,7 @@
         "GREEN_BEANS": "Rohkaffee „{{name}}“",
         "ROASTING_MACHINES": "Röstmaschine „{{name}}“",
         "WATER": "Wasser „{{name}}“",
+        "ACCESSORY": "Zubehör „{{name}}“",
         "GRAPH": "Graph „{{name}}“",
         "BARISTAMODE_BREWS": "Barista-Modus-Brühung vom {{name}}"
     },

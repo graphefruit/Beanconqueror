@@ -2468,6 +2468,7 @@
         "GREEN_BEANS": "Green bean \"{{name}}\"",
         "ROASTING_MACHINES": "Roasting machine \"{{name}}\"",
         "WATER": "Water \"{{name}}\"",
+        "ACCESSORY": "Accessory \"{{name}}\"",
         "GRAPH": "Graph \"{{name}}\"",
         "BARISTAMODE_BREWS": "Barista mode brew of {{name}}"
     },
