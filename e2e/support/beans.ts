@@ -10,7 +10,7 @@ import { mainNavItem } from './navigation';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
 import { BREW_TEST_START } from './test-start';
-import { VIRTUAL_LIST } from './virtual-list';
+import { VIRTUAL_LIST, waitForScrollRest } from './virtual-list';
 
 /**
  * Helpers for the bean list, the bean cards and the bean dialogs. Elements are located by role
@@ -237,6 +237,7 @@ export async function openFirstBeanCard(page: Page): Promise<Locator> {
   await head.focus();
   await page.keyboard.press('Enter');
   await expect(head).toHaveAttribute('aria-expanded', 'true');
+  await waitForScrollRest(head);
   return beanCards(page)
     .first()
     .getByRole('button', { name: /^More actions for / });

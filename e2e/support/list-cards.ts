@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { waitForScrollRest } from './virtual-list';
+
 /**
  * The cards of an equipment list: the rows of its list, each
  * one button named with the values of its entry (R14), opening to a bar
@@ -79,6 +81,7 @@ export async function openListCard(page: Page, name: string): Promise<void> {
     await button.click();
   }
   await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await waitForScrollRest(button);
 }
 
 /** Opens the menu "…" of a card. */

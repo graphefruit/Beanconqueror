@@ -21,6 +21,7 @@ import { openFromProfile, profileHub, showProfileHub } from './profile';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
 import type { SyntheticBeanInformation } from './synthetic-data';
+import { waitForScrollRest } from './virtual-list';
 
 /**
  * Data and helpers for the tests of the roasting section: its roasting machines and green beans.
@@ -463,6 +464,7 @@ export async function openGreenBeanCard(
     await head.click();
   }
   await expect(head).toHaveAttribute('aria-expanded', 'true');
+  await waitForScrollRest(head);
   return card;
 }
 
