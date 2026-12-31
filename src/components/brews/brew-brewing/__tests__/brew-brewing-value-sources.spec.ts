@@ -155,6 +155,27 @@ describe('BrewBrewingComponent and where its values come from', () => {
     });
   }
 
+  it('sets the pressure to zero in the form also with the keyboard', async () => {
+    const pressure = new RecordedPressure();
+    await open({ pressure });
+    const tile = [
+      ...document.querySelectorAll<HTMLElement>(
+        'brew-brewing-graph [role=button]',
+      ),
+    ].find(({ textContent }) => textContent.includes('A11Y.ZERO_PRESSURE'));
+    pressure.commands.length = 0;
+
+    tile.focus();
+    expect(document.activeElement).toBe(tile);
+    const space = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    tile.dispatchEvent(space);
+
+    expect(pressure.commands).toEqual(['ZERO', 'ZERO']);
+    // Else the page scrolls as well.
+    expect(space.defaultPrevented).toBeTrue();
+  });
+
   for (const kind of ['bookoo', 'coffeeSensor'] as const) {
     it(`sets no pressure to zero on a tap where the sensor cannot, as a ${kind}`, async () => {
       const pressure = new BlePressureSensor(PRESSURE_SENSORS[kind]);
