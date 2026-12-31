@@ -48,6 +48,34 @@ describe('ActionSheetComponent', () => {
   let element: HTMLElement;
   const groups = signal<readonly SheetGroup[]>(GROUPS);
 
+  it('has a line below its head only while entries lie above', async () => {
+    element.style.cssText = 'position: fixed; inset: 0; max-height: 160px';
+    document.body.append(element);
+    try {
+      const menu = element.querySelector('.menu');
+      expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight + 40);
+      const isLined = async (wanted: boolean) => {
+        const edge = element.querySelector('app-sheet-edge span');
+        for (
+          let i = 0;
+          i < 60 && edge?.classList.contains('more') !== wanted;
+          i++
+        ) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          await fixture.whenStable();
+        }
+        return edge?.classList.contains('more');
+      };
+      expect(await isLined(false)).toBeFalse();
+      menu.scrollTop = 40;
+      expect(await isLined(true)).toBeTrue();
+      menu.scrollTop = 0;
+      expect(await isLined(false)).toBeFalse();
+    } finally {
+      element.remove();
+    }
+  });
+
   function entries(): HTMLButtonElement[] {
     return [
       ...element.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
