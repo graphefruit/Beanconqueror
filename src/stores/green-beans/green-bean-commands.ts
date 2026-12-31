@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
+import { withFields } from '../core/collection-store';
 import { GreenBeanStore } from './green-bean.store';
 
 /**
@@ -17,17 +18,9 @@ export class GreenBeanCommands {
     return (await this.greenBeans.add(greenBean)) !== undefined;
   }
 
-  /**
-   * Writes the fields the form changed onto the green bean as it is stored
-   * now, so a change made elsewhere since the form opened stays. The change
-   * info stays the stored one and is counted up by the storage.
-   */
+  /** Writes the fields the form changed onto the green bean as it is stored now. */
   public edit(uuid: string, fields: Partial<IGreenBean>): Promise<boolean> {
-    const changed = structuredClone(fields);
-    delete changed.config;
-    return this.greenBeans.update(uuid, (stored) => {
-      Object.assign(stored, changed);
-    });
+    return this.greenBeans.update(uuid, withFields(fields));
   }
 
   public archive(uuid: string): Promise<boolean> {

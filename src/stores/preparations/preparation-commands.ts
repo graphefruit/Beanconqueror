@@ -7,6 +7,7 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { BrewCardPatch } from '../brews/brew-card-rules';
+import { withFields } from '../core/collection-store';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { Patch, withPatch } from '../settings/settings-rules';
 import {
@@ -74,11 +75,10 @@ export class PreparationCommands {
    * is counted up by the storage.
    */
   public edit(preparation: IPreparation): Promise<boolean> {
-    const fields: Partial<IPreparation> = jsonCopy(preparation);
-    delete fields.config;
-    return this.preparations.update(preparation.config.uuid, (stored) => {
-      Object.assign(stored, fields);
-    });
+    return this.preparations.update(
+      preparation.config.uuid,
+      withFields<IPreparation>(preparation),
+    );
   }
 
   /**
