@@ -2006,77 +2006,141 @@ $bq-page: ':where(.bq-page):is(html *)';
   right: unset;
 }
 
-// A toast takes at most 40 % of the screen, with large text too; what does
-// not fit scrolls inside it, reached by Tab (UIToast).
+// ── Short message at the foot of the screen (UIToast) ──────────────────────
+// As wide as the screen less its gutters, at most 480, and half as high as the
+// screen; what does not fit scrolls inside it, reached by Tab. A sign and the
+// words, in the colours of what is chosen, so it stands out from page and card.
 :root ion-toast {
-  --max-height: 40vh;
-}
-:root ion-toast::part(container) {
-  overflow-y: auto;
-}
-// Stacked (UIToast): the buttons below the message, and once the toast
-// reaches its height only the message scrolls; the buttons stay in sight.
-:root ion-toast.bq-toast-stacked::part(container) {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-}
-:root ion-toast.bq-toast-stacked::part(content) {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-// In reach (UIToast): the words stand quietly beside their key, which shows by the line below it
-// that it is one, and each key is as large as any other of the app. Its edge can be told from the
-// dark head of a form as well, which it may lie over with large text; in dark mode it is light.
-:root ion-toast.bq-toast-in-reach {
-  --background: var(--bq-selected-fill);
-  --color: var(--bq-selected-text);
-  --button-color: var(--bq-selected-text);
-  --border-color: var(--bq-head-border);
-  --min-height: 0;
-  --max-width: calc(26.25rem - 2px);
+  --background: var(--bq-toast-surface);
+  --color: var(--bq-toast-text);
+  --button-color: currentColor;
+  --border-width: 0;
+  --border-radius: var(--bq-radius-tile);
+  --box-shadow: var(--bq-shadow-overlay);
+  --min-height: 52px;
+  --max-height: 50vh;
+  --max-width: 480px;
   --start: var(--bq-gutter);
   --end: var(--bq-gutter);
-  font-size: var(--bq-type-group);
+  font-size: 0.9375rem;
   font-weight: 400;
   letter-spacing: normal;
 
-  &::part(content) {
-    padding-block: calc(var(--bq-space-1) * 2.75);
+  &::part(container) {
+    align-items: center;
+    column-gap: var(--bq-space-3);
+    box-sizing: border-box;
+    padding: calc(var(--bq-space-1) * 3.5) var(--bq-space-4);
+    overflow-y: auto;
   }
 
-  // The key keeps the distance to the words itself.
-  &:not(.bq-toast-stacked)::part(content) {
-    padding-inline-end: 0;
+  &::part(icon) {
+    flex: none;
+    margin: 0;
+    font-size: 1.375rem;
+  }
+
+  &::part(content) {
+    min-width: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &::part(header) {
+    margin: 0;
+    font-weight: 700;
+    line-height: 1.4;
   }
 
   &::part(message) {
-    line-height: 1.35;
+    line-height: 1.4;
   }
 
+  // A key with an edge, as large as any other of the app.
   &::part(button) {
     min-width: var(--bq-touch-target);
     min-height: var(--bq-touch-target);
-    padding: 0 var(--bq-space-2);
-    border-radius: var(--bq-radius-tile);
+    padding: 0 var(--bq-space-3);
+    border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+    border-radius: var(--bq-radius-pill);
     font-size: inherit;
-    font-weight: 600;
-    letter-spacing: inherit;
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.27em;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
-  // So its sign stands as far from the edge as the words do.
   &::part(button cancel) {
-    margin-inline-end: calc(var(--bq-space-2) * -1);
+    border: 0;
     color: inherit;
   }
 
   &::part(button):focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-selected-text);
+    outline: var(--bq-focus-ring-width) solid currentColor;
     outline-offset: calc(var(--bq-focus-ring-width) * -1);
+  }
+}
+
+@media (min-width: 900px) {
+  // Beside the bar of the tabs.
+  :root ion-toast {
+    --start: calc(var(--bq-nav-rail-width) + var(--bq-gutter));
+  }
+}
+
+// A newer message lies over an older one, which waits below it for its turn.
+:root
+  ion-toast:not(.toast-automatic-save-timer):has(
+    ~ ion-toast:not(.toast-automatic-save-timer)
+  ) {
+  visibility: hidden;
+}
+
+:root ion-toast.bq-toast-large {
+  --max-height: 70vh;
+}
+
+:root ion-toast.bq-toast-keys::part(container) {
+  padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 1.5)
+    calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+}
+
+// Two keys below the words, or one at large text, over the whole width. Only the
+// words scroll then; the keys stay in sight.
+:root ion-toast.bq-toast-stacked {
+  &::part(container) {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: calc(var(--bq-space-1) * 1.5);
+    padding: var(--bq-space-2) calc(var(--bq-space-1) * 2.5)
+      calc(var(--bq-space-1) * 2.5) var(--bq-space-4);
+  }
+
+  &::part(content) {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding-block: var(--bq-space-2) 0;
+    overflow-y: auto;
+  }
+}
+
+// What went wrong: a sign, a word and an edge; it stays until it is closed.
+:root ion-toast.bq-toast-error {
+  --border-width: 2px;
+  --border-style: solid;
+  --border-color: var(--bq-toast-accent);
+
+  &::part(container) {
+    align-items: flex-start;
+    padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 1.5)
+      calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+  }
+
+  &::part(icon) {
+    margin-block-start: calc(var(--bq-space-1) * 2.5);
+    color: var(--bq-toast-accent);
+  }
+
+  &::part(content) {
+    padding-block: calc(var(--bq-space-1) * 2.5);
   }
 }

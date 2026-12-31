@@ -94,7 +94,7 @@ describe('BrewCardLevelsComponent', () => {
   let saveCardView: jasmine.Spy;
   let saveCustomParameters: jasmine.Spy;
   let showUndoToast: jasmine.Spy;
-  let showInfoToast: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let showConfirm: jasmine.Spy;
   let announce: jasmine.Spy;
@@ -123,7 +123,7 @@ describe('BrewCardLevelsComponent', () => {
       .createSpy('saveCustomParameters')
       .and.resolveTo(true);
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
-    showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    showNoteToast = jasmine.createSpy('showNoteToast').and.resolveTo();
     announceUndone = jasmine.createSpy('announceUndone');
     showConfirm = jasmine
       .createSpy('showConfirmWithYesNoTranslation')
@@ -156,7 +156,7 @@ describe('BrewCardLevelsComponent', () => {
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
           provide: UIToast,
-          useValue: { showUndoToast, showInfoToast, announceUndone },
+          useValue: { showUndoToast, showNoteToast, announceUndone },
         },
         { provide: Announcer, useValue: { announce } },
         {
@@ -237,10 +237,9 @@ describe('BrewCardLevelsComponent', () => {
 
     expect(change).not.toHaveBeenCalled();
     expect(showUndoToast).not.toHaveBeenCalled();
-    expect(showInfoToast).toHaveBeenCalledOnceWith(
+    expect(showNoteToast).toHaveBeenCalledOnceWith(
       `„Standard“ ist voll (${standard.count} von 6). Neue Werte erst, wenn weniger als 6 drin sind.`,
       false,
-      undefined,
       jasmine.anything(),
     );
   });

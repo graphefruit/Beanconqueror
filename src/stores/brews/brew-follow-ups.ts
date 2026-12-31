@@ -175,7 +175,7 @@ export class BrewFollowUps {
     }
     void this.uiToast.showInfoToast(toast);
     if (saved.machineLogLost) {
-      void this.uiToast.showInfoToast(
+      void this.uiToast.showErrorToast(
         'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
       );
     }

@@ -20,7 +20,7 @@ describe('BrewBrewingComponent bar', () => {
   let awaitsShot: boolean;
   let busy: BrewBusy | null;
   let announce: jasmine.Spy;
-  let showInfoToast: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   const ignored = signal(false);
   const range = signal<{ nativeElement: HTMLElement } | undefined>(undefined);
 
@@ -42,7 +42,7 @@ describe('BrewBrewingComponent bar', () => {
       progress: { awaitsShot: () => awaitsShot },
     };
     announce = jasmine.createSpy('announce');
-    showInfoToast = jasmine.createSpy('showInfoToast');
+    showNoteToast = jasmine.createSpy('showNoteToast');
     ignored.set(false);
     range.set(undefined);
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
@@ -50,7 +50,7 @@ describe('BrewBrewingComponent bar', () => {
       timer: {},
       session: () => session,
       announcer: { announce },
-      uiToast: { showInfoToast },
+      uiToast: { showNoteToast },
       translate: {
         instant: (key: string) =>
           ({
@@ -86,7 +86,7 @@ describe('BrewBrewingComponent bar', () => {
     component.barPressed('timer');
 
     expect(asked).toEqual([]);
-    expect(showInfoToast.calls.allArgs()).toEqual([
+    expect(showNoteToast.calls.allArgs()).toEqual([
       ['BREW_BAR.LOOKING_FOR_MACHINE'],
       ['BREW_BAR.LOOKING_FOR_MACHINE'],
     ]);

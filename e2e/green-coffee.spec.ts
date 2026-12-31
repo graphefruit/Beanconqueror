@@ -24,7 +24,7 @@ import {
 } from './support/roasting';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 
 /**
  * The green coffee (@date: last roasted and purchase dates order the list): the way from the
@@ -292,7 +292,7 @@ test('archiving offers Undo, and the archived one is taken back by its main butt
     .toBe(false);
 
   await greenBeanAction(page, GREEN_BEANS.kenya, 'Archive');
-  await toastButton(page, message, 'Close').click();
+  await toastRunsOut(page, message);
   await expect
     .poll(
       async () => (await storedGreenBean(page, GREEN_BEANS.kenya))?.finished,
@@ -326,7 +326,7 @@ test('a green bean without roasts is deleted unasked once Undo is gone', async (
   await expect(greenBeanCard(page, GREEN_BEANS.ethiopia)).toBeVisible();
 
   await greenBeanAction(page, GREEN_BEANS.ethiopia, 'Delete');
-  await toastButton(page, message, 'Close').click();
+  await toastRunsOut(page, message);
   await expect
     .poll(async () => (await storedGreenBeans(page)).map((bean) => bean.name))
     .toEqual([GREEN_BEANS.kenya, GREEN_BEANS.brazil, GREEN_BEANS.sumatra]);

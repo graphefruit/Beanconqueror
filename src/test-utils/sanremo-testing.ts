@@ -127,6 +127,8 @@ export interface SanremoTestBed {
   };
   readonly toast: {
     readonly showInfoToast: jasmine.Spy;
+    readonly showNoteToast: jasmine.Spy;
+    readonly showErrorToast: jasmine.Spy;
     readonly showUndoToast: jasmine.Spy;
   };
   readonly detected: ReturnType<typeof signal<boolean>>;
@@ -139,6 +141,15 @@ const ALERT: Provider = {
   useValue: { showMessage: () => Promise.resolve() },
 };
 
+function toastSpies() {
+  return jasmine.createSpyObj<UIToast>('UIToast', {
+    showInfoToast: Promise.resolve(),
+    showNoteToast: Promise.resolve(),
+    showErrorToast: Promise.resolve(),
+    showUndoToast: Promise.resolve(false),
+  });
+}
+
 /** The screens with fakes for storage, machine, navigation and sheets; texts in English. */
 export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
   const modals = new FakeModals();
@@ -149,10 +160,7 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
     navigateForward: jasmine.createSpy('navigateForward'),
     navigateBack: jasmine.createSpy('navigateBack'),
   };
-  const toast = {
-    showInfoToast: jasmine.createSpy('showInfoToast').and.resolveTo(),
-    showUndoToast: jasmine.createSpy('showUndoToast').and.resolveTo(false),
-  };
+  const toast = toastSpies();
   const detected = signal(true);
   const upload = jasmine.createSpy('upload').and.resolveTo();
   TestBed.configureTestingModule({

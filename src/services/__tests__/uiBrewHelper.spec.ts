@@ -112,7 +112,7 @@ describe('UIBrewHelper opening the brew form', () => {
   let helper: UIBrewHelper;
   let recordings: BrewRecordings;
   let modalController: FakeModalController;
-  let showInfoToast: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let prefill: jasmine.Spy<() => PrefillIndex>;
 
@@ -140,7 +140,7 @@ describe('UIBrewHelper opening the brew form', () => {
       getAllEntries: () => entries,
     });
     modalController = new FakeModalController();
-    showInfoToast = jasmine.createSpy('showInfoToast');
+    showNoteToast = jasmine.createSpy('showNoteToast');
     trackEvent = jasmine.createSpy('trackEvent');
     prefill = jasmine.createSpy('index').and.returnValue(prefillIndex([]));
     spyOn(UIBeanHelper, 'getInstance').and.returnValue({
@@ -151,7 +151,7 @@ describe('UIBrewHelper opening the brew form', () => {
       providers: [
         UIBrewHelper,
         { provide: ModalController, useValue: modalController },
-        { provide: UIToast, useValue: { showInfoToast } },
+        { provide: UIToast, useValue: { showNoteToast } },
         { provide: UIBeanStorage, useValue: storage([bean]) },
         { provide: UIMillStorage, useValue: storage([{ finished: false }]) },
         { provide: UIPreparationStorage, useValue: storage([preparation]) },
@@ -285,7 +285,7 @@ describe('UIBrewHelper opening the brew form', () => {
     void helper.startBrewForBeanByInternalShareCode('BEAN01');
     await settle();
 
-    expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
+    expect(showNoteToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
   });
 
   describe('while a brew is recorded', () => {
@@ -313,7 +313,7 @@ describe('UIBrewHelper opening the brew form', () => {
         await settle();
 
         expect(modalController.modals).toEqual([]);
-        expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+        expect(showNoteToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
       });
     }
 
@@ -325,7 +325,7 @@ describe('UIBrewHelper opening the brew form', () => {
 
       await expectAsync(helper.addBrew()).toBeResolvedTo(false);
 
-      expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+      expect(showNoteToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
     });
 
     it('opens the brew form again once the recording has ended', async () => {
@@ -409,7 +409,7 @@ describe('UIBrewHelper opening the brew form', () => {
     void helper.longPressAddBrew();
     await settle();
     await expectAsync(helper.addBrew()).toBeResolvedTo(false);
-    expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
+    expect(showNoteToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
 
     modalController
       .preparationChoosers()[0]
@@ -434,7 +434,7 @@ describe('UIBrewHelper opening the brew form', () => {
     await settle();
 
     expect(modalController.preparationChoosers().length).toBe(1);
-    expect(showInfoToast).toHaveBeenCalledTimes(2);
+    expect(showNoteToast).toHaveBeenCalledTimes(2);
   });
 
   it('offers the chooser again after it was closed without a choice', async () => {
@@ -448,7 +448,7 @@ describe('UIBrewHelper opening the brew form', () => {
 
     expect(modalController.preparationChoosers().length).toBe(2);
     expect(modalController.brewForms().length).toBe(0);
-    expect(showInfoToast).not.toHaveBeenCalled();
+    expect(showNoteToast).not.toHaveBeenCalled();
   });
 
   it('offers the chooser again after the brew form it opened was closed', async () => {
@@ -517,7 +517,7 @@ describe('UIBrewHelper opening the brew form', () => {
     await settle();
 
     expect(modalController.brewForms().length).toBe(3);
-    expect(showInfoToast).not.toHaveBeenCalled();
+    expect(showNoteToast).not.toHaveBeenCalled();
   });
 
   it('opens a brew form again after one was closed while it was still opening', async () => {

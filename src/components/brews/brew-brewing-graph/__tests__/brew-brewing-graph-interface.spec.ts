@@ -60,7 +60,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     destroy: jasmine.Spy;
   };
   let readInternalJSONFile: jasmine.Spy;
-  let showInfoToast: jasmine.Spy;
+  let showErrorToast: jasmine.Spy;
   let modalResult: unknown;
   let storedBrews: Record<string, Brew>;
   /** The stored brews of the preparation method of the form. */
@@ -90,14 +90,14 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     settings = new Settings();
     dark = signal(false);
     readInternalJSONFile = jasmine.createSpy('readInternalJSONFile');
-    showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    showErrorToast = jasmine.createSpy('showErrorToast').and.resolveTo();
     modalResult = undefined;
     storedBrews = {};
     methodBrews = [];
     configureGraph(
       () => hand,
       [
-        { provide: UIToast, useValue: { showInfoToast } },
+        { provide: UIToast, useValue: { showErrorToast } },
         {
           provide: UIAlert,
           useValue: {
@@ -415,7 +415,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
       await component.chooseGraphToSetAsReference();
 
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
+      expect(showErrorToast).toHaveBeenCalledOnceWith(
         'REFERENCE_GRAPH_NOT_READ',
       );
       expect(component.reference_profile_raw).toBe(current);
@@ -434,7 +434,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
       await component.readReference();
 
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
+      expect(showErrorToast).toHaveBeenCalledOnceWith(
         'REFERENCE_GRAPH_NOT_READ',
       );
       expect(component.reference_profile_raw).toEqual(new BrewFlow());

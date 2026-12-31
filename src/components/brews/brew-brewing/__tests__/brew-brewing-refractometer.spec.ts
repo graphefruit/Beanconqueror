@@ -23,7 +23,7 @@ describe('BrewBrewingComponent refractometer', () => {
         showLoadingSpinner: Promise.resolve(),
         hideLoadingSpinner: Promise.resolve(),
       }),
-      uiToast: jasmine.createSpyObj('UIToast', ['showInfoToastBottom']),
+      uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
     });
     spyOn(component, 'checkChanges').and.stub();
   });

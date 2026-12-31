@@ -6,7 +6,7 @@ import {
   output,
 } from '@angular/core';
 
-import { IonIcon } from '@ionic/angular';
+import { IonIcon, IonSpinner } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { checkmarkOutline } from 'ionicons/icons';
 
@@ -22,7 +22,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-head-save',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, TranslatePipe],
+  imports: [IonIcon, IonSpinner, TranslatePipe],
   styleUrl: './head-save.component.scss',
   template: `
     <button
@@ -38,7 +38,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       @if (done()) {
         <ion-icon name="checkmark-outline" aria-hidden="true" />
       } @else if (busy()) {
-        <span class="ring" aria-hidden="true"></span>
+        <ion-spinner class="ring" name="crescent" aria-hidden="true" />
       }
     </button>
   `,

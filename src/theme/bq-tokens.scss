@@ -331,10 +331,11 @@ $bq-on-action-primary: #ffffff;
   --bq-brew-scrim-opacity: 0.45;
   // Blur behind sheets and dialogs on fast devices (data-overlay-blur below).
   --bq-overlay-blur: 8px;
-  // Toast: espresso with white text in light mode (17.7:1), so it stands out
-  // from cream and white cards alike.
-  --bq-toast-surface: var(--bq-palette-espresso-900);
-  --bq-toast-text: var(--bq-palette-white);
+  // Short message: the colours of what is chosen, so it stands out from page and
+  // card alike, and the edge and sign of an error on them.
+  --bq-toast-surface: var(--bq-selected-fill);
+  --bq-toast-text: var(--bq-selected-text);
+  --bq-toast-accent: #{mode.$text-accent-dark};
 
   // Radius: what is tapped is a pill, what holds something is 12, a sheet 16, a
   // small sign 6.
@@ -680,9 +681,7 @@ brew-timer,
   --bq-overlay-scrim-color: #000000;
   --bq-overlay-scrim-opacity: 0.6;
   --bq-overlay-scrim: rgba(0, 0, 0, 0.6);
-  // Card surface (white text 16.0:1); the overlay border keeps its edge on
-  // the espresso page.
-  --bq-toast-surface: var(--bq-palette-espresso-1000);
+  --bq-toast-accent: #{mode.$text-accent-light};
 
   --il-kachel: #3a2f26;
   --il-glas: #b9a694;
@@ -979,6 +978,7 @@ ion-button.ion-color-accent.button-clear {
   // The bar at its top: the line below the title and "Save" grow a little.
   --bq-type-head-subtitle: min(var(--bq-type-label), 16px);
   --bq-type-head-action: min(var(--bq-type-body), 22px);
+  --bq-type-head-save: min(var(--bq-type-group), 19px);
   background: var(--bq-head);
   color: var(--bq-text-primary);
   color-scheme: dark;

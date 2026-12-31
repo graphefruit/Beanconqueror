@@ -550,7 +550,7 @@ export class PreparationFormComponent implements OnInit {
       this.t,
     );
     if (hint) {
-      void this.uiToast.showInfoToast(hint, false, undefined, {
+      void this.uiToast.showNoteToast(hint, false, {
         key: 'preparation-form-archived',
         until: this.destroyRef,
       });

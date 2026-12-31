@@ -138,6 +138,7 @@ describe('RoastFormComponent', () => {
   let fixture: ComponentFixture<RoastFormComponent>;
   let showUndoToast: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let closed: jasmine.Spy;
   let weight: number;
@@ -150,6 +151,7 @@ describe('RoastFormComponent', () => {
     db = new MemoryDatabase();
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     showInfoToast = jasmine.createSpy('showInfoToast');
+    showNoteToast = jasmine.createSpy('showNoteToast');
     announceUndone = jasmine.createSpy('announceUndone');
     weight = 0;
     brews = 0;
@@ -215,6 +217,7 @@ describe('RoastFormComponent', () => {
           useValue: {
             showUndoToast,
             showInfoToast,
+            showNoteToast,
             announceUndone,
           },
         },
@@ -652,7 +655,7 @@ describe('RoastFormComponent', () => {
       await save();
 
       expect(db.uuids('BEANS').length).toBe(2);
-      expect(showInfoToast).toHaveBeenCalledWith('ROAST_UNDO_IN_USE');
+      expect(showNoteToast).toHaveBeenCalledWith('ROAST_UNDO_IN_USE');
     });
 
     it('chooses the machine, the date and the roast type in sheets and shows the copy list', async () => {

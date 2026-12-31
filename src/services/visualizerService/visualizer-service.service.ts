@@ -56,9 +56,7 @@ export class VisualizerService {
     const message = 'Visualizer shot could not be put together';
     this.uiLog.error(message, cause);
     if (showToast) {
-      void this.uiToast.showInfoToastBottom(
-        'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
-      );
+      void this.uiToast.showErrorToast('VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY');
     }
     return new Error(message, { cause });
   }
@@ -196,7 +194,7 @@ export class VisualizerService {
       }
 
       if (_showToast === true) {
-        this.uiToast.showInfoToastBottom('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
+        this.uiToast.showInfoToast('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
       }
       return;
     } catch (error) {
@@ -206,9 +204,7 @@ export class VisualizerService {
       const summary = errorSummary(error);
       this.uiLog.error('Upload visualizer shot error occurred', summary);
       if (_showToast === true) {
-        this.uiToast.showInfoToastBottom(
-          'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
-        );
+        this.uiToast.showErrorToast('VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY');
       }
       // eslint-disable-next-line preserve-caught-error -- the cause quotes the server's answer, which stays out of the log
       throw new Error('Upload visualizer shot failed: ' + summary);
@@ -272,7 +268,7 @@ export class VisualizerService {
         ),
       );
       if (stored && _showToast === true) {
-        this.uiToast.showInfoToastBottom('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
+        this.uiToast.showInfoToast('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
       }
       return;
     } catch (error) {
@@ -282,9 +278,7 @@ export class VisualizerService {
       const summary = errorSummary(error);
       this.uiLog.error('Upload visualizer shot error occurred', summary);
       if (_showToast === true) {
-        this.uiToast.showInfoToastBottom(
-          'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
-        );
+        this.uiToast.showErrorToast('VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY');
       }
       // eslint-disable-next-line preserve-caught-error -- the cause quotes the server's answer, which stays out of the log
       throw new Error('Upload visualizer shot failed: ' + summary);

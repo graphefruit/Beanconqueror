@@ -767,7 +767,7 @@ describe('PreparationFormComponent', () => {
     });
 
     describe('saying what is archived on saving', () => {
-      let showInfoToast: jasmine.Spy;
+      let showNoteToast: jasmine.Spy;
       const chip = (name: string) =>
         [
           ...element().querySelectorAll<HTMLElement>(
@@ -777,7 +777,6 @@ describe('PreparationFormComponent', () => {
       const hint = (text: string) => [
         text,
         false,
-        undefined,
         jasmine.objectContaining({
           key: 'preparation-form-archived',
           until: jasmine.anything(),
@@ -785,8 +784,8 @@ describe('PreparationFormComponent', () => {
       ];
 
       beforeEach(() => {
-        showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
-        Object.assign(TestBed.inject(UIToast), { showInfoToast });
+        showNoteToast = jasmine.createSpy('showNoteToast').and.resolveTo();
+        Object.assign(TestBed.inject(UIToast), { showNoteToast });
       });
 
       it('says it for a stored accessory taken off, with how many brews keep it', async () => {
@@ -801,7 +800,7 @@ describe('PreparationFormComponent', () => {
         await fixture.whenStable();
 
         // Pressing an archived one again says nothing.
-        expect(showInfoToast.calls.allArgs()).toEqual([
+        expect(showNoteToast.calls.allArgs()).toEqual([
           hint('“Paper” is archived when you save. 2 brews keep it.'),
         ]);
 
@@ -809,7 +808,7 @@ describe('PreparationFormComponent', () => {
         await fixture.whenStable();
 
         // Under the same key, so it takes the place of the one before.
-        expect(showInfoToast.calls.mostRecent().args).toEqual(
+        expect(showNoteToast.calls.mostRecent().args).toEqual(
           hint('“Cloth” is archived when you save.'),
         );
       });
@@ -823,7 +822,7 @@ describe('PreparationFormComponent', () => {
         chip('Paper')?.click();
         await fixture.whenStable();
 
-        expect(showInfoToast.calls.mostRecent().args).toEqual(
+        expect(showNoteToast.calls.mostRecent().args).toEqual(
           hint('“Paper” is archived when you save. 1 brew keeps it.'),
         );
       });
@@ -840,7 +839,7 @@ describe('PreparationFormComponent', () => {
             .draft()
             .tools.map((t) => t.name),
         ).toEqual(['Paper', 'Cloth']);
-        expect(showInfoToast).not.toHaveBeenCalled();
+        expect(showNoteToast).not.toHaveBeenCalled();
       });
 
       it('says it once for the accessories taken off in their sheet', async () => {
@@ -853,7 +852,7 @@ describe('PreparationFormComponent', () => {
         sheetAnswers({ chosen: [] });
         await click('app-multi-chip-group .add');
 
-        expect(showInfoToast.calls.allArgs()).toEqual([
+        expect(showNoteToast.calls.allArgs()).toEqual([
           hint('2 accessories are archived when you save.'),
         ]);
 
@@ -862,7 +861,7 @@ describe('PreparationFormComponent', () => {
         sheetAnswers({ chosen: [] });
         await click('app-multi-chip-group .add');
 
-        expect(showInfoToast.calls.mostRecent().args).toEqual(
+        expect(showNoteToast.calls.mostRecent().args).toEqual(
           hint('“Kettle” is archived when you save.'),
         );
       });

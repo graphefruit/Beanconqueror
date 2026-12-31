@@ -9,7 +9,7 @@ import { HeadSaveComponent } from '../head-save.component';
   imports: [HeadSaveComponent],
   encapsulation: ViewEncapsulation.None,
   styleUrls: ['../../../../theme/bq-tokens.scss'],
-  template: `<div style="display: flex">
+  template: `<div class="bq-on-head" style="display: flex">
     <app-head-save
       [busy]="busy()"
       [done]="done()"
@@ -97,7 +97,7 @@ describe('HeadSaveComponent', () => {
     const ring = key().querySelector('.ring');
 
     expect(getComputedStyle(ring).opacity).toBe('0');
-    expect(getComputedStyle(ring).animationDelay).toBe('1s, 0s');
+    expect(getComputedStyle(ring).animationDelay).toBe('1s');
   });
 
   it('shows a tick in place of its word while the form closes, as wide as before', async () => {

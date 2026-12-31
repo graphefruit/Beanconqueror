@@ -252,7 +252,14 @@ describe('CoffeeBluetoothDevicesService devices', () => {
         CoffeeBluetoothDevicesService,
         { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
         { provide: TranslateService, useValue: { instant: (k: string) => k } },
-        { provide: UIToast, useValue: { showInfoToast: toast } },
+        {
+          provide: UIToast,
+          useValue: {
+            showInfoToast: toast,
+            showNoteToast: toast,
+            showErrorToast: toast,
+          },
+        },
         { provide: UIHelper, useValue: {} },
         { provide: UIAnalytics, useValue: {} },
       ],
@@ -445,7 +452,14 @@ describe('CoffeeBluetoothDevicesService connection message', () => {
           useValue: { getSettings: () => settings },
         },
         { provide: TranslateService, useValue: { instant: (k: string) => k } },
-        { provide: UIToast, useValue: { showInfoToast: toast } },
+        {
+          provide: UIToast,
+          useValue: {
+            showInfoToast: toast,
+            showNoteToast: toast,
+            showErrorToast: toast,
+          },
+        },
         { provide: UIHelper, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
       ],
@@ -597,7 +611,14 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
           useValue: { getSettings: () => settings },
         },
         { provide: TranslateService, useValue: { instant: (k: string) => k } },
-        { provide: UIToast, useValue: { showInfoToast: () => undefined } },
+        {
+          provide: UIToast,
+          useValue: {
+            showInfoToast: () => undefined,
+            showNoteToast: () => undefined,
+            showErrorToast: () => undefined,
+          },
+        },
         { provide: UIHelper, useValue: { isActualAppStateActive: () => true } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
       ],
@@ -1304,7 +1325,14 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
           useValue: { getSettings: () => settings },
         },
         { provide: TranslateService, useValue: { instant: (k: string) => k } },
-        { provide: UIToast, useValue: { showInfoToast: () => undefined } },
+        {
+          provide: UIToast,
+          useValue: {
+            showInfoToast: () => undefined,
+            showNoteToast: () => undefined,
+            showErrorToast: () => undefined,
+          },
+        },
         {
           provide: UIHelper,
           useValue: { isActualAppStateActive: () => active },
@@ -1376,9 +1404,9 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
     'reports a dropped connection as unplanned, not one it left to connect the same scale again',
     withMockClock(async () => {
       settings['bluetooth_devices_show_connection_messages'] = true;
-      const showInfoToast = spyOn(TestBed.inject(UIToast), 'showInfoToast');
+      const showNoteToast = spyOn(TestBed.inject(UIToast), 'showNoteToast');
       const unplanned = () =>
-        showInfoToast.calls
+        showNoteToast.calls
           .allArgs()
           .filter(([text]) => text === 'SCALE.DISCONNECTED_UNPLANNED').length;
       const { result } = await connectEspresso();

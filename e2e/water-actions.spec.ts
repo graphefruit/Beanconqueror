@@ -6,7 +6,7 @@ import { associatedBrewDays, dayHeadName } from './support/brew-list';
 import { sheetEntryNames } from './support/list-cards';
 import { readStoredValue } from './support/stored-values';
 import type { SyntheticBrew } from './support/synthetic-data';
-import { toast } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 import {
   createWaterDataSet,
   openWaterMenu,
@@ -37,14 +37,6 @@ async function menuEntries(page: Page, name: string): Promise<string[]> {
 
 async function storedBrews(page: Page): Promise<SyntheticBrew[]> {
   return (await readStoredValue<SyntheticBrew[]>(page, 'BREWS')) ?? [];
-}
-
-/** A button of the toast showing `message`; an earlier toast may still be there. */
-function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
-  return page
-    .locator('ion-toast')
-    .filter({ hasText: message })
-    .getByRole('button', { name, exact: true });
 }
 
 test('the sheet names the brews and offers duplicating, archiving or restoring, deleting last', async ({
@@ -233,7 +225,7 @@ test('a water without brews is deleted after the plain question once Undo is gon
   // Nothing is deleted while Undo is offered.
   expect(await storedWaters(page)).toEqual(data.WATER);
 
-  await toastButton(page, `“${WATERS.spring}” deleted`, 'Close').click();
+  await toastRunsOut(page, `“${WATERS.spring}” deleted`);
 
   await expect
     .poll(() => storedWaters(page))
@@ -291,7 +283,7 @@ test('a water with brews is archived instead, or deleted, and its brews stay wit
   await waterAction(page, WATERS.bottled, 'Delete');
   await page.getByRole('button', { name: 'Delete anyway' }).click();
   await expect(toast(page, `“${WATERS.bottled}” deleted`)).toBeVisible();
-  await toastButton(page, `“${WATERS.bottled}” deleted`, 'Close').click();
+  await toastRunsOut(page, `“${WATERS.bottled}” deleted`);
 
   await expect
     .poll(async () => (await storedWater(page, WATERS.bottled)) === undefined)

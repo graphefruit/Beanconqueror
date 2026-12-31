@@ -19,7 +19,7 @@ button {
   background: none;
   color: var(--ion-color-accent-contrast);
   font: inherit;
-  font-size: min(0.9375rem, 19px);
+  font-size: var(--bq-type-head-save);
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
@@ -68,13 +68,9 @@ ion-icon {
 .ring {
   width: calc(var(--bq-space-1) * 4.5);
   height: calc(var(--bq-space-1) * 4.5);
-  border: 2px solid currentColor;
-  border-inline-end-color: transparent;
-  border-radius: 50%;
+  color: inherit;
   opacity: 0;
-  animation:
-    ring-comes var(--motion-fast) 1s forwards,
-    ring-turns 900ms linear infinite;
+  animation: ring-comes var(--motion-fast) 1s forwards;
 }
 
 button:has(.ring) .word {
@@ -84,12 +80,6 @@ button:has(.ring) .word {
 @keyframes ring-comes {
   to {
     opacity: 1;
-  }
-}
-
-@keyframes ring-turns {
-  to {
-    transform: rotate(360deg);
   }
 }
 

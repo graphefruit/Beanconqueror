@@ -14,7 +14,7 @@ export class UINotice {
     if (tone === 'dialog') {
       void this.alert.showMessage(key, undefined, undefined, true);
     } else {
-      void this.toast.showInfoToast(key);
+      void this.toast.showNoteToast(key);
     }
   }
 }

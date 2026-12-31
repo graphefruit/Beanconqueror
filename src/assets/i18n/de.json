@@ -5291,6 +5291,9 @@
     "FORM_DISCARD_TEXT": "Deine Änderungen gehen verloren.",
     "FORM_DISCARD_KEEP": "Weiter bearbeiten",
     "FORM_DISCARD_YES": "Verwerfen",
+    "TOAST_ERROR": "Fehler",
+    "TOAST_KEYS_ONE_A11Y": "{{first}} möglich",
+    "TOAST_KEYS_TWO_A11Y": "{{first}} und {{second}} möglich",
     "SCALE_SEARCH": {
         "SEARCHING": "sucht …",
         "BLUETOOTH_OFF": "Bluetooth ist aus",

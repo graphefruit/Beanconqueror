@@ -325,10 +325,13 @@ go through `Announcer` (`src/services/a11y/announcer.service.ts`), not through l
 their own. A second live region makes screen readers speak a message twice, and VoiceOver ignores
 live regions outside an open dialog unless they are stacked above it.
 
-Info toasts stay 2 s, or 7 s while VoiceOver or TalkBack is on (`@capacitor/screen-reader`, read
-once at start and kept current through its `stateChange` event by `ScreenReaderState`,
-`src/services/a11y/screen-reader-state.service.ts`; native only). Toasts with a duration of their
-own keep it.
+A toast that says what was done stays 4 s, one with "Undo" 8 s, one with two keys 20 s, a long text
+90 ms for each letter; while VoiceOver or TalkBack is on at least 7 and 15 s
+(`@capacitor/screen-reader`, read once at start and kept current through its `stateChange` event by
+`ScreenReaderState`, `src/services/a11y/screen-reader-state.service.ts`; native only). It never goes
+from under a finger, the mouse or the focus. An error (`showErrorToast()`) stays until it is closed
+and is the only one that is announced at once. `src/services/toast-place.ts` keeps all of them 12
+above the tab bar, a "+", the foot of the page or dialog on top and the keyboard.
 
 The spoken brew values (text to speech on iOS and Android: weight every
 `text_to_speech_interval_rate` ms, time every `text_to_speech_brew_time_interval` s, brew start and
@@ -1366,12 +1369,12 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Which preparations a shared accessory fits; what it stands for           | `accessoryFits()`, `AccessoryStore.replaced`                           | `src/stores/accessories/`                                     |
 | Archive, delete, undo for equipment                                      | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
 | Shared actions of an equipment menu; can it merge                        | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |
-| Ask before discarding unsaved input                                      | `DiscardGuard`                                                         | `src/services/discardGuard/discard-guard.ts`                  |
+| Ask before discarding unsaved input, as every form does                  | `injectDiscardGuard()`, without `question`                             | `src/services/discardGuard/discard-guard.ts`                  |
 | The same with a question of the form itself, which can keep the input    | `DiscardGuard` with a function as `question`, and `kept`               | `src/services/discardGuard/discard-guard.ts`                  |
 | Lead from the form of a brew to a page, which would open below it        | `BrewDuties.leaveFor()`                                                | `src/app/brew/brew-form/brew-duties.ts`                       |
 | Put a brew that is left aside as the draft, or give it up                | `BrewDrafts`                                                           | `src/app/brew/brew-form/brew-drafts.ts`                       |
 | A message with a key of its own; one in the place of the one before      | `UIToast.showActionToast()`, `showUndoToast()`, both with `key`        | `src/services/uiToast.ts`                                     |
-| Such a message whose key shows as one and is in reach of a dialog        | the same with `inReach`; the answer to it: `showInfoToastBottom()`     | `src/services/uiToast.ts`                                     |
+| Say that something was done, was not done, or went wrong                 | `UIToast`: `showInfoToast()`, `showNoteToast()`, `showErrorToast()`    | `src/services/uiToast.ts`                                     |
 | Close a full-screen view with Android back                               | `dismissOnHardwareBack()`                                              | `src/services/discardGuard/`                                  |
 | Equipment form in a modal or beside the list                             | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | The head of a sheet: its title, "✕", "‹" where it leads on from another  | `app-sheet-head`                                                       | `src/components/ui/sheet-head/`                               |
@@ -1394,8 +1397,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The column of a brew on a wide screen; the whole width instead of it     | `--bq-brew-column`; set to `100%` by the page                          | `src/theme/bq-tokens.scss`                                    |
 | An outline for a bean, scale, grinder, frozen, roasted, vessel, buy …    | `ion-icon name="beanconqueror-nodo-…"`, thawed `…-iconoven-thaw`       | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet side by side while they fit, Cancel first         | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
-| A question in the form of a brew: a sentence, its answers side by side   | `QuestionSheetComponent.ask()`                                         | `src/components/ui/question-sheet/`                           |
-| Save across a form footer, off while it saves; the action of a detail    | `app-save-line`, with `detail` and `icon`                              | `src/components/ui/save-line/`                                |
+| A question in a sheet: a sentence and its answers side by side           | `QuestionSheetComponent.ask()`                                         | `src/components/ui/question-sheet/`                           |
+| "Save" in the head of a form, held while it saves                        | `app-head-save`                                                        | `src/components/ui/head-save/`                                |
+| The action of a detail or a sheet across its footer                      | `app-save-line`, with `detail` and `icon`                              | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                  | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")       | `app-choice-row` (`action`, `actionName`, `act`)                       | `src/components/ui/choice-row/`                               |
 | Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`; `icon`, `warn`         | `src/components/ui/choice-row/`                               |

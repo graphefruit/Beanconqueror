@@ -61,11 +61,11 @@ const KEY = /^[A-Z0-9_]+(\.[A-Z0-9_]+)*$/;
 
 /** Calls that have their first argument shown or spoken, translated as a key. */
 const MESSAGE_CALL =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(\s*(['`])([^'`]*)\1/g;
+  /\.(?:showInfoToast|showNoteToast|showErrorToast|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(\s*(['`])([^'`]*)\1/g;
 
 /** The start of every call that shows or speaks a message. */
 const MESSAGE_CALL_START =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(/g;
+  /\.(?:showInfoToast|showNoteToast|showErrorToast|showMessage|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(/g;
 
 /** The index of the quote that ends the text starting at `start`. */
 function endOfText(source: string, start: number): number {
@@ -256,7 +256,7 @@ function composedKeys(source: string): {
 function plainKeys(code: string): [string, boolean][] {
   const keys = translatedExpressions(code).flatMap(quotedKeys);
   for (const match of code.matchAll(
-    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(/g,
+    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showNoteToast|showErrorToast|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(/g,
   )) {
     keys.push(
       ...quotedKeys(firstArgument(code, match.index + match[0].length)),

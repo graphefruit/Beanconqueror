@@ -59,7 +59,8 @@ describe('VisualizerService', () => {
   let answer: () => Promise<Response>;
   let flowFiles: Map<string, unknown>;
   let readFlow: jasmine.Spy;
-  let showInfoToastBottom: jasmine.Spy;
+  let showInfoToast: jasmine.Spy;
+  let showErrorToast: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let addBrewFromVisualizerWithGraph: jasmine.Spy;
   let log: { error: jasmine.Spy; info: jasmine.Spy };
@@ -110,7 +111,8 @@ describe('VisualizerService', () => {
           ? Promise.resolve(structuredClone(flowFiles.get(_path)))
           : Promise.reject(new Error('File does not exist')),
       );
-    showInfoToastBottom = jasmine.createSpy('showInfoToastBottom');
+    showInfoToast = jasmine.createSpy('showInfoToast');
+    showErrorToast = jasmine.createSpy('showErrorToast');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     addBrewFromVisualizerWithGraph = jasmine
       .createSpy('addBrewFromVisualizerWithGraph')
@@ -126,7 +128,7 @@ describe('VisualizerService', () => {
       providers: [
         ...providers,
         { provide: UIAlert, useValue: alert },
-        { provide: UIToast, useValue: { showInfoToastBottom } },
+        { provide: UIToast, useValue: { showInfoToast, showErrorToast } },
         {
           provide: UIFileHelper,
           useValue: {
@@ -417,7 +419,7 @@ describe('VisualizerService', () => {
       expect(storedBrews()[0].config.rev).toBe(4);
       expect(storedBrews()[1].config.rev).toBe(2);
       expect(database.written()).toEqual(['BREWS']);
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
+      expect(showInfoToast.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY'],
       ]);
     });
@@ -439,7 +441,8 @@ describe('VisualizerService', () => {
       await service.uploadToVisualizer(brew, false);
 
       expect(storedBrews()[1].customInformation.visualizer_id).toBe('shot-1');
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showErrorToast).not.toHaveBeenCalled();
     });
 
     it('stores the id on the brew as stored, keeping what was saved since', async () => {
@@ -465,7 +468,8 @@ describe('VisualizerService', () => {
         expect(fetchSpy).not.toHaveBeenCalled();
         expect(readFlow).not.toHaveBeenCalled();
         expect(database.set).not.toHaveBeenCalled();
-        expect(showInfoToastBottom).not.toHaveBeenCalled();
+        expect(showInfoToast).not.toHaveBeenCalled();
+        expect(showErrorToast).not.toHaveBeenCalled();
       });
     }
 
@@ -482,7 +486,7 @@ describe('VisualizerService', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(database.set).not.toHaveBeenCalled();
       expectGraphNotRead();
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([UPLOAD_FAILED]);
+      expect(showErrorToast.calls.allArgs()).toEqual([UPLOAD_FAILED]);
     });
 
     it('fails without a toast for a graph that is gone when none is wanted', async () => {
@@ -494,7 +498,8 @@ describe('VisualizerService', () => {
         service.uploadToVisualizer(brew, false),
       ).toBeRejectedWithError(NOT_BUILT);
 
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showErrorToast).not.toHaveBeenCalled();
     });
 
     it('uploads a brew whose bean, mill, preparation and water are gone with empty ones', async () => {
@@ -546,7 +551,7 @@ describe('VisualizerService', () => {
       expect(log.error.calls.allArgs()).toEqual([
         [NOT_BUILT, new Error('storage not ready')],
       ]);
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([UPLOAD_FAILED]);
+      expect(showErrorToast.calls.allArgs()).toEqual([UPLOAD_FAILED]);
     });
 
     for (const [name, body] of [
@@ -566,7 +571,7 @@ describe('VisualizerService', () => {
 
         expect(brew.customInformation.visualizer_id).toBe('');
         expect(database.set).not.toHaveBeenCalled();
-        expect(showInfoToastBottom.calls.allArgs()).toEqual([
+        expect(showErrorToast.calls.allArgs()).toEqual([
           ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
         ]);
         // The answer of the server stays out of the app log.
@@ -590,7 +595,7 @@ describe('VisualizerService', () => {
       );
 
       expect(database.set).not.toHaveBeenCalled();
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
+      expect(showErrorToast.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
         ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
       ]);
@@ -605,7 +610,8 @@ describe('VisualizerService', () => {
         service.uploadToVisualizer(brew, false),
       ).toBeRejectedWithError('Upload visualizer shot failed: TypeError');
 
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showErrorToast).not.toHaveBeenCalled();
     });
 
     it('known gap: a password outside Latin-1 fails as an upload error before anything is sent', async () => {
@@ -615,7 +621,7 @@ describe('VisualizerService', () => {
       await expectAsync(service.uploadToVisualizer(brew)).toBeRejected();
 
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
+      expect(showErrorToast.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
       ]);
     });
@@ -628,7 +634,7 @@ describe('VisualizerService', () => {
 
       expect(storedBrews()[1].customInformation.visualizer_id).toBe('');
       expect(showMessage.calls.allArgs()).toEqual([SAVE_FAILED_MESSAGE]);
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
+      expect(showErrorToast.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
       ]);
     });
@@ -645,7 +651,7 @@ describe('VisualizerService', () => {
       // The shot is on the server; every further attempt uploads it anew.
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(database.set).not.toHaveBeenCalled();
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
+      expect(showErrorToast.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
       ]);
     });
@@ -725,7 +731,7 @@ describe('VisualizerService', () => {
         storedBrews('BARISTAMODE_BREWS')[0].customInformation.visualizer_id,
       ).toBe('shot-1');
       expect(database.written()).toEqual(['BARISTAMODE_BREWS']);
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
+      expect(showInfoToast.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY'],
       ]);
     });
@@ -742,7 +748,8 @@ describe('VisualizerService', () => {
         storedBrews('BARISTAMODE_BREWS')[0].customInformation.visualizer_id,
       ).toBe('');
       expect(showMessage.calls.allArgs()).toEqual([SAVE_FAILED_MESSAGE]);
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showErrorToast).not.toHaveBeenCalled();
     });
 
     it('known gap: never sends the id a shot already has', async () => {
@@ -752,7 +759,8 @@ describe('VisualizerService', () => {
       await service.uploadBaristamodeBrewToVisualizer(brew, false);
 
       expect((await uploaded()).visualizerId).toBe('');
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showErrorToast).not.toHaveBeenCalled();
     });
 
     it('does nothing for a brew without a graph', async () => {
@@ -775,7 +783,7 @@ describe('VisualizerService', () => {
 
       expect(fetchSpy).not.toHaveBeenCalled();
       expectGraphNotRead();
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([UPLOAD_FAILED]);
+      expect(showErrorToast.calls.allArgs()).toEqual([UPLOAD_FAILED]);
     });
 
     it('fails, stores nothing and tells so when the server answers without an id', async () => {
@@ -790,15 +798,16 @@ describe('VisualizerService', () => {
         ['Upload visualizer shot error occurred', 'Error'],
       ]);
       expect(database.set).not.toHaveBeenCalled();
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
+      expect(showErrorToast.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
       ]);
 
-      showInfoToastBottom.calls.reset();
+      showErrorToast.calls.reset();
       await expectAsync(
         service.uploadBaristamodeBrewToVisualizer(brew, false),
       ).toBeRejected();
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showErrorToast).not.toHaveBeenCalled();
     });
   });
 

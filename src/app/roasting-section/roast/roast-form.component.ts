@@ -631,7 +631,7 @@ export class RoastFormComponent {
   private async saveRecord(): Promise<void> {
     const bean = this.newBean();
     if (!bean) {
-      void this.uiToast.showInfoToast('ROAST_SOURCE_GONE');
+      void this.uiToast.showErrorToast('ROAST_SOURCE_GONE');
       return;
     }
     // Before the save: the new roast then counts among the used ones.
@@ -667,7 +667,7 @@ export class RoastFormComponent {
     if (undone === 'removed') {
       this.uiToast.announceUndone();
     } else if (kept) {
-      void this.uiToast.showInfoToast('ROAST_UNDO_IN_USE');
+      void this.uiToast.showNoteToast('ROAST_UNDO_IN_USE');
     }
   }
 
@@ -675,7 +675,7 @@ export class RoastFormComponent {
     const bean = this.bean();
     const start = this.start();
     if (!bean || !start) {
-      void this.uiToast.showInfoToast('ROAST_SOURCE_GONE');
+      void this.uiToast.showErrorToast('ROAST_SOURCE_GONE');
       return;
     }
     const message = this.savedMessage(

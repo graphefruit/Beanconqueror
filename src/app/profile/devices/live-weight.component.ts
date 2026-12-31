@@ -248,7 +248,7 @@ export class LiveWeightComponent {
       await this.deviceState.scale()?.tare();
     } catch (error: unknown) {
       this.uiLog.error('Taring the scale failed', error);
-      await this.uiToast.showInfoToast('DEVICES.LIVE.TARE_FAILED');
+      await this.uiToast.showErrorToast('DEVICES.LIVE.TARE_FAILED');
     }
   }
 

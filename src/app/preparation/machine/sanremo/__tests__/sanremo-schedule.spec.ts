@@ -511,7 +511,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         new CustomEvent('ionChange', { detail: { checked: false } }),
       );
       await settle(fixture);
-      expect(bed.toast.showInfoToast).toHaveBeenCalledWith(
+      expect(bed.toast.showErrorToast).toHaveBeenCalledWith(
         'PREPARATION_DEVICE.SANREMO_YOU_ERROR.REJECTED',
       );
       expect(toggle.checked).toBeTrue();
@@ -656,14 +656,14 @@ describe('Sanremo YOU machine sheets and schedule', () => {
 
       await save(shown, 1, { ...SATURDAY, onHour: 8 });
 
-      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+      expect(bed.toast.showErrorToast).toHaveBeenCalledOnceWith(
         'PREPARATION_DEVICE.SANREMO_YOU_ERROR.REJECTED',
       );
       expect(rowTexts(shown.element)[1]).toBe('Sa, Su · 06:45–09:30then off');
 
       device.setSchedulerSlot.and.rejectWith(new SanremoApiError('BREWING'));
       await save(shown, 1, { ...SATURDAY, onHour: 8 });
-      expect(bed.toast.showInfoToast).toHaveBeenCalledWith(
+      expect(bed.toast.showErrorToast).toHaveBeenCalledWith(
         'PREPARATION_DEVICE.SANREMO_YOU_ERROR.BREWING',
       );
     });

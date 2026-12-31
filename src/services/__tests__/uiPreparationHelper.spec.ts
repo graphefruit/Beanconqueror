@@ -27,7 +27,7 @@ describe('UIPreparationHelper', () => {
   let create: jasmine.Spy;
   let dismissRole: string | undefined;
   let trackEvent: jasmine.Spy;
-  let showInfoToast: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   let helper: UIPreparationHelper;
 
   function method(
@@ -54,13 +54,13 @@ describe('UIPreparationHelper', () => {
       }),
     );
     trackEvent = jasmine.createSpy('trackEvent');
-    showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    showNoteToast = jasmine.createSpy('showNoteToast').and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
         { provide: ModalController, useValue: { create } },
         { provide: HttpClient, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent } },
-        { provide: UIToast, useValue: { showInfoToast } },
+        { provide: UIToast, useValue: { showNoteToast } },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => ({ language: 'en' }) },
@@ -204,7 +204,7 @@ describe('UIPreparationHelper', () => {
       await helper.doMachineSpecificSyncs(saved);
 
       expect(sync).toHaveBeenCalledOnceWith(saved, { language: 'en' });
-      expect(showInfoToast).toHaveBeenCalledOnceWith('SYNCED');
+      expect(showNoteToast).toHaveBeenCalledOnceWith('SYNCED');
     });
 
     it('stays quiet when the machine has nothing to tell', async () => {
@@ -212,7 +212,7 @@ describe('UIPreparationHelper', () => {
 
       await helper.doMachineSpecificSyncs(brew(method()));
 
-      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showNoteToast).not.toHaveBeenCalled();
     });
 
     it('does nothing without a method or a ready machine', async () => {
@@ -220,7 +220,7 @@ describe('UIPreparationHelper', () => {
       await helper.doMachineSpecificSyncs(brew(method()));
       await helper.doMachineSpecificSyncs(undefined);
 
-      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showNoteToast).not.toHaveBeenCalled();
     });
 
     it('never fails the saved brew when the machine fails', async () => {
@@ -231,7 +231,7 @@ describe('UIPreparationHelper', () => {
       await expectAsync(
         helper.doMachineSpecificSyncs(brew(method())),
       ).toBeResolved();
-      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showNoteToast).not.toHaveBeenCalled();
     });
   });
 });

@@ -24,7 +24,7 @@ import {
   TOOLS,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
-import { toast } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 import { tallScreen } from './support/virtual-list';
 
 /**
@@ -32,14 +32,6 @@ import { tallScreen } from './support/virtual-list';
  * groups of details and editing, brewing and archiving; archiving and deleting with Undo,
  * duplicating, the brews. Its tools are in preparation-tools.spec.ts.
  */
-
-/** A button of the toast showing `message`; an earlier toast may still be there. */
-function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
-  return page
-    .locator('ion-toast')
-    .filter({ hasText: message })
-    .getByRole('button', { name, exact: true });
-}
 
 test('the sheet groups details and editing, the actions of the method and archiving, Restore for an archived method', async ({
   page,
@@ -241,7 +233,7 @@ test('a method without brews is deleted after the plain question once Undo is go
   // Nothing is deleted while Undo is offered.
   expect(await storedPreparations(page)).toEqual(data.PREPARATION);
 
-  await toastButton(page, `“${PREPARATIONS.jebena}” deleted`, 'Close').click();
+  await toastRunsOut(page, `“${PREPARATIONS.jebena}” deleted`);
 
   await expect
     .poll(() => storedPreparations(page))
@@ -298,7 +290,7 @@ test('a method with brews is archived instead, or deleted with its brews', async
     .getByRole('button', { name: 'Delete preparation and 5 brews' })
     .click();
   await expect(toast(page, `“${PREPARATIONS.v60}” deleted`)).toBeVisible();
-  await toastButton(page, `“${PREPARATIONS.v60}” deleted`, 'Close').click();
+  await toastRunsOut(page, `“${PREPARATIONS.v60}” deleted`);
   await expect
     .poll(async () => (await storedPreparations(page)).length)
     .toBe(data.PREPARATION.length - 1);

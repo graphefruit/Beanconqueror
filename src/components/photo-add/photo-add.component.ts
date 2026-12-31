@@ -178,13 +178,7 @@ export class PhotoAddComponent<
     const undone = await this.uiToast.showUndoToast(
       'PHOTO_REMOVED_UNDO',
       undefined,
-      {
-        until: this.destroyRef,
-        above:
-          this.host.nativeElement
-            .closest('.ion-page')
-            ?.querySelector<HTMLElement>('ion-footer') ?? undefined,
-      },
+      { until: this.destroyRef },
     );
     if (undone && this.data() === entry) {
       this.change(withPhotoAt(this.attachments(), index, path));

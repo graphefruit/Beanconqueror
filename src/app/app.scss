@@ -603,38 +603,6 @@ ion-alert {
     padding-bottom: 0px;
   }
 
-  // Inverted surface (espresso in light mode) so a toast never blends into
-  // cream pages or white cards; buttons share the toast's text colour.
-  ion-toast {
-    --background: var(--bq-toast-surface);
-    --color: var(--bq-toast-text);
-    --button-color: var(--bq-toast-text);
-    --border-radius: var(--bq-radius-overlay);
-    --border-color: var(--bq-overlay-border);
-    --border-style: solid;
-    --border-width: 1px;
-    --box-shadow: var(--bq-shadow-overlay);
-    font-weight: bold;
-    letter-spacing: 0.03em;
-
-    --min-height: 75px;
-  }
-  // With large text the buttons go below the message instead of squeezing it
-  // to a few letters.
-  ion-toast::part(container) {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  ion-toast::part(content) {
-    min-width: min(100%, 6em);
-  }
-  ion-toast::part(button) {
-    text-transform: none;
-  }
-  ion-toast::part(button cancel) {
-    color: var(--bq-toast-text);
-  }
-
   .ion-no-margin-important {
     --margin-start: 0 !important;
     --margin-end: 0 !important;
@@ -1138,10 +1106,6 @@ Somehow i've found out that ionic is rendering this media-tags and setting box-s
     --box-shadow: none !important;
   }
 }
-.toast-automatic-save-timer {
-  --button-color: var(--bq-toast-text);
-}
-
 .please-activate-analytics-content {
   p,
   ul {

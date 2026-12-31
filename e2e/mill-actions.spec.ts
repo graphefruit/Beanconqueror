@@ -23,7 +23,7 @@ import {
   storedMills,
 } from './support/mills';
 import { readStoredValue } from './support/stored-values';
-import { toast } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 import { tallScreen } from './support/virtual-list';
 
 /**
@@ -38,14 +38,6 @@ async function menuEntries(page: Page, name: string): Promise<string[]> {
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
   return names;
-}
-
-/** A button of the toast showing `message`; an earlier toast may still be there. */
-function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
-  return page
-    .locator('ion-toast')
-    .filter({ hasText: message })
-    .getByRole('button', { name, exact: true });
 }
 
 test('the sheet names the brews and offers archiving or restoring, deleting last', async ({
@@ -232,7 +224,7 @@ test('a grinder without brews is deleted after the plain question once Undo is g
   // Nothing is deleted while Undo is offered.
   expect(await storedMills(page)).toEqual(data.MILL);
 
-  await toastButton(page, `“${MILLS.unused}” deleted`, 'Close').click();
+  await toastRunsOut(page, `“${MILLS.unused}” deleted`);
 
   await expect
     .poll(() => storedMills(page))
@@ -290,7 +282,7 @@ test('a grinder with brews is archived instead, or deleted with its brews', asyn
     .getByRole('button', { name: 'Delete grinder and 5 brews' })
     .click();
   await expect(toast(page, `“${MILLS.hand}” deleted`)).toBeVisible();
-  await toastButton(page, `“${MILLS.hand}” deleted`, 'Close').click();
+  await toastRunsOut(page, `“${MILLS.hand}” deleted`);
 
   await expect
     .poll(async () => (await storedMill(page, MILLS.hand)) === undefined)

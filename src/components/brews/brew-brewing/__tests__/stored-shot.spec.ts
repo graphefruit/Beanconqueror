@@ -27,7 +27,7 @@ describe('loadStoredShot', () => {
   let hand: SessionByHand;
   let brew: Brew;
   let read: jasmine.Spy<(path: string) => Promise<BrewFlow | null>>;
-  let showInfoToast: jasmine.Spy;
+  let showErrorToast: jasmine.Spy;
 
   beforeEach(() => {
     hand = new SessionByHand({ mode: STORED_BREW });
@@ -35,7 +35,7 @@ describe('loadStoredShot', () => {
     brew.config.uuid = 'brew-1';
     brew.flow_profile = STORED_GRAPH;
     read = jasmine.createSpy('read').and.resolveTo(flowWithMetric());
-    showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    showErrorToast = jasmine.createSpy('showErrorToast').and.resolveTo();
   });
 
   afterEach(() => hand.run.dispose());
@@ -43,7 +43,7 @@ describe('loadStoredShot', () => {
   const load = () =>
     loadStoredShot(brew, hand.run, {
       flowReader: { read },
-      uiToast: { showInfoToast },
+      uiToast: { showErrorToast },
     });
   const recorded = () => hand.run.shotSoFar().flow;
 
@@ -89,7 +89,7 @@ describe('loadStoredShot', () => {
 
     await load();
 
-    expect(showInfoToast).toHaveBeenCalledOnceWith('BREW_GRAPH_NOT_READ');
+    expect(showErrorToast).toHaveBeenCalledOnceWith('BREW_GRAPH_NOT_READ');
     expect(recorded()).toEqual(new BrewFlow());
     expect(hand.run.hasData()).toBeFalse();
   });
@@ -98,6 +98,6 @@ describe('loadStoredShot', () => {
     brew.flow_profile = '';
     await load();
     expect(read).not.toHaveBeenCalled();
-    expect(showInfoToast).not.toHaveBeenCalled();
+    expect(showErrorToast).not.toHaveBeenCalled();
   });
 });
