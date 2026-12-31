@@ -20,6 +20,7 @@ export class Mill implements IMill {
   declare public model?: string;
   declare public grind_scale?: IGrindScale;
   declare public speed_range?: ISpeedRange;
+  declare public has_adjustable_feed?: boolean;
   declare public burrs?: IMillBurr[];
   declare public bluetooth?: boolean;
 

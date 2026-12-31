@@ -131,6 +131,16 @@ describe('modelPreset', () => {
     expect(modelPreset('eureka-mignon-specialita')?.has_timer).toBeTrue();
   });
 
+  it('offers the Motto 80 the speeds it takes and an adjustable bean feed', () => {
+    const motto = modelPreset('bookoo-motto-80');
+    expect(motto.speed_range).toEqual({ min: 500, max: 1500, step: 50 });
+    expect(motto.has_adjustable_feed).toBeTrue();
+    const others = MILL_MODELS.filter((model) => model.id !== motto.model);
+    expect(
+      others.filter((model) => 'has_adjustable_feed' in modelPreset(model.id)),
+    ).toEqual([]);
+  });
+
   it('reads the settings of a model in its scale', () => {
     const preset = modelPreset('1zpresso-j-max');
     expect(parseGrind('2.4.7', preset.grind_scale)).toBe(227);
