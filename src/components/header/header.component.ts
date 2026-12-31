@@ -52,7 +52,10 @@ import { largeTextOfApp } from '../ui/cell-grid/large-text';
               [textContent]="title()"
             ></h1>
             <div class="line">
-              {{ subtitle() }}<ng-content select="[header-line]" />
+              @if (subtitle()) {
+                <span>{{ subtitle() }}</span>
+              }
+              <ng-content select="[header-line]" />
             </div>
           </div>
           @if (rolled() !== undefined) {

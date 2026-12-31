@@ -51,10 +51,11 @@ describe('Mill', () => {
     expect(mill.has_timer).toBe(true);
   });
 
-  it('gives an older grinder no model or scale of its own', () => {
+  it('gives an older grinder no model, scale or bean feed of its own', () => {
     const mill = new Mill();
     mill.initializeByObject({ name: 'Old' } as IMill);
 
+    expect(mill.has_adjustable_feed).toBeUndefined();
     expect(JSON.parse(JSON.stringify(mill))).toEqual({
       name: 'Old',
       note: '',
@@ -78,6 +79,7 @@ describe('Mill', () => {
       model: 'comandante-c40',
       grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40, rc: true },
       speed_range: { min: 300, max: 1500, step: 50 },
+      has_adjustable_feed: true,
       bluetooth: false,
       from_a_newer_app: { kept: true },
     };

@@ -18,6 +18,7 @@ import {
   IAttachmentManifestEntry,
 } from '../../interfaces/changeTracking/iAttachmentManifest';
 import { isFileReferenced } from '../../stores/photo-rules';
+import { UIAccessoryStorage } from '../uiAccessoryStorage';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -88,6 +89,7 @@ export class AttachmentManifestService {
     inject(UIMillStorage),
     inject(UIPreparationStorage),
     inject(UIWaterStorage),
+    inject(UIAccessoryStorage),
     inject(UIGreenBeanStorage),
     inject(UIRoastingMachineStorage),
     inject(UIGraphStorage),

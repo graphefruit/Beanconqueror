@@ -96,6 +96,7 @@ import {
 } from '../../stores/brews/brew-search-rules';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
+import { filterSaid } from '../../stores/core/filter-said';
 import { shownStates, stateHeadWords } from '../../stores/core/list-states';
 import { numberText } from '../../stores/core/number-text';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -335,12 +336,7 @@ export class BrewPage {
     const order = this.t('LIST_FILTER_SAY', {
       order: this.t(this.orderKey(state.sort, state.reversed)),
     });
-    const filters = this.filters();
-    if (filters === 0) {
-      return order;
-    }
-    const set = countKey('LIST_FILTER_SAY_SET', filters, this.language());
-    return `${order}, ${this.t(set.key, set.params)}`;
+    return filterSaid(order, this.filters(), this.language(), this.t);
   });
 
   /** The names the search suggests, built once per change of the brews. */

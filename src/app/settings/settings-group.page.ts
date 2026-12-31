@@ -12,8 +12,6 @@ import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
-import { BarTitleComponent } from '../../components/list-head/bar-title.component';
-import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { isSettingsGroup } from '../../stores/profile-hub-rules';
 import {
   GROUP_LABEL_KEYS,
@@ -38,8 +36,6 @@ import { SettingsGroupComponent } from './group/settings-group.component';
   imports: [
     TranslatePipe,
     HeaderComponent,
-    BarTitleComponent,
-    ListHeadComponent,
     IonHeader,
     IonBackButton,
     IonContent,
@@ -60,9 +56,8 @@ export class SettingsGroupPage {
     return isSettingsGroup(group) ? group : 'bruehen';
   });
   public readonly title = computed(() => GROUP_LABEL_KEYS[this.group()]);
-  /** The devices start with their large title, as the pages below them. */
-  protected readonly largeTitle = computed(() => this.group() === 'geraete');
-
+  /** Back of the devices says where it leads, as on the pages below them. */
+  protected readonly namesBack = computed(() => this.group() === 'geraete');
   protected readonly scroll = scrollLock();
 
   public constructor() {

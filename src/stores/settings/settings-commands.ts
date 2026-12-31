@@ -78,18 +78,30 @@ export class SettingsCommands {
    * deleted; the other filters stay as they are.
    */
   public forgetWater(uuid: string): Promise<boolean> {
-    return this.settings.update((draft) => {
-      for (const filter of [
-        draft.brew_filter.OPEN,
-        draft.brew_filter.ARCHIVED,
-      ]) {
-        filter.water = (filter.water ?? []).filter((one) => one !== uuid);
-      }
-    });
+    return this.forgetInBrewFilters('water', uuid);
+  }
+
+  /** The same for a shared accessory, which the filters name among the tools. */
+  public forgetAccessory(uuid: string): Promise<boolean> {
+    return this.forgetInBrewFilters('method_of_preparation_tools', uuid);
   }
 
   /** After an import, see `repairImportedSettings`. */
   public repairAfterImport(): Promise<boolean> {
     return this.settings.update(repairImportedSettings);
+  }
+
+  private forgetInBrewFilters(
+    field: 'water' | 'method_of_preparation_tools',
+    uuid: string,
+  ): Promise<boolean> {
+    return this.settings.update((draft) => {
+      for (const filter of [
+        draft.brew_filter.OPEN,
+        draft.brew_filter.ARCHIVED,
+      ]) {
+        filter[field] = (filter[field] ?? []).filter((one) => one !== uuid);
+      }
+    });
   }
 }

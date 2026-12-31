@@ -306,6 +306,39 @@ describe('Saving grinders', () => {
       expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'saved');
     });
 
+    it('stores an older grinder as it was when nothing was changed', async () => {
+      const before = structuredClone(stored()[1]);
+
+      await save(editForm('b'));
+
+      const { config, ...fields } = stored()[1];
+      const { config: configBefore, ...fieldsBefore } = before;
+      expect(fields).toEqual(fieldsBefore);
+      expect(Object.keys(fields)).toEqual(Object.keys(fieldsBefore));
+      expect(config.uuid).toBe(configBefore.uuid);
+    });
+
+    it('keeps the stored speeds of a Motto 80 and stores its bean feed once the model is chosen', async () => {
+      const speed_range = { min: 300, max: 1500, step: 50 };
+      const commands = TestBed.inject(MillCommands);
+      await commands.edit('a', { model: 'bookoo-motto-80', speed_range });
+
+      const renamed = editForm('a');
+      draftOf(renamed).update((draft) => ({ ...draft, name: 'Motto' }));
+      await save(renamed);
+
+      expect(stored()[0].name).toBe('Motto');
+      expect(stored()[0].speed_range).toEqual(speed_range);
+      expect('has_adjustable_feed' in stored()[0]).toBeFalse();
+
+      const chosen = editForm('a');
+      draftOf(chosen).update((draft) => withModel(draft, 'bookoo-motto-80'));
+      await save(chosen);
+
+      expect(stored()[0].speed_range).toEqual({ ...speed_range, min: 500 });
+      expect(stored()[0].has_adjustable_feed).toBeTrue();
+    });
+
     it('writes only what was changed in it, so what was stored elsewhere since it opened stays', async () => {
       const edit = editForm('a');
       draftOf(edit).update((draft) => ({ ...draft, name: 'Hand v2' }));

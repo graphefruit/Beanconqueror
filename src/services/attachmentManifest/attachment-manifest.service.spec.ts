@@ -17,6 +17,7 @@ import {
 } from '../../test-utils/fake-clock';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
+import { UIAccessoryStorage } from '../uiAccessoryStorage';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -50,6 +51,7 @@ const COLLECTIONS: [unknown, string][] = [
   [UIMillStorage, 'MILL'],
   [UIPreparationStorage, 'PREPARATION'],
   [UIWaterStorage, 'WATER'],
+  [UIAccessoryStorage, 'ACCESSORY'],
   [UIGreenBeanStorage, 'GREEN_BEANS'],
   [UIRoastingMachineStorage, 'ROASTING_MACHINES'],
   [UIGraphStorage, 'GRAPH'],

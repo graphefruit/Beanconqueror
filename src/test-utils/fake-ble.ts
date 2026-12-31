@@ -28,8 +28,12 @@ export class FakeBle {
   public onLink: (asked: 'connect' | 'disconnect') => void = () => undefined;
   /** Which writes fail, although the device is connected. */
   public refuses: (data: Uint8Array) => boolean = () => false;
+  /** Which writes neither arrive nor fail. */
+  public ignores: (data: Uint8Array) => boolean = () => false;
   /** Milliseconds until a write has reached the device, or has failed. */
   public writesTake = 0;
+  /** Milliseconds until the plugin has begun to listen to a notification. */
+  public listeningTakes = 0;
   private readonly listeners = new Map<string, Listener>();
   public readonly written: Uint8Array[] = [];
   /** Out of reach, a device leaves a connection asked for without an answer. */
@@ -85,6 +89,9 @@ export class FakeBle {
     failed,
   ) => {
     const bytes = new Uint8Array(data);
+    if (this.ignores(bytes)) {
+      return;
+    }
     if (this.lost || this.refuses(bytes)) {
       failed?.(`Peripheral ${id} is not connected.`);
       return;
@@ -120,8 +127,71 @@ export class FakeBle {
     broken?.({ errorMessage: 'Peripheral Disconnected' });
   }
 
+  private readonly startNotification = (
+    _id: string,
+    _service: string,
+    characteristic: string,
+    onData: Listener['onData'],
+    onEnd?: Listener['onEnd'],
+  ): void => {
+    this.listeners.set(characteristic, {
+      onData,
+      onEnd,
+      connection: this.connects,
+    });
+  };
+
+  private readonly stopNotification = (
+    _id: string,
+    _service: string,
+    characteristic: string,
+    done?: () => void,
+  ): void => {
+    this.listeners.delete(characteristic);
+    done?.();
+  };
+
+  /** The calls of the plugin that answer with a promise. */
+  private withPromises() {
+    return {
+      startNotification: (
+        ...args: Parameters<FakeBle['startNotification']>
+      ): Promise<void> =>
+        new Promise((resolve) => {
+          const begin = () => {
+            this.startNotification(...args);
+            resolve();
+          };
+          if (this.listeningTakes > 0) {
+            setTimeout(begin, this.listeningTakes);
+          } else {
+            begin();
+          }
+        }),
+      stopNotification: (
+        id: string,
+        service: string,
+        characteristic: string,
+      ): Promise<void> =>
+        new Promise((resolve) =>
+          this.stopNotification(id, service, characteristic, resolve),
+        ),
+      write: (
+        id: string,
+        service: string,
+        characteristic: string,
+        data: ArrayBuffer,
+      ): Promise<void> =>
+        new Promise((resolve, reject) =>
+          // The plugin rejects with a bare text.
+          this.write(id, service, characteristic, data, resolve, reject),
+        ),
+    };
+  }
+
   private api() {
     return {
+      withPromises: this.withPromises(),
       connect: (
         id: string,
         connected: (peripheral: object) => void,
@@ -142,27 +212,8 @@ export class FakeBle {
       },
       write: this.write,
       writeWithoutResponse: this.write,
-      startNotification: (
-        _id: string,
-        _service: string,
-        characteristic: string,
-        onData: Listener['onData'],
-        onEnd?: Listener['onEnd'],
-      ) =>
-        this.listeners.set(characteristic, {
-          onData,
-          onEnd,
-          connection: this.connects,
-        }),
-      stopNotification: (
-        _id: string,
-        _service: string,
-        characteristic: string,
-        done?: () => void,
-      ) => {
-        this.listeners.delete(characteristic);
-        done?.();
-      },
+      startNotification: this.startNotification,
+      stopNotification: this.stopNotification,
       isConnected: (_id: string, yes: () => void, no: () => void) =>
         this.broken ? yes() : no(),
     };

@@ -148,9 +148,8 @@
                    class='ion-no-padding ion-no-margin' debounce='750' placeholder="{{'SEARCH' | translate}}"
                    showCancelButton='never' />
     <div class='buttons'>
-      <app-header-button icon="filter-outline" buttonClass="" [ariaLabel]="(isFilterActive() ? 'A11Y.FILTER_BEANS_ACTIVE' : 'A11Y.FILTER_BEANS') | translate" [count]="filterCount()" (clicked)="showFilter()" />
+      <app-header-button icon="filter-outline" buttonClass="" [ariaLabel]="filterSay()" [count]="filterCount()" (clicked)="showFilter()" />
       <app-header-button class="margin-right-5" icon="swap-vertical-outline" buttonClass="" [ariaLabel]="(isSortActive() ? 'A11Y.SORT_BEANS_ACTIVE' : 'A11Y.SORT_BEANS') | translate" [count]="isSortActive() ? 1 : 0" (clicked)="showSort()" />
     </div>
   </div>
-  <hr/>
 </ng-template>

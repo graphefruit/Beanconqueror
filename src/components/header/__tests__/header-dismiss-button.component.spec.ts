@@ -24,4 +24,18 @@ describe('HeaderDismissButtonComponent', () => {
 
     expect(dismissed).toBe(1);
   });
+
+  it('is as high as its button, also at large text', async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(HeaderDismissButtonComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.fontSize = '32px';
+    document.body.append(host);
+    await fixture.whenStable();
+
+    expect(host.getBoundingClientRect().height).toBe(
+      host.querySelector('app-header-button').getBoundingClientRect().height,
+    );
+    host.remove();
+  });
 });

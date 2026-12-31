@@ -159,6 +159,8 @@ export class Brew implements IBrew {
   public cupped_flavor: IFlavor;
 
   public method_of_preparation_tools: Array<string>;
+  // Only set when stored, so brews without shared accessories keep none.
+  declare public accessories?: string[];
 
   public favourite: boolean;
 

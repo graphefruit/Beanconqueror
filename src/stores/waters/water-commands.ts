@@ -1,9 +1,8 @@
 import { inject, Service } from '@angular/core';
 
 import { IWater } from '../../interfaces/water/iWater';
-import { finishedAs } from '../core/collection-store';
-import { jsonCopy } from '../core/read-only';
-import { withNewCover } from '../photo-rules';
+import { finishedAs, withFields } from '../core/collection-store';
+import { withPhotosFirst } from '../photo-rules';
 import { WaterStore } from './water.store';
 
 /**
@@ -20,24 +19,14 @@ export class WaterCommands {
     return (await this.waters.add(water)) !== undefined;
   }
 
-  /**
-   * Writes the fields the form changed onto the water as it is stored now, so
-   * a change made elsewhere since the form opened stays. The change info
-   * stays the stored one and is counted up by the storage.
-   */
+  /** Writes the fields the form changed. */
   public edit(uuid: string, fields: Partial<IWater>): Promise<boolean> {
-    const changed = jsonCopy(fields);
-    delete changed.config;
-    return this.waters.update(uuid, (stored) => {
-      Object.assign(stored, changed);
-    });
+    return this.waters.update(uuid, withFields(fields));
   }
 
   /** Puts the photos `paths` first, the first as the cover photo. */
   public addPhotos(uuid: string, paths: readonly string[]): Promise<boolean> {
-    return this.waters.update(uuid, (stored) => {
-      stored.attachments = withNewCover(stored.attachments ?? [], paths);
-    });
+    return this.waters.update(uuid, withPhotosFirst(paths));
   }
 
   public archive(uuid: string): Promise<boolean> {

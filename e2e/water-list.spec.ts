@@ -158,6 +158,9 @@ test('the archive row counts the archived waters, shows them and Back leaves the
   await waterArchiveRow(page).click();
 
   await expect.poll(() => waterNames(page)).toEqual([WATERS.archived]);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),
+  ).toHaveCount(1);
   // A state of the same list: its title, the chip "Archive ×" and the "+",
   // which adds a current water.
   await expect(

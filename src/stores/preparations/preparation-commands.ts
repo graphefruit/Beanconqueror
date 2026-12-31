@@ -12,7 +12,8 @@ import { Patch, withPatch } from '../settings/settings-rules';
 import {
   brewsWithoutTool,
   preparationsShowingTds,
-  withWaterRecorded,
+  RecordedField,
+  withFieldRecorded,
 } from './preparation-rules';
 import { PreparationStore } from './preparation.store';
 
@@ -138,11 +139,13 @@ export class PreparationCommands {
   }
 
   /**
-   * Lets every method record the water of its brews, with one save. Resolves
+   * Lets every method record the field of its brews, with one save. Resolves
    * whether it was saved; when not, no method changed.
    */
-  public recordWater(): Promise<boolean> {
-    return this.preparations.replace(withWaterRecorded);
+  public recordField(field: RecordedField): Promise<boolean> {
+    return this.preparations.replace((preparations) =>
+      withFieldRecorded(preparations, field),
+    );
   }
 
   /**

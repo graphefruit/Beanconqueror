@@ -176,6 +176,31 @@ test.describe('the head of a list', () => {
     await expect(filterButton(page)).toHaveCount(1);
   });
 
+  test('closes it where the list was after a search at its top, too', async ({
+    page,
+  }) => {
+    await startWithManyBrews(page);
+    const narrowed = page.getByText(/^\d+ of 60 brews/);
+    // The terms searched last push the list down until the focus leaves the search.
+    await brewSearch(page).fill('kenya');
+    await page.keyboard.press('Enter');
+    await expect(narrowed).toBeVisible();
+    await brewSearch(page).fill('');
+    await expect(narrowed).toHaveCount(0);
+    await expect(recent(page)).toBeVisible();
+    await brewSearch(page).blur();
+    await expect(recent(page)).toHaveCount(0);
+    await scrollList(page, 1500);
+    const before = await shownAtTop(page);
+
+    await page.getByRole('button', { name: 'Search brews' }).click();
+    await expect(brewSearch(page)).toBeFocused();
+    await brewSearch(page).fill('zzz');
+    await expect(page.getByText('No hits for “zzz”.')).toBeVisible();
+    await page.getByRole('button', { name: 'Close search' }).click();
+    await expect.poll(() => movedFrom(page, before)).toBeLessThanOrEqual(1);
+  });
+
   test('offers the terms searched last from the bar, too, takes a tap on one, and closes with Escape', async ({
     page,
   }) => {

@@ -14,6 +14,7 @@ export const CHANGE_TRACKED_COLLECTIONS: readonly string[] = [
   'PREPARATION',
   'WATER',
   'VESSEL',
+  'ACCESSORY',
   'GREEN_BEANS',
   'ROASTING_MACHINES',
   'GRAPH',

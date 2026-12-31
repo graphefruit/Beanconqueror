@@ -83,6 +83,7 @@ import { StartSplashService } from '../services/startSplash/start-splash.service
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
 import { OverlayBackdrop } from '../services/theme/overlay-backdrop.service';
 import { ThemeService } from '../services/theme/theme.service';
+import { UIAccessoryStorage } from '../services/uiAccessoryStorage';
 import { UIAlert } from '../services/uiAlert';
 import { UIAnalytics } from '../services/uiAnalytics';
 import { UIBaristamodeBrewStorage } from '../services/uiBaristamodeBrewStorage';
@@ -174,6 +175,7 @@ export class AppComponent implements AfterViewInit, OnInit {
   private readonly intentHandlerService = inject(IntentHandlerService);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly uiVesselStorage = inject(UIVesselStorage);
+  private readonly uiAccessoryStorage = inject(UIAccessoryStorage);
   private readonly quickActions = inject(QuickActionService);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
@@ -353,6 +355,7 @@ export class AppComponent implements AfterViewInit, OnInit {
         await this.uiRoastingMachineStorage.initializeStorage();
         await this.uiWaterStorage.initializeStorage();
         await this.uiVesselStorage.initializeStorage();
+        await this.uiAccessoryStorage.initializeStorage();
         await this.uiGraphStorage.initializeStorage();
         await this.uiBaristamodeBrewStorage.initializeStorage();
 
@@ -372,6 +375,7 @@ export class AppComponent implements AfterViewInit, OnInit {
           this.uiRoastingMachineStorage.storageReady();
         const waterStorageCallback = this.uiWaterStorage.storageReady();
         const vesselStorageCallback = this.uiVesselStorage.storageReady();
+        const accessoryStorageCallback = this.uiAccessoryStorage.storageReady();
         const graphStorageCallback = this.uiGraphStorage.storageReady();
         const baristamodeBrewStorageCallback =
           this.uiBaristamodeBrewStorage.storageReady();
@@ -387,6 +391,7 @@ export class AppComponent implements AfterViewInit, OnInit {
           roastingMachineStorageCallback,
           waterStorageCallback,
           vesselStorageCallback,
+          accessoryStorageCallback,
           graphStorageCallback,
           baristamodeBrewStorageCallback,
         ]).then(

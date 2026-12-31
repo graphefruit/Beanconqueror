@@ -23,8 +23,6 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { BarTitleComponent } from '../../../components/list-head/bar-title.component';
-import { ListHeadComponent } from '../../../components/list-head/list-head.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import {
@@ -68,8 +66,6 @@ import { StatisticCardSheetComponent } from './statistic-card-sheet.component';
     TranslatePipe,
     FieldsPreviewSplitComponent,
     HeaderComponent,
-    BarTitleComponent,
-    ListHeadComponent,
     ChoiceRowComponent,
     ToggleListComponent,
     StatisticSectionComponent,

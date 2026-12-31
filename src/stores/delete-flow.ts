@@ -132,7 +132,12 @@ export interface UndoableDeleteFlow {
    * entry is then kept.
    */
   readonly dependentsNow?: () => number;
-  /** The sheet "Used in N brews", asked only with dependents. */
+  /**
+   * Asks through `ask` also without dependents, because the card counts brews
+   * that the deletion does not change.
+   */
+  readonly asksAlways?: boolean;
+  /** The sheet "Used in N brews", asked only with dependents or `asksAlways`. */
   readonly ask: () => Promise<DeleteChoice>;
   readonly archiveInstead: () => Promise<void>;
   /** A backup of all data, before anything with dependents is deleted. */
@@ -154,15 +159,15 @@ export type UndoableDeletion =
   'deleted' | 'undone' | 'archived' | 'cancelled' | 'failed';
 
 /**
- * The question before deleting: with dependents the sheet, which may archive
- * instead, without them the plain one. Resolves how it ended when the user
+ * The question before deleting: with dependents (or `asksAlways`) the sheet,
+ * which may archive instead, without them the plain one. Resolves how it ended when the user
  * did not agree.
  */
 async function asked(
   _ui: DeleteWithUndoUi,
   _flow: UndoableDeleteFlow,
 ): Promise<UndoableDeletion | undefined> {
-  if (_flow.dependents === 0) {
+  if (_flow.dependents === 0 && _flow.asksAlways !== true) {
     const agreed =
       _flow.name === undefined ||
       (await _ui.showConfirm('DELETE_NAMED_QUESTION', 'SURE_QUESTION', true, {

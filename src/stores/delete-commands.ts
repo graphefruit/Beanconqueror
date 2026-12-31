@@ -10,6 +10,7 @@ import {
 import { StorageClass } from '../classes/storageClass';
 import { IBrew } from '../interfaces/brew/iBrew';
 import { IRestoreNote } from '../interfaces/changeTracking/iRestoreNote';
+import { UIAccessoryStorage } from '../services/uiAccessoryStorage';
 import { UIBeanStorage } from '../services/uiBeanStorage';
 import { UIBrewStorage } from '../services/uiBrewStorage';
 import { UIExportImportHelper } from '../services/uiExportImportHelper';
@@ -22,6 +23,8 @@ import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UIStorage } from '../services/uiStorage';
 import { UIVesselStorage } from '../services/uiVesselStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
+import { brewsWithoutAccessory } from './accessories/accessory-rules';
+import { brewsListing } from './brews/brew-listed-rules';
 import { referencedGraph } from './brews/brew-usage-rules';
 import { isStoredObject } from './core/stored-entry-fields';
 import {
@@ -39,7 +42,12 @@ import { roastedOn } from './roasting-machines/roasting-machine-rules';
  */
 type Change = [
   storage: StorageClass,
-  change: { remove?: string[]; update?: (Bean | Brew)[] },
+  change: {
+    remove?: string[];
+    update?: (Bean | Brew)[];
+    /** Changed copies in their stored form, see `StorageChanges`. */
+    updateStored?: Record<string, unknown>[];
+  },
 ];
 
 /**
@@ -66,9 +74,9 @@ const PENDING_DELETION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  * Deletes an entry together with the entries that depend on it, with one
  * save per collection: the dependent entries first, so an entry never
  * disappears while others still point to it, then the entry. A roasting
- * machine, a water and a vessel take no entries along: the beans roasted on
- * the machine and the brews made with the water or the vessel are kept
- * without them, and a brew has nothing depending on it.
+ * machine, a water, a vessel and a shared accessory take no entries along:
+ * the beans roasted on the machine and the brews made with one of the others
+ * are kept without them, and a brew has nothing depending on it.
  *
  * Every command resolves what became of it and never rejects: `deleted`
  * only when all of it is gone. Nothing is deleted when the entry is unknown,
@@ -87,6 +95,7 @@ export class DeleteCommands {
   private readonly uiStorage = inject(UIStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly uiVesselStorage = inject(UIVesselStorage);
+  private readonly uiAccessoryStorage = inject(UIAccessoryStorage);
   private readonly uiGraphStorage = inject(UIGraphStorage);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
   private readonly uiLog = inject(UILog);
@@ -160,6 +169,24 @@ export class DeleteCommands {
     return this.delete(this.uiVesselStorage, _uuid);
   }
 
+  /** The brews that name the shared accessory and would be kept without it. */
+  public accessoryBrewCount(_uuid: string): number {
+    return brewsListing(
+      this.uiBrewStorage.getRawEntries(),
+      'accessories',
+      _uuid,
+    ).length;
+  }
+
+  /**
+   * The shared accessory; the brews that name it are kept without it. Those
+   * made with a tool it stands for keep the tool. Brews that share their uuid
+   * stay as they are, still naming it.
+   */
+  public deleteAccessory(_uuid: string): Promise<Deletion> {
+    return this.delete(this.uiAccessoryStorage, _uuid);
+  }
+
   /**
    * The reference curve of the library, not its file; the brews brewed
    * against it are kept with none as their reference.
@@ -206,6 +233,7 @@ export class DeleteCommands {
         this.uiRoastingMachineStorage,
         this.uiWaterStorage,
         this.uiVesselStorage,
+        this.uiAccessoryStorage,
         this.uiGraphStorage,
         this.uiBrewStorage,
       ].find((_storage) => _storage.DB_PATH === collection);
@@ -234,7 +262,10 @@ export class DeleteCommands {
         storage.getByUUID(uuid) !== undefined &&
         this.dependents(storage, uuid).every(
           ([, change]) =>
-            (change.remove?.length ?? 0) + (change.update?.length ?? 0) === 0,
+            (change.remove?.length ?? 0) +
+              (change.update?.length ?? 0) +
+              (change.updateStored?.length ?? 0) ===
+            0,
         ) &&
         (await storage.removeManyByUUID([uuid]));
       this.uiLog.log(
@@ -271,6 +302,13 @@ export class DeleteCommands {
     }
     if (_storage === this.uiGraphStorage) {
       return [[this.uiBrewStorage, { update: this.brewsWithoutGraph(_uuid) }]];
+    }
+    if (_storage === this.uiAccessoryStorage) {
+      const brews = brewsWithoutAccessory(
+        this.uiBrewStorage.getRawEntries(),
+        _uuid,
+      );
+      return [[this.uiBrewStorage, { updateStored: brews }]];
     }
     const brewField = this.keptWithout.get(_storage);
     if (brewField) {
@@ -406,11 +444,12 @@ export class DeleteCommands {
         // Looked up anew: what came to depend on the entry while the note
         // was written goes along.
         for (const [storage, change] of changes()) {
-          const saved = await (change.update && change.remove
+          const { remove, update, updateStored } = change;
+          const saved = await (updateStored || (update && remove)
             ? storage.applyChanges(change).then((_result) => _result.saved)
-            : change.remove
-              ? storage.removeManyByUUID(change.remove)
-              : storage.updateMany(change.update));
+            : remove
+              ? storage.removeManyByUUID(remove)
+              : storage.updateMany(update));
           if (!saved) {
             return false;
           }

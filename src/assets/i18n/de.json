@@ -2468,6 +2468,7 @@
         "GREEN_BEANS": "Rohkaffee „{{name}}“",
         "ROASTING_MACHINES": "Röstmaschine „{{name}}“",
         "WATER": "Wasser „{{name}}“",
+        "ACCESSORY": "Zubehör „{{name}}“",
         "GRAPH": "Graph „{{name}}“",
         "BARISTAMODE_BREWS": "Barista-Modus-Brühung vom {{name}}"
     },
@@ -4358,6 +4359,13 @@
         "BEV_TARED_START": "Beim Start tariert, Gefäß nicht abgezogen",
         "BEV_TARED": "Waage tariert, Gefäß nicht abgezogen"
     },
+    "ACCESSORY": {
+        "ARCHIVED_UNDO": "„{{name}}“ archiviert",
+        "UNARCHIVED_UNDO": "„{{name}}“ zurückgeholt",
+        "DELETED_UNDO": "„{{name}}“ gelöscht",
+        "DELETE_SHEET_TEXT_TAKEN": "Nach dem Zusammenlegen damit gebrüht: {{count}}. Diese Brühungen behalten ihre Werte, nur ohne dieses Zubehör. Schon vorher gebrüht: {{taken}}. Dort bleibt das Zubehör, es gehört wieder zu seiner Zubereitung. Vorher werden alle Daten gesichert.",
+        "DELETE_SHEET_TEXT_ONLY_TAKEN": "Nur vor dem Zusammenlegen damit gebrüht: {{taken}}. Diese Brühungen behalten das Zubehör, es gehört wieder zu seiner Zubereitung. Vorher werden alle Daten gesichert."
+    },
     "A11Y": {
         "CELL_VALUE": "{{label}}: {{value}}",
         "CELL_EMPTY": "leer",
@@ -4370,7 +4378,6 @@
         "RATE_BREW": "Brühung bewerten",
         "LAST_USE_NEVER": "noch nie",
         "FILTER_BEANS": "Bohnen filtern",
-        "FILTER_BEANS_ACTIVE": "Bohnen filtern (aktiv)",
         "SORT_BEANS": "Bohnen sortieren",
         "SORT_BEANS_ACTIVE": "Bohnen sortieren (aktiv)",
         "CHECK_CONNECTION": "Verbindung prüfen",

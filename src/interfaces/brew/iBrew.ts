@@ -141,6 +141,13 @@ export interface IBrew {
   method_of_preparation_tools: Array<string>;
 
   /**
+   * UUIDs of the shared accessories the brew was made with; only stored when
+   * there are some. Apart from the tools: 8.x and the data updates take what
+   * is no tool of the preparation out of their list.
+   */
+  accessories?: string[];
+
+  /**
    * UUID
    */
   water: string;

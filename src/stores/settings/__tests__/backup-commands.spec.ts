@@ -89,6 +89,7 @@ function commandsWith(_options: {
     uiGreenBeanStorage: storage('GREEN_BEANS'),
     uiWaterStorage: storage('WATER'),
     uiVesselStorage: storage('VESSEL'),
+    uiAccessoryStorage: storage('ACCESSORY'),
     uiVersionStorage: storage('VERSION'),
     uiGraphStorage: storage('GRAPH'),
     uiMillStorage: storage('MILL'),
@@ -499,6 +500,7 @@ describe('BackupCommands collections', () => {
       storages.map((storage) => storage.getDBPath()).sort(),
     );
     expect(reloaded).toContain('VESSEL');
+    expect(reloaded).toContain('ACCESSORY');
     expect(prepared.slice(0, reloaded.length)).toEqual(reloaded);
   });
 });
@@ -518,6 +520,7 @@ describe('BackupCommands reading a backup', () => {
       'ROASTING_MACHINES',
       'GREEN_BEANS',
       'WATER',
+      'ACCESSORY',
       'VERSION',
       'GRAPH',
     ]) {
@@ -617,6 +620,7 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
     uiRoastingMachineStorage: 'ROASTING_MACHINES',
     uiWaterStorage: 'WATER',
     uiVesselStorage: 'VESSEL',
+    uiAccessoryStorage: 'ACCESSORY',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
     sanremoProfileStorage: 'SANREMO_PROFILES',
@@ -695,6 +699,18 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
     expect(outcome.kind).toBe('imported');
     return { database, fields };
   }
+
+  it('leaves no accessories of the device when the backup holds none', async () => {
+    const { database, fields } = await importOver(
+      { ACCESSORY: [entry('old-basket')] },
+      { SETTINGS: [{}], BREWS: [] },
+    );
+
+    expect(database.ACCESSORY).toEqual([]);
+    expect((fields.uiAccessoryStorage as StorageClass).getRawEntries()).toEqual(
+      [],
+    );
+  });
 
   it('leaves only the grinder "Standard", with every imported brew on it, when the backup holds no grinders', async () => {
     const { database } = await importOver(
@@ -872,6 +888,7 @@ describe('BackupCommands loading the collections again after an import', () => {
     uiRoastingMachineStorage: 'ROASTING_MACHINES',
     uiWaterStorage: 'WATER',
     uiVesselStorage: 'VESSEL',
+    uiAccessoryStorage: 'ACCESSORY',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
     sanremoProfileStorage: 'SANREMO_PROFILES',
@@ -1036,6 +1053,7 @@ describe('BackupCommands importing a backup of an older version', () => {
     uiRoastingMachineStorage: 'ROASTING_MACHINES',
     uiWaterStorage: 'WATER',
     uiVesselStorage: 'VESSEL',
+    uiAccessoryStorage: 'ACCESSORY',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
     sanremoProfileStorage: 'SANREMO_PROFILES',
@@ -1202,6 +1220,7 @@ describe('BackupCommands avoiding legacy class-instance caches during import', (
         uiRoastingMachineStorage: empty('ROASTING_MACHINES'),
         uiWaterStorage: empty('WATER'),
         uiVesselStorage: empty('VESSEL'),
+        uiAccessoryStorage: empty('ACCESSORY'),
         uiGraphStorage: empty('GRAPH'),
         uiBaristamodeBrewStorage: empty('BARISTAMODE_BREWS'),
       },
@@ -1242,6 +1261,7 @@ describe('BackupCommands avoiding legacy class-instance caches during import', (
         uiRoastingMachineStorage: empty('ROASTING_MACHINES'),
         uiWaterStorage: empty('WATER'),
         uiVesselStorage: empty('VESSEL'),
+        uiAccessoryStorage: empty('ACCESSORY'),
         uiGraphStorage: empty('GRAPH'),
         uiBaristamodeBrewStorage: empty('BARISTAMODE_BREWS'),
       },

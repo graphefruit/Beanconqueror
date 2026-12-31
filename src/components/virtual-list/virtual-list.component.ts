@@ -512,6 +512,11 @@ export class VirtualListComponent<T> {
     }
   }
 
+  /**
+   * What stands above the rows can change its height while the items stay the
+   * same, as the terms searched last do; so also before a place is kept,
+   * brought back or shown.
+   */
   private measureScrollMargin(): void {
     const scroller = this.scroller();
     if (!scroller || scroller.clientHeight === 0) {
@@ -605,6 +610,11 @@ export class VirtualListComponent<T> {
     if (!scroller) {
       return null;
     }
+    this.measureScrollMargin();
+    return this.anchorOf(scroller);
+  }
+
+  private anchorOf(scroller: HTMLElement): ListAnchor | null {
     return anchorAt(this.virtualizer.getVirtualItems(), scroller.scrollTop);
   }
 
@@ -612,6 +622,7 @@ export class VirtualListComponent<T> {
   public restore(anchor: ListAnchor | null): void {
     this.keyToReveal = null;
     this.afterRender(() => {
+      this.measureScrollMargin();
       const offset = this.offsetOf(anchor);
       if (offset !== null) {
         this.jumpTo(offset);
@@ -689,11 +700,12 @@ export class VirtualListComponent<T> {
    * have their new height already, the others will have theirs once shown.
    */
   private measureAtNewWidth(): void {
-    const anchor = this.anchor();
+    const scroller = this.scroller();
+    // By the place the rows had at the old width.
+    const anchor = scroller ? this.anchorOf(scroller) : null;
     // The content above the rows can wrap anew.
     this.measureScrollMargin();
     this.measureShown();
-    const scroller = this.scroller();
     const offset = this.offsetOf(anchor);
     if (scroller && offset !== null) {
       // Not as a scroll command: rows measured before the browser reports
@@ -728,6 +740,8 @@ export class VirtualListComponent<T> {
     }
     const index = this.indexOf(this.keyToReveal);
     this.keyToReveal = null;
+    this.measureScrollMargin();
+    this.virtualizer.getVirtualItems();
     const row = this.virtualizer().measurementsCache[index];
     if (!row) {
       return;

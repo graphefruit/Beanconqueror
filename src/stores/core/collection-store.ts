@@ -7,7 +7,7 @@ import type {
   StorageChangesResult,
 } from '../../classes/storageClass';
 import type { UILog } from '../../services/uiLog';
-import { DeepReadonly, freezeInDev } from './read-only';
+import { DeepReadonly, freezeInDev, jsonCopy } from './read-only';
 import {
   collectionVersion,
   readSettled,
@@ -377,5 +377,21 @@ export function finishedAs(
 ): (entry: { finished: boolean }) => void {
   return (entry) => {
     entry.finished = finished;
+  };
+}
+
+/**
+ * The change of `CollectionStore.update` that writes the fields a form
+ * changed onto the entry as it is stored then, so a change made elsewhere
+ * since the form opened stays. The change info stays the stored one and is
+ * counted up by the storage.
+ */
+export function withFields<T extends StoredEntry>(
+  fields: Partial<T>,
+): (entry: T) => void {
+  const changed = jsonCopy(fields);
+  delete (changed as { config?: unknown }).config;
+  return (entry) => {
+    Object.assign(entry, changed);
   };
 }

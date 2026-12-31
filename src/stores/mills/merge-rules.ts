@@ -9,7 +9,7 @@ import {
   keepingInstalled,
 } from './burr-rules';
 import { grindScaleOf } from './grind-scale';
-import { scaleFit } from './mill-rules';
+import { hasAdjustableFeed, scaleFit } from './mill-rules';
 
 /**
  * Merging grinders that are one grinder with other burrs, and splitting
@@ -247,12 +247,35 @@ export function splitSource<M extends Mill>(
   return { into, candidates };
 }
 
+/** The empty grinder `blank` as burrs `burr` of `target`, with their uuid. */
+function millOfBurr(
+  target: Mill,
+  burr: DeepReadonly<IMillBurr>,
+  blank: IMill,
+): IMill {
+  return {
+    ...blank,
+    name: burr.name,
+    note: burr.note ?? '',
+    has_adjustable_speed: target.has_adjustable_speed,
+    has_timer: target.has_timer,
+    ...(target.grind_scale ? { grind_scale: plain(target.grind_scale) } : {}),
+    ...(target.speed_range ? { speed_range: plain(target.speed_range) } : {}),
+    ...(hasAdjustableFeed(target) ? { has_adjustable_feed: true } : {}),
+    config: {
+      ...blank.config,
+      uuid: burr.config.uuid,
+      unix_timestamp: burr.config.unix_timestamp,
+    },
+  };
+}
+
 /**
  * Splits burrs `burrUuid` off `target`, the way back of merging. Their brews
  * go to the archived grinder with that uuid, which is brought back, or to a
- * new grinder with that uuid made from the burrs, with the scale and speed
- * of `target` (`blank` is an empty grinder). The burrs stay at `target`,
- * archived.
+ * new grinder with that uuid made from the burrs, with the scale, speed and
+ * bean feed of `target` (`blank` is an empty grinder). The burrs stay at
+ * `target`, archived.
  */
 export function splitChanges(
   target: Mill,
@@ -267,27 +290,9 @@ export function splitChanges(
   }
   const taken = splitBurrs(target, burrUuid, mills);
   const stored = mills.find((mill) => mill.config.uuid === burrUuid);
-  const fresh = blank();
   const mill: IMill = stored
     ? { ...plain<IMill>(stored), finished: false }
-    : {
-        ...fresh,
-        name: burr.name,
-        note: burr.note ?? '',
-        has_adjustable_speed: target.has_adjustable_speed,
-        has_timer: target.has_timer,
-        ...(target.grind_scale
-          ? { grind_scale: plain(target.grind_scale) }
-          : {}),
-        ...(target.speed_range
-          ? { speed_range: plain(target.speed_range) }
-          : {}),
-        config: {
-          ...fresh.config,
-          uuid: burrUuid,
-          unix_timestamp: burr.config.unix_timestamp,
-        },
-      };
+    : millOfBurr(target, burr, blank());
   const brews: StoredBrew[] = [];
   for (const brew of storedBrews) {
     if (!isStoredObject(brew) || uuidOf(brew) !== target.config.uuid) {

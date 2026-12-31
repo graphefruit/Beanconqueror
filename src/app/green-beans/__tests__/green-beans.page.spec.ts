@@ -149,7 +149,9 @@ describe('GreenBeansPage', () => {
     shown.setArchive(true);
     expect(names(shown)).toContain('Peru');
     expect(shown.chips()).toEqual([{ key: 'archive', label: 'Archive' }]);
+    expect(shown.filterSay()).toMatch(/, 1 filter set$/);
     shown.setArchive(false);
+    expect(shown.filterSay()).not.toContain('filter set');
     expect(names(shown)).not.toContain('Peru');
   });
 

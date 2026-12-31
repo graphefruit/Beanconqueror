@@ -5,6 +5,7 @@ import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSort
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
+import { brewsWithoutListed } from '../brews/brew-listed-rules';
 import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { ListPicture, listPicture, TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
@@ -258,55 +259,41 @@ export function toolsMatching<T extends { readonly name: string }>(
 
 /**
  * The stored brews of the method that refer to the tool, as stored but
- * without it; nothing else of them changes. A brew is replaced by its uuid,
- * so brews that share one stay as they are: a copy of one would overwrite
- * the other.
+ * without it (`brewsWithoutListed`).
  */
 export function brewsWithoutTool(
   storedBrews: readonly unknown[],
   preparationUuid: string,
   toolUuid: string,
 ): Record<string, unknown>[] {
-  const brews = storedBrews.filter(isStoredObject);
-  const uuidOf = (brew: Record<string, unknown>): unknown =>
-    (field(brew, 'config', null) as { uuid?: unknown } | null)?.uuid;
-  const count = new Map<unknown, number>();
-  for (const brew of brews) {
-    count.set(uuidOf(brew), (count.get(uuidOf(brew)) ?? 0) + 1);
-  }
-  const changed: Record<string, unknown>[] = [];
-  for (const brew of brews) {
-    const uuid = uuidOf(brew);
-    const tools = field(brew, 'method_of_preparation_tools', []);
-    if (
-      field(brew, 'method_of_preparation', '') === preparationUuid &&
-      Array.isArray(tools) &&
-      tools.includes(toolUuid) &&
-      typeof uuid === 'string' &&
-      uuid !== '' &&
-      count.get(uuid) === 1
-    ) {
-      changed.push({
-        ...brew,
-        method_of_preparation_tools: tools.filter((tool) => tool !== toolUuid),
-      });
-    }
-  }
-  return changed;
+  return brewsWithoutListed(
+    storedBrews.filter(
+      (brew) =>
+        isStoredObject(brew) &&
+        field(brew, 'method_of_preparation', '') === preparationUuid,
+    ),
+    'method_of_preparation_tools',
+    toolUuid,
+    storedBrews,
+  );
 }
 
+/** A field of the brews that switching on a section switches on everywhere. */
+export type RecordedField = 'water' | 'method_of_preparation_tool';
+
 /**
- * Copies of the methods that do not record the water yet, with the water
- * field switched on; the others need no write.
+ * Copies of the methods that do not record the field yet, with it switched
+ * on; the others need no write.
  */
-export function withWaterRecorded(
+export function withFieldRecorded(
   preparations: readonly DeepReadonly<IPreparation>[],
+  field: RecordedField,
 ): IPreparation[] {
   return preparations
-    .filter((preparation) => !preparation.manage_parameters.water)
+    .filter((preparation) => !preparation.manage_parameters[field])
     .map((preparation) => {
       const copy = JSON.parse(JSON.stringify(preparation)) as IPreparation;
-      copy.manage_parameters.water = true;
+      copy.manage_parameters[field] = true;
       return copy;
     });
 }

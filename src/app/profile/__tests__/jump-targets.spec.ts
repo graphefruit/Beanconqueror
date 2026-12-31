@@ -215,7 +215,7 @@ async function idsOn(
     { provide: PreparationStore, useValue: { entries: signal([]) } },
     {
       provide: PreparationCommands,
-      useValue: { recordWater: () => Promise.resolve(true) },
+      useValue: { recordField: () => Promise.resolve(true) },
     },
     {
       provide: BackupCommands,

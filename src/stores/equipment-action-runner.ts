@@ -41,8 +41,10 @@ export interface UndoTexts {
 export interface EquipmentDeletion {
   /** The brews hanging on the entry now. */
   readonly brews: () => number;
-  /** The sheet "Used in N brews", asked only with brews. */
+  /** The sheet "Used in N brews", asked only with brews or `asksAlways`. */
   readonly ask: (brews: number) => Promise<DeleteChoice>;
+  /** Asks through `ask` also when `brews` is 0. */
+  readonly asksAlways?: boolean;
   readonly run: () => Promise<Deletion>;
   /** Called once the entry has left the lists, while Undo is offered. */
   readonly hidden: () => void;
@@ -142,6 +144,7 @@ export abstract class EquipmentActionRunner {
       name: deletion.unasked ? undefined : entry.name,
       dependentsNow: deletion.brews,
       ask: () => deletion.ask(brews),
+      asksAlways: deletion.asksAlways,
       archiveInstead: async () => {
         await this.archive(entry);
       },

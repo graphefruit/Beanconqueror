@@ -110,6 +110,24 @@ describe('SettingsCommands', () => {
     expect(stored().bean_filter.FROZEN.favourite).toBeTrue();
   });
 
+  it('takes a shared accessory out of the tools of the brew filters', async () => {
+    const filters = legacy.getSettings().brew_filter;
+    filters.OPEN.method_of_preparation_tools = ['basket', 'own'];
+    filters.OPEN.water = ['basket'];
+    filters.ARCHIVED.method_of_preparation_tools = null;
+    await legacy.saveSettings(legacy.getSettings());
+
+    expect(await commands.forgetAccessory('basket')).toBeTrue();
+
+    expect(stored().brew_filter.OPEN.method_of_preparation_tools).toEqual([
+      'own',
+    ]);
+    expect(stored().brew_filter.OPEN.water).toEqual(['basket']);
+    expect(stored().brew_filter.ARCHIVED.method_of_preparation_tools).toEqual(
+      [],
+    );
+  });
+
   it('stores the filters that follow from a new highest rating', async () => {
     legacy.getSettings().brew_filter.OPEN.favourite = true;
 

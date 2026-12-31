@@ -38,6 +38,29 @@ export async function scrollToEnd(list: Locator): Promise<void> {
 }
 
 /**
+ * Waits until the page around `card` stands still. A card that opens scrolls clear of the add
+ * button; a click meanwhile that finds its target moving scrolls it to the middle itself, the
+ * page then goes back to its own place, and the button is no longer where it was pressed.
+ */
+export async function waitForScrollRest(card: Locator): Promise<void> {
+  await card.evaluate(async (element) => {
+    const scroller = element
+      .closest('ion-content')
+      ?.shadowRoot?.querySelector('.inner-scroll');
+    // The scroll starts a few frames after the card opened.
+    let last = scroller?.scrollTop;
+    for (let still = 0; still < 10; still++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const now = scroller?.scrollTop;
+      if (now !== last) {
+        last = now;
+        still = 0;
+      }
+    }
+  });
+}
+
+/**
  * Makes the screen as tall as `height`, its width as the project has it, so a
  * list renders all of a few rows at once: it renders only those near the
  * screen, and how many that are depends on the height of the cards.

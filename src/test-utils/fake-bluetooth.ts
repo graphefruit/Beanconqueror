@@ -83,11 +83,14 @@ export function addToPhone(
   page.ble = {
     ...phone,
     ...Object.fromEntries(
-      Object.keys(own).map((call) => [
-        call,
-        (id: string, ...rest: unknown[]) =>
-          (id === peripheral.id ? own : others)[call](id, ...rest),
-      ]),
+      Object.keys(own)
+        // The calls with a promise stay those of the phone.
+        .filter((call) => call !== 'withPromises')
+        .map((call) => [
+          call,
+          (id: string, ...rest: unknown[]) =>
+            (id === peripheral.id ? own : others)[call](id, ...rest),
+        ]),
     ),
     startScanWithOptions: (services, options, found) => {
       phone.startScanWithOptions(services, options, found);

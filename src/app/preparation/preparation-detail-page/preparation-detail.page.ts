@@ -11,11 +11,9 @@ import {
 import { ActivatedRoute } from '@angular/router';
 
 import {
-  IonButton,
   IonContent,
   IonFooter,
   IonHeader,
-  IonIcon,
   IonModalToken,
   NavController,
 } from '@ionic/angular';
@@ -26,6 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -51,13 +50,11 @@ import { PreparationDetailViewComponent } from './preparation-detail-view.compon
     TranslatePipe,
     DetailBarComponent,
     PreparationDetailViewComponent,
-    IonButton,
+    SaveLineComponent,
     IonContent,
     IonFooter,
     IonHeader,
-    IonIcon,
   ],
-  styleUrl: './preparation-detail.page.scss',
   template: `
     <ion-header>
       @if (preparation(); as shown) {
@@ -86,17 +83,12 @@ import { PreparationDetailViewComponent } from './preparation-detail-view.compon
     </ion-content>
     @if (main(); as action) {
       <ion-footer class="ion-no-border">
-        <div class="foot">
-          <ion-button
-            class="bq-primary"
-            color="accent"
-            expand="block"
-            (click)="act(action.role)"
-          >
-            <ion-icon slot="start" [name]="action.icon" aria-hidden="true" />
-            {{ action.translationKey | translate }}
-          </ion-button>
-        </div>
+        <app-save-line
+          detail
+          [icon]="action.icon"
+          [label]="action.translationKey"
+          (save)="act(action.role)"
+        />
       </ion-footer>
     }
   `,

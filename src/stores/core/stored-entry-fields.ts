@@ -48,3 +48,22 @@ export function asText(value: unknown): string {
   }
   return typeof value === 'string' ? value : '';
 }
+
+/** The uuid of a stored entry; undefined for a damaged one without. */
+export function uuidOf(entry: unknown): unknown {
+  return (entry as { config?: { uuid?: unknown } | null } | null)?.config?.uuid;
+}
+
+/** The uuids that more than one of the entries has. */
+export function sharedUuids(entries: readonly unknown[]): Set<unknown> {
+  const seen = new Set<unknown>();
+  const shared = new Set<unknown>();
+  for (const entry of entries) {
+    const uuid = uuidOf(entry);
+    if (seen.has(uuid)) {
+      shared.add(uuid);
+    }
+    seen.add(uuid);
+  }
+  return shared;
+}

@@ -4,6 +4,7 @@ import { BlackcoffeeScale } from './blackcoffeeScale';
 import { LimitedPeripheralData, PeripheralData } from './ble.types';
 import { BluetoothScale } from './bluetoothDevice';
 import { BookooScale } from './bokooScale';
+import { BookooMotto } from './bookooMotto';
 import { BookooPressure } from './bookooPressure';
 import { CoffeeSensorPressure } from './coffeeSensorPressure';
 import { CoffeeSensorTemperature } from './coffeeSensorTemperature';
@@ -22,6 +23,7 @@ import { FelicitaScale } from './felicitaScale';
 import { FutulaScale } from './futulaScale';
 import { GeisingerPressure } from './geisingerPressure';
 import { GeisingerThermometer } from './geisingerThermometer';
+import { GrinderDevice } from './grinderBluetoothDevice';
 import { InkbirdIbbqThermometer } from './inkbirdIbbqThermometer';
 import { InkbirdIht2pbThermometer } from './inkbirdIht2pbThermometer';
 import { InkbirdInt11IBThermometer } from './inkbirdInt11IBThermometer';
@@ -43,6 +45,7 @@ import { TimemoreScale } from './timemoreScale';
 import { TransducerDirectPressure } from './transducerDirectPressure';
 import {
   BluetoothTypes,
+  GrinderType,
   PressureType,
   RefractometerType,
   ScaleType,
@@ -56,6 +59,7 @@ export { BluetoothScale, SCALE_TIMER_COMMAND } from './bluetoothDevice';
 export * from './common';
 export {
   BluetoothTypes,
+  GrinderType,
   MachineType,
   PressureType,
   RefractometerType,
@@ -129,6 +133,10 @@ const REFRACTOMETERS: Devices<RefractometerType, RefractometerDevice> = [
   [RefractometerType.R2, DiFluidR2Refractometer],
 ];
 
+const GRINDERS: Devices<GrinderType, GrinderDevice> = [
+  [GrinderType.BOOKOO_MOTTO, BookooMotto],
+];
+
 /**
  * A device that is a pressure sensor and a thermometer at once, over one
  * connection. Not the ESPROFILE, which sends both values in one characteristic.
@@ -160,7 +168,13 @@ function make<T, D>(
 export function deviceTypeOf(
   kind: BluetoothTypes,
   advertised: LimitedPeripheralData,
-): ScaleType | PressureType | TemperatureType | RefractometerType | undefined {
+):
+  | ScaleType
+  | PressureType
+  | TemperatureType
+  | RefractometerType
+  | GrinderType
+  | undefined {
   switch (kind) {
     case BluetoothTypes.SCALE:
       return typeIn(SCALES, advertised);
@@ -170,6 +184,8 @@ export function deviceTypeOf(
       return typeIn(TEMPERATURE_DEVICES, advertised);
     case BluetoothTypes.TDS:
       return typeIn(REFRACTOMETERS, advertised);
+    case BluetoothTypes.GRINDER:
+      return typeIn(GRINDERS, advertised);
     default:
       return undefined;
   }
@@ -201,4 +217,11 @@ export function makeRefractometerDevice(
   data: PeripheralData,
 ): RefractometerDevice | null {
   return make(REFRACTOMETERS, type, data);
+}
+
+export function makeGrinderDevice(
+  type: GrinderType,
+  data: PeripheralData,
+): GrinderDevice | null {
+  return make(GRINDERS, type, data);
 }
