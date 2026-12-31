@@ -75,10 +75,12 @@ describe('settings of the Bluetooth devices', () => {
       );
     });
 
-    it('no longer shows the negative values filter, which was fixed off', () => {
-      expect(
-        harness.element.querySelector('[id="scale.ignoreNegative"]'),
-      ).toBeNull();
+    it('no longer shows the filters of negative and anomaly values, which were fixed off', () => {
+      for (const id of ['scale.ignoreNegative', 'scale.ignoreAnomalies']) {
+        expect(harness.element.querySelector(`[id="${id}"]`))
+          .withContext(id)
+          .toBeNull();
+      }
     });
   });
 

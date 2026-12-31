@@ -170,15 +170,6 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       searchKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE',
     },
     {
-      id: 'scale.ignoreAnomalies',
-      kind: 'toggle',
-      // Fixed off in the app; the search must not switch it either.
-      onlyInPlace: true,
-      field: 'bluetooth_ignore_anomaly_values',
-      labelKey: 'IGNORE_ANOMALY_VALUES',
-      descKey: 'IGNORE_ANOMALY_VALUES_DESCRIPTION',
-    },
-    {
       id: 'scale.ignoreWeightButton',
       kind: 'toggle',
       field: 'bluetooth_scale_ignore_weight_button_active',

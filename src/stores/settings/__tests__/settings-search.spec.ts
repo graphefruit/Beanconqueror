@@ -52,6 +52,11 @@ describe('settings search', () => {
     expect(hit(hits, 'scale.tareOnOpen')?.usedEnglishFallback).toBeFalse();
   });
 
+  it('finds nothing for the anomaly values, whose filter is gone', () => {
+    expect(searchSettings('anomalie', de, en, defaults)).toEqual([]);
+    expect(searchSettings('anomaly', en, en, defaults)).toEqual([]);
+  });
+
   it('finds the numeric keyboard by "Zahlentastatur"', () => {
     const hits = searchSettings('zahlentastatur', de, en, defaults);
     expect(hits[0]?.id).toBe('brew.numericGrindKeyboard');

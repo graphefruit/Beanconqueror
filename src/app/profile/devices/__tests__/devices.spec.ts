@@ -355,7 +355,7 @@ describe('devices group', () => {
     }
 
     const MODE_HINT =
-      'V3 uses the official Acaia Open Protocol and is recommended for all Acaia scales. Only switch to an older mode if your scale has connection issues.';
+      'V3 is recommended for all Acaia scales. Use an older mode only if the connection causes trouble.';
 
     it('shows the Acaia connection mode on Android without scales and hides the heartbeat in the open protocol mode', async () => {
       await show(

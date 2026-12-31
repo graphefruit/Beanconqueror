@@ -176,6 +176,8 @@ const EXEMPT: Record<string, string> = {
   show_archived_waters: 'no control',
   bluetooth_ignore_negative_values:
     'its control was fixed off and is gone; the value stays stored',
+  bluetooth_ignore_anomaly_values:
+    'its control was fixed off and is gone; the value stays stored',
   brew_timer_show_hours: 'set in the time popover of the brew form',
   brew_timer_show_minutes: 'set in the time popover of the brew form',
   known_bluetooth_devices: 'listed inside the pairing entry of each device',
@@ -306,10 +308,6 @@ describe('settings registry', () => {
         .withContext(id)
         .toBe('/home/profile/settings/datenschutz/webhook');
     }
-  });
-
-  it('lets the search not switch the value filter that is fixed off', () => {
-    expect(settingEntry('scale.ignoreAnomalies')?.onlyInPlace).toBeTrue();
   });
 
   it('lets the search not switch a switch that sets two values', () => {
