@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Preenche previamente o peso pretendido sempre que iniciar uma infusão. Ainda assim, pode alterá-lo em cada infusão. Defina como 0 para desativar.",
         "PREDICTIVE_MODE": "Paragem preditiva (aprende com cada preparação)",
         "PREDICTIVE_MODE_TOOLTIP": "Em vez de disparar exatamente no peso desejado, o aplicativo dispara um pouco antes para compensar o gotejamento. O tempo de antecedência é aprendido automaticamente a cada extração — configurado para 36g, a primeira extração entrega 38g, a próxima extração cerca de 37g, convergindo para 36g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

@@ -1746,5 +1746,8 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Forhåndsutfyller målvekt hver gang du starter et brygg. Du kan fortsatt overstyre den per brygg. Angi 0 for å deaktivere.",
         "PREDICTIVE_MODE": "Prediktiv stopp (lærer av hvert brygg)",
         "PREDICTIVE_MODE_TOOLTIP": "I stedet for å avslutte nøyaktig ved målvekten, avslutter appen litt tidlig for å kompensere for drypp-gjennomstrømning. Forsinkelsestiden læres automatisk på tvers av brygg – sett 36 g, første shot gir 38 g, neste shot ~37 g, og konvergerer mot 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D.\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
+    "STATISTIC_AXIS_DAY": "D."
 }

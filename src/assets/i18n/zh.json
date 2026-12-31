@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "每次开始冲泡时都会预先填充目标重量。您仍然可以在每次冲泡时手动调整。设置为 0 可禁用此功能。",
         "PREDICTIVE_MODE": "预测性停止（从每次冲泡中学习）",
         "PREDICTIVE_MODE_TOOLTIP": "这款应用不会精确控制咖啡粉的重量，而是会提前一点进行萃取，以补偿滴漏。萃取提前量会根据每次萃取的咖啡粉量自动调整——例如，设定目标重量为 36 克，第一次萃取量为 38 克，第二次约为 37 克，最终稳定在 36 克。"
-    }
+    },
+    "PREPARATION_LIST_DATE": "MMMD日",
+    "PREPARATION_LIST_DATE_YEAR": "YYYY年MMMD日"
 }

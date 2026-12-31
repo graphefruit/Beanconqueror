@@ -1746,5 +1746,8 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Při každém spuštění vaření se přednastaví cílová hmotnost. Tuto hodnotu lze u každého vaření individuálně změnit. Chcete-li tuto funkci deaktivovat, nastavte hodnotu na 0.",
         "PREDICTIVE_MODE": "Prediktivní zastavení (učí se z každého vaření)",
         "PREDICTIVE_MODE_TOOLTIP": "Místo toho, aby aplikace dávkovala přesně cílovou hmotnost, spouští dávkování o něco dříve, aby kompenzovala prosakování. Časový předstih se automaticky učí na základě jednotlivých dávek – při nastavení 36 g je první dávka 38 g, další ~37 g, až se hodnota ustálí na 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D.\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
+    "STATISTIC_AXIS_DAY": "D."
 }

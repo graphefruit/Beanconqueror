@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Vult het doelgewicht automatisch in bij elke nieuwe bereiding. Je kunt het per bereiding nog aanpassen. Zet op 0 om uit te schakelen.",
         "PREDICTIVE_MODE": "Voorspellende stop (leert van elke zetbeurt)",
         "PREDICTIVE_MODE_TOOLTIP": "In plaats van precies bij het doelgewicht te stoppen, stuurt de app het signaal iets eerder om te compenseren voor wat er nog nadruppelt. Hoeveel eerder, leert de app vanzelf per shot: stel je 36 g in, dan levert het eerste shot 38 g, het volgende ~37 g, en zo kom je steeds dichter bij 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

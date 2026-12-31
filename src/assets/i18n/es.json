@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Fija el peso objetivo cada vez que inicias una preparación. Aun así, puedes modificarlo en cada preparación. Establece el valor en 0 para desactivarlo.",
         "PREDICTIVE_MODE": "Parada predictiva (aprende en cada preparación)",
         "PREDICTIVE_MODE_TOOLTIP": "En lugar deparar la extracción exactamente en el peso objetivo, la aplicación estima parar ligeramente antes para compensar el goteo. El tiempo de anticipación se aprende automáticamente a lo largo de los disparos: si se establece en 36 g, el primer disparo lanza 38 g, el siguiente unos 37 g, y así sucesivamente hasta finalmente conseguir los 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

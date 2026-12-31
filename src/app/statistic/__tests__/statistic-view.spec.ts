@@ -1,9 +1,13 @@
 import moment from 'moment';
 
 import 'moment/locale/de';
+import 'moment/locale/fr';
+import 'moment/locale/ja';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import fr from '../../../assets/i18n/fr.json';
+import ja from '../../../assets/i18n/ja.json';
 import {
   BarsData,
   ColumnsData,
@@ -499,6 +503,42 @@ describe('statistic views', () => {
             context({ texts: german }),
           ).axis?.map((label) => label.text),
         ).toEqual(['1.\u00a0Nov.', '2.']);
+      } finally {
+        moment.locale(before);
+      }
+    });
+
+    it('writes the first day of a chart in the order of the other languages', () => {
+      const before = moment.locale();
+      try {
+        for (const [language, file, first] of [
+          ['fr', fr, '1\u00a0mars'],
+          ['ja', ja, '3月1日'],
+        ] as const) {
+          moment.locale(language);
+          const translate = fileTranslator({ ...en, ...file });
+          const days: ColumnsData = {
+            kind: 'columns',
+            unit: 'day',
+            quantity: 'brews',
+            points: [
+              { at: at('2026-03-01T10:00:00'), value: 1 },
+              { at: at('2026-03-02T10:00:00'), value: 1 },
+            ],
+            total: 2,
+          };
+          expect(
+            chartView(
+              'brews.perDay',
+              days,
+              context({
+                texts: { language, dateFormat: 'DD.MM.YYYY', translate },
+              }),
+            ).axis?.map((label) => label.text),
+          )
+            .withContext(language)
+            .toEqual([first, '2']);
+        }
       } finally {
         moment.locale(before);
       }

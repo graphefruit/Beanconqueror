@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Pre-fills the target weight each time you start a brew. You can still override it per-brew. Set to 0 to disable.",
         "PREDICTIVE_MODE": "Predictive stop (learns from each brew)",
         "PREDICTIVE_MODE_TOOLTIP": "Instead of firing at exactly the target weight, the app fires slightly early to compensate for drip-through. The lead time is learned automatically across shots — set 36g, first shot delivers 38g, next shot ~37g, converging to 36g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "MMMD日",
+    "PREPARATION_LIST_DATE_YEAR": "YYYY年MMMD日"
 }

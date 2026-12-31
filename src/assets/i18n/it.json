@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Imposta il peso target ogni volta che si avvia un'estrazione. È comunque possibile modificarlo per ogni singola erogazione. Impostare su 0 per disattivare.",
         "PREDICTIVE_MODE": "Arresto predittivo (apprende da ogni estrazione)",
         "PREDICTIVE_MODE_TOOLTIP": "Invece di erogare esattamente il peso target, l'estrazione viene fermata con un leggero anticipo per compensare eventuali gocciolamenti. L'anticipo viene impostato automaticamente tra estrazioni. Ad esempio: se impostando 36g di target, la prima erogazione produce 38g, la successiva produrrà circa 37g, etc fino a raggiungere un valore finale di 36g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

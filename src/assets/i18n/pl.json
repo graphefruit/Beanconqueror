@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Przy każdym rozpoczęciu parzenia ustawia wstępnie docelową wagę. Nadal można tę wartość zmienić dla poszczególnych cykli parzenia. Aby wyłączyć tę funkcję, należy ustawić wartość 0.",
         "PREDICTIVE_MODE": "Zatrzymanie predykcyjne (uczy się na podstawie każdego zaparzenia)",
         "PREDICTIVE_MODE_TOOLTIP": "Zamiast strzelać dokładnie z docelową siłą, aplikacja odpala strzał nieco wcześniej, aby skompensować efekt przesiąkania. Czas wyprzedzenia jest automatycznie obliczany dla każdego strzału — ustaw 36 g, pierwszy strzał daje 38 g, kolejny ~37 g, a następnie zbiega się do 36 g."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

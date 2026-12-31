@@ -1605,5 +1605,8 @@
                 "Drobné opravy a vylepšenia"
             ]
         }
-    }
+    },
+    "PREPARATION_LIST_DATE": "D.\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
+    "STATISTIC_AXIS_DAY": "D."
 }

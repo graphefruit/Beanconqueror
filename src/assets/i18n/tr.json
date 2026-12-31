@@ -1746,5 +1746,7 @@
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Her demleme başladığında hedef ağırlığı otomatik olarak doldurur. İsterseniz her demlemede bunu geçersiz kılabilirsiniz (değiştirebilirsiniz). Devre dışı bırakmak için 0 yapın.",
         "PREDICTIVE_MODE": "Tahmini Durdurma (her demlemeden öğrenir)",
         "PREDICTIVE_MODE_TOOLTIP": "Uygulama, tam hedef ağırlığa ulaşıldığında durmak yerine, akış sonrasında damlamaya devam eden kahveyi hesaba katarak biraz daha erken durdurma yapar. Bu ön süreli durdurma her shot'ta otomatik olarak öğrenilir: Örneğin 36g ayarlanır; ilk shot 38g, sonrakiler ~37g verir ve zamanla tam 36g'a oturur."
-    }
+    },
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }

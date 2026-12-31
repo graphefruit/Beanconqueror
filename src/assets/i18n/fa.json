@@ -1874,5 +1874,7 @@
     },
     "PAGE_SETTINGS_DISPLAY_CALENDAR": "تقویم نمایشی (کارت‌های تاریخ)",
     "CALENDAR_GREGORIAN": "میلادی",
-    "CALENDAR_PERSIAN": "هجری شمسی"
+    "CALENDAR_PERSIAN": "هجری شمسی",
+    "PREPARATION_LIST_DATE": "D\u00a0MMM",
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
 }
