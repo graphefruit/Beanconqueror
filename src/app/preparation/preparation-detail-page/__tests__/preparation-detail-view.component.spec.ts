@@ -13,6 +13,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { freezeInDev } from '../../../../stores/core/read-only';
 import { storedPreparation } from '../../../../stores/preparations/__tests__/preparation-fixtures';
@@ -64,12 +65,14 @@ function brew(uuid: string, at: number, values: Record<string, unknown>) {
 
 describe('PreparationDetailViewComponent', () => {
   let brews: Record<string, unknown>[];
+  let settings: Settings;
   let detailBrew: jasmine.Spy;
   let viewPhotos: jasmine.Spy;
 
   beforeEach(() => {
     jasmine.clock().install();
     jasmine.clock().mockDate(NOW.toDate());
+    settings = new Settings();
     brews = [
       brew('b1', YESTERDAY, { rating: 4.5 }),
       brew('b2', TODAY, { rating: 3, bean: 'brazil' }),
@@ -114,7 +117,7 @@ describe('PreparationDetailViewComponent', () => {
         },
         {
           provide: SettingsStore,
-          useValue: { settings: signal(new Settings()) },
+          useValue: { settings: signal(settings) },
         },
         { provide: UIBrewHelper, useValue: { detailBrew } },
         { provide: UIImage, useValue: { viewPhotos } },
@@ -191,6 +194,23 @@ describe('PreparationDetailViewComponent', () => {
       '· 6.2 kg',
       '· Mean 3.8',
     ]);
+  });
+
+  it('breaks a part wider than the line between its words', async () => {
+    brews = [brew('b1', NOW.clone().subtract(300, 'days').unix(), {})];
+    const root = (await render(v60())).nativeElement as HTMLElement;
+    document.body.append(root);
+    root.style.setProperty('--bq-type-caption', '28px');
+
+    const part = root.querySelectorAll<HTMLElement>('.use .part')[1];
+    expect(text(part)).toMatch(/^· last \d\d\.\d\d\.\d{4} \d+:\d\d$/);
+    root.style.setProperty('--bq-gutter', '0px');
+    root.style.width = '180px';
+    expect(part.scrollWidth).toBeLessThanOrEqual(180);
+    expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
+      root.getBoundingClientRect().right,
+    );
+    root.remove();
   });
 
   it('names a type of a newer app as an own method', async () => {
@@ -310,6 +330,23 @@ describe('PreparationDetailViewComponent', () => {
 
     expect(text(root.querySelector('.navrow .sub'))).toBe(
       `${inForm} fields · none preset`,
+    );
+  });
+
+  // The template starts it for all methods, by what the template takes over.
+  it('counts what a new brew takes over by the template, with its own switch off', async () => {
+    settings.manage_parameters.set_last_coffee_brew = true;
+    for (const key of BREW_ORDER_FIELDS) {
+      Object.assign(settings.default_last_coffee_parameters, {
+        [key]: key === 'grind_size',
+      });
+    }
+
+    const root = (await render(v60({ use_custom_parameters: true })))
+      .nativeElement as HTMLElement;
+
+    expect(text(root.querySelector('.navrow .sub'))).toMatch(
+      /^\d+ fields · 1 preset$/,
     );
   });
 

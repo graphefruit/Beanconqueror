@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -9,17 +9,26 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import {
   BREW_ORDER_FIELDS,
   newInstallBrewOrder,
 } from '../../../../stores/brews/brew-field-order-rules';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewFieldPreviewComponent } from '../brew-field-preview.component';
 
 describe('BrewFieldPreviewComponent', () => {
+  let template: Settings;
+
   beforeEach(() => {
+    template = new Settings();
     TestBed.configureTestingModule({
       imports: [BrewFieldPreviewComponent],
-      providers: [provideTranslateService(), provideZonelessChangeDetection()],
+      providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        { provide: SettingsStore, useValue: { settings: signal(template) } },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
@@ -31,6 +40,7 @@ describe('BrewFieldPreviewComponent', () => {
     const preparation = new Preparation();
     preparation.name = 'V60 02';
     preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
+    preparation.use_custom_parameters = true;
     for (const key of BREW_ORDER_FIELDS) {
       (preparation.manage_parameters as unknown as Record<string, boolean>)[
         key
@@ -54,10 +64,28 @@ describe('BrewFieldPreviewComponent', () => {
     return fixture;
   }
 
+  /** An old method that was stored before it had a style. */
+  function oldPortafilter(): Preparation {
+    const preparation = method();
+    preparation.type = PREPARATION_TYPES.PORTAFILTER;
+    preparation.style_type = undefined;
+    preparation.manage_parameters.brew_quantity = true;
+    return preparation;
+  }
+
   const texts = (fixture: ComponentFixture<unknown>, selector: string) =>
     [...(fixture.nativeElement as HTMLElement).querySelectorAll(selector)].map(
       (element) => element.textContent?.replace(/\s+/g, ' ').trim(),
     );
+
+  it('shows the form of the type for an old method without a style', async () => {
+    const fixture = await render(oldPortafilter());
+
+    // An espresso has no brew quantity.
+    expect(texts(fixture, '.field .label')).not.toContain(
+      de.BREW_DATA_BREW_QUANTITY,
+    );
+  });
 
   it('shows the fields of the form in its order, the blocks before the first measured one', async () => {
     const fixture = await render(method());
@@ -132,6 +160,33 @@ describe('BrewFieldPreviewComponent', () => {
         (part) => part.closest('[aria-hidden="true"]'),
       ),
     ).toBeTrue();
+  });
+
+  it('shows as preset what the template takes over where the own switch is off', async () => {
+    template.manage_parameters.set_last_coffee_brew = true;
+    template.default_last_coffee_parameters.brew_time = false;
+    const fixture = await render(method());
+
+    expect(texts(fixture, '.src')).toEqual([
+      'Vorbelegt wie letzte Brühung · 2 Felder',
+    ]);
+    expect(texts(fixture, '.field .value').slice(0, 2)).toEqual([
+      'Kiambu AA',
+      '24 Klicks',
+    ]);
+  });
+
+  it('leaves out the first drip of a filter that follows the template, as its form does', async () => {
+    const preparation = method();
+    preparation.manage_parameters.coffee_first_drip_time = true;
+    expect(texts(await render(preparation), '.field .label')).toContain(
+      de.BREW_DATA_COFFEE_FIRST_DRIP_TIME,
+    );
+
+    preparation.use_custom_parameters = false;
+    expect(texts(await render(preparation), '.field .label')).not.toContain(
+      de.BREW_DATA_COFFEE_FIRST_DRIP_TIME,
+    );
   });
 
   it('names the block after the machine of the method', async () => {

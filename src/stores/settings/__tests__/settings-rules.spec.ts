@@ -5,10 +5,16 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { beanCardSource } from '../../beans/bean-field-rows-rules';
+import { brewCardSource } from '../../brews/brew-card-rules';
 import {
   DEFAULT_BREW_FIELD_ORDER,
   readBrewFieldOrder,
 } from '../../brews/brew-field-order-rules';
+import {
+  cardLevelSections,
+  CardLevelSource,
+} from '../../core/card-level-rules';
 import { DeepReadonly } from '../../core/read-only';
 import {
   aiProviderChange,
@@ -86,6 +92,43 @@ describe('settings rules', () => {
         rating: false,
         note: false,
       });
+    });
+
+    it('starts both cards with five of six values in standard', () => {
+      const created = withPatch<ISettings>(plain(), newInstallationSettings());
+      const standardOf = <K extends string>(source: CardLevelSource<K>) =>
+        cardLevelSections(source)
+          .find(({ group }) => group === 'standard')
+          .rows.map(({ key }) => key)
+          .sort();
+
+      expect(standardOf(brewCardSource(created, false))).toEqual([
+        'brew_beverage_quantity',
+        'brew_temperature',
+        'brew_time',
+        'grind_size',
+        'rating',
+      ]);
+      // An espresso has its beverage in compact and no water.
+      expect(standardOf(brewCardSource(created, true))).toEqual([
+        'brew_temperature',
+        'brew_time',
+        'grind_size',
+        'rating',
+      ]);
+      expect(standardOf(beanCardSource(created))).toEqual([
+        'aromatics',
+        'bean_roasting_type',
+        'rating',
+        'roast_range',
+        'roaster',
+      ]);
+      const over = [
+        ...cardLevelSections(brewCardSource(created, false)),
+        ...cardLevelSections(brewCardSource(created, true)),
+        ...cardLevelSections(beanCardSource(created)),
+      ].filter((section) => section.over);
+      expect(over).toEqual([]);
     });
 
     it('gives a new copy each time', () => {

@@ -1237,6 +1237,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A brew card in a view: rating in the head, compact line, recipe pairs   | `brewCardView()`                                                       | `src/app/brew/brew-card/brew-card-texts.ts`                   |
 | The values of a card as a grid (columns by the card's width)            | `app-card-values` (pairs, `hiddenIn`), `fullAmong()`, `valuesAsList()` | `src/components/ui/card-values/`                              |
 | A brew card in a list with the heads of its day, opening and actions    | `app-brew-card-row`, `BrewCards`                                       | `src/app/brew/brew-card-row/`                                 |
+| Filter brews in the sheet of a list: properties, rating, boxes, chips   | `BrewFilterParts`                                                      | `src/app/brew/brew-filter/brew-filter-parts.ts`               |
 | Heads of days and months of the brew list sorted by date                | `withDayHeads()` (in the first card row of a day), `app-brew-day-head` | `brew-list-view-rules.ts`, `src/app/brew/brew-day-head/`      |
 | Day and month of a time on this device; a stored time made safe         | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                             | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
@@ -1299,6 +1300,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Line below a bean name (what yields, age or since); origin as one text  | `beanLine()`, `beanOrigin()`                                           | `src/stores/beans/bean-card-rules.ts`                         |
 | A number stored as text ("250", "12,50") read as a number               | `storedNumber()`, `numberField()`                                      | `src/classes/storedFields.ts`, `stored-entry-fields.ts`       |
 | A yes or no stored as text or number ("no", 1), or of an Excel cell     | `storedYesNo()`                                                        | `src/classes/storedFields.ts`                                 |
+| The texts of a stored list, when it may be null or hold other values    | `storedTexts()`                                                        | `src/classes/storedFields.ts`                                 |
+| Which bags are the same coffee; a bag frozen in portions counts once    | `packGroups()`, `packGroupKey()`, `bagKey()`                           | `src/stores/beans/pack-group-rules.ts`                        |
+| Entries by a key, in stored order (`Map.groupBy` needs iOS 17.4)        | `groupedBy()`                                                          | `src/stores/core/grouped-by.ts`                               |
 | A missing value at its place ("–"); a note as a cell                    | `heldEmpty()`, `noteCells()`                                           | `src/stores/core/value-text.ts`                               |
 | Line below the title in two lines, short forms, parts that yield        | `app-list-row fitSubline`, `sublineFit()`                              | `src/components/ui/list-row/`                                 |
 | A count that changes with the size of the window                        | `windowSizes()`                                                        | `src/classes/angular/window-size.ts`                          |
@@ -1347,6 +1351,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
 | The heading of a card of the brew form: its text and its sign           | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
+| What a new or a repeated brew takes over with a method                  | `takeOver()`, `injectTakeOver()`, `brewFieldSummary()`                 | `brew-takeover-rules.ts`, `custom-parameter-editor.ts`        |
 | A field of a brew in the form, by its kind; a card of such fields       | `app-brew-field`, `app-fields-card` with a `FieldView`                 | `src/app/brew/brew-form/fields/`, `cards/`                    |
 | The box of such a field, typed or only read, with keys at its end       | `app-field-cell` with `<button bqEnd>`                                 | `src/app/brew/brew-form/fields/`                              |
 | The room around the boxes of a card, in the form and in its preview     | mixin `boxes`                                                          | `src/theme/_paper-card.scss`                                  |
@@ -1406,6 +1411,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A row that is one key, in a card or in a sheet                          | mixin `look`                                                           | `src/theme/_row-key.scss`                                     |
 | A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
+| A cost with the decimals and the symbol of its currency                 | `costValue()`                                                          | `src/stores/core/value-text.ts`                               |
+| Whether a filter brew can have two weights, by the scale set up         | `hasTwoWeights()`                                                      | `src/stores/settings/second-weight-rules.ts`                  |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
 | One of a few short words (segment), "More fields · n"                   | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
 | Roast degree as five colour fields                                      | `app-roast-swatches`                                                   | `src/components/ui/roast-swatches/`                           |
@@ -1414,6 +1421,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | An empty origin of a bean                                               | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
 | Focus an element Ionic has not rendered or shown yet                    | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                         | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
+| Scroll an element into view after the render that moves it              | `revealAfterRender()`                                                  | `src/services/a11y/focus-when-shown.ts`                       |
 | Whether the page around a component can be seen by the user             | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
 | Take what is still typed in a field before a key does something         | `leaveField()`                                                         | `src/services/a11y/leave-field.ts`                            |
 | Whether somebody types in the form of a brew, for what would move there | `FormTyping.isTyping()`                                                | `src/app/brew/brew-form/form-typing.ts`                       |
@@ -1423,6 +1431,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A line that does with fewer words before it wraps, by what fits into it | `fitLine()`, again with `refitOnResize()`                              | `src/components/ui/brew-bar/`, `src/classes/angular/`         |
 | Suggestions while typing in a field, or with its focus (combobox)       | `app-typeahead` (`onFocus`), `combobox.ts`; in a cell `suggestOnFocus` | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                  | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
+| The last grind size entered in brews, an empty one or 0 is none         | `lastEnteredGrind()`, `enteredGrind()`                                 | `src/stores/mills/last-grind.ts`                              |
 | Count values across entries, without blanks                             | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
@@ -1782,5 +1791,5 @@ the maintainer decides to use it, and only if the fallback build passed its test
       the backups in `pre-import/` stay. Unlike 9.0, 8.8 deletes daily backups older than eight
       days. Entries added or changed in 8.8 have no or outdated change info.
 - [ ] The fixed 9.0 (for example 9.0.2) adds a new data update step that fills in the missing
-      change info, after the backup like every update step. UPDATE_16 to UPDATE_21 count as done
+      change info, after the backup like every update step. UPDATE_16 to UPDATE_22 count as done
       and do not run again.

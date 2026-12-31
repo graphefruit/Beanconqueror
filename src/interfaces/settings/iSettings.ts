@@ -75,6 +75,11 @@ export interface ISettings {
   bean_visible_list_view_parameters: IBeanParameter;
   /** The views of the bean card; missing as delivered. */
   bean_card_view?: ICardView<keyof IBeanParameter>;
+  /**
+   * Suggestions to join bags of the same coffee the user has declined:
+   * `name:<search key>` or `bag:<bagKey>`.
+   */
+  bean_pack_suggestions_declined: string[];
   matomo_analytics: boolean;
   matomo_analytics_id: string;
   matomo_analytics_last_question: number;

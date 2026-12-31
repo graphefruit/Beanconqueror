@@ -6,6 +6,7 @@ import { IBean } from '../../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { ingestBean } from '../../../../stores/beans/bean.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store';
 import { BeanPageHarness } from '../../../../test-utils/bean-page-harness';
@@ -94,6 +95,7 @@ function fullBean(uuid = 'full'): IBean {
     unfrozenDate: '2026-01-04T10:00:00.000Z',
     frozenId: 'abc123',
     frozenGroupId: 'group-1',
+    packGroupId: 'pack-group',
     frozenStorageType: 'ZIP_LOCK' as IBean['frozenStorageType'],
     frozenNote: 'top shelf',
     bestDate: '2026-02-01T10:00:00.000Z',
@@ -474,6 +476,124 @@ describe('BeanFormComponent', () => {
         'Please enter a name for these beans.',
       );
       expect(name?.querySelector('[aria-invalid="true"]')).not.toBeNull();
+    });
+
+    describe('a roast date in the future', () => {
+      const FUTURE = 'The roast date is in the future.';
+      const TODAY = new Date(2026, 11, 20, 12).getTime();
+      const day = (date: number, hour = 0) =>
+        new Date(2026, 11, date, hour).toISOString();
+      const row = (element: HTMLElement) =>
+        element.querySelector('#bean-form-roastingDate');
+
+      beforeEach(() => {
+        spyOn(Date, 'now').and.returnValue(TODAY);
+        TestBed.inject(AppClock).tick();
+      });
+
+      it('is said at once at the field of a new bean and holds up saving, with the focus on it', async () => {
+        const { page, element, render } = await harness.open({});
+        const writes = harness.db.writes('BEANS');
+        page.draft.update((draft) => ({
+          ...draft,
+          name: 'Early',
+          roastingDate: day(21),
+        }));
+        await render();
+        expect(row(element)?.textContent).toContain(FUTURE);
+        expect(row(element)?.classList).toContain('error');
+        const scroll = spyOn(Element.prototype, 'scrollIntoView');
+
+        await page.save();
+        await render();
+
+        expect(harness.db.writes('BEANS')).toBe(writes);
+        expect(harness.announce).toHaveBeenCalledWith(FUTURE);
+        expect(document.activeElement).toBe(
+          element.querySelector('#bean-form-roastingDate .date'),
+        );
+        // With the message, which is below the button.
+        expect(scroll.calls.all().map(({ object }) => object)).toEqual([
+          row(element),
+        ]);
+      });
+
+      it('is saved once it is today, or removed', async () => {
+        for (const roastingDate of [day(20, 23), '']) {
+          const { page, element, render } = await harness.open({});
+          page.draft.update((draft) => ({
+            ...draft,
+            name: `Roasted ${roastingDate}`,
+            roastingDate,
+          }));
+          await render();
+          expect(row(element)?.textContent).not.toContain(FUTURE);
+
+          await page.save();
+
+          expect(
+            harness.db
+              .entries<IBean>('BEANS')
+              .some((bean) => bean.name === `Roasted ${roastingDate}`),
+          )
+            .withContext(roastingDate)
+            .toBeTrue();
+        }
+      });
+
+      it('is fine once its day has come while the form is open', async () => {
+        const { page } = await harness.open({});
+        const writes = harness.db.writes('BEANS');
+        page.draft.update((draft) => ({
+          ...draft,
+          name: 'Early',
+          roastingDate: day(21),
+        }));
+        (Date.now as jasmine.Spy).and.returnValue(TODAY + 86_400_000);
+
+        await page.save();
+
+        expect(harness.db.writes('BEANS')).toBe(writes + 1);
+      });
+
+      it('of a stored bean is only a hint until it is changed', async () => {
+        const { page, element, render } = await harness.open({
+          bean: ingestBean(
+            JSON.stringify({ ...fullBean(), roastingDate: day(22) }),
+          ),
+        });
+        expect(row(element)?.textContent).toContain(FUTURE);
+        expect(row(element)?.classList).not.toContain('error');
+        const writes = harness.db.writes('BEANS');
+
+        page.draft.update((draft) => ({ ...draft, roastingDate: day(23) }));
+        await page.save();
+        await render();
+        expect(harness.db.writes('BEANS')).toBe(writes);
+        expect(row(element)?.classList).toContain('error');
+
+        page.draft.update((draft) => ({
+          ...draft,
+          roastingDate: day(22),
+          note: 'Corrected',
+        }));
+        await page.save();
+        expect(harness.db.entry<IBean>('BEANS', 'full').note).toBe('Corrected');
+      });
+
+      it('may be the best date', async () => {
+        const { page } = await harness.open({});
+        const writes = harness.db.writes('BEANS');
+        page.draft.update((draft) => ({
+          ...draft,
+          name: 'Best later',
+          bestDate: day(31),
+        }));
+
+        await page.save();
+
+        expect(harness.db.writes('BEANS')).toBe(writes + 1);
+      });
     });
 
     it('shows the cost with the symbol of the currency of the settings', async () => {

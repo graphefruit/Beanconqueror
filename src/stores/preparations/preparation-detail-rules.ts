@@ -5,6 +5,7 @@ import {
   BrewFieldSummary,
   brewFieldSummary,
 } from '../brews/brew-field-summary-rules';
+import { StoredTemplateFields } from '../brews/brew-takeover-rules';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -118,26 +119,20 @@ export function showsNote(preparation: { readonly note: string }): boolean {
 
 /**
  * The own fields of the method: how many its form records and which of them
- * are preset, as its page of fields counts them; undefined for a method that
- * follows the template.
+ * a new brew takes over, as its page of fields counts them; undefined for a
+ * method that follows the template.
  */
 export function ownFieldSummary(
   preparation: DeepReadonly<IPreparation>,
+  settings: StoredTemplateFields,
 ): BrewFieldSummary | undefined {
   if (!preparation.use_custom_parameters) {
     return undefined;
   }
   return brewFieldSummary(
-    preparation,
-    styleOf(preparation) === PREPARATION_STYLE_TYPE.ESPRESSO,
+    { ...preparation, style_type: styleOf(preparation) },
+    settings,
   );
-}
-
-/** The number of own fields ("Fields · 12"); see `ownFieldSummary`. */
-export function ownFieldCount(
-  preparation: DeepReadonly<IPreparation>,
-): number | undefined {
-  return ownFieldSummary(preparation)?.inForm;
 }
 
 /** A part of the line of use, in the order it is shown. */

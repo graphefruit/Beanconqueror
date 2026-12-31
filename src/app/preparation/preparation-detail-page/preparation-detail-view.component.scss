@@ -64,15 +64,17 @@
   color: var(--bq-text-secondary);
 }
 
-// A line breaks only before "·": each part keeps its words together, and a
-// part is a box, so the line may break between parts without a space.
+// A line breaks before "·": each part is a box, so the line may break between
+// parts without a space. Within a part only where it is wider than the line,
+// between its words.
 .use {
   margin: var(--bq-space-2) var(--bq-gutter) 0;
 
   .part {
     display: inline-block;
+    max-width: 100%;
     margin-inline-end: 0.3em;
-    white-space: nowrap;
+    hyphens: manual;
   }
 
   .star {

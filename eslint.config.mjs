@@ -263,7 +263,6 @@ const OLD_UI_FILES = [
   'src/app/brew/brew-add/brew-add.component.ts',
   'src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts',
   'src/app/brew/brew-edit/brew-edit.component.ts',
-  'src/app/brew/brew-filter/brew-filter.component.ts',
   'src/app/brew/brew-flow/brew-flow.component.ts',
   'src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts',
   'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',

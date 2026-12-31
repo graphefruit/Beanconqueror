@@ -75,7 +75,9 @@ ion-list.all {
   }
 }
 
-// Room at the end of the sheet, above the home bar.
+// Off the last row of "All", as a card after another; room at the end of the
+// sheet, above the home bar.
 ion-list.ways {
+  margin-block-start: var(--bq-space-3);
   margin-block-end: calc(var(--bq-space-4) + var(--bq-sheet-inset));
 }

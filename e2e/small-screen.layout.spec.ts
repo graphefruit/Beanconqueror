@@ -289,6 +289,18 @@ const SCREENS: Screen[] = [
     seed: withLongScaleName,
   },
   {
+    // The curves to choose, with those of the second weight a filter scale records.
+    name: 'live graph',
+    open: fromDevices('live-graph'),
+    rows: true,
+    uncut: 'ion-checkbox [part="label"]',
+    seed: (data) => {
+      const settings: StoredSettings = data.SETTINGS[0];
+      settings.scale_id = 'AA:BB:CC:DD:EE:03';
+      settings.scale_type = 'TIMEMORESCALE';
+    },
+  },
+  {
     name: 'known devices',
     open: fromDevices('bekannte-geraete'),
     rows: true,

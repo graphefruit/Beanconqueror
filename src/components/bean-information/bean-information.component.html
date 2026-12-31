@@ -203,7 +203,7 @@
               <ion-col size="6">
                 <ion-label class="card-headline">{{"ROASTED_BEFORE" | translate}}</ion-label>
                 <br />
-                @if (!bean?.roastingDate) {
+                @if (ageInDays() === undefined) {
                 <ion-text>
                   -
                 </ion-text>

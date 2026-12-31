@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -42,6 +41,7 @@ import { BEAN_CODE_ACTION } from '../../../enums/beans/beanCodeAction';
 import { environment } from '../../../environments/environment';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { revealAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { nfcTagLink } from '../../../services/nfcService/nfc-tag-link';
 import { NFC_PORT, NfcState } from '../../../services/ports/nfc-port';
@@ -215,10 +215,7 @@ export class BeanInternalShareCodeGeneratorComponent {
   /** At 320 pt with large text the top of the sheet is scrolled away by then. */
   private show(outcome: { readonly ok: boolean; readonly text: string }): void {
     this.written.set(outcome);
-    afterNextRender(
-      () => this.outcome()?.nativeElement.scrollIntoView({ block: 'nearest' }),
-      { injector: this.injector },
-    );
+    revealAfterRender(this.injector, () => this.outcome()?.nativeElement);
   }
 
   private say(key: string, politeness: 'polite' | 'assertive'): void {

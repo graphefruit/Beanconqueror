@@ -73,6 +73,9 @@ function brewCardFields(
   );
 }
 
+/** For rows that are asked for the card alone. */
+const NOTHING_TAKEN = { fresh: [], repeated: [] };
+
 describe('brew-card-rules', () => {
   it('shows compact and six chosen values besides closed and four more open, in the order of the card', () => {
     expect(brewCardFields(all, all, form, false)).toEqual({
@@ -1066,7 +1069,7 @@ describe('a card as shipped, as an existing user has it', () => {
           expect(setCardLevel(source, key, 'none')).toBeDefined();
         }
         // The field list never locks a switch that is on.
-        for (const row of brewFieldRows(method, espresso)) {
+        for (const row of brewFieldRows(method, espresso, NOTHING_TAKEN)) {
           if (row.card?.on) {
             expect(row.card.locked).withContext(row.key).toBeFalse();
           }
@@ -1079,7 +1082,7 @@ describe('a card as shipped, as an existing user has it', () => {
         const source = brewCardSource(method, espresso);
         cardLevelSections(source);
         cardLevelKeys(source, 'standard', source.inForm);
-        brewFieldRows(method, espresso);
+        brewFieldRows(method, espresso, NOTHING_TAKEN);
         expect(JSON.stringify(method)).toBe(before);
       });
 

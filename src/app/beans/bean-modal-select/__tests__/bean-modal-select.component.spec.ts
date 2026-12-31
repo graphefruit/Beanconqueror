@@ -268,6 +268,7 @@ describe('BeanModalSelectComponent', () => {
       bean('Kenya', 'open', { roastingDate }),
       bean('Colombia', 'archive', { roastingDate }),
       bean('Peru', 'archive', { roastingDate }),
+      bean('Rwanda', 'open', { roastingDate: march(30).toISOString() }),
     ]);
     const lastBrewAt = march(8).getTime() / 1000;
     usage.set(new Map([['Colombia', { brews: 1, grams: 18, lastBrewAt }]]));
@@ -287,6 +288,7 @@ describe('BeanModalSelectComponent', () => {
       return [...text.matchAll(/\((\S*) days\)/g)].map(([, days]) => days);
     };
 
+    // Rwanda has a roast date still to come, and so no age.
     expect(await ages()).toEqual(['20']);
 
     fixture.componentInstance.segment.set('archive');

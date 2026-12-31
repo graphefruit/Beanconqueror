@@ -367,6 +367,18 @@ describe('BeanCardComponent', () => {
     expect(cells()[0]).toBe('Bohnenalter: 20 Tage');
   });
 
+  it('shows no age for a roast date in the future, on no level', async () => {
+    const early = stored({
+      roastingDate: new Date(NOW + 2 * DAY).toISOString(),
+    });
+    await show(early);
+    expect(cells()[0]).toBe('Bohnenalter: –');
+
+    await show(early, { level: 'compact' });
+    expect(sub()).toBe('');
+    expect(said()).not.toContain('Tage');
+  });
+
   it('names the last use as of the day of the clock', async () => {
     (Date.now as jasmine.Spy).and.returnValue(NOW + DAY);
     TestBed.inject(AppClock).tick();

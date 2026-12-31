@@ -71,6 +71,18 @@ describe('bean-thaw-rules', () => {
       });
     });
 
+    it('keeps the group of bags on the part and on the rest', () => {
+      const plan = thawPlan(
+        stored({ packGroupId: 'group' }),
+        { mode: 'part', grams: 20, date: DATE },
+        0,
+        IDS,
+      );
+
+      expect(plan.add?.packGroupId).toBe('group');
+      expect(plan.update.packGroupId).toBe('group');
+    });
+
     it('takes a part off as a bean of its own in the same bag', () => {
       const plan = thawPlan(
         stored(),
@@ -268,6 +280,11 @@ describe('bean-thaw-rules', () => {
 
     it('has none without a roast date', () => {
       expect(thawAge(stored({ roastingDate: '' }), NOW)).toBeUndefined();
+    });
+
+    it('has none for a bean frozen before its roast date', () => {
+      const roastingDate = '2026-08-25T09:00:00.000Z';
+      expect(thawAge(stored({ roastingDate }), NOW)).toBeUndefined();
     });
   });
 

@@ -166,6 +166,7 @@ export class RoastingMachineDetailComponent {
         label: 'ROASTING_MACHINE_LAST_ROASTED',
         value: last?.shown || '–',
         said: last?.said || this.words.t('A11Y.CELL_EMPTY'),
+        date: true,
       },
     ];
   });

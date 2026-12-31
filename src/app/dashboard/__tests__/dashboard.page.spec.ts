@@ -1,4 +1,9 @@
-import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -18,6 +23,18 @@ import { PreparationStore } from '../../../stores/preparations/preparation.store
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { DashboardPage } from '../dashboard.page';
 import { HomeBlocksComponent } from '../home-blocks/home-blocks.component';
+
+/** The tokens and blocks of the app. */
+@Component({
+  selector: 'test-theme',
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../theme/bq-tokens.scss',
+    '../../../theme/_bq-blocks.scss',
+  ],
+  template: ``,
+})
+class ThemeComponent {}
 
 const entry = (uuid: string, finished = false) => ({
   finished,
@@ -99,6 +116,21 @@ function setUp() {
 }
 
 describe('DashboardPage', () => {
+  it('keeps the row to customize Home off the card above', async () => {
+    const t = setUp();
+    TestBed.createComponent(ThemeComponent);
+    t.overview.update((overview) => ({ ...overview, count: 1 }));
+    await t.render();
+
+    // The second component took the page out of the document, and the content of
+    // Ionic renders no slot here: what it holds would have no style.
+    t.element.append(t.element.querySelector('.column'));
+    document.body.append(t.element);
+    const style = getComputedStyle(t.element.querySelector('.customize-list'));
+    expect(style.marginTop).toBe('24px');
+    expect(style.marginLeft).toBe('16px');
+  });
+
   it('names the page Home in its bar', () => {
     const { element } = setUp();
 

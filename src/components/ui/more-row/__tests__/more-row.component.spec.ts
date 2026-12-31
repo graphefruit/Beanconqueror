@@ -62,7 +62,7 @@ describe('MoreRowComponent', () => {
     expect(button().getAttribute('aria-controls')).toBe('more-fields');
   });
 
-  it('names what the folded fields hold in place of the count, as one text that wraps and ends after two lines', async () => {
+  it('names what the folded fields hold in place of the count, as one text that wraps', async () => {
     fixture.componentRef.setInput('summary', ['frozen 03.12.2026', 'Zip lock']);
     await render();
 
@@ -71,15 +71,30 @@ describe('MoreRowComponent', () => {
       'More fields ·, frozen 03.12.2026, Zip lock',
     );
     expect(text.querySelector('app-pieces')).toBeNull();
-    expect(getComputedStyle(text).webkitLineClamp).toBe('2');
     expect(accessibleName(button())).toBe(
       'More fields , frozen 03.12.2026, Zip lock',
     );
   });
 
-  it('keeps the count on one line without the summary', () => {
+  it('shows all of a long summary, on as many lines as it takes', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.width = '180px';
+    const summary = ['frozen 31.12.2025', 'thawed 03.01.2026', 'Zip lock bag'];
+    fixture.componentRef.setInput('summary', summary);
+    await render();
+
     const text = button().querySelector<HTMLElement>('.text');
-    expect(getComputedStyle(text).webkitLineClamp).not.toBe('2');
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const drawn = range.getBoundingClientRect();
+    const line = parseFloat(getComputedStyle(text).fontSize);
+    expect(drawn.height).toBeGreaterThan(line * 3);
+    expect(drawn.bottom).toBeLessThanOrEqual(
+      text.getBoundingClientRect().bottom + 1,
+    );
+    expect(drawn.bottom).toBeLessThanOrEqual(
+      button().getBoundingClientRect().bottom,
+    );
   });
 
   it('reads as a heading within the form, its count as text', () => {
@@ -92,5 +107,12 @@ describe('MoreRowComponent', () => {
     const count = getComputedStyle(button().querySelector('.count'));
     expect(count.fontSize).toBe('16px');
     expect(count.fontWeight).toBe('400');
+
+    // Large text: the heading stops growing, what follows it stays smaller.
+    host.style.setProperty('--bq-type-form-head', '26px');
+    host.style.setProperty('--bq-type-body', '32px');
+    expect(getComputedStyle(button().querySelector('.count')).fontSize).toBe(
+      '24px',
+    );
   });
 });

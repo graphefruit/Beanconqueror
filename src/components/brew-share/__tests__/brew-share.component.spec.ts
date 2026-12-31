@@ -363,6 +363,22 @@ describe('BrewShareComponent', () => {
     expect(picture(host).getAttribute('aria-label')).not.toContain('Notes');
   });
 
+  it('shows the age of the bean on the day of the brew, none below zero', async () => {
+    settings.visible_list_view_parameters.bean_age_by_brew_date = true;
+    const brew = makeBrew();
+    const roastedOn = (day: number) => {
+      brew.getBean().roastingDate = new Date(2027, 0, day).toISOString();
+    };
+    const label = 'BREW_INFORMATION_BEAN_AGE';
+
+    roastedOn(5);
+    expect(picture(await show(brew)).textContent).toContain(label);
+    fixture.destroy();
+
+    roastedOn(20);
+    expect(picture(await show(brew)).textContent).not.toContain(label);
+  });
+
   it('is 4:5 without a graph, its labels as the app writes them', async () => {
     const host = await show();
     const frame = picture(host).getBoundingClientRect();

@@ -22,7 +22,7 @@ interface Turns {
 const DEFAULT_TURNS: Turns = { turns: 3, numbers: 10, ticks: 10 };
 
 /** A whole or decimal number, with a point or a comma, nothing else. */
-const NUMBER_TEXT = /^\d+(?:[.,]\d+)?$/;
+export const NUMBER_TEXT = /^\d+(?:[.,]\d+)?$/;
 /** Two or three whole numbers with points or commas between: "2.4" or "2.4.7". */
 const TURNS_TEXT = /^(\d+)[.,](\d+)(?:[.,](\d+))?$/;
 const UNIT_SUFFIX: Partial<Record<IGrindScale['kind'], RegExp>> = {

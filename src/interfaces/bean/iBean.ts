@@ -61,6 +61,12 @@ export interface IBean {
   /**
    * If there is a list of multiple bags, there will be an id to group them**/
   frozenGroupId: string;
+  /**
+   * The same coffee bought several times: its bags share this id. Missing or
+   * empty without a group; not `frozenGroupId`, which joins the portions of
+   * one bag.
+   */
+  packGroupId?: string;
   frozenStorageType: BEAN_FREEZING_STORAGE_ENUM;
   frozenNote: string;
 

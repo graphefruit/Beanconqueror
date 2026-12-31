@@ -515,7 +515,7 @@ export class PreparationDetailViewComponent {
 
   /** "14 fields · 2 preset", as below the presets of a new method. */
   protected readonly fieldsLine = computed(() => {
-    const summary = ownFieldSummary(this.preparation());
+    const summary = ownFieldSummary(this.preparation(), this.settings());
     if (summary === undefined) {
       return this.t('PREPARATION_DETAIL_FIELDS_TEMPLATE');
     }

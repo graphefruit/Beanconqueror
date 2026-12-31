@@ -19,7 +19,6 @@ import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { StatisticBeanScope } from '../../../interfaces/settings/iStatisticsSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { CurrencyService } from '../../../services/currencyService/currency.service';
 import {
   beanScopeOf,
   StatisticPageId,
@@ -85,7 +84,6 @@ const BY_DATE: Readonly<Record<STATISTIC_BEAN_DATE_FIELD_ENUM, string>> = {
 export class StatisticSectionComponent {
   private readonly store = inject(StatisticStore);
   private readonly announcer = inject(Announcer);
-  private readonly currency = inject(CurrencyService);
   private readonly editor = new SettingsEditor();
   private readonly texts = injectStatisticTexts();
 
@@ -128,7 +126,7 @@ export class StatisticSectionComponent {
   /** The numbers of the page General that are shown. */
   protected readonly values = computed((): ValueView[] => {
     const texts = this.texts();
-    const currency = this.currency.getActualCurrencySymbol();
+    const currency = this.editor.settings().currency;
     return this.shownIds()
       .filter(isGeneral)
       .map((id) => generalValue(texts, id, this.store.general[id](), currency));

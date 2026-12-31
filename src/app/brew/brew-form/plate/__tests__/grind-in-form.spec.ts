@@ -18,7 +18,6 @@ import {
 } from '../../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { DRAFT_FIELDS } from '../../../../../stores/brews/brew-draft';
 import { runFramesAtOnce } from '../../../../../test-utils/frames-at-once';
-import { itKnownWrong } from '../../../../../test-utils/known-wrong';
 import { buttonName } from '../../../../../test-utils/tap';
 import { BrewEntryEditor } from '../../brew-entry-editor';
 import { BrewFormSources, type FormSources } from '../../brew-form-sources';
@@ -185,16 +184,12 @@ describe('the grind size in the form of a brew', () => {
       expect(field().value).toBe('');
     });
 
-    itKnownWrong(
-      'is that of the last brew with a grinder that is chosen',
-      'the field stays empty',
-      async () => {
-        form.get(BrewEntryEditor).chooseMill('niche');
-        await form.drawn();
+    it('is that of the last brew with a grinder that is chosen', async () => {
+      form.get(BrewEntryEditor).chooseMill('niche');
+      await form.drawn();
 
-        expect(field().value).toBe('14,5');
-      },
-    );
+      expect(field().value).toBe('14,5');
+    });
   });
 
   describe('on a grinder with several burrs', () => {
@@ -228,8 +223,10 @@ describe('the grind size in the form of a brew', () => {
     });
 
     it('is for the burrs that are in it where nobody has chosen any', async () => {
-      const added = [burr('niche', 'Stock'), burr('ssp', 'SSP Red')];
-      added[1].config.unix_timestamp = 2;
+      const added = [
+        burr('niche', 'Stock'),
+        { ...burr('ssp', 'SSP Red'), installed_at: 2 },
+      ];
       await open({ brews: [], mills: [{ ...TWO, burrs: added }] });
       await type('13');
       const dose = form.number('Dose');

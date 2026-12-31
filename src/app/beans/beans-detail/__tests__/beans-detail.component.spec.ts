@@ -377,6 +377,7 @@ describe('BeansDetailComponent', () => {
   it('dates a frozen bean under freshness, with its id, and thaws it from the footer', async () => {
     const frozen = {
       ...kiambu(),
+      roastingDate: new Date(NOW - 110 * DAY).toISOString(),
       frozenDate: new Date(NOW - 100 * DAY).toISOString(),
       frozenId: 'TA1',
       frozenStorageType: 'ZIP_LOCK',
@@ -495,6 +496,18 @@ describe('BeansDetailComponent', () => {
         .withContext(key)
         .toContain('figure');
     }
+  });
+
+  it('shows the date but no age of a roast in the future', async () => {
+    const fixture = await open({
+      ...kiambu(),
+      roastingDate: new Date(NOW + 2 * DAY).toISOString(),
+    });
+
+    expect(cells(fixture.nativeElement as HTMLElement, 'freshness')).toEqual([
+      ['Roast date', '03.03.2026'],
+      ['Best date', '19.02.2026'],
+    ]);
   });
 
   it('shows an old bean with numbers stored as text and missing values', async () => {

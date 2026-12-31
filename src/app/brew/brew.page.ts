@@ -39,13 +39,10 @@ import {
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
-  FilterFacet,
-  FilterOption,
   FilterSheetComponent,
   FilterSheetModel,
   FilterState,
   FilterStateOption,
-  pickFacetValues,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import {
   VirtualListComponent,
@@ -63,7 +60,6 @@ import { UIAlert } from '../../services/uiAlert';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIToast } from '../../services/uiToast';
-import { BeanStore } from '../../stores/beans/bean.store';
 import {
   brewLevelLabels,
   templateIsEspresso,
@@ -73,14 +69,12 @@ import {
   BrewSegment,
   countAboveRatingScale,
   filterAndSort,
-  filterPressureProfiles,
   search,
 } from '../../stores/brews/brew-list-rules';
 import {
   BREW_SHOW,
   BREW_START,
   BREW_STATES,
-  BrewFacet,
   brewFilterCount,
   brewFilterValues,
   brewListRows,
@@ -90,7 +84,6 @@ import {
   brewStatesShown,
   defaultBrewFilter,
   fromBrewFilterState,
-  ratingNarrows,
   toBrewFilterState,
   withoutBrewFilterValue,
   withSuggestion,
@@ -103,23 +96,23 @@ import {
 } from '../../stores/brews/brew-search-rules';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
-import { ratingRangeText } from '../../stores/core/filter-value';
 import { shownStates, stateHeadWords } from '../../stores/core/list-states';
-import { numberText, rangePin } from '../../stores/core/number-text';
-import { MillStore } from '../../stores/mills/mill.store';
+import { numberText } from '../../stores/core/number-text';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { WaterStore } from '../../stores/waters/water.store';
-import { BeanPickRowsComponent } from '../beans/bean-pick-rows/bean-pick-rows.component';
 import { CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { BrewCardRowComponent } from './brew-card-row/brew-card-row.component';
 import { BrewCards } from './brew-card-row/brew-cards';
+import {
+  BrewFilterParts,
+  BrewState,
+  SEGMENT_KEYS,
+} from './brew-filter/brew-filter-parts';
 
 type Row = BrewRow;
 type Segments = Readonly<Record<BrewSegment, Signal<readonly BrewListRow[]>>>;
-type BrewState = (typeof BREW_STATES)[number];
 
 /** Each sort with its name and its two orders. */
 const SORTS: readonly (readonly [BREW_SORT_AFTER, string, string, string])[] = [
@@ -160,50 +153,12 @@ function sortEntry(sort: string): (typeof SORTS)[number] {
   return SORTS.find(([after]) => String(after) === sort) ?? SORTS[0];
 }
 
-const STATE_KEYS: Readonly<Record<BrewState, string>> = {
-  favourite: 'LIST_ONLY_FAVOURITES',
-  best_brew: 'BREW_LIST_ONLY_BEST',
-  chart_data: 'BREW_LIST_ONLY_GRAPH',
-};
-
-/** The name of each state, in the sheet, on its chip and over its cards. */
-const SEGMENT_KEYS: Readonly<Record<BrewSegment, string>> = {
-  open: 'LIST_SEGMENT_OPEN',
-  archive: 'ARCHIVED',
-};
-
-/** The title of each property of the sheet. */
-const FACET_TITLES: Readonly<Record<BrewFacet, string>> = {
-  bean: 'BREW_DATA_BEAN_TYPE',
-  method_of_preparation: 'BREW_DATA_PREPARATION_METHOD',
-  method_of_preparation_tools: 'BREW_DATA_PREPARATION_METHOD_TOOL',
-  mill: 'BREW_DATA_MILL',
-  water: 'BREW_DATA_WATER',
-  profiles: 'BREW_DATA_PRESSURE_PROFILE',
-};
-
 /** The words of the field of a suggestion. */
 const FACET_KEYS: Readonly<Record<SearchFacet, string>> = {
   bean: 'BREW_DATA_BEAN_TYPE',
   method_of_preparation: 'BREW_DATA_PREPARATION_METHOD',
   mill: 'BREW_DATA_MILL',
 };
-
-interface Named {
-  readonly config: { readonly uuid: string };
-  readonly name: string;
-}
-
-/** The names of entries by uuid; of several with one uuid, the first. */
-function namesOf(entries: readonly Named[]): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const entry of entries) {
-    if (!names.has(entry.config.uuid)) {
-      names.set(entry.config.uuid, entry.name);
-    }
-  }
-  return names;
-}
 
 /**
  * The brews: a head with title, search with suggestions and "Sort and
@@ -244,13 +199,11 @@ export class BrewPage {
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
   private readonly settingsCommands = inject(SettingsCommands);
-  private readonly beans = inject(BeanStore);
-  private readonly mills = inject(MillStore);
   private readonly preparations = inject(PreparationStore);
-  private readonly waters = inject(WaterStore);
   private readonly uiAlert = inject(UIAlert);
   private readonly toast = inject(UIToast);
   private readonly t = appText();
+  private readonly parts = inject(BrewFilterParts);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -343,56 +296,14 @@ export class BrewPage {
   public readonly narrowed = computed(
     () => this.filters() > 0 || this.query().trim() !== '',
   );
-  /** The names of the values of each property, by uuid. */
-  private readonly facetNames = computed(
-    (): Record<Exclude<BrewFacet, 'profiles'>, Map<string, string>> => ({
-      bean: namesOf(this.beans.entries()),
-      method_of_preparation: namesOf(this.preparations.entries()),
-      method_of_preparation_tools: new Map(
-        this.preparations
-          .entries()
-          .flatMap((preparation) =>
-            preparation.tools.map(
-              (tool) =>
-                [
-                  tool.config.uuid,
-                  `${tool.name} · ${preparation.name}`,
-                ] as const,
-            ),
-          ),
-      ),
-      mill: namesOf(this.mills.entries()),
-      water: namesOf(this.waters.entries()),
-    }),
-  );
-  /**
-   * A chip for each filter value, in the words of the sheet; a value whose
-   * entry is gone shows the name of its property.
-   */
+  /** A chip for each filter value, in the words of the sheet. */
   public readonly chips = computed((): ActiveChip[] => {
-    const names = this.facetNames();
     const filter = this.filter();
     return brewFilterValues(filter, this.states(), this.maxRating()).map(
-      ({ key, kind, value }) => {
-        let label: string;
-        if (kind === 'state') {
-          label = this.t(
-            value in SEGMENT_KEYS
-              ? SEGMENT_KEYS[value as BrewSegment]
-              : STATE_KEYS[value as BrewState],
-          );
-        } else if (kind === 'rating') {
-          const text = ratingRangeText(filter.rating, this.maxRating(), (one) =>
-            this.number(one),
-          );
-          label = this.t(text.key, text.params);
-        } else if (kind === 'profiles') {
-          label = value;
-        } else {
-          label = names[kind].get(value) ?? this.t(FACET_TITLES[kind]);
-        }
-        return { key, label };
-      },
+      (value) => ({
+        key: value.key,
+        label: this.parts.chipLabel(value, filter.rating),
+      }),
     );
   });
   /** "4 of 312 brews". */
@@ -434,11 +345,7 @@ export class BrewPage {
 
   /** The names the search suggests, built once per change of the brews. */
   private readonly candidates = computed(() =>
-    searchCandidates(this.brewList.rows(), {
-      bean: namesOf(this.beans.entries()),
-      method_of_preparation: namesOf(this.preparations.entries()),
-      mill: namesOf(this.mills.entries()),
-    }),
+    searchCandidates(this.brewList.rows(), this.parts.names()),
   );
   private readonly suggestionsFound = computed(() =>
     this.query().trim() === ''
@@ -739,15 +646,7 @@ export class BrewPage {
   }
 
   private filterModel(): FilterSheetModel {
-    const settings = this.settings();
-    const max = this.maxRating();
     const tally = this.narrowTally();
-    const words = {
-      done: this.t('LIST_FILTER_DONE'),
-      search: this.t('SEARCH'),
-      archived: this.t('ARCHIVED'),
-      none: (query: string) => this.t('LIST_FILTER_SEARCH_NONE', { query }),
-    };
     return {
       sorts: SORTS.map(([after, label]) => ({
         value: after,
@@ -760,24 +659,7 @@ export class BrewPage {
       only: this.narrowing(this.offeredStates(), tally),
       ...this.showModel(),
       groups: [],
-      facets: this.facets(),
-      range: {
-        title: this.t('BREW_DATA_RATING'),
-        min: 0,
-        max,
-        step: settings.brew_rating_steps,
-        text: ({ lower, upper }) =>
-          `${this.number(lower)}–${this.number(upper)}`,
-        pin: rangePin,
-      },
-      openFacet: (facet, chosen) =>
-        pickFacetValues(
-          this.modalController,
-          this.tabletLayout.tablet(),
-          facet,
-          chosen,
-          words,
-        ),
+      ...this.parts.sections(),
       // The boxes under "Filter" count within the states ticked.
       counts: (chosen) =>
         new Map(
@@ -791,80 +673,13 @@ export class BrewPage {
         const text = countKey('BREW_LIST_COUNT', shown, this.language());
         return this.t(text.key, { count: this.number(shown) });
       },
-      note: (chosen) => this.ratingNote(chosen),
+      note: (chosen) => {
+        const next = this.chosenIn(chosen);
+        return this.parts.ratingNote(next.filter, () =>
+          this.aboveRatingScaleFor(next),
+        );
+      },
     };
-  }
-
-  private ratingNote(chosen: FilterState): string {
-    const max = this.maxRating();
-    const next = this.chosenIn(chosen);
-    if (!ratingNarrows(next.filter.rating, max)) {
-      return '';
-    }
-    const outside = this.aboveRatingScaleFor(next);
-    if (outside === 0) {
-      return '';
-    }
-    const text = countKey(
-      'BREW_LIST_RATING_ABOVE_SCALE',
-      outside,
-      this.language(),
-    );
-    return this.t(text.key, {
-      count: this.number(outside),
-      max: this.number(max),
-    });
-  }
-
-  /** The method a tool belongs to. */
-  private methodOfTool(tool: string): string | undefined {
-    return this.preparations
-      .entries()
-      .find((preparation) =>
-        preparation.tools.some((one) => one.config.uuid === tool),
-      )?.config.uuid;
-  }
-
-  /** The properties of the sheet, each with the values it can choose. */
-  private facets(): FilterFacet[] {
-    const option = (value: string, label: string) => ({ value, label });
-    // All by name, the archived too: their brews are filtered as well.
-    const named = (
-      entries: readonly (Named & { readonly finished?: unknown })[],
-    ): FilterOption[] =>
-      [...entries]
-        .sort((a, b) => String(a.name).localeCompare(String(b.name)))
-        .map((entry) => ({
-          ...option(entry.config.uuid, entry.name),
-          archived: entry.finished === true,
-        }));
-    const tools = [...this.facetNames().method_of_preparation_tools].map(
-      ([uuid, label]) => option(uuid, label),
-    );
-    const profiles = filterPressureProfiles(this.brewList.rows()).map(
-      (profile) => option(profile, profile),
-    );
-    const facets: [BrewFacet, FilterFacet['options']][] = [
-      ['bean', named(this.beans.entries())],
-      ['method_of_preparation', named(this.preparations.entries())],
-      ['mill', named(this.mills.entries())],
-      ['method_of_preparation_tools', tools],
-      [
-        'water',
-        this.settings().show_water_section ? named(this.waters.entries()) : [],
-      ],
-      ['profiles', profiles],
-    ];
-    return [
-      ...facets
-        .filter(([, options]) => options.length > 0)
-        .map(([key, options]) => ({
-          key,
-          title: this.t(FACET_TITLES[key]),
-          options,
-          ...(key === 'bean' ? { rows: BeanPickRowsComponent } : {}),
-        })),
-    ];
   }
 
   /** The boxes under "Show"; with the open brews alone there is nothing to choose. */
@@ -892,7 +707,7 @@ export class BrewPage {
     return fromBrewFilterState(
       chosen,
       this.maxRating(),
-      (tool) => this.methodOfTool(tool),
+      (tool) => this.parts.methodOfTool(tool),
       this.offeredStates(),
     );
   }
@@ -958,13 +773,9 @@ export class BrewPage {
     states: readonly BrewSegment[],
     tally: Record<BrewSegment, Record<BrewState, number>>,
   ): FilterStateOption[] {
-    return BREW_STATES.filter(
-      (state) => state !== 'best_brew' || this.settings().best_brew,
-    ).map((state) => ({
-      value: state,
-      label: this.t(STATE_KEYS[state]),
-      count: states.reduce((sum, segment) => sum + tally[segment][state], 0),
-    }));
+    return this.parts.boxes(BREW_STATES, (state) =>
+      states.reduce((sum, segment) => sum + tally[segment][state], 0),
+    );
   }
 
   private focusOn(selector: string): void {

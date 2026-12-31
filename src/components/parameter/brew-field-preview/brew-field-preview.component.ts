@@ -18,12 +18,16 @@ import {
 } from '../../../brew-session/rules/brewFieldLayout';
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { isBrewOrderField } from '../../../stores/brews/brew-field-order-rules';
+import { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { exampleSaid, fieldExample, presetText } from '../brew-field-examples';
-import { CustomParameters } from '../custom-parameter-editor';
+import {
+  CustomParameters,
+  injectTakeOver,
+  shownStyle,
+} from '../custom-parameter-editor';
 
 const LABELS = new OrderBrewParameter();
 
@@ -60,6 +64,7 @@ interface PreviewField {
 export class BrewFieldPreviewComponent {
   private readonly language = appLanguage();
   private readonly t = appText();
+  private readonly takeOverOf = injectTakeOver();
 
   /** A method, or the template, which belongs to no method. */
   public readonly data = input.required<CustomParameters>();
@@ -78,16 +83,16 @@ export class BrewFieldPreviewComponent {
     const data = this.data();
     const layout = brewFieldLayout(BREW_FORM_FIELDS, data, {
       ...data,
-      use_custom_parameters: true,
-      style_type:
-        data instanceof Preparation
-          ? data.style_type
-          : PREPARATION_STYLE_TYPE.POUR_OVER,
+      // The template is the form of filter and espresso alike.
+      use_custom_parameters:
+        !(data instanceof Preparation) || data.use_custom_parameters,
+      style_type: shownStyle(data),
     });
+    const takes = this.takeOverOf(data);
     const cards = (groups: readonly BrewFieldGroup[]) =>
       groups.map((group) => ({
         grid: group.kind === 'grid',
-        fields: group.keys.map((key) => this.field(key, data)),
+        fields: group.keys.map((key) => this.field(key, data, takes)),
       }));
     const { before, after } = aroundBlockGroups(brewFieldGroups(layout));
     return {
@@ -120,8 +125,12 @@ export class BrewFieldPreviewComponent {
     return presetText(count, this.language(), this.t);
   });
 
-  private field(key: BrewFieldKey, data: CustomParameters): PreviewField {
-    const example = fieldExample(key, data, this.language(), this.t);
+  private field(
+    key: BrewFieldKey,
+    data: CustomParameters,
+    takes: TakeOver,
+  ): PreviewField {
+    const example = fieldExample(key, data, takes, this.language(), this.t);
     const label = this.t(
       isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
     );

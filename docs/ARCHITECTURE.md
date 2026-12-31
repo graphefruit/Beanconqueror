@@ -729,8 +729,7 @@ new code ◀─signal── CollectionStore      entries
   These rules look earlier brews up in the index of `BrewPrefillStore`
   (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
   method and per kind of machine, the newest grind settings per grinder, burrs
-  and method, with and without the bean, and when the burrs of each grinder
-  were used last. It is built in one pass after each change of the brews; a
+  and method, with and without the bean. It is built in one pass after each change of the brews; a
   form that opens and every other choice only look values up in it. The stop a
   new brew starts with is `newBrewStop`
   (`src/stores/preparations/stop-weight-rules.ts`).
@@ -831,6 +830,14 @@ new code ◀─signal── CollectionStore      entries
   as well and show the fields in groups of their own (`brew-detail-rules.ts`).
   The form of today still has a table of its own (`brewFieldLayout.ts`); a spec
   holds that it has the same fields.
+- What the pages of a method say of prefilling is what a brew does: `takeOver()`
+  (`src/stores/brews/brew-takeover-rules.ts`) asks the rules that fill the form
+  (`startsFromEarlierBrew`, `takenFields`, `shownFields`) and says which fields a
+  new and a repeated brew take over and by whose choice. The template can start
+  a brew for a method whose own switch is off, and a switch among its hidden own
+  fields counts as well; so the page of the fields, which shows a method that
+  follows the template with the fields of that one, gives it the stored ones
+  (`injectTakeOver`).
 - What becomes of a brew whose form is left without saving it is one rule,
   `leavingOf()` (`src/stores/brews/brew-leave-rules.ts`). An untouched brew
   closes at once, one that was begun can wait as the draft for the next "+", and
@@ -935,7 +942,7 @@ new code ◀─signal── CollectionStore      entries
   and announces the result once; an edited brew keeps its values. A brew that
   takes its grinder over from an earlier one (`takenMill` in
   `brew-draft-mill-rules.ts`) gets it with burrs: a new brew with those that
-  are in it now, the ones used, added or installed last (`burrInMill`), a
+  are in it now, the ones the user installed last (`burrInMill`), a
   repeated one with those of the brew it repeats, unless they are archived.
   Without burrs it gets the installed ones when it is saved. Grind size, speed
   and timer only count for the grinder and the burrs they were used with: a
@@ -1596,8 +1603,8 @@ without a start script can start a brew that does not record it.
 | Geisinger                   | Not possible | Not possible, it sends while it is connected |
 
 Whether it can be set to zero the driver says (`supportsZeroing`), and one that cannot is
-not told to. A new screen offers that only for a sensor that measures the brew, is there
-and can (`canZeroPressure()`); the form of today for every one that measures the brew.
+not told to. A screen offers that only for a sensor that measures the brew, is there
+and can (`canZeroPressure()`).
 
 - An espresso that opens sets its sensor to zero and has it send. A sensor that
   connects later, or for which an espresso is chosen, is told to stop, 300 ms later

@@ -73,11 +73,10 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
-import { brewFieldSummary } from '../../../stores/brews/brew-field-summary-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
-import { ownFieldCount } from '../../../stores/preparations/preparation-detail-rules';
+import { ownFieldSummary } from '../../../stores/preparations/preparation-detail-rules';
 import {
   archiveHint,
   CAPTURE_PRESETS,
@@ -422,12 +421,12 @@ export class PreparationFormComponent implements OnInit {
   /** "14 of 25 in the form", or "As template". */
   protected readonly fieldsValue = computed(() => {
     const method = this.stored() ?? this.base();
-    const count = ownFieldCount(method);
-    return count === undefined
+    const summary = ownFieldSummary(method, this.settings.settings());
+    return summary === undefined
       ? (this.translate.instant('PREPARATION_FORM_FIELDS_TEMPLATE') as string)
       : (this.translate.instant('PREPARATION_FORM_FIELDS_COUNT', {
-          count,
-          total: brewFieldSummary(method, false).total,
+          count: summary.inForm,
+          total: summary.total,
         }) as string);
   });
 

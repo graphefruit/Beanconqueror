@@ -58,6 +58,19 @@ button {
   stroke-linejoin: round;
 }
 
+.note {
+  margin: 0;
+  padding-bottom: var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+:host(.error) .note {
+  color: var(--bq-warn);
+  font-weight: 600;
+}
+
 // A chosen date is a value, as in the roast mask; a tap opens the calendar.
 .date {
   display: block;

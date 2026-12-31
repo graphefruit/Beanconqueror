@@ -79,6 +79,21 @@ export function newBeanStart(template: Template | undefined): Partial<IBean> {
   return start;
 }
 
+/**
+ * What buying `bean` again starts from: the bean without what belongs to the
+ * old bag alone, its roast date, note and code. A frozen portion and the bag
+ * it came from also leave out weight and cost, which are a share of the bag.
+ */
+export function rebuyTemplate(bean: Template): Template {
+  return {
+    ...bean,
+    roastingDate: undefined,
+    note: undefined,
+    qr_code: undefined,
+    ...(bean.frozenGroupId ? { weight: undefined, cost: undefined } : {}),
+  };
+}
+
 /** A new green bean has one origin, all of it. */
 export function newGreenBeanOrigins(
   origins: readonly IBeanInformation[] | undefined,

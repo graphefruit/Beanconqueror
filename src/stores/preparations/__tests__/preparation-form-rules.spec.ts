@@ -96,6 +96,14 @@ describe('presetFields', () => {
     expect(presetFields('all', S.PERCOLATION)).toContain('tds');
   });
 
+  it('leaves the temperature time out of "Measure everything", whatever the style', () => {
+    for (const style of Object.values(S)) {
+      expect(presetFields('all', style))
+        .withContext(style)
+        .not.toContain('brew_temperature_time');
+    }
+  });
+
   it('keeps the fields of the template for "As template"', () => {
     expect(presetFields('template', S.POUR_OVER)).toEqual([]);
   });
@@ -469,6 +477,19 @@ describe('savedPreparation', () => {
     expect(Object.hasOwn(saved.manage_parameters, 'vessel')).toBeFalse();
   });
 
+  it('switches the temperature time of the template off for "Measure everything"', () => {
+    template.manage_parameters.brew_temperature_time = true;
+
+    const saved = savedPreparation(
+      { ...newPreparationDraft(T.V60, 'V60'), preset: 'all' },
+      storedPreparation(''),
+      template,
+    );
+
+    expect(saved.manage_parameters.brew_temperature_time).toBeFalse();
+    expect(saved.manage_parameters.tds).toBeTrue();
+  });
+
   it('lets a new method follow the template for "As template"', () => {
     const base = storedPreparation('');
 
@@ -523,12 +544,29 @@ describe('the fields a new method records', () => {
     );
   });
 
+  it('counts for "Measure everything" what the form of the style has', () => {
+    const inForm = [S.POUR_OVER, S.FULL_IMMERSION, S.PERCOLATION, S.ESPRESSO];
+
+    expect(
+      inForm.map((style) => presetFieldSummary('all', style, template).inForm),
+    ).toEqual([24, 25, 25, 23]);
+  });
+
   it('counts the fields of the template for "As template"', () => {
     template.manage_parameters.tds = true;
 
-    expect(presetFieldSummary('template', S.POUR_OVER, template)).toEqual(
-      brewFieldSummary(template, false),
+    const summary = presetFieldSummary('template', S.ESPRESSO, template);
+    const all = brewFieldSummary(undefined, template);
+
+    // All of them but the water, which an espresso does not have.
+    expect(summary.inForm).toBe(all.inForm - 1);
+    expect(summary.prefilled).toEqual(
+      all.prefilled.filter((key) => key !== 'brew_quantity'),
     );
+    // And a filter that has no own fields does not have the first drip.
+    expect(
+      presetFieldSummary('template', S.POUR_OVER, template).prefilled,
+    ).toEqual(all.prefilled.filter((key) => key !== 'coffee_first_drip_time'));
   });
 
   it('follows the fields changed on their page while adding, until another preset is chosen', () => {

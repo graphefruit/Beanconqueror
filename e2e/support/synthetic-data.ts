@@ -151,6 +151,7 @@ export interface SyntheticBean {
   unfrozenDate: string;
   frozenId: string;
   frozenGroupId: string;
+  packGroupId: string;
   frozenStorageType: string;
   frozenNote: string;
   bestDate: string;
@@ -385,7 +386,7 @@ export interface SyntheticDataSet {
  * app gets a migration that is missing here.
  */
 export const APPLIED_DATA_VERSIONS = Array.from(
-  { length: 21 },
+  { length: 22 },
   (_, i) => `UPDATE_${i + 1}`,
 );
 
@@ -609,6 +610,7 @@ export const UPDATES_SINCE_8_8 = [
   'UPDATE_19',
   'UPDATE_20',
   'UPDATE_21',
+  'UPDATE_22',
 ];
 
 type WithoutChangeInfo<T> = T extends { config: TrackedEntryConfig }
@@ -1208,6 +1210,7 @@ function createBeans(
         unfrozenDate: '',
         frozenId: '',
         frozenGroupId: '',
+        packGroupId: '',
         frozenStorageType: 'UNKNOWN',
         frozenNote: '',
         bestDate: '',

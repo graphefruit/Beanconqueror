@@ -239,6 +239,17 @@ describe('bean-freeze-rules', () => {
       );
     });
 
+    it('keeps the group of bags on the portions and on the bag', () => {
+      const plan = portionsFreezePlan(
+        stored({ packGroupId: 'group' }),
+        { sizes, fields: FIELDS, brewedGrams: 0, brews: 0 },
+        IDS(),
+      );
+
+      expect(plan.add.every((p) => p.packGroupId === 'group')).toBeTrue();
+      expect(plan.update?.packGroupId).toBe('group');
+    });
+
     it('keeps the group of a bag frozen in portions before', () => {
       const plan = portionsFreezePlan(
         stored({ frozenGroupId: 'earlier' }),

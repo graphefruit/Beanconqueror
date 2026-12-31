@@ -18,7 +18,7 @@
       {{ "BREW_FLOW_WEIGHT_REALTIME" | translate }}
     </ion-checkbox>
   </ion-item>
-  @if (scaleWeighsTwice()) {
+  @if (twoWeights()) {
   <ion-item>
     <ion-checkbox id="graph.filterWeightSecond" justify="space-between" labelPlacement="start"
       [ngModel]="settings().graph.FILTER.weightSecond" (ngModelChange)="editor.change({ graph: { FILTER: { weightSecond: $event } } })">

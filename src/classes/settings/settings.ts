@@ -51,6 +51,7 @@ import { ListViewBrewParameter } from '../parameter/listViewBrewParameter';
 import { ManageBrewParameter } from '../parameter/manageBrewParameter';
 import { OrderBrewParameter } from '../parameter/orderBrewParameter';
 import { RepeatBrewParameter } from '../parameter/repeatBrewParameter';
+import { storedTexts } from '../storedFields';
 import { StatisticsSettings } from './statisticsSettings';
 import { WEBHOOK_LAG } from './webhook-lag';
 
@@ -100,6 +101,7 @@ export class Settings implements ISettings {
   public bean_visible_list_view_parameters: BeanListViewParameter;
   /** Only stored once the views of the bean card were changed. */
   declare public bean_card_view?: ICardView<keyof IBeanParameter>;
+  public bean_pack_suggestions_declined: string[];
   public config: Config;
   public language: string;
   public track_brew_coordinates: boolean;
@@ -385,6 +387,7 @@ export class Settings implements ISettings {
 
     this.bean_manage_parameters = new BeanManageParameter();
     this.bean_visible_list_view_parameters = new BeanListViewParameter();
+    this.bean_pack_suggestions_declined = [];
 
     this.language = '';
     this.matomo_analytics = undefined;
@@ -689,6 +692,9 @@ export class Settings implements ISettings {
     Object.assign(this, settingsObj);
     this.known_bluetooth_devices = storedKnownDevices(settingsObj);
     this.bluetooth_log = storedBluetoothLog(settingsObj);
+    this.bean_pack_suggestions_declined = storedTexts(
+      settingsObj.bean_pack_suggestions_declined,
+    );
     // Backups leave the address empty (SETTINGS_SECRET_PATHS); the uploads
     // need one, so a device without its own gets the default server again.
     if (!this.visualizer_url) {

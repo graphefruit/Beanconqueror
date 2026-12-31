@@ -33,3 +33,48 @@ describe('Settings - archive of the roasting machines', () => {
     ).toBeFalse();
   });
 });
+
+describe('Settings - archive of the waters', () => {
+  const read = (stored: Partial<ISettings>) => {
+    const settings = new Settings();
+    settings.initializeByObject(stored as ISettings);
+    return settings.show_archived_waters;
+  };
+
+  it('shows the archive unless it was switched off', () => {
+    expect(read({})).toBeTrue();
+    expect(read({ show_archived_waters: true })).toBeTrue();
+    expect(read({ show_archived_waters: false })).toBeFalse();
+  });
+});
+
+describe('Settings - declined suggestions to join bags', () => {
+  const read = (declined?: unknown, settings = new Settings()) => {
+    settings.initializeByObject({
+      bean_pack_suggestions_declined: declined,
+    } as ISettings);
+    return settings.bean_pack_suggestions_declined;
+  };
+
+  it('has none by default', () => {
+    expect(new Settings().bean_pack_suggestions_declined).toEqual([]);
+    expect(read()).toEqual([]);
+  });
+
+  it('keeps the texts of a stored list and drops all else', () => {
+    expect(read(['name:kenya', 5, null, 'bag:one'])).toEqual([
+      'name:kenya',
+      'bag:one',
+    ]);
+    expect(read(null)).toEqual([]);
+    expect(read('name:kenya')).toEqual([]);
+  });
+
+  it('does not keep those of the settings read before', () => {
+    const settings = new Settings();
+    read(['name:kenya'], settings);
+    settings.initializeByObject({} as ISettings);
+
+    expect(settings.bean_pack_suggestions_declined).toEqual([]);
+  });
+});

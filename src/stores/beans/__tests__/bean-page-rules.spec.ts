@@ -5,6 +5,7 @@ import {
   newBeanStart,
   newGreenBeanOrigins,
   quickDate,
+  rebuyTemplate,
   recognisedFields,
   roastLengthText,
   roastValues,
@@ -62,6 +63,74 @@ describe('bean page rules', () => {
       expect(start.bean_information).toEqual(template.bean_information);
       expect(start.bean_information).not.toBe(template.bean_information);
       expect(start.cupping).not.toBe(template.cupping);
+    });
+
+    it('hands on no group of bags, not even to a bean bought again', () => {
+      const bean = { name: 'Kenia AA', packGroupId: 'group' };
+
+      expect('packGroupId' in newBeanStart(bean)).toBeFalse();
+      expect('packGroupId' in newBeanStart(rebuyTemplate(bean))).toBeFalse();
+    });
+
+    it('keeps roast date, note, code, weight and cost of a bean read from a code, a link or photos', () => {
+      const read = {
+        roastingDate: '2026-02-20T10:00:00.000Z',
+        note: 'Rest for ten days',
+        qr_code: 'qr',
+        weight: 250,
+        cost: 12.5,
+      };
+
+      expect(newBeanStart(read)).toEqual(jasmine.objectContaining(read));
+    });
+  });
+
+  describe('rebuyTemplate', () => {
+    const bag = {
+      name: 'Kenia AA',
+      roaster: 'Nord',
+      roastingDate: '2026-01-01T10:00:00.000Z',
+      note: 'Opened too early',
+      qr_code: 'qr',
+      weight: 250,
+      cost: 12.5,
+      attachments: ['bag.jpg'],
+      frozenGroupId: '',
+    } as Partial<IBean>;
+
+    it('starts the new bag without the roast date, note and code of the old one', () => {
+      const start = newBeanStart(rebuyTemplate(bag));
+
+      expect(start.roastingDate || '').toBe('');
+      expect(start.note).toBeUndefined();
+      expect(start.qr_code).toBeUndefined();
+    });
+
+    it('keeps everything else and leaves the old bag as it is', () => {
+      const before = structuredClone(bag);
+
+      expect(rebuyTemplate(bag)).toEqual(
+        jasmine.objectContaining({
+          name: 'Kenia AA',
+          roaster: 'Nord',
+          weight: 250,
+          cost: 12.5,
+          attachments: ['bag.jpg'],
+        }),
+      );
+      expect(bag).toEqual(before);
+    });
+
+    it('leaves out weight and cost of a bag frozen in portions, not of one frozen whole', () => {
+      const portion = newBeanStart(
+        rebuyTemplate({ ...bag, frozenGroupId: 'g' }),
+      );
+      const whole = newBeanStart(
+        rebuyTemplate({ ...bag, frozenDate: '2026-01-02T10:00:00.000Z' }),
+      );
+
+      expect([portion.weight, portion.cost]).toEqual([undefined, undefined]);
+      expect([whole.weight, whole.cost]).toEqual([250, 12.5]);
     });
   });
 

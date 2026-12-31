@@ -76,6 +76,11 @@ describe('ChoiceSheetComponent', () => {
     ).toBe('DARK');
   });
 
+  it('makes the card round the radio buttons no list, as a list may not hold them', () => {
+    const list = element().querySelector('ion-radio-group ion-list');
+    expect(list.getAttribute('role')).toBe('none');
+  });
+
   it('closes with the chosen value', () => {
     const group = element().querySelector('ion-radio-group');
     group.dispatchEvent(

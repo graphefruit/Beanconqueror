@@ -478,13 +478,15 @@ $bq-font-stack-base:
   // An action or a short line beside a heading: 15.
   --bq-type-group: 0.9375rem;
   // The heading of a section in its card (20/700), of a group of cards (20/650)
-  // and of a state of a list (18/650): each larger and stronger than the names
-  // (16) and hints (14) it leads.
+  // and of a state of a list (18/650): each stronger than the names (16) and
+  // hints (14) it leads, and larger at the usual text size. At large text they
+  // stop growing while the names go on: their upper limits keep them below the
+  // title of the page (32), the heading of a state below the other two.
   --bq-type-section: min(1.25rem, 30px);
-  --bq-type-group-head: 1.25rem;
-  --bq-type-state-head: 1.125rem;
+  --bq-type-group-head: min(1.25rem, 30px);
+  --bq-type-state-head: min(1.125rem, 28px);
   // A heading within a form (17/700), such as "More fields".
-  --bq-type-form-head: 1.0625rem;
+  --bq-type-form-head: min(1.0625rem, 26px);
   // The name over or below a value, and the unit behind it: 13.
   --bq-type-label: 0.8125rem;
   // A value at its place on a card (22), and on the head of a screen (28).

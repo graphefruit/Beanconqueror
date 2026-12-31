@@ -5,11 +5,13 @@ import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
+import { Settings } from '../../../classes/settings/settings';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { storedPreparation } from '../../../stores/preparations/__tests__/preparation-fixtures';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { CARD_VIEWS_LINK } from '../card-views-link';
 import { CardViewsPage } from '../card-views.page';
 
@@ -37,6 +39,10 @@ describe('CardViewsPage', () => {
         provideRouter([]),
         { provide: PreparationStore, useValue: { entries } },
         { provide: BrewUsageStore, useValue: { byPreparation: usage } },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
         { provide: UIPreparationHelper, useValue: { editCustomParameters } },
       ],
     });

@@ -81,6 +81,7 @@ const NEW_BEAN: Omit<IBean, 'config'> = {
   unfrozenDate: '',
   frozenId: '',
   frozenGroupId: '',
+  packGroupId: '',
   frozenStorageType: 'UNKNOWN' as IBean['frozenStorageType'],
   frozenNote: '',
   bestDate: '',

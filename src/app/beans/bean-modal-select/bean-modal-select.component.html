@@ -111,7 +111,9 @@
     <p>{{ "BEAN_DATA_ROASTING_DATE" | translate }}
       : {{ bean.roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)] }}&nbsp;
       @let age = row.age();
-      ({{ "BEAN_AGE.DAYS" | pluralKey: age | translate: { count: age } }})
+      @if (age !== undefined) {
+        ({{ "BEAN_AGE.DAYS" | pluralKey: age | translate: { count: age } }})
+      }
     </p>
   }
   @if (bean?.roaster) {

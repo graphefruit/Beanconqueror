@@ -1,5 +1,7 @@
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { Settings } from '../../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
   readBrewFieldOrder,
   writtenBrewOrder,
@@ -9,6 +11,29 @@ import {
   brewFieldRows,
   brewOrderEntries,
 } from '../brew-field-rows-rules';
+import { takeOver } from '../brew-takeover-rules';
+
+/** The rows of a method with its own fields, or of the template. */
+function rowsOf(
+  data: Preparation,
+  espresso: boolean,
+  template = false,
+  settings = new Settings(),
+) {
+  const method = {
+    ...data,
+    use_custom_parameters: true,
+    style_type: espresso
+      ? PREPARATION_STYLE_TYPE.ESPRESSO
+      : PREPARATION_STYLE_TYPE.POUR_OVER,
+  };
+  return brewFieldRows(
+    data,
+    espresso,
+    template ? takeOver(undefined, data) : takeOver(method, settings),
+    template,
+  );
+}
 
 describe('brew order', () => {
   it('lists all fields in the order of the form, with their labels', () => {
@@ -36,7 +61,7 @@ describe('brew order', () => {
 
   it('fixes the fields that are always there, the brew quantity of an espresso as well', () => {
     const always = (espresso: boolean) =>
-      brewFieldRows(new Preparation(), espresso)
+      rowsOf(new Preparation(), espresso)
         .filter((row) => row.always || row.formLocked)
         .map((row) => row.key);
 
@@ -48,7 +73,7 @@ describe('brew order', () => {
     const method = new Preparation();
     // Listed only while it is in the form.
     method.manage_parameters.brew_temperature_time = true;
-    const rows = brewFieldRows(method, false);
+    const rows = rowsOf(method, false);
     const row = (key: string) => rows.find((each) => each.key === key);
 
     expect(row('brew_temperature_time').alias).toBe('BREW_DATA_SURF_TIME');
@@ -71,7 +96,7 @@ describe('brew order', () => {
     }
 
     it('has one row per field in the order of the form, the fixed ones always in it', () => {
-      const rows = brewFieldRows(method(), false);
+      const rows = rowsOf(method(), false);
 
       expect(rows.length).toBe(25);
       expect(rows.slice(0, 3).map((row) => row.key)).toEqual([
@@ -91,7 +116,7 @@ describe('brew order', () => {
       preparation.manage_parameters.mill = false;
 
       expect(
-        brewFieldRows(preparation, false).find((row) => row.key === 'mill'),
+        rowsOf(preparation, false).find((row) => row.key === 'mill'),
       ).toEqual(
         jasmine.objectContaining({
           inForm: false,
@@ -103,8 +128,7 @@ describe('brew order', () => {
 
     it('lists the temperature time only while it is in the form, at its place', () => {
       const preparation = method();
-      const keys = () =>
-        brewFieldRows(preparation, false).map((row) => row.key);
+      const keys = () => rowsOf(preparation, false).map((row) => row.key);
 
       expect(keys()).not.toContain('brew_temperature_time');
 
@@ -119,9 +143,7 @@ describe('brew order', () => {
 
     it('locks the water amount of an espresso off', () => {
       const water = (espresso: boolean) =>
-        brewFieldRows(method(), espresso).find(
-          (row) => row.key === 'brew_quantity',
-        );
+        rowsOf(method(), espresso).find((row) => row.key === 'brew_quantity');
 
       expect(water(true)).toEqual(
         jasmine.objectContaining({
@@ -138,9 +160,7 @@ describe('brew order', () => {
     it('tells a field preset only while presetting is on and the field is in the form', () => {
       const preparation = method();
       const grind = () =>
-        brewFieldRows(preparation, false).find(
-          (row) => row.key === 'grind_size',
-        );
+        rowsOf(preparation, false).find((row) => row.key === 'grind_size');
 
       expect(grind().prefilled).toBeFalse();
       expect(grind().preset).toBeUndefined();
@@ -154,15 +174,34 @@ describe('brew order', () => {
       expect(grind().preset).toBeUndefined();
     });
 
-    it('tells a field repeated only while repeating is on and the field is in the form, like preset and card', () => {
+    it('tells a field preset where only the template starts a brew, without a switch for it', () => {
+      const template = new Settings();
+      template.manage_parameters.set_last_coffee_brew = true;
+      template.default_last_coffee_parameters.mill = false;
+      const row = (key: string) =>
+        rowsOf(method(), false, false, template).find(
+          (each) => each.key === key,
+        );
+
+      expect(row('grind_size').prefilled).toBeTrue();
+      expect(row('mill').prefilled).toBeFalse();
+      expect(row('grind_size').preset).toBeUndefined();
+    });
+
+    it('tells a field repeated by the choice that counts, and only while it is in the form', () => {
+      const template = new Settings();
       const preparation = method();
       preparation.repeat_coffee_parameters.grind_size = true;
       const grind = () =>
-        brewFieldRows(preparation, false).find(
+        rowsOf(preparation, false, false, template).find(
           (row) => row.key === 'grind_size',
         );
 
+      // Without a choice of its own, a method repeats by that of the template.
       preparation.repeat_coffee_parameters.repeat_coffee_active = false;
+      expect(grind().repeat).toBeUndefined();
+      expect(grind().repeated).toBeTrue();
+      template.repeat_coffee_parameters.grind_size = false;
       expect(grind().repeated).toBeFalse();
 
       preparation.repeat_coffee_parameters.repeat_coffee_active = true;
@@ -181,7 +220,7 @@ describe('brew order', () => {
       preparation.manage_parameters.set_last_coffee_brew = true;
       preparation.repeat_coffee_parameters.repeat_coffee_active = true;
       const row = (key: string) =>
-        brewFieldRows(preparation, false).find((entry) => entry.key === key);
+        rowsOf(preparation, false).find((entry) => entry.key === key);
 
       // Photos are neither preset nor repeated, nor shown on the card.
       expect(row('attachments').preset).toBeUndefined();
@@ -215,7 +254,7 @@ describe('brew order', () => {
         return preparation;
       }
       const row = (preparation: Preparation, key: string, espresso = false) =>
-        brewFieldRows(preparation, espresso).find((entry) => entry.key === key);
+        rowsOf(preparation, espresso).find((entry) => entry.key === key);
 
       it('offers every value of the card, dose and quantities too, none fixed', () => {
         const preparation = withCard();
@@ -317,7 +356,7 @@ describe('brew order', () => {
     it('offers repeating every field of the template, which has no switch for all to repeat', () => {
       const settings = method();
       settings.repeat_coffee_parameters.repeat_coffee_active = false;
-      const grind = brewFieldRows(settings, false, true).find(
+      const grind = rowsOf(settings, false, true).find(
         (entry) => entry.key === 'grind_size',
       );
       expect(grind.repeat).toEqual({ on: true });
@@ -333,9 +372,7 @@ describe('brew order', () => {
         preparation.repeat_coffee_parameters.grind_size = true;
         preparation.manage_parameters.grind_size = false;
         const grind = () =>
-          brewFieldRows(preparation, false).find(
-            (row) => row.key === 'grind_size',
-          );
+          rowsOf(preparation, false).find((row) => row.key === 'grind_size');
 
         expect(grind()).toEqual(
           jasmine.objectContaining({
@@ -388,7 +425,7 @@ describe('brew order', () => {
         // As in the editor of the views: it counts out of the form too.
         expect(brewFieldCardCount(preparation, false)).toBe(6);
         expect(
-          brewFieldRows(preparation, false).find(
+          rowsOf(preparation, false).find(
             (row) => row.key === 'brew_temperature',
           ).card,
         ).toEqual({ on: false, locked: true });
@@ -413,7 +450,7 @@ describe('brew order', () => {
 
         for (const key of ['vessel', 'bean_weight_in']) {
           expect(
-            brewFieldRows(preparation, false).find((row) => row.key === key),
+            rowsOf(preparation, false).find((row) => row.key === key),
           ).toEqual(
             jasmine.objectContaining({
               inForm: false,
@@ -431,7 +468,7 @@ describe('brew order', () => {
       preparation.manage_parameters.set_last_coffee_brew = true;
       preparation.repeat_coffee_parameters.repeat_coffee_active = true;
       const row = (key: string) =>
-        brewFieldRows(preparation, false).find((entry) => entry.key === key);
+        rowsOf(preparation, false).find((entry) => entry.key === key);
 
       expect(row('method_of_preparation').preset).toBeUndefined();
       expect(row('method_of_preparation').repeat).toBeUndefined();
@@ -441,7 +478,7 @@ describe('brew order', () => {
     });
 
     it('gathers the hints of a field once, for its sheet', () => {
-      const brewQuantity = brewFieldRows(method(), false).find(
+      const brewQuantity = rowsOf(method(), false).find(
         (row) => row.key === 'brew_quantity',
       );
 

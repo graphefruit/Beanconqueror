@@ -6,6 +6,7 @@ import { IMill } from '../../interfaces/mill/iMill';
 import {
   grindScaleOf,
   hearGrind,
+  NUMBER_TEXT,
   parseGrind,
   shownGrind,
 } from '../mills/grind-scale';
@@ -15,7 +16,7 @@ import {
   spokenFormats,
 } from '../preparations/preparation-card-rules';
 import { ratingDisplay } from '../settings/settings-view-rules';
-import { currencySymbol } from './currency';
+import { currencyDigits, currencySymbol } from './currency';
 import { storedSeconds } from './local-day';
 import {
   decimalSign,
@@ -280,7 +281,8 @@ export function durationText(
 
 /**
  * A stored grind size in the scale of `mill`: "2,4", "24 Klicks", "2.4.7";
- * a size outside the scale, and old free text, as it is. Undefined for none.
+ * a size outside the scale, and old free text, as it is, a plain number as a
+ * figure. Undefined for none.
  */
 export function grindText(
   raw: unknown,
@@ -292,7 +294,7 @@ export function grindText(
   const shown = shownGrind(raw, scale, language);
   const value = parseGrind(raw, scale);
   if (value === undefined) {
-    return asShown(shown);
+    return NUMBER_TEXT.test(shown) ? figureText(shown) : asShown(shown);
   }
   const heard = hearGrind(value, scale, language);
   return withFigure({
@@ -370,8 +372,9 @@ export function dayText(
 }
 
 /**
- * A cost with two decimals in the language of the app and the symbol of the
- * `currency` chosen in the settings ('EUR').
+ * A cost in the language of the app with the decimals and the symbol of the
+ * `currency` chosen in the settings ('EUR'): "186,40 €", "1.500 ¥". A cost
+ * with more decimals than its currency has keeps them, two at most.
  */
 export function costValue(
   cost: number,
@@ -379,7 +382,10 @@ export function costValue(
   currency: string,
 ): ValueText {
   return figureText(
-    numberText(cost, language, { min: 2, max: 2 }),
+    numberText(cost, language, {
+      min: Math.min(2, currencyDigits(currency)),
+      max: 2,
+    }),
     currencySymbol(currency),
   );
 }

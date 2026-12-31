@@ -52,6 +52,23 @@ describe('settings search', () => {
     expect(hit(hits, 'scale.tareOnOpen')?.usedEnglishFallback).toBeFalse();
   });
 
+  it('finds nothing for the anomaly values, whose filter is gone', () => {
+    expect(searchSettings('anomalie', de, en, defaults)).toEqual([]);
+    expect(searchSettings('anomaly', en, en, defaults)).toEqual([]);
+  });
+
+  it('finds the archived waters, or the section that shows them', () => {
+    const on = settings({ show_water_section: true });
+    expect(
+      searchSettings('archivierter wasser', de, en, on).map(({ id }) => id),
+    ).toEqual(['archive.waters']);
+    expect(
+      searchSettings('archivierter wasser', de, en, defaults).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['sections.water']);
+  });
+
   it('finds the numeric keyboard by "Zahlentastatur"', () => {
     const hits = searchSettings('zahlentastatur', de, en, defaults);
     expect(hits[0]?.id).toBe('brew.numericGrindKeyboard');

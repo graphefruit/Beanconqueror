@@ -86,13 +86,13 @@ test('the detail names each burrs with its use, and each statistics row in the s
   }
   await expect(
     page.getByRole('button', {
-      name: `${BEANS.overused}, V60, burrs Original, 2 brews, 14 clicks, mostly 14 clicks, show brews`,
+      name: `${BEANS.overused}, V60, burrs Original, 2 brews, last 14 clicks, 14 clicks, show brews`,
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', {
-      name: /, burrs SSP, 1 brew, 40 clicks, mostly 40 clicks, best brew 4 of 5 stars at 40 clicks, show brews$/,
+      name: /, burrs SSP, 1 brew, last 40 clicks, 40 clicks, best brew 4 of 5 stars at 40 clicks, show brews$/,
     }),
   ).toBeVisible();
 });

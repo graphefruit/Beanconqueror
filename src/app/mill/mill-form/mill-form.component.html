@@ -111,22 +111,15 @@
     <app-mill-burrs
       [mill]="burrMill()"
       [storedIds]="storedIds()"
-      [installed]="installed()"
       [uses]="uses()"
       [hasBrews]="hasBrews()"
       [opened]="openedBurr()"
       (burrsChange)="setBurrs($event)"
     />
   } @else if (mill()) {
-    <ion-list class="bq-rows" inset>
-      <ion-item id="mill-form-more" button detail="false" (click)="showMore()">
-        <ion-label>
-          {{ 'MILL_MORE_FIELDS' | translate }}
-          <p>{{ 'MILL_BURRS' | translate }}</p>
-        </ion-label>
-        <ion-icon slot="end" name="chevron-down-outline" aria-hidden="true" />
-      </ion-item>
-    </ion-list>
+    <div class="bq-card more">
+      <app-more-row label="MILL_MORE_FIELDS" [summary]="['MILL_BURRS' | translate]" (expandedChange)="showMore()" />
+    </div>
   }
 
   <h2 class="bq-section-title">{{ 'MILL_NOTE' | translate }}</h2>

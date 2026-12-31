@@ -40,6 +40,20 @@ describe('Bean text fields of older data', () => {
     expect(bean.url).toBe('');
   });
 
+  it('reads the group of bags, also a missing one, null or a number', () => {
+    const read = (stored: object) => {
+      const bean = new Bean();
+      bean.initializeByObject(stored as IBean);
+      return bean.packGroupId;
+    };
+
+    expect(new Bean().packGroupId).toBe('');
+    expect(read({ name: 'Kenya' })).toBe('');
+    expect(read({ packGroupId: null })).toBe('');
+    expect(read({ packGroupId: 7 })).toBe('7');
+    expect(read({ packGroupId: 'group' })).toBe('group');
+  });
+
   it('reads weight and cost stored as text, as 8.x backups keep them, as numbers', () => {
     const stored = { weight: '250', cost: '12,50' };
     const bean = new Bean();

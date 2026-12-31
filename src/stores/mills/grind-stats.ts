@@ -1,21 +1,13 @@
 import { IGrindScale } from '../../interfaces/mill/iMill';
-import { storedSeconds } from '../core/local-day';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { burrIdOfBrew, BurrMill } from './burr-rules';
 import { grindScaleOf, parseGrind } from './grind-scale';
+import { brewSeconds, LastGrind, laterGrind } from './last-grind';
 
 /**
  * The grind statistics of a grinder, as pure functions of stored brews. A
  * brew is read, never changed.
  */
-
-/** The time of a stored brew in unix seconds; one without a time counts as the oldest. */
-export function brewSeconds(brew: Record<string, unknown>): number {
-  const config = field(brew, 'config', null) as {
-    unix_timestamp?: unknown;
-  } | null;
-  return storedSeconds(config?.unix_timestamp) ?? 0;
-}
 
 /** A brew that ranks as one of the best of a grinder. */
 export interface BestBrew {
@@ -44,11 +36,15 @@ export interface GrindStatRow {
   readonly max: number | undefined;
   /** The most used setting; of equally used ones the one used last. */
   readonly mostFrequent: number | undefined;
+  /** The grind size entered last, `grind` where it fits the scale. */
+  readonly last: (LastGrind & { readonly grind?: number }) | undefined;
+  /** Unix seconds of the newest brew, also of one without a grind size. */
+  readonly lastAt: number;
   readonly best: BestBrew | undefined;
 }
 
 export interface MillGrindStats {
-  /** Most brews first, then the one brewed last. */
+  /** The one brewed last first, then most brews. */
   readonly rows: readonly GrindStatRow[];
   /** The three best brews: trophy, then rating, then newest. */
   readonly bestBrews: readonly BestBrew[];
@@ -74,9 +70,11 @@ class Summing {
   public max: number | undefined;
   public best: BestBrew | undefined;
   public latest = 0;
+  private last: LastGrind | undefined;
   private readonly uses = new Map<number, { count: number; last: number }>();
 
-  public add(brew: BestBrew): void {
+  public add(brew: BestBrew, stored: Record<string, unknown>): void {
+    this.last = laterGrind(this.last, stored, brew.at);
     this.brews++;
     this.latest = Math.max(this.latest, brew.at);
     if (
@@ -103,6 +101,7 @@ class Summing {
     bean: string,
     preparation: string,
     burr: string,
+    scale: IGrindScale,
   ): GrindStatRow {
     let mostFrequent: number | undefined;
     let top = { count: 0, last: -1 };
@@ -115,7 +114,7 @@ class Summing {
         top = use;
       }
     }
-    const { brews, fitting, min, max, best } = this;
+    const { brews, fitting, min, max, last, best } = this;
     return {
       bean,
       preparation,
@@ -125,6 +124,8 @@ class Summing {
       min,
       max,
       mostFrequent,
+      last: last && { ...last, grind: parseGrind(last.text, scale) },
+      lastAt: this.latest,
       best,
     };
   }
@@ -178,15 +179,17 @@ export function millGrindStats(
       row = { bean, preparation, burr, sum: new Summing() };
       rows.set(key, row);
     }
-    row.sum.add(entry);
+    row.sum.add(entry, brew);
     if (entry.trophy || entry.rating > 0) {
       best.push(entry);
     }
   }
   return {
     rows: [...rows.values()]
-      .sort((a, b) => b.sum.brews - a.sum.brews || b.sum.latest - a.sum.latest)
-      .map((row) => row.sum.summary(row.bean, row.preparation, row.burr)),
+      .sort((a, b) => b.sum.latest - a.sum.latest || b.sum.brews - a.sum.brews)
+      .map((row) =>
+        row.sum.summary(row.bean, row.preparation, row.burr, scale),
+      ),
     bestBrews: best
       .sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0))
       .slice(0, 3),

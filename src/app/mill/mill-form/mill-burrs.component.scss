@@ -77,6 +77,11 @@
   padding: var(--bq-space-1) var(--bq-space-4) var(--bq-space-3);
 }
 
+// The gaps of the body are its distance.
+.stays {
+  margin: 0;
+}
+
 // A "· installed" stays whole when the title wraps.
 .tag {
   white-space: nowrap;

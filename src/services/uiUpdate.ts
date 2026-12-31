@@ -3,7 +3,6 @@ import { inject, Service } from '@angular/core';
 import { Platform } from '@ionic/angular';
 
 import { Directory, Filesystem } from '@capacitor/filesystem';
-import { TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
@@ -17,6 +16,7 @@ import { BREW_DISPLAY_IMAGE_TYPE } from '../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBeanInformation } from '../interfaces/bean/iBeanInformation';
 import { repairCutTimes } from '../stores/brews/cut-time-migration-rules';
+import { keepInstalledBurrs } from '../stores/mills/installed-burrs-migration-rules';
 import { BrewReferencesService } from './brewReferences/brew-references.service';
 import { ChangeTrackingMigrationService } from './changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from './changeTracking/duplicate-entries-migration.service';
@@ -62,7 +62,6 @@ export class UIUpdate {
   private readonly platform = inject(Platform);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
-  private readonly translate = inject(TranslateService);
   private readonly uiStorage = inject(UIStorage);
   private readonly uiHelper = inject(UIHelper);
   private readonly changeTrackingMigration = inject(
@@ -486,13 +485,6 @@ export class UIUpdate {
                         `${_version} - Update entry ${entryIndex} of ${allEntries.length}`,
                       );
 
-                      this.uiAlert.setLoadingSpinnerMessage(
-                        this.translate.instant('UPDATE_ENTRY_OF', {
-                          index: entryIndex,
-                          count: allEntries.length,
-                        }),
-                      );
-
                       let storageToUpdate:
                         | UIBrewStorage
                         | UIBeanStorage
@@ -799,6 +791,34 @@ export class UIUpdate {
             this.uiLog.info(
               `Cut brew times - ${saved ? 'done' : 'not finished'}`,
               { repaired: saved ? repaired : 0 },
+            );
+            if (!saved) {
+              resolve(false);
+              return;
+            }
+            break;
+          }
+          case 'UPDATE_22': {
+            // Only the user changes the installed burrs from now on, no
+            // brew: stores the ones installed until now where others would
+            // take their place. The grinders keep their change info, as
+            // every device works out the same. Not again after an import: a
+            // single brew with other burrs would count as a change again.
+            if (!this.uiBrewStorage.isRead()) {
+              resolve(false);
+              return;
+            }
+            let kept = 0;
+            const saved = await this.uiMillStorage.backfillWithoutTouch(
+              (_mills) =>
+                (kept = keepInstalledBurrs(
+                  _mills,
+                  this.uiBrewStorage.getRawEntries(),
+                )),
+            );
+            this.uiLog.info(
+              `Installed burrs - ${saved ? 'done' : 'not finished'}`,
+              { kept: saved ? kept : 0 },
             );
             if (!saved) {
               resolve(false);

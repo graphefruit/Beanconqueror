@@ -14,7 +14,8 @@ import { TranslatePipe } from '@ngx-translate/core';
  * is open. The form shows what it folds while `expanded`. Where the folded
  * fields hold values, a summary of them takes the place of the count. It
  * reads as a heading within the form; where it is a mere action, the screen
- * sets its font on it.
+ * sets its font on it, and where it is alone in its card, the inset of the
+ * rows around it (--more-row-inset).
  */
 @Component({
   selector: 'app-more-row',
@@ -29,7 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     >
       <!-- No space to break at between the label and "· 4" or "·". -->
       <!-- prettier-ignore -->
-      <span class="text" [class.clamped]="summaryText()">{{ label() | translate }}@if (summaryText()) {<span class="count">&nbsp;<span aria-hidden="true">·</span><span class="visually-hidden">,</span> {{ summaryText() }}</span>} @else if (count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ count() }}</span>}</span>
+      <span class="text">{{ label() | translate }}@if (summaryText()) {<span class="count">&nbsp;<span aria-hidden="true">·</span><span class="visually-hidden">,</span> {{ summaryText() }}</span>} @else if (count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ count() }}</span>}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         @if (expanded()) {
           <path d="M6 15l6-6 6 6" />
@@ -53,7 +54,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       width: 100%;
       min-height: var(--bq-space-12);
       /* Room above and below once the label and its summary wrap. */
-      padding: var(--bq-space-2) var(--bq-space-4);
+      padding: var(--bq-space-2) var(--more-row-inset, var(--bq-space-4));
       border: 0;
       background: transparent;
       color: var(--bq-text-primary);
@@ -76,17 +77,9 @@ import { TranslatePipe } from '@ngx-translate/core';
       overflow-wrap: break-word;
     }
 
-    /* A long summary ends after two lines; the button still names all of it. */
-    .clamped {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-    }
-
+    /* Text, but never larger than the heading, which stops growing. */
     .count {
-      font-size: var(--bq-type-body);
+      font-size: min(var(--bq-type-body), 24px);
       color: var(--bq-text-secondary);
       font-weight: 400;
     }

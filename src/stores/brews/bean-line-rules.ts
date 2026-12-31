@@ -1,7 +1,7 @@
 import type { IBean } from '../../interfaces/bean/iBean';
 import type { AppText } from '../../interfaces/i18n/appText';
 import { beanRemaining } from '../beans/bean-card-rules';
-import { beanAgeInDays } from '../beans/bean-rules';
+import { shownAgeInDays } from '../beans/bean-rules';
 import type { BeanUsage } from '../beans/bean-usage.store';
 import { countKey } from '../core/count-key';
 import type { DeepReadonly } from '../core/read-only';
@@ -144,13 +144,10 @@ function ageText(
   lastBrewAt: number | undefined,
   { at, t, language }: StockWords,
 ): string | undefined {
-  if (!bean.roastingDate) {
-    return undefined;
-  }
   // An archived bean is as old as at its last brew, but no older than at this one.
   const until = Math.min(lastBrewAt ?? Infinity, at / 1000);
-  const days = beanAgeInDays(bean, at, until);
-  if (days < 0) {
+  const days = shownAgeInDays(bean, at, until);
+  if (days === undefined) {
     return undefined;
   }
   const { key, params } = countKey('BEAN_AGE.DAYS_OLD', days, language);

@@ -3,7 +3,7 @@ import moment from 'moment';
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
-import { monthText } from '../../stores/core/value-text';
+import { costValue, monthText } from '../../stores/core/value-text';
 import { TranslatedText } from '../../stores/delete-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
@@ -527,12 +527,18 @@ function axisWith(
  * changes.
  */
 export function axisOf(
+  texts: StatisticTexts,
   unit: 'month' | 'day',
   times: readonly number[],
 ): AxisLabel[] {
   const years = !oneYear(times);
   const [short, whole] =
-    unit === 'day' ? ['D', 'D MMM'] : ['MMM', years ? 'MMM YYYY' : 'MMM'];
+    unit === 'day'
+      ? [
+          texts.translate('STATISTIC_AXIS_DAY'),
+          texts.translate('PREPARATION_LIST_DATE'),
+        ]
+      : ['MMM', years ? 'MMM YYYY' : 'MMM'];
   return axisWith(
     times.length,
     moment.unix(times[0]).format(whole).length + 1,
@@ -700,7 +706,7 @@ function columnsView(
           (value) => valueSaid(texts, value, data.quantity).shown,
         ),
     dense: values.length >= DENSE_COLUMNS,
-    axis: empty ? undefined : axisOf(data.unit, times),
+    axis: empty ? undefined : axisOf(texts, data.unit, times),
     table: empty
       ? undefined
       : id === 'brews.perDay'
@@ -793,7 +799,7 @@ function historyView(
       ofMonths.total,
       runningMonth(data.at[data.at.length - 1], context.now),
     ),
-    axis: axisOf('month', data.at),
+    axis: axisOf(texts, 'month', data.at),
     table: {
       head: [ofMonths.head, ...series.map((one) => one.name)],
       rows: months.map((month, index) => ({
@@ -835,7 +841,7 @@ function duration(texts: StatisticTexts, seconds: number): Said {
   };
 }
 
-/** A number of the page General as shown and said. */
+/** A number of the page General as shown and said; `currency` as in the settings ('EUR'). */
 export function generalValue(
   texts: StatisticTexts,
   id: GeneralCardId,
@@ -861,7 +867,7 @@ export function generalValue(
       };
       break;
     case 'general.money':
-      shown = { shown: `${number(texts, value)}\u00a0${currency}` };
+      shown = { shown: costValue(value, texts.language, currency).shown };
       break;
     case 'general.time':
       shown = duration(texts, value);

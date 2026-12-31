@@ -120,6 +120,17 @@ describe('brewCardText', () => {
     ).toBe('1 Tag');
   });
 
+  it('shows no bean age below zero, as for a brew from before the roast date', () => {
+    const early = {
+      ...fullBrew(),
+      getCalculatedBeanAge: () => -2,
+    } as unknown as Brew;
+
+    expect(
+      brewCardText(early, 'bean_age_by_brew_date', false, words),
+    ).toBeUndefined();
+  });
+
   it('says ratio, times and rating in words', () => {
     const said = (field: BrewCardField) =>
       brewCardText(fullBrew(), field, false, words)?.spoken;

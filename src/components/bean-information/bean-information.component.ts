@@ -49,13 +49,13 @@ import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import {
-  beanAgeInDays,
   hasFrozenInformation,
   hasPhotos,
   isFrozen,
   isScannedBean,
   isSelfRoasted,
   roastShownAs,
+  shownAgeInDays,
   showsCostPerKg,
 } from '../../stores/beans/bean-rules';
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
@@ -145,7 +145,7 @@ export class BeanInformationComponent {
   protected readonly scanned = computed(() => isScannedBean(this.shown()));
   protected readonly photos = computed(() => hasPhotos(this.shown()));
   protected readonly ageInDays = computed(() =>
-    beanAgeInDays(this.shown(), this.clock.today(), this.usage().lastBrewAt),
+    shownAgeInDays(this.shown(), this.clock.today(), this.usage().lastBrewAt),
   );
   protected readonly roastingTypeUnknown = computed(
     () => (this.shown().bean_roasting_type as string) === 'UNKNOWN',

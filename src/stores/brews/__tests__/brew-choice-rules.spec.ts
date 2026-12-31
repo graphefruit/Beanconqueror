@@ -3,6 +3,7 @@ import {
   chooseMill,
   choosePreparation,
   chooseSource,
+  withOpenChoice,
 } from '../brew-choice-rules';
 import { EMPTY_VALUES, type BrewDraft, type DraftValues } from '../brew-draft';
 import {
@@ -130,19 +131,22 @@ describe('another choice', () => {
       archived: false,
       config: { uuid, unix_timestamp: at + 1 },
     }));
+    const [own, ssp] = burrs;
     const burrOf = (
       chosen: Pick<DraftValues, 'mill' | 'mill_burr'>,
       { brews = [ESPRESSO, V60], as = {} }: Asked = {},
+      inMill = burrs,
     ) => {
-      const mills = [mill('comandante'), mill('niche', { burrs })];
+      const mills = [mill('comandante'), mill('niche', { burrs: inMill })];
       const of = stored({ mills, brews });
       const draft: BrewDraft = { ...opened(of), ...as };
       return chooseMill(draft, chosen, sourcesOf(of)).values.mill_burr;
     };
 
-    // Those of the last brew are in it, before the first one those that were added last.
+    // Whatever the last brew was made with, it has those that were installed last.
+    const installed = [own, { ...ssp, installed_at: 3 }];
     expect(burrOf({ mill: 'niche' })).toBe('niche');
-    expect(burrOf({ mill: 'niche' }, { brews: [V60] })).toBe('ssp');
+    expect(burrOf({ mill: 'niche' }, {}, installed)).toBe('ssp');
     expect(burrOf({ mill: 'niche', mill_burr: 'ssp' })).toBe('ssp');
     expect(burrOf({ mill: 'comandante' })).toBeUndefined();
 
@@ -169,16 +173,29 @@ describe('another choice', () => {
     expect(withBrazil(stored({ brews, settings: hidden }))).toBe('');
   });
 
-  it('fills in nothing while prefilling is off, but what is repeated in a repeated brew', () => {
+  it('fills in nothing while prefilling is off, but the grind of a grinder that was chosen', () => {
     const off = stored({ settings: settings(false) });
     const chosen = (draft: BrewDraft) =>
       chooseMill(draft, { mill: 'niche' }, sourcesOf(off)).values.grind_size;
 
     expect(asEspresso(off).note).toBe('');
-    expect(chosen(opened(off))).toBe('');
+    expect(opened(off).values.grind_size).toBe('');
+    expect(chosen(opened(off))).toBe('14');
     const { draft } = open({ by: 'repeat', brew: ESPRESSO }, off).entry;
     const other = chooseMill(draft, { mill: 'comandante' }, sourcesOf(off));
     expect(chosen(other)).toBe('14');
+  });
+
+  it('of a grinder that nobody made fills in nothing while prefilling is off', () => {
+    const { draft } = open(NEW, stored({ settings: settings(false) })).entry;
+    const of = stored({
+      settings: settings(false),
+      mills: [mill('comandante', { finished: true }), mill('niche')],
+    });
+    const { values } = withOpenChoice(draft, sourcesOf(of));
+
+    expect(draft.values.mill).toBe('comandante');
+    expect([values.mill, values.grind_size]).toEqual(['niche', '']);
   });
 
   it('changes nothing else in a stored brew', () => {

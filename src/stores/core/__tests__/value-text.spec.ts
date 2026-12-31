@@ -219,6 +219,17 @@ describe('value texts', () => {
       expect(words(grindText(14, undefined, 'de', t))?.shown).toBe('14');
     });
 
+    it('makes a figure of a number without a scale, not of words', () => {
+      const figure = (raw: unknown) =>
+        grindText(raw, undefined, 'de', t)?.figure;
+
+      expect(figure('24')).toEqual({ number: '24', unit: '' });
+      expect(figure('18.5')).toEqual({ number: '18.5', unit: '' });
+      expect(figure(14)).toEqual({ number: '14', unit: '' });
+      expect(figure('fein')).toBeUndefined();
+      expect(figure('24 fein')).toBeUndefined();
+    });
+
     it('is undefined without a grind size', () => {
       expect(words(grindText('', undefined, 'de', t))).toBeUndefined();
       expect(
@@ -323,6 +334,31 @@ describe('value texts', () => {
       expect(costValue(1250, 'de', 'EUR').shown).toBe(`1.250,00${_}€`);
       expect(costValue(1200, 'en', 'USD').shown).toBe(`1,200.00${_}$`);
       expect(costValue(11.75, 'zh_TW', 'TWD').shown).toBe(`11.75${_}NT$`);
+    });
+
+    it('writes a currency without decimals without them, unless the cost has some', () => {
+      expect(costValue(1500, 'de', 'JPY').shown).toBe(`1.500${_}¥`);
+      expect(costValue(1500.5, 'de', 'JPY').shown).toBe(`1.500,5${_}¥`);
+      expect(costValue(1500, 'en', 'JPY').shown).toBe(`1,500${_}¥`);
+      expect(costValue(0, 'de', 'JPY').shown).toBe(`0${_}¥`);
+    });
+
+    it('writes at most two decimals, also of a currency with three', () => {
+      expect(costValue(3.4567, 'en', 'KWD').shown).toMatch(/^3\.46\s/);
+    });
+
+    it('writes two decimals for 0, in German and English', () => {
+      expect(costValue(0, 'de', 'EUR').shown).toBe(`0,00${_}€`);
+      expect(costValue(186.4, 'de', 'EUR').shown).toBe(`186,40${_}€`);
+      expect(costValue(186.4, 'en', 'EUR').shown).toBe(`186.40${_}€`);
+    });
+
+    it('writes two decimals for settings without a readable currency', () => {
+      for (const currency of ['', 'not a code', null, undefined]) {
+        expect(costValue(5, 'en', currency).shown)
+          .withContext(`${currency}`)
+          .toMatch(/^5\.00/);
+      }
     });
 
     it('names a currency without a symbol by its code', () => {

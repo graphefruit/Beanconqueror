@@ -26,7 +26,11 @@ import { isArchived } from '../../../stores/core/archive-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { burrUses, installedBurr } from '../../../stores/mills/burr-rules';
+import {
+  burrUses,
+  installedBurr,
+  showsBurrChoice,
+} from '../../../stores/mills/burr-rules';
 import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import {
@@ -127,6 +131,17 @@ interface FieldRow {
             </ion-label>
           </ion-item>
         }
+        @if (canChangeBurrs()) {
+          <ion-item
+            class="change-burrs"
+            button
+            detail="false"
+            aria-haspopup="dialog"
+            (click)="changeBurrs.emit()"
+          >
+            <ion-label>{{ 'MILL_BURR_CHANGE' | translate }}</ion-label>
+          </ion-item>
+        }
       </ion-list>
     }
 
@@ -175,6 +190,8 @@ export class MillDetailComponent {
   public readonly titleId = input('');
   /** A value asks to open the form at its field. */
   public readonly edit = output<MillFormFocus>();
+  /** Asks to install other burrs. */
+  public readonly changeBurrs = output<void>();
 
   private readonly language = appLanguage();
 
@@ -236,15 +253,20 @@ export class MillDetailComponent {
             (key) => this.t(key),
             moment(this.today()),
           ) ?? '–',
+        date: true,
       },
       { label: 'LAST_USED_GRIND_SIZE_SETTING', value: facts.lastGrind ?? '–' },
     ];
   });
 
+  protected readonly canChangeBurrs = computed(() =>
+    showsBurrChoice(this.mill()),
+  );
+
   protected readonly burrs = computed(() => {
     const mill = this.mill();
     const uses = burrUses(this.millBrews(), mill);
-    return detailBurrs(mill, uses, installedBurr(mill, uses)?.config.uuid).map(
+    return detailBurrs(mill, uses, installedBurr(mill)?.config.uuid).map(
       (burr) => {
         const parts = this.burrFacts(burr);
         const name = [

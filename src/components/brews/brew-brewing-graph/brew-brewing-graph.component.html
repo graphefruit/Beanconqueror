@@ -68,7 +68,7 @@
         </ion-col>
       }
       @if (from.pressure !== null) {
-        @let zeroable = from.pressure === 'pressureSensor';
+        @let zeroable = session().offers().has('zeroPressure');
         <ion-col (click)="resetPressure()" style="padding-right:5px;"
           size="{{tileColumns()}}"
           [attr.role]="zeroable ? 'button' : null" [attr.tabindex]="zeroable ? 0 : null"

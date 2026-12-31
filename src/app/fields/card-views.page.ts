@@ -30,6 +30,7 @@ import {
   templateForLine,
 } from '../../stores/preparations/fields-overview-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { SectionTitleComponent } from '../settings/group/section-title.component';
 
 /**
@@ -108,13 +109,18 @@ export class CardViewsPage {
   private readonly t = appText();
   private readonly language = appLanguage();
   private readonly preparations = inject(PreparationStore);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly usage = inject(BrewUsageStore);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
   private readonly overview = computed(() =>
-    fieldsOverview(this.preparations.entries(), this.language()),
+    fieldsOverview(
+      this.preparations.entries(),
+      this.settings(),
+      this.language(),
+    ),
   );
 
   /** "Applies to 3 methods"; screen readers hear every name. */

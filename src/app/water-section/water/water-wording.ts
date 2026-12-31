@@ -16,6 +16,26 @@ import {
   WaterAmount,
   WaterWords,
 } from '../../../stores/waters/water-card-rules';
+import {
+  khAgainstSca,
+  scaRange,
+} from '../../../stores/waters/water-hardness-rules';
+
+/**
+ * Where the alkalinity stands against the SCA recommendation, its range
+ * "(40–75 ppm)" apart, so that it stays on one line.
+ */
+export interface KhHint {
+  readonly text: string;
+  readonly range: string;
+  readonly said: string;
+}
+
+/** "KH above … (40–75 ppm)" as the text and the range at its end. */
+function apartRange(text: string): Omit<KhHint, 'said'> {
+  const match = /^(.*\S)\s+(\([^()]*\))$/su.exec(text);
+  return match ? { text: match[1], range: match[2] } : { text, range: '' };
+}
 
 /**
  * The words of the water screens in the language of the app: values with
@@ -51,6 +71,32 @@ export class WaterWording {
     return amount.unit
       ? `${value} ${this.t(`WATER_UNIT_SAY_${amount.unit}`)}`
       : value;
+  }
+
+  /**
+   * "KH above the SCA recommendation (2.2–4.2 °dH)" in the unit of the
+   * alkalinity, said with "2.2 to 4.2 degrees of German hardness"; undefined
+   * inside the recommendation and where there is nothing to compare.
+   */
+  public khHint(kh: WaterAmount | undefined): KhHint | undefined {
+    const against = khAgainstSca(kh);
+    const range = scaRange(kh?.unit);
+    if (!against || !range) {
+      return undefined;
+    }
+    const key =
+      against === 'above' ? 'WATER_KH_ABOVE_SCA_IN' : 'WATER_KH_BELOW_SCA_IN';
+    const min = this.number(range.low);
+    const high = { value: range.high, unit: kh?.unit };
+    return {
+      ...apartRange(this.t(key, { range: `${min}–${this.amount(high)}` })),
+      said: this.t(key, {
+        range: this.t('MILL_STATS_SAY_RANGE', {
+          min,
+          max: this.amountSaid(high),
+        }),
+      }),
+    };
   }
 
   /**

@@ -2,9 +2,11 @@ import { WATER_TYPES } from '../../../enums/water/waterTypes';
 import { waterDraft } from '../water-form-rules';
 import {
   calculatedHardness,
+  convertHardness,
   hardnessFromIons,
   hardnessMmol,
   khAgainstSca,
+  scaRange,
 } from '../water-hardness-rules';
 import { WATER_PRESETS } from '../water-presets';
 
@@ -125,6 +127,41 @@ describe('calculatedHardness', () => {
   });
 });
 
+describe('convertHardness', () => {
+  it('converts between ppm, °dH and mmol/l, rounded as each is shown', () => {
+    expect(convertHardness(8.5, 'DH', 'PPM')).toBe(152);
+    expect(convertHardness(5, 'DH', 'MMOL_L')).toBe(0.89);
+    expect(convertHardness(150, 'PPM', 'DH')).toBe(8.4);
+    expect(convertHardness(34.6, 'MG_L', 'DH')).toBe(1.9);
+  });
+
+  it('keeps the number between mg/l and ppm, and where a unit is not known', () => {
+    expect(convertHardness(34.6, 'MG_L', 'PPM')).toBe(34.6);
+    expect(convertHardness(34.6, 'PPM', 'MG_L')).toBe(34.6);
+    expect(convertHardness(8.5, 'UNKNOWN', 'PPM')).toBe(8.5);
+    expect(convertHardness(8.5, 'DH', 'UNKNOWN')).toBe(8.5);
+    expect(convertHardness(0, 'DH', 'PPM')).toBe(0);
+  });
+
+  it('never rounds a value to nothing', () => {
+    expect(convertHardness(0.4, 'PPM', 'DH')).toBe(0.02);
+  });
+});
+
+describe('scaRange', () => {
+  it('is 40 to 75 ppm in the unit, rounded as shown', () => {
+    expect(scaRange('PPM')).toEqual({ low: 40, high: 75 });
+    expect(scaRange('DH')).toEqual({ low: 2.2, high: 4.2 });
+    expect(scaRange('MMOL_L')).toEqual({ low: 0.4, high: 0.75 });
+  });
+
+  it('has none for mg/l and without a known unit', () => {
+    for (const unit of ['MG_L', 'UNKNOWN', undefined]) {
+      expect(scaRange(unit)).toBeUndefined();
+    }
+  });
+});
+
 describe('khAgainstSca', () => {
   it('says whether the alkalinity is outside the SCA recommendation of 40 to 75 ppm', () => {
     expect(khAgainstSca({ value: 125, unit: 'PPM' })).toBe('above');
@@ -133,8 +170,19 @@ describe('khAgainstSca', () => {
     expect(khAgainstSca({ value: 75, unit: 'PPM' })).toBeUndefined();
   });
 
-  it('compares in ppm as calcium carbonate whatever the unit', () => {
-    // 3 °dH are 53.5 ppm, 5 °dH 89.2 ppm, 0.3 mmol/l 30 ppm.
+  it('is inside at the limits as shown in each unit', () => {
+    for (const [unit, low, high] of [
+      ['DH', 2.2, 4.2],
+      ['MMOL_L', 0.4, 0.75],
+    ] as const) {
+      expect(khAgainstSca({ value: low, unit })).toBeUndefined();
+      expect(khAgainstSca({ value: high, unit })).toBeUndefined();
+      expect(khAgainstSca({ value: low - 0.01, unit })).toBe('below');
+      expect(khAgainstSca({ value: high + 0.01, unit })).toBe('above');
+    }
+  });
+
+  it('compares in the unit of the value', () => {
     expect(khAgainstSca({ value: 3, unit: 'DH' })).toBeUndefined();
     expect(khAgainstSca({ value: 5, unit: 'DH' })).toBe('above');
     expect(khAgainstSca({ value: 0.3, unit: 'MMOL_L' })).toBe('below');

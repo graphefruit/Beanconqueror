@@ -177,22 +177,21 @@ describe('MillFormComponent', () => {
     expect(element().querySelector('#mill-burrs-title')?.textContent).toBe(
       'MILL_BURRS',
     );
-    expect(element().querySelector('#mill-form-more')).toBeNull();
+    expect(element().querySelector('app-more-row')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'EDIT');
   });
 
-  it('keeps the burrs of a grinder without any behind "More fields", a row like the others', () => {
+  it('keeps the burrs of a grinder without any behind "More fields", which names them', () => {
     show({ ...MILL, burrs: undefined });
     expect(element().querySelector('app-mill-burrs')).toBeNull();
-    const more = element().querySelector<HTMLElement>('#mill-form-more');
-    expect(more?.closest('ion-list.bq-rows')).not.toBeNull();
+    const more = element().querySelector<HTMLElement>('app-more-row button');
     expect(more?.textContent).toContain('MILL_MORE_FIELDS');
-    expect(more?.textContent).toContain('MILL_BURRS');
+    expect(more?.querySelector('.count')?.textContent).toContain('MILL_BURRS');
 
-    more?.dispatchEvent(new Event('click'));
+    more?.click();
     fixture.detectChanges();
     expect(element().querySelector('app-mill-burrs')).not.toBeNull();
-    expect(element().querySelector('#mill-form-more')).toBeNull();
+    expect(element().querySelector('app-more-row')).toBeNull();
   });
 
   it('puts "Notes" under a title of its own, after the burrs', () => {

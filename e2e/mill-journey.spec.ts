@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import {
   chooseInBrewSelect,
@@ -17,7 +18,7 @@ import {
   storedMill,
 } from './support/mills';
 import { readStoredValue } from './support/stored-values';
-import { liveAnnouncer, toast } from './support/toast';
+import { liveAnnouncer, toast, toastButton } from './support/toast';
 
 /**
  * One grinder from start to end, by role and name only: added from its model,
@@ -32,6 +33,14 @@ interface StoredBrew {
   mill_burr?: string;
   grind_size: string;
   config: { uuid: string };
+}
+
+/** When each set of burrs of the grinder was installed, 0 for never. */
+async function installedTimes(page: Page): Promise<number[]> {
+  const mill = (await storedMill(page, C40)) as unknown as {
+    burrs: { installed_at?: number }[];
+  };
+  return mill.burrs.map((burr) => burr.installed_at ?? 0);
 }
 
 async function brewWith(
@@ -94,6 +103,7 @@ test('a grinder from its model to new burrs, brews with each, and deleting with 
     .filter({ has: page.getByRole('button', { name: /^unnamed, / }) })
     .getByRole('textbox', { name: 'Name', exact: true })
     .fill('Red Clix');
+  await expect(page.getByText('“Original” stay installed.')).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
   await dialogsClosed(page);
@@ -129,6 +139,26 @@ test('a grinder from its model to new burrs, brews with each, and deleting with 
     ['25', ''],
     ['48', redClix.config.uuid],
   ]);
+
+  // Brewing with other burrs does not install them; only the user does, with Undo.
+  await openMillPage(page);
+  await millAction(page, C40, 'Change burrs');
+  await expect(page.getByRole('radio', { name: 'Original' })).toBeChecked();
+  await expectNoAxeViolations(page);
+  await page.getByRole('radio', { name: 'Red Clix' }).click();
+  const installed = '“Red Clix” are installed now';
+  await expect(toast(page, installed)).toBeVisible();
+  await expect
+    .poll(async () => (await installedTimes(page)).map(Boolean))
+    .toEqual([false, true]);
+  await toastButton(page, installed, 'Undo').click();
+  await expect
+    .poll(async () => {
+      const [original, redClixAt] = await installedTimes(page);
+      return original > redClixAt;
+    })
+    .toBe(true);
+  await dialogsClosed(page);
 
   // Deleting asks because of the brews, backs up, and Undo keeps everything.
   await openMillPage(page);

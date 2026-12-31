@@ -37,7 +37,6 @@ import {
   WaterField,
   waterUnitKey,
 } from '../../../../stores/waters/water-card-rules';
-import { khAgainstSca } from '../../../../stores/waters/water-hardness-rules';
 import { toLegacyWater } from '../../../../stores/waters/water.store';
 import { SectionTitleComponent } from '../../../settings/group/section-title.component';
 import { WaterMenu } from '../water-menu';
@@ -48,6 +47,7 @@ interface MineralRow {
   readonly field: WaterField;
   readonly label: string;
   readonly value: string;
+  readonly none: boolean;
   readonly said: string;
 }
 
@@ -90,6 +90,12 @@ interface MineralRow {
       color: var(--bq-text-primary);
     }
 
+    /* Digits are for values: "–" is none, and the line of use has a date. */
+    .field-value.none,
+    .use .field-value {
+      font-family: inherit;
+    }
+
     /* The note above is text without a margin; the row keeps off it as a
        card keeps off the card before it. :host outweighs the cards' margin
        of the theme. */
@@ -111,6 +117,12 @@ interface MineralRow {
         height: 1.25rem;
         color: var(--bq-text-secondary);
       }
+    }
+
+    /* Breaks only where it is wider than the line. */
+    .range {
+      display: inline-block;
+      max-width: 100%;
     }
   `,
   template: `
@@ -139,10 +151,13 @@ interface MineralRow {
       <p class="meta">{{ meta() }}</p>
     }
     <app-value-row class="values" [values]="values()" />
-    @if (khHint()) {
+    @if (khHint(); as hint) {
       <p class="hint">
         <ion-icon name="information-circle-outline" aria-hidden="true" />
-        <span>{{ khHint() | translate }}</span>
+        <span aria-hidden="true"
+          >{{ hint.text }} <span class="range">{{ hint.range }}</span></span
+        >
+        <span class="visually-hidden">{{ hint.said }}</span>
       </p>
     }
 
@@ -159,7 +174,9 @@ interface MineralRow {
             <span class="visually-hidden">{{ row.said }}</span>
             <span class="field" aria-hidden="true">
               <span>{{ row.label }}</span>
-              <span class="field-value">{{ row.value }}</span>
+              <span class="field-value" [class.none]="row.none">{{
+                row.value
+              }}</span>
             </span>
           </ion-label>
         </ion-item>
@@ -253,14 +270,9 @@ export class WaterDetailComponent {
   );
 
   /** Only outside the SCA recommendation. */
-  protected readonly khHint = computed(() => {
-    const sca = khAgainstSca(waterAmount(this.water(), 'total_alkalinity'));
-    return sca === 'above'
-      ? 'WATER_KH_ABOVE_SCA'
-      : sca === 'below'
-        ? 'WATER_KH_BELOW_SCA'
-        : '';
-  });
+  protected readonly khHint = computed(() =>
+    this.words.khHint(waterAmount(this.water(), 'total_alkalinity')),
+  );
 
   /** The unit all minerals share, named once in the heading. */
   private readonly mineralUnit = computed(() => {
@@ -293,6 +305,7 @@ export class WaterDetailComponent {
             ? this.words.number(amount.value)
             : this.words.amount(amount)
           : '–',
+        none: !amount,
         said: `${label}, ${
           amount
             ? this.words.amountSaid(amount)

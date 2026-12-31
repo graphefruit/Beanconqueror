@@ -4,6 +4,7 @@
     var(--bq-clear-of-add);
 }
 
-.customize-list {
+// Named with the column, so it outweighs the margin of every card of rows.
+.column .customize-list {
   margin-block-start: var(--bq-section-gap);
 }

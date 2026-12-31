@@ -658,6 +658,7 @@ export class UIExcel {
 
     const wsData: any[][] = [header];
     for (const brew of this.uiBrewStorage.getAllEntries()) {
+      const beanAge = brew.getCalculatedBeanAge();
       const entry: Array<any> = [
         brew.grind_size,
         brew.grind_weight,
@@ -699,7 +700,8 @@ export class UIExcel {
           this.settings.date_format + ' HH:mm:ss',
         ),
         exportedRatio(brew),
-        brew.getCalculatedBeanAge(),
+        // Below zero there is no roast date, or it is after the brew.
+        beanAge < 0 ? '' : beanAge,
         brew.getBean().finished,
         brew.getBean().config.uuid,
         brew.getPreparation().config.uuid,

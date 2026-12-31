@@ -43,9 +43,11 @@ describe('MillActionRunner', () => {
       'unarchive',
       'merge',
       'split',
+      'installBurr',
     ]);
+    commands.installBurr.and.callFake(step('install'));
     commands.merge.and.callFake(step('merge', 'merged' as const));
-    commands.split.and.callFake(step('split', 'DF64 SSP'));
+    commands.split.and.callFake(step('split', { name: 'DF64 SSP' }));
     commands.archive.and.callFake(step('archive'));
     commands.unarchive.and.callFake(step('unarchive'));
     deletes = jasmine.createSpyObj<DeleteCommands>('DeleteCommands', [
@@ -324,6 +326,45 @@ describe('MillActionRunner', () => {
         'split',
         'toast MILL_SPLIT_DONE DF64 SSP',
       ]);
+    });
+
+    it('names the burrs installed once the installed ones are split off', async () => {
+      commands.split.and.resolveTo({ name: 'DF64 SSP', installed: 'Original' });
+
+      await runner.split('df64', 'ssp');
+      expect(steps).toEqual([
+        'backup',
+        'toast MILL_SPLIT_DONE_INSTALLED DF64 SSP',
+      ]);
+    });
+
+    it('installs burrs and installs those before again on "Undo"', async () => {
+      undo = true;
+      expect(
+        await runner.installBurr('df64', { uuid: 'ssp', name: 'SSP' }, 'df64'),
+      ).toBeTrue();
+      await settled();
+
+      expect(commands.installBurr.calls.allArgs()).toEqual([
+        ['df64', 'ssp'],
+        ['df64', 'df64'],
+      ]);
+      expect(steps).toEqual([
+        'install',
+        'undo offered MILL_BURR_NOW_INSTALLED SSP',
+        'install',
+        'undone said',
+      ]);
+    });
+
+    it('offers no "Undo" when the burrs were not stored', async () => {
+      commands.installBurr.and.callFake(step('install', false));
+
+      expect(
+        await runner.installBurr('df64', { uuid: 'ssp', name: 'SSP' }, 'df64'),
+      ).toBeFalse();
+      await settled();
+      expect(steps).toEqual(['install', 'message STORAGE_SAVE_FAILED']);
     });
 
     it('splits nothing when the backup fails, and says so', async () => {

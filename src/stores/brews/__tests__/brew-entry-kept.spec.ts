@@ -168,6 +168,7 @@ describe('a brew that was put aside', () => {
         config: { uuid, unix_timestamp: 1 },
         name: `${uuid} burrs`,
         archived: archived.includes(uuid),
+        ...(uuid === 'red' ? { installed_at: 2 } : {}),
       }));
     /** Another grinder stands first in the list. */
     const withBurrs = (archived: readonly string[], changes = {}) =>

@@ -9,8 +9,10 @@ import {
   startWithBeans,
 } from './support/beans';
 import { cardLevelGrip } from './support/card-levels';
-import { startWithSkippedFirstRun } from './support/first-run';
+import { FIRST_BREW_DATA } from './support/first-brew-data';
+import { SKIPPED_FIRST_RUN_DATA } from './support/first-run';
 import { openFromProfile } from './support/profile';
+import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { toast, toastButton } from './support/toast';
 
@@ -197,7 +199,13 @@ test('all of a view one level down, back with "Undo", and the bean card follows 
 test('a stored card of more than six values in standard stays as it is and says so', async ({
   page,
 }) => {
-  await startWithSkippedFirstRun(page);
+  // As every installation of before has it.
+  await seedDatabase(page, {
+    ...SKIPPED_FIRST_RUN_DATA,
+    SETTINGS: FIRST_BREW_DATA.SETTINGS,
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
   const before = JSON.stringify(await cardSwitches(page));
   await openBeanCard(page);
 

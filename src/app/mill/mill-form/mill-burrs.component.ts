@@ -23,14 +23,23 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { toggled, without } from '../../../components/ui/list-row/open-cards';
 import { IMillBurr } from '../../../interfaces/mill/iMill';
+import { UIToast } from '../../../services/uiToast';
 import { countKey } from '../../../stores/core/count-key';
 import {
+  activeBurrs,
   addedBurrs,
   archivable,
   BurrMill,
   BurrUse,
+  installedBurr,
+  keepingInstalled,
+  withInstalled,
 } from '../../../stores/mills/burr-rules';
-import { withoutBurr } from '../../../stores/mills/mill-form-rules';
+import {
+  discardable,
+  withoutBurr,
+} from '../../../stores/mills/mill-form-rules';
+import { openChoice } from '../../settings/group/open-choice';
 
 interface BurrRow {
   readonly burr: IMillBurr;
@@ -48,6 +57,8 @@ interface BurrRow {
   /** What a screen reader says for the row: name, installed, brews. */
   readonly said: string;
   readonly installed: boolean;
+  /** On new burrs that are not in yet: which ones stay in. */
+  readonly stays: string;
   readonly archivable: boolean;
   readonly discardable: boolean;
 }
@@ -128,9 +139,7 @@ interface BurrRow {
                       [value]="row.burr.name"
                       [errorText]="'NAME_REQUIRED' | translate"
                       required
-                      (ionInput)="
-                        change(row.uuid, { name: $event.detail.value ?? '' })
-                      "
+                      (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
                     />
                   </div>
                   <div class="bq-btnline">
@@ -153,7 +162,11 @@ interface BurrRow {
                       <ion-button
                         class="bq-secondary"
                         fill="outline"
-                        (click)="archive(row.uuid, !row.burr.archived)"
+                        (click)="
+                          row.burr.archived
+                            ? restore(row.uuid)
+                            : archive(row.uuid)
+                        "
                         >{{
                           (row.burr.archived
                             ? 'MILL_UNARCHIVE'
@@ -163,6 +176,9 @@ interface BurrRow {
                       >
                     }
                   </div>
+                  @if (row.stays) {
+                    <p class="sub stays">{{ row.stays }}</p>
+                  }
                 </div>
               }
             </div>
@@ -180,6 +196,8 @@ export class MillBurrsComponent {
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly toast = inject(UIToast);
+  private readonly choose = openChoice();
 
   protected readonly addId = 'mill-burr-add';
 
@@ -189,8 +207,6 @@ export class MillBurrsComponent {
   >();
   /** Uuids of the burrs stored so far; the others are new. */
   public readonly storedIds = input.required<ReadonlySet<string>>();
-  /** Uuid of the burrs new brews get. */
-  public readonly installed = input<string | undefined>(undefined);
   /** Brews per burr uuid. */
   public readonly uses = input<ReadonlyMap<string, BurrUse>>(new Map());
   /** Whether the grinder has brews: its first burrs then get two names. */
@@ -203,6 +219,9 @@ export class MillBurrsComponent {
     const opened = this.opened();
     return new Set(opened ? [opened] : []);
   });
+
+  /** The burrs new brews get. */
+  private readonly installed = computed(() => installedBurr(this.mill()));
 
   protected readonly groups = computed(() => {
     const rows = this.mill().burrs.map((burr) => this.row(burr));
@@ -225,7 +244,7 @@ export class MillBurrsComponent {
     const burrs = addedBurrs(mill, {
       uuid: crypto.randomUUID(),
       name: '',
-      now: Math.floor(Date.now() / 1000),
+      now: this.now(),
       baseName: this.translate.instant('MILL_BURR_BASE_NAME') as string,
       hasBrews: this.hasBrews(),
     });
@@ -258,24 +277,87 @@ export class MillBurrsComponent {
     this.focusLater(next ? this.headId(next) : this.addId);
   }
 
+  /**
+   * Archives burrs. In place of the installed ones the last ones left are
+   * installed; of several the user says which, else nothing is archived.
+   */
+  protected async archive(uuid: string): Promise<void> {
+    if (this.installed()?.config.uuid !== uuid) {
+      this.moved(uuid, this.changed(uuid, { archived: true }));
+      return;
+    }
+    const left = activeBurrs(this.mill()).filter(
+      (burr) => burr.config.uuid !== uuid,
+    );
+    const next =
+      left.length > 1
+        ? await this.choose(
+            this.t('MILL_BURR_WHICH_INSTALLED'),
+            left.map((burr) => ({
+              value: burr.config.uuid,
+              label: this.nameOf(burr),
+            })),
+            undefined,
+          )
+        : left[0]?.config.uuid;
+    if (next === undefined) {
+      return;
+    }
+    this.moved(
+      uuid,
+      withInstalled(this.changed(uuid, { archived: true }), next, this.now()),
+    );
+    if (left.length === 1) {
+      void this.toast.showInfoToast(
+        this.t('MILL_BURR_NOW_INSTALLED', { name: this.nameOf(left[0]) }),
+        false,
+      );
+    }
+  }
+
+  protected restore(uuid: string): void {
+    this.moved(
+      uuid,
+      keepingInstalled(
+        this.mill(),
+        this.changed(uuid, { archived: false }),
+        this.now(),
+      ),
+    );
+  }
+
   /** The row moves to its other card closed, and keeps the focus there. */
-  protected archive(uuid: string, archived: boolean): void {
+  private moved(uuid: string, burrs: IMillBurr[]): void {
     this.open.update((open) => without(open, uuid));
-    this.change(uuid, { archived });
+    this.burrsChange.emit(burrs);
     this.focusLater(this.headId(uuid));
   }
 
   protected install(uuid: string): void {
-    this.change(uuid, { installed_at: Math.floor(Date.now() / 1000) });
+    this.burrsChange.emit(withInstalled(this.mill().burrs, uuid, this.now()));
     this.focusLater(this.headId(uuid));
   }
 
-  protected change(uuid: string, fields: Partial<IMillBurr>): void {
-    this.burrsChange.emit(
-      this.mill().burrs.map((burr) =>
-        burr.config.uuid === uuid ? { ...burr, ...fields } : burr,
-      ),
+  protected rename(uuid: string, name: string): void {
+    this.burrsChange.emit(this.changed(uuid, { name }));
+  }
+
+  private changed(uuid: string, fields: Partial<IMillBurr>): IMillBurr[] {
+    return this.mill().burrs.map((burr) =>
+      burr.config.uuid === uuid ? { ...burr, ...fields } : burr,
     );
+  }
+
+  private now(): number {
+    return Math.floor(Date.now() / 1000);
+  }
+
+  private t(key: string, params?: Record<string, unknown>): string {
+    return this.translate.instant(key, params) as string;
+  }
+
+  private nameOf(burr: Pick<IMillBurr, 'name'>): string {
+    return burr.name?.trim() || this.t('MILL_BURR_UNNAMED');
   }
 
   private headId(uuid: string): string {
@@ -296,29 +378,31 @@ export class MillBurrsComponent {
     const uuid = burr.config.uuid;
     const stored = this.storedIds().has(uuid);
     const base = uuid === this.mill().config.uuid;
-    const installed = uuid === this.installed();
-    const t = (key: string, params?: Record<string, unknown>) =>
-      this.translate.instant(key, params) as string;
+    const inMill = this.installed();
+    const installed = uuid === inMill?.config.uuid;
     const brews = countKey(
       'MILL_CARD_SAY_BREWS',
       this.uses().get(uuid)?.brews ?? 0,
       this.translate.getCurrentLang() ?? 'en',
     );
-    const name = burr.name.trim() || t('MILL_BURR_UNNAMED');
+    const name = this.nameOf(burr);
     const tags = [
-      installed ? t('MILL_BURR_INSTALLED') : '',
-      stored ? '' : t('MILL_BURR_NEW'),
+      installed ? this.t('MILL_BURR_INSTALLED') : '',
+      stored ? '' : this.t('MILL_BURR_NEW'),
     ].filter((tag) => tag !== '');
-    const sub = t(brews.key, brews.params);
+    const sub = this.t(brews.key, brews.params);
     return {
       burr,
       uuid,
       headId: this.headId(uuid),
       stored,
       installed,
+      stays:
+        !stored && !installed && inMill
+          ? this.t('MILL_BURR_STAYS_INSTALLED', { name: this.nameOf(inMill) })
+          : '',
       archivable: archivable(this.mill(), uuid),
-      // Discarding the new base burrs would discard the new ones with them.
-      discardable: !stored && !(base && this.mill().burrs.length > 1),
+      discardable: !stored && discardable(this.mill(), uuid),
       nameLabel:
         !stored && base && this.hasBrews() ? 'MILL_BURR_NAME_OLD' : 'NAME',
       name,

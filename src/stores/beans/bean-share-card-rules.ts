@@ -13,10 +13,10 @@ import { pluralKey } from '../core/plural-key';
 import type { DeepReadonly } from '../core/read-only';
 import { BEAN_VARIETY_FIELDS } from './bean-field-rows-rules';
 import {
-  beanAgeInDays,
   hasFrozenInformation,
   isFrozen,
   isSelfRoasted,
+  shownAgeInDays,
 } from './bean-rules';
 import type { BeanUsage } from './bean-usage.store';
 
@@ -137,10 +137,10 @@ export function beanShareCard(source: BeanShareSource): BeanShareCard {
       : ROASTS_ENUM[roast as keyof typeof ROASTS_ENUM],
   );
   add('PAGE_HOME_TOTAL_BREWS', true, source.usage.brews);
-  const age = beanAgeInDays(bean, source.now, source.usage.lastBrewAt);
+  const age = shownAgeInDays(bean, source.now, source.usage.lastBrewAt);
   add(
     'ROASTED_BEFORE',
-    visible('roastingDate') && !!bean.roastingDate,
+    visible('roastingDate') && age !== undefined,
     // After its label "Roasted before": "10 days", in German "10 Tagen".
     t(pluralKey('BEAN_AGE.DAYS_BEFORE', age, source.language), { count: age }),
   );

@@ -263,26 +263,6 @@ test.describe(() => {
     ).toHaveText(`0:0${chosen}`);
   });
 
-  // Tapping the pressure tile zeroes the sensor; keyboard and screen reader
-  // users reach the same action. The fixture fails the test on any page error.
-  test('the pressure tile of an espresso method is a button that zeroes the sensor', async ({
-    page,
-  }) => {
-    await addPreparationMethod(page, 'Espresso Machine');
-    await openAddBrew(page);
-    await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
-    const pressure = page.getByRole('button', {
-      name: /^Pressure .*Set pressure to zero/,
-    });
-    await expect(pressure).toBeVisible();
-    await expect(pressure).toHaveAttribute('tabindex', '0');
-
-    await pressure.focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press(' ');
-    await expect(pressure).toBeFocused();
-  });
-
   // The fixture fails the test on any page or console error, e.g. from the
   // pressure line of a timer started before the graph is drawn.
   test('switching to an espresso method in the open form and starting at once records without errors', async ({

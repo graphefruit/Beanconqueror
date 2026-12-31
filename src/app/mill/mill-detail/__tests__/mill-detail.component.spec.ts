@@ -120,6 +120,7 @@ describe('MillDetailComponent', () => {
     const values = texts(element, 'app-value-row .value');
     expect(values[0]).toBe('2');
     expect(values[2]).toBe('16');
+    expect(texts(element, 'app-value-row .date')).toEqual([values[1]]);
     expect(element.querySelector('.note')?.textContent).toBe('Two\nlines');
     // No burrs section for a grinder with one set of burrs.
     expect(texts(element, 'h2')).not.toContain('Burrs');
@@ -238,7 +239,7 @@ describe('MillDetailComponent', () => {
         has_timer: false,
         burrs: [
           burr('df64', { name: 'Original' }),
-          burr('ssp', { name: 'SSP MP' }),
+          burr('ssp', { name: 'SSP MP', installed_at: 6 }),
           burr('old', { name: 'Gen 1', archived: true }),
         ],
       }),
@@ -262,6 +263,24 @@ describe('MillDetailComponent', () => {
       '300–1,500 rpm',
       'Off',
     ]);
+  });
+
+  it('offers changing the burrs from two active ones on', async () => {
+    const withOld = (archived: boolean) =>
+      entry({ name: 'DF64', burrs: [burr('df64'), burr('old', { archived })] });
+    let fixture = await render(withOld(true));
+    const row = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '.change-burrs',
+      );
+    expect(row()).toBeNull();
+
+    fixture = await render(withOld(false));
+    const asked = jasmine.createSpy('asked');
+    fixture.componentInstance.changeBurrs.subscribe(asked);
+    expect(row().textContent?.trim()).toBe('Change burrs');
+    row().click();
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it('shows the last grind size of burrs in the language of the app', async () => {

@@ -274,6 +274,16 @@ describe('BeanInformationComponent', () => {
     expect(text(fixture)).not.toContain('BEAN_ROASTING_TYPE_');
   });
 
+  it('shows no age for a roast date in the future', async () => {
+    const fixture = await render(
+      storedBean('early', {
+        roastingDate: new Date(NOW + 2 * DAY).toISOString(),
+      }),
+    );
+
+    expect(value(fixture, 'ROASTED_BEFORE')).toBe('-');
+  });
+
   it('shows a bean that is not stored as it was handed in', async () => {
     const preview = storedBean('preview', {
       name: 'Preview',

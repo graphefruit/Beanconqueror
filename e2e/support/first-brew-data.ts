@@ -79,6 +79,7 @@ export const FIRST_BREW_DATA = {
       frozenNote: '',
       bestDate: '',
       openDate: '',
+      packGroupId: '',
       co2e_kg: 0,
     },
   ],
@@ -823,6 +824,7 @@ export const FIRST_BREW_DATA = {
       },
       brew_rating: 5,
       brew_rating_steps: 1,
+      bean_pack_suggestions_declined: [],
       bean_rating: 5,
       bean_rating_steps: 1,
       welcome_page_showed: true,
@@ -1089,6 +1091,7 @@ export const FIRST_BREW_DATA = {
         'UPDATE_19',
         'UPDATE_20',
         'UPDATE_21',
+        'UPDATE_22',
       ],
       config: {
         uuid: 'b98f1bfb-a21e-483e-bf36-a2d95d01bf31',
@@ -1169,7 +1172,7 @@ const NEW_INSTALL_BREW_ORDER = {
 /**
  * The settings a first run stores: FIRST_BREW_DATA's with the new order,
  * "Start" opens the live view, Acaia scales connect with the open protocol,
- * and the bean fields of a new installation; an existing installation keeps
+ * and the bean fields and cards of a new installation; an existing one keeps
  * its own.
  */
 export const NEW_INSTALL_SETTINGS = [
@@ -1195,6 +1198,21 @@ export const NEW_INSTALL_SETTINGS = [
       ...FIRST_BREW_DATA.SETTINGS[0].repeat_coffee_parameters,
       rating: false,
       note: false,
+    },
+    // Both cards keep within the six values standard has room for.
+    visible_list_view_parameters: {
+      ...FIRST_BREW_DATA.SETTINGS[0].visible_list_view_parameters,
+      mill: false,
+      tds: false,
+      coffee_first_drip_time: false,
+      pressure_profile: false,
+    },
+    bean_visible_list_view_parameters: {
+      ...FIRST_BREW_DATA.SETTINGS[0].bean_visible_list_view_parameters,
+      cost: false,
+      beanMix: false,
+      roast: false,
+      roast_range: true,
     },
     // A new installation shows roast degree, roast type and origin in the
     // bean form, the website not.

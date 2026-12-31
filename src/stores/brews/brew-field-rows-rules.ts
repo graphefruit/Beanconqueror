@@ -10,9 +10,9 @@ import {
 import {
   brewFieldInForm,
   brewFieldListed,
-  brewFieldPrefilled,
   switchedOn,
 } from './brew-field-summary-rules';
+import { TakeOver } from './brew-takeover-rules';
 
 export interface BrewOrderEntry {
   readonly key: BrewOrderField;
@@ -160,10 +160,10 @@ export interface BrewFieldRow {
   readonly always: boolean;
   /** The switch "in the form" shows its state but cannot change it. */
   readonly formLocked: boolean;
-  /** A new brew takes the value over from the last brew. */
+  /** A new brew takes the value over, whoever has switched that on. */
   readonly prefilled: boolean;
   readonly onCard: boolean;
-  /** Repeating a brew takes the value over. */
+  /** Repeating a brew takes the value over, by whoever's choice. */
   readonly repeated: boolean;
   /** "Preset": only while presetting from the last brew is on. */
   readonly preset?: BrewFieldSwitch;
@@ -224,10 +224,13 @@ function cardFieldSwitch(
  * its fields whenever a method has none of its own: it has no switch for it.
  * A field out of the form is not preset, shown or repeated, so it offers none
  * of these switches; what they store stays for when it is on again.
+ * `takes` says what a brew really takes over: the template can decide that for
+ * a method whose own switch is off.
  */
 export function brewFieldRows(
   sets: BrewFieldListSets,
   espresso: boolean,
+  takes: Pick<TakeOver, 'fresh' | 'repeated'>,
   template = false,
 ): BrewFieldRow[] {
   const presetting = switchedOn(sets.manage_parameters, 'set_last_coffee_brew');
@@ -260,9 +263,9 @@ export function brewFieldRows(
         inForm,
         always: disabled && inForm,
         formLocked: disabled && !inForm,
-        prefilled: inForm && brewFieldPrefilled(sets, key),
+        prefilled: takes.fresh.includes(key),
         onCard: card?.on ?? false,
-        repeated: repeat?.on ?? false,
+        repeated: takes.repeated.includes(key),
         preset:
           inForm && presetting
             ? presetSwitch(sets.default_last_coffee_parameters, key)

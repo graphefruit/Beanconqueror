@@ -32,10 +32,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       -webkit-hyphenate-limit-after: 3;
     }
 
-    // Ionic ends the label of a switch or select in "…" (white-space: nowrap
-    // in its shadow root); at large text sizes it wraps instead, and gives way
-    // to the track of a switch, which keeps its size.
-    :is(ion-toggle, ion-select)::part(label) {
+    // Ionic ends the label of a switch, select or checkbox in "…" (white-space:
+    // nowrap in its shadow root); at large text sizes it wraps instead, and
+    // gives way to the track of a switch, which keeps its size.
+    :is(ion-toggle, ion-select, ion-checkbox)::part(label) {
       min-width: 0;
       white-space: normal;
       overflow: visible;

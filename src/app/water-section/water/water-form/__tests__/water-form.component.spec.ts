@@ -23,6 +23,7 @@ import { WaterCommands } from '../../../../../stores/waters/water-commands';
 import { WaterDraft } from '../../../../../stores/waters/water-form-rules';
 import { WATER_PRESETS } from '../../../../../stores/waters/water-presets';
 import { WaterStore } from '../../../../../stores/waters/water.store';
+import { expectBreaksOnlyWhereNeeded } from '../../../../../test-utils/expect-breaks-only-where-needed';
 import { MemoryDatabase } from '../../../../../test-utils/memory-database';
 import { WaterFormComponent } from '../water-form.component';
 
@@ -179,7 +180,9 @@ describe('WaterFormComponent', () => {
       WATER_MINERALS: 'Minerals',
       WATER_MINERALS_IN: 'Minerals in {{unit}}',
       WATER_FORM_UNIT_MIXED: 'Differs per value',
-      WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation (40–75\u00a0ppm)',
+      WATER_KH_ABOVE_SCA_IN: 'KH above the SCA recommendation ({{range}})',
+      MILL_STATS_SAY_RANGE: '{{min}} to {{max}}',
+      WATER_FORM_CONVERTED: 'Hardness converted',
       WATER_FORM_HARDNESS_CALC:
         'Calculate from calcium and magnesium (=\u00a0{{value}})',
       WATER_FORM_HARDNESS_CALC_SAY:
@@ -456,15 +459,13 @@ describe('WaterFormComponent', () => {
       expect(getComputedStyle(short).fontWeight).toBe('600');
     });
 
-    it('never breaks the range of the SCA hint nor hyphenates its words', async () => {
+    it('breaks the range of the SCA hint only where it does not fit and hyphenates no word', async () => {
       show({ water: entry('a') });
       type({ total_alkalinity: '125', total_alkalinity_type: 'PPM' });
       fixture.detectChanges();
       await drawn();
       const hint = element().querySelector<HTMLElement>('.hint');
-      expect(getComputedStyle(hint.querySelector('.range')).whiteSpace).toBe(
-        'nowrap',
-      );
+      expectBreaksOnlyWhereNeeded(hint.querySelector('.range'));
       expect(getComputedStyle(hint).hyphens).toBe('manual');
     });
 
@@ -592,6 +593,139 @@ describe('WaterFormComponent', () => {
       );
     });
 
+    describe('changing the unit of the hardness', () => {
+      let units: string[];
+
+      /** Chooses each of `keys` in the sheet, one after the other. */
+      async function choose(...keys: string[]): Promise<void> {
+        for (const key of keys) {
+          units = [key];
+          await form().chooseUnit(form().sections()[0]);
+        }
+      }
+
+      function hardness(): string[] {
+        const draft = form().draft();
+        return [
+          draft.general_hardness,
+          draft.general_hardness_type,
+          draft.total_alkalinity,
+          draft.total_alkalinity_type,
+        ];
+      }
+
+      beforeEach(() => {
+        create.and.callFake(() =>
+          Promise.resolve({
+            present: () => Promise.resolve(),
+            onWillDismiss: () =>
+              Promise.resolve({ data: units[0], role: CHOSEN_ROLE }),
+          }),
+        );
+        show({
+          water: storedWater('h', {
+            name: 'Hard',
+            general_hardness: 8.5,
+            general_hardness_type: 'DH' as WATER_UNIT,
+            total_alkalinity: 5,
+            total_alkalinity_type: 'DH' as WATER_UNIT,
+            calcium: 40,
+            calcium_type: MG_L,
+            tds: 150,
+          }),
+        });
+      });
+
+      it('converts the numbers, says them and leaves the focus on the unit', async () => {
+        await choose('PPM');
+
+        expect(hardness()).toEqual(['152', 'PPM', '89', 'PPM']);
+        expect(form().draft().calcium).toBe('40');
+        expect(form().draft().tds).toBe('150');
+        const [message, , options] = showUndoToast.calls.mostRecent().args as [
+          string,
+          unknown,
+          { said: string },
+        ];
+        expect(message).toBe('WATER_FORM_CONVERTED');
+        expect(options.said).toBe(
+          'Hardness converted, General hardness 152 ppm as calcium carbonate, Total alkalinity 89 ppm as calcium carbonate',
+        );
+        expect(document.activeElement).toBe(
+          element().querySelector('.unit-row'),
+        );
+      });
+
+      it('brings the converted values into view, clear of the message about them', async () => {
+        const scroll = spyOn(Element.prototype, 'scrollIntoView');
+        await choose('PPM');
+        await fixture.whenStable();
+
+        const row = element().querySelectorAll('.amount')[1];
+        expect(row.textContent).toContain('Total alkalinity');
+        const last = row.querySelector('ion-input');
+        // The focus is on the unit, which stays in sight in any case.
+        const unit = element().querySelector('.unit-row .unit-value');
+        expect(scroll.calls.all().map(({ object }) => object)).toEqual([
+          last,
+          unit,
+        ]);
+        expect(
+          parseFloat(getComputedStyle(last).scrollMarginBlockEnd),
+        ).toBeGreaterThan(90);
+
+        // Nothing was converted: nothing moves.
+        await choose('PPM');
+        await fixture.whenStable();
+        expect(scroll).toHaveBeenCalledTimes(2);
+      });
+
+      it('shows the typed text again in the unit it was typed in', async () => {
+        await choose('PPM', 'MMOL_L', 'DH');
+        expect(hardness()).toEqual(['8.5', 'DH', '5', 'DH']);
+      });
+
+      it('takes only the numbers back on Undo and keeps the new unit', async () => {
+        showUndoToast.and.resolveTo(true);
+        await choose('PPM');
+        expect(hardness()).toEqual(['8.5', 'PPM', '5', 'PPM']);
+
+        // From here on 8.5 ppm is what counts.
+        showUndoToast.and.resolveTo(false);
+        await choose('MMOL_L');
+        expect(form().draft().general_hardness).toBe('0.08');
+      });
+
+      it('keeps what was typed since on Undo', async () => {
+        showUndoToast.and.callFake(() => {
+          type({ general_hardness: '160' });
+          return Promise.resolve(true);
+        });
+        await choose('PPM');
+        expect(hardness()).toEqual(['160', 'PPM', '5', 'PPM']);
+      });
+
+      it('tells nothing where no number changed', async () => {
+        await choose('UNKNOWN');
+        expect(hardness()).toEqual(['8.5', 'UNKNOWN', '5', 'UNKNOWN']);
+        await choose('MG_L', 'PPM');
+        expect(hardness()).toEqual(['8.5', 'PPM', '5', 'PPM']);
+        expect(showUndoToast).not.toHaveBeenCalled();
+      });
+
+      it('gives the SCA recommendation in the unit of the water', async () => {
+        fixture.detectChanges();
+        expect(element().querySelector('.hint .range')?.textContent).toBe(
+          '(2.2–4.2\u00a0°dH)',
+        );
+        await choose('PPM');
+        fixture.detectChanges();
+        expect(element().querySelector('.hint .range')?.textContent).toBe(
+          '(40–75\u00a0ppm)',
+        );
+      });
+    });
+
     it('heads the minerals with their unit, "Minerals · mg/L", and offers no unit for them', () => {
       show({ water: entry('a') });
       type({
@@ -648,10 +782,14 @@ describe('WaterFormComponent', () => {
       type({ total_alkalinity: '125', total_alkalinity_type: 'PPM' });
       fixture.detectChanges();
       const hint = element().querySelector<HTMLElement>('.hint');
-      expect(hint?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      const shown = hint?.querySelector('span[aria-hidden]');
+      expect(shown?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
         'KH above the SCA recommendation (40–75 ppm)',
       );
-      // The range never breaks; no word of the hint is hyphenated.
+      expect(hint?.querySelector('.visually-hidden')?.textContent).toBe(
+        'KH above the SCA recommendation (40 to 75 ppm as calcium carbonate)',
+      );
+      // The range is apart, to stay on one line.
       expect(hint.querySelector('.range').textContent).toBe('(40–75\u00a0ppm)');
       // Described by the hint even before it shows: Ionic reads it once.
       const fields = element().querySelectorAll<HTMLElement>(

@@ -170,11 +170,6 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   /** The first drip is taken, so the coffee extraction time runs. */
   private readonly dripTaken = signal(false);
 
-  /** A tap on the pressure of a pressure sensor sets it to zero. */
-  protected readonly pressureZeroable = computed(
-    () => this.brew().suppliers().pressure === 'pressureSensor',
-  );
-
   protected readonly measureRow = computed(() =>
     liveMeasureRow(
       this.brew().suppliers(),
