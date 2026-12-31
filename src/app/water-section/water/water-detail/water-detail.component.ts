@@ -47,6 +47,7 @@ interface MineralRow {
   readonly field: WaterField;
   readonly label: string;
   readonly value: string;
+  readonly none: boolean;
   readonly said: string;
 }
 
@@ -87,6 +88,12 @@ interface MineralRow {
       font-size: var(--bq-type-body);
       font-weight: 600;
       color: var(--bq-text-primary);
+    }
+
+    /* Digits are for values: "–" is none, and the line of use has a date. */
+    .field-value.none,
+    .use .field-value {
+      font-family: inherit;
     }
 
     /* The note above is text without a margin; the row keeps off it as a
@@ -167,7 +174,9 @@ interface MineralRow {
             <span class="visually-hidden">{{ row.said }}</span>
             <span class="field" aria-hidden="true">
               <span>{{ row.label }}</span>
-              <span class="field-value">{{ row.value }}</span>
+              <span class="field-value" [class.none]="row.none">{{
+                row.value
+              }}</span>
             </span>
           </ion-label>
         </ion-item>
@@ -296,6 +305,7 @@ export class WaterDetailComponent {
             ? this.words.number(amount.value)
             : this.words.amount(amount)
           : '–',
+        none: !amount,
         said: `${label}, ${
           amount
             ? this.words.amountSaid(amount)

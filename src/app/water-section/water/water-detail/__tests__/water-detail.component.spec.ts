@@ -334,4 +334,17 @@ describe('WaterDetailComponent', () => {
       getComputedStyle(element().querySelector('.field-value')).fontFamily,
     ).toBe('Digits');
   });
+
+  it('keeps a missing mineral and the line of use in the font of text', async () => {
+    usage.set(new Map([['w1', { brews: 7 }]]));
+    await show(entry({ calcium: 40 }));
+    element().style.setProperty('--bq-font-family-digits', 'Digits');
+    const fontOf = (selector: string) =>
+      getComputedStyle(element().querySelector(`${selector} .field-value`))
+        .fontFamily;
+
+    expect(fontOf('[data-field="calcium"]')).toBe('Digits');
+    expect(fontOf('[data-field="sodium"]')).not.toBe('Digits');
+    expect(fontOf('.use')).not.toBe('Digits');
+  });
 });

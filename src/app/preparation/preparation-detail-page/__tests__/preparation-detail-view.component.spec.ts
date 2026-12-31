@@ -196,6 +196,23 @@ describe('PreparationDetailViewComponent', () => {
     ]);
   });
 
+  it('breaks a part wider than the line between its words', async () => {
+    brews = [brew('b1', NOW.clone().subtract(300, 'days').unix(), {})];
+    const root = (await render(v60())).nativeElement as HTMLElement;
+    document.body.append(root);
+    root.style.setProperty('--bq-type-caption', '28px');
+
+    const part = root.querySelectorAll<HTMLElement>('.use .part')[1];
+    expect(text(part)).toMatch(/^· last \d\d\.\d\d\.\d{4} \d+:\d\d$/);
+    root.style.setProperty('--bq-gutter', '0px');
+    root.style.width = '180px';
+    expect(part.scrollWidth).toBeLessThanOrEqual(180);
+    expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
+      root.getBoundingClientRect().right,
+    );
+    root.remove();
+  });
+
   it('names a type of a newer app as an own method', async () => {
     const root = (
       await render(v60({ type: 'NEW_DRIPPER' as PREPARATION_TYPES }))
