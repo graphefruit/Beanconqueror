@@ -1,5 +1,5 @@
 import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import {
   activeBurrs,
@@ -9,6 +9,7 @@ import {
   keepingInstalled,
 } from './burr-rules';
 import { grindScaleOf } from './grind-scale';
+import { storedGrinder, withoutGrinder } from './grinder-link-rules';
 import { hasAdjustableFeed, scaleFit } from './mill-rules';
 
 /**
@@ -29,11 +30,19 @@ export interface MergeSource {
   readonly name: string;
 }
 
-/** What merging writes: the target, the brews, then the archived sources. */
+/**
+ * What merging writes: the target with `released`, the brews, then the
+ * archived sources.
+ */
 export interface MergeChanges {
   readonly target: IMill;
   readonly brews: StoredBrew[];
   readonly sources: IMill[];
+  /**
+   * The sources that had a Bluetooth device, as they are but without it:
+   * saved with the target, so no device is ever at two grinders.
+   */
+  readonly released: IMill[];
 }
 
 /** What splitting burrs off writes. */
@@ -85,12 +94,29 @@ function burrsFrom(source: MergeSource): IMillBurr[] {
   ];
 }
 
+/** The Bluetooth device of the first of `mills` that has one, as stored. */
+function firstGrinder(
+  mills: readonly Mill[],
+): Pick<IMill, 'connectedMillDevice'> {
+  const holder = mills.find(storedGrinder);
+  return holder
+    ? { connectedMillDevice: jsonCopy(holder.connectedMillDevice) }
+    : {};
+}
+
+/** A copy of `mill` without its device; one that cannot be read stays. */
+function release(mill: Mill): IMill {
+  return storedGrinder(mill) ? withoutGrinder(mill) : plain<IMill>(mill);
+}
+
 /**
  * `sources` become burrs of `target`. The target gets its base burrs named
  * `baseName` when it has none. Brews of a source move to the target with the
  * burrs they had: their own burrs, else the burrs with the source's uuid.
  * The burrs installed in the target stay in: those of the sources lose when
- * they were installed. `now` is in unix seconds.
+ * they were installed. The target keeps its Bluetooth device, else it gets
+ * that of the first source that has one; no source keeps one. `now` is in
+ * unix seconds.
  */
 export function mergeChanges(
   target: Mill,
@@ -139,12 +165,16 @@ export function mergeChanges(
     target: {
       ...plain<IMill>(target),
       burrs: keepingInstalled(before, burrs, now),
+      ...firstGrinder([target, ...bySource.values()]),
     },
     brews,
     sources: sources.map((source) => ({
-      ...plain<IMill>(source.mill),
+      ...release(source.mill),
       finished: true,
     })),
+    released: sources
+      .filter((source) => storedGrinder(source.mill))
+      .map((source) => release(source.mill)),
   };
 }
 

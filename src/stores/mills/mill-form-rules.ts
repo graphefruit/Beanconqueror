@@ -97,6 +97,39 @@ export function takenModel<
   };
 }
 
+/** The fields `takenModel` writes. */
+const MODEL_FIELDS = [
+  'model',
+  'grind_scale',
+  'has_adjustable_speed',
+  'speed_range',
+  'has_adjustable_feed',
+] as const satisfies readonly (keyof IMill)[];
+
+/**
+ * `mill` with the fields it got from model `id` as they were in `before`, the
+ * grinder it was taken for. A field changed since then stays.
+ */
+export function withoutTakenModel(
+  mill: StoredMill,
+  before: StoredMill,
+  id: string,
+): IMill {
+  const taken = takenModel(before, id);
+  const back = jsonCopy(mill as IMill);
+  for (const key of MODEL_FIELDS) {
+    if (!isEqual(mill[key], taken[key])) {
+      continue;
+    }
+    if (before[key] === undefined) {
+      delete back[key];
+    } else {
+      Object.assign(back, jsonCopy({ [key]: before[key] }));
+    }
+  }
+  return back;
+}
+
 /**
  * The draft with model `id`: name (unless the user named the grinder
  * himself), scale, speed, bean feed and timer from the model. Undefined is

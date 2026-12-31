@@ -2412,7 +2412,6 @@ describe('A backup of 8.x imported, exported and imported again', () => {
       model: 'comandante-c40',
       grind_scale: { kind: 'clicks', step: 1, min: 0, max: 80, rc: true },
       speed_range: { min: 300, max: 1200, step: 50 },
-      bluetooth: true,
       from_a_newer_app: { kept: [1, 2] },
     };
     // A grinder as 8.x stored it, without any of the new fields.
@@ -2433,6 +2432,33 @@ describe('A backup of 8.x imported, exported and imported again', () => {
       jasmine.objectContaining(grinderFields),
     );
     expect(byUuid(older.config.uuid)?.grind_scale).toBeUndefined();
+  });
+
+  it('keeps the Bluetooth device of a grinder, also a damaged one', async () => {
+    const backup = createLegacyBackup();
+    const [first, second] = backup.MILL;
+    const device = {
+      type: 'BOOKOO_MOTTO',
+      bluetoothId: 'invented-id-1',
+      bluetoothName: 'invented grinder 1',
+      label: 'Kitchen',
+      stayConnected: false,
+    };
+    backup.MILL = [
+      { ...first, connectedMillDevice: device },
+      { ...second, connectedMillDevice: 'damaged' },
+    ];
+    const from = await startDevice({});
+    await from.helper.importBackup(structuredClone(backup), 'import');
+    const to = await startDevice({});
+
+    await to.helper.importBackup(await exportOf(from), 'import');
+
+    const mills = storedValues(to).MILL as Record<string, unknown>[];
+    expect(mills.map((mill) => mill.connectedMillDevice)).toEqual([
+      device,
+      'damaged',
+    ]);
   });
 
   it('exports every field, with the credentials left out', async () => {

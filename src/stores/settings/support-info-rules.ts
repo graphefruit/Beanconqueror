@@ -1,7 +1,9 @@
 import type { DeviceInfo } from '@capacitor/device';
 
+import { IMill } from '../../interfaces/mill/iMill';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import { storedGrinder } from '../mills/grinder-link-rules';
 
 export const SUPPORT_INFO_FILE = 'support-info.json';
 
@@ -16,7 +18,7 @@ export interface SupportInfo {
   webview_version: string;
   /** The type of each coupled Bluetooth device, null when none is coupled. */
   devices: Record<
-    'scale' | 'pressure' | 'temperature' | 'refractometer',
+    'scale' | 'pressure' | 'temperature' | 'refractometer' | 'grinder',
     string | null
   >;
   bluetooth_settings: Record<string, SettingValue>;
@@ -31,6 +33,7 @@ const BLUETOOTH_SETTING =
  */
 export function supportInfo(
   settings: DeepReadonly<ISettings>,
+  mills: readonly DeepReadonly<Pick<IMill, 'connectedMillDevice'>>[],
   device: DeviceInfo,
   appVersion: string,
 ): SupportInfo {
@@ -65,6 +68,7 @@ export function supportInfo(
         settings.refractometer_id,
         settings.refractometer_type,
       ),
+      grinder: mills.map(storedGrinder).find(Boolean)?.type ?? null,
     },
     bluetooth_settings: bluetooth,
   };

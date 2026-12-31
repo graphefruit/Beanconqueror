@@ -1,12 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 
+import { TranslateService } from '@ngx-translate/core';
+
+import { GrinderType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
+import { IConnectedMillDevice } from '../../../interfaces/mill/iConnectedMillDevice';
 import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIExportImportHelper } from '../../../services/uiExportImportHelper';
 import { UIMillStorage } from '../../../services/uiMillStorage';
+import { UIToast } from '../../../services/uiToast';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { StoreHub } from '../../core/store-hub';
+import { ChangeBackup } from '../../settings/change-backup';
+import { SettingsCommands } from '../../settings/settings-commands';
+import { MillActionRunner } from '../mill-action-runner';
 import { MillCommands } from '../mill-commands';
+import { millDraft, savedMill } from '../mill-form-rules';
 import { MillStore } from '../mill.store';
 
 const NOW = Date.parse('2026-04-01T09:00:00.000Z');
@@ -39,6 +51,8 @@ describe('MillCommands', () => {
   let db: MemoryDatabase;
   let storage: UIMillStorage;
   let commands: MillCommands;
+  /** Whether the user taps "Undo". */
+  let undo: boolean;
 
   const stored = () => db.entries<IMill>('MILL');
   const storedOne = (uuid: string) =>
@@ -47,7 +61,29 @@ describe('MillCommands', () => {
   beforeEach(async () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     db = new MemoryDatabase();
-    TestBed.configureTestingModule({ providers: db.providers() });
+    undo = false;
+    const answers = {
+      showUndoToast: () => Promise.resolve(undo),
+      announceUndone: () => undefined,
+      showConfirm: () => Promise.resolve('YES'),
+      trackEvent: () => undefined,
+      resetFilters: () => Promise.resolve(true),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        ...db.providers(),
+        ...[UIToast, UIAlert, UIAnalytics, SettingsCommands].map((service) => ({
+          provide: service,
+          useValue: answers,
+        })),
+        { provide: TranslateService, useValue: {} },
+        { provide: ChangeBackup, useValue: {} },
+        {
+          provide: UIExportImportHelper,
+          useValue: { restoreAtStartFailed: () => false },
+        },
+      ],
+    });
     db.values.set('MILL', [
       storedMill('a', { name: 'Hand', note: 'old', attachments: ['a.jpg'] }),
       storedMill('b', { name: 'Electric', finished: true }),
@@ -194,7 +230,217 @@ describe('MillCommands', () => {
     ]);
   });
 
+  describe('the Bluetooth device of a grinder', () => {
+    const FOUND = {
+      type: GrinderType.BOOKOO_MOTTO,
+      bluetoothId: 'invented-id-1',
+      bluetoothName: 'invented grinder 1',
+    };
+    const NEW: IConnectedMillDevice = {
+      ...FOUND,
+      label: '',
+      stayConnected: true,
+    };
+    const deviceOf = (uuid: string) => storedOne(uuid).connectedMillDevice;
+    const owners = () =>
+      stored()
+        .filter((mill) => 'connectedMillDevice' in mill)
+        .map((mill) => mill.config.uuid);
+
+    it('is stored at the grinder, connected in the background at first', async () => {
+      const before = storedOne('a');
+
+      expect(await commands.connectGrinder('a', FOUND)).toBeTrue();
+
+      expect(deviceOf('a')).toEqual(NEW);
+      expect({ ...storedOne('a'), config: 0 }).toEqual({
+        ...before,
+        connectedMillDevice: NEW,
+        config: 0 as never,
+      });
+      expect(owners()).toEqual(['a']);
+    });
+
+    it('moves from the grinder that had it with one save, with its name and its choice', async () => {
+      await commands.connectGrinder('b', FOUND);
+      await commands.changeGrinder('b', {
+        label: 'Mine',
+        stayConnected: false,
+      });
+      const writes = db.writes('MILL');
+
+      // Another phone: another id, the same name.
+      const again = { ...FOUND, bluetoothId: 'invented-id-9' };
+      expect(await commands.connectGrinder('a', again)).toBeTrue();
+
+      expect(db.writes('MILL')).toBe(writes + 1);
+      expect(owners()).toEqual(['a']);
+      expect(deviceOf('a')).toEqual({
+        ...again,
+        label: 'Mine',
+        stayConnected: false,
+      });
+      expect(storedOne('b').name).toBe('Electric');
+    });
+
+    it('leaves every grinder that had it, also when damaged data had it twice', async () => {
+      await commands.edit('c', { connectedMillDevice: NEW });
+      await commands.edit('d', { connectedMillDevice: NEW });
+
+      await commands.connectGrinder('a', FOUND);
+
+      expect(owners()).toEqual(['a']);
+    });
+
+    it('stays where it was when it cannot be saved', async () => {
+      await commands.connectGrinder('b', FOUND);
+      const before = JSON.stringify(stored());
+      db.failingWrites.add('MILL');
+
+      expect(await commands.connectGrinder('a', FOUND)).toBeFalse();
+
+      expect(JSON.stringify(stored())).toBe(before);
+      expect(
+        storage
+          .getAllEntries()
+          .filter((mill) => mill.connectedMillDevice)
+          .map((mill) => mill.config.uuid),
+      ).toEqual(['b']);
+    });
+
+    it('is not stored without an id or at a grinder that is gone', async () => {
+      const writes = db.writes('MILL');
+
+      expect(
+        await commands.connectGrinder('a', { ...FOUND, bluetoothId: '' }),
+      ).toBeFalse();
+      expect(await commands.connectGrinder('x', FOUND)).toBeFalse();
+      expect(await commands.changeGrinder('a', { label: 'x' })).toBeFalse();
+
+      expect(db.writes('MILL')).toBe(writes);
+    });
+
+    it('starts afresh when the grinder gets another device', async () => {
+      await commands.connectGrinder('a', { ...FOUND, label: 'Old' });
+
+      const other = { ...FOUND, bluetoothId: 'id-2', bluetoothName: 'two' };
+      await commands.connectGrinder('a', other);
+
+      expect(deviceOf('a')).toEqual({ ...NEW, ...other });
+    });
+
+    it('takes scale, speed and bean feed of the model in the same save and gives them back', async () => {
+      await commands.edit('a', { has_timer: false });
+      const before = structuredClone(storedOne('a'));
+      const writes = db.writes('MILL');
+
+      await commands.connectGrinder('a', FOUND, 'bookoo-motto-80');
+
+      expect(db.writes('MILL')).toBe(writes + 1);
+      const taken = storedOne('a');
+      expect([
+        taken.model,
+        taken.grind_scale?.kind,
+        taken.has_adjustable_feed,
+        taken.name,
+        taken.has_timer,
+      ]).toEqual(['bookoo-motto-80', 'micron', true, 'Hand', false]);
+
+      // Changed since then: stays.
+      await commands.edit('a', { grind_scale: CLICKS });
+      expect(
+        await commands.takeModelBack('a', before, 'bookoo-motto-80'),
+      ).toBeTrue();
+
+      expect({ ...storedOne('a'), config: 0 }).toEqual({
+        ...before,
+        grind_scale: CLICKS,
+        connectedMillDevice: NEW,
+        config: 0 as never,
+      });
+      expect('model' in storedOne('a')).toBeFalse();
+    });
+
+    it('is forgotten without a trace, and "Undo" brings it back', async () => {
+      const before = Object.keys(storedOne('a')).sort();
+      await commands.connectGrinder('a', { ...FOUND, label: 'Mine' });
+      const device = structuredClone(deviceOf('a'));
+
+      expect(await commands.forgetGrinder('a')).toBeTrue();
+      expect(Object.keys(storedOne('a')).sort()).toEqual(before);
+
+      expect(await commands.restoreGrinder('a', device)).toBeTrue();
+      expect(deviceOf('a')).toEqual(device);
+    });
+
+    it('does not come back on "Undo" once this or another grinder has one', async () => {
+      await commands.connectGrinder('c', FOUND);
+      expect(await commands.restoreGrinder('a', NEW)).toBeFalse();
+      expect(owners()).toEqual(['c']);
+
+      const other = { ...NEW, bluetoothId: 'id-2', bluetoothName: 'two' };
+      expect(await commands.restoreGrinder('c', other)).toBeFalse();
+      expect(deviceOf('c')).toEqual(NEW);
+    });
+
+    it('stays when the form saves, and when the grinder is archived and brought back', async () => {
+      await commands.connectGrinder('a', FOUND);
+      const mill = TestBed.inject(MillStore).entries()[0];
+
+      await commands.edit(
+        'a',
+        savedMill({ ...millDraft(mill), name: 'Renamed' }, mill),
+      );
+      await commands.archive('a');
+      expect(deviceOf('a')).toEqual(NEW);
+      await commands.unarchive('a');
+
+      expect(storedOne('a').name).toBe('Renamed');
+      expect(deviceOf('a')).toEqual(NEW);
+    });
+
+    it('goes with a deleted grinder, and stays with it on "Undo"', async () => {
+      undo = true;
+      const runner = TestBed.inject(MillActionRunner);
+      const remove = () => runner.delete({ uuid: 'c', name: 'C' }, () => null);
+      await commands.connectGrinder('c', FOUND);
+
+      expect(await remove()).toBe('undone');
+      expect(deviceOf('c')).toEqual(NEW);
+
+      undo = false;
+      expect(await remove()).toBe('deleted');
+      expect(owners()).toEqual([]);
+      expect(await commands.restoreGrinder('a', NEW)).toBeTrue();
+    });
+
+    it('breaks nothing when it is damaged, and stays as it is stored', async () => {
+      const damaged = [5] as unknown as IConnectedMillDevice;
+      await commands.edit('d', { connectedMillDevice: damaged });
+
+      expect(await commands.archive('d')).toBeTrue();
+      expect(await commands.connectGrinder('a', FOUND)).toBeTrue();
+
+      expect(deviceOf('d')).toEqual(damaged);
+      expect(await commands.connectGrinder('d', FOUND)).toBeTrue();
+      expect(owners()).toEqual(['d']);
+    });
+  });
+
   describe('merging and splitting', () => {
+    const DEVICE: IConnectedMillDevice = {
+      type: GrinderType.BOOKOO_MOTTO,
+      bluetoothId: 'invented-id-1',
+      bluetoothName: 'invented grinder 1',
+      label: 'Mine',
+      stayConnected: false,
+    };
+    const devices = () =>
+      stored().flatMap((mill) =>
+        mill.connectedMillDevice
+          ? [[mill.config.uuid, mill.connectedMillDevice]]
+          : [],
+      );
     interface StoredBrew {
       config: { uuid: string };
       mill: string;
@@ -373,6 +619,34 @@ describe('MillCommands', () => {
 
       await commands.split('a', 'c');
       expect(await commands.installBurr('a', 'c')).toBeFalse();
+    });
+
+    it('hands the Bluetooth device over and back when the brews cannot be saved', async () => {
+      await commands.edit('c', { connectedMillDevice: DEVICE });
+      db.failingWrites.add('BREWS');
+      const merge = () =>
+        commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+
+      expect(await merge()).toBe('unchanged');
+      expect(devices()).toEqual([['c', DEVICE]]);
+
+      db.failingWrites.delete('BREWS');
+      expect(await merge()).toBe('merged');
+      expect(devices()).toEqual([['a', DEVICE]]);
+
+      await commands.split('a', 'c');
+      expect(devices()).toEqual([['a', DEVICE]]);
+    });
+
+    it('never leaves the Bluetooth device at two grinders when only archiving fails', async () => {
+      await commands.edit('c', { connectedMillDevice: DEVICE });
+      failMillsAfterBrews();
+
+      expect(
+        await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
+      ).toBe('moved');
+
+      expect(devices()).toEqual([['a', DEVICE]]);
     });
 
     it('takes the burrs back when the brews cannot be saved', async () => {

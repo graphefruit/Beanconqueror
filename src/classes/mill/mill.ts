@@ -1,3 +1,4 @@
+import { IConnectedMillDevice } from '../../interfaces/mill/iConnectedMillDevice';
 import {
   IGrindScale,
   IMill,
@@ -13,7 +14,7 @@ export class Mill implements IMill {
   public note: string;
   public config: Config;
   public finished: boolean;
-  public attachments: Array<string>;
+  public attachments: string[];
   public has_adjustable_speed: boolean;
   public has_timer: boolean;
   // Only set when stored, so older grinders keep none.
@@ -22,7 +23,7 @@ export class Mill implements IMill {
   declare public speed_range?: ISpeedRange;
   declare public has_adjustable_feed?: boolean;
   declare public burrs?: IMillBurr[];
-  declare public bluetooth?: boolean;
+  declare public connectedMillDevice?: IConnectedMillDevice;
 
   constructor() {
     this.name = '';

@@ -18,6 +18,7 @@ import { UIAnalytics } from '../uiAnalytics';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
+import { UIMillStorage } from '../uiMillStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { isShareCancelled, ShareService } from './share-service.service';
 
@@ -107,6 +108,7 @@ describe('ShareService', () => {
           provide: UISettingsStorage,
           useValue: { getSettings: () => new Settings() },
         },
+        { provide: UIMillStorage, useValue: { getAllEntries: () => [] } },
       ],
     });
     service = TestBed.inject(ShareService);

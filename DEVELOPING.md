@@ -969,10 +969,13 @@ description. Lint suppressions follow [Running tests](#running-tests).
 **R8. Data is only added to; data updates are pure and backed up.**
 
 - Rule: New fields are optional and have a default. Device state goes into the local-only keys
-  (`LOCAL_ONLY_STORAGE_KEYS`, `src/classes/changeTracking/localStorageKeys.ts`). Values the user
-  changed (e.g. `graph_colors`) are not overwritten. A new data update is a function from stored data
-  to stored data in a file of its own and runs only through the start-up update, which writes a
-  backup first ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-before-the-first-open-update)).
+  (`LOCAL_ONLY_STORAGE_KEYS`, `src/classes/changeTracking/localStorageKeys.ts`). The one exception:
+  the device an entry **is** (the machine of a preparation method, the Bluetooth device of a
+  grinder) stands at the entry with its id and name, so it goes with the entry into the backup;
+  states such as "connected now" never do. Values the user changed (e.g. `graph_colors`) are not
+  overwritten. A new data update is a function from stored data to stored data in a file of its own
+  and runs only through the start-up update, which writes a backup first
+  ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-before-the-first-open-update)).
   Its spec covers running twice equals running once, empty and broken data, a large data set, and
   that the backup is written before the update. A backup of 8.x survives an import and export
   without loss.
