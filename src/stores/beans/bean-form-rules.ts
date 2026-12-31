@@ -34,16 +34,25 @@ type FrozenFields = Pick<
 
 /**
  * The freeze fields an edited bean is saved with: none once it has no freeze
- * dates, and an id of its own once it is frozen.
+ * dates, and an id of its own once it is frozen. The opened bag of frozen
+ * portions never had freeze dates: `before`, as it is stored, it keeps its
+ * group as long as one of the `others` is in it.
  */
 export function frozenFieldsOnEdit(
   bean: BeanFields<'frozenDate' | 'unfrozenDate' | keyof FrozenFields>,
+  before: BeanFields<'frozenDate' | 'unfrozenDate' | 'frozenGroupId'>,
+  others: readonly BeanFields<'frozenGroupId'>[],
   newId: () => string,
 ): FrozenFields {
   if (!hasFrozenInformation(bean)) {
+    const group = before.frozenGroupId;
+    const openedBag =
+      !!group &&
+      !hasFrozenInformation(before) &&
+      others.some((other) => other.frozenGroupId === group);
     return {
       frozenId: '',
-      frozenGroupId: '',
+      frozenGroupId: openedBag ? group : '',
       frozenStorageType: BEAN_FREEZING_STORAGE_ENUM.UNKNOWN,
     };
   }
