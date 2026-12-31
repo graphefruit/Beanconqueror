@@ -79,6 +79,7 @@ interface BestLine {
   readonly bean: string;
   readonly sub: string;
   readonly grind: string;
+  /** Empty without a rating. */
   readonly rating: string;
   readonly stars: boolean;
   readonly said: string;
@@ -200,11 +201,14 @@ const ALL = '';
                   <p>{{ line.sub }}</p>
                 </span>
                 <span class="best-value">
-                  {{ line.grind }} ·
-                  @if (line.stars) {
-                    <ion-icon name="star" />
+                  {{ line.grind }}
+                  @if (line.rating) {
+                    ·
+                    @if (line.stars) {
+                      <ion-icon name="star" />
+                    }
+                    {{ line.rating }}
                   }
-                  {{ line.rating }}
                 </span>
               </span>
             </ion-label>
@@ -341,15 +345,15 @@ export class MillGrindStatsComponent {
           .filter((part) => part !== '')
           .join(' · '),
         grind: grind.shown,
-        rating: rating.text,
-        stars: rating.stars,
+        rating: rating?.text ?? '',
+        stars: rating?.stars ?? false,
         said: [
           bean,
           preparation,
           date,
           brew.trophy ? this.t('MILL_BEST_SAY_TROPHY') : '',
           this.t('MILL_GRIND_SIZE_SAY', { grind: grind.said }),
-          rating.said,
+          rating?.said ?? '',
         ]
           .filter((part) => part !== '')
           .join(', '),
@@ -472,7 +476,7 @@ export class MillGrindStatsComponent {
   ): { shown: string; said: string } | undefined {
     const best = row.best;
     const rating = best ? this.rating(best.rating) : undefined;
-    if (!best || !rating || rating.text === '–') {
+    if (!best || !rating) {
       return undefined;
     }
     const grind = this.grindOf(best, scale);
@@ -501,11 +505,10 @@ export class MillGrindStatsComponent {
     };
   }
 
-  private rating(value: number): {
-    text: string;
-    stars: boolean;
-    said: string;
-  } {
+  /** Undefined without a rating. */
+  private rating(
+    value: number,
+  ): { text: string; stars: boolean; said: string } | undefined {
     const { brew_rating, brew_rating_steps } = this.settings();
     const shown = ratingDisplay(
       value,
@@ -513,6 +516,9 @@ export class MillGrindStatsComponent {
       brew_rating_steps,
       this.language(),
     );
+    if (shown.empty) {
+      return undefined;
+    }
     // Said with the digits it is shown with.
     const number = shown.number;
     return {

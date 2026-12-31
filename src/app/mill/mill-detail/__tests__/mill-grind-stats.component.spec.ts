@@ -358,4 +358,19 @@ describe('MillGrindStatsComponent', () => {
     expect(said[1]).toMatch(/^Guji, V60, /);
     expect(texts(element, '.best-text')[1]).toMatch(/^Guji V60 · /);
   });
+
+  it('leaves out the rating of a best brew without one, shown and said', async () => {
+    brews = [
+      brew({ best_brew: true, grind_size: 'fine' }),
+      brew({ rating: 4, grind_size: '20' }),
+    ];
+    const fixture = await render(entry({}));
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(texts(element, '.best-value')[0]).toBe('fine');
+    expect(texts(element, '.best-value')[1]).toMatch(/^20 · /);
+    expect(texts(element, 'ion-label .visually-hidden')[0]).toMatch(
+      /, Grind size fine$/,
+    );
+  });
 });
