@@ -548,8 +548,6 @@ describe('settings sections of the general tab', () => {
     );
 
     beforeEach(() => {
-      // pnpm e2e serves the development build, which keeps pitch and rate.
-      environment.production = false;
       harness = new SectionHarness(SettingsSpeechComponent, [
         { provide: TextToSpeechService, useValue: speech },
       ]);
@@ -653,11 +651,30 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().text_to_speech_pitch).toBe(3);
     });
 
-    it('leaves pitch and rate to the device in a store build', async () => {
+    it('offers pitch and rate in a store build too, only while speech is on', async () => {
       environment.production = true;
+      await harness.render();
+      expect(shown()).not.toContain(harness.t('TEXT_TO_SPEECH.PITCH'));
+
+      await harness.tap(harness.switch(harness.t('TEXT_TO_SPEECH.ACTIVATE')));
+
+      expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.PITCH'));
+      expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.RATE'));
+    });
+
+    it('shows a stored pitch and rate and keeps them as they are', async () => {
+      environment.production = true;
+      harness.given({ text_to_speech_pitch: 1.4, text_to_speech_rate: 3 });
       await openSpeech();
 
-      expect(shown()).not.toContain(harness.t('TEXT_TO_SPEECH.PITCH'));
+      const value = (id: string) =>
+        harness.element
+          .querySelector(`ion-range[id="${id}"] [slot="end"]`)
+          ?.textContent.trim();
+      expect(value('speech.pitch')).toBe('1.4');
+      expect(value('speech.rate')).toBe('3');
+      expect(harness.stored().text_to_speech_pitch).toBe(1.4);
+      expect(harness.stored().text_to_speech_rate).toBe(3);
     });
 
     it('says every test number in full and in order', async () => {

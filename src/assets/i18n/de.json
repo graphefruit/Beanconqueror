@@ -1525,7 +1525,7 @@
         "TEST_SPEAK": "Sprachtest starten",
         "PITCH": "Tonhöhe",
         "RATE": "Sprechgeschwindigkeit",
-        "SCREEN_READER_HINT": "Sprechgeschwindigkeit und Tonhöhe übernimmt die Sprachausgabe des Geräts, etwa VoiceOver oder TalkBack. Ist ein Screenreader an, unterbricht jede Ansage, was er gerade vorliest.",
+        "SCREEN_READER_HINT": "Ist ein Screenreader an, spricht er die Ansagen mit seiner Stimme und seinem Tempo und unterbricht dafür, was er gerade vorliest.",
         "WEIGHT": "Gewicht ansagen",
         "BREW_TIME": "Brühzeit ansagen",
         "BREW_START_END": "Brühbeginn und Brühende ansagen",

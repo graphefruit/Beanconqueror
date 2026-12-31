@@ -25,7 +25,6 @@ import { chevronForwardOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { combineLatest, map, switchMap } from 'rxjs';
 
-import { environment } from '../../../environments/environment';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
@@ -146,9 +145,6 @@ export class HubSearchComponent {
     const app = this.platform.is('capacitor');
     return new Set<SettingCapability>([
       ...(this.speech.available ? (['speech'] as const) : []),
-      ...(this.speech.available && !environment.production
-        ? (['speechVoice'] as const)
-        : []),
       ...(this.health() ? (['health'] as const) : []),
       ...(ios ? (['ios'] as const) : []),
       ...(app && (ios || this.platform.is('android'))

@@ -21,12 +21,11 @@ export type SettingsGroup =
 
 /**
  * What a row needs of the device or platform to be shown at all: speech
- * output (iOS and Android), its voice controls (not in release builds),
- * Apple Health, iOS, folder access (Android, iOS app) and a scale that
- * weighs twice.
+ * output (iOS and Android), Apple Health, iOS, folder access (Android, iOS
+ * app) and a scale for filter that weighs twice.
  */
 export type SettingCapability =
-  'speech' | 'speechVoice' | 'health' | 'ios' | 'folders' | 'secondWeight';
+  'speech' | 'health' | 'ios' | 'folders' | 'secondWeight';
 
 export type SettingKind =
   'toggle' | 'select' | 'number' | 'text' | 'color' | 'action';
@@ -884,7 +883,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.pitch',
-      requires: 'speechVoice',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_pitch',
       labelKey: 'TEXT_TO_SPEECH.PITCH',
@@ -893,7 +892,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.rate',
-      requires: 'speechVoice',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_rate',
       labelKey: 'TEXT_TO_SPEECH.RATE',
