@@ -190,6 +190,69 @@ test('a reference is found by the grinder of its brew', async ({ page }) => {
     .toBeGreaterThan(before + 30);
 });
 
+test('a reference only the archive has is one tap away', async ({ page }) => {
+  const data = generateDataSet({ brews: 3, beans: 2, archivedBeanShare: 0 });
+  for (const brew of data.BREWS) {
+    brew.flow_profile = `brews/${brew.config.uuid}_flow_profile.json`;
+  }
+  const archived = data.BREWS[0].bean;
+  const bean = data.BEANS.find((one) => one.config.uuid === archived);
+  if (!bean) {
+    throw new Error('The first brew has no bean.');
+  }
+  bean.name = 'Archived lot';
+  bean.finished = true;
+  await startWith(page, data);
+  await openAddBrew(page);
+  const chooser = await openChooser(page);
+  await chooser.getByRole('searchbox').fill('Archived lot');
+
+  // The main button looks as on every page: a pill in the letters of the rows.
+  const withArchive = chooser.getByRole('button', {
+    name: 'Including archive',
+    exact: true,
+  });
+  await expect(withArchive).toBeVisible();
+  const look = await chooser
+    .locator('app-empty-state ion-button')
+    .evaluate((button) => {
+      const native = button.shadowRoot?.querySelector('.button-native');
+      const { fontWeight, letterSpacing } = getComputedStyle(button);
+      return {
+        fontWeight,
+        letterSpacing,
+        pill:
+          native !== null &&
+          native !== undefined &&
+          parseFloat(getComputedStyle(native).borderRadius) >=
+            native.getBoundingClientRect().height / 2,
+      };
+    });
+  expect(look).toEqual({
+    fontWeight: '600',
+    letterSpacing: 'normal',
+    pill: true,
+  });
+
+  await withArchive.click();
+  await expect(
+    chooser
+      .getByRole('radiogroup', { name: 'All', exact: true })
+      .getByRole('radio')
+      .first(),
+  ).toBeVisible();
+  // The way to add a curve is a card of its own, not one more row of "All".
+  await expect
+    .poll(async () => {
+      const [row, add] = await Promise.all([
+        chooser.locator('ion-list.all.last').boundingBox(),
+        chooser.locator('ion-list.ways').boundingBox(),
+      ]);
+      return row && add ? Math.round(add.y - row.y - row.height) : undefined;
+    })
+    .toBeGreaterThanOrEqual(12);
+});
+
 test('the maximized graph goes on with the running brew and gives the form its graph back', async ({
   page,
 }) => {

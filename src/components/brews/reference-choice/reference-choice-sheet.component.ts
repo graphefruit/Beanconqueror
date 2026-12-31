@@ -150,6 +150,7 @@ const FILTER_BUTTON = '.search-row ion-button.filter';
  */
 @Component({
   selector: 'app-reference-choice-sheet',
+  host: { class: 'bq-page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgTemplateOutlet,
