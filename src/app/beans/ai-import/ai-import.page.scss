@@ -188,18 +188,15 @@ app-empty-state {
   padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
 }
 
-// Waiting: the steps as in the import sheet, the one running in the accent.
+// Waiting: the logo, the steps and how long it takes.
 .wait {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding-block-start: var(--bq-space-8);
 
-  ion-spinner {
+  app-busy-mark {
     align-self: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    color: var(--bq-action-primary);
   }
 
   h2 {
@@ -218,8 +215,9 @@ app-empty-state {
   padding-block-start: var(--bq-space-3);
 }
 
+// Its lines go from edge to edge of the card.
 app-step-list.steps {
-  padding-block: 0;
+  padding: 0;
 }
 
 // Without a photo the main action looks off but stays reachable.

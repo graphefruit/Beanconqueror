@@ -1,14 +1,25 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 
-import { IonIcon, IonSpinner } from '@ionic/angular';
+import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  checkmarkOutline,
+  checkmarkCircleOutline,
   ellipseOutline,
+  removeOutline,
   warningOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+
+import { AppNumberPipe } from '../../../pipes/app-number';
+import { BusyMarkComponent } from '../busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../cell-grid/large-text';
+import { RestBarComponent } from '../rest-bar/rest-bar.component';
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed' | 'notRun';
 
@@ -19,67 +30,67 @@ export interface StepRow {
   readonly state: StepState;
   /** The key of the word for the state; empty for none. */
   readonly stateKey: string;
-  /** A value the step found, after its name. */
+  /** A value the step found, below its name. */
   readonly detail?: string;
-  /** How far a running step is, after its state. */
+  /** How far the step is; shown while it runs. */
   readonly count?: { readonly done: number; readonly total: number };
 }
 
+const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
+  waiting: 'ellipse-outline',
+  done: 'checkmark-circle-outline',
+  failed: 'warning-outline',
+  notRun: 'remove-outline',
+};
+
 /**
- * The steps of a process and how far each is, as a list: `stacked` with the
- * state below the name (import of a backup), `icons` with a symbol and the
- * state for screen readers only (machine test), `row` with the state at the
- * end of the line and the running one in the accent (AI import).
+ * The steps of a process and how far each is: a sign, the name and the word for the state at
+ * the end of the line, below the name where both find no room. Its lines go from edge to
+ * edge, so it fills its card or sheet.
  */
 @Component({
   selector: 'app-step-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonIcon, IonSpinner],
-  host: {
-    '[class.look-stacked]': "look() === 'stacked'",
-    '[class.look-icons]': "look() === 'icons'",
-    '[class.look-row]': "look() === 'row'",
-  },
+  imports: [
+    TranslatePipe,
+    IonIcon,
+    AppNumberPipe,
+    BusyMarkComponent,
+    RestBarComponent,
+  ],
+  host: { '[class.large-text]': 'largeText()' },
   styleUrl: './step-list.component.scss',
   template: `
-    <ol [attr.aria-label]="label()">
-      @for (step of steps(); track step.key) {
-        <li>
-          @switch (look()) {
-            @case ('icons') {
-              @if (step.state === 'running') {
-                <ion-spinner name="crescent" aria-hidden="true" />
-              } @else {
-                <ion-icon [name]="icons[step.state]" aria-hidden="true" />
-              }
-              <span>
-                {{ step.key | translate }}
-                @if (step.detail) {
-                  · <b>{{ step.detail }}</b>
-                }
-                @if (step.stateKey) {
-                  <span class="visually-hidden"
-                    >, {{ step.stateKey | translate }}</span
-                  >
-                }
-              </span>
+    <!-- WebKit takes a list without markers for none, unless it has its role. -->
+    <ol role="list" [attr.aria-label]="label()">
+      @for (step of rows(); track step.key) {
+        <li [class]="step.state">
+          @if (step.icon) {
+            <ion-icon [name]="step.icon" aria-hidden="true" />
+          } @else {
+            <app-busy-mark />
+          }
+          <!-- The spaces keep its parts words of their own for screen readers. -->
+          <span class="words">
+            <span class="step">{{ step.key | translate }}</span>&ngsp;
+            @if (step.stateKey) {
+              <span class="state">{{ step.stateKey | translate }}</span>&ngsp;
             }
-            @default {
-              <!-- The space keeps step and state two words for screen readers. -->
-              <span class="step">{{ step.key | translate }}</span>&ngsp;
-              @if (step.stateKey) {
-                <span
-                  class="state"
-                  [class.failed]="step.state === 'failed'"
-                  [class.running]="step.state === 'running'"
-                >
-                  {{ step.stateKey | translate }}
-                  @if (step.count; as count) {
-                    · {{ count.done }} / {{ count.total }}
-                  }
-                </span>
-              }
-            }
+          </span>
+          @if (step.count; as count) {
+            <div class="count">
+              <span dir="ltr"
+                ><span class="bq-figure">{{ count.done | appNumber }}</span> /
+                {{ count.total | appNumber }}</span
+              >
+              <app-rest-bar [value]="count.done / count.total" />
+            </div>
+          }
+          @if (step.detail) {
+            <!-- "0.0 bar" is not turned round in a line from right to left. -->
+            <span class="detail"
+              ><bdi>{{ step.detail }}</bdi></span
+            >
           }
         </li>
       }
@@ -88,19 +99,25 @@ export interface StepRow {
 })
 export class StepListComponent {
   public readonly steps = input.required<readonly StepRow[]>();
-  public readonly look = input<'stacked' | 'icons' | 'row'>('stacked');
   /** The name of the list, where no heading names it. */
   public readonly label = input<string | null>(null);
 
-  protected readonly icons: Readonly<Record<StepState, string>> = {
-    waiting: 'ellipse-outline',
-    running: '',
-    done: 'checkmark-outline',
-    failed: 'warning-outline',
-    notRun: 'ellipse-outline',
-  };
+  protected readonly largeText = largeTextOfApp();
+  protected readonly rows = computed(() =>
+    this.steps().map((step) => ({
+      ...step,
+      icon: step.state === 'running' ? undefined : ICONS[step.state],
+      count:
+        step.state === 'running' && step.count?.total ? step.count : undefined,
+    })),
+  );
 
   public constructor() {
-    addIcons({ checkmarkOutline, ellipseOutline, warningOutline });
+    addIcons({
+      checkmarkCircleOutline,
+      ellipseOutline,
+      removeOutline,
+      warningOutline,
+    });
   }
 }

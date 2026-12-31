@@ -270,6 +270,16 @@ for (const language of ['en', 'de'] as const) {
           t('START_DATA.UNSURE'),
         ]);
       });
+
+      it('gives its steps the room of large text', async () => {
+        await show({ kind: 'running', steps: ['backup'], current: 'backup' });
+        expect(host().classList).not.toContain('bq-large');
+
+        host().style.fontSize = '32px';
+        await settle();
+
+        expect(host().classList).toContain('bq-large');
+      });
     });
 
     it('shows the contact text and writes to the support only when asked', async () => {

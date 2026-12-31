@@ -8,90 +8,132 @@ ol {
   list-style: none;
 }
 
-// Stacked: numbered, the state small below the name.
-:host(.look-stacked) {
-  ol {
-    padding-inline-start: var(--bq-space-6);
-    list-style: decimal;
+li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--bq-space-3);
+  box-sizing: border-box;
+  min-block-size: calc(var(--bq-space-1) * 13);
+  padding: var(--bq-space-3) var(--bq-section-pad);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-body);
+
+  + li {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+}
+
+ion-icon {
+  justify-self: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  color: var(--bq-brass);
+}
+
+app-busy-mark {
+  justify-self: center;
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--bq-space-3);
+}
+
+// Its longest word is the least room it takes beside the state, so it is not hyphenated here.
+.step {
+  flex: 1 1 auto;
+  inline-size: min-content;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+.state {
+  max-inline-size: 100%;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  overflow-wrap: break-word;
+}
+
+.count,
+.detail {
+  grid-column: 2;
+  margin-block-start: calc(var(--bq-space-1) / 2);
+}
+
+.count {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+
+  .bq-figure {
+    color: var(--bq-text-primary);
+    font-size: 1.125rem;
   }
 
-  li {
-    padding: var(--bq-space-2) 0;
+  app-rest-bar {
+    margin-block-start: calc(var(--bq-space-1) * 1.5);
+  }
+}
+
+.detail {
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  overflow-wrap: break-word;
+}
+
+.running,
+.failed {
+  .step {
+    font-weight: 650;
+  }
+
+  .state {
+    color: inherit;
+    font-weight: 600;
+  }
+}
+
+.failed {
+  ion-icon,
+  .state {
+    color: var(--bq-text-accent);
+  }
+}
+
+.waiting,
+.notRun {
+  ion-icon {
+    color: var(--bq-border-field);
+  }
+
+  .step {
+    color: var(--bq-text-secondary);
+  }
+}
+
+// The sign stays beside the name, the state takes the next line.
+:host(.large-text) {
+  .words {
+    display: contents;
   }
 
   .step,
   .state {
-    display: block;
+    grid-column: 2;
+    inline-size: auto;
+    // Only a word that is wider than its line is parted.
+    hyphens: auto;
+    hyphenate-limit-chars: 12 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
   }
 
-  .state {
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-  }
-
-  .state.failed {
-    font-weight: 600;
-    color: var(--bq-control-error);
-  }
-}
-
-// Icons: a symbol per state, rows apart by a hairline.
-:host(.look-icons) {
-  ol {
-    margin: 0 var(--bq-gutter);
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--bq-space-3);
-    min-height: var(--bq-space-8);
-    padding: var(--bq-space-2) 0;
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-  }
-
-  li + li {
-    border-block-start: 1px solid var(--bq-border-card);
-  }
-
-  ion-icon,
-  ion-spinner {
-    flex: none;
-    width: var(--bq-space-4);
-    height: var(--bq-space-4);
-    color: var(--bq-text-primary);
-  }
-
-  b {
-    font-weight: 700;
-  }
-}
-
-// Row: the state at the end of the line, the running one in the accent.
-:host(.look-row) {
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--bq-space-2);
-    min-height: var(--bq-space-12);
-    padding-block: var(--bq-space-3);
-  }
-
-  li + li {
-    border-block-start: 1px solid var(--bq-card-line);
-  }
-
-  .state {
-    font-weight: 600;
-    color: var(--bq-text-secondary);
-  }
-
-  .state.running {
-    font-weight: 600;
-    color: var(--bq-text-accent);
+  .failed .state {
+    font-size: var(--bq-type-label);
   }
 }
