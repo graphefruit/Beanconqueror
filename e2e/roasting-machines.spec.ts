@@ -111,6 +111,9 @@ test('the archive of the machines follows its own setting', async ({
   );
   await machineArchiveRow(page).click();
   await expect.poll(() => machineNames(page)).toEqual([MACHINES.behmor]);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),
+  ).toHaveCount(1);
   await openMachineCard(page, MACHINES.behmor);
   await expect(
     machineCard(page, MACHINES.behmor).getByRole('button', {

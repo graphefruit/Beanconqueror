@@ -59,6 +59,7 @@ import { BeanFunction } from '../../../pipes/bean/beanFunction';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
@@ -79,6 +80,7 @@ import {
   readOnlyLegacyBean,
 } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
+import { filterSaid } from '../../../stores/core/filter-said';
 
 /** A bean of the chooser with what its row shows beside the bean. */
 export interface BeanChoice {
@@ -201,6 +203,9 @@ export class BeanModalSelectComponent implements OnInit {
     frozen: signal<IBeanPageFilter>(this.settings.bean_filter_selection.FROZEN),
   };
 
+  private readonly t = appText();
+  private readonly language = appLanguage();
+
   /** All beans by name, for the sort helper and the counts. */
   private readonly beans = computed(() =>
     beansByName(this.beanStore.entries()).map(readOnlyLegacyBean),
@@ -251,6 +256,14 @@ export class BeanModalSelectComponent implements OnInit {
           ),
         )
       : 0,
+  );
+  protected readonly filterSay = computed(() =>
+    filterSaid(
+      this.t('A11Y.FILTER_BEANS'),
+      this.filterCount(),
+      this.language(),
+      this.t,
+    ),
   );
 
   private readonly content = viewChild.required(IonContent);

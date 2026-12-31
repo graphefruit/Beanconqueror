@@ -1,6 +1,5 @@
-@let title = 'STATISTIC_CUSTOMIZE' | translate: { page: pageName() };
 <ion-header>
-  <app-header>
+  <app-header [title]="'STATISTIC_CUSTOMIZE' | translate: { page: pageName() }" titleId="statistic-customize-title">
     <ng-container ngProjectAs="[header-slot=start]">
       <ion-back-button
         icon="chevron-back-outline"
@@ -8,11 +7,9 @@
         [defaultHref]="backHref"
       />
     </ng-container>
-    <app-bar-title header-title [title]="title" titleId="statistic-customize-title" />
   </app-header>
 </ion-header>
 <ion-content>
-  <app-list-head [searchable]="false" />
   <app-fields-preview-split listLabel="STATISTIC_CARDS" [split]="split()" [(view)]="view">
   <ng-template #list>
     <app-toggle-list

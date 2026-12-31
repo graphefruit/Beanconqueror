@@ -704,7 +704,7 @@ describe('devices group', () => {
       it('names the page of a scale after the scale and shows its setup', async () => {
         await show(DevicePageComponent, two, { page: 'waage-2' });
 
-        const title = harness.element.querySelector('app-bar-title h1');
+        const title = harness.element.querySelector('app-header .titles h1');
         expect(title.textContent.trim()).toBe('LUNAR-2');
         // Back leads to the scale page and is named after it.
         expect(backName()).toBe('Back to Scale');
@@ -1890,12 +1890,13 @@ describe('devices group', () => {
   });
 
   describe('page', () => {
-    it('shows the page of the route with its large title beside Back to the devices', async () => {
+    it('shows the page of the route with its title beside Back to the devices', async () => {
       await show(DevicePageComponent, {}, { page: 'drucksensor' });
 
       const headings = harness.element.querySelectorAll('h1, [role="heading"]');
       expect(headings.length).toBe(1);
-      expect(headings[0].closest('app-bar-title')).not.toBeNull();
+      expect(headings[0].closest('app-bar-title')).toBeNull();
+      expect(headings[0].closest('.titles')).not.toBeNull();
       expect(headings[0].textContent.trim()).toBe('Pressure sensor');
       expect(backName()).toBe('Back to Devices');
       expect(

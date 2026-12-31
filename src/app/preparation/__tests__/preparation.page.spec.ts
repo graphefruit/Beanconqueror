@@ -842,8 +842,9 @@ describe('PreparationPage', () => {
           picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
         });
         await page().openFilter();
-        // Only the styles count as filters; the archive shows as its chip.
-        expect(page().filters()).toBe(1);
+        // One for each chip: the archive and the style.
+        expect(page().filters()).toBe(2);
+        expect(page().chips().length).toBe(2);
 
         open.and.resolveTo({
           sort: 'lastUsed',

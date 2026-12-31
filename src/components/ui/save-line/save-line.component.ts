@@ -6,7 +6,7 @@ import {
   output,
 } from '@angular/core';
 
-import { IonButton } from '@ionic/angular';
+import { IonButton, IonIcon } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -19,7 +19,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-save-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonButton],
+  imports: [TranslatePipe, IonButton, IonIcon],
   styles: `
     :host {
       display: flex;
@@ -32,9 +32,20 @@ import { TranslatePipe } from '@ngx-translate/core';
     }
 
     :host(.detail) {
+      position: relative;
       justify-content: center;
       padding: calc(var(--bq-space-2) + var(--bq-space-1) / 2) var(--bq-space-4)
         calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+    }
+
+    /* From edge to edge of the page, which clips it. */
+    :host(.detail)::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      border-image: conic-gradient(var(--bq-border-subtle) 0 0) fill 0 / 0 / 0
+        100vw;
     }
 
     :host(.detail) ion-button {
@@ -47,6 +58,12 @@ import { TranslatePipe } from '@ngx-translate/core';
       letter-spacing: normal;
       text-transform: none;
     }
+
+    /* 20, and 8 before the word. */
+    ion-icon {
+      margin-inline: 0 var(--bq-space-2);
+      font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    }
   `,
   host: { '[class.detail]': 'detail()' },
   template: `
@@ -55,8 +72,12 @@ import { TranslatePipe } from '@ngx-translate/core';
       color="accent"
       [disabled]="busy()"
       (click)="save.emit()"
-      >{{ label() | translate }}</ion-button
     >
+      @if (icon(); as name) {
+        <ion-icon slot="start" [name]="name" aria-hidden="true" />
+      }
+      {{ label() | translate }}
+    </ion-button>
   `,
 })
 export class SaveLineComponent {
@@ -65,5 +86,7 @@ export class SaveLineComponent {
   public readonly detail = input(false, { transform: booleanAttribute });
   /** The key of its text. */
   public readonly label = input('SAVE');
+  /** A sign before its text. */
+  public readonly icon = input<string>();
   public readonly save = output();
 }

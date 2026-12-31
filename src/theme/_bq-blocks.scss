@@ -210,7 +210,6 @@ $bq-page: ':where(.bq-page):is(html *)';
   :is(#{on-head.$ground}) ion-searchbar.bq-search {
     --background: var(--bq-surface-fill);
     --color: var(--bq-text-primary);
-    --clear-button-color: var(--bq-text-secondary);
 
     .searchbar-input {
       min-height: var(--bq-touch-target);
@@ -229,13 +228,13 @@ $bq-page: ':where(.bq-page):is(html *)';
       padding-inline-end: var(--bq-touch-target);
     }
 
-    // Around the area, 1 off it.
+    // On the edge of the target: beyond it the bar or the terms below would cut it.
     .searchbar-input-container:has(:focus-visible)::after {
       content: '';
       position: absolute;
-      inset: calc(-0.5 * var(--bq-space-1)) calc(-1 * var(--bq-space-1));
+      inset: 0;
       border: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      border-radius: calc(var(--bq-radius-tile) + var(--bq-space-1));
+      border-radius: var(--bq-radius-tile);
       pointer-events: none;
     }
 
@@ -245,6 +244,10 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     .searchbar-clear-button {
       inset-inline-end: 0;
+    }
+
+    .searchbar-clear-icon {
+      color: var(--bq-text-secondary);
     }
   }
 

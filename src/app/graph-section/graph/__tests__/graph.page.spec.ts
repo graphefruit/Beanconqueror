@@ -5,8 +5,10 @@ import { ModalController, NavController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import en from '../../../../assets/i18n/en.json';
 import { Graph } from '../../../../classes/graph/graph';
 import { Settings } from '../../../../classes/settings/settings';
+import { FilterSheetComponent } from '../../../../components/ui/filter-sheet/filter-sheet.component';
 import { IGraph } from '../../../../interfaces/graph/iGraph';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -125,6 +127,23 @@ describe('GraphPage', () => {
     );
 
     expect(names(shown)).toEqual(['Blooming', 'Turbo']);
+  });
+
+  it('names each sort of its sheet in words', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    entries.set([graph('Turbo')]);
+
+    await page().openFilter();
+
+    const [, , model] = open.calls.mostRecent().args;
+    expect(model.sorts.map((sort) => sort.label)).toEqual([
+      'Last used',
+      'Name',
+      'Brews',
+    ]);
   });
 
   it('counts the archive at the filter button and resets it beside its one chip', async () => {

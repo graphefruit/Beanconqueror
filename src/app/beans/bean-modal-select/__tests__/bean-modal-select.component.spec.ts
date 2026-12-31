@@ -326,17 +326,19 @@ describe('BeanModalSelectComponent', () => {
     };
 
     expect(await buttons('open')).toEqual([
-      ['A11Y.FILTER_BEANS_ACTIVE', '2'],
+      ['A11Y.FILTER_BEANS, LIST_FILTER_SAY_SET_OTHER', '2'],
       ['A11Y.SORT_BEANS_ACTIVE', '1'],
     ]);
     expect(await buttons('archive')).toEqual([
-      ['A11Y.FILTER_BEANS_ACTIVE', '1'],
+      ['A11Y.FILTER_BEANS, LIST_FILTER_SAY_SET_ONE', '1'],
       ['A11Y.SORT_BEANS', undefined],
     ]);
     expect(await buttons('frozen')).toEqual([
       ['A11Y.FILTER_BEANS', undefined],
       ['A11Y.SORT_BEANS', undefined],
     ]);
+    // The head ends in a line of its own.
+    expect(fixture.debugElement.query(By.css('ion-header hr'))).toBeNull();
   });
 
   it('marks a frozen bean with a snowflake and a thawed one as thawed', async () => {

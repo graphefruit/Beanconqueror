@@ -155,7 +155,7 @@ describe('statistic pages', () => {
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
 
-      expect(texts(element, 'h1')).toEqual(['Grinders']);
+      expect(texts(element, '.titles h1')).toEqual(['Grinders']);
       expect(
         element.querySelector('ion-back-button')?.getAttribute('aria-label'),
       ).toBe('Back to Statistics');
@@ -187,6 +187,7 @@ describe('statistic pages', () => {
     it('lists the cards of the page with a switch each and the setting of the page', async () => {
       await render('beans');
 
+      expect(texts(element(), '.titles h1')).toEqual(['Customize Beans']);
       expect(texts(element(), '#statistic-cards-head')).toEqual([
         'Cards 4 of 4 on the page',
       ]);

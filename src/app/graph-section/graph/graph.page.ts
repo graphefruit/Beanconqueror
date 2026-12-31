@@ -90,7 +90,6 @@ export class GraphPage extends EquipmentListPage<GraphEntry, never> {
     cardAttr: 'data-graph',
     texts: 'GRAPH_LIST',
     usage: inject(BrewUsageStore).byGraph,
-    sortLabels: { brews: 'GRAPH_SORT_BREWS' },
     // A curve is looked up by the name it was shared with.
     firstSort: 'name',
     withoutPane: true,

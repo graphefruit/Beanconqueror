@@ -46,9 +46,22 @@ h1 {
   font-size: var(--bq-type-head-title);
   font-weight: 600;
   line-height: var(--bq-leading-heading);
+}
+
+/* A title that does not fit takes a second line, which the head has room for, and breaks between
+   its words. With a line below it there is that room only at large text, as for the name that
+   takes its place. */
+h1,
+.two-lines .name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+}
+
+:not(.two-lines) > .shown > h1:has(+ .line > *) {
+  -webkit-line-clamp: 1;
 }
 
 .line {
@@ -91,11 +104,7 @@ h1 {
   text-overflow: ellipsis;
 }
 
-/* At large text both have two lines before they end in an ellipsis. */
-.two-lines :is(h1, .name) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.two-lines .name {
   white-space: normal;
   overflow-wrap: anywhere;
   hyphens: auto;
