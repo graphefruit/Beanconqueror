@@ -90,7 +90,7 @@ const CHOSEN = 'chosen';
             [placeholder]="placeholder()"
             [value]="label()"
             autocapitalize="sentences"
-            (keyup.enter)="save($event.target)"
+            (keydown.enter)="enter($event)"
           />
           <div class="bq-answers">
             <ion-button
@@ -227,6 +227,17 @@ export class KnownDeviceSheetComponent {
     return this.host.nativeElement.querySelector<HTMLInputElement>(
       '.name-field input',
     );
+  }
+
+  /**
+   * On pressing, not on letting go: the Enter that chose to rename is still
+   * down when the field takes the focus, and would save at once.
+   */
+  protected enter(event: Event): void {
+    const { repeat, isComposing } = event as KeyboardEvent;
+    if (!repeat && !isComposing) {
+      void this.save(event.target);
+    }
   }
 
   protected async save(from: EventTarget | null): Promise<void> {

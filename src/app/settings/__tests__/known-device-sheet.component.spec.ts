@@ -121,6 +121,33 @@ describe('KnownDeviceSheetComponent', () => {
     );
   });
 
+  it('saves with Enter in the field, but not with the Enter that chose to rename', async () => {
+    const { fixture, element } = await render(DEVICE);
+    element.querySelector<HTMLElement>('.rename').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const field = element.querySelector<HTMLIonInputElement>('ion-input');
+    const input = await field.getInputElement();
+    const enter = (type: string, repeat = false) =>
+      input.dispatchEvent(
+        new KeyboardEvent(type, { key: 'Enter', bubbles: true, repeat }),
+      );
+
+    // Still held down from the entry of the menu, then let go in the field.
+    enter('keydown', true);
+    enter('keyup');
+    await fixture.whenStable();
+    expect(dismiss).not.toHaveBeenCalled();
+
+    input.value = 'Küche';
+    enter('keydown');
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { action: 'rename', label: 'Küche' },
+      'chosen',
+    );
+  });
+
   it('goes back to the menu on Cancel without closing', async () => {
     const { fixture, element } = await render(DEVICE);
     element.querySelector<HTMLElement>('.rename').click();
