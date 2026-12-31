@@ -11,8 +11,11 @@
   }
 }
 
-// The row of the folded fields brings its own padding.
+// The row of the folded fields brings its own padding, that of the rows in
+// the cards around it.
 .bq-card.more {
+  --more-row-inset: var(--bq-card-pad);
+
   margin-block-start: var(--bq-card-gap);
   padding: 0;
 }
