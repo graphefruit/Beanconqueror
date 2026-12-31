@@ -32,7 +32,7 @@
         @if (shownEntries().length === 0) {
           <!-- The first one is added right here; nothing found is said. -->
           <app-empty-state
-            icon="beanconqueror-cup"
+            icon="beanconqueror-nodo-water-jug"
             [text]="(searching() ? 'VESSEL.SEARCH_NONE' : segment() === 'open' ? 'VESSEL.LIST_EMPTY' : 'VESSEL.NO_ARCHIVED') | translate: { query: query() }"
             [action]="searching() || segment() !== 'open' ? '' : ('VESSEL.LIST_EMPTY_ADD' | translate)"
             [live]="searching()"

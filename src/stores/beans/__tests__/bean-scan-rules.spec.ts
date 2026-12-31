@@ -124,7 +124,7 @@ describe('bean scan rules', () => {
       expect(scanProblemView({ kind: 'gone' })).toEqual({
         title: 'BEAN_CODE_NOT_FOUND_TITLE',
         text: 'SCAN_GONE',
-        icon: 'beanconqueror-bean',
+        icon: 'beanconqueror-nodo-coffee-bean',
         actions: ['close'],
       });
     });

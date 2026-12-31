@@ -22,7 +22,7 @@ import { HeaderComponent } from '../../../components/header/header.component';
       <app-header singleLine [title]="'NAV_BARISTAMODE_SECTION' | translate">
         <ion-back-button
           header-slot="start"
-          icon="beanconqueror-back"
+          icon="beanconqueror-chevron-back"
           [attr.aria-label]="'BACK' | translate"
           defaultHref="/home/profile"
         />

@@ -99,7 +99,7 @@ export function brewActions(
     [
       A.FAST_REPEAT,
       'POPOVER_BREWS_OPTION_FAST_REPEAT',
-      'beanconqueror-fast-repeat',
+      'beanconqueror-nodo-repeat-one',
       settings.fast_brew_repeat && !context.archived,
     ],
     [
@@ -121,7 +121,11 @@ export function brewActions(
       'beanconqueror-brew-rating-empty',
       context.ratingVisible,
     ],
-    [A.CUPPING, 'POPOVER_BREWS_OPTION_CUPPING', 'beanconqueror-cupping'],
+    [
+      A.CUPPING,
+      'POPOVER_BREWS_OPTION_CUPPING',
+      'beanconqueror-nodo-chart-radar',
+    ],
     [A.SHARE, 'SHARE_CARD.MENU', SHARE_ICON],
     [
       A.SHOW_MAP_COORDINATES,

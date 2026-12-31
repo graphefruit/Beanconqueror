@@ -312,7 +312,7 @@ export function scanProblemView(problem: ScanProblem): ScanProblemView {
       return {
         title: 'BEAN_CODE_NOT_FOUND_TITLE',
         text: 'SCAN_GONE',
-        icon: 'beanconqueror-bean',
+        icon: 'beanconqueror-nodo-coffee-bean',
         actions: ['close'],
       };
   }

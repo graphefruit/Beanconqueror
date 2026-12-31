@@ -27,6 +27,13 @@ ion-icon {
   @include mode.illustration-edge;
 }
 
+// 24 of 40, the measure that its lines are drawn for, and no edge to thicken them.
+ion-icon.outline {
+  width: 60%;
+  height: 60%;
+  filter: none;
+}
+
 ion-icon.covered {
   visibility: hidden;
 }

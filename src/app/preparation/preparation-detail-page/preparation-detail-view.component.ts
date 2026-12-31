@@ -172,7 +172,7 @@ interface UseText {
         <div class="row device">
           <ion-icon
             class="device-icon"
-            name="beanconqueror-machine"
+            name="beanconqueror-nodo-coffee-maker"
             aria-hidden="true"
           />
           <span class="device-text">

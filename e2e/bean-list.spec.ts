@@ -249,7 +249,9 @@ test('a frozen bean leads its rest with a snowflake and shows what is left witho
   await showBeanSegment(page, 'Frozen');
 
   const frost = beanCard(page, BEANS.frozen);
-  await expect.poll(() => beanRestSigns(frost)).toEqual(['snow-outline']);
+  await expect
+    .poll(() => beanRestSigns(frost))
+    .toEqual(['beanconqueror-nodo-snowflake']);
   expect(await beanCardSigns(frost)).toEqual([]);
   // It waits in the freezer: what is left, no segments.
   expect(await beanRestFills(frost)).toEqual([]);
@@ -269,7 +271,9 @@ test('"Only self-roasted" keeps the beans roasted from own green beans, each wit
   await openBeansTab(page);
 
   const alpha = beanCard(page, BEANS.alpha);
-  await expect.poll(() => beanCardSigns(alpha)).toEqual(['flame-outline']);
+  await expect
+    .poll(() => beanCardSigns(alpha))
+    .toEqual(['beanconqueror-nodo-flame']);
   // 213.5 g of 250 g: three segments and 42 % of the fourth.
   expect(await beanRestFills(alpha)).toEqual([1, 1, 1, 0.42]);
   expect(await beanCardSigns(beanCard(page, BEANS.ethiopia))).toEqual([]);

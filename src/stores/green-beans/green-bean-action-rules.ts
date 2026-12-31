@@ -25,7 +25,11 @@ function entry(
 }
 
 const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
-const ROAST = entry(A.TRANSFER_ROAST, 'TRANSFER_ROAST', 'flame-outline');
+const ROAST = entry(
+  A.TRANSFER_ROAST,
+  'TRANSFER_ROAST',
+  'beanconqueror-nodo-flame',
+);
 const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
 
 /**
@@ -69,7 +73,14 @@ export function greenBeanMenu(
     [entry(A.EDIT, 'EDIT', 'pencil-outline'), !inDetail],
     [UNARCHIVE, archived],
     [ROAST, !archived],
-    [entry(A.REPEAT, 'BEAN_ACTION_REBUY', 'bag-add-outline'), true],
+    [
+      entry(
+        A.REPEAT,
+        'BEAN_ACTION_REBUY',
+        'beanconqueror-nodo-shopping-bag-plus',
+      ),
+      true,
+    ],
     [
       entry(
         A.PHOTO_GALLERY,

@@ -53,9 +53,17 @@ function entry(
 }
 
 const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
-const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'cafe-outline');
-const FREEZE = entry(A.FREEZE, 'BEAN_ACTION_FREEZE', 'snow-outline');
-const UNFREEZE = entry(A.UNFREEZE, 'BEAN_ACTION_THAW', 'thermometer-outline');
+const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'beanconqueror-nodo-coffee');
+const FREEZE = entry(
+  A.FREEZE,
+  'BEAN_ACTION_FREEZE',
+  'beanconqueror-nodo-snowflake',
+);
+const UNFREEZE = entry(
+  A.UNFREEZE,
+  'BEAN_ACTION_THAW',
+  'beanconqueror-iconoven-thaw',
+);
 const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
 
 /** Whether a bean is brewed with: any not archived, a frozen one too. */
@@ -127,7 +135,14 @@ export function beanMenu(
     [entry(A.DETAIL, 'DETAIL', 'list-outline'), context.inDetail !== true],
     [EDIT, context.inDetail !== true],
     [BREW, brewable(bean)],
-    [entry(A.REPEAT, 'BEAN_ACTION_REBUY', 'bag-add-outline'), true],
+    [
+      entry(
+        A.REPEAT,
+        'BEAN_ACTION_REBUY',
+        'beanconqueror-nodo-shopping-bag-plus',
+      ),
+      true,
+    ],
     [
       entry(A.REPEAT_LAST_OR_BEST_BREW, 'REPEAT_LAST_BREW', 'repeat-outline'),
       context.hasActiveBrews,
@@ -141,7 +156,11 @@ export function beanMenu(
       context.brews > 0,
     ],
     [
-      entry(A.CUPPING, 'POPOVER_BREWS_OPTION_CUPPING', 'beanconqueror-cupping'),
+      entry(
+        A.CUPPING,
+        'POPOVER_BREWS_OPTION_CUPPING',
+        'beanconqueror-nodo-chart-radar',
+      ),
       true,
     ],
     [FREEZE, freezing && !frozen],

@@ -12,7 +12,7 @@ import { FoldSectionComponent } from '../fold-section.component';
     <app-fold-section
       heading="Gefroren"
       said="Gefroren, 3 Bohnen"
-      icon="snow-outline"
+      icon="beanconqueror-nodo-snowflake"
       tone="frozen"
       [count]="3"
       [(expanded)]="isOpen"

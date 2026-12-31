@@ -154,7 +154,11 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
       (held)="more.emit()"
     >
       @if (photo(); as path) {
-        <app-thumb bqLead icon="beanconqueror-beans" [photo]="path" />
+        <app-thumb
+          bqLead
+          icon="beanconqueror-nodo-coffee-bean"
+          [photo]="path"
+        />
       }
       @for (sign of signs(); track sign.icon) {
         <app-card-sign bqMarks [icon]="sign.icon" />

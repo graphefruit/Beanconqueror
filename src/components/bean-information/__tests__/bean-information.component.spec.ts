@@ -294,7 +294,9 @@ describe('BeanInformationComponent', () => {
     expect(value(fixture, 'ROASTED_BEFORE')).toBe('1 day old');
     expect(value(fixture, 'BEAN_DATA_ROAST_NAME_TYPE')).toBe('House');
     expect(
-      fixture.nativeElement.querySelector('ion-icon[name="flame-outline"]'),
+      fixture.nativeElement.querySelector(
+        'ion-icon[name="beanconqueror-nodo-flame"]',
+      ),
     ).not.toBeNull();
   });
 

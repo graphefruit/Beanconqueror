@@ -59,7 +59,7 @@ export class HeaderButtonComponent {
   public readonly ariaLabel = input<string>();
   /** What the button opens, e.g. 'dialog' for a sheet. */
   public readonly hasPopup = input<'dialog' | 'menu'>();
-  public readonly buttonClass = input('big-add-icon');
+  public readonly buttonClass = input('');
   public readonly longPressEnabled = input(false);
   /** Shown on the symbol when above 0, e.g. the filters set. */
   public readonly count = input(0);

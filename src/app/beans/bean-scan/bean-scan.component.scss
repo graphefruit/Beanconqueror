@@ -182,7 +182,7 @@ ion-footer ion-button.bq-secondary {
   --border-color: #{rgba(mode.$cream-200, 0.6)};
 }
 
-// The NFC row (bqCameraNfcRow): 56 high, the icon, the sentence and its
+// The NFC row (bqCameraNfcRow): 56 high, the sentence and its
 // button, which moves below the sentence when it does not fit beside it.
 .nfc {
   display: flex;
@@ -193,13 +193,6 @@ ion-footer ion-button.bq-secondary {
   min-height: 56px;
   padding: var(--bq-space-2) var(--bq-gutter);
   border-block-start: 1px solid var(--scan-line);
-
-  > ion-icon {
-    flex: none;
-    width: 24px;
-    height: 24px;
-    --beanconqueror-icon-color: currentColor;
-  }
 
   > ion-button {
     flex: none;

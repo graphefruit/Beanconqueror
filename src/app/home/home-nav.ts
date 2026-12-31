@@ -25,10 +25,10 @@ export interface HomeNavState {
 export function homeNavItems(state: HomeNavState): readonly HomeNavItem[] {
   return [
     item('dashboard', 'beanconqueror-home', 'NAV_HOME'),
-    item('brews', 'beanconqueror-brew', 'NAV_BREWS'),
+    item('brews', 'beanconqueror-nodo-coffee', 'NAV_BREWS'),
     item(
       'beans',
-      'beanconqueror-bean',
+      'beanconqueror-nodo-coffee-bean',
       'NAV_BEANS',
       state.beansExist ? undefined : 'A11Y.TAB_HINT_NO_BEAN',
     ),

@@ -411,7 +411,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   public async askRefractometer(): Promise<void> {
     // Ionic moves the name of a button into it; its symbol stays.
     this.find(
-      'ion-button:has(ion-icon[name=beanconqueror-microscope])',
+      'ion-button:has(ion-icon[name=beanconqueror-nodo-pipette])',
       'button that asks the refractometer',
     ).click();
     await advance();

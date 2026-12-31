@@ -28,7 +28,7 @@ export function waterLists<W extends WaterFields<'name' | 'finished'>>(
  * shows the drawing alone.
  */
 export function waterPicture(type: WATER_TYPES | undefined): TypePicture {
-  const icon = 'beanconqueror-water';
+  const icon = 'beanconqueror-nodo-droplet';
   const profile = Object.values(WATER_TYPES).find(
     (known) => known === type && known !== WATER_TYPES.CUSTOM_WATER,
   );

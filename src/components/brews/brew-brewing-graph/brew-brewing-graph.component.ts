@@ -32,8 +32,6 @@ import {
   ModalController,
   Platform,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { thermometerOutline, waterOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { defer, map, merge, Observable, Subject } from 'rxjs';
@@ -238,7 +236,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
 
   constructor() {
-    addIcons({ thermometerOutline, waterOutline });
     effect(() => {
       // Lines, axes and grid are drawn in the colours of the theme.
       const dark = this.theme.dark();

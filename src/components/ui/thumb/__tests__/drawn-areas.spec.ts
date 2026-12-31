@@ -113,9 +113,9 @@ describe('drawingOf', () => {
   it('knows no sign and no picture that is none of the drawings', () => {
     for (const other of [
       '',
-      'water-outline',
-      'beanconqueror-beans',
-      'beanconqueror-preparation',
+      'beanconqueror-nodo-droplet',
+      'beanconqueror-nodo-coffee-bean',
+      'beanconqueror-nodo-moka-pot',
       'assets/img/water-presets/empirical-water-spring.png',
     ]) {
       expect(drawingOf(other)).withContext(other).toBeNull();

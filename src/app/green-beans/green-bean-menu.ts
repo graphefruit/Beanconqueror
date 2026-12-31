@@ -5,8 +5,6 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
-  bagAddOutline,
-  flameOutline,
   imagesOutline,
   listOutline,
   pencilOutline,
@@ -84,8 +82,6 @@ export class GreenBeanMenu {
     addIcons({
       archiveOutline,
       arrowUndoOutline,
-      bagAddOutline,
-      flameOutline,
       imagesOutline,
       listOutline,
       pencilOutline,

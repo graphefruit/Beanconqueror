@@ -34,13 +34,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  analyticsOutline,
-  archive,
-  heart,
-  snowOutline,
-  trophy,
-} from 'ionicons/icons';
+import { analyticsOutline, archive, heart, trophy } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
@@ -134,7 +128,6 @@ export class BrewInformationComponent implements OnInit {
       analyticsOutline,
       archive,
       heart,
-      snowOutline,
       trophy,
     });
     // The stars take their input only when they are created.

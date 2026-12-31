@@ -300,7 +300,7 @@ describe('BeanCardComponent', () => {
       [...element().querySelectorAll('.marks app-card-sign ion-icon')].map(
         (icon) => icon.getAttribute('name'),
       ),
-    ).toEqual(['flame-outline']);
+    ).toEqual(['beanconqueror-nodo-flame']);
     expect(text('.sub .shorter')).toBe('Entkoff.');
     expect(text('.side')).toBe('Archiviert');
     expect(said()).toMatch(
@@ -496,7 +496,7 @@ describe('BeanCardComponent', () => {
       // The snowflake leads the rest, not the head; several portions have no bar.
       expect(
         element().querySelector('app-bean-rest ion-icon')?.getAttribute('name'),
-      ).toBe('snow-outline');
+      ).toBe('beanconqueror-nodo-snowflake');
       expect(element().querySelector('.marks app-card-sign')).toBeNull();
       expect(filled()).toEqual([]);
       expect(said()).toContain('2 Portionen, 50 Gramm');

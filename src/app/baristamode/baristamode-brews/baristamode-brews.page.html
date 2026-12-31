@@ -1,6 +1,6 @@
 <ion-header>
   <app-header [title]="'NAV_BARISTAMODE_BREWS' | translate">
-    <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+    <ion-back-button header-slot="start" icon="beanconqueror-chevron-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
   </app-header>
 </ion-header>
 <ion-content>
@@ -9,7 +9,7 @@
     @if (shown.length === 0) {
       <div class="ion-padding ion-text-center">
         <div>
-          <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-cup" size="large" />
+          <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-nodo-coffee" size="large" />
         </div>
         <div class="text-color-inactive ion-margin-top">
           {{ "PAGE_BREWS_NO_ENTRIES" | translate }}

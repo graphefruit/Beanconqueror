@@ -22,13 +22,11 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  flameOutline,
   heart,
   moon,
   pricetagOutline,
   qrCodeOutline,
   shareSocialOutline,
-  snowOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -183,8 +181,6 @@ export class BeanInformationComponent {
   constructor() {
     addIcons({
       moon,
-      snowOutline,
-      flameOutline,
       qrCodeOutline,
       shareSocialOutline,
       heart,

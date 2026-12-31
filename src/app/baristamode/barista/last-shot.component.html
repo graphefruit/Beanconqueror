@@ -20,7 +20,7 @@
         <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="curves().weight?.color || 'var(--ion-color-accent)'">
           <ion-card-header>
             <span class="visually-hidden">{{ 'BREW_FLOW_WEIGHT' | translate }}</span>
-            <div><ion-icon aria-hidden="true" name="beanconqueror-scale-outline" /><span>{{ last ? last.grams + 'g' : '? g' }}</span></div>
+            <div><ion-icon aria-hidden="true" name="beanconqueror-nodo-kitchen-scale" /><span>{{ last ? last.grams + 'g' : '? g' }}</span></div>
           </ion-card-header>
         </ion-card>
       </ion-col>
@@ -28,7 +28,7 @@
         <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="curves().realtime_flow?.color || '#09485d'">
           <ion-card-header>
             <span class="visually-hidden">{{ 'A11Y.FLOW_RATE_TILE' | translate }}</span>
-            <div><ion-icon aria-hidden="true" name="water-outline" /><span>{{ last ? last.gramsPerSecond + ' g/s' : '? g/s' }}</span></div>
+            <div><ion-icon aria-hidden="true" name="beanconqueror-nodo-droplet" /><span>{{ last ? last.gramsPerSecond + ' g/s' : '? g/s' }}</span></div>
           </ion-card-header>
         </ion-card>
       </ion-col>

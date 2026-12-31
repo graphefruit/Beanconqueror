@@ -46,7 +46,7 @@
       <ion-list class="bq-rows" lines="full">
         <ion-item rowLink="/home/profile/preparations" detail="true">
           <span class="bq-iconcircle" slot="start" aria-hidden="true">
-            <ion-icon aria-hidden="true" name="beanconqueror-preparation" />
+            <ion-icon aria-hidden="true" name="beanconqueror-nodo-moka-pot" />
           </span>
           <ion-label>
             {{ "PROFILE_PREPARATION_METHODS" | translate }}
@@ -62,7 +62,7 @@
         <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: fields }" />
         <ion-item rowLink="/home/profile/mills" detail="true">
           <span class="bq-iconcircle" slot="start" aria-hidden="true">
-            <ion-icon aria-hidden="true" name="beanconqueror-mill" />
+            <ion-icon aria-hidden="true" name="beanconqueror-nodo-coffee-grinder" />
           </span>
           <ion-label>
             {{ "NAV_MILL" | translate }}
@@ -78,7 +78,7 @@
         @if (waterSectionVisible()) {
           <ion-item rowLink="/home/profile/water" detail="true">
             <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="water-outline" />
+              <ion-icon aria-hidden="true" name="beanconqueror-nodo-droplet" />
             </span>
             <ion-label>
               {{ "NAV_WATER_SECTION" | translate }}
@@ -93,7 +93,7 @@
         @if (vesselsVisible()) {
           <ion-item rowLink="/home/profile/vessels" detail="true">
             <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="beanconqueror-cup" />
+              <ion-icon aria-hidden="true" name="beanconqueror-nodo-water-jug" />
             </span>
             <ion-label>
               {{ "VESSEL.NAV" | translate }}
@@ -108,7 +108,7 @@
         @if (roastingVisible()) {
           <ion-item rowLink="/home/profile/green-beans" detail="true">
             <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="beanconqueror-bean" />
+              <ion-icon aria-hidden="true" name="beanconqueror-nodo-sack" />
             </span>
             <ion-label>
               {{ "PROFILE_HUB.GREEN_BEANS" | translate }}
@@ -121,7 +121,7 @@
           </ion-item>
           <ion-item rowLink="/home/profile/roasting-machines" detail="true">
             <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="beanconqueror-coffee-roaster" />
+              <ion-icon aria-hidden="true" name="beanconqueror-nodo-flame" />
             </span>
             <ion-label>
               {{ "NAV_ROASTING_MACHINE" | translate }}

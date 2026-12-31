@@ -185,10 +185,10 @@ export function beanSigns(
 ): BeanSign[] {
   return [
     ...(isFrozen(bean)
-      ? [{ icon: 'snow-outline' as const, key: 'FROZEN_BEANS' }]
+      ? [{ icon: 'beanconqueror-nodo-snowflake' as const, key: 'FROZEN_BEANS' }]
       : []),
     ...(isSelfRoasted(bean)
-      ? [{ icon: 'flame-outline' as const, key: SELF_ROASTED_KEY }]
+      ? [{ icon: 'beanconqueror-nodo-flame' as const, key: SELF_ROASTED_KEY }]
       : []),
   ];
 }

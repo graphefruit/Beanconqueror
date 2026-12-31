@@ -8,7 +8,7 @@
     @let open = opened()[index];
     <ion-card>
       <h2 class="bq-section-title">{{ licence.title }}</h2>
-      <!-- Each toggle names its licence: 16 buttons called "More information" could not be told apart. -->
+      <!-- Each toggle names its licence: many buttons called "More information" could not be told apart. -->
       <ion-item itemButton [itemExpanded]="open" [attr.aria-controls]="'licence-' + index" (click)="toggle(index)" tappable>
 @if (open) {
           <ion-icon aria-hidden="true" name="chevron-up-outline" slot="start" />

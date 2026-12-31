@@ -168,7 +168,7 @@ describe('BeanShareComponent', () => {
     ]);
     expect(
       picture(host).querySelector('.share-tile img').getAttribute('src'),
-    ).toBe('assets/custom-ion-icons/beanconqueror-beans.svg');
+    ).toBe('assets/custom-ion-icons/beanconqueror-nodo-coffee-bean.svg');
     expect(picture(host).getAttribute('aria-label')).toMatch(
       /^Image of the bean: Frozen\. Favourite\. Yirgacheffe, Tonino\. Frozen id: F - 7\./,
     );

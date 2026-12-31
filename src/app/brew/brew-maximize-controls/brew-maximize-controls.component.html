@@ -32,14 +32,14 @@
                 <ion-button (click)="bar().press('bloom')"
                             [attr.aria-label]="'A11Y.SET_BLOOM_TIME' | translate"
                             class="big-control-icon" fill="clear" tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-blooming" slot="icon-only" />
+                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-stopwatch" slot="icon-only" />
                 </ion-button>
               }
               @if(takes().drip) {
                 <ion-button (click)="bar().press('drip')"
                             [attr.aria-label]="'A11Y.SET_FIRST_DRIP_TIME' | translate"
                             class="big-control-icon" fill="clear" tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-water-drop" slot="icon-only" />
+                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-droplet" slot="icon-only" />
                 </ion-button>
               }
               @if(s.running && s.started) {

@@ -36,7 +36,6 @@ import {
   saveOutline,
   shieldCheckmarkOutline,
   statsChartOutline,
-  waterOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -368,7 +367,6 @@ export class ProfilePage {
       saveOutline,
       shieldCheckmarkOutline,
       statsChartOutline,
-      waterOutline,
     });
   }
 

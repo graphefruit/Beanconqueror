@@ -1,15 +1,15 @@
 import { listPicture } from '../list-picture';
 
 describe('listPicture', () => {
-  const drawing = { icon: 'beanconqueror-water-drop' };
+  const drawing = { icon: 'beanconqueror-nodo-droplet' };
   const packing = {
-    icon: 'beanconqueror-water-drop',
+    icon: 'beanconqueror-nodo-droplet',
     image: 'assets/img/empirical_water_glacial.png',
   };
 
   it('shows the first own photo, without the picture of the type beneath it', () => {
     expect(listPicture(packing, { attachments: ['a.jpg', 'b.jpg'] })).toEqual({
-      icon: 'beanconqueror-water-drop',
+      icon: 'beanconqueror-nodo-droplet',
       photo: 'a.jpg',
     });
   });

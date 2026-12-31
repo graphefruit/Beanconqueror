@@ -151,7 +151,7 @@
           @if(scaleConnected()) {
             <ion-button (click)="bluetoothScaleSetGrindWeight()" [attr.aria-label]="'A11Y.SET_GRIND_DOSE_FROM_SCALE' | translate" style="margin-left:0px;"
                         class="big-icon-only" fill="clear" slot="end" tappable>
-              <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+              <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-kitchen-scale" slot="icon-only" />
             </ion-button>
           }
         </ion-item>
@@ -256,7 +256,7 @@
           <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBeanWeightIn()"
                       [attr.aria-label]="'A11Y.SET_BEAN_WEIGHT_IN_FROM_SCALE' | translate"
                       class="big-icon-only" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-kitchen-scale" slot="icon-only" />
           </ion-button>
         }
       </ion-item>
@@ -330,7 +330,7 @@
           <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBrewQuantityWeight()"
                       [attr.aria-label]="'A11Y.SET_BREW_WATER_QUANTITY_FROM_SCALE' | translate"
                       class="big-icon-only" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-kitchen-scale" slot="icon-only" />
           </ion-button>
         }
       </ion-item>
@@ -424,7 +424,7 @@
           <ion-button style="margin-left:0px;"
                       (click)="bluetoothScaleSetBrewBeverageQuantityWeight()" [attr.aria-label]="'A11Y.SET_BEVERAGE_QUANTITY_FROM_SCALE' | translate" class="big-icon-only" fill="clear" slot="end"
                       tappable>
-            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-kitchen-scale" slot="icon-only" />
           </ion-button>
         }
       </ion-item>
@@ -438,11 +438,11 @@
                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_TDS' | translate}}" prevent-characters remove-empty-number
                    type="text" />
         <ion-button (click)="calculateBrixToTds()" [attr.aria-label]="'A11Y.CALCULATE_BRIX_TO_TDS' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
-          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-refractometer" slot="icon-only" />
+          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-calculator" slot="icon-only" />
         </ion-button>
         @if(uiRefractometerConnected()) {
           <ion-button style="margin-left:0px;" (click)="requestRefractometerRead()" [attr.aria-label]="'A11Y.READ_FROM_REFRACTOMETER' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-microscope" slot="icon-only" />
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-pipette" slot="icon-only" />
           </ion-button>
         }
       </ion-item>
@@ -456,7 +456,7 @@
           <ion-button style="margin-left:0px;"
                       (click)="showExtractionChart($event)" [attr.aria-label]="'A11Y.SHOW_EXTRACTION_CHART' | translate" class="big-icon-only" fill="clear" slot="end"
                       tappable>
-            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-extraction-chart" slot="icon-only" />
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nodo-chart-line-multiple" slot="icon-only" />
           </ion-button>
         }
       </ion-item>

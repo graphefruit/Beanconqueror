@@ -70,14 +70,7 @@
           [attr.aria-label]="scaleLabel() | translate"
           (click)="scalePressed.emit()"
         >
-          <ion-icon
-            [name]="
-              box()
-                ? 'beanconqueror-nodo-kitchen-scale'
-                : 'beanconqueror-scale-outline'
-            "
-            aria-hidden="true"
-          />
+          <ion-icon name="beanconqueror-nodo-kitchen-scale" aria-hidden="true" />
         </button>
       }
     </span>

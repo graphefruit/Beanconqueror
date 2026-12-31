@@ -242,7 +242,7 @@ export async function openFirstBeanCard(page: Page): Promise<Locator> {
     .getByRole('button', { name: /^More actions for / });
 }
 
-/** The icons of the signs in the head of a bean card: "snow-outline", "flame-outline". */
+/** The icons of the signs in the head of a bean card: "beanconqueror-nodo-snowflake", "beanconqueror-nodo-flame". */
 export function beanCardSigns(card: Locator): Promise<string[]> {
   return card.evaluate((element) =>
     [...element.querySelectorAll('app-card-sign ion-icon')].map(

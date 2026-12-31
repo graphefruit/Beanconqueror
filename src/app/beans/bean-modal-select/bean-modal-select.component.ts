@@ -32,7 +32,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { snowOutline } from 'ionicons/icons';
+import { filterOutline, swapVerticalOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import _ from 'lodash';
@@ -62,10 +62,12 @@ import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHel
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
+  beanFilterCount,
   beansByName,
   BeanSegment,
   countBySegment,
   perSegment,
+  START_STATES,
 } from '../../../stores/beans/bean-list-rules';
 import { beanAgeInDays } from '../../../stores/beans/bean-rules';
 import {
@@ -234,6 +236,23 @@ export class BeanModalSelectComponent implements OnInit {
       ),
   );
 
+  /**
+   * The filters set, shown on the button. At least one while the filter is active: a stored
+   * filter can differ from the start without narrowing by a value.
+   */
+  protected readonly filterCount = computed(() =>
+    this.isFilterActive()
+      ? Math.max(
+          1,
+          beanFilterCount(
+            this.filter[this.segment()](),
+            this.settings.GET_BEAN_FILTER(),
+            START_STATES,
+          ),
+        )
+      : 0,
+  );
+
   private readonly content = viewChild.required(IonContent);
   private readonly list =
     viewChild<VirtualListComponent<BeanChoice>>(VirtualListComponent);
@@ -251,7 +270,7 @@ export class BeanModalSelectComponent implements OnInit {
     ) {
       this.segment.set('frozen');
     }
-    addIcons({ snowOutline });
+    addIcons({ filterOutline, swapVerticalOutline });
   }
 
   private rowsOf(segment: BeanSegment): Signal<BeanChoice[]> {

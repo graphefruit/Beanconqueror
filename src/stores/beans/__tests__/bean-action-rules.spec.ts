@@ -55,7 +55,7 @@ describe('bean action rules', () => {
           {
             role: 'BREW',
             translationKey: 'BEAN_ACTION_BREW',
-            icon: 'cafe-outline',
+            icon: 'beanconqueror-nodo-coffee',
           },
           {
             role: A.REPEAT_LAST_OR_BEST_BREW,
@@ -65,12 +65,12 @@ describe('bean action rules', () => {
           {
             role: A.FREEZE,
             translationKey: 'BEAN_ACTION_FREEZE',
-            icon: 'snow-outline',
+            icon: 'beanconqueror-nodo-snowflake',
           },
           {
             role: A.REPEAT,
             translationKey: 'BEAN_ACTION_REBUY',
-            icon: 'bag-add-outline',
+            icon: 'beanconqueror-nodo-shopping-bag-plus',
           },
           {
             role: A.SHOW_BREWS,
@@ -86,7 +86,7 @@ describe('bean action rules', () => {
           {
             role: A.CUPPING,
             translationKey: 'POPOVER_BREWS_OPTION_CUPPING',
-            icon: 'beanconqueror-cupping',
+            icon: 'beanconqueror-nodo-chart-radar',
           },
           {
             role: A.REFRESH_DATA_FROM_QR_CODE,
@@ -211,7 +211,7 @@ describe('bean action rules', () => {
       expect(frozenArchive[1][1]).toEqual({
         role: A.UNFREEZE,
         translationKey: 'BEAN_ACTION_THAW',
-        icon: 'thermometer-outline',
+        icon: 'beanconqueror-iconoven-thaw',
       });
       expect(frozenArchive[1][0]).toEqual({
         role: A.UNARCHIVE,

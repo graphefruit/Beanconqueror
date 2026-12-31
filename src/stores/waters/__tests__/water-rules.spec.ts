@@ -48,7 +48,7 @@ describe('waterLists', () => {
 });
 
 describe('waterPicture', () => {
-  const drawing = 'beanconqueror-water';
+  const drawing = 'beanconqueror-nodo-droplet';
 
   it('shows the small packing of every profile over the drawing, the drawing alone for custom water (96 px for lists)', () => {
     const pictures = Object.values(WATER_TYPES).map(

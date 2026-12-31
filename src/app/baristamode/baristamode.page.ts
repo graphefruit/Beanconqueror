@@ -9,7 +9,7 @@ import {
   IonTabs,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { statsChartOutline, waterOutline } from 'ionicons/icons';
+import { statsChartOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -29,7 +29,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class BaristamodePage {
   public constructor() {
-    addIcons({ waterOutline, statsChartOutline });
+    addIcons({ statsChartOutline });
   }
 }
 

@@ -100,7 +100,7 @@ type GreenBeanEntry = DeepReadonly<IGreenBean>;
       (held)="more.emit()"
     >
       @if (photo(); as path) {
-        <app-thumb bqLead icon="beanconqueror-bean" [photo]="path" />
+        <app-thumb bqLead icon="beanconqueror-nodo-sack" [photo]="path" />
       }
       @if (rating(); as shown) {
         <app-card-rating bqMarks [rating]="shown" />

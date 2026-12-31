@@ -314,7 +314,7 @@ const SCREENS: Screen[] = [
       const more = card.locator('app-card-actions button.more');
       // eslint-disable-next-line playwright/no-raw-locators -- the entry by its symbol, whatever its language
       const cupping = page.locator(
-        '[role=menuitem]:has(ion-icon[name="beanconqueror-cupping"])',
+        '[role=menuitem]:has(ion-icon[name="beanconqueror-nodo-chart-radar"])',
       );
       // A tap while the card still opens can miss the sheet; tap again then.
       for (let tries = 0; tries < 5 && !(await cupping.isVisible()); tries++) {

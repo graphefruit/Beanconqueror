@@ -7,7 +7,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { flameOutline, heart, heartOutline, snowOutline } from 'ionicons/icons';
+import { heart, heartOutline } from 'ionicons/icons';
 
 /** A rating as the head of a card shows and says it. */
 export interface CardRating {
@@ -76,7 +76,8 @@ export class CardFavouriteMarkComponent {
 }
 
 /** The icon of a sign among the marks: frozen or self-roasted. */
-export type CardSignIcon = 'snow-outline' | 'flame-outline';
+export type CardSignIcon =
+  'beanconqueror-nodo-snowflake' | 'beanconqueror-nodo-flame';
 
 /**
  * A sign among the marks of a bean card or detail, the snowflake of a
@@ -111,10 +112,6 @@ export type CardSignIcon = 'snow-outline' | 'flame-outline';
 export class CardSignComponent {
   public readonly icon = input.required<CardSignIcon>();
   public readonly said = input('');
-
-  public constructor() {
-    addIcons({ flameOutline, snowOutline });
-  }
 }
 
 /**

@@ -7,8 +7,6 @@ import {
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { snowOutline } from 'ionicons/icons';
 
 import { BeanRestLine } from './bean-card-texts';
 
@@ -159,7 +157,11 @@ import { BeanRestLine } from './bean-card-texts';
   },
   template: `
     @if (rest().frozen) {
-      <ion-icon class="frozen" name="snow-outline" aria-hidden="true" />
+      <ion-icon
+        class="frozen"
+        name="beanconqueror-nodo-snowflake"
+        aria-hidden="true"
+      />
     }
     @if (rest().fills; as fills) {
       <span class="bars">
@@ -187,10 +189,6 @@ export class BeanRestComponent {
   public readonly rest = input.required<BeanRestLine>();
   /** In the head of the details: over the width, the rest larger. */
   public readonly large = input(false, { transform: booleanAttribute });
-
-  public constructor() {
-    addIcons({ snowOutline });
-  }
 
   /** "leer ·" where a note on the bag follows. */
   protected readonly strong = computed(() => {
