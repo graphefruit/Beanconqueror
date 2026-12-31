@@ -134,7 +134,7 @@ export class BarTitleComponent {
       (this.tooLong() || (this.rolled() && !this.large())),
   );
   /** Goes back to where the list was as its search opened. */
-  private backToPlace = () => {};
+  private backToPlace?: () => void;
 
   public constructor() {
     addIcons({ closeOutline, optionsOutline, searchOutline });
@@ -206,7 +206,7 @@ export class BarTitleComponent {
     if (head.query() !== '') {
       head.searched.emit('');
     }
-    this.backToPlace();
+    this.backToPlace?.();
     // It comes back once the list is there, some frames later.
     let frames = 0;
     this.focus(

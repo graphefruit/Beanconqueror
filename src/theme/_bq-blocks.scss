@@ -209,13 +209,15 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     .searchbar-input {
       min-height: var(--bq-touch-target);
-      padding-inline: calc(var(--bq-search-icon) + 20px) var(--bq-space-1);
+      padding-inline: calc(var(--bq-search-icon) + 2 * var(--bq-head-outset))
+        var(--bq-space-1);
       border: 0 solid transparent;
-      border-block-width: 2px;
+      border-block-width: calc(var(--bq-space-1) / 2);
       // The two transparent edges are part of the target, not of the area.
-      border-radius: var(--bq-radius-tile) / calc(var(--bq-radius-tile) + 2px);
+      border-radius: var(--bq-radius-tile) /
+        calc(var(--bq-radius-tile) + var(--bq-space-1) / 2);
       background-clip: padding-box;
-      font-size: clamp(16px, 1rem, 20px);
+      font-size: var(--bq-type-head-input);
     }
 
     &.searchbar-has-value .searchbar-input {
@@ -226,14 +228,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     .searchbar-input-container:has(:focus-visible)::after {
       content: '';
       position: absolute;
-      inset: -2px -4px;
+      inset: calc(-0.5 * var(--bq-space-1)) calc(-1 * var(--bq-space-1));
       border: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       border-radius: calc(var(--bq-radius-tile) + var(--bq-space-1));
       pointer-events: none;
     }
 
     .searchbar-search-icon {
-      inset-inline-start: 10px;
+      inset-inline-start: var(--bq-head-outset);
     }
 
     .searchbar-clear-button {
@@ -297,6 +299,17 @@ $bq-page: ':where(.bq-page):is(html *)';
   // 52 high, of which 4 lie above the row and the last 2 are its red line. A symbol
   // of 24 stands in line with the edge of what is below, so its target of 44
   // reaches 10 beyond it. What is pressed gets a ground.
+  @media (min-width: 768px) {
+    // As far in as the content below it (app.scss).
+    ion-header {
+      --bq-head-inset: 2.5%;
+    }
+
+    .ion-page > ion-header {
+      --bq-head-inset: var(--bq-content-inset, 2.5%);
+    }
+  }
+
   #{on-head.$header} {
     --bq-head-edge: calc(var(--bq-head-inset, 0px) + var(--bq-gutter));
     --bq-head-edge-narrow: var(--bq-head-edge);
@@ -319,7 +332,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-toolbar.bq-head {
       --background: transparent;
       --padding-top: var(--bq-space-1);
-      --padding-start: calc(var(--bq-head-edge) - 10px);
+      --padding-start: calc(var(--bq-head-edge) - var(--bq-head-outset));
       --padding-end: var(--padding-start);
 
       &::part(container) {
@@ -345,11 +358,11 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
 
       &:not(:has(> ion-buttons[slot='start'] > *)) app-bar-title {
-        margin-inline-start: 10px;
+        margin-inline-start: var(--bq-head-outset);
       }
 
       > ion-buttons[slot='start']:has(> *) ~ app-bar-title {
-        margin-inline-start: 2px;
+        margin-inline-start: calc(var(--bq-space-1) / 2);
       }
 
       // The open search takes the place of the whole bar. What it offers lies over the

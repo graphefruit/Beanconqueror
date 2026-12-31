@@ -13,17 +13,17 @@ export function isInSight(
     if (!target) {
       return;
     }
+    const root = target.closest('ion-content');
     const watcher = new IntersectionObserver(
       (seen) => {
-        const last = seen.at(-1);
-        // Without a width it is not shown at all, as on the page of another tab: it says
-        // nothing then, or it would be out of sight for a moment as the page comes back.
-        if (last.boundingClientRect?.width !== 0) {
-          isSeen.set(last.isIntersecting);
+        // A page that is not shown, as in another tab, says nothing: what is on it would
+        // be out of sight for a moment as it comes back.
+        if (root?.getClientRects().length !== 0) {
+          isSeen.set(seen.at(-1).isIntersecting);
         }
       },
       // Of the content, or all of it would be out of sight while the sheet comes in.
-      { root: target.closest('ion-content') },
+      { root },
     );
     watcher.observe(target);
     onCleanup(() => watcher.disconnect());

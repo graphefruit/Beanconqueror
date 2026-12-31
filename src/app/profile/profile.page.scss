@@ -3,7 +3,7 @@
   .nickname {
     max-width: 40vw;
     overflow: hidden;
-    padding-inline-end: 10px;
+    padding-inline-end: var(--bq-head-outset);
     font-size: var(--bq-type-head-subtitle);
     text-overflow: ellipsis;
     white-space: nowrap;

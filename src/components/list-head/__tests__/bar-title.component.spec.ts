@@ -78,8 +78,6 @@ describe('BarTitleComponent', () => {
   let host: HostComponent;
   /** What the observer of an element reports, as the test tells it. */
   let watched: Map<Element, (...inView: boolean[]) => void>;
-  /** The same for an element that is not shown at all. */
-  let hidden: Map<Element, () => void>;
   let stopped: number;
 
   function page(): HTMLElement {
@@ -128,7 +126,6 @@ describe('BarTitleComponent', () => {
 
   beforeEach(async () => {
     watched = new Map();
-    hidden = new Map();
     stopped = 0;
     spyOn(window, 'IntersectionObserver').and.callFake(
       class {
@@ -136,17 +133,6 @@ describe('BarTitleComponent', () => {
           private readonly callback: IntersectionObserverCallback,
         ) {}
         public observe(target: Element): void {
-          hidden.set(target, () =>
-            this.callback(
-              [
-                {
-                  isIntersecting: false,
-                  boundingClientRect: new DOMRect(),
-                } as unknown as IntersectionObserverEntry,
-              ],
-              this as unknown as IntersectionObserver,
-            ),
-          );
           watched.set(target, (...inView) =>
             this.callback(
               inView.map(
@@ -220,16 +206,13 @@ describe('BarTitleComponent', () => {
   });
 
   it('stays as it was while its page is not shown, as in another tab', async () => {
-    watched.get(find('app-list-head'))(false);
-    await settle();
-    hidden.get(find('app-list-head'))();
-    await settle();
-    expect(inBar('.to-top')).not.toBeNull();
-
-    await roll(false);
-    hidden.get(find('app-list-head'))();
-    await settle();
+    page().style.display = 'none';
+    await roll(true);
     expect(inBar('.to-top')).toBeNull();
+
+    page().style.display = '';
+    await roll(true);
+    expect(inBar('.to-top')).not.toBeNull();
   });
 
   it('has one button to sort and filter at a time, in the row and in the bar', async () => {

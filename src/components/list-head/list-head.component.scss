@@ -10,7 +10,7 @@
   align-items: flex-start;
   gap: var(--bq-space-1);
   margin-block-end: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
-  padding: 0 var(--bq-gutter) calc(var(--bq-space-2) + 2px);
+  padding: 0 var(--bq-gutter) calc(var(--bq-space-2) + var(--bq-space-1) / 2);
   background: none;
 
   &[hidden] {
@@ -40,7 +40,7 @@
 
 // In line with the edge of the cards, as its target reaches 10 beyond the symbol.
 app-header-button {
-  margin-inline-end: -10px;
+  margin-inline-end: calc(-1 * var(--bq-head-outset));
 }
 
 .rolled {

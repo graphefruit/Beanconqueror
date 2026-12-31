@@ -23,7 +23,7 @@ app-split-view {
   align-items: center;
   justify-content: flex-end;
   min-height: var(--bq-head-row);
-  padding: var(--bq-space-1) calc(var(--bq-head-edge) - 10px) 0;
+  padding: var(--bq-space-1) calc(var(--bq-head-edge) - var(--bq-head-outset)) 0;
 }
 
 div.pane-empty {

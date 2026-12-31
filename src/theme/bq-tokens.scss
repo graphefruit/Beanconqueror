@@ -222,6 +222,9 @@ $bq-on-action-primary: #ffffff;
   --bq-field-height: 56px;
   --bq-row-height: 52px;
   --bq-head-row: 52px;
+  // What a symbol of 24 leaves of its target of 44 on each side: the target reaches so far
+  // beyond the edge that the symbol keeps to.
+  --bq-head-outset: calc((var(--bq-touch-target) - var(--bq-space-6)) / 2);
   // The five fields of the roast degree, light to dark, the same in both
   // modes; the tick on the two light ones is ink (5.1:1 at the second), on
   // the dark ones white (5.9:1 at the third).
@@ -490,6 +493,8 @@ $bq-font-stack-base:
   --bq-type-micro: 0.75rem;
   // Fields stay readable at 16px, even when the root size is lowered.
   --bq-type-input: max(1rem, 16px);
+  // The search in a head, whose row keeps its height.
+  --bq-type-head-input: min(var(--bq-type-input), 20px);
   // Bar chrome has a fixed size: the tab bar does not grow and the header
   // title sits between fixed buttons and is ellipsized by Ionic. Growing with
   // the text size would clip tab labels and cut the screen name to "Ov...",

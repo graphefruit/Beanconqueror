@@ -94,7 +94,7 @@ app-list-search {
 .close {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: 2px;
+  inset-inline-end: calc(var(--bq-space-1) / 2);
   display: grid;
   place-items: center;
   width: var(--bq-touch-target);
