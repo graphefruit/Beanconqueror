@@ -41,6 +41,11 @@ export type CustomParametersPatch = Patch<
   Omit<CustomParameterFields, 'card_view'>
 > & { card_view?: IPreparation['card_view'] };
 
+/** Makes the connected device to store of a copy of the stored one. */
+export type DeviceChange = (
+  device: IConnectedPreparationDevice,
+) => IConnectedPreparationDevice;
+
 /**
  * The writes of the preparation area. Each resolves whether it was saved;
  * when not, the stored method is as it was. Asking, toasts and tracking stay
@@ -123,9 +128,7 @@ export class PreparationCommands {
    */
   public saveConnectedDevice(
     uuid: string,
-    change: (
-      device: IConnectedPreparationDevice,
-    ) => IConnectedPreparationDevice,
+    change: DeviceChange,
   ): Promise<boolean> {
     return this.preparations.update(uuid, (stored) => {
       stored.connectedPreparationDevice = jsonCopy(

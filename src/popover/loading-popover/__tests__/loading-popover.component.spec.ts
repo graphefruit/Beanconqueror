@@ -79,9 +79,8 @@ describe('LoadingPopoverComponent', () => {
       const element = create({
         message: 'Connecting',
         showDismissAfterSpecificTimeout: true,
-        dismissTimeoutInMilliseconds: 5000,
       });
-      jasmine.clock().tick(4999);
+      jasmine.clock().tick(9999);
       await fixture.whenStable();
       expect(element.querySelectorAll('ion-button').length).toBe(0);
 
@@ -101,27 +100,16 @@ describe('LoadingPopoverComponent', () => {
     }
   });
 
-  it('hides the logs button when asked and clears the timer on close', async () => {
+  it('clears the timer on close', () => {
     jasmine.clock().install();
     try {
       const element = create({
         message: 'Connecting',
         showDismissAfterSpecificTimeout: true,
-        dismissTimeoutInMilliseconds: 100,
-        showLogs: false,
-      });
-      jasmine.clock().tick(100);
-      await fixture.whenStable();
-      expect(element.querySelectorAll('ion-button').length).toBe(1);
-
-      const other = create({
-        message: 'Connecting',
-        showDismissAfterSpecificTimeout: true,
-        dismissTimeoutInMilliseconds: 100,
       });
       fixture.destroy();
-      jasmine.clock().tick(100);
-      expect(other.querySelectorAll('ion-button').length).toBe(0);
+      jasmine.clock().tick(10_000);
+      expect(element.querySelectorAll('ion-button').length).toBe(0);
     } finally {
       jasmine.clock().uninstall();
     }

@@ -3,13 +3,24 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   addPreparationMethod,
+  backToBrewButton,
   BREW_TEST_START,
   brewAction,
   brewField,
   chooseInBrewSelect,
+  doneButton,
+  finishBrew,
+  leaveLiveView,
+  liveViewButton,
   openAddBrew,
+  openLiveView,
+  resetBrew,
+  resumeBrew,
+  resumeButton,
   saveBrew,
   showBrewsTab,
+  startBrew,
+  startButton,
 } from './support/brew-form';
 import { detailGroup, detailValue } from './support/details';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
@@ -89,30 +100,44 @@ async function storedBrews(page: Page): Promise<StoredBrew[]> {
   return (await readStoredValue<StoredBrew[]>(page, 'BREWS')) ?? [];
 }
 
-/** The live view and the numbers of its measure row, without their units. */
-function maximizedGraph(page: Page) {
+/** The numbers of the measure row of the live view, without their units. */
+function liveValues(page: Page) {
   const view = page.locator('brew-flow');
   return {
-    view,
     time: view.locator('.measure .time .num'),
     weight: view.locator('.measure [data-value="weight"]'),
     temperature: view.locator('.measure [data-value="temperature"]'),
   };
 }
 
-/** "Done · 0:24", the main button of the bar "Brewing" while the timer runs. */
-const DONE = /^Done\b/;
+/**
+ * A device ends the brew, as a machine does that reports the end of its shot.
+ * The browser has no such device, so the brew is stopped as its session would
+ * stop it, through Angular's development hooks.
+ */
+async function endByDevice(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { ng } = window as unknown as {
+      ng: { getComponent(element: Element): unknown };
+    };
+    const timer = ng.getComponent(document.querySelector('brew-timer')!) as {
+      session(): { stop(cause: string): void };
+    };
+    timer.session().stop('machineEnded');
+  });
+}
 
 /**
- * Starts the timer and waits until it runs before time is moved: the bar
- * shows "Done", in the form as in the live view.
+ * The keyboard of a phone opens: the page gets that much less height, and
+ * Capacitor tells it. The browser has none, so both are done here.
  */
-async function startTimer(
-  page: Page,
-  running: string | RegExp = DONE,
-): Promise<void> {
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: running })).toBeVisible();
+async function openKeyboard(page: Page, height = 335): Promise<void> {
+  const tell = (event: string) =>
+    page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+  const screen = page.viewportSize()!;
+  await tell('keyboardWillShow');
+  await page.setViewportSize({ ...screen, height: screen.height - height });
+  await tell('keyboardDidShow');
 }
 
 // Untitled, so that the tests keep their names.
@@ -127,7 +152,7 @@ test.describe(() => {
     // Empty when the form opens, filled with 0:00 shortly after.
     await expect(timeField(page)).toHaveValue(/^(0:00)?$/);
 
-    await startTimer(page);
+    await startBrew(page);
     await tick(page, 5);
     await expectAbout(timeField(page), 5);
     // A filter method offers a bloom mark, but no first-drip mark.
@@ -141,25 +166,17 @@ test.describe(() => {
     );
 
     await tick(page, 20);
-    await page.getByRole('button', { name: DONE }).click();
-    await expect(
-      page.getByRole('button', { name: 'Resume timer' }),
-    ).toBeVisible();
+    await finishBrew(page);
     const paused = await expectAbout(timeField(page), 25);
-    await expect(page.getByRole('button', { name: 'Start timer' })).toHaveCount(
-      0,
-    );
+    await expect(startButton(page)).toHaveCount(0);
 
     // Time does not move while paused.
     await tick(page, 10);
     await expect(timeField(page)).toHaveValue(paused);
 
-    await page.getByRole('button', { name: 'Resume timer' }).click();
+    await resumeBrew(page);
     await tick(page, 5);
-    await page.getByRole('button', { name: DONE }).click();
-    await expect(
-      page.getByRole('button', { name: 'Resume timer' }),
-    ).toBeVisible();
+    await finishBrew(page);
     const total = await expectAbout(timeField(page), seconds(paused) + 5);
     // The bloom mark keeps its value.
     await expect(brewField(page, 'Bloom Time / Pre-infusion')).toHaveValue(
@@ -187,7 +204,7 @@ test.describe(() => {
       }),
     ).toBeVisible();
 
-    await startTimer(page);
+    await startBrew(page);
     await tick(page, 8);
     // The scale finds the first drip itself, so the timer offers no button
     // that could overwrite it.
@@ -199,10 +216,7 @@ test.describe(() => {
     const drip = await dripField.inputValue();
 
     await tick(page, 22);
-    await page.getByRole('button', { name: DONE }).click();
-    await expect(
-      page.getByRole('button', { name: 'Resume timer' }),
-    ).toBeVisible();
+    await finishBrew(page);
     const total = await expectAbout(timeField(page), 30);
 
     // Coffee brew time = total time minus time to first drip, with hours.
@@ -279,9 +293,9 @@ test.describe(() => {
     await chooseInBrewSelect(page, 'Preparation', 'V60');
     await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
 
-    await startTimer(page);
+    await startBrew(page);
     await tick(page, 3);
-    await page.getByRole('button', { name: DONE }).click();
+    await finishBrew(page);
     await expectAbout(timeField(page), 3);
   });
 
@@ -289,9 +303,9 @@ test.describe(() => {
     page,
   }) => {
     await openAddBrew(page);
-    await startTimer(page);
+    await startBrew(page);
     await tick(page, 25);
-    await page.getByRole('button', { name: DONE }).click();
+    await finishBrew(page);
     const saved = await expectAbout(timeField(page), 25);
     await saveBrew(page);
     await expect
@@ -302,21 +316,18 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(saved);
     // With a device connected (the browser build pretends one is), a stored
     // time is not continued: the timer has to start from zero.
-    await page.getByRole('button', { name: 'Start timer' }).click();
+    await startButton(page).click();
     const question = page.getByRole('alertdialog', { name: 'Reset timer!' });
     await expect(question).toBeVisible();
     await question.getByRole('button', { name: 'Ok' }).click();
     await expect(question).toHaveCount(0);
     await expect(timeField(page)).toHaveValue(saved);
 
-    await page.getByRole('button', { name: 'Reset timer' }).click();
+    await resetBrew(page);
     await expect(timeField(page)).toHaveValue('0:00');
-    await startTimer(page);
+    await startBrew(page);
     await tick(page, 5);
-    await page.getByRole('button', { name: DONE }).click();
-    await expect(
-      page.getByRole('button', { name: 'Resume timer' }),
-    ).toBeVisible();
+    await finishBrew(page);
     const total = await expectAbout(timeField(page), 5);
     await saveBrew(page);
 
@@ -336,14 +347,11 @@ test.describe(() => {
     await showBrewsTab(page);
 
     await openAddBrew(page);
-    await startTimer(page);
+    await startBrew(page);
     await tick(page, 5);
     // Three decimal places unless the settings ask for fewer.
     await expect(timeField(page)).toHaveValue(/^0:0[5-7]\.\d{3}$/);
-    await page.getByRole('button', { name: DONE }).click();
-    await expect(
-      page.getByRole('button', { name: 'Resume timer' }),
-    ).toBeVisible();
+    await finishBrew(page);
     // The exact time of the pause is written in the next frame.
     await tick(page, 1);
     const shown = await timeField(page).inputValue();
@@ -365,33 +373,84 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(shown);
   });
 
+  test('"Done" stays above the open keyboard while the brew runs, and the field above it', async ({
+    page,
+  }) => {
+    await openAddBrew(page);
+    await startBrew(page);
+    const notes = brewField(page, 'Notes');
+    // Into the lower part of the screen, where the keyboard will open.
+    await notes.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+    await notes.click();
+
+    await openKeyboard(page);
+
+    const done = doneButton(page);
+    await expect(done).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const [field, button] = [
+          await notes.boundingBox(),
+          await done.boundingBox(),
+        ];
+        return field!.y + field!.height <= button!.y;
+      })
+      .toBe(true);
+    await expect(notes).toBeFocused();
+    await finishBrew(page);
+  });
+
   test('the live view starts the brew, shows its values and goes back to the form after "Done"', async ({
     page,
   }) => {
     await openAddBrew(page);
-    await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-    const graph = maximizedGraph(page);
-    await expect(
-      page.getByRole('button', { name: 'Back to the brew' }),
-    ).toBeVisible();
-    await expect(graph.weight).toHaveText('–');
+    await openLiveView(page);
+    const values = liveValues(page);
+    await expect(values.weight).toHaveText('–');
 
-    // The page behind the live view is hidden, so these are its buttons.
-    await startTimer(page);
+    await startBrew(page);
     await tick(page, 5);
-    await expectAboutText(graph.time, 5);
+    await expectAboutText(values.time, 5);
     // The browser build has no scale weight, but its simulated sensors send a
     // new temperature every 100 ms while the brew runs.
-    await expect(graph.weight).toHaveText('0.0');
-    await expect(graph.temperature).toHaveText(/^\d+(\.\d)?$/);
-    const running = await graph.temperature.textContent();
-    await expect(graph.temperature).not.toHaveText(running!);
+    await expect(values.weight).toHaveText('0.0');
+    await expect(values.temperature).toHaveText(/^\d+(\.\d)?$/);
+    const running = await values.temperature.textContent();
+    await expect(values.temperature).not.toHaveText(running!);
 
-    const pausedTime = await expectAboutText(graph.time, 5);
-    await page.getByRole('button', { name: DONE }).click();
-    await expect(graph.view).toHaveCount(0);
+    const pausedTime = await expectAboutText(values.time, 5);
+    await finishBrew(page);
     // The form shows the time the brew stopped at.
     await expect(timeField(page)).toHaveValue(about(seconds(pausedTime)));
+  });
+
+  test('the live view goes back to the form also when a device ends the brew, and comes back when it goes on', async ({
+    page,
+  }) => {
+    await openAddBrew(page);
+    await openLiveView(page);
+    const { time } = liveValues(page);
+    await startBrew(page);
+    await tick(page, 24);
+    await expectAboutText(time, 24);
+
+    await endByDevice(page);
+
+    await expect(backToBrewButton(page)).toHaveCount(0);
+    await expect(resumeButton(page)).toBeVisible();
+    const stoppedAt = await expectAbout(timeField(page), 24);
+    // Nobody tapped, so a screen reader says why the view is gone.
+    await expect(
+      page.getByText(`Recording stopped, ${stoppedAt}`),
+    ).toBeAttached();
+
+    await resumeBrew(page);
+    await expect(backToBrewButton(page)).toBeVisible();
+    // The clock ran on while the view came in, so only the least time is known.
+    await tick(page, 5);
+    await expect
+      .poll(async () => seconds((await time.textContent()) ?? ''))
+      .toBeGreaterThanOrEqual(seconds(stoppedAt) + 5);
   });
 });
 
@@ -410,18 +469,13 @@ test.describe('without the brew time parameter', () => {
     await openAddBrew(page);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(brewField(page, 'Brew time')).toBeVisible();
-    const startButton = page.getByRole('button', { name: 'Start timer' });
-    await expect(startButton).toBeVisible();
-    const maximize = page.getByRole('button', { name: 'Maximize flow graph' });
-    await expect(maximize).toBeVisible();
+    await expect(startButton(page)).toBeVisible();
 
-    await maximize.click();
-    const close = page.getByRole('button', { name: 'Back to the brew' });
-    await expect(close).toBeVisible();
+    await openLiveView(page);
     // The page behind the maximized graph is hidden, so this is its button.
-    await expect(startButton).toBeVisible();
-    await close.click();
-    await expect(maximize).toBeVisible();
+    await expect(startButton(page)).toBeVisible();
+    await leaveLiveView(page);
+    await expect(liveViewButton(page)).toBeVisible();
   });
 
   // Whether a brew without the field records against time 0 or throws was an
@@ -430,18 +484,17 @@ test.describe('without the brew time parameter', () => {
     page,
   }) => {
     await openAddBrew(page);
-    await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-    const graph = maximizedGraph(page);
-    await expect(graph.weight).toHaveText('–');
-    await expect(graph.temperature).toHaveText('–');
+    await openLiveView(page);
+    const values = liveValues(page);
+    await expect(values.weight).toHaveText('–');
+    await expect(values.temperature).toHaveText('–');
     await expect(
       page.getByRole('button', { name: 'Start listening to scale' }),
     ).toHaveCount(0);
     await tick(page, 10);
-    await expect(graph.weight).toHaveText('–');
-    await expect(graph.temperature).toHaveText('–');
-    await page.getByRole('button', { name: 'Back to the brew' }).click();
-    await expect(graph.view).toHaveCount(0);
+    await expect(values.weight).toHaveText('–');
+    await expect(values.temperature).toHaveText('–');
+    await leaveLiveView(page);
     await expect(
       page.getByRole('button', { name: 'Download flow profile' }),
     ).toHaveCount(0);

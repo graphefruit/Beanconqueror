@@ -170,6 +170,60 @@ function turnParts(value: number, scale: IGrindScale) {
   return { turn: Math.floor(rest / numbers), number: rest % numbers, tick };
 }
 
+/** A grind size read by itself, whatever the grinder it was written for. */
+export interface WrittenGrind {
+  /** The number as it stands there: "14,5", "2.4.7". */
+  readonly number: string;
+  /** The unit behind it with its space, " clicks"; '' for none. */
+  readonly unit: string;
+}
+
+/**
+ * The number of a grind size and its unit, read without a scale; undefined for
+ * words ("a bit below 4").
+ */
+export function writtenGrind(text: string): WrittenGrind | undefined {
+  const written = text.trim();
+  const unit =
+    Object.values(UNIT_SUFFIX)
+      .map((suffix) => suffix.exec(written)?.[0])
+      .find((found) => found !== undefined) ?? '';
+  const number = written.slice(0, written.length - unit.length);
+  return NUMBER_TEXT.test(number) || TURNS_TEXT.test(number)
+    ? { number, unit }
+    : undefined;
+}
+
+/** A grind size in one way of writing, to compare two of them without a scale. */
+function plainGrind(text: string): string {
+  const number = writtenGrind(text)?.number;
+  if (number === undefined) {
+    return text.trim();
+  }
+  const pointed = number.replace(/,/g, '.');
+  return NUMBER_TEXT.test(number) ? String(Number(pointed)) : pointed;
+}
+
+/**
+ * Whether two grind sizes are the same setting, however they are written: "14,5"
+ * and "14.5", "24 clicks" and "24". Where neither fits the scale, their numbers
+ * count, else their words.
+ */
+export function sameGrind(
+  one: string,
+  other: string,
+  scale: IGrindScale = TEXT_SCALE,
+): boolean {
+  if (one === other) {
+    return true;
+  }
+  const setting = parseGrind(one, scale);
+  const otherSetting = parseGrind(other, scale);
+  return setting === undefined && otherSetting === undefined
+    ? plainGrind(one) === plainGrind(other)
+    : setting === otherSetting;
+}
+
 /** Enough decimals for the step, without trailing zeros or grouping. */
 function decimalText(value: number, scale: IGrindScale, language: string) {
   return numberText(value, language, {

@@ -252,34 +252,6 @@ describe('UIAlert loading spinner', () => {
     await drainMicrotasks();
   });
 
-  it('announces the message of one with a custom timeout and returns how it closed', async () => {
-    let result: unknown;
-    void uiAlert
-      .showLoadingMessageWithCustomTimeout('Connecting', false, true, 5000)
-      .then((data: unknown) => {
-        result = data;
-      });
-    await drainMicrotasks();
-
-    expect(modals[0].options).toEqual(
-      jasmine.objectContaining({
-        keyboardClose: false,
-        htmlAttributes: { 'aria-label': 'Connecting' },
-        componentProps: {
-          showDismissAfterSpecificTimeout: true,
-          dismissTimeoutInMilliseconds: 5000,
-          showLogs: false,
-          message: 'Connecting',
-        },
-      }),
-    );
-    expect(liveRegion.heard).toEqual(['Connecting']);
-
-    void modals[0].dismiss({ dismissed: true });
-    await drainMicrotasks();
-    expect(result).toEqual({ dismissed: true });
-  });
-
   it('announces once while an action runs and closes afterwards', async () => {
     let done = false;
     void uiAlert
@@ -410,6 +382,20 @@ describe('UIAlert confirmation of several texts', () => {
     expect(
       alerts[0].buttons.map((button: { text: string }) => button.text),
     ).toEqual(['t:DROP', 't:KEEP']);
+  });
+
+  it('fills the parameters into a question and its title', async () => {
+    await TestBed.inject(UIAlert).showConfirmWithYesNoTranslation(
+      'QUESTION',
+      'TITLE',
+      'KEEP',
+      'DROP',
+      true,
+      { count: 3 },
+    );
+
+    expect(alerts[0].subHeader).toBe('QUESTION(3)');
+    expect(alerts[0].header).toBe('TITLE(3)');
   });
 
   it('shows a message with its own translated button', async () => {

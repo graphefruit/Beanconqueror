@@ -39,11 +39,14 @@ export function radioKeyTarget(
     : (((at + step) % count) + count) % count;
 }
 
-/** The step of an arrow key, left and right swapped in right-to-left text. */
-function arrowStep(
+/**
+ * Whether an arrow key goes on (1) or back (-1), left and right swapped in right-to-left
+ * text; undefined for any other key.
+ */
+export function arrowStep(
   event: KeyboardEvent,
-  upDown: boolean,
-  swap: boolean,
+  upDown = true,
+  swap = true,
 ): number | undefined {
   const sideways = event.key === 'ArrowRight' || event.key === 'ArrowLeft';
   const step = sideways || upDown ? STEPS[event.key] : undefined;

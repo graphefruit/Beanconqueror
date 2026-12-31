@@ -27,13 +27,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { UIHelper } from '../../../services/uiHelper';
-
-interface Licence {
-  readonly title: string;
-  readonly link: string;
-  /** HTML; the text of the licence as its project publishes it. */
-  readonly description: string;
-}
+import {
+  BARLOW_LICENCE,
+  NODO_LICENCE,
+  type Licence,
+} from './font-and-icon-licences';
 
 @Component({
   selector: 'licences',
@@ -92,6 +90,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
 
 Also, please credit our work in your App Store or Google Play description (something like "Icons by Icons8" is fine).`,
     },
+    NODO_LICENCE,
     {
       title: 'Font Inter',
       link: 'https://github.com/rsms/inter',
@@ -125,6 +124,7 @@ You can use it freely in your products & projects - print or digital, commercial
 
 This isn't legal advice, please consider consulting a lawyer and see the full license for all details.`,
     },
+    BARLOW_LICENCE,
     {
       title: 'SheetJS js-xlsx',
       link: 'https://git.sheetjs.com/SheetJS/sheetjs',

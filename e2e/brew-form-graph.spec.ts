@@ -1,7 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { openAddBrew, showBrewsTab } from './support/brew-form';
+import {
+  leaveLiveView,
+  openAddBrew,
+  openLiveView,
+  showBrewsTab,
+  startBrew,
+} from './support/brew-form';
 import { graphBrewAction } from './support/brew-list';
 import type { Rgb } from './support/colour';
 import { seedDatabase } from './support/seed';
@@ -125,9 +131,8 @@ test('the maximized graph goes on with the running brew and gives the form its g
   await expect(liveGraph(page)).toBeAttached({ timeout: 10_000 });
 
   // The browser build feeds simulated scale weights while the timer runs.
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Maximize flow graph' }).click();
+  await startBrew(page);
+  await openLiveView(page);
 
   const maximized = page.locator('brew-flow');
   const large = maximized.locator('.uplot canvas').first();
@@ -144,7 +149,7 @@ test('the maximized graph goes on with the running brew and gives the form its g
     .poll(() => pixelsIn(large, WEIGHT), { timeout: 10_000 })
     .toBeGreaterThan(50);
 
-  await maximized.getByRole('button', { name: 'Back to the brew' }).click();
+  await leaveLiveView(page);
   await expect(maximized).toHaveCount(0);
   const graph = page.locator('brew-brewing-graph .uplot').first();
   await expect(graph).toBeVisible();

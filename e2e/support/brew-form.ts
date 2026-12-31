@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { FORM_NAMES } from './brew-form-names';
 import { brewCards, openCardSheet } from './brew-list';
 import { mainNavItem, openTab } from './navigation';
 import { openFromProfile, settingsGroupPage } from './profile';
@@ -13,15 +14,11 @@ import { openFromProfile, settingsGroupPage } from './profile';
 export { BREW_TEST_START } from './test-start';
 
 /**
- * The brew form by its markup, for the performance specs: they look for it in
- * the page itself on every frame (`waitUntilSettled`), where no locator works.
+ * The brew form by its markup, for the performance and device specs: they look
+ * for it in the page itself on every frame (`waitUntilSettled`), where no
+ * locator works.
  */
-export const BREW_FORM = {
-  /** Its fields, which show once the form is built. */
-  fields: 'brew-add brew-brewing ion-input',
-  /** "Save" in its bar. */
-  save: 'brew-add app-brew-bar [data-action="save"]',
-} as const;
+export const BREW_FORM = FORM_NAMES.markup;
 
 /**
  * `part` of the brew form once no other dialog (a chooser, the live view) lies
@@ -37,7 +34,12 @@ export function uncovered(part: string): string {
  * input with the same name; the user only ever types into the enabled one.
  */
 export function brewField(page: Page, name: string | RegExp): Locator {
-  const field = { name, exact: typeof name === 'string', disabled: false };
+  const isWhole = typeof name === 'string';
+  const field = {
+    name: isWhole ? (FORM_NAMES.fields[name] ?? name) : name,
+    exact: isWhole,
+    disabled: false,
+  };
   return page.getByRole('textbox', field).or(page.getByRole('combobox', field));
 }
 
@@ -55,6 +57,30 @@ export async function fillBrewField(
 /** The vessel of the brew: one row, "Vessel, <name>, <weight>", that opens its chooser. */
 export function vesselField(page: Page): Locator {
   return page.getByRole('button', { name: /^Vessel, / });
+}
+
+/** The bean of the brew, which opens its chooser. */
+export function brewBean(page: Page): Locator {
+  const { place, key } = FORM_NAMES.bean;
+  return page.locator(place).getByRole('button', { name: key }).first();
+}
+
+/** The chooser of the bean by its markup, for the page itself. */
+export const BEAN_CHOOSER = FORM_NAMES.bean.chooser;
+
+/** The name of the bean in a row of that chooser. */
+export async function beanOfRow(row: Locator): Promise<string> {
+  return (await row.locator(FORM_NAMES.bean.name).textContent())!.trim();
+}
+
+/** Chooses the bean of a row that has been tapped, where the tap alone does not. */
+export async function takeTappedBean(row: Locator): Promise<void> {
+  const { then } = FORM_NAMES.bean;
+  if (then) {
+    await expect(row.getByRole('radio')).toBeChecked();
+    await row.page().getByRole('button', { name: then, exact: true }).click();
+  }
+  await expect(row.page().locator(BEAN_CHOOSER)).toHaveCount(0);
 }
 
 /** "Amount of water" carries the live brew ratio in its accessible name. */
@@ -76,11 +102,117 @@ export async function tapAddBrew(page: Page): Promise<void> {
 
 export async function openAddBrew(page: Page): Promise<void> {
   await tapAddBrew(page);
+  await expectBrewFormOpen(page);
+}
+
+/**
+ * Waits until the form of a new or a stored brew can be used: it has come in,
+ * its bar offers what comes next, and it has filled itself in.
+ */
+export async function expectBrewFormOpen(page: Page): Promise<void> {
   // A trial click waits until the modal has finished sliding in.
   await page
     .getByRole('button', { name: 'Save', exact: true })
     .click({ trial: true });
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  const main = mainBrewButton(page);
+  await expect(main).toBeVisible();
+  // The form builds its fields a few per frame, and nothing says which one is
+  // the last. That of a stored brew says that it is busy with its values.
+  await main.evaluate(async (button) => {
+    const form = button.closest('.ion-page')!;
+    const parts = () => form.getElementsByTagName('*').length;
+    const isBusy = () => form.querySelector('[aria-busy="true"]') !== null;
+    const nextStep = () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => setTimeout(resolve)),
+        );
+      });
+    let before: number;
+    do {
+      before = parts();
+      await nextStep();
+    } while (parts() !== before || isBusy());
+  });
+}
+
+/** The bar "Brewing" at the foot of the form, and of the live view while that lies over it. */
+export function brewBar(page: Page): Locator {
+  return page.getByRole('region', { name: 'Brewing' });
+}
+
+/** What the bar offers as the next step, its last button. */
+export function mainBrewButton(page: Page): Locator {
+  return brewBar(page).getByRole('button').last();
+}
+
+export function startButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Start timer', exact: true });
+}
+
+/** "Done · 0:24", there while the brew runs. */
+export function doneButton(page: Page): Locator {
+  return page.getByRole('button', { name: /^Done\b/ });
+}
+
+/** There once the brew has stopped. */
+export function resumeButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Resume timer', exact: true });
+}
+
+/** Opens the live view from the form. */
+export function liveViewButton(page: Page): Locator {
+  return page.getByRole('button', { name: FORM_NAMES.live, exact: true });
+}
+
+/** The way from the live view back into the form, there only while the live view is open. */
+export function backToBrewButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Back to the brew', exact: true });
+}
+
+/** Starts the brew and waits until it runs, before a test moves the time. */
+export async function startBrew(page: Page): Promise<void> {
+  await startButton(page).click();
+  await expectBrewRuns(page);
+}
+
+/** Ends the brew with "Done", which leads from the live view back into the form. */
+export async function finishBrew(page: Page): Promise<void> {
+  await doneButton(page).click();
+  await expect(backToBrewButton(page)).toHaveCount(0);
+  await expect(resumeButton(page)).toBeVisible();
+}
+
+/** Lets a stopped brew go on. */
+export async function resumeBrew(page: Page): Promise<void> {
+  await resumeButton(page).click();
+  await expectBrewRuns(page);
+}
+
+async function expectBrewRuns(page: Page): Promise<void> {
+  // While a live view comes in with the brew, the form still has the button, too.
+  await expect(doneButton(page).first()).toBeVisible();
+}
+
+/** Takes the time of the brew back, and what was recorded of it. */
+export async function resetBrew(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Reset timer', exact: true }).click();
+  await expect(startButton(page)).toBeVisible();
+}
+
+/**
+ * Opens the live view from the form and waits until it lies over that: only
+ * then a button that both have is found once.
+ */
+export async function openLiveView(page: Page): Promise<void> {
+  await liveViewButton(page).click();
+  await expect(backToBrewButton(page)).toBeVisible();
+}
+
+/** Goes back into the form; a brew that runs goes on there. */
+export async function leaveLiveView(page: Page): Promise<void> {
+  await backToBrewButton(page).click();
+  await expect(backToBrewButton(page)).toHaveCount(0);
 }
 
 export async function saveBrew(page: Page): Promise<void> {
@@ -90,7 +222,10 @@ export async function saveBrew(page: Page): Promise<void> {
 
 /** Leaves the brew form by its head (the form has no "Cancel" at its foot). */
 export async function leaveBrewForm(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await page
+    .getByRole('button', { name: FORM_NAMES.leave, exact: true })
+    .last()
+    .click();
 }
 
 /** A field of the brew form that opens a chooser: "Grinder, <name>". */

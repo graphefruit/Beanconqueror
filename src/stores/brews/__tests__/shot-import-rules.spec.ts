@@ -78,6 +78,44 @@ describe('shot import rules', () => {
       ).toBe(1_796_541_120);
     });
 
+    it('takes the start of the timer where no time is set, or its field is off', () => {
+      const startedAt = 1_796_541_120_750;
+
+      for (const custom of ['', ISO]) {
+        expect(
+          savedBrewUnix({
+            fieldShown: false,
+            imported: false,
+            custom,
+            startedAt: startedAt + 60_000,
+          }),
+        ).toBe(1_796_541_180);
+      }
+      expect(
+        savedBrewUnix({
+          fieldShown: true,
+          imported: false,
+          custom: '',
+          startedAt,
+        }),
+      ).toBe(1_796_541_120);
+    });
+
+    it('prefers a time that is set to the start of the timer', () => {
+      const startedAt = 1_796_549_999_000;
+
+      for (const imported of [false, true]) {
+        expect(
+          savedBrewUnix({
+            fieldShown: !imported,
+            imported,
+            custom: ISO,
+            startedAt,
+          }),
+        ).toBe(1_796_541_120);
+      }
+    });
+
     it('lets the brew take the time of saving otherwise', () => {
       expect(
         savedBrewUnix({ fieldShown: false, imported: false, custom: ISO }),

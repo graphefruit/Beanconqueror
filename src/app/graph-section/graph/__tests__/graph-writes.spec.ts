@@ -15,6 +15,7 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UIToast } from '../../../../services/uiToast';
 import { GraphCommands } from '../../../../stores/graphs/graph-commands';
 import { GraphStore } from '../../../../stores/graphs/graph.store';
+import { FakeDisk } from '../../../../test-utils/fake-disk';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { GraphAddComponent } from '../graph-add/graph-add.component';
 import { GraphEditComponent } from '../graph-edit/graph-edit.component';
@@ -43,8 +44,7 @@ describe('Saving graphs', () => {
   let showMessage: jasmine.Spy;
   let dismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
-  let replaceInternalFileFromText: jasmine.Spy;
-  let replaceInternalFileKeepingCopy: jasmine.Spy;
+  let disk: FakeDisk;
   let chooseFlowProfile: jasmine.Spy;
   let readInternalJSONFile: jasmine.Spy;
 
@@ -64,18 +64,14 @@ describe('Saving graphs', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     dismiss = jasmine.createSpy('dismiss');
     trackEvent = jasmine.createSpy('trackEvent');
-    replaceInternalFileFromText = jasmine
-      .createSpy('replaceInternalFileFromText')
-      .and.resolveTo();
-    replaceInternalFileKeepingCopy = jasmine
-      .createSpy('replaceInternalFileKeepingCopy')
-      .and.resolveTo();
+    disk = new FakeDisk();
+    disk.files.set('graphs/a_flow_profile.json', 'old');
     chooseFlowProfile = jasmine
       .createSpy('chooseFlowProfile')
       .and.resolveTo({ flow: FLOW, name: 'Shared', note: 'From a friend' });
-    readInternalJSONFile = jasmine
-      .createSpy('readInternalJSONFile')
-      .and.resolveTo(FLOW);
+    readInternalJSONFile = spyOn(disk, 'readInternalJSONFile').and.resolveTo(
+      FLOW,
+    );
     TestBed.configureTestingModule({
       providers: [
         ...db.providers(),
@@ -85,16 +81,7 @@ describe('Saving graphs', () => {
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: Platform, useValue: { is: () => true } },
         { provide: UIGraphHelper, useValue: { chooseFlowProfile } },
-        {
-          provide: UIFileHelper,
-          useValue: {
-            readInternalJSONFile,
-            deleteInternalFile: () => Promise.resolve(),
-            statInternalFile: () => Promise.resolve({}),
-            replaceInternalFileFromText,
-            replaceInternalFileKeepingCopy,
-          },
-        },
+        { provide: UIFileHelper, useValue: disk },
         { provide: UIHelper, useValue: {} },
       ],
     });
@@ -152,7 +139,7 @@ describe('Saving graphs', () => {
     });
 
     it('stores nothing, tells once and stays open when the profile is not written', async () => {
-      replaceInternalFileFromText.and.rejectWith(new Error('disk full'));
+      disk.refuses = (action) => action === 'write';
       const add = await form();
 
       await add.addGraph(valid);
@@ -208,7 +195,8 @@ describe('Saving graphs', () => {
       const fixture = TestBed.createComponent(GraphEditComponent);
       fixture.componentRef.setInput('graph', entry('a'));
       fixture.detectChanges();
-      await fixture.whenStable();
+      // The form is there before its profile has been read.
+      await new Promise((resolve) => setTimeout(resolve));
       const edit = fixture.componentInstance;
       expect(edit.graphName()).toBe('Turbo');
       expect(edit.flowData()).toBe(FLOW);
@@ -228,7 +216,7 @@ describe('Saving graphs', () => {
           flow_profile: 'graphs/a_flow_profile.json',
         }),
       );
-      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
+      expect(disk.files.get('graphs/a_flow_profile.json')).toBe('old');
       expect(showInfoToast).toHaveBeenCalledOnceWith(
         'TOAST_GRAPH_EDITED_SUCCESSFULLY',
       );
@@ -243,11 +231,9 @@ describe('Saving graphs', () => {
 
       await edit.editGraph(valid);
 
-      expect(replaceInternalFileKeepingCopy).toHaveBeenCalledOnceWith(
-        JSON.stringify(FLOW),
-        'graphs/a_flow_profile.json',
-        'graphs/a_flow_profile.before-edit.json',
-      );
+      expect([...disk.files]).toEqual([
+        ['graphs/a_flow_profile.json', JSON.stringify(FLOW)],
+      ]);
       expect(stored()[0].name).toBe('Shared');
       expect(stored()[0].flow_profile).toBe('graphs/a_flow_profile.json');
     });
@@ -266,7 +252,7 @@ describe('Saving graphs', () => {
     });
 
     it('keeps the graph, tells once and stays open when the new profile is not written', async () => {
-      replaceInternalFileKeepingCopy.and.rejectWith(new Error('disk full'));
+      disk.refuses = (action) => action === 'write';
       const edit = await form();
       await edit.uploadGraph();
 

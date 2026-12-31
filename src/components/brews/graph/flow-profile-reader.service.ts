@@ -8,9 +8,9 @@ import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
 import type { IReferenceGraph } from '../../../interfaces/brew/iReferenceGraph';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
 import { UILog } from '../../../services/uiLog';
+import { FlowFiles } from '../../../stores/brews/flow-files';
 
 /** The reference graph of a brew; `missing` when it is set but cannot be read. */
 export interface ReferenceFlow {
@@ -26,7 +26,7 @@ export interface ReferenceFlow {
 @Service()
 export class FlowProfileReader {
   private readonly platform = inject(Platform);
-  private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiLog = inject(UILog);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiGraphStorage = inject(UIGraphStorage);
@@ -41,7 +41,7 @@ export class FlowProfileReader {
       return null;
     }
     try {
-      return (await this.uiFileHelper.readInternalJSONFile(path)) as BrewFlow;
+      return await this.flowFiles.read(path);
     } catch (error) {
       this.uiLog.error('Graph could not read the flow profile', error);
       return null;
@@ -70,10 +70,7 @@ export class FlowProfileReader {
       return { flow: null, missing: true };
     }
     try {
-      return {
-        flow: (await this.uiFileHelper.readInternalJSONFile(path)) as BrewFlow,
-        missing: false,
-      };
+      return { flow: await this.flowFiles.read(path), missing: false };
     } catch (error) {
       this.uiLog.error('Graph could not read the reference', error);
       return { flow: null, missing: true };

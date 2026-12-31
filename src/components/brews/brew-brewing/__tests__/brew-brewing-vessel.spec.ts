@@ -4,7 +4,7 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
-import { BrewBrewingGraphComponent } from '../../brew-brewing-graph/brew-brewing-graph.component';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 function allOff(switches: object): void {
@@ -76,11 +76,11 @@ describe('BrewBrewingComponent vessel', () => {
       choosenPreparation: preparation,
       changeDetectorRef: { markForCheck: () => undefined },
       beverageNote: signal(''),
-      measured: new Set(),
+      measured: new Map(),
       beverageInput: () => ({
         nativeElement: { getInputElement: () => Promise.resolve(nativeInput) },
       }),
-      graph: () => ({ scaleTaredWithLoad: taredWithLoad }),
+      session: () => ({ taredWithLoad: () => taredWithLoad }),
       getActualBluetoothWeight: () => scaleWeight,
       uiHelper: { toFixedIfNecessary: (value: number) => value },
       vesselWords: {
@@ -96,6 +96,7 @@ describe('BrewBrewingComponent vessel', () => {
       vesselStore: { entries: () => vessels },
       uiBeanStorage: { getByUUID: () => undefined },
       millStore: { entries: () => [] },
+      prefill: { index: () => prefillIndex([]) },
       preparations: () => [],
     });
     spyOn(component, 'checkChanges').and.stub();
@@ -260,33 +261,6 @@ describe('BrewBrewingComponent vessel', () => {
       component.preparationChosen();
 
       expect(component.data.vessel).toBe('carafe');
-    });
-  });
-
-  describe('taring', () => {
-    it('tares through the graph, which notes a loaded scale', async () => {
-      const graph = Object.create(
-        BrewBrewingGraphComponent.prototype,
-      ) as BrewBrewingGraphComponent;
-      graph.scaleTaredWithLoad = false;
-      const scale = {
-        tare: jasmine.createSpy('tare'),
-        getWeight: jasmine.createSpy('getWeight'),
-      };
-      Object.assign(component, {
-        graph: () => graph,
-        bleManager: { getScale: () => scale },
-        beanScaleTakes: {},
-      });
-
-      scale.getWeight.and.returnValue(0);
-      await component.tareScale(undefined);
-      expect(graph.scaleTaredWithLoad).toBeFalse();
-
-      scale.getWeight.and.returnValue(238.4);
-      await component.tareScale(undefined);
-      expect(graph.scaleTaredWithLoad).toBeTrue();
-      expect(scale.tare).toHaveBeenCalledTimes(2);
     });
   });
 });

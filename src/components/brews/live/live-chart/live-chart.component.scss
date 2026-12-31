@@ -1,0 +1,11 @@
+:host {
+  position: relative;
+  display: block;
+}
+
+// Out of the flow, so the canvas never holds its place open when that shrinks.
+.chart {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}

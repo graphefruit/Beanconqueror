@@ -28,7 +28,6 @@
     "POPOVER_BREWS_OPTION_FAST_REPEAT": "Gjenta brygg identisk",
     "PAGE_BREWS_NO_ENTRIES": "Ingen brygg lagt til ennå",
     "PAGE_BREWS_NO_ARCHIVED_ENTRIES": "Du har ikke arkivert noen brygg ennå",
-    "CANT_START_NEW_BREW_TITLE": "Det mangler noe her...",
     "PAGE_HOME_WELCOME_GREETINGS": "Hyggelig å ha deg her!",
     "PAGE_HOME_TOTAL_BREWS": "Brygg",
     "PAGE_HOME_BEAN_EXPLORED": "Bønner utforsket",
@@ -1010,7 +1009,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Kunne ikke opprette tilkobling til Move 2. Sørg for at du er nær nok maskinen og at Bluetooth er aktivert.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Kunne ikke gjenopprette tilkoblingen til Move 2. Sørg for at du er nær nok maskinen og at Bluetooth er aktivert.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Gjenoppkoblingen var vellykket",
             "STOP_AT_WEIGHT": "Stopp ved vektterskel",
             "TITLE": "Move 2",

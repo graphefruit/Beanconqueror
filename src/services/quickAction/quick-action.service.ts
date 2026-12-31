@@ -24,9 +24,9 @@ export function isQuickActionType(_type: string): _type is QuickActionType {
 }
 
 /**
- * Opens the form or page of a quick action. While a brew form is open,
- * nothing else opens and the tab stays: a new form and the change of tab
- * would cover the open brew.
+ * Opens the form or page of a quick action. While a brew form is open or a
+ * brew is recorded, nothing else opens and the tab stays: a new form and the
+ * change of tab would cover the open brew or end the recording.
  */
 @Service()
 export class QuickActionService {

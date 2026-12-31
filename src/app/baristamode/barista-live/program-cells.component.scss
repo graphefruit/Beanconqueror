@@ -1,0 +1,70 @@
+// What both sizes have in common; each has the rest in a file of its own.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+// `--between` is left below every key, so the last ones give it back.
+.programs {
+  display: grid;
+  margin-block-end: calc(var(--between) * -1);
+}
+
+button {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  margin: 0 0 var(--between);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:active > * {
+    opacity: 0.7;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+    border-radius: var(--bq-radius-control);
+  }
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bq-space-2);
+  font-size: var(--bq-type-label);
+  color: var(--bq-text-secondary);
+}
+
+.name {
+  white-space: nowrap;
+
+  // As high as with digits beside it, so all names stand on one line.
+  &::before {
+    content: '\200b';
+    font: 600 var(--bq-type-lead) / 1.25rem var(--bq-font-family-digits);
+  }
+
+  ion-icon {
+    margin-inline-start: 0.12em;
+    vertical-align: -0.14em;
+    color: inherit;
+  }
+}
+
+.off {
+  font-weight: 500;
+}
+
+.quiet,
+.off {
+  color: var(--bq-text-secondary);
+}

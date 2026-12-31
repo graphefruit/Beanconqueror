@@ -1,8 +1,11 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { countedReads } from '../../../test-utils/counted-reads';
+import { lagShotsOf } from '../lag-rules';
 import {
   addressProblem,
+  baristaStops,
   chosenMachineSettings,
   connectionFor,
   deviceRowView,
@@ -14,9 +17,11 @@ import {
   machinePageSections,
   machineSettingsOf,
   powerOutdated,
+  sanremoLag,
   secondsText,
   stopEntries,
   withLag,
+  withLearnedLag,
   withParams,
   withStop,
   wizardSteps,
@@ -475,6 +480,26 @@ describe('lagEntries', () => {
   });
 });
 
+describe('sanremoLag', () => {
+  const params = {
+    residualLagTime: 1.1,
+    brewResidualLagTimeP2: 0.7,
+    residualLagTimeP1: 0.4,
+  };
+
+  it('is as it is set for a new brew, by the value for all programs where one has none', () => {
+    expect(sanremoLag(params, 'P2', false)).toBe(0.7);
+    expect(sanremoLag(params, 'P1', false)).toBe(1.1);
+    expect(sanremoLag(params, 'single', false)).toBe(1.1);
+  });
+
+  it('is as the barista mode has learned it, and for a place, which learns none, as in a new brew', () => {
+    expect(sanremoLag(params, 'P1', true)).toBe(0.4);
+    expect(sanremoLag(params, 'P2', true)).toBe(0.9);
+    expect(sanremoLag(params, 'single', true)).toBe(1.1);
+  });
+});
+
 describe('stopEntries', () => {
   it('gives each program of a Sanremo YOU its weight in both modes', () => {
     const entries = stopEntries(
@@ -518,6 +543,40 @@ describe('stopEntries', () => {
 
     expect(xenia.weightParam).toBe('brewStopAtWeight');
     expect(xenia.brewByWeight).toBe(true);
+  });
+
+  it('walks once through the barista shots for all programs together', () => {
+    const { list, reads } = countedReads([
+      shot('P1', 36, 36.4, 1),
+      shot('P2', 40, 41, 2),
+      shot('M', 36, 35.9, 3),
+    ]);
+    const sanremo = device(PreparationDeviceType.SANREMO_YOU);
+
+    const misses = stopEntries(sanremo, list, 'm1').flatMap(
+      ({ lag }) => lag.misses,
+    );
+
+    expect(misses).toEqual([0.4, 1, -0.1]);
+    expect(reads()).toBe(3);
+  });
+
+  it('gives those of the barista mode alone from what its shots have told', () => {
+    const sanremo = device(PreparationDeviceType.SANREMO_YOU, {
+      stopAtWeightP1: 36,
+      residualLagTimeP1: 0.85,
+      residualLagTimeP1SetAt: 2,
+    });
+    const shots = [
+      shot('P1', 36, 38, 1),
+      shot('P1', 36, 36.2, 2),
+      shot('P2', 40, 41, 3),
+    ];
+
+    const stops = baristaStops(sanremo, lagShotsOf(shots, 'm1'));
+
+    expect(stops.map(({ lag }) => lag.misses)).toEqual([[0.2], [1], [], []]);
+    expect(stops).toEqual(stopEntries(sanremo, shots, 'm1').slice(0, 4));
   });
 });
 
@@ -646,6 +705,41 @@ describe('withLag', () => {
         withLag(device(type), 'residualLagTime', 1.1, 1700).customParams,
       ).toEqual({ residualLagTime: 1.1 });
     }
+  });
+});
+
+describe('withLearnedLag', () => {
+  const sanremo = (params: Record<string, unknown>) =>
+    device(PreparationDeviceType.SANREMO_YOU, params);
+  const learned = (params: Record<string, unknown>, program = 2) =>
+    withLearnedLag(sanremo(params), program, { used: 0.9, lag: 1.1 })
+      .customParams as Record<string, unknown>;
+
+  it('sets the lag of the program alone, and not when', () => {
+    const params = {
+      stopAtWeightP2: 40,
+      residualLagTimeP1: 0.7,
+      residualLagTimeP2: 0.9,
+      residualLagTimeP2SetAt: 1700,
+    };
+
+    expect(learned(params)).toEqual({ ...params, residualLagTimeP2: 1.1 });
+  });
+
+  it('starts from the lag of the machine for a program that has none yet', () => {
+    expect(learned({})).toEqual({ residualLagTimeP2: 1.1 });
+  });
+
+  it('leaves a lag that is no longer the one the shot ran with', () => {
+    const params = { residualLagTimeP2: 0.95 };
+
+    expect(learned(params)).toEqual(params);
+  });
+
+  it('changes nothing for a shot of no program', () => {
+    expect(learned({ residualLagTimeP1: 0.9 }, 0)).toEqual({
+      residualLagTimeP1: 0.9,
+    });
   });
 });
 

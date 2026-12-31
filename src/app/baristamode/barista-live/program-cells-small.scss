@@ -1,0 +1,76 @@
+@use '../../../theme/paper-card';
+
+// The targets right after a shot: a card, for the next one.
+:host(.small) {
+  @include paper-card.surface;
+
+  h2 {
+    @include paper-card.heading;
+  }
+
+  .programs {
+    --between: calc(var(--bq-space-1) * 2.5);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--bq-space-1) 0 var(--bq-space-2);
+  }
+
+  button {
+    min-height: var(--bq-button-height);
+    padding: calc(var(--bq-space-1) / 2) var(--bq-space-1) 0 var(--bq-space-2);
+
+    &:nth-child(even) {
+      border-inline-start: 1px solid var(--bq-card-line);
+    }
+  }
+
+  .top {
+    line-height: 1.35;
+  }
+
+  .name {
+    font-weight: 500;
+  }
+
+  .target {
+    font-size: var(--bq-type-subhead);
+    line-height: 1.2;
+
+    small {
+      margin-inline-start: 0.15em;
+      font-size: var(--bq-type-label);
+    }
+  }
+
+  .off {
+    font-size: var(--bq-type-body);
+    line-height: 1.65;
+  }
+
+  @container (width >= 15.6em) {
+    .programs {
+      --between: 0px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    button:not(:first-child) {
+      border-inline-start: 1px solid var(--bq-card-line);
+    }
+  }
+
+  @container (width > 21em) {
+    button {
+      padding-inline-start: var(--bq-card-pad);
+    }
+
+    .target:not(.off) {
+      font-size: var(--bq-type-card-value);
+    }
+  }
+
+  // Each below its own on the head of a tablet.
+  @container (width >= 800px) {
+    button:not(:first-child) {
+      padding-inline-start: calc(var(--bq-space-1) * 5);
+    }
+  }
+}

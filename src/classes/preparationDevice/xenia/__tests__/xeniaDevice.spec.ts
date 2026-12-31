@@ -265,14 +265,24 @@ describe('XeniaDevice on the wire', () => {
     { order: 'a script', give: () => device.startScript(3) },
     { order: 'a stop', give: () => device.stopScript() },
   ] as { order: string; give: () => Promise<unknown> }[]) {
-    itKnownWrong(
-      `rejects ${order} that the machine answers with an error`,
-      'it resolves as one that worked',
-      async () => {
-        answer({}, 500);
-        await expectAsync(give()).toBeRejected();
-      },
-    );
+    it(`rejects ${order} that the machine answers with an error, and logs its status`, async () => {
+      for (const status of [400, 404, 500, 503]) {
+        answer({}, status);
+        await expectAsync(give()).toBeRejectedWithError(
+          `The machine answers with status ${status}`,
+        );
+      }
+      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(logError).toHaveBeenCalledTimes(4);
+    });
+
+    it(`takes ${order} for done with every other answer`, async () => {
+      for (const status of [200, 202, 204]) {
+        answer({ result: 'ok' }, status);
+        expect(await give()).toEqual({ result: 'ok' });
+      }
+      expect(logError).not.toHaveBeenCalled();
+    });
   }
 
   it('keeps the logs of the machine only when that was chosen', () => {

@@ -1,10 +1,19 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   input,
   output,
 } from '@angular/core';
+
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { warningOutline } from 'ionicons/icons';
+
+import { Sentence, sentenceText } from '../../../interfaces/i18n/sentence';
+import { SentenceComponent } from '../sentence/sentence.component';
 
 /**
  * A row that shows a setting with its chosen value and opens the choice
@@ -13,11 +22,22 @@ import {
  * opens a dialog. Placed in an ion-item of a card of rows. At most one
  * button (`action`) may follow at the end, reached after the row; it moves
  * below the row where both do not fit beside each other.
+ *
+ * With `strong` its name leads, with its quiet line right below and a sign
+ * before both, and the value is a small word at the end that says how it
+ * stands: "Control · P1, the app stops at 36 g · connected". It is heard as
+ * shown, line and all. Such a row fills a card, or stands `flush` below a title.
  */
 @Component({
   selector: 'app-choice-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.with-action]': '!!action()' },
+  imports: [IonIcon, NgTemplateOutlet, SentenceComponent],
+  host: {
+    '[class.with-action]': '!!action()',
+    '[class.strong]': 'strong()',
+    '[class.flush]': 'flush()',
+    '[class.warn]': 'warn()',
+  },
   template: `
     <button
       type="button"
@@ -28,15 +48,31 @@ import {
       [attr.aria-describedby]="describedBy()"
       (click)="opened.emit()"
     >
-      <span class="text"
-        ><span class="label">{{ label() }}</span
-        >&ngsp;<span class="value" [class.code]="code()">{{
-          valueLabel()
-        }}</span></span
-      >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M9 5l7 7-7 7" />
-      </svg>
+      @if (strong()) {
+        @if (sign()) {
+          <ion-icon class="sign" aria-hidden="true" [name]="sign()" />
+        }
+        <span class="words">
+          <app-sentence class="label" [text]="label()" />
+          @if (description()) {
+            <app-sentence class="description" [text]="description()" />
+          }
+        </span>
+        <span class="end">
+          @if (valueLabel()) {
+            <span class="value">{{ valueLabel() }}</span>
+          }
+          <ng-container [ngTemplateOutlet]="arrow" />
+        </span>
+      } @else {
+        <span class="text"
+          ><span class="label">{{ labelText() }}</span
+          >&ngsp;<span class="value" [class.code]="code()">{{
+            valueLabel()
+          }}</span></span
+        >
+        <ng-container [ngTemplateOutlet]="arrow" />
+      }
     </button>
     @if (action(); as label) {
       <button
@@ -49,146 +85,41 @@ import {
       </button>
     }
     <!-- Below the button, so the text shown on it is its name (label in name). -->
-    @if (description()) {
+    @if (descriptionId()) {
       <span class="description" [id]="descriptionId()">{{
-        description()
+        descriptionText()
       }}</span>
     }
+    <ng-template #arrow>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M9 5l7 7-7 7" />
+      </svg>
+    </ng-template>
   `,
-  styles: `
-    :host {
-      position: relative;
-      display: block;
-      flex: 1;
-      min-width: 0;
-    }
-
-    .choice {
-      display: flex;
-      align-items: center;
-      gap: var(--bq-space-3);
-      width: 100%;
-      min-height: var(--bq-touch-target);
-      /* The row keeps the inset of its ion-item, like the switches beside it. */
-      padding: var(--bq-space-2) 0;
-      border: 0;
-      background: none;
-      color: var(--bq-text-primary);
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-    }
-
-    /* The whole row, its quiet line too, opens the choice. */
-    .choice::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-    }
-
-    .choice:focus-visible {
-      outline: none;
-    }
-
-    .choice:focus-visible::after {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: calc(-1 * var(--bq-focus-ring-width));
-    }
-
-    /*
-     * Name and value share a line while both fit; else the value moves below
-     * the name. Neither breaks inside a word unless the word alone is wider
-     * than the row.
-     */
-    .text {
-      display: flex;
-      flex: 1;
-      flex-wrap: wrap;
-      column-gap: var(--bq-space-3);
-      min-width: 0;
-    }
-
-    /* A word wider than the row breaks with a hyphen, not anywhere. */
-    .label {
-      flex: 1 0 auto;
-      max-width: 100%;
-      hyphens: auto;
-      overflow-wrap: break-word;
-    }
-
-    :host(.with-action) {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: var(--bq-space-3);
-    }
-
-    :host(.with-action) .choice {
-      flex: 1 1 0;
-      width: auto;
-      min-width: min(100%, 10em);
-    }
-
-    /* The pill of an opened card (bq-outline-pill-words), 40 high, over
-       the row that opens the choice. */
-    .act {
-      z-index: 1;
-      flex: none;
-      max-width: 100%;
-      min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
-      margin-inline-start: auto;
-    }
-
-    .description {
-      flex-basis: 100%;
-      display: block;
-      margin-top: calc(-1 * var(--bq-space-2));
-      padding-bottom: var(--bq-space-2);
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
-      overflow-wrap: anywhere;
-    }
-
-    .value {
-      flex: 0 1 auto;
-      max-width: 100%;
-      margin-inline-start: auto;
-      color: var(--bq-text-secondary);
-      text-align: end;
-      hyphens: auto;
-      overflow-wrap: break-word;
-    }
-
-    .code {
-      font-family: var(--bq-font-family-code);
-    }
-
-    svg {
-      flex: none;
-      width: 1.25em;
-      height: 1.25em;
-      fill: none;
-      stroke: var(--bq-text-secondary);
-      stroke-width: 2;
-    }
-
-    :host-context([dir='rtl']) svg {
-      transform: scaleX(-1);
-    }
-  `,
+  styleUrl: './choice-row.component.scss',
 })
 export class ChoiceRowComponent {
   /** Name of the setting, e.g. "Date format". */
-  public readonly label = input.required<string>();
-  /** The chosen value as shown, e.g. "YYYY-MM-DD". */
+  public readonly label = input.required<Sentence>();
+  /**
+   * The chosen value as shown, e.g. "YYYY-MM-DD"; of a strong row how it stands,
+   * e.g. "connected", and nothing there when empty.
+   */
   public readonly valueLabel = input.required<string>();
   /** Id of the button, which a jump from the settings search focuses. */
   public readonly controlId = input.required<string>();
+  /** Led by its name, see above. */
+  public readonly strong = input(false, { transform: booleanAttribute });
+  /** A strong row below a title: its words stand at the edge of what is around it. */
+  public readonly flush = input(false, { transform: booleanAttribute });
+  /** The sign of a strong row; none when empty. */
+  public readonly icon = input('');
+  /** How a strong row stands is a problem: in the colour of a warning, whose sign it has then. */
+  public readonly warn = input(false);
   /** The value is typed exactly as shown, e.g. a model name: in a monospace font. */
   public readonly code = input(false);
   /** A quiet line under the name. */
-  public readonly description = input('');
+  public readonly description = input<Sentence>('');
   /** Id of a further text that describes the row, e.g. a warning below it. */
   public readonly describedFrom = input<string | null>(null);
   /**
@@ -205,16 +136,42 @@ export class ChoiceRowComponent {
   /** The button at the end was tapped. */
   public readonly act = output();
 
-  protected readonly name = computed(
-    () => this.said() || `${this.label()}, ${this.valueLabel()}`,
+  protected readonly sign = computed(() =>
+    this.warn() ? 'warning-outline' : this.icon(),
   );
-  protected readonly descriptionId = computed(
-    () => `${this.controlId()}-description`,
+  protected readonly labelText = computed(() => sentenceText(this.label()));
+  protected readonly descriptionText = computed(() =>
+    sentenceText(this.description()),
+  );
+  protected readonly name = computed(
+    () =>
+      this.said() ||
+      (this.strong()
+        ? this.shownWords()
+        : `${this.labelText()}, ${this.valueLabel()}`),
+  );
+  /** Only the line below the button has one: in a strong row it is a part of the name. */
+  protected readonly descriptionId = computed(() =>
+    this.descriptionText() && !this.strong()
+      ? `${this.controlId()}-description`
+      : null,
   );
   protected readonly describedBy = computed(
     () =>
-      [this.description() ? this.descriptionId() : null, this.describedFrom()]
+      [this.descriptionId(), this.describedFrom()]
         .filter((id) => id !== null)
         .join(' ') || null,
   );
+
+  public constructor() {
+    addIcons({ warningOutline });
+  }
+
+  /** All that a strong row shows, a comma for each dot. */
+  private shownWords(): string {
+    return [this.labelText(), this.descriptionText(), this.valueLabel()]
+      .filter((text) => text !== '')
+      .join(', ')
+      .replaceAll(' · ', ', ');
+  }
 }

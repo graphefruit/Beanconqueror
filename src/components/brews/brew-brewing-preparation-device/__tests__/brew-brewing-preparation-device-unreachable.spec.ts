@@ -31,7 +31,7 @@ import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
+import type { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 /**
@@ -110,7 +110,6 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
 
     fixture = TestBed.createComponent(BrewBrewingPreparationDeviceComponent);
     const component = fixture.componentInstance;
-    component.brewComponent = {} as BrewBrewingComponent;
 
     const preparation = {
       config: { uuid: 'espresso' },
@@ -163,7 +162,7 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
     await connect(false);
 
     const text = group()?.textContent ?? '';
-    expect(group().getAttribute('aria-labelledby')).toBe('sanremo-group-title');
+    expect(group().getAttribute('aria-labelledby')).toBe('machine-group-title');
     expect(text).toContain('SANREMO_BREW.GROUP');
     expect(text).toContain('SANREMO_MACHINE_AWAY_TITLE');
     expect(text).toContain('SANREMO_MACHINE_AWAY_CHECK');
@@ -207,7 +206,7 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
     answer = undefined;
     const connecting = fixture.componentInstance.instancePreparationDevice();
     await new Promise((resolve) => setTimeout(resolve));
-    await fixture.componentInstance.ngOnDestroy();
+    fixture.componentInstance.ngOnDestroy();
     allow(true);
     await connecting;
 
@@ -238,7 +237,9 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
       'unasked',
     );
     expect(answer).toBeUndefined();
-    expect(fixture.componentInstance.machine().connected).toBeFalse();
+    expect(
+      fixture.componentInstance.connection()?.connected ?? false,
+    ).toBeFalse();
   });
 
   it('asks for the webhook with the form, once, and not when editing', async () => {

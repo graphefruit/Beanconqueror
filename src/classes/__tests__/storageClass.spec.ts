@@ -15,6 +15,7 @@ import {
   createMockUIAlert,
   createMockUILog,
 } from '../../test-utils';
+import { countedReads } from '../../test-utils/counted-reads';
 import { Bean } from '../bean/bean';
 import { Brew } from '../brew/brew';
 import { StorageClass } from '../storageClass';
@@ -175,6 +176,20 @@ describe('StorageClass', () => {
       'Storage - Save Set Exception - Unsuccessfully',
       new Error('set failed'),
     );
+  });
+
+  it('tells the user what the caller has for a failed save, not the general text', async () => {
+    mockUIStorage.set.and.resolveTo(false);
+    const failedMessage = 'STILL_OPEN';
+
+    await storage.addAndConfirm(entry(), { failedMessage });
+    storage.setEntries([entry('update-uuid')]);
+    await storage.update(entry('update-uuid'), { failedMessage });
+
+    expect(mockUIAlert.showMessage.calls.allArgs()).toEqual([
+      ['STILL_OPEN', undefined, undefined, true],
+      ['STILL_OPEN', undefined, undefined, true],
+    ]);
   });
 
   it('counts the message of a failed save as shown by the collection', async () => {
@@ -1333,19 +1348,11 @@ describe('StorageClass getByUUID', () => {
 
   /** Stores 1000 entries and counts how often an entry is read. */
   function storeCountedEntries(): { reads: () => number } {
-    const entries = Array.from({ length: 1000 }, (_v, i) => raw('uuid-' + i));
-    let reads = 0;
-    storage.setEntries(
-      new Proxy(entries, {
-        get(_target, _property, _receiver) {
-          if (typeof _property === 'string' && /^\d+$/.test(_property)) {
-            reads++;
-          }
-          return Reflect.get(_target, _property, _receiver) as unknown;
-        },
-      }),
+    const { list, reads } = countedReads(
+      Array.from({ length: 1000 }, (_v, i) => raw('uuid-' + i)),
     );
-    return { reads: () => reads };
+    storage.setEntries(list);
+    return { reads };
   }
 
   it('does not walk the entries again for every lookup', () => {

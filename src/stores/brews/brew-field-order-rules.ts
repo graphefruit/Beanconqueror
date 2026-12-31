@@ -255,6 +255,23 @@ export function flatBrewOrderStored(
   return orders.some((order) => Array.isArray(order?.fields));
 }
 
+/**
+ * Whether somebody has sorted the fields. What the app stores by itself is numbered from 1
+ * in each part, and so is what its updates have added there; a move in 8.x numbers its part
+ * from 0. The flat list comes with a move here, but for that of a new installation.
+ */
+export function brewFieldsSorted(order: StoredBrewOrder): boolean {
+  const isMoved = PHASES.some((phase) =>
+    Object.values((order[phase] ?? {}) as object).includes(0),
+  );
+  const fields = Array.isArray(order.fields) ? knownFields(order.fields) : [];
+  // Without the fields that have come since, it still is the one it began with.
+  const untouched = DEFAULT_BREW_FIELD_ORDER.filter((key) =>
+    fields.includes(key),
+  );
+  return isMoved || fields.some((key, at) => key !== untouched[at]);
+}
+
 /** `fields` with the field at `from` moved to `to`. */
 export function movedBrewFields<T>(
   fields: readonly T[],

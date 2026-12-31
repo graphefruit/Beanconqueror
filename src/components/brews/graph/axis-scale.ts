@@ -178,9 +178,9 @@ export function fittedRange(
 
 /**
  * How a live axis grows. `factor`: once a value comes within `tolerance` of
- * the upper bound, the bound moves to value × factor. `ceil`: a value above
- * the bound moves it to the next whole number above value + 1 (pressure).
- * null: the axis keeps its range (temperature).
+ * the upper bound, the bound moves to the first readable end from value ×
+ * factor on. `ceil`: a value above the bound moves it to the next whole number
+ * above value + 1 (pressure). null: the axis keeps its range (temperature).
  */
 export type GrowthRule =
   | { kind: 'factor'; factor: number; tolerance: number }
@@ -209,6 +209,29 @@ export function growthRule(
   return { kind: 'factor', factor, tolerance: 1 };
 }
 
+/**
+ * How long a grown axis may be, the same in every power of ten. From 1 to 999
+ * such a length and its half have three digits at most, as many as have room
+ * beside the plot. So have the end and the middle that the live view writes,
+ * unless the settings begin the axis higher than it is long.
+ */
+const READABLE_LENGTHS = [
+  1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10,
+];
+
+/**
+ * The first end from `value` on that is a readable length above `lower`, or
+ * above 0 where the axis begins below it.
+ */
+function readableEnd(lower: number, value: number): number {
+  const start = Math.max(0, lower);
+  const power = 10 ** Math.floor(Math.log10(value - start));
+  const length =
+    READABLE_LENGTHS.find((each) => each * power >= value - start) ?? 10;
+  // Two digits say it all; more come from the multiplication.
+  return start + Number((length * power).toPrecision(2));
+}
+
 function growUp(
   range: Range,
   value: number,
@@ -232,13 +255,11 @@ function growUp(
     }
     return next[0] === lower && next[1] === upper ? range : next;
   }
-  if (value >= upper - tolerance) {
-    // The bound has to end up above the value, which a bare multiplication
-    // does not guarantee near zero.
-    const nextUpper = Math.max(upper, value + headroom);
-    return nextUpper === upper ? range : [lower, nextUpper];
-  }
-  return range;
+  // Asked before it is rounded: an axis that grew to the rounded end would also
+  // grow for a value that still has its headroom, so more often.
+  return value >= upper - tolerance && value + headroom > upper
+    ? [lower, readableEnd(lower, value + headroom)]
+    : range;
 }
 
 /**
@@ -265,4 +286,27 @@ export function growScale(
       ? range
       : growUp(range, extent.min, rule.factor, rule.tolerance);
   return growUp(grown, extent.max, rule.factor, rule.tolerance);
+}
+
+/** Less than any device tells apart: an axis grows already for a value as near as its tolerance. */
+const A_HAIR = 0.001;
+
+/**
+ * A live range in which a whole curve lies from the start, as that of a reference. It ends at
+ * the first readable number that leaves the curve its room, not at value × factor: that a
+ * brew still goes on is no matter here. A brew that goes the way of the curve does not move
+ * the axis. Returns `range` itself where the curve has room in it.
+ */
+export function rangeHolding(
+  range: Range,
+  extent: Extent | null,
+  rule: GrowthRule,
+): Range {
+  const grown = growScale(range, extent, rule);
+  if (grown === range || rule.kind !== 'factor') {
+    return grown;
+  }
+  const [lower, upper] = grown;
+  const end = readableEnd(lower, extent.max + rule.tolerance + A_HAIR);
+  return [lower, Math.min(upper, end)];
 }

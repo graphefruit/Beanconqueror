@@ -9,8 +9,9 @@ Requirements (not a project dependency): Python 3.10+ with fonttools and brotli,
 e.g. `python3 -m venv .venv && .venv/bin/pip install 'fonttools[woff]==4.*'`.
 
 Usage: python3 tools/fonts/subset_fonts.py
-Writes src/assets/fonts/{inter,noto-sans-arabic,noto-sans-hebrew}/ and checks
-that every character of src/assets/i18n/*.json outside CJK is covered.
+Writes src/assets/fonts/{inter,noto-sans-arabic,noto-sans-hebrew,
+barlow-semi-condensed}/ and checks that every character of src/assets/i18n/*.json
+outside CJK is covered.
 """
 
 from __future__ import annotations
@@ -47,6 +48,9 @@ ARABIC_UNICODES = (
     'U+FE76-FEFC,U+25CC'
 )
 HEBREW_UNICODES = 'U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F'
+# What numbers are written with: digits, signs, separators and the spaces between
+# them. The text font behind it sets everything else, units included.
+DIGITS_UNICODES = 'U+0020,U+0025,U+002B-003A,U+00A0,U+00B0,U+00D7,U+2013,U+2212'
 
 # Inter keeps only what the UI uses: kerning/marks, tabular figures for
 # timers and scales, ss04 to tell I/l/1 apart, plus fractions and case forms.
@@ -54,6 +58,18 @@ INTER_FEATURES = [
     'ccmp', 'locl', 'mark', 'mkmk', 'kern', 'calt', 'case', 'cpsp', 'tnum',
     'pnum', 'ss04', 'zero', 'frac', 'numr', 'dnom', 'sups', 'subs', 'ordn',
 ]
+
+DIGITS_FEATURES = ['kern', 'pnum', 'tnum']
+
+# The releases of Barlow carry no files, so these are those of the commit of 1.408.
+BARLOW = (
+    'https://raw.githubusercontent.com/jpt/barlow/'
+    'b4726ddf91525818e85e5fce111c285b9273d764'
+)
+BARLOW_LICENSE = (
+    f'{BARLOW}/OFL.txt',
+    '186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f',
+)
 
 FONTS = [
     {
@@ -93,6 +109,26 @@ FONTS = [
         'features': ['*'],
         'out': 'noto-sans-hebrew/NotoSansHebrew.woff2',
     },
+    {
+        'name': 'Barlow Semi Condensed 1.408, 500',
+        'url': f'{BARLOW}/fonts/ttf/BarlowSemiCondensed-Medium.ttf',
+        'sha256': '4998b693a190b76f2b11315844345a8546c1e2e6a320905507a9eed04edf8b48',
+        'license': BARLOW_LICENSE,
+        'axes': None,
+        'unicodes': DIGITS_UNICODES,
+        'features': DIGITS_FEATURES,
+        'out': 'barlow-semi-condensed/BarlowSemiCondensed-Medium.woff2',
+    },
+    {
+        'name': 'Barlow Semi Condensed 1.408, 600',
+        'url': f'{BARLOW}/fonts/ttf/BarlowSemiCondensed-SemiBold.ttf',
+        'sha256': 'bd299f4bc5b44d30be8d42e9bad3a5df7d66af1cd55d0ed72a8b8916360a1424',
+        'license': BARLOW_LICENSE,
+        'axes': None,
+        'unicodes': DIGITS_UNICODES,
+        'features': DIGITS_FEATURES,
+        'out': 'barlow-semi-condensed/BarlowSemiCondensed-SemiBold.woff2',
+    },
 ]
 
 # Japanese, Korean and Chinese deliberately use the system fonts (bundling would
@@ -104,13 +140,22 @@ SYSTEM_RANGES = [
 ]
 
 
-def download(url: str, sha256: str) -> zipfile.ZipFile:
+def download(url: str, sha256: str) -> bytes:
     with urllib.request.urlopen(url) as response:
         data = response.read()
     digest = hashlib.sha256(data).hexdigest()
     if digest != sha256:
         sys.exit(f'Checksum mismatch for {url}: {digest}')
-    return zipfile.ZipFile(io.BytesIO(data))
+    return data
+
+
+def font_and_license(font: dict) -> tuple[bytes, bytes]:
+    """Two members of the archive of a release, or two files of their own."""
+    data = download(font['url'], font['sha256'])
+    if 'member' not in font:
+        return data, download(*font['license'])
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    return archive.read(font['member']), archive.read(font['license'])
 
 
 def parse_unicodes(spec: str) -> list[int]:
@@ -118,9 +163,9 @@ def parse_unicodes(spec: str) -> list[int]:
 
 
 def build(font: dict, workdir: Path) -> TTFont:
-    archive = download(font['url'], font['sha256'])
-    source = workdir / Path(font['member']).name
-    source.write_bytes(archive.read(font['member']))
+    data, license_text = font_and_license(font)
+    source = workdir / f"{Path(font['out']).stem}.ttf"
+    source.write_bytes(data)
 
     # Keep the upstream timestamp so reruns produce identical files.
     tt = TTFont(source, recalcTimestamp=False)
@@ -145,7 +190,7 @@ def build(font: dict, workdir: Path) -> TTFont:
     out.parent.mkdir(parents=True, exist_ok=True)
     tt.flavor = 'woff2'
     tt.save(out)
-    (out.parent / 'OFL.txt').write_bytes(archive.read(font['license']))
+    (out.parent / 'OFL.txt').write_bytes(license_text)
     print(f"{font['name']}: {out.relative_to(REPO)} {out.stat().st_size / 1024:.1f} KB")
     return tt
 

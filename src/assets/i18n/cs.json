@@ -28,7 +28,6 @@
     "POPOVER_BREWS_OPTION_FAST_REPEAT": "Rychlé opakování přípravy",
     "PAGE_BREWS_NO_ENTRIES": "Zatím nebyly přidány žádné várky",
     "PAGE_BREWS_NO_ARCHIVED_ENTRIES": "Zatím jste nearchivovali žádné přípravy",
-    "CANT_START_NEW_BREW_TITLE": "Něco tu chybí...",
     "PAGE_HOME_WELCOME_GREETINGS": "Těší mě!",
     "PAGE_HOME_TOTAL_BREWS": "Přípravy vaření",
     "PAGE_HOME_BEAN_EXPLORED": "Prozkoumané zrna",
@@ -1010,7 +1009,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nepodařilo se navázat spojení se zařízením Move 2. Ujistěte se, že jste dostatečně blízko zařízení a že je zapnutá funkce Bluetooth.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nepodařilo se obnovit připojení k Move 2. Ujistěte se prosím, že jste dostatečně blízko zařízení a že je zapnutá funkce Bluetooth.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Znovu se podařilo navázat spojení",
             "STOP_AT_WEIGHT": "Zastavit při váze",
             "TITLE": "Move 2",

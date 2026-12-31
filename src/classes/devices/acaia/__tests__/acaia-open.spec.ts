@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 
 import { FakeBle, settle } from '../../../../test-utils/fake-ble';
+import { hex } from '../../../../test-utils/hex';
 import { Characteristic, PeripheralData } from '../../ble.types';
 import { Logger } from '../../common/logger';
 import { EventType } from '../acaia';
@@ -32,10 +33,6 @@ const STATUS_REQUEST = 'EF DD 06 00 00 00';
 const HEARTBEAT = 'EF DD 00 02 00 02 00';
 const TARE = 'EF DD 04 00 00 00';
 
-const hex = (data: ArrayLike<number>) =>
-  Array.from(data, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(
-    ' ',
-  );
 const frame = (type: number, payload: number[]) => [
   0xef,
   0xdd,

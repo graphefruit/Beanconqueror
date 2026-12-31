@@ -9,6 +9,7 @@ import { LIVE_REGION } from '../../../../services/a11y/live-region';
 import { ImportOutcome } from '../../../../stores/settings/backup-commands';
 import { ImportProgress } from '../../../../stores/settings/folder-import-rules';
 import { DataSummary } from '../../../../stores/settings/import-sheet-rules';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
 import {
   FAILURE_AFTER_FOCUS_MS,
   IMPORT_SHEET_ID,
@@ -32,6 +33,8 @@ const IMPORTED: ImportOutcome = {
 };
 
 describe('ImportSheetComponent', () => {
+  useRunningClock();
+
   let fixture: ComponentFixture<ImportSheetComponent>;
   let modal: HTMLElement & { canDismiss?: boolean; backdropDismiss?: boolean };
   let dismiss: jasmine.Spy;

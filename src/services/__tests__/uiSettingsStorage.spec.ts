@@ -1,14 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 
 import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
+import { Settings } from '../../classes/settings/settings';
 import { EXPERIENCE_MODE_ENUM } from '../../enums/settings/experienceMode';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import {
   DEFAULT_BREW_FIELD_ORDER,
   newInstallBrewOrder,
   readBrewFieldOrder,
   StoredBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
-import { newInstallationSettings } from '../../stores/settings/settings-rules';
+import { jsonCopy } from '../../stores/core/read-only';
+import {
+  newInstallationSettings,
+  withPatch,
+} from '../../stores/settings/settings-rules';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -215,10 +221,31 @@ describe('UISettingsStorage experience mode for created settings', () => {
     const stored = (
       storage.data.get('SETTINGS') as Record<string, unknown>[]
     )[0];
-    for (const [key, value] of Object.entries(newInstallationSettings())) {
-      expect(stored[key])
-        .withContext(key)
-        .toEqual(JSON.parse(JSON.stringify(value)));
+    const expected = jsonCopy(
+      withPatch<ISettings>(new Settings(), newInstallationSettings()),
+    );
+    for (const key of Object.keys(newInstallationSettings())) {
+      expect(stored[key]).withContext(key).toEqual(expected[key]);
+    }
+  });
+
+  it('leaves the switches of prefilling and repeating alone when settings are stored or only went missing', async () => {
+    const lists = (settings: Settings) => [
+      settings.manage_parameters.set_last_coffee_brew,
+      settings.default_last_coffee_parameters.brew_time,
+      settings.repeat_coffee_parameters.rating,
+      settings.repeat_coffee_parameters.note,
+    ];
+    const before = lists(new Settings());
+
+    for (const stored of [
+      { SETTINGS: [jsonCopy(new Settings())], BREWS: entries('brew', 3) },
+      { SETTINGS: [{}], BREWS: entries('brew', 3) },
+      { BREWS: entries('brew', 3) },
+    ]) {
+      const settings = await startSettingsStorage(createStorage(stored));
+
+      expect(lists(settings.getSettings())).toEqual(before);
     }
   });
 

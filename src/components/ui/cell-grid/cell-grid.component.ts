@@ -1,5 +1,6 @@
 import {
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -19,23 +20,53 @@ import { CELL_TRACKS, cellColumns, cellPlaces } from './cell-grid-layout';
  * Cells (`app-cell`) in columns by the width of the grid and the text size:
  * two on a phone, up to four on a tablet, one at large text. A cell whose
  * label does not fit takes a row of its own.
+ *
+ * With `box` it holds boxes (`app-cell` with `box`, `.bq-pick.box`), also in
+ * components of their own whose host is `display: contents`: as many side by
+ * side as fit at the text size, one that does not fit in a row of its own, and
+ * those left over share theirs. That is up to the styles alone; nothing is
+ * measured.
  */
 @Component({
   selector: 'app-cell-grid',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div #grid class="grid"><ng-content /></div>`,
+  host: {
+    '[class.box]': 'box()',
+    '[style.--columns]': 'box() ? maxColumns() : null',
+  },
   styles: `
     .grid {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr)); /* CELL_TRACKS */
       font-size: var(--bq-type-body);
     }
+
+    :host(.box) {
+      display: block;
+    }
+
+    /* A box is at least seven times the text size wide, and at least its share
+       of a row of all columns. A pixel less, or rounding might break the row. */
+    :host(.box) .grid {
+      --share: calc(
+        (100% - (var(--columns) - 1) * var(--bq-space-2)) / var(--columns)
+      );
+      --bq-box-width: max(7em, var(--share) - 1px);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--bq-space-2);
+    }
   `,
 })
 export class CellGridComponent {
   /** The most columns on a wide screen; 2 keeps pairs of values in their rows. */
   public readonly maxColumns = input(4);
-  private readonly cells = contentChildren(CellComponent);
+  /** Holds boxes, see above. */
+  public readonly box = input(false, { transform: booleanAttribute });
+  private readonly content = contentChildren(CellComponent);
+  /** The cells whose places are worked out here. */
+  private readonly cells = computed(() => (this.box() ? [] : this.content()));
   private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
 
   private readonly size = signal({ width: 0, fontSize: 16, screen: 0 });
@@ -57,6 +88,9 @@ export class CellGridComponent {
 
   public constructor() {
     afterRenderEffect((onCleanup) => {
+      if (this.box()) {
+        return;
+      }
       const grid = this.grid().nativeElement;
       const measure = () => {
         const width = grid.clientWidth;

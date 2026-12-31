@@ -1,14 +1,19 @@
 import {
+  afterNextRender,
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   HostListener,
   inject,
+  Injector,
   OnDestroy,
   OnInit,
   signal,
   ViewChild,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -35,25 +40,23 @@ import { addIcons } from 'ionicons';
 import { download } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
-import { stoppedByWeight } from '../../../brew-session/rules/lag-lesson';
+import type { Shot } from '../../../brew-session/brew-session';
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { BluetoothScale, BluetoothTypes } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
+import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { BrewBrewingPreparationDeviceComponent } from '../../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { LongPressDirective } from '../../../directive/long-press.directive';
-import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
-import { BluetoothDeviceChooserPopoverComponent } from '../../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
@@ -75,11 +78,16 @@ import {
 } from '../../../stores/baristamode/baristamode-brew-commands';
 import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { stopWeightParam } from '../../../stores/preparations/stop-weight-rules';
 import { scaleTitle } from '../../../stores/settings/scale-role-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { baristaGraphHeight } from './barista-graph-height';
+import { storedShotOf, type LastShot } from './barista-shot';
+import { LastShotComponent } from './last-shot.component';
 
 /** Often enough that the status follows the machine as before, when every event checked it. */
 const CONNECTION_CHECK_MS = 250;
@@ -92,6 +100,7 @@ const CONNECTION_CHECK_MS = 250;
   imports: [
     LongPressDirective,
     BrewBrewingComponent,
+    LastShotComponent,
     TranslatePipe,
     IonHeader,
     IonBackButton,
@@ -111,7 +120,7 @@ const CONNECTION_CHECK_MS = 250;
     HeaderButtonComponent,
   ],
 })
-export class BaristaPage implements OnInit, OnDestroy {
+export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -125,23 +134,33 @@ export class BaristaPage implements OnInit, OnDestroy {
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly devices = inject(DeviceCommands);
+  private readonly storedSettings = inject(SettingsStore).settings;
   public data: Brew = new Brew();
 
   /** Undefined until the first reading, so that opening the screen announces nothing. */
   protected readonly machineConnected = signal<boolean | undefined>(undefined);
   protected readonly scaleConnected = signal<boolean | undefined>(undefined);
+  /** The app looks by itself for one that is set up. */
+  protected readonly lacksScale = computed(
+    () => !this.scaleConnected() && !this.storedSettings().scale_id,
+  );
 
   @ViewChild('ionHeader', { read: ElementRef, static: true })
   public ionHeader: ElementRef;
   @ViewChild('ionContent', { read: ElementRef, static: true })
   public ionContent: ElementRef;
-  @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
-  public brewBrewing: BrewBrewingComponent;
+  private readonly form = viewChild(BrewBrewingComponent);
+  public get brewBrewing(): BrewBrewingComponent | undefined {
+    return this.form();
+  }
+  /** Undefined before the first one. */
+  protected readonly lastShot = signal<LastShot | undefined>(undefined);
+  protected readonly graphShown = signal(false);
 
   @ViewChild('devInformation', { read: ElementRef, static: false })
   public devInformationEl: ElementRef;
-
-  private scaleFlowChangeSubscription: Subscription = undefined;
 
   private debugInformationIntv: ReturnType<typeof setInterval> | undefined;
   private connectionIntv: ReturnType<typeof setInterval> | undefined;
@@ -188,7 +207,7 @@ export class BaristaPage implements OnInit, OnDestroy {
     this.settings = this.uiSettingsStorage.getSettings();
   }
 
-  async ngOnInit() {
+  public ngOnInit(): void {
     this.uiHelper.deviceKeepAwake();
     this.refreshScaleConnection();
     this.bleManager
@@ -205,14 +224,6 @@ export class BaristaPage implements OnInit, OnDestroy {
       this.refreshScaleConnection();
     }, CONNECTION_CHECK_MS);
 
-    if (this.platform.is('capacitor')) {
-      await this.checkIfScaleIsConnected();
-      // Left while the dialog was open: nothing may start after ngOnDestroy.
-      if (this.destroyRef.destroyed) {
-        return;
-      }
-    }
-
     this.__connectSmartScale();
 
     setTimeout(() => {
@@ -226,10 +237,7 @@ export class BaristaPage implements OnInit, OnDestroy {
     this.debugInformationIntv = setInterval(() => {
       try {
         if (this.isWebSocketConnected()) {
-          const shotData = (
-            this.brewBrewing?.brewBrewingPreparationDeviceEl
-              ?.preparationDevice as SanremoYOUDevice
-          ).getActualShotData();
+          const shotData = this.machine().getActualShotData();
 
           this.lastHeartBeatEl.nativeElement.innerText =
             shotData.localTimeString;
@@ -264,6 +272,17 @@ export class BaristaPage implements OnInit, OnDestroy {
     }, 1000);
   }
 
+  public ngAfterViewInit(): void {
+    this.brewBrewing
+      .session()
+      .events$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event.kind === 'stopped') {
+          void this.takeShot(event.shot);
+        }
+      });
+  }
+
   /** The machine's socket says nothing when it changes, so the screen keeps asking it. */
   private refreshMachineConnection(): void {
     this.announceChange(
@@ -276,17 +295,21 @@ export class BaristaPage implements OnInit, OnDestroy {
   /** The Bluetooth service drops the scale without an event on disconnect(), so the check also asks. */
   private refreshScaleConnection(): void {
     const connected = this.smartScaleConnected();
-    if (!connected) {
-      this.deattachToFlowChange();
-    }
     // A connection is said as the scale row and the connection message say
     // it, so the announcer drops the repeats.
     this.announceChange(
       this.scaleConnected,
       connected,
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
-      () =>
-        `${scaleTitle(this.settings, this.bleManager.getScale()?.device_id ?? this.settings.scale_id)}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`,
+      () => {
+        const scale = this.bleManager.getScale();
+        const name = scaleTitle(
+          this.settings,
+          scale?.device_id ?? this.settings.scale_id,
+          scale,
+        );
+        return `${name}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`;
+      },
     );
   }
 
@@ -308,17 +331,11 @@ export class BaristaPage implements OnInit, OnDestroy {
   }
 
   public isWebSocketConnected() {
-    return (
-      this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice
-    )?.isConnected();
+    return this.machine()?.isConnected();
   }
 
   public isSanremoConnected() {
-    return (
-      (this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice) !== undefined
-    );
+    return this.machine() !== undefined;
   }
   @HostListener('window:resize')
   @HostListener('window:orientationchange')
@@ -347,151 +364,111 @@ export class BaristaPage implements OnInit, OnDestroy {
 
   private __connectSmartScale() {
     if (this.smartScaleConnected()) {
-      // Always attach flow.
-      this.attachToFlowChange();
-
       setTimeout(() => {
         this.resizeGraph();
       }, 350);
     }
   }
-  public attachToFlowChange() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      this.deattachToFlowChange();
-
-      let lastScaleValues: number[] = [];
-      let maxHistory: number = 4;
-      this.scaleFlowChangeSubscription = scale.flowChange.subscribe((_val) => {
-        const actualScaleValue: number = _val.actual;
-        lastScaleValues.push(actualScaleValue);
-        if (lastScaleValues.length > maxHistory) {
-          lastScaleValues.shift(); // Keep only the last 4 values
-        }
-        if (this.brewBrewing?.timer) {
-          let actualSeconds = this.brewBrewing.timer.getSeconds();
-          if (this.brewBrewing.timer.isTimerRunning() === true) {
-            // We are brewing
-
-            if (actualSeconds >= 0 && actualSeconds <= 6) {
-              if (lastScaleValues.length >= maxHistory) {
-                const thresholdChange = lastScaleValues[3] - lastScaleValues[0];
-                if (
-                  thresholdChange >= -0.5 &&
-                  thresholdChange <= 0.5 &&
-                  (lastScaleValues[3] < -2 || lastScaleValues[3] > 100)
-                ) {
-                  // Cup was lifted
-
-                  this.checkTimeframeTare(scale);
-                  lastScaleValues = []; // Reset after taring
-                }
-              }
-            }
-          } else {
-            //We don't tare anymore if a shot is stopped, so users can weight beans or something like this.
-          }
-        }
-      });
-    }
-  }
-
-  public tareingTimestamp = 0;
-
-  private checkTimeframeTare(_scale: BluetoothScale) {
-    if (Date.now() - this.tareingTimestamp < 1000) {
-      return;
-    } else {
-      _scale.tare();
-    }
-    this.tareingTimestamp = Date.now();
-  }
-
-  public deattachToFlowChange() {
-    if (this.scaleFlowChangeSubscription) {
-      this.scaleFlowChangeSubscription.unsubscribe();
-      this.scaleFlowChangeSubscription = undefined;
-    }
-  }
-
   public ngOnDestroy() {
     clearInterval(this.debugInformationIntv);
     clearInterval(this.connectionIntv);
     this.debugInformationIntv = undefined;
     this.connectionIntv = undefined;
-    this.deattachToFlowChange();
 
     this.uiHelper.deviceAllowSleepAgain();
 
     // Gives the machine back; the socket stays while the machine page uses it.
-    void this.brewBrewing?.brewBrewingPreparationDeviceEl?.ngOnDestroy();
+    void this.machinePart()?.ngOnDestroy();
 
     /**Ok, this is a very strange issue, somehow if we swapped out
      *  from the barista mode and swapped in again, the timer was not destroyed and kept running... so we delete the whole element with the references...
      *  This may even come from, because I wrote a for loop wrongly...*/
     this.brewBrewing?.ngOnDestroy();
-    delete this.brewBrewing;
   }
 
   public async checkIfSanremoIsStillConnectedElseShowUpAReconnectButton() {
     if (this.isSanremoConnected() === false) {
-      await this.brewBrewing?.brewBrewingPreparationDeviceEl?.instancePreparationDevice();
+      await this.machinePart()?.instancePreparationDevice();
     }
     if (this.isWebSocketConnected() !== true) {
-      (
-        this.brewBrewing?.brewBrewingPreparationDeviceEl
-          ?.preparationDevice as SanremoYOUDevice
-      )?.reconnectToSocket();
+      this.machine()?.reconnectToSocket();
     }
     this.refreshMachineConnection();
   }
 
-  public lastShotInformation(_data: {
-    shotWeight: number;
-    avgFlow: number;
-    brew: Brew;
-    flowProfile: BrewFlow;
-    shotData: SanremoShotData;
-    desiredWeight: number;
-    usedProfile: string;
-  }) {
-    this.showLagTime();
-
-    void this.saveBaristamodeBrew(_data);
+  /** The form connects it. */
+  private machinePart(): BrewBrewingPreparationDeviceComponent | undefined {
+    return this.brewBrewing?.brewBrewingPreparationDeviceEl;
   }
 
-  private async saveBaristamodeBrew(_data: {
-    shotWeight: number;
-    avgFlow: number;
-    brew: Brew;
-    flowProfile: BrewFlow;
-    shotData: SanremoShotData;
-    desiredWeight: number;
-    usedProfile: string;
-  }) {
-    const brewObj: BaristamodeBrew = new BaristamodeBrew();
+  private machine(): SanremoYOUDevice | undefined {
+    return this.machinePart()?.preparationDevice as
+      SanremoYOUDevice | undefined;
+  }
 
-    brewObj.brew_time = _data.brew.brew_time;
-    brewObj.brew_time_milliseconds = _data.brew.brew_time_milliseconds;
+  protected toggleGraph(): void {
+    this.graphShown.update((shown) => !shown);
+    if (this.graphShown()) {
+      afterNextRender(() => this.resizeGraph(), { injector: this.injector });
+    }
+  }
 
-    brewObj.brew_beverage_quantity = _data.shotWeight;
-    brewObj.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
+  /** The session goes on to the next shot meanwhile, and leaves this one as it is. */
+  private async takeShot(shot: Shot): Promise<void> {
+    const { program, averageFlow } = shot;
+    // Before the lag is stored: that can take longer than the second after which the next shot can
+    // begin, with which the machine counts anew.
+    const { counterVol } = this.machine().getActualShotData();
+    await this.learnLag(shot);
 
-    brewObj.pressure_profile = _data.usedProfile;
-    brewObj.desired_beverage_quantity = _data.desiredWeight;
-    brewObj.stopped_by_weight = stoppedByWeight(_data.flowProfile);
+    const { params } = this.data.preparationDeviceBrew;
+    const stored = storedShotOf(shot, {
+      method: this.data.method_of_preparation,
+      target: program ? params[stopWeightParam('barista', program)] : 0,
+      millilitres: counterVol,
+      withMilliseconds: this.settings.brew_milliseconds,
+    });
+    const { brew_beverage_quantity: grams, brew_time: seconds } = stored;
+    const gramsPerSecond = this.uiHelper.toFixedIfNecessary(averageFlow, 2);
+    this.uiLog.log(
+      `Setting last shot information: shotWeight=${grams}, avgFlow=${gramsPerSecond}, brewtime=${seconds}`,
+    );
+    this.lastShot.set({
+      program,
+      grams,
+      gramsPerSecond,
+      seconds,
+      millilitres: counterVol,
+    });
+    this.showLagTime();
+    await this.storeShot(stored, shot.flow);
+  }
 
-    brewObj.brew_temperature = _data.brew.brew_temperature;
-    brewObj.water_volume_intake = _data.shotData.counterVol;
+  /** The next shot of its program is stopped by what this one has taught. */
+  private async learnLag({ lesson, program }: Shot): Promise<void> {
+    if (!lesson || lesson.lag === lesson.used) {
+      return;
+    }
+    this.uiLog.log(
+      `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
+    );
+    try {
+      await this.machinePart().setResidualLagTimeByProgram(
+        sanremoProgramNamed(program).number,
+        lesson,
+      );
+    } catch (error) {
+      this.uiLog.error('Sanremo lag time could not be learned', error);
+    }
+  }
 
-    brewObj.method_of_preparation = _data.brew.method_of_preparation;
-
+  private async storeShot(
+    shot: BaristamodeBrew,
+    flow: BrewFlow,
+  ): Promise<void> {
     let recorded: RecordedShot | undefined;
     const saved = await storedOrReported(this.uiAlert, async () => {
-      recorded = await this.baristamodeBrewCommands.recordShot(
-        brewObj,
-        _data.flowProfile,
-      );
+      recorded = await this.baristamodeBrewCommands.recordShot(shot, flow);
       return recorded !== undefined;
     });
     if (!saved) {
@@ -525,8 +502,7 @@ export class BaristaPage implements OnInit, OnDestroy {
   }
 
   private showLagTime() {
-    const device = this.brewBrewing?.brewBrewingPreparationDeviceEl
-      ?.preparationDevice as SanremoYOUDevice;
+    const device = this.machine();
     if (device) {
       const lagTimeP1 = device.getResidualLagTimeByProgram(1);
       const lagTimeP2 = device.getResidualLagTimeByProgram(2);
@@ -567,34 +543,13 @@ export class BaristaPage implements OnInit, OnDestroy {
     const preparation: Preparation = this.data.getPreparation();
     await this.uiPreparationHelper.connectDevice(preparation);
     // The machine page sets the same weights per program.
-    this.brewBrewing?.brewBrewingPreparationDeviceEl?.baristaWeightsFromMachine();
+    this.machinePart()?.baristaWeightsFromMachine();
   }
 
-  private async checkIfScaleIsConnected() {
-    const checkDevices = this.uiSettingsStorage.getSettings();
-    const scale_id: string = checkDevices.scale_id;
-    if (scale_id) {
-      //We got an scale, just needs to be connected
-    } else {
-      //We got no scale, so ask user to connect one.
-      await this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE',
-        undefined,
-        undefined,
-        true,
-      );
-      await this.connectDevice(BluetoothTypes.SCALE);
-    }
+  protected connectScale(): Promise<void> {
+    return this.devices.connect(BluetoothTypes.SCALE);
   }
-  public async connectDevice(_type: BluetoothTypes) {
-    const modal = await this.modalController.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: { bluetoothTypeSearch: _type },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
+
   private async updateSanremoYOUDoses(_doses) {
     const doses = _doses;
 

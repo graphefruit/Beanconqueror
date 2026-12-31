@@ -24,10 +24,7 @@ export class PrsPressure extends PressureDevice {
   }
 
   public connect() {
-    setTimeout(() => {
-      this.updateZero().catch(() => {});
-      void this.readBattery();
-    }, 1000);
+    setTimeout(() => void this.readBattery(), 1000);
   }
 
   public updateZero(): Promise<void> {

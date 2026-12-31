@@ -14,7 +14,7 @@
 </ion-content>
 
 <!-- From the signal of the form, so the bar shows as soon as the form is there. -->
-@if(showFooter() && brewForm(); as form) {
+@if(footerShown() && brewForm(); as form) {
 <ion-footer class="ion-no-border">
   <app-brew-bar [buttons]="form.barButtons()" [clock]="form.barClock()" [ignored]="form.barIgnored()"
                 (pressed)="barPressed($event)" />

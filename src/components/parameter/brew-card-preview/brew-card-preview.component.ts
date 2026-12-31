@@ -46,7 +46,7 @@ import { CardPreviewComponent } from '../../ui/card-preview/card-preview.compone
 import { CardValuesComponent } from '../../ui/card-values/card-values.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
-import { exampleValue } from '../brew-field-preview/brew-field-preview.component';
+import { exampleValue } from '../brew-field-examples';
 import {
   brewCardSetsOf,
   CustomParameters,

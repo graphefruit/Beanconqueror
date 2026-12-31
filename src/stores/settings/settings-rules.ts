@@ -45,6 +45,23 @@ export type SettingsPatch = Patch<ISettings>;
 export const NEW_INSTALL_SETTINGS: SettingsPatch = { wake_lock: true };
 
 /**
+ * What a new brew takes over on a new installation: the last brew, but not
+ * what was measured in it, and no rating and note when a brew is repeated.
+ * Never defaults of the classes: a preparation has the same switches, so each
+ * new one would bring them to an existing installation.
+ */
+const NEW_INSTALL_PREFILL: SettingsPatch = {
+  manage_parameters: { set_last_coffee_brew: true },
+  default_last_coffee_parameters: {
+    brew_time: false,
+    coffee_blooming_time: false,
+    coffee_first_drip_time: false,
+    brew_beverage_quantity: false,
+  },
+  repeat_coffee_parameters: { rating: false, note: false },
+};
+
+/**
  * What a new installation stores at its first start beyond the defaults of
  * `Settings`; not when only the settings went missing. The order of the
  * brew fields has to be stored then: without it, a new installation could
@@ -52,7 +69,11 @@ export const NEW_INSTALL_SETTINGS: SettingsPatch = { wake_lock: true };
  * `new Settings()` with these values, when it binds it to an account.
  */
 export function newInstallationSettings(): SettingsPatch {
-  return { ...NEW_INSTALL_SETTINGS, brew_order: newInstallBrewOrder() };
+  return {
+    ...NEW_INSTALL_SETTINGS,
+    ...NEW_INSTALL_PREFILL,
+    brew_order: newInstallBrewOrder(),
+  };
 }
 
 type Fields = Record<string, unknown>;
@@ -241,61 +262,61 @@ export function webhookDefaultWeight(
     : 0;
 }
 
-interface WebhookBrew {
-  readonly baristaMode: boolean;
-  readonly machineConnected: boolean;
-}
-
-/**
- * The webhook is for machines the app cannot stop otherwise: it stays out
- * while the app controls a connected machine, and of the barista mode.
- */
-function webhookTakesPart(
+/** Never in the barista mode, which does not use it. */
+function isWebhookOn(
   webhook: Pick<BrewByWeightWebhookConfig, 'active'> | undefined,
-  brew: WebhookBrew,
+  baristaMode: boolean,
 ): boolean {
-  return (
-    webhook?.active === true && !brew.baristaMode && !brew.machineConnected
-  );
+  return webhook?.active === true && !baristaMode;
 }
 
 /**
  * The weight at which the webhook stops a brew: the weight the brew was
  * given, else the default target weight; 0 when it does not stop it.
  */
-export function webhookTarget(
-  brew: WebhookBrew & {
-    readonly webhook:
-      | Pick<
-          BrewByWeightWebhookConfig,
-          'active' | 'url' | 'defaultTargetWeight'
-        >
-      | undefined;
-    readonly quantity: number;
-  },
-): number {
-  if (!webhookTakesPart(brew.webhook, brew) || !brew.webhook.url?.trim()) {
+export function webhookTarget(brew: {
+  readonly webhook:
+    | Pick<BrewByWeightWebhookConfig, 'active' | 'url' | 'defaultTargetWeight'>
+    | undefined;
+  readonly baristaMode: boolean;
+  /** The shot ends at its weight without the webhook, see endsAtWeight(). */
+  readonly machineEnds: boolean;
+  readonly quantity: number;
+}): number {
+  const { webhook, baristaMode, machineEnds, quantity } = brew;
+  if (
+    !isWebhookOn(webhook, baristaMode) ||
+    machineEnds ||
+    !webhook.url?.trim()
+  ) {
     return 0;
   }
-  return brew.quantity > 0 ? brew.quantity : webhookDefaultWeight(brew.webhook);
+  return quantity > 0 ? quantity : webhookDefaultWeight(webhook);
 }
 
 /**
- * Whether a finished shot teaches the webhook its lag: only a brew whose
- * stop the webhook predicted, i.e. it took part, predictive mode was on and
- * the prediction wrote its frames.
+ * Whether a finished shot teaches the webhook its lag: only one that it was
+ * called in, ahead of the weight, so that the prediction wrote its frames, and
+ * no other one did. A script that a Xenia runs at its own weight also changes
+ * how the coffee flows on after the call.
  */
-export function webhookLearns(
-  shot: WebhookBrew & {
-    readonly webhook:
-      Pick<BrewByWeightWebhookConfig, 'active' | 'predictiveMode'> | undefined;
-    readonly frames: number;
-  },
-): boolean {
+export function webhookLearns(shot: {
+  readonly webhook:
+    Pick<BrewByWeightWebhookConfig, 'active' | 'predictiveMode'> | undefined;
+  readonly baristaMode: boolean;
+  /** The webhook was called in it; else a machine or a hand has ended it. */
+  readonly called: boolean;
+  /** The app held a weight for the machine as well, for a stop or for a script. */
+  readonly machineHadWeight: boolean;
+  readonly frames: number;
+}): boolean {
+  const { webhook, baristaMode, called, machineHadWeight, frames } = shot;
   return (
-    webhookTakesPart(shot.webhook, shot) &&
-    shot.webhook.predictiveMode === true &&
-    shot.frames > 0
+    isWebhookOn(webhook, baristaMode) &&
+    called &&
+    !machineHadWeight &&
+    webhook.predictiveMode === true &&
+    frames > 0
   );
 }
 

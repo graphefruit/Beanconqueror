@@ -169,6 +169,14 @@ export class TimerComponent implements OnInit, OnDestroy {
   public changeEvent() {
     this.timerTicked.emit();
   }
+
+  /** Tells the form how far a running clock is, which it does not learn from each tick. */
+  public tellRunningTime(): void {
+    if (this.status().running) {
+      this.changeEvent();
+    }
+  }
+
   public setTime(seconds: number, milliseconds: number = 0): void {
     this.clock.show({
       seconds,

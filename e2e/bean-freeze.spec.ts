@@ -25,7 +25,7 @@ import {
   storedBeans,
   storedBeansNamed,
 } from './support/beans';
-import { brewField, saveBrew } from './support/brew-form';
+import { expectBrewFormOpen, saveBrew } from './support/brew-form';
 import { storedBrews } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { toast, toastButton } from './support/toast';
@@ -359,7 +359,7 @@ test('a frozen portion is brewed from its row and stays frozen', async ({
   const target = (await brew.boundingBox())!;
   expect(target.height).toBeGreaterThanOrEqual(40);
   await page.keyboard.press('Enter');
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await expectBrewFormOpen(page);
   await saveBrew(page);
 
   const portion = (await storedBeansNamed(page, BEANS.portion)).find(

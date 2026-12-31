@@ -91,4 +91,20 @@ describe('PiecesComponent', () => {
       true,
     ]);
   });
+
+  it('lets one piece stand out, and not the dot before it', () => {
+    const accented = TestBed.createComponent(PiecesComponent);
+    accented.componentRef.setInput('pieces', ['14 g left', 'almost empty']);
+    accented.componentRef.setInput('accentAt', 1);
+    document.body.append(accented.nativeElement as HTMLElement);
+    accented.detectChanges();
+    const weights = (selector: string) =>
+      [
+        ...(accented.nativeElement as HTMLElement).querySelectorAll(selector),
+      ].map((part) => getComputedStyle(part).fontWeight);
+
+    expect(weights('.piece')).toEqual(['400', '600']);
+    expect(weights('.dot')).toEqual(['400', '400']);
+    (accented.nativeElement as HTMLElement).remove();
+  });
 });

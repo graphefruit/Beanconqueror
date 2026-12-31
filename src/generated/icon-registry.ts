@@ -227,6 +227,70 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-no-wifi.svg',
   },
   {
+    name: 'beanconqueror-nodo-coffee-bean',
+    path: 'beanconqueror-nodo-coffee-bean.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-coffee-grinder',
+    path: 'beanconqueror-nodo-coffee-grinder.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-coffee-maker',
+    path: 'beanconqueror-nodo-coffee-maker.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-coffee',
+    path: 'beanconqueror-nodo-coffee.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-droplet',
+    path: 'beanconqueror-nodo-droplet.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-gauge',
+    path: 'beanconqueror-nodo-gauge.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-kitchen-scale-pause',
+    path: 'beanconqueror-nodo-kitchen-scale-pause.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-kitchen-scale-play',
+    path: 'beanconqueror-nodo-kitchen-scale-play.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-kitchen-scale-tare',
+    path: 'beanconqueror-nodo-kitchen-scale-tare.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-kitchen-scale',
+    path: 'beanconqueror-nodo-kitchen-scale.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-pipette',
+    path: 'beanconqueror-nodo-pipette.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-stopwatch-pause',
+    path: 'beanconqueror-nodo-stopwatch-pause.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-stopwatch-play',
+    path: 'beanconqueror-nodo-stopwatch-play.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-stopwatch',
+    path: 'beanconqueror-nodo-stopwatch.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-thermometer',
+    path: 'beanconqueror-nodo-thermometer.svg',
+  },
+  {
+    name: 'beanconqueror-nodo-water-jug',
+    path: 'beanconqueror-nodo-water-jug.svg',
+  },
+  {
     name: 'beanconqueror-order-asc',
     path: 'beanconqueror-order-asc.svg',
   },

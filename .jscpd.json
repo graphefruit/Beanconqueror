@@ -1,0 +1,25 @@
+{
+  "path": [
+    "src/stores",
+    "src/brew-session",
+    "src/app/baristamode",
+    "src/app/brew",
+    "src/components/brews"
+  ],
+  "ignore": [
+    "**/__tests__/**",
+    "**/*.spec.ts",
+    "src/app/baristamode/barista/**",
+    "src/app/baristamode/baristamode-statistics/**",
+    "src/app/brew/brew-add/**",
+    "src/app/brew/brew-beverage-quantity-calculator/**",
+    "src/app/brew/brew-brix-calculator/**",
+    "src/app/brew/brew-edit/**",
+    "src/app/brew/brew-rating/**",
+    "src/components/brews/brew-bean-parts/**",
+    "src/components/brews/brew-brewing*/**"
+  ],
+  "minTokens": 60,
+  "threshold": 0,
+  "reporters": ["console"]
+}

@@ -1,0 +1,58 @@
+@let view = recipe();
+<div
+  role="group"
+  [class]="view.grind ? 'first' : 'recipe'"
+  [class.halves]="!view.grind && !view.target"
+  [style.--digits]="digits()"
+  [attr.aria-label]="
+    (size() === 'large' ? 'BREW_DETAIL_GROUP_RESULT' : 'BREW_DETAIL_GROUP_RECIPE') | translate
+  "
+>
+  @if (view.grind; as grind) {
+    <app-plate-value class="grind" boxed [view]="grind" (told)="told.emit($event)" />
+  }
+  @if (view.dose; as dose) {
+    <app-plate-value
+      class="dose"
+      [boxed]="!!view.grind"
+      [view]="dose"
+      [size]="size()"
+      (told)="told.emit($event)"
+    />
+  }
+  @if (hasWay()) {
+    <!-- The way belongs to where it leads: a tap on it goes into the target. -->
+    <label class="way" [attr.for]="targetId">
+      <span class="ratio bq-figure">
+        @if (view.ratio; as ratio) {
+          <span class="visually-hidden"
+            >{{ 'BREW_INFORMATION_BREW_RATIO' | translate }} {{ ratio.spoken }}</span
+          >
+          <span aria-hidden="true">{{ ratio.shown }}</span>
+        }
+      </span>
+      @if (view.way === 'bar') {
+        <app-rest-bar [value]="view.share" />
+      } @else {
+        <span class="arrow" aria-hidden="true"
+          ><ion-icon name="chevron-forward-outline" [flipRtl]="true"
+        /></span>
+      }
+    </label>
+  }
+  @if (view.target; as target) {
+    <app-plate-value
+      class="target"
+      rolls
+      [boxed]="!!view.grind"
+      [class.long]="isLong()"
+      [controlId]="targetId"
+      [view]="target"
+      [size]="size()"
+      (told)="told.emit($event)"
+    />
+  }
+  @if (view.beside; as beside) {
+    <app-plate-value class="beside" [view]="beside" [size]="size()" (told)="told.emit($event)" />
+  }
+</div>

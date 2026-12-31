@@ -35,6 +35,7 @@ import {
 import { PreparationActionRunner } from '../../../../stores/preparations/preparation-action-runner';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { PreparationSortToolsComponent } from '../../preparation-sort-tools/preparation-sort-tools.component';
 import { PreparationToolsComponent } from '../preparation-tools.component';
 
@@ -45,6 +46,8 @@ const tool = (name: string, uuid: string, archived = false) => ({
 });
 
 describe('PreparationToolsComponent', () => {
+  useRunningClock();
+
   let fixture: ComponentFixture<PreparationToolsComponent>;
   let entries: ReturnType<typeof signal<IPreparation[]>>;
   let commands: jasmine.SpyObj<PreparationCommands>;

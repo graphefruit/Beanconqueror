@@ -15,6 +15,7 @@ import tseslint from 'typescript-eslint';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SESSION = 'src/brew-session/probe.ts';
+const SESSION_SERVICE = 'src/brew-session/brew-sessions.service.ts';
 const RULE = 'src/brew-session/rules/probe.ts';
 const CORE = 'src/stores/core';
 
@@ -81,6 +82,144 @@ describe('the screens and components', () => {
     assert.equal(await limit('src/services/probe.ts'), 600);
     assert.equal(await limit('src/app/app.component.ts'), undefined);
     assert.equal(await limit('src/app/new-screen/probe.spec.ts'), undefined);
+  });
+});
+
+describe('the parts of a brew that are built anew', () => {
+  const FOLDERS = [
+    'app/baristamode/barista-live',
+    'app/brew/brew-form/cards',
+    'app/brew/live',
+    'app/brew/machines/meticulous',
+    'app/brew/sheets',
+    'components/brews/devices-sheet',
+    'components/brews/graph/line-chips',
+    'components/brews/live/live-chart',
+    'components/brews/note-line',
+    'components/parameter/brew-form-preview',
+  ];
+  const DRIVERS = [
+    importOf('../../services/coffeeBluetoothDevices/coffee-bluetooth-devices'),
+    importOf('../../classes/devices'),
+    importOf('../../classes/devices/bokooScale'),
+    importOf('../../classes/preparationDevice'),
+    importOf('../../classes/preparationDevice/sanremo/sanremoYOUDevice'),
+  ];
+  const BREW = [
+    importOf('../../classes/brew/brew'),
+    "import type { Brew } from '../../classes/brew/brew';",
+  ];
+  const OPENING = [
+    "import { ModalController } from '@ionic/angular';",
+    importOf('../../components/ui/sheet/open-sheet'),
+    importOf('../../stores/brews/brew-commands'),
+    importOf('../../stores/brews/brew-save-runner'),
+  ];
+
+  test('hold no driver, but know its types', async () => {
+    const allowed = [
+      importOf('../../classes/devices/types'),
+      importOf('../../enums/preparationDevice/preparationDeviceType'),
+      "import type { Move2Params } from '../../classes/preparationDevice/move2/move2Device';",
+    ];
+    for (const folder of FOLDERS) {
+      for (const file of ['probe.component.ts', 'probe.ts']) {
+        assert.deepEqual(
+          await allowedIn(`src/${folder}/${file}`, [...allowed, ...DRIVERS]),
+          allowed,
+          `${folder}/${file}`,
+        );
+      }
+    }
+  });
+
+  test('get what they show without the brew it is from', async () => {
+    const allowed = [
+      importOf('../../interfaces/brew/iBrew'),
+      importOf('../../classes/brew/brewFlow'),
+    ];
+    for (const file of ['cards/probe.component.ts', 'probe.page.ts']) {
+      assert.deepEqual(
+        await allowedIn(`src/app/brew/brew-form/${file}`, [
+          ...allowed,
+          ...BREW,
+        ]),
+        allowed,
+        file,
+      );
+    }
+    // What saves the brew makes one of it.
+    assert.deepEqual(
+      await allowedIn('src/app/brew/brew-form/probe.ts', BREW),
+      BREW,
+    );
+  });
+
+  test('open and save nothing themselves where they stand in the form or the live view', async () => {
+    const allowed = ["import { IonIcon } from '@ionic/angular';"];
+    for (const folder of [
+      'app/brew/brew-form/cards',
+      'app/brew/brew-form/fields',
+      'app/brew/brew-form/plate',
+      'components/brews/graph/line-chips',
+      'components/brews/live/live-chart',
+      'components/brews/note-line',
+    ]) {
+      assert.deepEqual(
+        await allowedIn(`src/${folder}/probe.component.ts`, [
+          ...allowed,
+          ...OPENING,
+        ]),
+        allowed,
+        folder,
+      );
+    }
+    assert.deepEqual(
+      await allowedIn('src/app/brew/brew-form/probe.page.ts', OPENING),
+      OPENING,
+    );
+  });
+
+  test('have at most 250 lines, and 150 in a template', async () => {
+    // The length needs no types, which take seconds to read.
+    const counting = new ESLint({
+      cwd: ROOT,
+      ruleFilter: ({ ruleId }) => ruleId === 'max-lines',
+      overrideConfig: {
+        files: ['**/*.ts'],
+        languageOptions: { parserOptions: { projectService: false } },
+      },
+    });
+    const isTooLong = async (file: string, lines: readonly string[]) => {
+      const [{ messages }] = await counting.lintText(lines.join('\n'), {
+        filePath: join(ROOT, 'src/app/brew/brew-form', file),
+      });
+      assert.ok(!messages.some(({ fatal }) => fatal), `cannot parse ${file}`);
+      return messages.length > 0;
+    };
+    const code = (count: number) =>
+      Array.from({ length: count }, (_, i) => `export const line${i} = ${i};`);
+    const template = (count: number) =>
+      Array.from({ length: count }, (_, i) => `<p>${i}</p>`);
+    const withTemplate = (count: number) => [
+      '@Component({ template: `',
+      ...template(count),
+      '` })',
+      'export class Probe {}',
+    ];
+
+    assert.equal(await isTooLong('probe.ts', code(250)), false);
+    assert.equal(await isTooLong('probe.ts', code(251)), true);
+    assert.equal(await isTooLong('probe.component.html', template(150)), false);
+    assert.equal(await isTooLong('probe.component.html', template(151)), true);
+    assert.equal(
+      await isTooLong('probe.component.ts', withTemplate(150)),
+      false,
+    );
+    assert.equal(
+      await isTooLong('probe.component.ts', withTemplate(151)),
+      true,
+    );
   });
 });
 
@@ -174,6 +313,22 @@ describe('the brew session', () => {
     );
   });
 
+  test('injects where the machine of a brew is held, which knows no screen and no plugin either', async () => {
+    const injects =
+      "import { DestroyRef, effect, inject } from '@angular/core';";
+    const lines = [
+      injects,
+      importOf('../app/it'),
+      importOf('@ionic/angular'),
+      importOf('../services/uiBrewStorage'),
+    ];
+    assert.deepEqual(
+      await allowedIn('src/brew-session/machine-connections.service.ts', lines),
+      [injects],
+    );
+    assert.deepEqual(await allowedIn(SESSION, lines), []);
+  });
+
   test('knows no screen and no plugin of the app', async () => {
     const folders = [
       'app',
@@ -190,6 +345,32 @@ describe('the brew session', () => {
       ),
       [],
     );
+  });
+
+  test('meets the app in the service that opens it, and nowhere else', async () => {
+    const ofTheApp = [
+      "import { DestroyRef, effect, inject } from '@angular/core';",
+      "import { Platform } from '@ionic/angular';",
+      "import { TranslateService } from '@ngx-translate/core';",
+      importOf(
+        '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service',
+      ),
+    ];
+    assert.deepEqual(
+      await allowedIn(SESSION_SERVICE, [
+        ...ofTheApp,
+        "import { ChangeDetectorRef } from '@angular/core';",
+        "import { ModalController } from '@ionic/angular';",
+        importOf('@capacitor/app'),
+        importOf('../app/brew/it'),
+        importOf('../components/it'),
+        importOf('../native/it'),
+        importOf('../services/queueService/queue-service.service'),
+        importOf('../services/uiBrewStorage'),
+      ]),
+      ofTheApp,
+    );
+    assert.deepEqual(await allowedIn(SESSION, ofTheApp), []);
   });
 });
 

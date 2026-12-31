@@ -85,19 +85,21 @@ function changedAfter(path: string, time: number): string | undefined {
 /**
  * Why the build in `root` must not be tested, or undefined when it can be. Tests reach into the
  * app through Angular's development hooks (`ng.getComponent`), which a production build lacks,
- * and a build older than its sources would test code that is no longer there.
+ * and a build older than its sources would test code that is no longer there. `command` makes a
+ * build that can be tested.
  */
 export function buildProblem(
   root: string,
   sources: readonly string[],
+  command = 'pnpm run build',
 ): string | undefined {
   const index = join(root, 'index.html');
   if (!isFile(index)) {
-    return `No app build in ${root}. Run "pnpm run build" first.`;
+    return `No app build in ${root}. Run "${command}" first.`;
   }
   // The production configuration hashes file names; the development build keeps main.js.
   if (!isFile(join(root, 'main.js'))) {
-    return `The build in ${root} is not a development build. Run "pnpm run build".`;
+    return `The build in ${root} is not a development build. Run "${command}".`;
   }
   const built = statSync(index).mtimeMs;
   const stale = sources
@@ -105,7 +107,7 @@ export function buildProblem(
     .map((source) => changedAfter(source, built))
     .find(Boolean);
   if (stale) {
-    return `${stale} changed after the build in ${root}. Run "pnpm run build" again.`;
+    return `${stale} changed after the build in ${root}. Run "${command}" again.`;
   }
   return undefined;
 }

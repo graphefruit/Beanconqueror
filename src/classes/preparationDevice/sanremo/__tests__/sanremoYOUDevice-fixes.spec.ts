@@ -128,6 +128,26 @@ describe('SanremoYOUDevice start, keep-alive and frames', () => {
     });
   });
 
+  describe('the log of the app', () => {
+    it('has every report as the machine sent it, also what the app does not read', () => {
+      void device.connectToSocket();
+      const reports = [
+        '{"status":1,"groupStatus":0,"pumpPress":12,"tempBoilerCoffe":93}',
+        '{"status":1,"groupStatus":1,"pumpPress":90,"counterVol":125,"new":[7]}',
+        '{"key":220,"success":true}',
+        '{"key":300}',
+      ];
+
+      reports.forEach((data) => socket.onmessage({ data }));
+
+      const log = UILog.getInstance() as jasmine.SpyObj<UILog>;
+      const told = log.info.calls
+        .allArgs()
+        .filter(([, what]) => what === 'Message from server:');
+      expect(told.map(([, , report]) => report)).toEqual(reports);
+    });
+  });
+
   describe('standby', () => {
     it('names turnOffMachine in the log when the machine cannot be reached', async () => {
       fetch.and.rejectWith(new Error('connection refused'));

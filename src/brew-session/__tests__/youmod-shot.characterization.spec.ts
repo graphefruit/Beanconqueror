@@ -1,6 +1,7 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BrewSessionDriver } from './brew-session-driver';
+import { weighed } from './brew-in-numbers';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
   SanremoStub,
   SHOT_ENDED,
@@ -8,7 +9,10 @@ import {
   START_P1,
   STOP_P1,
 } from './machine-stubs';
+import { RecordedScale } from './recorded-devices';
+import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { twoScales } from './two-scales';
 import { useBrewSession } from './use-brew-session';
 import {
   ESCAPE,
@@ -47,6 +51,7 @@ const STOPPED_AT_36: readonly [ms: number, command: string][] = [
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
+    test,
     expectUnseen,
     openBaristaMode,
     openEspresso,
@@ -68,20 +73,20 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
     });
 
-    it('is told the weight of the cup after a "Done" as well', async () => {
+    test('is told the weight of the cup after a "Done" as well', async () => {
       await startEspresso({ machine: new YoumodStub() });
       await driver.play(stopAtWeight, { to: 33_000 });
       await driver.press('finish');
       await driver.wait(5000);
-      expect(driver.result().brew.brew_beverage_quantity).toBe(33.5);
+      expect(driver.result().brew.brew_beverage_quantity).toBe(34.1);
       expect(commands()).toEqual([
         START_P1,
         STOP_P1,
-        ...teaDoses(ESCAPE, 13, 4, ESCAPE, 14, 36),
+        ...teaDoses(ESCAPE, 13, 4, ESCAPE, 14, 42),
       ]);
     });
 
-    it('is told no weight of a revision that does not know it', async () => {
+    test('is told no weight of a revision that does not know it', async () => {
       await startEspresso({
         machine: new YoumodStub({ stopAtWeight: 36, revision: 157 }),
       });
@@ -90,7 +95,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([START_P1, STOP_P1, HOLD, LET_GO]);
     });
 
-    it('is told no weight when its program ended by itself', async () => {
+    test('is told no weight when its program ended by itself', async () => {
       const machine = new YoumodStub();
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 33_000 });
@@ -152,6 +157,50 @@ describe('Brew session', () => {
         leaveScreen();
       });
 
+      describe('and that is slow to hear it', () => {
+        let leaveScreen: () => void;
+
+        beforeEach(async () => {
+          const machine = new YoumodStub({ stopAtWeight: 36 });
+          await openEspresso({ machine });
+          leaveScreen = driver.shareMachine();
+          await driver.wait(2000);
+          machine.answersAfter = 1000;
+          await driver.press('start');
+          await driver.press('finish');
+          expect(commands()).toEqual([]);
+        });
+
+        afterEach(() => leaveScreen());
+
+        it('is stopped by a "Done" from before its start has gone out', async () => {
+          await driver.wait(10_000);
+          expect(commands()).toEqual([HOLD, START_P1, STOP_P1, LET_GO]);
+        });
+
+        it('is stopped also when the form is left after that "Done"', async () => {
+          await driver.leave();
+          await driver.wait(10_000);
+          expect(commands()).toEqual([HOLD, START_P1, STOP_P1, LET_GO]);
+        });
+      });
+
+      it('is told nothing of a scale that has sent no weight, and nothing of a cup', async () => {
+        const scale = new RecordedScale();
+        scale.silent = true;
+        const machine = new YoumodStub({ stopAtWeight: 36 });
+        await openEspresso({ machine, scale });
+        const leaveScreen = driver.shareMachine();
+        await driver.wait(2000);
+        await driver.enter('beverageQuantity', '36');
+        await driver.press('start');
+        await driver.wait(15_000);
+        await driver.press('finish');
+        await driver.wait(5000);
+        expect(commands()).toEqual([START_P1, STOP_P1]);
+        leaveScreen();
+      });
+
       it('is told nothing without a weight to stop at', async () => {
         const machine = new YoumodStub();
         await openEspresso({ machine });
@@ -164,7 +213,55 @@ describe('Brew session', () => {
       });
     });
 
-    it('is told nothing at all when the app only records', async () => {
+    test('is told that the app lets go when the form is left after the shot', async () => {
+      const machine = new YoumodStub({ stopAtWeight: 36 });
+      await startEspresso({ machine });
+      const coffee = weighed(12, (second) => 2 * second);
+      await driver.play(coffee, { to: 10_000 });
+      machine.endShot();
+      // It still drips.
+      await driver.play(coffee, { from: 10_000 });
+      expect(commands()).toEqual([START_P1, HOLD]);
+      await driver.leave();
+      await driver.wait(3000);
+      expect(commands()).toEqual([START_P1, HOLD, LET_GO]);
+    });
+
+    describe('whose scale is lost while another one connects, which the brew does not read', () => {
+      const changeScale = async () => {
+        await driver.disconnectScale();
+        await driver.connectScale(new RecordedScale('other'));
+      };
+      const start = (machine: YoumodStub) =>
+        startEspresso({
+          machine,
+          settings: {
+            ...ENDS_WHEN_DRY,
+            ...twoScales({ espresso: 'scale', filter: 'other' }),
+          },
+        });
+
+      test('is not told that the app holds a weight', async () => {
+        const machine = new YoumodStub({ stopAtWeight: 36 });
+        await start(machine);
+        await driver.wait(10_000);
+        await changeScale();
+        machine.endShot();
+        await driver.wait(10_000);
+        expect(commands()).toEqual([START_P1]);
+      });
+
+      test('is told no weight of the cup', async () => {
+        await start(new YoumodStub({ stopAtWeight: 36 }));
+        await driver.play(stopAtWeight, { to: 34_500 });
+        await changeScale();
+        await driver.press('finish');
+        await driver.wait(5000);
+        expect(commands()).toEqual([START_P1, STOP_P1, HOLD, LET_GO]);
+      });
+    });
+
+    test('is told nothing at all when the app only records', async () => {
       const machine = new YoumodStub({ mode: LISTENING, stopAtWeight: 36 });
       await awaitShot({ machine });
       machine.pressProgram(1);
@@ -224,7 +321,7 @@ describe('Brew session', () => {
   });
 
   describe('a shot in the barista mode with a YOUmod', () => {
-    it('is told every eight seconds, and not during the shot, that the app holds a weight', async () => {
+    test('is told every eight seconds, and not during the shot, that the app holds a weight', async () => {
       const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
       await openBaristaMode({ machine });
       await driver.wait(20_000);
@@ -242,28 +339,113 @@ describe('Brew session', () => {
       // For the next shot, once the weight is told, and eight seconds after the reset.
       expect(received().slice(3 + length)).toEqual([
         [39898, HOLD],
-        [46648, HOLD],
+        [46798, HOLD],
       ]);
     });
 
-    it('is told nothing without a weight for any of its programs', async () => {
+    describe('keeps the limit of the machine while the scale has sent no weight since it connected', () => {
+      const open = async (scale: RecordedScale) => {
+        const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
+        await openBaristaMode({ machine, scale });
+        return machine;
+      };
+      const holds = () => commands().filter((command) => command === HOLD);
+      /** Its next weight is said to the machine with the next check. */
+      const expectHeldOnce = async (scale: RecordedScale) => {
+        const { length } = holds();
+        scale.silent = false;
+        await driver.wait(1100);
+        expect(commands().at(-1)).toBe(HOLD);
+        expect(holds().length).toBe(length + 1);
+      };
+
+      test('before the first shot', async () => {
+        const scale = new RecordedScale();
+        scale.silent = true;
+        await open(scale);
+        await driver.wait(20_000);
+        expect(commands()).toEqual([]);
+        await expectHeldOnce(scale);
+      });
+
+      test('between two shots', async () => {
+        const scale = new RecordedScale();
+        const machine = await open(scale);
+        machine.pressProgram(1);
+        await driver.play(stopAtWeight);
+        await driver.wait(10_000);
+        expect(commands().at(-1)).toBe(HOLD);
+        const { length } = holds();
+
+        await driver.disconnectScale();
+        const back = scale.connectedAgain();
+        back.silent = true;
+        await driver.connectScale(back);
+        await driver.wait(20_000);
+        expect(commands().at(-1)).toBe(LET_GO);
+        expect(holds().length).toBe(length);
+        await expectHeldOnce(back);
+      });
+
+      test('though its driver answers the tare of a page that opens with 0 g', async () => {
+        const scale = new RecordedScale();
+        scale.silent = true;
+        await open(scale);
+        expect(scale.commands).toContain('TARE');
+        await driver.wait(9000);
+        expect(commands()).toEqual([]);
+      });
+    });
+
+    it('is stored and shown under no program when it came from a place that reports none', async () => {
+      const machine = new YoumodStub({
+        stored: { stopAtWeightP1: 36 },
+        placeReports: 0,
+      });
+      const scale = new RecordedScale();
+      await openBaristaMode({ machine, scale });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(3000);
+      expect(driver.barista.lastShot().program).toBe('P1');
+      scale.put({ brew: 0 });
+      machine.pressPlace();
+      await driver.play(fastShot, { to: 9000 });
+      machine.endShot();
+      await driver.play(fastShot, { from: 9000 });
+      await driver.wait(3000);
+      expect(
+        driver
+          .result()
+          .shots.map(({ brew }) => [
+            brew.pressure_profile,
+            brew.desired_beverage_quantity,
+            brew.brew_beverage_quantity,
+            brew.stopped_by_weight,
+          ]),
+      ).toEqual([
+        ['P1', 36, 35.7, true],
+        ['', 0, 35.7, false],
+      ]);
+      expect(driver.barista.lastShot()).toEqual(
+        jasmine.objectContaining({ program: undefined, grams: 35.7 }),
+      );
+    });
+
+    test('is told nothing without a weight for any of its programs', async () => {
       const machine = new YoumodStub({ stored: { stopAtWeightP1: 0 } });
       await openBaristaMode({ machine });
       await driver.wait(20_000);
       expect(received()).toEqual([]);
     });
 
-    itKnownWrong(
-      'is told that the app lets go when the page is left',
-      'the connection ends first, so it counts on the app for another twenty seconds',
-      async () => {
-        const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
-        await openBaristaMode({ machine });
-        await driver.wait(3000);
-        await driver.leave();
-        await driver.wait(3000);
-        expect(commands()).toEqual([HOLD, LET_GO]);
-      },
-    );
+    test('is told that the app lets go when the page is left', async () => {
+      const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
+      await openBaristaMode({ machine });
+      await driver.wait(3000);
+      await driver.leave();
+      await driver.wait(3000);
+      expect(commands()).toEqual([HOLD, LET_GO]);
+    });
   });
 });

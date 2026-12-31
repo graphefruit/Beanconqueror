@@ -1,4 +1,4 @@
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import type { Suppliers } from '../../../brew-session/rules/measure-sources';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IBrewGraphs } from '../../../interfaces/brew/iBrewGraphs';
 import type { ISettings } from '../../../interfaces/settings/iSettings';
@@ -92,7 +92,7 @@ export interface LiveCurve {
   readonly custom: boolean;
 }
 
-/** The fixed series the connected devices deliver, for the chips of the brew form. */
+/** The fixed series that the brew form has chips for. */
 export interface DeliveredCurves {
   readonly ids: ReadonlySet<SeriesId>;
   /** Names them in the language of the app, also before their series are set up. */
@@ -134,129 +134,74 @@ export function liveCurves(
   return [...fixed, ...custom];
 }
 
-/** Series the brew form starts with hidden, per settings.graph of its preparation style. */
-export function initiallyHidden(
+/**
+ * Series that the brew form hides: those that the user has switched off there, and of
+ * the ones left as they were, what settings.graph of the preparation style hides.
+ */
+export function seriesToHide(
   defs: readonly SeriesDef[],
   graphSettings: IBrewGraphs,
+  switched: ReadonlyMap<SeriesId, boolean>,
 ): Set<SeriesId> {
   return new Set(
     defs
-      .filter((def) => !initiallyVisible(def, graphSettings))
+      .filter(
+        (def) =>
+          !(switched.get(def.id) ?? initiallyVisible(def, graphSettings)),
+      )
       .map((def) => def.id),
   );
 }
 
-/** The devices the brew form has connected, as its chips ask for them. */
-export interface ConnectedDevices {
-  scale: boolean;
-  scaleTwoWeights: boolean;
-  pressure: boolean;
-  temperature: boolean;
-  /** Type of the connected machine, undefined without one. */
-  machine: PreparationDeviceType | undefined;
-  style: PREPARATION_STYLE_TYPE | undefined;
-}
+/** The live series of each value that a brew can have. */
+const SERIES_OF: Readonly<Record<keyof Suppliers, readonly SeriesId[]>> = {
+  weight: ['weight', 'flowPerSecond', 'realtimeFlow'],
+  secondWeight: ['weightSecond', 'realtimeFlowSecond'],
+  pressure: ['pressure'],
+  temperature: ['temperature'],
+  water: ['waterDispensed', 'waterDispensedFlowSecond'],
+};
 
 /**
- * The live series the connected devices deliver, by the rules of the chips,
- * so the graph shows their axes before the first sample.
+ * The live series of the values that somebody delivers, for the chips, and so
+ * that the graph shows their axes before the first sample.
  */
-export function awaitedLiveSeries(devices: ConnectedDevices): Set<SeriesId> {
-  const { machine } = devices;
-  const ids: SeriesId[] = [];
-  if (devices.scale || machine === PreparationDeviceType.METICULOUS) {
-    ids.push('weight', 'flowPerSecond', 'realtimeFlow');
-  }
-  if (
-    (devices.pressure && devices.style === PREPARATION_STYLE_TYPE.ESPRESSO) ||
-    machine !== undefined
-  ) {
-    ids.push('pressure');
-  }
-  if (
-    devices.temperature ||
-    (machine !== undefined && machine !== PreparationDeviceType.METICULOUS)
-  ) {
-    ids.push('temperature');
-  }
-  if (
-    machine === PreparationDeviceType.SANREMO_YOU ||
-    machine === PreparationDeviceType.GAGGIMATE
-  ) {
-    ids.push('waterDispensed');
-  }
-  if (machine === PreparationDeviceType.SANREMO_YOU) {
-    ids.push('waterDispensedFlowSecond');
-  }
-  if (devices.scaleTwoWeights) {
-    ids.push('weightSecond', 'realtimeFlowSecond');
-  }
-  return new Set(ids);
+export function awaitedLiveSeries(suppliers: Suppliers): SeriesId[] {
+  return Object.entries(SERIES_OF).flatMap(([value, ids]) =>
+    suppliers[value as keyof Suppliers] === null ? [] : ids,
+  );
 }
 
 /**
- * Width of each live value tile in the 12-column grid: the scale fills two
- * tiles, pressure (espresso only) and temperature one each.
+ * Width of each live value tile in the 12-column grid: a weight fills two
+ * tiles, pressure and temperature one each.
  */
-export function liveTileColumns(
-  devices: Omit<ConnectedDevices, 'scaleTwoWeights'>,
-): number {
-  const { machine } = devices;
-  if (machine === PreparationDeviceType.METICULOUS) {
-    return 4;
-  }
-  const pressure =
-    (devices.pressure || machine !== undefined) &&
-    devices.style === PREPARATION_STYLE_TYPE.ESPRESSO;
-  const temperature = devices.temperature || machine !== undefined;
-  const tiles =
-    (devices.scale ? 2 : 0) + (pressure ? 1 : 0) + (temperature ? 1 : 0);
-  if (tiles >= 4) {
-    return 3;
-  }
-  if (tiles === 3) {
-    return 4;
-  }
-  if (tiles === 2) {
-    return 6;
-  }
-  return 12;
-}
-
-/** Which kinds of sensor the brew form shows a reference line for. */
-export interface ReferenceSensors {
-  pressure: boolean;
-  temperature: boolean;
+export function liveTileColumns({
+  weight,
+  pressure,
+  temperature,
+}: Suppliers): number {
+  const tiles = [weight, weight, pressure, temperature].filter(
+    (from) => from !== null,
+  ).length;
+  return 12 / Math.max(tiles, 1);
 }
 
 /**
- * The reference series drawn under the live graph, as the brew form had them:
- * weight, flow and water always, pressure and temperature only with such a
- * sensor, a custom metric only next to a live one of the same key, and the
- * second scale never.
+ * The reference series drawn under the live graph: each line that the reference has, also
+ * of a value that nothing measures in this brew. But a custom metric only next to a live
+ * one of the same key, and the second scale never.
  */
 export function shownReferenceDefs(
   references: readonly SeriesDef[],
   live: readonly SeriesDef[],
-  sensors: ReferenceSensors,
 ): SeriesDef[] {
   const liveIds = new Set(live.map((def) => def.id));
-  return references.filter((def) => {
-    if (isCustomId(def.id)) {
-      return liveIds.has(def.id);
-    }
-    switch (def.id) {
-      case 'pressure':
-        return sensors.pressure;
-      case 'temperature':
-        return sensors.temperature;
-      case 'weightSecond':
-      case 'realtimeFlowSecond':
-        return false;
-      default:
-        return true;
-    }
-  });
+  return references.filter(({ id }) =>
+    isCustomId(id)
+      ? liveIds.has(id)
+      : id !== 'weightSecond' && id !== 'realtimeFlowSecond',
+  );
 }
 
 /** What decides the visible time range of the live graph. */

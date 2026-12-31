@@ -50,6 +50,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { WaterStore } from '../../../stores/waters/water.store';
 import { accessibleName } from '../../../test-utils';
+import { runFramesAtOnce } from '../../../test-utils/frames-at-once';
 import { until } from '../../../test-utils/settings-section-harness';
 import { AppComponent } from '../../app.component';
 import { LogContentComponent } from '../../info/log/log-content.component';
@@ -160,6 +161,7 @@ describe('ProfilePage', () => {
   }
 
   beforeEach(() => {
+    runFramesAtOnce();
     settings = new Settings();
     preparations = [];
     mills = [];

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { defineCustomElement as defineItem } from '@ionic/core/components/ion-item.js';
 import { defineCustomElement as defineList } from '@ionic/core/components/ion-list.js';
 
+import { runFramesAtOnce } from '../../test-utils/frames-at-once';
 import { ItemButtonDirective } from '../item-button.directive';
 
 @Component({
@@ -60,6 +61,7 @@ describe('ItemButtonDirective', () => {
   });
 
   beforeEach(async () => {
+    runFramesAtOnce();
     fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
     await fixture.whenStable();

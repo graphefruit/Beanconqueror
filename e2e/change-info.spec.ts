@@ -40,8 +40,8 @@ test('entries added through the app carry change info of this device', async ({
     expect(config.created_at, key).toBeGreaterThanOrEqual(start);
     expect(config.created_at, key).toBeLessThanOrEqual(end);
     // The unix timestamp keeps its meaning (seconds of the creation). A brew
-    // takes the date its form shows, set when the form opens, so it may lie
-    // before the stored creation by the time spent in the form.
+    // takes the start of its timer where one ran, so it may lie before the
+    // stored creation by the time the brew took.
     expect(config.unix_timestamp * 1000, key).toBeGreaterThanOrEqual(start);
     expect(config.unix_timestamp, key).toBeLessThanOrEqual(
       Math.floor(config.created_at! / 1000),

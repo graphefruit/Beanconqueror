@@ -253,8 +253,9 @@ export class BrewScaleRowComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
+  /** The connected one as the connection message names it, so it is heard once. */
   private readonly title = (id: string): string =>
-    scaleTitle(this.settings(), id);
+    scaleTitle(this.settings(), id, this.deviceState.scale());
   private readonly setups = computed(() => readSetups(this.settings()));
 
   /** How the search for the scale of the brew stands. */

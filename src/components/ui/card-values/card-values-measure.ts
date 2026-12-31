@@ -1,3 +1,4 @@
+import type { ValueFigure } from '../../../interfaces/i18n/sentence';
 import { CellWidths, tooWide } from './card-values-rules';
 
 /** Minimal shape of a card value needed to key its measured natural width. */
@@ -5,12 +6,12 @@ export interface MeasurableCardValue {
   readonly key: string;
   readonly label: string;
   readonly shown: string;
-  readonly figure?: { readonly number: string; readonly unit: string };
+  readonly figure?: ValueFigure;
   readonly star?: boolean;
   readonly wide?: boolean;
   readonly parts?: readonly {
     readonly shown: string;
-    readonly figure?: { readonly number: string; readonly unit: string };
+    readonly figure?: ValueFigure;
   }[];
   readonly joint?: string;
   readonly clamp?: boolean;

@@ -117,6 +117,18 @@ export function installedBurr<M extends BurrMill>(
 }
 
 /**
+ * The burrs a repeated brew takes over from the one it repeats; none when they
+ * are archived. Without burrs a brew gets the installed ones when it is saved.
+ */
+export function takenBurr(
+  mill: BurrMill,
+  brew: BrewBurrFields,
+): string | undefined {
+  const burr = burrOfBrew(mill, brew);
+  return burr?.archived === true ? undefined : burr?.config.uuid;
+}
+
+/**
  * The `mill_burr` a brew is saved with; undefined for the base burrs and for
  * grinders without burrs. A new brew keeps active burrs of its grinder, else
  * gets the installed ones. An edited brew keeps its burrs, whatever they

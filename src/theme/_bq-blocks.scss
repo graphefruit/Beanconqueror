@@ -1,3 +1,4 @@
+@use 'field-box';
 @use 'field-label';
 @use 'bq-mode-colours' as mode;
 
@@ -401,6 +402,71 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
+  // The bar at the top of a dark head (`app-header` with `dark`): 2 apart, a
+  // symbol of 24 in a target of 44, a word such as "Save" in the ink of the
+  // head. What is pressed gets a ground.
+  app-header.bq-on-head ion-buttons {
+    gap: calc(var(--bq-space-1) / 2);
+
+    ion-button {
+      --padding-start: var(--bq-space-2);
+      --padding-end: var(--bq-space-2);
+      --padding-top: 0;
+      --padding-bottom: 0;
+      --border-radius: var(--bq-radius-pill);
+      --background-activated: var(--bq-surface-fill);
+      --background-activated-opacity: 1;
+      --color: var(--bq-text-primary);
+      height: auto;
+      min-height: var(--bq-touch-target);
+      margin: 0;
+      font-size: var(--bq-type-head-action);
+      font-weight: 600;
+      letter-spacing: normal;
+
+      // Inside its target, as the bar ends close below that.
+      &.ion-focused {
+        --box-shadow: inset 0 0 0 var(--bq-focus-ring-width)
+          var(--bq-focus-ring);
+      }
+    }
+
+    ion-button.button-has-icon-only {
+      --padding-start: 0;
+      --padding-end: 0;
+      width: var(--bq-touch-target);
+      min-width: var(--bq-touch-target);
+      height: var(--bq-touch-target);
+
+      ion-icon {
+        width: var(--bq-space-6);
+        height: var(--bq-space-6);
+      }
+    }
+
+    @container bq-dark-header (max-width: 22.45em) {
+      ion-button {
+        --padding-start: var(--bq-space-1);
+        --padding-end: var(--bq-space-1);
+      }
+    }
+  }
+
+  // What stands in the place of the title once the head has rolled away: each
+  // line ends in an ellipsis.
+  app-header.bq-on-head [header-running] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // An iPhone shows a strip of the page above the app, below its clock and
+  // signs. Over a dark head the app casts the colour of that on it
+  // (ThemeService.darkenStatusBar()).
+  &.bq-dark-status-bar ion-app {
+    box-shadow: 0 calc(-1 * env(safe-area-inset-top)) var(--bq-head);
+  }
+
   // ── Head above a card of rows, its count at the end (V5 T9, T11) ──────────
   .bq-rows-head {
     display: flex;
@@ -536,6 +602,121 @@ $bq-page: ':where(.bq-page):is(html *)';
   // An action rather than a choice, e.g. "Edit roast ›".
   .bq-pick-action {
     font-weight: 600;
+  }
+
+  // The same as a box, like the fields around it (`app-cell` with `box`): its
+  // label, then a `bq-pick-line` on the lower edge with the value and, where
+  // both fit, a quiet note beside it; › on the last line. In a grid of boxes a
+  // name asks for more room than a number.
+  .bq-pick.box {
+    --bq-pick-sign: clamp(var(--bq-space-4) + var(--bq-space-1), 1.25rem, 30px);
+    position: relative;
+    flex: 1 1 max(9.5em, var(--bq-box-width, 0px));
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 0;
+    @include field-box.box;
+
+    &.wide {
+      flex-basis: 100%;
+    }
+
+    &:focus-visible {
+      @include field-box.focus;
+    }
+
+    .bq-pick-label {
+      @include field-box.label-size;
+      @include field-box.label-breaks;
+    }
+
+    .bq-pick-line {
+      flex: none;
+      padding-inline-end: var(--bq-pick-sign);
+    }
+
+    .bq-pick-value {
+      flex: 1 1 auto;
+      min-width: 0;
+      hyphens: manual;
+      overflow-wrap: break-word;
+      @include field-box.words;
+
+      &.empty {
+        @include field-box.no-value;
+      }
+    }
+
+    .bq-pick-note {
+      margin-inline-end: calc(var(--bq-space-1) * 1.5);
+      @include field-box.label-size;
+    }
+
+    > ion-icon {
+      position: absolute;
+      inset-block-end: calc(
+        var(--bq-space-1) + 0.75rem - var(--bq-pick-sign) / 2
+      );
+      inset-inline-end: calc(var(--bq-space-1) * 2.25);
+      width: var(--bq-pick-sign);
+      height: var(--bq-pick-sign);
+    }
+  }
+
+  // The keys at the end of a box (`app-cell` with `box`): a sign in a circle of
+  // 44 without an edge, e.g. of a clock …
+  app-cell.box button[bqEnd] {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    padding: 0;
+    border: 0;
+    border-radius: var(--bq-radius-pill);
+    background: transparent;
+    color: var(--bq-text-primary);
+    font: inherit;
+    cursor: pointer;
+
+    ion-icon {
+      width: clamp(var(--bq-space-6), 1.5rem, 36px);
+      height: clamp(var(--bq-space-6), 1.5rem, 36px);
+      color: inherit;
+    }
+
+    &:active {
+      background: var(--bq-surface-fill);
+    }
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  }
+
+  // … or a word in a pill of 36, touched on 44, e.g. "Read".
+  app-cell.box button.bq-outline-pill[bqEnd] {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--bq-space-1) * 1.25);
+    width: auto;
+    height: auto;
+    min-height: calc(var(--bq-space-1) * 9);
+    margin: calc(var(--bq-space-1) * 1.25);
+    margin-block-end: calc(var(--bq-space-1) * 0.75);
+    padding: var(--bq-space-1) var(--bq-space-3);
+    border: var(--bq-field-border-width) solid var(--bq-border-field);
+    background: var(--bq-surface-card);
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: 1.2;
+
+    ion-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
   }
 
   // A row cell at large text: the value below its label at the text edge
@@ -1089,6 +1270,168 @@ $bq-page: ':where(.bq-page):is(html *)';
     --height: 100%;
   }
 
+  // A sheet that ends above what stays in use below it, the bar of a brew that
+  // runs (`above` of openSheet). Its host has the rest of the screen, so the
+  // dimming ends there, too, and nothing in it keeps clear of the home bar.
+  ion-modal.bq-sheet.bq-sheet--above {
+    --bq-sheet-inset: 0px;
+    --ion-backdrop-color: var(--bq-brew-scrim-color);
+    --ion-backdrop-opacity: var(--bq-brew-scrim-opacity);
+    bottom: var(--bq-sheet-above);
+
+    // Takes the taps beside the sheet, which its backdrop lets through.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: auto;
+    }
+
+    .ion-page {
+      --ion-safe-area-bottom: 0px;
+      padding-bottom: 0;
+    }
+  }
+
+  // A sheet in the form of a brew (`flat` of openSheet): as light as a card, at
+  // most 600 wide on a phone in landscape as well, and as high as the screen
+  // lets it be. Its rows stand on it without a card, their words at the edge of
+  // the title; the pressed ground, the ring and the line of a row reach beyond
+  // them.
+  ion-modal.bq-sheet.bq-sheet--flat {
+    --bq-surface-sheet: var(--bq-surface-card);
+    --width: min(100%, var(--bq-sheet-max-width));
+
+    // One line between two rows, whether Ionic draws it or the block of a choice.
+    --bq-border-subtle: var(--bq-card-line);
+    --ion-item-border-color: var(--bq-card-line);
+
+    // What can be chosen or switched on has the edge of a field; off, a switch
+    // is empty but for a small knob of ink.
+    --bq-control-border: var(--bq-border-field);
+    --bq-control-toggle-off: var(--bq-surface-card);
+    --bq-control-toggle-off-border: var(--bq-border-field);
+    --bq-control-handle: var(--bq-text-secondary);
+    --bq-toggle-width: 46px;
+    --bq-toggle-height: 28px;
+    --bq-toggle-handle-size: 22px;
+    --bq-toggle-border-width: 2px;
+
+    // With a search or a folded part it is as high from the start as it gets, so
+    // the field stays under the finger while the list below it gets shorter, and
+    // what is on top stays where it is while a part unfolds.
+    &:has(ion-searchbar, app-fold-section) {
+      --height: 100%;
+    }
+
+    &:not(.bq-sheet--tall, :has(ion-searchbar, app-fold-section)) {
+      --max-height: calc(
+        100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
+      );
+    }
+
+    // A search has the edge of a field and no ground of its own, and it reaches
+    // from the edge of the title to that of the ✕.
+    ion-searchbar.bq-search {
+      --background: transparent;
+      width: auto;
+      margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
+      padding: 0;
+
+      .searchbar-input {
+        min-height: var(--bq-touch-target);
+        border-color: var(--bq-border-field);
+      }
+    }
+
+    // A slider keeps its knobs within the edges of the words, at both ends alike,
+    // in a row or without one.
+    ion-range {
+      padding-inline: calc(var(--knob-size) / 2);
+    }
+
+    // Chosen or switched on is red here, in every row. The marks keep their size
+    // at large text, so the names get the room.
+    ion-radio {
+      --border-width: var(--bq-control-border-width);
+      --color-checked: var(--bq-action-primary);
+
+      &::part(container) {
+        width: 22px;
+        height: 22px;
+      }
+    }
+
+    ion-checkbox {
+      --size: 26px;
+      --checkbox-background-checked: var(--bq-action-primary);
+      --border-color-checked: var(--bq-action-primary);
+      --checkmark-color: var(--bq-action-primary-contrast);
+    }
+
+    ion-toggle {
+      --track-background-checked: var(--bq-action-primary);
+      --handle-background-checked: var(--bq-action-primary-contrast);
+      --handle-box-shadow: none;
+
+      &:not(.toggle-checked)::part(handle) {
+        transform: scale(0.73);
+      }
+    }
+
+    ion-list.bq-rows {
+      --row-reach: calc(var(--bq-space-1) * 2.5);
+      --bq-radius-card: var(--bq-radius-tile);
+      margin-inline: calc(var(--bq-gutter) - var(--row-reach));
+      border: 0;
+      box-shadow: none;
+      // A short word of a name goes to the next line whole.
+      hyphenate-limit-chars: 11 4 4;
+      -webkit-hyphenate-limit-before: 4;
+      -webkit-hyphenate-limit-after: 4;
+
+      ion-item {
+        --padding-start: var(--row-reach);
+        --inner-padding-end: var(--row-reach);
+        --background-activated: var(--bq-surface-fill);
+        --background-activated-opacity: 1;
+        --background-focused-opacity: 0;
+      }
+
+      ion-item:not(.item-lines-none, :last-of-type) {
+        --border-width: 0 0 1px;
+        --inner-border-width: 0;
+      }
+
+      // The ring goes round the row, not round the mark in it as well.
+      ion-item.ion-focused
+        > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+        outline: none;
+      }
+
+      // The name leads its row; what stands below it is quiet.
+      :is(.name, .label, .choice-label),
+      :is(ion-toggle, ion-checkbox)::part(label) {
+        font-weight: 600;
+      }
+
+      &.bq-choice-rows .label {
+        font-size: var(--bq-type-body);
+      }
+
+      .radio-label-placement-end::part(label),
+      .checkbox-label-placement-end::part(label) {
+        margin-inline-start: var(--bq-space-3);
+      }
+
+      // Not at rest: a rounded row bends the line below it.
+      ion-item:is(.ion-focused, .ion-activated)::part(native),
+      ion-item > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+        border-radius: var(--bq-radius-tile);
+      }
+    }
+  }
+
   // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
   // entries scroll within.
   ion-modal.bq-action-sheet {
@@ -1121,6 +1464,16 @@ $bq-page: ':where(.bq-page):is(html *)';
     // !important), so the dialog is rounded on its part.
     &::part(content) {
       border-radius: var(--bq-radius-card);
+    }
+  }
+
+  // A sheet in the form of a brew has a wider edge as a dialog.
+  &.bq-tablet ion-modal.bq-sheet.bq-sheet--flat:not(.modal-sheet) {
+    --width: min(520px, calc(100% - 2 * var(--bq-space-8)));
+    --max-height: calc(100% - 2 * var(--bq-space-6));
+
+    .ion-page {
+      --bq-gutter: var(--bq-space-6);
     }
   }
 
@@ -1302,6 +1655,54 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-primary);
     font-size: var(--bq-type-caption);
     font-variant-numeric: tabular-nums;
+  }
+
+  // ── A number that is measured or set ──────────────────────────────────────
+  // In the digits font, each digit as wide as the next, so a value that runs
+  // does not jump; its size comes from its place. The unit stays small and
+  // quiet behind it: <span class="bq-figure">36.4<small> g</small></span>. On a
+  // filled ground or in a sentence its place gives it the colour of the text
+  // around it: --bq-figure-unit: currentColor.
+  // It is read from left to right in every language, or its sign and its unit
+  // would change sides in a line from right to left. It is no wider than its
+  // text, or it would stand at the far edge of such a line.
+  .bq-figure {
+    inline-size: fit-content;
+    font-family: var(--bq-font-family-digits);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 1.1;
+    white-space: nowrap;
+    direction: ltr;
+    unicode-bidi: isolate;
+
+    small {
+      margin-inline-start: 0.04em;
+      font-family: var(--bq-font-family-brand);
+      font-size: var(--bq-type-label);
+      font-weight: 500;
+      font-variant-numeric: normal;
+      line-height: 1;
+      color: var(--bq-figure-unit, var(--bq-text-secondary));
+    }
+  }
+
+  // The dot between two parts of a line, "Scale · connected", drawn in the one space that
+  // stands there, in a font that makes it as wide as a dot between two spaces: where the
+  // line breaks both go, and no line begins or ends with a dot. The parts beside it are
+  // boxes (inline-block), so the line breaks here first. With `word-spacing` instead, iOS
+  // 17 moves a line from right to left out of its place.
+  .bq-dot {
+    font-size: 3em;
+    line-height: 0;
+    // Its middle is where a dot stands, so it makes no line higher.
+    vertical-align: -0.255em;
+    background: radial-gradient(
+        circle,
+        currentColor calc(0.025em - 0.2px),
+        transparent calc(0.025em + 0.2px)
+      )
+      center / 0.1em 0.1em no-repeat;
   }
 
   // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
@@ -1560,4 +1961,58 @@ $bq-page: ':where(.bq-page):is(html *)';
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+// In reach (UIToast): the words stand quietly beside their key, which shows by the line below it
+// that it is one, and each key is as large as any other of the app. Its edge can be told from the
+// dark head of a form as well, which it may lie over with large text; in dark mode it is light.
+:root ion-toast.bq-toast-in-reach {
+  --background: var(--bq-selected-fill);
+  --color: var(--bq-selected-text);
+  --button-color: var(--bq-selected-text);
+  --border-color: var(--bq-head-border);
+  --min-height: 0;
+  --max-width: calc(26.25rem - 2px);
+  --start: var(--bq-gutter);
+  --end: var(--bq-gutter);
+  font-size: var(--bq-type-group);
+  font-weight: 400;
+  letter-spacing: normal;
+
+  &::part(content) {
+    padding-block: calc(var(--bq-space-1) * 2.75);
+  }
+
+  // The key keeps the distance to the words itself.
+  &:not(.bq-toast-stacked)::part(content) {
+    padding-inline-end: 0;
+  }
+
+  &::part(message) {
+    line-height: 1.35;
+  }
+
+  &::part(button) {
+    min-width: var(--bq-touch-target);
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-2);
+    border-radius: var(--bq-radius-tile);
+    font-size: inherit;
+    font-weight: 600;
+    letter-spacing: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.27em;
+  }
+
+  // So its sign stands as far from the edge as the words do.
+  &::part(button cancel) {
+    margin-inline-end: calc(var(--bq-space-2) * -1);
+    color: inherit;
+  }
+
+  &::part(button):focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-selected-text);
+    outline-offset: calc(var(--bq-focus-ring-width) * -1);
+  }
 }

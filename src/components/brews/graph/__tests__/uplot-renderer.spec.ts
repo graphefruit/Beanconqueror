@@ -27,6 +27,7 @@ import {
   loadUplot,
   UplotRenderer,
   viewportRange,
+  type UplotRendererOptions,
 } from '../uplot-renderer';
 
 class FakeFrames {
@@ -99,11 +100,16 @@ describe('UplotRenderer', () => {
   let buffer: FlowSeriesBuffer;
   let probe: Probe;
 
-  async function mount(mode: ChartMode = 'live', dark = false): Promise<void> {
+  async function mount(
+    mode: ChartMode = 'live',
+    dark = false,
+    options: UplotRendererOptions = {},
+  ): Promise<void> {
     probe = new Probe();
     renderer = new UplotRenderer([probe], {
       requestFrame: frames.request,
       cancelFrame: frames.cancel,
+      ...options,
     });
     await renderer.mount(host, {
       width: 400,
@@ -299,8 +305,212 @@ describe('UplotRenderer', () => {
     buffer.append('weight', 3, 49.5);
     buffer.append('pressure', 3, 9.5);
     await frames.run();
-    expect(plot().scales.weight.max).toBeCloseTo(61.875, 6);
+    expect(plot().scales.weight.max).toBe(70);
     expect(plot().scales.pressure.max).toBe(11);
+  });
+
+  describe('a hidden line on an axis that it shares', () => {
+    const flowEnd = () => plot().scales.flow.max;
+
+    /** Two flows on one axis, that of each reading hidden, and it peaks at 8 g/s. */
+    async function brew(options: UplotRendererOptions = {}): Promise<void> {
+      await mount('live', false, options);
+      renderer.setSeries(defs('live', 'flowPerSecond', 'realtimeFlow'));
+      renderer.setVisible('realtimeFlow', false);
+      buffer.append('flowPerSecond', 1, 2);
+      buffer.append('realtimeFlow', 1, 8);
+      await frames.run();
+    }
+
+    it('stretches the axis', async () => {
+      await brew();
+      expect(flowEnd()).toBe(10);
+    });
+
+    it('leaves it alone where the axes grow with what is shown', async () => {
+      await brew({ growsWithShown: true });
+      expect(flowEnd()).toBe(2.5);
+    });
+
+    it('is not cut off once it is shown', async () => {
+      await brew({ growsWithShown: true });
+      buffer.append('realtimeFlow', 2, 4);
+      await frames.run();
+
+      renderer.setVisible('realtimeFlow', true);
+      await frames.run();
+      expect(flowEnd()).toBe(10);
+    });
+
+    it('leaves the axis as long as it has made it when it is hidden only later', async () => {
+      await brew({ growsWithShown: true });
+      renderer.setVisible('realtimeFlow', true);
+      await frames.run();
+      renderer.setVisible('realtimeFlow', false);
+      buffer.append('realtimeFlow', 2, 30);
+      await frames.run();
+      expect(flowEnd()).toBe(10);
+    });
+  });
+
+  describe('a reference that is higher than the axes begin', () => {
+    const ends = () =>
+      (['weight', 'flow', 'pressure'] as const).map(
+        (axisId) => plot().scales[axisId].max,
+      );
+    const AT_THE_SETTINGS = [50, 2.5, 9];
+    const HOLDING = [60, 4, 11];
+
+    /** A shot of half a minute, up to 57 g with 3.1 g/s at 9.2 bar. */
+    function shotInto(target: FlowSeriesBuffer): void {
+      for (let second = 0; second <= 30; second++) {
+        target.append('weight', second, 1.9 * second);
+        target.append('flowPerSecond', second, 3.1);
+        target.append('pressure', second, 9.2);
+      }
+    }
+
+    async function compare(options: UplotRendererOptions): Promise<void> {
+      await mount('live', false, options);
+      const lines = ['weight', 'flowPerSecond', 'pressure'] as const;
+      renderer.setSeries([
+        ...defs('live', ...lines),
+        ...defs('reference', ...lines),
+      ]);
+      const reference = new FlowSeriesBuffer();
+      shotInto(reference);
+      renderer.setReferences(reference);
+      await frames.run();
+    }
+
+    it('is cut off above', async () => {
+      await compare({});
+      expect(ends()).toEqual(AT_THE_SETTINGS);
+    });
+
+    it('lies in the first range in whole where the chart holds it, and neither the start nor a brew like it moves an axis', async () => {
+      await compare({ holdsReference: true });
+      expect(ends()).toEqual(HOLDING);
+
+      // A recording begins with an empty buffer.
+      buffer.clear();
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+      shotInto(buffer);
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+    });
+
+    it('counts before the start only as long as it is shown', async () => {
+      await compare({ holdsReference: true });
+      renderer.setVisible('weight', false);
+      await frames.run();
+      expect(ends()).toEqual([50, 4, 11]);
+      renderer.setVisible('weight', true);
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+    });
+
+    it('is not cut off either when it is shown in the middle of the brew', async () => {
+      await compare({ holdsReference: true });
+      renderer.setVisible('weight', false);
+      await frames.run();
+      buffer.append('weight', 1, 1);
+      await frames.run();
+      expect(ends()).toEqual([50, 4, 11]);
+      renderer.setVisible('weight', true);
+      await frames.run();
+      expect(ends()).toEqual(HOLDING);
+    });
+
+    it('gives the axes back when it is taken away before the start', async () => {
+      await compare({ holdsReference: true });
+      renderer.setReferences(null);
+      await frames.run();
+      expect(ends()).toEqual(AT_THE_SETTINGS);
+    });
+  });
+
+  describe('a line whose device was away', () => {
+    /** Whether something is painted at half the height of the plot, in its own scale. */
+    const isPaintedAt = (seconds: number): boolean => {
+      const u = plot();
+      const [x, y] = [
+        u.valToPos(seconds, 'x', true),
+        u.valToPos(25, 'weight', true),
+      ].map(Math.round);
+      const { data } = u.ctx.getImageData(x, y - 2, 1, 5);
+      return data.some(Boolean);
+    };
+
+    /** A cup of 25 g, of which the scale tells from 0 to 10 s and from 20 s on. */
+    async function brew(options: UplotRendererOptions = {}): Promise<void> {
+      await mount('live', false, options);
+      renderer.setSeries(defs('live', 'weight'));
+      buffer.append('weight', 0, 25);
+      buffer.append('weight', 10, 25);
+      buffer.gap('weight');
+      await frames.run();
+    }
+
+    it('goes on across the gap', async () => {
+      await brew();
+      buffer.append('weight', 20, 25);
+      buffer.append('weight', 30, 25);
+      await frames.run();
+      expect([5, 15, 25].map(isPaintedAt)).toEqual([true, true, true]);
+    });
+
+    it('is left open there where the chart shows gaps, from the last sample to the next', async () => {
+      await brew({ showsGaps: true });
+      expect([5, 15].map(isPaintedAt)).toEqual([true, false]);
+
+      buffer.append('weight', 20, 25);
+      buffer.append('weight', 30, 25);
+      await frames.run();
+      expect([5, 9, 11, 15, 19, 21, 25].map(isPaintedAt)).toEqual([
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+      ]);
+    });
+
+    it('ends at a gap as every line ends, at right angles to its way', async () => {
+      await mount('live', false, { showsGaps: true });
+      renderer.setSeries(defs('live', 'weight'));
+      renderer.setViewport({ mode: 'grow', startSec: 60 });
+      buffer.append('weight', 0, 0);
+      buffer.append('weight', 10, 40);
+      await frames.run();
+      const u = plot();
+      const [x, y] = [
+        u.valToPos(10, 'x', true),
+        u.valToPos(40, 'weight', true),
+      ].map(Math.round);
+      // So the corner of a line that rises lies a little beyond its last sample.
+      const hasCorner = () => u.ctx.getImageData(x, y, 1, 4).data.some(Boolean);
+      expect(hasCorner()).toBeTrue();
+
+      buffer.gap('weight');
+      buffer.append('weight', 30, 40);
+      buffer.append('weight', 40, 45);
+      await frames.run();
+      expect(hasCorner()).toBeTrue();
+    });
+
+    it('goes on over a pause of the timer, in which its device was there', async () => {
+      await mount('live', false, { showsGaps: true });
+      renderer.setSeries(defs('live', 'weight'));
+      buffer.append('weight', 0, 25);
+      buffer.addPause({ start: 1, duration: 18 });
+      buffer.append('weight', 20, 25);
+      await frames.run();
+      expect(isPaintedAt(10)).toBeTrue();
+    });
   });
 
   it('draws reference lines dashed and live lines solid', async () => {
@@ -314,6 +524,57 @@ describe('UplotRenderer', () => {
     await frames.run();
     expect(plot().series[1].dash?.length).toBe(2);
     expect(plot().series[2].dash).toBeUndefined();
+  });
+
+  it('draws a reference with the dash of its own that it has, in CSS pixels', async () => {
+    const [line] = defs('reference', 'weight');
+    await mount();
+    renderer.setSeries([
+      { ...line, dash: [12, 3, 2, 3] },
+      ...defs('live', 'weight'),
+    ]);
+    renderer.setReferences(new FlowSeriesBuffer());
+    feed(buffer, 0, 1);
+    await frames.run();
+    const { ctx, series, width } = plot();
+    const ratio = ctx.canvas.width / width;
+    expect(series[1].dash).toEqual(
+      [12, 3, 2, 3].map((length) => length * ratio),
+    );
+    expect(series[2].dash).toBeUndefined();
+
+    renderer.setSeries([{ ...line, dash: [3, 3] }, ...defs('live', 'weight')]);
+    await frames.run();
+    expect(plot().series[1].dash)
+      .withContext('built anew for another dash')
+      .toEqual([3 * ratio, 3 * ratio]);
+  });
+
+  it('draws the axis lines solid where a dashed reference is all there is', async () => {
+    const line = COLORS.weight.reference.light;
+    const dashes = { reference: [] as number[], axes: [] as number[] };
+    spyOn(CanvasRenderingContext2D.prototype, 'stroke').and.callFake(function (
+      this: CanvasRenderingContext2D,
+    ) {
+      const drawn = this.strokeStyle === line ? 'reference' : 'axes';
+      dashes[drawn].push(this.getLineDash().length);
+    });
+    const reference = new FlowSeriesBuffer();
+    feed(reference, 0, 30);
+    await mount();
+    renderer.setSeries([
+      ...defs('reference', 'weight'),
+      ...defs('live', 'weight'),
+    ]);
+    renderer.setReferences(reference);
+    await frames.run();
+    dashes.reference = [];
+    dashes.axes = [];
+
+    // The frame before has left the dash of its last line on the canvas.
+    renderer.setViewport({ mode: 'grow', startSec: 60 });
+    await frames.run();
+    expect(dashes).toEqual({ reference: [2], axes: [0] });
   });
 
   it('starts over when the live buffer is cleared', async () => {
@@ -814,6 +1075,25 @@ describe('UplotRenderer', () => {
     expect(plot().axes[2].show).withContext('hidden temperature').toBeFalse();
   });
 
+  it('shows the axis of a reference line whose value no device delivers', async () => {
+    const reference = new FlowSeriesBuffer();
+    reference.append('pressure', 0, 9);
+    reference.append('pressure', 1, 9);
+    await mount();
+    renderer.setSeries([
+      ...defs('live', 'weight', 'pressure'),
+      ...defs('reference', 'pressure'),
+    ]);
+    renderer.setAwaited(new Set(['weight']));
+    renderer.setReferences(reference);
+    await frames.run();
+    expect(plot().axes[2].show).withContext('pressure axis').toBeTrue();
+
+    renderer.setVisible('pressure', false);
+    await frames.run();
+    expect(plot().axes[2].show).withContext('hidden pressure').toBeFalse();
+  });
+
   it('shows no axis of a saved brew without data', async () => {
     await mount('detail');
     await frames.run();
@@ -892,6 +1172,7 @@ describe('UplotRenderer', () => {
       text: string;
       x: number;
       y: number;
+      width: number;
       align: CanvasTextAlign;
       style: string;
     }
@@ -907,6 +1188,7 @@ describe('UplotRenderer', () => {
             text,
             x,
             y,
+            width: this.measureText(text).width,
             align: this.textAlign,
             style: this.fillStyle as string,
           });
@@ -977,6 +1259,23 @@ describe('UplotRenderer', () => {
       for (const v of values.slice(2)) {
         expect(v.align).toBe('left');
         expect(v.x).toBeGreaterThan(left + width);
+      }
+    });
+
+    it('cuts off no middle value of an axis that has grown, at a larger text size either', async () => {
+      document.documentElement.style.fontSize = '22px';
+      try {
+        await brew();
+        buffer.append('weight', 11, 49.3);
+        texts = [];
+        await frames.run();
+
+        expect(units()[0].text).toBe('70 g');
+        const middle = texts.filter((t) => /^[\d.,]+$/.test(t.text))[1];
+        expect(middle.text).toBe('35');
+        expect(middle.x - middle.width).toBeGreaterThan(0);
+      } finally {
+        document.documentElement.style.fontSize = '';
       }
     });
 

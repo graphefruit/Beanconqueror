@@ -40,11 +40,14 @@ import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 import { EMPTY } from 'rxjs';
 
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import type { FormerFormSession } from '../../../../brew-session/former-form';
 import {
   BREW_FORM_FIELDS,
   BrewFieldLayout,
 } from '../../../../brew-session/rules/brewFieldLayout';
 import { Brew } from '../../../../classes/brew/brew';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -53,9 +56,7 @@ import { KeysPipe } from '../../../../pipes/keys';
 import { MillFunction } from '../../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../../pipes/toFixed';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -78,12 +79,16 @@ import {
 } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { TimerComponent } from '../../../timer/timer.component';
+import { BrewFeedback } from '../../brew-feedback';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /**
@@ -100,34 +105,13 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 class BrewBrewingGraphStubComponent implements OnDestroy {
   public static created = 0;
   public static destroyed = 0;
-  public static scaleConnected = false;
-  /**
-   * Without a device or a curve the graph hides itself. A signal, like the
-   * device states the real graph reads.
-   */
-  public static readonly flowProfileHidden = signal(true);
 
-  @Input() public isEdit: boolean;
-  @Input() public brewComponent: BrewBrewingComponent;
   @Input() public data: Brew;
 
-  public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
-  public readonly instance = jasmine.createSpy('instance').and.resolveTo();
-  public readonly preparationChanged = jasmine.createSpy('preparationChanged');
-  public readonly hasFlowProfile = signal(false);
-  public readonly deviceSilenceHints = signal<string[]>([]);
-  public flow_profile_raw = {
-    weight: [],
-    pressureFlow: [],
-    temperatureFlow: [],
-  };
+  public readonly redrawUnlessRuns = jasmine.createSpy('redrawUnlessRuns');
 
   constructor() {
     BrewBrewingGraphStubComponent.created++;
-  }
-
-  public shallFlowProfileBeHidden(): boolean {
-    return BrewBrewingGraphStubComponent.flowProfileHidden();
   }
 
   public ngOnDestroy(): void {
@@ -178,8 +162,6 @@ describe('BrewBrewingComponent field order', () => {
       coffee_blooming_time: 3,
     });
     BrewBrewingGraphStubComponent.created = 0;
-    BrewBrewingGraphStubComponent.scaleConnected = false;
-    BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
     BrewBrewingGraphStubComponent.destroyed = 0;
 
     settingsSaves = signal(0);
@@ -272,6 +254,7 @@ describe('BrewBrewingComponent field order', () => {
         { provide: MillStore, useValue: { entries: () => [] } },
         { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: FlowProfileReader, useValue: {} },
         { provide: BrewPrefillStore, useValue: {} },
         {
           provide: UIBeanStorage,
@@ -334,12 +317,8 @@ describe('BrewBrewingComponent field order', () => {
           }),
         },
         {
-          provide: HapticService,
-          useValue: jasmine.createSpyObj('HapticService', ['vibrate']),
-        },
-        {
-          provide: TextToSpeechService,
-          useValue: jasmine.createSpyObj('TextToSpeechService', ['speak']),
+          provide: BrewFeedback,
+          useValue: jasmine.createSpyObj('BrewFeedback', ['follow']),
         },
         {
           provide: ModalController,
@@ -350,10 +329,7 @@ describe('BrewBrewingComponent field order', () => {
         },
         {
           provide: Platform,
-          useValue: Object.assign(jasmine.createSpyObj('Platform', ['is']), {
-            pause: EMPTY,
-            resume: EMPTY,
-          }),
+          useValue: { is: () => true, pause: EMPTY, resume: EMPTY },
         },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -468,6 +444,12 @@ describe('BrewBrewingComponent field order', () => {
     return fixture.debugElement.query(
       By.directive(BrewBrewingGraphStubComponent),
     ).componentInstance as BrewBrewingGraphStubComponent;
+  }
+
+  function session(): WritableSignal<FormerFormSession> {
+    return (
+      component as unknown as { session: WritableSignal<FormerFormSession> }
+    ).session;
   }
 
   /** Lays the form out with these fields and the blocks alone. */
@@ -627,7 +609,9 @@ describe('BrewBrewingComponent field order', () => {
       layOut(['grind_size']);
       component.shotImport.set(IMPORTED);
       fixture.detectChanges();
-      const undoShotImport = jasmine.createSpy('undoShotImport');
+      const undoShotImport = jasmine
+        .createSpy('undoShotImport')
+        .and.returnValue(true);
       component.brewBrewingPreparationDeviceEl = {
         undoShotImport,
       } as unknown as BrewBrewingComponent['brewBrewingPreparationDeviceEl'];
@@ -733,7 +717,7 @@ describe('BrewBrewingComponent field order', () => {
     // A device shows the graph and what it can do.
     settings.manage_parameters.brew_time = true;
     sendSettings();
-    BrewBrewingGraphStubComponent.flowProfileHidden.set(false);
+    TestBed.inject(DeviceState).setScale(new SayingScale());
     fixture.detectChanges();
     expect(blocksGroup().hidden).toBeFalse();
     expect(inBlocks('ion-button[aria-label="A11Y.MAXIMIZE_FLOW_GRAPH"]')).toBe(
@@ -742,8 +726,13 @@ describe('BrewBrewingComponent field order', () => {
     expect(maximizeControls()).toEqual([]);
 
     // A device that went silent says so with the graph hidden.
-    BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
-    graph().deviceSilenceHints.set(['SCALE_SILENT']);
+    TestBed.inject(DeviceState).setScale(null);
+    session().update(
+      (run) =>
+        Object.create(run, {
+          silent: { value: () => ({ scale: 'SCALE_SILENT' }) },
+        }) as FormerFormSession,
+    );
     fixture.detectChanges();
     expect(blocksGroup().hidden).toBeFalse();
   });
@@ -1176,8 +1165,11 @@ describe('BrewBrewingComponent field order', () => {
       expect(labels()).not.toContain('BREW_DATA_COFFEE_BLOOMING_TIME');
     });
 
+    let opened: jasmine.Spy;
+
     /** As on opening the form, which connects the devices of the graph. */
     function devicesConnected(): void {
+      opened = spyOn(session()(), 'open').and.resolveTo(true);
       component['graphDevices'] = {
         graph: component.brewBrewingGraphEl,
         espresso: false,
@@ -1196,13 +1188,12 @@ describe('BrewBrewingComponent field order', () => {
 
       expect(component.brewBrewingGraphEl as unknown).toBe(graph());
       expect(BrewBrewingGraphStubComponent.created).toBe(1);
-      expect(graph().instance).not.toHaveBeenCalled();
+      expect(opened).not.toHaveBeenCalled();
       expect(blocksCard().querySelector('brew-timer')).not.toBeNull();
     });
 
     it('shows the scale button of a field with the graph, also after a change of method', () => {
-      BrewBrewingGraphStubComponent.scaleConnected = true;
-      graph().uiSmartScaleConnected = true;
+      TestBed.inject(DeviceState).setScale(new SayingScale());
       layOut(['grind_weight']);
       const scaleButton = (): Element | null =>
         (fixture.nativeElement as HTMLElement).querySelector(
@@ -1221,8 +1212,8 @@ describe('BrewBrewingComponent field order', () => {
       chooseMethod(PREPARATION_STYLE_TYPE.ESPRESSO);
       fixture.detectChanges();
 
-      expect(graph().preparationChanged).toHaveBeenCalledTimes(1);
-      expect(graph().instance).not.toHaveBeenCalled();
+      expect(graph().redrawUnlessRuns).toHaveBeenCalledTimes(1);
+      expect(opened).not.toHaveBeenCalled();
       expect(BrewBrewingGraphStubComponent.created).toBe(1);
     });
 
@@ -1232,8 +1223,8 @@ describe('BrewBrewingComponent field order', () => {
       chooseMethod();
       fixture.detectChanges();
 
-      expect(graph().preparationChanged).not.toHaveBeenCalled();
-      expect(graph().instance).not.toHaveBeenCalled();
+      expect(graph().redrawUnlessRuns).not.toHaveBeenCalled();
+      expect(opened).not.toHaveBeenCalled();
     });
   });
 
@@ -1245,26 +1236,43 @@ describe('BrewBrewingComponent field order', () => {
     expect(download()).toBeNull();
 
     // As after the stored curve of the edited brew was read, outside a check.
-    graph().hasFlowProfile.set(true);
+    const { recorder } = session()().parts;
+    const flow = new BrewFlow();
+    flow.pressureFlow.push({
+      timestamp: '08:00:00.000',
+      brew_time: '0',
+      actual_pressure: 9,
+      old_pressure: 0,
+    });
+    recorder.load(flow);
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(download()).not.toBeNull();
 
-    graph().hasFlowProfile.set(false);
+    recorder.load(new BrewFlow());
     fixture.detectChanges();
     expect(download()).toBeNull();
   });
 
-  it('suggests the pressure profiles and coffee types of the stored brews', () => {
-    const stored = Object.assign(new Brew(), {
-      pressure_profile: 'Turbo ',
-      coffee_type: 'Lungo',
-    });
+  it('suggests the pressure profiles and coffee types of the stored brews, the newest first', () => {
+    const stored = (
+      unix_timestamp: number,
+      pressure_profile: string,
+      coffee_type: string,
+    ) => {
+      const brew = new Brew();
+      brew.config.unix_timestamp = unix_timestamp;
+      return Object.assign(brew, { pressure_profile, coffee_type });
+    };
     const brewStorage = TestBed.inject(
       UIBrewStorage,
     ) as jasmine.SpyObj<UIBrewStorage>;
-    brewStorage.getAllEntries.and.returnValue([stored, new Brew()]);
+    brewStorage.getAllEntries.and.returnValue([
+      stored(100, 'Classic', 'Lungo'),
+      stored(200, 'Turbo ', 'Lungo'),
+      new Brew(),
+    ]);
 
-    expect(component.storedPressureProfiles()).toEqual(['Turbo']);
+    expect(component.storedPressureProfiles()).toEqual(['Turbo', 'Classic']);
     expect(component.storedCoffeeTypes()).toEqual(['Lungo']);
   });
 });

@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -11,22 +12,17 @@ import {
   input,
   linkedSignal,
   model,
+  output,
   viewChild,
   viewChildren,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cameraOutline, imageOutline, star } from 'ionicons/icons';
+import { addOutline, cameraOutline, imageOutline, star } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { Bean } from '../../classes/bean/bean';
-import { Brew } from '../../classes/brew/brew';
-import { GreenBean } from '../../classes/green-bean/green-bean';
-import { Mill } from '../../classes/mill/mill';
-import { Preparation } from '../../classes/preparation/preparation';
-import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
 import type { PhotoAction } from '../../popover/photo-popover/photo-popover.component';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { UIImage } from '../../services/uiImage';
@@ -37,11 +33,9 @@ import {
   withCover,
   withoutPhoto,
   withPhotoAt,
+  type PhotoOwner,
 } from '../../stores/photo-rules';
 import { AsyncImageComponent } from '../async-image/async-image.component';
-
-export type PhotoEntry =
-  Brew | Bean | GreenBean | Mill | Preparation | RoastingMachine;
 
 const NO_PHOTOS: readonly string[] = [];
 
@@ -55,8 +49,11 @@ const NO_PHOTOS: readonly string[] = [];
   styleUrls: ['./photo-add.component.scss'],
   imports: [AsyncImageComponent, TranslatePipe, IonIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.box]': 'box()' },
 })
-export class PhotoAddComponent implements DoCheck {
+export class PhotoAddComponent<
+  T extends PhotoOwner = PhotoOwner,
+> implements DoCheck {
   private readonly uiImage = inject(UIImage);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
@@ -67,16 +64,24 @@ export class PhotoAddComponent implements DoCheck {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
-   * The entry of the form. The form and the parts beside this field share it
-   * (the bean tab, the brew form and its graph), so the photos are put on it
-   * instead of handing back a new entry that the others would not see.
+   * Whose photos they are, mostly the entry of the form. The form and the parts
+   * beside this field share it (the bean tab, the brew form and its graph), so the
+   * photos are put on it instead of handing back a new one that the others would
+   * not see.
    */
-  public readonly data = model.required<PhotoEntry>();
+  public readonly data = model.required<T>();
   /**
    * The name typed in the form, which titles a photo opened in full; a form
    * whose entry holds the photos only passes it (the brew form does not).
    */
   public readonly name = input<string>();
+  /** In a card beside the boxes of values, which gives it the room around. */
+  public readonly box = input(false, { transform: booleanAttribute });
+  /**
+   * The photos after each change made here, "Undo" too, for a form that does not
+   * look at their owner itself.
+   */
+  public readonly changed = output<readonly string[]>();
   /** The photos shown; every change sets them again, even with the same list. */
   protected readonly attachments = linkedSignal<readonly string[]>(
     () => this.data()?.attachments ?? NO_PHOTOS,
@@ -103,7 +108,7 @@ export class PhotoAddComponent implements DoCheck {
     viewChild.required<ElementRef<HTMLButtonElement>>('add');
 
   constructor() {
-    addIcons({ cameraOutline, imageOutline, star });
+    addIcons({ addOutline, cameraOutline, imageOutline, star });
   }
 
   /**
@@ -212,6 +217,8 @@ export class PhotoAddComponent implements DoCheck {
       entry.attachments.splice(0, entry.attachments.length, ...photos);
     }
     this.attachments.set(entry.attachments);
+    // A new list each time, as that of the entry may be the same one as before.
+    this.changed.emit([...entry.attachments]);
   }
 
   /** Focuses photo `index`, else the one before it, else "Add Photo". */

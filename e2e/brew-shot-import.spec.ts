@@ -1,7 +1,12 @@
 import type { Page, Route } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { BREW_TEST_START, openAddBrew } from './support/brew-form';
+import {
+  BREW_TEST_START,
+  brewBar,
+  mainBrewButton,
+  openAddBrew,
+} from './support/brew-form';
 import {
   addGaggiuino,
   chooseMethod,
@@ -58,7 +63,6 @@ async function answerAsGaggiuino(page: Page): Promise<void> {
   });
 }
 
-const bar = (page: Page) => page.getByRole('region', { name: 'Brewing' });
 const machineGroup = (page: Page) =>
   page.getByRole('region', { name: 'Machine, Gaggiuino', exact: true });
 
@@ -77,12 +81,12 @@ test('imports a shot of the Gaggiuino with the measured weight and takes it back
   await expect(
     machineGroup(page).getByRole('button', { name: 'Import brew' }),
   ).toBeVisible();
-  await expect(bar(page).getByRole('button')).toHaveText([
+  await expect(brewBar(page).getByRole('button')).toHaveText([
     'Start timer',
     'Import brew',
   ]);
 
-  await bar(page).getByRole('button', { name: 'Import brew' }).click();
+  await mainBrewButton(page).click();
   const sheet = shotImportSheet(page);
   await expect(
     sheet.getByRole('heading', { name: 'Import brew', level: 1 }),
@@ -103,14 +107,14 @@ test('imports a shot of the Gaggiuino with the measured weight and takes it back
   const origin = page.getByText(/^Imported from Gaggiuino · /);
   await expect(origin).toBeVisible();
   await expect(page.getByText('from Gaggiuino').first()).toBeVisible();
-  await expect(bar(page).getByRole('button').last()).toHaveText('Save');
+  await expect(mainBrewButton(page)).toHaveText('Save');
   await expect(
     machineGroup(page).getByRole('button', { name: 'Import another brew' }),
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo the import' }).click();
   await expect(origin).toHaveCount(0);
-  await expect(bar(page).getByRole('button').last()).toHaveText('Import brew');
+  await expect(mainBrewButton(page)).toHaveText('Import brew');
 });
 
 test.describe('an unreachable Gaggiuino', () => {

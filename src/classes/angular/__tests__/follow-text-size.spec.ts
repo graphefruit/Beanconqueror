@@ -5,24 +5,35 @@ import {
   refreshTextScale,
 } from '../text-scale';
 
+const nextFrame = () =>
+  new Promise((resolve) => requestAnimationFrame(resolve));
+
 describe('followTextSize', () => {
-  let box: Element | undefined;
+  let before: readonly Element[];
 
   function resetTextSize(): void {
     document.documentElement.style.fontSize = '';
     refreshTextScale(document);
   }
 
-  beforeEach(resetTextSize);
+  beforeEach(() => {
+    resetTextSize();
+    before = [...document.body.children];
+  });
 
-  afterEach(() => {
-    box?.remove();
+  /** A box that stays behind would measure anew in each later case that changes the size. */
+  afterEach(async () => {
+    [...document.body.children]
+      .filter((one) => !before.includes(one))
+      .forEach((one) => one.remove());
+    await nextFrame();
+    await nextFrame();
     resetTextSize();
   });
 
   async function until(done: () => boolean): Promise<void> {
     for (let frame = 0; frame < 30 && !done(); frame++) {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await nextFrame();
     }
   }
 
@@ -30,9 +41,7 @@ describe('followTextSize', () => {
     const scale = appTextScale();
     expect(scale()).toBe(1);
 
-    const before = [...document.body.children];
     followTextSize(window);
-    box = [...document.body.children].find((one) => !before.includes(one));
     // As iOS does it: the root font grows while the app is open.
     document.documentElement.style.fontSize = '200%';
     await until(() => scale() === 2);

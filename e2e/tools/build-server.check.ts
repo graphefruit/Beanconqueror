@@ -86,8 +86,12 @@ describe('buildProblem', () => {
     assert.equal(buildProblem(root, [sources, join(root, 'gone')]), undefined);
   });
 
-  test('asks for a build when there is none', () => {
+  test('asks for a build when there is none, by the command that makes it', () => {
     assert.match(buildProblem(build({}), []) ?? '', /Run "pnpm run build"/);
+    assert.match(
+      buildProblem(build({}), [], 'pnpm run build:other') ?? '',
+      /Run "pnpm run build:other"/,
+    );
   });
 
   test('refuses a production build', () => {

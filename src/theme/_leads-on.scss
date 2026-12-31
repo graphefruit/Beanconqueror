@@ -1,0 +1,14 @@
+// The arrow behind a text that leads on: its room belongs to the last word, so wherever the
+// text breaks the arrow never stands in a line of its own. A word joiner does not hold it there.
+@mixin text {
+  padding-inline-end: 1.12em;
+}
+
+// Right behind that text, in the middle of its line. Out of the flow, or a blank at the end of the
+// text would let the line break before it.
+@mixin arrow {
+  position: absolute;
+  width: 1em;
+  height: 1lh;
+  margin-inline-start: -1em;
+}

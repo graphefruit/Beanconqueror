@@ -1,6 +1,7 @@
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { UILog } from '../../../../services/uiLog';
 import { sanremoTestProfile } from '../../../../stores/sanremo/__tests__/sanremo-test-profiles';
+import { drainMicrotasks } from '../../../../test-utils/fake-clock';
 import { Preparation } from '../../../preparation/preparation';
 import { SanremoStopResult, SanremoYOUDevice } from '../sanremoYOUDevice';
 
@@ -59,10 +60,10 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
       ...log.error.calls.allArgs(),
     ]);
   }
-  const realSetTimeout = window.setTimeout.bind(window);
+  /** An answer of the machine is read in a few turns. */
   async function flush() {
     for (let i = 0; i < 5; i++) {
-      await new Promise((resolve) => realSetTimeout(resolve, 0));
+      await drainMicrotasks();
     }
   }
   /** The machine reports every second; without it the socket counts as taken over after 4 s. */

@@ -1,36 +1,37 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
-  EventEmitter,
   inject,
   input,
-  Input,
   OnDestroy,
   OnInit,
-  Output,
-  signal,
   ViewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
+import { IonInput, IonItem, ModalController } from '@ionic/angular';
 
-import { Device } from '@capacitor/device';
 import moment from 'moment';
+import { filter } from 'rxjs';
 
+import type { FormerFormSession } from '../../brew-session/former-form';
 import {
   clockTimeOf,
   timerDisplayFormat,
   timerDisplayTime,
 } from '../../brew-session/rules/timer-status';
-import { SessionClock } from '../../brew-session/session-clock';
-import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
-import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+
+/** What the timer has of the brew session: the clock whose time it shows, and that somebody enters here. */
+export type TimedSession = Pick<
+  FormerFormSession,
+  'clock' | 'enterTime' | 'events$'
+>;
 
 @Component({
   selector: 'brew-timer',
@@ -42,156 +43,51 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly platform = inject(Platform);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly label = input<string>();
+  /** Runs the brew. Whoever has opened it ends it. */
+  public readonly session = input.required<TimedSession>();
+  private readonly clock = computed(() => this.session().clock);
   /**
-   * The time a new timer starts with, e.g. the stored time of a field that
-   * is rendered again. It is only read when the timer is created; after that
-   * the timer keeps its own time.
+   * The time that stands there before the brew, e.g. the stored one of an edited brew. It is
+   * only read when the timer is created; from its start on the clock has the time.
    */
   public readonly initialSeconds = input<number>();
   public readonly initialMilliseconds = input<number>();
 
-  @Output() public timerStarted = new EventEmitter();
-  @Output() public timerPaused = new EventEmitter();
-  @Output() public timerReset = new EventEmitter();
-  @Output() public timerResumed = new EventEmitter();
-  @Output() public timerTicked = new EventEmitter();
-  @Output() public bloomTimer = new EventEmitter();
-  @Output() public dripTimer = new EventEmitter();
-  @Output() public tareScale = new EventEmitter();
-  @Output() public listeningToScaleChange = new EventEmitter();
-  @Output() public ignoreWeight = new EventEmitter();
-  @Output() public unignoreWeight = new EventEmitter();
-
-  @Output() public timerStartPressed = new EventEmitter();
-  @Output() public timerResumedPressed = new EventEmitter();
-
   public displayingTime: string = moment().startOf('day').toISOString();
-
-  private _dripTimerVisible: boolean;
 
   @ViewChild('timerElement', { read: IonInput })
   public timerElement: IonInput;
 
-  get dripTimerVisible(): boolean {
-    return this._dripTimerVisible;
-  }
-
-  @Input() set dripTimerVisible(value: boolean) {
-    this._dripTimerVisible = value;
-
-    this.showDripTimer = this._dripTimerVisible;
-  }
-
-  private _bloomTimerVisible: boolean;
-
-  get bloomTimerVisible(): boolean {
-    return this._bloomTimerVisible;
-  }
-
-  // The brew flow and the maximized controls read these as fields.
-  private readonly bloomShown = signal(true);
-  public get showBloomTimer(): boolean {
-    return this.bloomShown();
-  }
-  public set showBloomTimer(value: boolean) {
-    this.bloomShown.set(value);
-  }
-  private readonly dripShown = signal(true);
-  public get showDripTimer(): boolean {
-    return this.dripShown();
-  }
-  public set showDripTimer(value: boolean) {
-    this.dripShown.set(value);
-  }
-  private readonly listeningShown = signal(true);
-  public get showListeningButton(): boolean {
-    return this.listeningShown();
-  }
-  public set showListeningButton(value: boolean) {
-    this.listeningShown.set(value);
-  }
-
-  @Input() set bloomTimerVisible(value: boolean) {
-    this._bloomTimerVisible = value;
-    this.showBloomTimer = this._bloomTimerVisible;
-  }
-  private _listeningButtonVisible: boolean;
-  set listeningButtonVisible(value: boolean) {
-    this._listeningButtonVisible = value;
-    this.showListeningButton = this._listeningButtonVisible;
-  }
-
-  public get listeningButtonVisible(): boolean {
-    return this._listeningButtonVisible;
-  }
-
-  private readonly unignoreWeightActive = signal(false);
-  public get unignoreWeightButtonActive(): boolean {
-    return this.unignoreWeightActive();
-  }
-
-  private readonly clock = new SessionClock(() =>
-    this.settings?.brew_milliseconds
-      ? { tickMs: 10, withMilliseconds: true }
-      : { tickMs: 1000, withMilliseconds: false },
-  );
-  /** The maximized controls and the brew flow show their buttons from it. */
-  public readonly status = this.clock.status;
-  /** What the graph asks of the timer. */
-  public get timer(): {
-    readonly runTimer: boolean;
-    readonly hasStarted: boolean;
-  } {
-    const { running, started } = this.status();
-    return { runTimer: running, hasStarted: started };
-  }
+  public readonly status = computed(() => this.clock().status());
   public settings: Settings;
-  private isIos16 = false;
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
-    Device.getInfo().then((deviceInfo) => {
-      this.isIos16 =
-        this.platform.is('ios') && deviceInfo.osVersion.indexOf('16.') >= 0;
-    });
-
-    this.bleManager
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.setUIParams());
-    this.setUIParams();
-
-    this.clock.ticks$.subscribe(() => {
-      this.takeClockTime();
-      this.updateBrewTimerText();
-      this.changeEvent();
-    });
-  }
-
-  private setUIParams() {
-    this.listeningButtonVisible =
-      this.smartScaleConnected() &&
-      this.settings.bluetooth_scale_listening_threshold_active;
-  }
-
-  public smartScaleConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-
-    const scale: BluetoothScale = this.bleManager.getScale();
-    return !!scale;
   }
 
   public ngOnInit(): void {
-    this.initTimer();
-    // The input is not rendered yet; initTimer writes the time into it.
-    this.holdTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
+    this.clock()
+      .ticks$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.showClockTime());
+    this.session()
+      .events$.pipe(
+        filter(({ kind }) => kind === 'reset'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.showAnew());
+    // The input is not rendered yet; this writes the time into it.
+    this.showAnew();
+    // A field that is rendered again in a brew shows its time; only before one the clock has none.
+    if (this.clock().beganAt() === undefined) {
+      this.clock().reset();
+      this.holdTime(
+        this.initialSeconds() ?? 0,
+        this.initialMilliseconds() ?? 0,
+      );
+    }
   }
 
   public isTimerRunning() {
@@ -199,23 +95,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
-    this.clock.dispose();
     clearTimeout(this.fieldWrite);
   }
 
   private fieldWrite: ReturnType<typeof setTimeout> | undefined;
-  public initTimer(_resetButtons: boolean = true): void {
-    this.clock.reset();
-
-    /**
-     * If Resetbuttons is false, we likely had the "listening" feature for the scale, so this button was presesd, but we don'T want to reset the buttons in the end
-     */
-    if (_resetButtons === true) {
-      this.showBloomTimer = this.bloomTimerVisible;
-      this.showDripTimer = this.dripTimerVisible;
-      this.showListeningButton = this.listeningButtonVisible;
-    }
-
+  /** For another brew it is back at 0. */
+  private showAnew(): void {
     this.takeClockTime();
     clearTimeout(this.fieldWrite);
     // A machine that is still read resets the time after the form is gone.
@@ -226,134 +111,40 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private __preventEventClickOnIos(_event) {
-    try {
-      //Just do this on iOS 16.X...
-      if (_event && this.isIos16) {
-        _event.cancelBubble = true;
-        _event.preventDefault();
-        _event.stopImmediatePropagation();
-        _event.stopPropagation();
-        _event.target.blur();
-      }
-    } catch (ex) {}
-  }
-
-  public __startTimer(_event) {
-    this.__preventEventClickOnIos(_event);
-    if (this.timerStartPressed.observers.length > 0) {
-      this.timerStartPressed.emit();
-    } else {
-      this.startTimer();
-    }
-  }
-  public startTimer(_resumed: boolean = false, _emit: boolean = true): void {
-    if (_resumed) {
-      this.clock.resume();
-    } else {
-      this.clock.start();
-      if (_emit && this.timerStartPressed.observers.length <= 0) {
-        this.timerStarted.emit();
-      }
-    }
-    this.changeEvent();
-  }
-
-  public __tareScale(_event = null): void {
-    this.__preventEventClickOnIos(_event);
-    this.tareScale.emit();
-  }
-
-  public pauseTimer(_type = 'click', _event = null): void {
-    this.__preventEventClickOnIos(_event);
-    this.clock.pause();
-    this.timerPaused.emit(_type);
-    this.changeEvent();
-  }
-
-  public ignoreScaleWeight(_event = null) {
-    this.__preventEventClickOnIos(_event);
-    this.unignoreWeightActive.set(true);
-    this.ignoreWeight.emit();
-  }
-  public unignoreScaleWeight(_event = null) {
-    this.__preventEventClickOnIos(_event);
-    this.unignoreWeightActive.set(false);
-    this.unignoreWeight.emit();
-  }
-
-  public startListening(_event = null) {
-    this.__preventEventClickOnIos(_event);
-    this.showListeningButton = false;
-    this.listeningToScaleChange.emit();
-  }
-  public bloomTime(_event = null): void {
-    this.__preventEventClickOnIos(_event);
-    this.showBloomTimer = false;
-    this.bloomTimer.emit(this.getSeconds());
-  }
-
-  public dripTime(_event = null): void {
-    this.__preventEventClickOnIos(_event);
-    this.showDripTimer = false;
-    this.dripTimer.emit(this.getSeconds());
-  }
-
-  public __resumeTimer(_event = null) {
-    this.__preventEventClickOnIos(_event);
-    if (this.timerResumedPressed.observers.length > 0) {
-      this.timerResumedPressed.emit();
-    } else {
-      this.resumeTimer();
-    }
-  }
-
-  public resumeTimer(): void {
-    this.startTimer(true);
-    if (this.timerResumedPressed.observers.length <= 0) {
-      this.timerResumed.emit();
-    }
-  }
-
   public getSeconds(): number {
-    return this.clock.now().seconds;
+    return this.clock().now().seconds;
   }
   public getMilliseconds(): number {
-    return this.clock.now().milliseconds;
+    return this.clock().now().milliseconds;
+  }
+  /** When it was first started since its last reset. */
+  public beganAt(): number | undefined {
+    return this.clock().beganAt();
   }
 
-  public reset(_resetButtons: boolean = true, _event = null) {
-    this.__preventEventClickOnIos(_event);
-    this.timerReset.emit();
-    this.initTimer(_resetButtons);
-    this.changeEvent();
-  }
-
-  public resetWithoutEmit(_resetButtons: boolean = true) {
-    this.initTimer(_resetButtons);
-    this.changeEvent();
-  }
-
-  public changeEvent() {
-    this.timerTicked.emit();
-  }
   public setTime(seconds: number, milliseconds: number = 0): void {
     this.holdTime(seconds, milliseconds);
     this.updateBrewTimerText();
   }
 
   private holdTime(seconds: number, milliseconds: number): void {
-    this.clock.show({
+    this.clock().show({
       seconds,
       milliseconds: milliseconds !== 0 ? milliseconds : this.getMilliseconds(),
     });
     this.takeClockTime();
   }
 
+  /** With each tick. To call where the session has set the clock, which no tick says. */
+  public showClockTime(): void {
+    this.takeClockTime();
+    void this.updateBrewTimerText();
+  }
+
   private takeClockTime(): void {
     this.displayingTime = timerDisplayTime(
       this.displayingTime,
-      this.clock.now(),
+      this.clock().now(),
     );
   }
 
@@ -404,9 +195,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         modalData.data.displayingTime !== undefined
       ) {
         this.displayingTime = modalData.data.displayingTime;
-        this.clock.set(clockTimeOf(this.displayingTime));
-        this.updateBrewTimerText();
-        this.changeEvent();
+        this.session().enterTime(clockTimeOf(this.displayingTime));
+        this.showClockTime();
       }
     } finally {
       this._overLaytimeShown = false;

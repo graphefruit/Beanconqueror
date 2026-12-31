@@ -28,7 +28,6 @@
     "POPOVER_BREWS_OPTION_FAST_REPEAT": "Duplica",
     "PAGE_BREWS_NO_ENTRIES": "Nessuna preparazione",
     "PAGE_BREWS_NO_ARCHIVED_ENTRIES": "Nessuna preparazione archiviata",
-    "CANT_START_NEW_BREW_TITLE": "Manca qualcosa...",
     "PAGE_HOME_WELCOME_GREETINGS": "Piacere di averti con noi!",
     "PAGE_HOME_TOTAL_BREWS": "preparazioni",
     "PAGE_HOME_BEAN_EXPLORED": "caffè esplorato",
@@ -1010,7 +1009,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Non è stato possibile stabilire la connessione con Move 2. Assicurati di essere sufficientemente vicino alla macchina e che il bluetooth sia attivo",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Non è stato possibile ristabilire la connessione con Move 2. Assicurati di essere sufficientemente vicino alla macchina e che il bluetooth sia attivo",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Riconessione alla macchina riuscita",
             "STOP_AT_WEIGHT": "Arresto al peso",
             "TITLE": "Move 2",

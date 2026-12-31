@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { beanAction, openBeansTab } from './support/beans';
 import {
   brewField,
+  expectBrewFormOpen,
   fillBrewField,
   leaveBrewForm,
   openAddBrew,
@@ -57,7 +58,7 @@ test('the Brew quick action during a brew leaves the user on the tab they were o
 }) => {
   await openBeansTab(page);
   await beanAction(page, 'Ethiopia Yirgacheffe Natural', 'Repeat last brew');
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await expectBrewFormOpen(page);
 
   await runQuickAction(native, 'Brew');
   await expect(toast(page, 'A brew is already open')).toBeVisible();

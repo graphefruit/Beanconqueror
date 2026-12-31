@@ -1,3 +1,4 @@
+import { hex } from '../../../../test-utils/hex';
 import {
   acaiaTraits,
   AssemblerResult,
@@ -26,10 +27,6 @@ import statusVectors from './vectors/status.json';
 
 const bytes = (hex: string) =>
   new Uint8Array(hex ? hex.split(' ').map((b) => parseInt(b, 16)) : []);
-const hex = (data: ArrayLike<number>) =>
-  Array.from(data, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(
-    ' ',
-  );
 
 describe('Acaia Open Protocol', () => {
   it('reads every weight, status and timer message a Pyxis2 sent during a pour', () => {

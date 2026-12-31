@@ -1,6 +1,7 @@
 import {
   decimalSign,
   languageTag,
+  NO_VALUE,
   numberText,
   positiveDecimal,
   rangePin,
@@ -41,6 +42,12 @@ describe('numberText', () => {
     expect(numberText(0.1, 'not a language', signed)).toBe('+0.1');
     expect(numberText(-0.1, 'not a language', signed)).toBe('-0.1');
     expect(numberText(0, 'not a language', signed)).toBe('0');
+  });
+});
+
+describe('NO_VALUE', () => {
+  it('is a dash for a value not recorded', () => {
+    expect(NO_VALUE).toBe('–');
   });
 });
 

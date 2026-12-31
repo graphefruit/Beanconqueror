@@ -10,10 +10,11 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { IonButton } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { EMPTY, map, switchMap } from 'rxjs';
+import { combineLatest, EMPTY, map, startWith, switchMap } from 'rxjs';
 
 import { spokenValueText } from '../../../directive/range-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { pageInFront } from '../../../services/a11y/page-in-front';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { numberText } from '../../../stores/core/number-text';
@@ -30,7 +31,9 @@ const START = 'DEVICES.LIVE.START_REACHED';
 /**
  * The weight of the connected scale with the first drip and timer start
  * thresholds as marks. The weight is no live region, it is read on request;
- * only reaching a mark is announced, once, and shown below.
+ * only reaching a mark is announced, once, and shown below. It listens to the
+ * scale only while its page is in front: a mark reached before that shows, but
+ * is not announced any more.
  */
 @Component({
   selector: 'app-live-weight',
@@ -42,9 +45,11 @@ const START = 'DEVICES.LIVE.START_REACHED';
         <p class="weight">
           {{ 'DEVICES.LIVE.WEIGHT' | translate: { weight: shown() } }}
         </p>
-        <ion-button fill="outline" size="small" (click)="tare()">
-          {{ 'A11Y.TARE_SCALE' | translate }}
-        </ion-button>
+        @if (canTare()) {
+          <ion-button fill="outline" size="small" (click)="tare()">
+            {{ 'A11Y.TARE_SCALE' | translate }}
+          </ion-button>
+        }
         <ion-button fill="clear" size="small" (click)="announce()">
           {{ 'DEVICES.LIVE.ANNOUNCE_WEIGHT_BUTTON' | translate }}
         </ion-button>
@@ -144,6 +149,10 @@ export class LiveWeightComponent {
 
   protected readonly start = START;
   protected readonly connected = this.deviceState.scaleConnected;
+  /** Some scales only send their weight and take no command. */
+  protected readonly canTare = computed(
+    () => this.deviceState.scale()?.supportsTaring === true,
+  );
 
   private readonly weight = signal(0);
   protected readonly reachedText = signal('');
@@ -189,17 +198,24 @@ export class LiveWeightComponent {
   });
 
   public constructor() {
-    toObservable(this.deviceState.scale)
+    combineLatest([pageInFront(), toObservable(this.deviceState.scale)])
       .pipe(
-        switchMap((scale) =>
-          scale ? scale.weightChange.pipe(map((event) => event.actual)) : EMPTY,
+        switchMap(([inFront, scale]) =>
+          inFront && scale
+            ? scale.weightChange.pipe(
+                map((event) => event.actual),
+                startWith(scale.getWeight()),
+                // The first is what lay on the scale already.
+                map((weight, index) => ({ weight, news: index > 0 })),
+              )
+            : EMPTY,
         ),
         takeUntilDestroyed(),
       )
-      .subscribe((weight) => this.show(weight));
+      .subscribe(({ weight, news }) => this.show(weight, news));
   }
 
-  private show(weight: number): void {
+  private show(weight: number, news: boolean): void {
     this.weight.set(weight);
     const { reached, crossed } = marksReached(
       weight,
@@ -214,11 +230,13 @@ export class LiveWeightComponent {
           weight: this.format(last.grams),
         }) as string,
       );
-      this.announcer.announce(
-        this.translate.instant(last.key, {
-          weight: spokenGrams(last.grams),
-        }) as string,
-      );
+      if (news) {
+        this.announcer.announce(
+          this.translate.instant(last.key, {
+            weight: spokenGrams(last.grams),
+          }) as string,
+        );
+      }
     } else if (reached.size === 0) {
       this.reachedText.set('');
     }

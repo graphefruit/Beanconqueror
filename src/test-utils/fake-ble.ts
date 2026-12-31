@@ -5,6 +5,16 @@ interface Listener {
   readonly connection: number;
 }
 
+/** Writes to a characteristic of a device, and tells whether that has arrived. */
+type Write = (
+  id: string,
+  service: string,
+  characteristic: string,
+  data: ArrayBuffer,
+  ok: () => void,
+  failed?: (reason: string) => void,
+) => void;
+
 /**
  * Stands in for the global `ble` of the Bluetooth plugin: writes succeed and
  * the notifications a device starts can be sent from the test. Connecting
@@ -14,8 +24,12 @@ export class FakeBle {
   /** Told of each write that reaches the device. */
   public onWrite: (characteristic: string, data: Uint8Array) => void = () =>
     undefined;
+  /** Told when a connection is asked for, and when it is given up. */
+  public onLink: (asked: 'connect' | 'disconnect') => void = () => undefined;
   /** Which writes fail, although the device is connected. */
   public refuses: (data: Uint8Array) => boolean = () => false;
+  /** Milliseconds until a write has reached the device, or has failed. */
+  public writesTake = 0;
   private readonly listeners = new Map<string, Listener>();
   public readonly written: Uint8Array[] = [];
   /** Out of reach, a device leaves a connection asked for without an answer. */
@@ -54,6 +68,31 @@ export class FakeBle {
     return this.connects > 0 && !this.broken;
   }
 
+  private readonly write: Write = (...args) => {
+    if (this.writesTake > 0) {
+      setTimeout(() => this.arrive(...args), this.writesTake);
+    } else {
+      this.arrive(...args);
+    }
+  };
+
+  private readonly arrive: Write = (
+    id,
+    _service,
+    characteristic,
+    data,
+    ok,
+    failed,
+  ) => {
+    const bytes = new Uint8Array(data);
+    if (this.lost || this.refuses(bytes)) {
+      failed?.(`Peripheral ${id} is not connected.`);
+      return;
+    }
+    this.take(characteristic, bytes);
+    ok();
+  };
+
   private take(characteristic: string, bytes: Uint8Array): void {
     this.written.push(bytes);
     this.onWrite(characteristic, bytes);
@@ -82,22 +121,6 @@ export class FakeBle {
   }
 
   private api() {
-    const success = (
-      id: string,
-      _service: string,
-      characteristic: string,
-      data: ArrayBuffer,
-      ok: () => void,
-      failed?: (reason: string) => void,
-    ) => {
-      const bytes = new Uint8Array(data);
-      if (this.lost || this.refuses(bytes)) {
-        failed?.(`Peripheral ${id} is not connected.`);
-        return;
-      }
-      this.take(characteristic, bytes);
-      ok();
-    };
     return {
       connect: (
         id: string,
@@ -105,6 +128,7 @@ export class FakeBle {
         broken: (reason: object) => void,
       ) => {
         this.connects++;
+        this.onLink('connect');
         if (this.inReach) {
           this.broken = broken;
           connected({ id });
@@ -112,11 +136,12 @@ export class FakeBle {
       },
       // Whoever leaves the device hears no more of the connection.
       disconnect: (_id: string, done: () => void) => {
+        this.onLink('disconnect');
         this.broken = undefined;
         done();
       },
-      write: success,
-      writeWithoutResponse: success,
+      write: this.write,
+      writeWithoutResponse: this.write,
       startNotification: (
         _id: string,
         _service: string,

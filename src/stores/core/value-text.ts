@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import { AppText } from '../../interfaces/i18n/appText';
+import type { ValueFigure } from '../../interfaces/i18n/sentence';
 import { IMill } from '../../interfaces/mill/iMill';
 import {
   grindScaleOf,
@@ -16,8 +17,15 @@ import {
 import { ratingDisplay } from '../settings/settings-view-rules';
 import { currencySymbol } from './currency';
 import { storedSeconds } from './local-day';
-import { decimalSign, languageTag, numberText } from './number-text';
+import {
+  decimalSign,
+  languageTag,
+  NO_VALUE,
+  numberText,
+  type Digits,
+} from './number-text';
 import { pluralKey } from './plural-key';
+import { ratioNumber, ratioShown } from './ratio-text';
 
 /**
  * The values of brews and beans as their cards and details write them, and
@@ -25,21 +33,12 @@ import { pluralKey } from './plural-key';
  * sign and grouping of the app language.
  */
 
-/** A number as shown and its unit ('' for none), which a card sets smaller. */
-export interface ValueFigure {
-  readonly number: string;
-  readonly unit: string;
-}
-
 /** A value as shown and as said; `figure` where it is a number. */
 export interface ValueText {
   readonly shown: string;
   readonly spoken: string;
   readonly figure?: ValueFigure;
 }
-
-/** Shown for a value that was not recorded. */
-export const NO_VALUE = '–';
 
 /**
  * A value the entry lacks, kept at its fixed place: "–", said as not
@@ -116,49 +115,18 @@ function recorded(value: number): boolean {
   return Number.isFinite(value) && value > 0;
 }
 
-/**
- * The grams of `quantity` per gram of `dose`: two decimals below 1 : 10, one
- * from there, never grouped; undefined without both.
- */
-function ratioNumber(
-  dose: number,
-  quantity: number,
-  language: string,
-): string | undefined {
-  if (!recorded(dose) || !recorded(quantity)) {
-    return undefined;
-  }
-  // Rounded first, so 9,996 is "10,0" and not "10,00".
-  const ratio = Math.round((quantity / dose) * 100) / 100;
-  const decimals = ratio < 10 ? 2 : 1;
-  return numberText(ratio, language, {
-    min: decimals,
-    max: decimals,
-    grouping: false,
-  });
-}
-
-/** "1 : 2,07", where nothing is said; undefined without dose or quantity. */
-export function ratioShown(
-  dose: number,
-  quantity: number,
-  language: string,
-): string | undefined {
-  const number = ratioNumber(dose, quantity, language);
-  return number && `1${UNIT_SPACE}:${UNIT_SPACE}${number}`;
-}
-
-/** "1 : 2,07", said "1 zu 2,07"; undefined without dose or quantity. */
+/** "1 : 2,07", said "1 zu 2,07"; undefined without dose or quantity. For `digits` see ratioNumber(). */
 export function ratioText(
   dose: number,
   quantity: number,
   language: string,
   t: AppText,
+  digits?: Digits,
 ): ValueText | undefined {
-  const number = ratioNumber(dose, quantity, language);
+  const number = ratioNumber(dose, quantity, language, digits);
   return number
     ? withFigure({
-        shown: ratioShown(dose, quantity, language),
+        shown: ratioShown(dose, quantity, language, digits),
         spoken: t('VALUE_RATIO_SAID', { ratio: number }),
       })
     : undefined;

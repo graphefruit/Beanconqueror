@@ -632,8 +632,9 @@ export class UIUpdate {
 
           case 'UPDATE_9':
             // Already existing installation which has more then one bean.
+            // What to repeat is not set here: loading the settings fills it in,
+            // and a new installation, which runs this too, has its own.
             const settings_v9: Settings = this.uiSettingsStorage.getSettings();
-            settings_v9.repeat_coffee_parameters = new RepeatBrewParameter();
             const beansListV9: Bean[] = this.uiBeanStorage.getAllEntries();
             if (beansListV9.length > 0) {
               this.uiLog.info(

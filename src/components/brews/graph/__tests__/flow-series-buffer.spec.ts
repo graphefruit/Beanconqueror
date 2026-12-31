@@ -1,5 +1,6 @@
 import recordedFourth from '../../../../assets/BeanconquerorFlowTestDataFourth.json';
 import recordedThird from '../../../../assets/BeanconquerorFlowTestDataThird.json';
+import { RecorderByHand } from '../../../../brew-session/__tests__/recorder-by-hand';
 import { BrewFlow, IBrewWeightFlow } from '../../../../classes/brew/brewFlow';
 import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
 import {
@@ -392,6 +393,72 @@ describe('FlowSeriesBuffer', () => {
     expect(buffer.customAxis('custom:tds')?.name).toBe('TDS');
     buffer.clear();
     expect(buffer.customAxis('custom:tds')).toBeUndefined();
+  });
+
+  describe('a device that was away', () => {
+    it('leaves a gap: its next sample does not go on from the last one', () => {
+      const buffer = new FlowSeriesBuffer();
+      buffer.append('weight', 0, 0);
+      buffer.append('weight', 1, 2);
+      buffer.gap('weight');
+      expect(buffer.resumedAt('weight')).toEqual([]);
+
+      buffer.append('weight', 9, 20);
+      buffer.append('weight', 10, 22);
+      expect(buffer.resumedAt('weight')).toEqual([9]);
+    });
+
+    it('leaves one gap, however often it has come and gone before it sends something', () => {
+      const buffer = new FlowSeriesBuffer();
+      buffer.append('weight', 0, 0);
+      buffer.gap('weight');
+      buffer.gap('weight');
+      buffer.append('weight', 9, 20);
+      expect(buffer.resumedAt('weight')).toEqual([9]);
+    });
+
+    it('leaves none before its first sample, nor in the line of another one', () => {
+      const buffer = new FlowSeriesBuffer();
+      buffer.gap('weight');
+      expect(buffer.seriesIds()).toEqual([]);
+      buffer.append('weight', 0, 0);
+      buffer.append('pressure', 0, 9);
+      buffer.gap('weight');
+      buffer.append('weight', 5, 1);
+      buffer.append('pressure', 5, 9);
+      expect(buffer.resumedAt('weight')).toEqual([5]);
+      expect(buffer.resumedAt('pressure')).toEqual([]);
+      expect(buffer.resumedAt('temperature')).toEqual([]);
+    });
+
+    it('is forgotten with its samples', () => {
+      const buffer = new FlowSeriesBuffer();
+      buffer.append('weight', 0, 0);
+      buffer.gap('weight');
+      buffer.clear();
+      buffer.append('weight', 0, 0);
+      buffer.append('weight', 1, 1);
+      expect(buffer.resumedAt('weight')).toEqual([]);
+    });
+
+    it('is no part of the stored graph', () => {
+      const record = (tellsGap: boolean) => {
+        const brew = new RecorderByHand();
+        brew.weigh(0, [0, 1, 2]);
+        if (tellsGap) {
+          brew.chart.gap('weight');
+        }
+        brew.weigh(9000, [20, 21]);
+        return brew;
+      };
+      const { chart, recorder } = record(true);
+      expect(chart.resumedAt('weight')).toEqual([9]);
+      expect(recorder.flow).toEqual(record(false).recorder.flow);
+
+      chart.load(recorder.flow);
+      expect(chart.length('weight')).toBe(5);
+      expect(chart.resumedAt('weight')).toEqual([]);
+    });
   });
 
   it('gives an empty view of an unknown series', () => {

@@ -86,10 +86,6 @@ describe('BrewBrewingComponent when the grinder changes', () => {
       touchedGrind: new Set(),
       millStore: { entries: () => mills },
       prefill: { index: () => prefillIndex(brews) },
-      brewUsage: {
-        storedBrewsOf: (_key: string, uuid: string) =>
-          brews.filter((brew) => brew.mill === uuid),
-      },
       announcer: {
         announce: (message: string) => announced.push(message),
       },

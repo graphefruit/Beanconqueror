@@ -1,82 +1,85 @@
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
-import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
-import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
-import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
+import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
-import { Command, MachineStub } from './machine-stubs';
+import { ShotImport } from '../../stores/brews/shot-import-rules';
+import { BrewSessionDriver } from './brew-session-driver';
+import { answerAt, jsonResponse, unreachable } from './fake-network';
+import { MachineStub } from './machine-stubs';
+
+const IMPORTED_URL = 'http://machine.test';
+
+export interface ImportedMachineStub extends MachineStub {
+  /** Milliseconds until it answers, also that nobody is there. */
+  answersAfter: number;
+  /** Nobody answers its address. */
+  unreachable: boolean;
+}
 
 /**
- * A machine that reports no shot. Its driver runs, but the calls that need the
- * machine are answered here: a test of the start asks what the machine is told
- * to do, not in which words.
+ * A machine whose shots the app only imports. It is told nothing and reports
+ * nothing during a brew, so it only has to be found.
  */
-function silentMachine(
-  type: 'XENIA' | 'MOVE2' | 'GAGGIMATE' | 'GAGGIUINO',
-  brewParams: MachineStub['brewParams'],
-  answer: (take: (command: string) => Promise<void>) => void,
-): MachineStub {
-  const received: Command[] = [];
-  return {
+export function importedMachineStub(
+  type: 'GAGGIMATE' | 'GAGGIUINO',
+): ImportedMachineStub {
+  const answer = async () => {
+    if (machine.answersAfter > 0) {
+      await new Promise((resolve) => setTimeout(resolve, machine.answersAfter));
+    }
+    return machine.unreachable ? unreachable() : jsonResponse({ mode: 'brew' });
+  };
+  const machine: ImportedMachineStub = {
     type: PREPARATION_TYPES[type],
     connection: {
       type: PreparationDeviceType[type],
-      url: 'http://machine.test',
+      url: IMPORTED_URL,
       customParams: {},
     },
-    brewParams,
-    received,
-    install: () =>
-      answer((command) => {
-        received.push({ at: Date.now(), command });
-        return Promise.resolve();
-      }),
+    brewParams: {},
+    received: [],
+    answersAfter: 0,
+    unreachable: false,
+    install: () => answerAt(IMPORTED_URL, answer),
   };
+  return machine;
 }
 
-/** A Xenia with the script chosen for the start, 0 for none. */
-export function xeniaStub(scriptStartId: number): MachineStub {
-  const choice = {
-    scriptStartId,
-    scriptAtFirstDripId: 0,
-    scriptAtWeightReachedId: 0,
-    scriptAtWeightReachedNumber: 0,
+/**
+ * Taps "Import brew" and chooses a shot of that length and weight from the list of a GaggiMate.
+ * The bar offers it before a brew, the row of the machine also after one.
+ */
+export async function importShot(
+  driver: BrewSessionDriver,
+  {
+    ms,
+    beverageQuantity,
+    flow = new BrewFlow(),
+    firstDripMs,
+  }: Pick<ShotImport, 'ms' | 'beverageQuantity'> &
+    Partial<Pick<ShotImport, 'flow' | 'firstDripMs'>>,
+): Promise<void> {
+  const shot: ShotImport = {
+    source: 'GAGGIMATE',
+    id: 7,
+    timestamp: 0,
+    profile: '',
+    flow,
+    ms,
+    beverageQuantity,
+    firstDripMs,
   };
-  return silentMachine('XENIA', choice, (take) => {
-    const driver = XeniaDevice.prototype;
-    spyOn(driver, 'getOverview').and.resolveTo({
-      MA_STATUS: 3,
-      PU_SENS_PRESS: 9,
-      BG_SENS_TEMP_A: 93,
-    });
-    spyOn(driver, 'fetchAndSetDeviceTemperature').and.resolveTo();
-    spyOn(driver, 'getScripts').and.resolveTo([]);
-    spyOn(driver, 'mapScriptsAndSaveTemp');
-    spyOn(driver, 'startScript').and.callFake((id) => take(`script ${id}`));
-    spyOn(driver, 'stopScript').and.callFake(() => take('stop'));
-  });
-}
-
-export function move2Stub({ outOfReach = false } = {}): MachineStub {
-  return silentMachine('MOVE2', { stopAtWeight: 0 }, (take) => {
-    const driver = Move2Device.prototype;
-    spyOn(driver, 'getBluetoothId').and.returnValue('move2');
-    spyOn(driver, 'connect').and.callFake((connected, failed) => {
-      (outOfReach ? failed : connected)();
-      return Promise.resolve();
-    });
-    spyOn(driver, 'destroy');
-    spyOn(driver, 'startShot').and.callFake(() => take('start'));
-    spyOn(driver, 'stopShot').and.callFake(() => take('stop'));
-  });
-}
-
-/** A machine whose shots the app only imports. */
-export function importedMachineStub(
-  type: 'GAGGIMATE' | 'GAGGIUINO',
-): MachineStub {
-  const driver = type === 'GAGGIMATE' ? GaggimateDevice : GaggiuinoDevice;
-  return silentMachine(type, {}, () => {
-    spyOn(driver.prototype, 'deviceConnected').and.resolveTo(true);
-  });
+  if (driver.buttons().main === 'import') {
+    // Whatever covers the app by then: the list can have been open before that.
+    await driver.tap('import');
+  } else {
+    document.querySelector<HTMLElement>('.import-row').click();
+    await driver.wait(200);
+  }
+  await TestBed.inject(ModalController).dismiss({ shot }, CHOSEN_ROLE);
+  await driver.wait(200);
 }

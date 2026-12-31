@@ -1,0 +1,75 @@
+// On the plate of a brew: a line between the values, and before each name the colour of its
+// line in the chart.
+:host(.large) {
+  ul {
+    --least: 0;
+    --size: var(--bq-live-value, var(--bq-type-headline));
+    --name-line: 1.54;
+    --inset-block: 0;
+    --inset-inline: 0;
+    --ring-offset: var(--bq-focus-ring-offset);
+    --before: calc(var(--bq-space-1) * 3.5);
+    white-space: nowrap;
+  }
+
+  li {
+    padding-inline: var(--before) var(--bq-space-1);
+    border-inline-start: 1px solid var(--bq-card-line);
+
+    &::before {
+      content: none;
+    }
+
+    &:first-child {
+      padding-inline-start: 0;
+      border-inline-start: 0;
+    }
+
+    &:last-child {
+      padding-inline-end: 0;
+    }
+  }
+}
+
+// Closer together, in the widths that their usual names take.
+:host(.large.four) ul {
+  --dash: var(--bq-space-2);
+  --dash-gap: var(--bq-space-1);
+  --before: calc(var(--bq-space-1) * 2.5);
+  grid-template-columns: var(
+    --bq-live-columns,
+    minmax(min-content, 0.82fr) minmax(min-content, 1fr)
+      minmax(min-content, 1.18fr) minmax(min-content, 1.04fr)
+  );
+}
+
+@mixin two-in-a-row {
+  ul {
+    --dash: calc(var(--bq-space-1) * 3.5);
+    --dash-gap: calc(var(--bq-space-1) * 1.5);
+    --before: calc(var(--bq-space-1) * 3.5);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: calc(var(--bq-space-1) * 1.5);
+  }
+
+  li:nth-child(odd) {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
+
+// Not on a phone that lies on its side: the chart stands beside them there, and nothing has
+// the height for a second row.
+@media (orientation: portrait), (min-height: 501px) {
+  @container (max-width: 20.3em) {
+    :host(.large.four) {
+      @include two-in-a-row;
+    }
+  }
+
+  @container (max-width: 15em) {
+    :host(.large.three) {
+      @include two-in-a-row;
+    }
+  }
+}

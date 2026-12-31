@@ -5,9 +5,9 @@ import {
   brewMarks,
   brewMarksIn,
   brewTargetWeight,
-  firstDripReached,
   markExtent,
   marksOnAxis,
+  stopMarkOf,
   type MarkedBrew,
 } from '../brew-marks';
 
@@ -129,7 +129,7 @@ describe('brew marks', () => {
   it('marks the stop weight as a line on the weight axis, in the language, with one decimal', () => {
     expect(
       brewMarks(brew(), ESPRESSO, t, 'de', {
-        machineConnected: false,
+        machineEnds: false,
         webhookTarget: 36,
       }),
     ).toEqual([
@@ -155,7 +155,7 @@ describe('brew marks', () => {
         ...brew({ coffee_blooming_time: 5 }),
         getPreparation: () => ({ style_type: ESPRESSO }),
       },
-      { machineConnected: false, webhookTarget: 36.5 },
+      { machineEnds: false, webhookTarget: 36.5 },
     );
     expect(marks.map((m) => m.kind)).toEqual(['range', 'hline']);
     expect(marks[1].label).toBe('Stop at weight 36.5 g');
@@ -196,7 +196,7 @@ describe('brew marks', () => {
       ESPRESSO,
       t,
       'en',
-      { machineConnected: false, webhookTarget: 36 },
+      { machineEnds: false, webhookTarget: 36 },
     );
     expect(marks.map((m) => m.id)).toEqual(['bloom', 'firstDrip', 'target']);
   });
@@ -269,27 +269,25 @@ describe('brew marks', () => {
       expect(brewTargetWeight(sanremo, { programTarget: 0 })).toBeUndefined();
     });
 
-    it('is none of the machine while it is not connected and stops nothing', () => {
-      expect(
-        brewTargetWeight(sanremo, { machineConnected: false }),
-      ).toBeUndefined();
+    it('is none of the machine where that does not end the brew at its weight', () => {
+      expect(brewTargetWeight(sanremo, { machineEnds: false })).toBeUndefined();
       expect(
         brewTargetWeight(sanremo, {
-          machineConnected: false,
+          machineEnds: false,
           webhookTarget: 40,
         }),
       ).toBe(40);
-      expect(brewTargetWeight(sanremo, { machineConnected: true })).toBe(36);
+      expect(brewTargetWeight(sanremo, { machineEnds: true })).toBe(36);
     });
 
-    it('ignores the webhook while a machine the app controls is connected', () => {
-      const connected = { machineConnected: true, webhookTarget: 30 };
-      expect(brewTargetWeight(sanremo, connected)).toBe(36);
+    it('ignores the webhook where the machine ends the brew', () => {
+      const ends = { machineEnds: true, webhookTarget: 30 };
+      expect(brewTargetWeight(sanremo, ends)).toBe(36);
+      expect(brewTargetWeight(sanremo, { ...ends, programTarget: 38 })).toBe(
+        38,
+      );
       expect(
-        brewTargetWeight(sanremo, { ...connected, programTarget: 38 }),
-      ).toBe(38);
-      expect(
-        brewTargetWeight(sanremo, { ...connected, programTarget: 0 }),
+        brewTargetWeight(sanremo, { ...ends, programTarget: 0 }),
       ).toBeUndefined();
       expect(
         brewTargetWeight(
@@ -301,21 +299,21 @@ describe('brew marks', () => {
               scriptAtWeightReachedNumber: 40,
             },
           },
-          connected,
+          ends,
         ),
       ).toBeUndefined();
     });
 
-    it('is the webhook weight without a connected machine, none where the webhook takes no part', () => {
+    it('is the webhook weight where no machine ends the brew, none where the webhook takes no part', () => {
       expect(
         brewTargetWeight(undefined, {
-          machineConnected: false,
+          machineEnds: false,
           webhookTarget: 40,
         }),
       ).toBe(40);
       expect(
         brewTargetWeight(sanremo, {
-          machineConnected: false,
+          machineEnds: false,
           programTarget: 38,
           webhookTarget: 0,
         }),
@@ -349,44 +347,33 @@ describe('brew marks', () => {
     });
   });
 
+  it('finds the stop weight among the marks, and none on a brew that nothing stops', () => {
+    const stopMarkAt = (programTarget: number) =>
+      stopMarkOf(
+        brewMarks(
+          brew({ coffee_blooming_time: 5, coffee_first_drip_time: 8 }),
+          ESPRESSO,
+          t,
+          'en',
+          { programTarget },
+        ),
+      );
+    expect(stopMarkAt(36)).toEqual(
+      jasmine.objectContaining({ id: 'target', y: 36 }),
+    );
+    expect(stopMarkAt(0)).toBeUndefined();
+  });
+
   it('gives the extent of the lines on an axis, so the axis reaches them', () => {
     const marks = brewMarks(
       brew({ coffee_first_drip_time: 8 }),
       ESPRESSO,
       t,
       'en',
-      { machineConnected: false, webhookTarget: 36 },
+      { machineEnds: false, webhookTarget: 36 },
     );
     expect(markExtent(marks, 'weight')).toEqual({ min: 36, max: 36 });
     expect(markExtent(marks, 'pressure')).toBeNull();
     expect(markExtent([], 'weight')).toBeNull();
-  });
-});
-
-describe('first drip', () => {
-  describe('reached', () => {
-    const due = {
-      style: ESPRESSO,
-      weight: 0.5,
-      threshold: 0.5,
-      firstDripSec: 0,
-      fieldShown: () => true,
-      baristamode: false,
-    };
-
-    it('once an espresso weighs the threshold and has no first drip yet', () => {
-      expect(firstDripReached(due)).toBeTrue();
-      expect(firstDripReached({ ...due, weight: 0.4 })).toBeFalse();
-    });
-
-    it('never again once there is a first drip, so a detected one stays', () => {
-      expect(firstDripReached({ ...due, firstDripSec: 4 })).toBeFalse();
-    });
-
-    it('not for a filter brew, a hidden field or in barista mode', () => {
-      expect(firstDripReached({ ...due, style: POUR_OVER })).toBeFalse();
-      expect(firstDripReached({ ...due, fieldShown: () => false })).toBeFalse();
-      expect(firstDripReached({ ...due, baristamode: true })).toBeFalse();
-    });
   });
 });

@@ -8,7 +8,9 @@ export const least = (values: readonly number[]) => Math.min(...values);
  * A series in two numbers: how many samples it has, and the sum of each value
  * times its place. A sample with another value or at another place changes it.
  */
-function counted(values: readonly number[]): [count: number, sum: number] {
+export function counted(
+  values: readonly number[],
+): [count: number, sum: number] {
   return [
     values.length,
     rounded(values.reduce((sum, value, i) => sum + value * (i + 1), 0)),
@@ -20,16 +22,6 @@ function timeOf({ brew_time }: { brew_time: string }): number {
   const [second, place] = brew_time.split('.').map(Number);
   return second + place / 100;
 }
-
-/**
- * The flow with each reading. An endless one counts as 0: that is wrong today,
- * see 'has no endless flow when the weight changes between the first two
- * readings', and with it the numbers of those brews will change.
- */
-const flowOf = (samples: BrewFlow['realtimeFlow']) =>
-  samples.map(({ flow_value }) =>
-    Number.isFinite(flow_value) ? flow_value : 0,
-  );
 
 /** Every series of a graph that has samples, each as counted() says. */
 export function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
@@ -44,10 +36,10 @@ export function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
     weightBefore: flow.weight.map((sample) => sample.old_weight),
     smoothed: flow.weight.map((sample) => sample.actual_smoothed_weight),
     raw: flow.weight.map((sample) => sample.not_mutated_weight),
-    flow: flowOf(flow.realtimeFlow),
+    flow: flow.realtimeFlow.map(({ flow_value }) => flow_value),
     flowPerSecond: flow.waterFlow.map(({ value }) => value),
     secondWeight: flow.weightSecond.map((sample) => sample.actual_weight),
-    secondFlow: flowOf(flow.realtimeFlowSecond),
+    secondFlow: flow.realtimeFlowSecond.map(({ flow_value }) => flow_value),
     pressureTime: flow.pressureFlow.map(timeOf),
     pressure: flow.pressureFlow.map((sample) => sample.actual_pressure),
     temperatureTime: flow.temperatureFlow.map(timeOf),
@@ -87,6 +79,9 @@ export function weighed(
   const shown = (second: number) => Math.round(grams(second) * 10) / 10;
   return { readings: readings(seconds, shown, 100) };
 }
+
+/** A pour of 5 g a second. */
+export const STEADY_POUR = weighed(30, (second) => 5 * second);
 
 /** A pressure sensor that reports every `ms` what `bar` says for it. */
 export function pressed(

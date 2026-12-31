@@ -45,7 +45,7 @@ describe('LicencesComponent', () => {
   }
 
   it('lists every licence with its title as a heading and its text closed', () => {
-    expect(cards().length).toBe(14);
+    expect(cards().length).toBe(16);
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );
@@ -87,6 +87,38 @@ describe('LicencesComponent', () => {
     expect(
       second.querySelector('ion-icon[slot="start"]').getAttribute('name'),
     ).toBe('chevron-down-outline');
+  });
+
+  async function paragraphsOf(title: string): Promise<string[]> {
+    const card = cards().find((one) =>
+      one.querySelector('h2').textContent.includes(title),
+    );
+    toggle(card).click();
+    await fixture.whenStable();
+    return Array.from(
+      card.querySelectorAll('ion-card-content p'),
+      (paragraph) => paragraph.textContent,
+    );
+  }
+
+  it('holds the whole licence of the font of the digits, each condition in a paragraph', async () => {
+    const paragraphs = await paragraphsOf('Barlow');
+    expect(paragraphs[0]).toContain(
+      'Copyright 2017 The Barlow Project Authors',
+    );
+    expect(paragraphs.filter((text) => /^\d\) /.test(text)).length).toBe(5);
+    expect(paragraphs.at(-1)).toContain('OTHER DEALINGS IN THE FONT SOFTWARE.');
+  });
+
+  it('holds both licences that come with the icons of Nodo, in paragraphs', async () => {
+    const paragraphs = await paragraphsOf('Nodo');
+    const beginning = (words: string) =>
+      paragraphs.filter((text) => text.startsWith(words));
+    expect(beginning('Copyright')).toEqual([
+      'Copyright (c) 2026 Nodo Icons',
+      'Copyright (c) 2026 Davide',
+    ]);
+    expect(beginning('Permission is hereby granted').length).toBe(2);
   });
 
   it('opens the project page of a licence', async () => {

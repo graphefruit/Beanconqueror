@@ -1,5 +1,12 @@
+import { countedReads } from '../../../test-utils/counted-reads';
+import { BurrMill, burrUses, installedBurr } from '../../mills/burr-rules';
 import { beanAsGroup, prefillIndex } from '../brew-prefill-index';
-import { grindChain, GrindChoice, newestWith } from '../prefill-rules';
+import {
+  burrInMill,
+  grindChain,
+  GrindChoice,
+  newestWith,
+} from '../prefill-rules';
 
 let counter = 0;
 function brew(fields: {
@@ -38,20 +45,6 @@ function chain(
   choice: GrindChoice = ESPRESSO_ON_NICHE,
 ) {
   return grindChain(prefillIndex(brews), choice);
-}
-
-/** The brews as a list that counts how often one is taken out of it. */
-function counted(brews: readonly unknown[]) {
-  let taken = 0;
-  const list = new Proxy(brews, {
-    get(target, key) {
-      if (/^\d+$/.test(String(key))) {
-        taken++;
-      }
-      return Reflect.get(target, key) as unknown;
-    },
-  });
-  return { list, read: () => taken };
 }
 
 describe('grindChain', () => {
@@ -218,7 +211,7 @@ describe('grindChain', () => {
   });
 
   it('reads each of 30,000 brews once for the index and none for a change', () => {
-    const { list, read } = counted(
+    const { list, reads } = countedReads(
       Array.from({ length: 30_000 }, (_, i) =>
         brew({
           at: 1_600_000_000 + i * 60,
@@ -232,7 +225,7 @@ describe('grindChain', () => {
     );
 
     const index = prefillIndex(list);
-    expect(read()).toBe(30_000);
+    expect(reads()).toBe(30_000);
 
     for (let i = 0; i < 100; i++) {
       grindChain(index, {
@@ -241,7 +234,43 @@ describe('grindChain', () => {
         preparation: `prep${i % 7}`,
       });
     }
-    expect(read()).toBe(30_000);
+    expect(reads()).toBe(30_000);
+  });
+});
+
+describe('burrInMill', () => {
+  const df64 = (...burrs: string[]): BurrMill => ({
+    config: { uuid: 'df64', unix_timestamp: 1 },
+    burrs: burrs.map((uuid) => ({
+      config: { uuid, unix_timestamp: 1 },
+      name: uuid,
+      archived: false,
+    })),
+  });
+
+  it('is what the pages of the grinder call installed', () => {
+    const mill = df64('df64', 'ssp', 'mizen');
+    const brews = [
+      brew({ at: 1_700_000_000, mill: 'df64', burr: 'ssp' }),
+      brew({ at: 1_700_000_100, mill: 'df64' }),
+      brew({ at: 1_600_000_000_000, mill: 'df64', burr: 'mizen' }),
+      brew({ at: 1_800_000_000, mill: 'niche', burr: 'ssp' }),
+    ];
+
+    for (const some of [[], brews.slice(0, 1), brews.slice(0, 2), brews]) {
+      expect(burrInMill(mill, () => prefillIndex(some))).toBe(
+        installedBurr(mill, burrUses(some, mill)).config.uuid,
+      );
+    }
+    expect(burrInMill(mill, () => prefillIndex(brews))).toBe('df64');
+  });
+
+  it('asks for no brew where there is no choice of burrs', () => {
+    const index = jasmine.createSpy('index');
+
+    expect(burrInMill(df64('ssp'), index)).toBe('ssp');
+    expect(burrInMill(df64(), index)).toBeUndefined();
+    expect(index).not.toHaveBeenCalled();
   });
 });
 

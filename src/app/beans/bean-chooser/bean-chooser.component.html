@@ -1,0 +1,81 @@
+<app-sheet-head
+  [title]="title() || ((multiple() ? 'CHOOSE_BEANS' : 'BREW_BEAN_PART_CHOOSE') | translate)"
+  [actionIcon]="beans.all().length > 1 ? 'options-outline' : undefined"
+  [actionName]="filter.said()"
+  [actionCount]="filter.chips().length"
+  (acted)="openFilter()"
+  (closed)="close()"
+/>
+@if (beans.isSearchable()) {
+  <ion-searchbar
+    class="bq-search"
+    namePlaceholder
+    [searchName]="'A11Y.SEARCH_BEANS' | translate"
+    [debounce]="0"
+    [value]="beans.query()"
+    (ionInput)="search($event.detail.value ?? '')"
+  />
+}
+<ion-content>
+  <app-sheet-edge />
+  @if (beans.isNarrowed()) {
+    <app-active-chips
+      [chips]="filter.chips()"
+      [status]="beans.status()"
+      (removed)="removeChip($event)"
+      (cleared)="resetFilter()"
+    />
+  }
+  @if (beans.empty(); as text) {
+    <app-empty-state
+      [text]="text"
+      [live]="true"
+      [action]="filter.chips().length > 0 ? ('LIST_FILTER_RESET_ALL' | translate) : ''"
+      (acted)="resetFilter()"
+    />
+  }
+  @if (beans.open().length > 0) {
+    <app-bean-choice-list
+      namesArchived
+      [label]="'PAGE_BEANS_LIST_OBTAINABLE' | translate"
+      [beans]="beans.open()"
+      [usage]="usage()"
+      [words]="beans.words()"
+      [picked]="picked()"
+      [isMultiple]="multiple()"
+      (taken)="take($event)"
+    />
+  }
+  @for (group of beans.folded(); track group.state) {
+    <app-fold-section
+      [attr.data-group]="group.state"
+      [heading]="group.name"
+      [count]="group.beans.length"
+      [said]="group.said"
+      [icon]="group.icon"
+      [tone]="group.state === 'frozen' ? 'frozen' : 'plain'"
+      [expanded]="group.isUnfolded"
+      (expandedChange)="fold(group.state, $event)"
+    >
+      @if (group.isUnfolded) {
+        <app-bean-choice-list
+          [label]="group.name"
+          [beans]="group.beans"
+          [usage]="usage()"
+          [words]="beans.words()"
+          [picked]="picked()"
+          [isMultiple]="multiple()"
+          (taken)="take($event)"
+        />
+      }
+    </app-fold-section>
+  }
+  <button #addKey type="button" class="way" (click)="add()">
+    {{ 'BEAN_CHOICE.NEW' | translate }}
+    <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+  </button>
+  <span #end class="end"></span>
+</ion-content>
+@if (footKeys().length > 0) {
+  <app-sheet-keys [keys]="footKeys()" [below]="end" (pressed)="press($event)" />
+}

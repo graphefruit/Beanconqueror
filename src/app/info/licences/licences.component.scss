@@ -1,4 +1,9 @@
 :host ion-card-content {
+  // The paragraphs of a text are HTML of its entry, out of reach of the styles
+  // of this page; the room between them comes from here.
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bq-space-3);
   border-top: 1px solid var(--bq-border-subtle);
   padding-top: var(--bq-space-3);
 }

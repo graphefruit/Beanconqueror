@@ -73,6 +73,9 @@ test.describe('the machine screen', () => {
     await expect(
       page.getByRole('img', { name: 'Bluetooth scale: Connected' }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Connect scale' }),
+    ).toHaveCount(0);
     await expect(page.getByText('Reconnect needed')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Brew options' }),

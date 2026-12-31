@@ -1,4 +1,4 @@
-import { clockText } from '../core/clock-text';
+import { clockText, typedClock, type TypedClock } from '../core/clock-text';
 
 /** Roast times as they are typed, shown and checked, as pure functions. */
 
@@ -6,31 +6,16 @@ import { clockText } from '../core/clock-text';
 export type RoastTimeField =
   'roast_length' | 'first_crack_minute' | 'second_crack_minute';
 
-/** A time as its field holds it while typing; `autoColon` when the app set the colon. */
-export interface TypedRoastTime {
-  readonly text: string;
-  readonly autoColon: boolean;
-}
-
 /** Longer than this is not a plausible roast. */
 const LONGEST_ROAST = 30 * 60;
 
 /**
- * A time as it is typed: from three digits on the app sets the colon before
- * the last two ("1030" → "10:30"); a colon typed by hand stays as it is.
+ * A time as it is typed, in minutes and seconds: from three digits on the app sets the
+ * colon before the last two ("1030" → "10:30"); a colon typed by hand, or a pasted
+ * h:mm:ss, stays as it is.
  */
-export function typedRoastTime(
-  typed: string,
-  autoColon: boolean,
-): TypedRoastTime {
-  // A colon typed by hand, or a pasted h:mm:ss, stays as it is.
-  if ((typed.includes(':') && !autoColon) || typed.split(':').length > 2) {
-    return { text: typed, autoColon: false };
-  }
-  const digits = typed.replace(/\D/g, '').slice(0, 4);
-  const text =
-    digits.length >= 3 ? `${digits.slice(0, -2)}:${digits.slice(-2)}` : digits;
-  return { text, autoColon: text.includes(':') };
+export function typedRoastTime(typed: string, autoColon: boolean): TypedClock {
+  return typedClock(typed, autoColon, 4);
 }
 
 /**

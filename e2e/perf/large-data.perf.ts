@@ -8,9 +8,9 @@ import { buildBackupZip } from '../support/backup-zip';
 import { beanAction, beanFilterButton } from '../support/beans';
 import {
   BREW_FORM,
-  brewField,
   brewList,
   brewSelect,
+  expectBrewFormOpen,
   fillBrewField,
   openBrewSelect,
   tapAddBrew,
@@ -501,11 +501,8 @@ for (const tier of TIERS) {
       // The floating button of the Brews page: while the tab change still runs, the one of Home
       // is the visible one, and it is hidden a moment later.
       await brewList(page).getByRole('button', { name: 'New brew' }).click();
-      await expect(brewField(page, 'Creation Date')).toBeVisible();
-      const save = page.getByRole('button', { name: 'Save' });
-      // A trial click waits until the form has finished sliding in.
-      await save.click({ trial: true });
-      await save.click();
+      await expectBrewFormOpen(page);
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
       // From the tap until the toast says so and the main thread is quiet.
       const saved = await waitUntilSettled(
         page,

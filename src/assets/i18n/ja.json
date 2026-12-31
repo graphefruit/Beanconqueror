@@ -28,7 +28,6 @@
     "POPOVER_BREWS_OPTION_FAST_REPEAT": "クイック再抽出",
     "PAGE_BREWS_NO_ENTRIES": "まだ抽出記録がありません",
     "PAGE_BREWS_NO_ARCHIVED_ENTRIES": "まだアーカイブした抽出記録がありません",
-    "CANT_START_NEW_BREW_TITLE": "何かが足りていないようです...",
     "PAGE_HOME_WELCOME_GREETINGS": "ようこそ！",
     "PAGE_HOME_TOTAL_BREWS": "抽出",
     "PAGE_HOME_BEAN_EXPLORED": "試したコーヒー豆",
@@ -1010,7 +1009,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Move 2 に接続できませんでした。マシンに十分近づき、Bluetooth が有効になっていることを確認してください。",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Move 2 に再接続できませんでした。マシンに十分近づき、Bluetooth が有効になっていることを確認してください。",
             "RECONNECTION_COULD_BE_ESTABLISHED": "再接続に成功しました",
             "STOP_AT_WEIGHT": "重量で停止",
             "TITLE": "Move 2",

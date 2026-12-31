@@ -32,8 +32,12 @@ export type Area =
 export const SMOKE_SPEC = 'e2e/smoke.spec.ts';
 
 export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
+  'e2e/a11y-bean-chooser.new.spec.ts': ['@a11y', '@bean', '@brew'],
   'e2e/a11y-bean-filter.spec.ts': ['@a11y', '@bean', '@date'],
   'e2e/a11y-brew-form.spec.ts': ['@a11y', '@brew'],
+  'e2e/a11y-brew-grind-sizes.new.spec.ts': ['@a11y', '@brew'],
+  'e2e/a11y-brew-leaving.new.spec.ts': ['@a11y', '@brew'],
+  'e2e/a11y-brew-screens.new.spec.ts': ['@a11y', '@barista', '@brew'],
   'e2e/a11y-forms.spec.ts': ['@a11y', '@bean', '@brew', '@date'],
   'e2e/a11y-headings.spec.ts': ['@a11y'],
   'e2e/a11y-tabs.spec.ts': ['@a11y', '@date'],
@@ -58,6 +62,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/brew-card-actions.spec.ts': ['@brew', '@date'],
   'e2e/brew-detail-graph.spec.ts': ['@brew', '@graph'],
   'e2e/brew-form-graph.spec.ts': ['@brew'],
+  'e2e/brew-form-keyboard-focus.new.spec.ts': ['@a11y', '@brew'],
   'e2e/brew-form-methods.spec.ts': ['@brew', '@preparation'],
   'e2e/brew-cut.spec.ts': ['@brew', '@a11y'],
   'e2e/brew-foreign-tools.spec.ts': ['@brew', '@preparation', '@data'],
@@ -70,6 +75,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/brew-settings-combinations.spec.ts': ['@brew', '@settings'],
   'e2e/brew-shot-import.spec.ts': ['@brew', '@preparation', '@date'],
   'e2e/brew-timer.spec.ts': ['@brew'],
+  'e2e/brew-unsaved.spec.ts': ['@brew', '@preparation'],
   'e2e/brew-values.spec.ts': ['@brew'],
   'e2e/brew-vessel.spec.ts': ['@brew', '@profile', '@date'],
   'e2e/brews-with-missing-references.spec.ts': ['@brew', '@data'],
@@ -282,6 +288,13 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/services/deletionJournal/': ['@data'],
   'src/services/discardGuard/': ['@bean', '@brew'],
   'src/services/deviceIdentity/': ['@data'],
+  'src/services/entity-chooser.ts': [
+    '@bean',
+    '@brew',
+    '@mill',
+    '@preparation',
+    '@water',
+  ],
   'src/services/preImportBackup/': ['@import'],
   'src/services/statistic/': ['@statistic'],
   'src/services/textToSpeech/': ['@brew', '@settings'],

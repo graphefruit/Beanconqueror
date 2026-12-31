@@ -1,6 +1,7 @@
 import type { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import type { IBrew } from '../../interfaces/brew/iBrew';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import type { BrewRef } from './brew-prefill-index';
 import type { BrewRule, PrefillRule } from './prefill-rules';
 
 /**
@@ -99,41 +100,57 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
   note: '',
 };
 
-/** The rule that found a value, and the brew it found it in. */
+/**
+ * The rule that found a value, and the brew it found it in; 'repeated' and
+ * 'chosen' where the user has named the brew.
+ */
+export interface BrewSource extends BrewRef {
+  readonly rule: 'repeated' | 'chosen' | BrewRule | PrefillRule;
+}
+
 export type PrefillSource =
-  | {
-      readonly rule: 'last-brew' | 'repeated' | BrewRule | PrefillRule;
-      /** Uuid of the brew. */
-      readonly brew: string;
-      /** When it was brewed, in unix seconds. */
-      readonly at: number;
-    }
+  | BrewSource
   /** The vessel used last with the preparation, whatever the last brew had. */
   | { readonly rule: 'vessel-of-preparation' };
 
+/** What goes into a field; 'emptied' once the user has cleared it, as 0 is a value. */
+export type FieldContent = Readonly<Partial<DraftValues>> | 'emptied';
+
+/** What a grind setting goes by: with others it means nothing. */
+export type GrindGround = Pick<
+  DraftValues,
+  'mill' | 'mill_burr' | 'method_of_preparation'
+>;
+
 /** Where a value comes from: an earlier brew, the user, or a device. */
-export type Origin =
+export type Origin = (
   | ({ readonly kind: 'prefilled' } & PrefillSource)
   | {
       readonly kind: 'own';
-      /** What a grind size was entered for: on another grinder it means nothing. */
-      readonly grindOf?: Pick<
-        DraftValues,
-        'mill' | 'mill_burr' | 'method_of_preparation'
-      >;
+      /** The user has cleared the field, which stays as it is like any own value. */
+      readonly emptied?: true;
     }
-  | { readonly kind: 'measured' };
+  | { readonly kind: 'measured' }
+  /** What the form started with; only named where there is more to say of it. */
+  | { readonly kind: 'initial' }
+) & {
+  /**
+   * What a grind setting was set for. A typed grind size says so at once, any other setting
+   * once it stands beside another grinder that it has not followed.
+   */
+  readonly grindOf?: GrindGround;
+};
 
 /** A field without an origin is empty or holds what the form started with. */
 export type Origins = Readonly<Partial<Record<DraftField, Origin>>>;
 
-/** What a field could get instead of what the user entered. */
-export interface Suggestion {
+/** What a rule found for a field, to take over or to offer. */
+export interface FoundValue {
   readonly values: Readonly<Partial<DraftValues>>;
   readonly source: PrefillSource;
 }
 
-/** What a change of bean, preparation or grinder did to another field. */
+/** What a change of bean, preparation, grinder or source did to another field. */
 export interface FieldChange {
   readonly field: DraftField;
   /**
@@ -144,14 +161,17 @@ export interface FieldChange {
   readonly became: 'changed' | 'emptied' | 'dropped' | 'kept';
   readonly before: Readonly<Partial<DraftValues>>;
   readonly after: Readonly<Partial<DraftValues>>;
-  /** Only for a value the user entered. */
-  readonly suggestion?: Suggestion;
+  /** What the field could get instead; only for a value the user entered. */
+  readonly suggestion?: FoundValue;
 }
 
-/** The last change of bean, preparation or grinder, to show and to undo it. */
+/** The last change of bean, preparation, grinder or source, to show and to undo it. */
 export interface DraftChange {
-  /** What was chosen; `before` still holds the old choice. */
-  readonly of: 'bean_type' | 'method_of_preparation' | 'mill';
+  /**
+   * What was chosen; `before` still holds the old choice. The 'source' is the
+   * earlier brew that the values are taken from.
+   */
+  readonly of: 'bean_type' | 'method_of_preparation' | 'mill' | 'source';
   /** Empty when nothing followed the choice. */
   readonly fields: readonly FieldChange[];
   /** What was entered since then. */

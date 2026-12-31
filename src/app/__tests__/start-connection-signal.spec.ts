@@ -1,5 +1,6 @@
 import { Settings } from '../../classes/settings/settings';
 import { DeviceState } from '../../stores/devices/device-state';
+import { useRunningClock } from '../../test-utils/fake-clock';
 import { AppComponent } from '../app.component';
 
 interface StartConnection {
@@ -27,6 +28,8 @@ function app(scan: () => Promise<boolean>) {
 }
 
 describe('AppComponent start connection signal', () => {
+  useRunningClock();
+
   it('is on while the saved devices are searched and connected, then off', async () => {
     let finishScan: (found: boolean) => void = () => undefined;
     const { component, deviceState, autoConnectScale } = app(

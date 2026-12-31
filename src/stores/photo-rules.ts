@@ -7,6 +7,15 @@ import { photoPathCandidates } from '../services/photoPath/photo-path';
  */
 
 /**
+ * Whose photos a form changes. They are changed in place: `UIImage` knows by this object
+ * which files were added and removed, so it is the same one until the entry is saved.
+ */
+export interface PhotoOwner {
+  readonly config: { readonly uuid: string };
+  attachments: string[];
+}
+
+/**
  * Puts the photos `added` first, the first of them as the cover photo; the
  * others stay behind them, so changing the photo loses none.
  */
@@ -93,11 +102,13 @@ export function photoAlt(
   };
 }
 
-/** The name a gallery shows its entry by; a brew by the name of its bean. */
-export function photoTitle(
-  entry: { readonly name?: unknown } | { getBean(): unknown },
-): string {
-  const named = 'getBean' in entry ? entry.getBean() : entry;
+/**
+ * The name a gallery shows its entry by; a brew by the name of its bean, and
+ * none for photos that belong to no entry yet.
+ */
+export function photoTitle(entry: object): string {
+  const named =
+    'getBean' in entry ? (entry as { getBean(): unknown }).getBean() : entry;
   const name = (named as { name?: unknown } | undefined)?.name;
   return typeof name === 'string' ? name.trim() : '';
 }

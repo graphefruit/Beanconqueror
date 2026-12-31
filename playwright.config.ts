@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 import type { HarnessOptions } from './e2e/fixtures';
+import { NEW_BREW, WAITING_BROWSER_SPECS } from './e2e/tools/new-brew';
 
 const PORT = Number(process.env['E2E_PORT'] ?? 4300);
 const BASE_URL = `http://localhost:${PORT}`;
@@ -23,10 +24,15 @@ const SMALLEST_PHONE = {
   deviceScaleFactor: 2,
 };
 const A11Y_SPECS =
-  /(a11y|accessibility|announcements|keyboard-focus|reading-order)[\w-]*\.spec\.ts$/;
+  /(a11y|accessibility|announcements|keyboard-focus|reading-order)[\w.-]*\.spec\.ts$/;
 // Also the period with a calendar in a sheet: WebKit moves focus there as the calendar closes,
 // which once sent focus back and forth until the call stack overflowed.
 const WEBKIT_SPECS = [A11Y_SPECS, /\/statistic\.spec\.ts$/];
+// A build holds one of two brew forms (e2e/tools/new-brew.ts). The specs of the new one alone end in
+// .new.spec.ts, and on its build those are left out that it cannot pass yet.
+const SPECS_OF_OTHER_FORM = NEW_BREW
+  ? WAITING_BROWSER_SPECS.map((spec) => `**/${spec}`)
+  : [/\.new\.[\w.]*spec\.ts$/];
 
 /**
  * Browser E2E against the development build of `pnpm run build` (in `www`), served as it is.
@@ -34,6 +40,7 @@ const WEBKIT_SPECS = [A11Y_SPECS, /\/statistic\.spec\.ts$/];
  */
 export default defineConfig<HarnessOptions>({
   testDir: './e2e',
+  testIgnore: SPECS_OF_OTHER_FORM,
   outputDir: './test-results',
   fullyParallel: true,
   // Fixed instead of the default (half the cores): locally several worktrees share one Mac, and on
@@ -60,7 +67,12 @@ export default defineConfig<HarnessOptions>({
     {
       name: 'pixel-7-chromium',
       use: { ...devices['Pixel 7'] },
-      testIgnore: [TABLET_SPECS, PHONE_LANDSCAPE_SPECS, LAYOUT_SPECS],
+      testIgnore: [
+        ...SPECS_OF_OTHER_FORM,
+        TABLET_SPECS,
+        PHONE_LANDSCAPE_SPECS,
+        LAYOUT_SPECS,
+      ],
     },
     // Tablet layout rules only: the journeys above do not change with the screen width.
     // The screen is set explicitly: the tablet rules depend on it, not on the viewport.

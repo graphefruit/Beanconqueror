@@ -1,13 +1,22 @@
+import type { LagLesson } from '../../brew-session/rules/lag-lesson';
 import {
   SANREMO_LAG,
   SANREMO_PROGRAMS,
+  sanremoProgramLag,
+  sanremoProgramNamed,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { numberText } from '../core/number-text';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
-import { lagShots, lagState, LagSummary } from './lag-rules';
+import {
+  LagShot,
+  lagShotsOf,
+  lagState,
+  LagSummary,
+  missesOf,
+} from './lag-rules';
 import {
   completedConnection,
   deviceParams,
@@ -303,11 +312,7 @@ function setAtParam(param: string): string {
 }
 
 /** The lags a Sanremo YOU learns, one per program, from the shots since each was set. */
-function programEntries(
-  params: Params,
-  baristaShots: readonly unknown[],
-  preparationUuid: string,
-): LagEntry[] {
+function programEntries(params: Params, told: readonly LagShot[]): LagEntry[] {
   return SANREMO_PROGRAMS.map(({ program: key, lagParam: param }) => {
     const value = stored(params, param);
     return entry(
@@ -318,12 +323,7 @@ function programEntries(
       SANREMO_LAG,
       0,
       true,
-      lagShots(
-        baristaShots,
-        preparationUuid,
-        key,
-        orFallback(stored(params, setAtParam(param)), 0),
-      ),
+      missesOf(told, key, orFallback(stored(params, setAtParam(param)), 0)),
     );
   });
 }
@@ -349,6 +349,22 @@ export function sanremoBrewLag(
 }
 
 /**
+ * Seconds the coffee of a Sanremo YOU runs on after a stop of this program: as the barista mode
+ * has `learned` it, or as it is set for a new brew. What is brewed from a place has no lag of
+ * its own to learn.
+ */
+export function sanremoLag(
+  params: Params,
+  program: StopProgram,
+  learned: boolean,
+): number {
+  const own = learned ? sanremoProgramNamed(program) : undefined;
+  return own
+    ? sanremoProgramLag(params, own.number)
+    : sanremoBrewLag(params, program);
+}
+
+/**
  * The lags of the machine of method `preparationUuid`. A Sanremo YOU learns
  * one per program in the barista mode, with how the shots of `baristaShots`
  * since it was last set hit their target (only those carry program and
@@ -364,7 +380,7 @@ export function lagEntries(
   switch (device.type) {
     case PreparationDeviceType.SANREMO_YOU:
       return [
-        ...programEntries(params, baristaShots, preparationUuid),
+        ...programEntries(params, lagShotsOf(baristaShots, preparationUuid)),
         ...SANREMO_PROGRAMS.map(({ program: key }) =>
           entry(
             key,
@@ -428,6 +444,26 @@ export function withLag(
   });
 }
 
+/**
+ * The connection with the lag a shot taught a program, given by the number
+ * the machine reports. A lag that is no longer the one the shot ran with, as
+ * after "Reset" on the machine page, stays: the shot tells nothing about it.
+ * When it was learned is not noted, for the shots before still count.
+ */
+export function withLearnedLag(
+  device: Connection,
+  programNumber: number,
+  { used, lag }: LagLesson,
+): IConnectedPreparationDevice {
+  const program = SANREMO_PROGRAMS.find(
+    (each) => each.number === programNumber,
+  );
+  const isUsed = sanremoProgramLag(device.customParams, programNumber) === used;
+  return program && isUsed
+    ? withParams(device, { [program.lagParam]: lag })
+    : jsonCopy(device as IConnectedPreparationDevice);
+}
+
 /** One program of a machine in one mode: where it stops, with its lag. */
 export interface StopEntry {
   readonly mode: StopMode;
@@ -441,6 +477,20 @@ export interface StopEntry {
   readonly lag: LagEntry;
 }
 
+function stopEntry(device: Connection, lag: LagEntry): StopEntry {
+  const params = (device.customParams ?? {}) as Params;
+  return {
+    mode: lag.mode,
+    program: lag.key,
+    weightParam: stopWeightParam(lag.mode, lag.key),
+    weight: stopWeight(params, lag.mode, lag.key),
+    ...(device.type === PreparationDeviceType.XENIA && {
+      brewByWeight: params[XENIA_BREW_BY_WEIGHT_PARAM] === true,
+    }),
+    lag,
+  };
+}
+
 /**
  * Every program of the machine of method `preparationUuid` in each mode the
  * app stops it: the barista mode first, then new brews.
@@ -450,17 +500,22 @@ export function stopEntries(
   baristaShots: readonly unknown[],
   preparationUuid: string,
 ): StopEntry[] {
-  const params = (device.customParams ?? {}) as Params;
-  return lagEntries(device, baristaShots, preparationUuid).map((lag) => ({
-    mode: lag.mode,
-    program: lag.key,
-    weightParam: stopWeightParam(lag.mode, lag.key),
-    weight: stopWeight(params, lag.mode, lag.key),
-    ...(device.type === PreparationDeviceType.XENIA && {
-      brewByWeight: params[XENIA_BREW_BY_WEIGHT_PARAM] === true,
-    }),
-    lag,
-  }));
+  return lagEntries(device, baristaShots, preparationUuid).map((lag) =>
+    stopEntry(device, lag),
+  );
+}
+
+/**
+ * The programs of a Sanremo YOU in the barista mode alone, for who has walked
+ * through its shots already: `told` is what these tell about the lags.
+ */
+export function baristaStops(
+  device: Connection,
+  told: readonly LagShot[],
+): StopEntry[] {
+  return programEntries((device.customParams ?? {}) as Params, told).map(
+    (lag) => stopEntry(device, lag),
+  );
 }
 
 /** What the sheet of a program changes. */

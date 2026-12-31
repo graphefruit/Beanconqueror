@@ -6,8 +6,13 @@ import {
   brewAction,
   brewField,
   chooseInBrewSelect,
+  expectBrewFormOpen,
   fillBrewField,
+  finishBrew,
+  openAddBrew,
   saveBrew,
+  startBrew,
+  startButton,
   WATER,
 } from './support/brew-form';
 import { addCustomMethod } from './support/brew-methods';
@@ -99,18 +104,6 @@ function customParameters(data: FirstBrewData, method: Method): Parameters {
   return method.manage_parameters;
 }
 
-/**
- * Opens the brew form by an action and waits until it has filled itself in. Without the fields
- * after brewing the form has no creation date to wait for, so it waits for the bean.
- */
-async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
-  await open();
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await expect(
-    page.getByRole('button', { name: /^Bean Type, / }),
-  ).toBeVisible();
-}
-
 for (const section of SECTIONS) {
   for (const scope of SCOPES) {
     test(`without a shown parameter of the former "${section.hidden}" ${scope}, a new brew and an edited one are saved`, async ({
@@ -127,26 +120,20 @@ for (const section of SECTIONS) {
       });
       const [stored] = await storedBrews(page);
 
-      await openForm(page, () =>
-        page
-          .getByRole('button', { name: 'New brew' })
-          .filter({ visible: true })
-          .click(),
-      );
+      await openAddBrew(page);
       // One list without sections; the timer stays with the graph.
       await expect(
         page.getByRole('heading', { name: section.hidden }),
       ).toHaveCount(0);
-      await expect(
-        page.getByRole('button', { name: 'Start timer' }),
-      ).toBeVisible();
+      await expect(startButton(page)).toBeVisible();
       await fillBrewField(page, 'Dose (g)', '16');
       await saveBrew(page);
       await expect.poll(async () => (await storedBrews(page)).length).toBe(2);
       expect((await storedBrews(page))[1]).toMatchObject({ grind_weight: 16 });
 
       // The new brew is listed first.
-      await openForm(page, () => brewAction(page, 'Edit', 1));
+      await brewAction(page, 'Edit', 1);
+      await expectBrewFormOpen(page);
       await saveBrew(page);
       await expect
         .poll(
@@ -171,12 +158,7 @@ test('a scale records a brew after the method the form opened with hid every tim
 
   // Graph and timer do not hang on a field: they are there without any timed
   // field.
-  await openForm(page, () =>
-    page
-      .getByRole('button', { name: 'New brew' })
-      .filter({ visible: true })
-      .click(),
-  );
+  await openAddBrew(page);
   await chooseInBrewSelect(page, 'Preparation', 'Kalita Wave');
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
@@ -189,8 +171,7 @@ test('a scale records a brew after the method the form opened with hid every tim
   await expect(
     page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
+  await startBrew(page);
   await page.clock.fastForward(5000);
 
   // The web build simulates a scale while the timer runs: its weight lands in
@@ -199,10 +180,7 @@ test('a scale records a brew after the method the form opened with hid every tim
   await expect(
     page.getByRole('button', { name: 'Download flow profile' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: /^Done\b/ }).click();
-  await expect(
-    page.getByRole('button', { name: 'Resume timer' }),
-  ).toBeVisible();
+  await finishBrew(page);
   await saveBrew(page);
 
   await expect.poll(async () => (await storedBrews(page)).length).toBe(2);

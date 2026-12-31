@@ -41,6 +41,11 @@ export class YoumodStub extends SanremoStub {
     this.placeReports = placeReports;
   }
 
+  /** Someone starts one of its places at the machine. */
+  public pressPlace(): void {
+    this.start(this.placeReports, 0);
+  }
+
   protected override teaDose(): number {
     if (this.running()) {
       return super.teaDose();

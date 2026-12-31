@@ -24,6 +24,7 @@ import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AppLauncher } from '@capacitor/app-launcher';
 
 import { StorageClass } from '../classes/storageClass';
+import { roundedNumber } from '../stores/core/rounded-number';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
@@ -50,6 +51,10 @@ export class UIHelper {
     this.resolveAppReady = resolve;
   });
 
+  /**
+   * False from the moment the app in the background lets go of its devices, which
+   * is only after a brew that is recorded: until then a lost one is looked for.
+   */
   private appStateIsActive: boolean = true;
 
   public static generateUUID(): string {
@@ -153,11 +158,7 @@ export class UIHelper {
   }
 
   public toFixedIfNecessary(value, dp) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return 0;
-    }
-    return +parsedFloat.toFixed(dp);
+    return roundedNumber(value, dp);
   }
 
   public encode(arrayBuffer) {
@@ -178,10 +179,6 @@ export class UIHelper {
     }
 
     return moment.unix(_unix).format(format);
-  }
-
-  public getActualTimeWithMilliseconds() {
-    return moment(new Date()).format('HH:mm:ss.SSS');
   }
 
   public timeDifference(_unix: number): any {
@@ -216,12 +213,23 @@ export class UIHelper {
     return this.appReady;
   }
 
-  // Both reject where the screen cannot be kept on, e.g. in a browser before the first tap.
-  public deviceKeepAwake() {
+  /** Who wants the screen on now. */
+  private readonly wantScreenOn = new Set<object>();
+
+  /**
+   * Keeps the screen on until nobody wants that any more. `by` is whoever
+   * asks, as one form can lie over another; all that leave it out are one.
+   */
+  public deviceKeepAwake(by: object = this) {
+    this.wantScreenOn.add(by);
+    // Rejects where the screen cannot be kept on, e.g. in a browser before the first tap.
     KeepAwake.keepAwake().catch(() => undefined);
   }
-  public deviceAllowSleepAgain() {
-    KeepAwake.allowSleep().catch(() => undefined);
+  public deviceAllowSleepAgain(by: object = this) {
+    this.wantScreenOn.delete(by);
+    if (this.wantScreenOn.size === 0) {
+      KeepAwake.allowSleep().catch(() => undefined);
+    }
   }
 
   public openExternalWebpage(_url: string) {

@@ -200,8 +200,11 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     const result = element.querySelector('.nfc-result');
     expect(result.textContent).toContain('NFC tag written');
     expect(element.querySelector('ion-card').firstElementChild).toBe(result);
-    expect(scroll).toHaveBeenCalledOnceWith({ block: 'nearest' });
-    expect(scroll.calls.mostRecent().object).toBe(result);
+    // The spy hears every element of the page, also one that another spec left behind.
+    const ofResult = scroll.calls
+      .all()
+      .filter(({ object }) => object === result);
+    expect(ofResult.map(({ args }) => args)).toEqual([[{ block: 'nearest' }]]);
   });
 
   it('stops waiting for a tag when the page closes, so no other tag is overwritten', async () => {

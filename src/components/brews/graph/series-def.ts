@@ -41,6 +41,8 @@ export interface SeriesDef {
   unit: string;
   axisId: AxisId;
   colour: SeriesColour;
+  /** Strokes and gaps of a reference in CSS px; without them it has the usual dash. */
+  dash?: readonly number[];
   /** Axis range a custom axis starts with (IBrewCustomAxis.yAxisRangeMin/Max). */
   range?: { min?: number; max?: number };
   /** Hidden until the user shows it (IBrewCustomAxis.hiddenDefault). */

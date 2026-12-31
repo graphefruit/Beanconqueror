@@ -60,6 +60,34 @@ describe('settings rules', () => {
       ]);
     });
 
+    it('starts a brew with the last one, without what was measured in it', () => {
+      const before = plain();
+
+      const created = withPatch<ISettings>(plain(), newInstallationSettings());
+
+      expect(created.manage_parameters).toEqual({
+        ...before.manage_parameters,
+        set_last_coffee_brew: true,
+      });
+      expect(created.default_last_coffee_parameters).toEqual({
+        ...before.default_last_coffee_parameters,
+        brew_time: false,
+        coffee_blooming_time: false,
+        coffee_first_drip_time: false,
+        brew_beverage_quantity: false,
+      });
+    });
+
+    it('repeats no rating and no note', () => {
+      const created = withPatch<ISettings>(plain(), newInstallationSettings());
+
+      expect(created.repeat_coffee_parameters).toEqual({
+        ...plain().repeat_coffee_parameters,
+        rating: false,
+        note: false,
+      });
+    });
+
     it('gives a new copy each time', () => {
       const first = newInstallationSettings();
       first.brew_order.fields.reverse();
@@ -357,7 +385,8 @@ describe('webhookLearns', () => {
   const shot = {
     webhook: { active: true, predictiveMode: true },
     baristaMode: false,
-    machineConnected: false,
+    called: true,
+    machineHadWeight: false,
     frames: 12,
   };
 
@@ -369,9 +398,14 @@ describe('webhookLearns', () => {
     expect(webhookLearns({ ...shot, baristaMode: true })).toBeFalse();
   });
 
-  it('learns nothing when the app stops a machine itself', () => {
+  it('learns nothing from a shot it was not called in, as one whose machine the app stops itself', () => {
     // Then the frames are those of the machine, not of the webhook.
-    expect(webhookLearns({ ...shot, machineConnected: true })).toBeFalse();
+    expect(webhookLearns({ ...shot, called: false })).toBeFalse();
+  });
+
+  it('learns nothing where the machine had a weight, too, as a Xenia for a script of its own', () => {
+    // Then the first frame that is enough can be that of the script.
+    expect(webhookLearns({ ...shot, machineHadWeight: true })).toBeFalse();
   });
 
   it('learns nothing without predictive mode, webhook or frames', () => {
@@ -423,7 +457,7 @@ describe('webhookTarget', () => {
       defaultTargetWeight: 36,
     },
     baristaMode: false,
-    machineConnected: false,
+    machineEnds: false,
     quantity: 0,
   };
 
@@ -440,8 +474,8 @@ describe('webhookTarget', () => {
     expect(webhookTarget({ ...brew, baristaMode: true, quantity: 40 })).toBe(0);
   });
 
-  it('stays out while the app controls a connected machine', () => {
-    expect(webhookTarget({ ...brew, machineConnected: true })).toBe(0);
+  it('stays out while the machine ends the shot', () => {
+    expect(webhookTarget({ ...brew, machineEnds: true })).toBe(0);
   });
 
   it('stays out when switched off, without an address or a weight', () => {

@@ -31,13 +31,17 @@ import {
   beanUuidsOfBrew,
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
+import {
+  extractionYield,
+  gramsPerLiter,
+} from '../../stores/brews/brew-extraction-rules';
 import { isArchived } from '../../stores/core/archive-rules';
-import { numberText } from '../../stores/core/number-text';
+import { NO_VALUE, numberText } from '../../stores/core/number-text';
+import { ratioShown } from '../../stores/core/ratio-text';
+import { roundedNumber } from '../../stores/core/rounded-number';
 import {
   coffeeBrewTimeShown,
   durationShown,
-  NO_VALUE,
-  ratioShown,
 } from '../../stores/core/value-text';
 import { msDigitsOf } from '../../stores/settings/settings-view-rules';
 import { Bean } from '../bean/bean';
@@ -456,36 +460,10 @@ export class Brew implements IBrew {
   }
 
   public getExtractionYield(): string {
-    const grindWeight: number = this.grind_weight;
-    const brewQuantity: number = this.brew_quantity;
-    const brewBeverageQuantity: number = this.brew_beverage_quantity;
-    const tds: number = this.tds;
-
-    if (
-      this.getPreparation().style_type ===
-        PREPARATION_STYLE_TYPE.FULL_IMMERSION &&
-      brewQuantity > 0
-    ) {
-      // #262
-      // ey=(tds*total water)/dose
-      return this.toFixedIfNecessary(
-        (brewQuantity * tds) / grindWeight,
-        2,
-      ).toString();
-    }
-
-    return this.toFixedIfNecessary(
-      (brewBeverageQuantity * tds) / grindWeight,
+    return roundedNumber(
+      extractionYield(this, this.getPreparation().style_type),
       2,
     ).toString();
-  }
-
-  private toFixedIfNecessary(value, dp) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return 0;
-    }
-    return +parsedFloat.toFixed(dp);
   }
 
   /** "1 : 16,7" in `language`, the app language where it is shown; a dash without dose or quantity. */
@@ -499,28 +477,10 @@ export class Brew implements IBrew {
 
   /** "60 g/l" in `language`, the app language where it is shown. */
   public getGramsPerLiter(language = 'en') {
-    const grindWeight: number = this.grind_weight;
-    let brewQuantity: number;
-
-    if (this.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
-      brewQuantity = this.brew_quantity;
-    } else {
-      brewQuantity = this.brew_beverage_quantity;
-    }
-
-    let ratio: string;
-
-    if (brewQuantity > 0 && grindWeight > 0) {
-      ratio =
-        numberText((grindWeight * 1000) / brewQuantity, language, {
-          max: 2,
-          grouping: false,
-        }) + ' g/l';
-    } else {
-      ratio = '? g/l';
-    }
-
-    return ratio;
+    const grams = gramsPerLiter(this, this.getPreparation().style_type);
+    return grams === undefined
+      ? '? g/l'
+      : numberText(grams, language, { max: 2, grouping: false }) + ' g/l';
   }
 
   public getPreparationToolName(_uuid: string): string {

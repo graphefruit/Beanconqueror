@@ -40,10 +40,12 @@ import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
 import { BrewActionRunner } from '../../../stores/brews/brew-action-runner';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../../stores/delete-commands';
@@ -124,7 +126,7 @@ describe('BrewInformationComponent', () => {
         {
           provide: BrewCommands,
           useValue: jasmine.createSpyObj('BrewCommands', [
-            'repeat',
+            'add',
             'setFavourite',
             'setBestBrew',
           ]),
@@ -146,6 +148,7 @@ describe('BrewInformationComponent', () => {
           useValue: jasmine.createSpyObj('UIAlert', [
             'showLoadingSpinner',
             'hideLoadingSpinner',
+            'isLoadingSpinnerShown',
             'withLoadingSpinner',
             'showConfirm',
             'showMessage',
@@ -160,6 +163,11 @@ describe('BrewInformationComponent', () => {
           useValue: jasmine.createSpyObj('ModalController', ['create']),
         },
         { provide: UIHelper, useValue: uiHelper },
+        {
+          provide: UIPreparationHelper,
+          useValue: { doMachineSpecificSyncs: () => Promise.resolve() },
+        },
+        { provide: BeanCommands, useValue: {} },
         {
           provide: BrewTrackingService,
           useValue: jasmine.createSpyObj('BrewTrackingService', ['trackBrew']),
@@ -792,14 +800,17 @@ describe('BrewInformationComponent', () => {
 
     it('stores the copy and reports the repeat', async () => {
       const copy = makeBrew();
+      const stored = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      commands.repeat.and.resolveTo(true);
+      commands.add.and.resolveTo({ entry: stored, saved: true });
 
       await run(BREW_ACTION.FAST_REPEAT);
 
-      expect(commands.repeat).toHaveBeenCalledOnceWith(copy);
-      expect(tracking.trackBrew).toHaveBeenCalledOnceWith(copy);
+      expect(commands.add).toHaveBeenCalledTimes(1);
+      expect(commands.add.calls.mostRecent().args[0]).toBe(copy);
+      expect(tracking.trackBrew).toHaveBeenCalledTimes(1);
+      expect(tracking.trackBrew.calls.mostRecent().args[0]).toBe(stored);
       expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
         'TOAST_BREW_REPEATED_SUCCESSFULLY',
       );
@@ -818,7 +829,7 @@ describe('BrewInformationComponent', () => {
         undefined,
         true,
       );
-      expect(commands.repeat).not.toHaveBeenCalled();
+      expect(commands.add).not.toHaveBeenCalled();
       expect(toast.showInfoToast).not.toHaveBeenCalled();
     });
 
@@ -835,7 +846,7 @@ describe('BrewInformationComponent', () => {
         undefined,
         true,
       );
-      expect(commands.repeat).not.toHaveBeenCalled();
+      expect(commands.add).not.toHaveBeenCalled();
       expect(toast.showInfoToast).not.toHaveBeenCalled();
     });
 
@@ -843,7 +854,7 @@ describe('BrewInformationComponent', () => {
       const copy = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      commands.repeat.and.resolveTo(false);
+      commands.add.and.resolveTo({ entry: copy, saved: false });
       spyOn(StorageClass, 'getMessagesShown').and.returnValues(3, 4);
 
       await run(BREW_ACTION.FAST_REPEAT);
@@ -857,7 +868,7 @@ describe('BrewInformationComponent', () => {
       const copy = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      commands.repeat.and.resolveTo(false);
+      commands.add.and.resolveTo({ entry: copy, saved: false });
       // A collection that was not read reports its refused writes only once
       spyOn(StorageClass, 'getMessagesShown').and.returnValue(4);
 
@@ -1346,7 +1357,7 @@ describe('BrewInformationComponent', () => {
       render(makeBrew());
       helper().canBrewIfNotShowMessage.and.returnValue(true);
       helper().copyBrewToRepeat.and.returnValue(copy);
-      spyOf(BrewCommands, 'repeat').and.resolveTo(true);
+      spyOf(BrewCommands, 'add').and.resolveTo({ entry: copy, saved: true });
       spyOn(copy, 'getCaffeineAmount').and.returnValue(120);
 
       await run(BREW_ACTION.FAST_REPEAT);

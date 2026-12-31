@@ -26,10 +26,11 @@ type Texts = (key: string, params?: Record<string, string>) => string;
 
 export interface MarkOptions {
   /**
-   * Whether the machine can stop the running brew: the brew form knows, a
-   * saved brew kept the stop weight of the machine it was made with.
+   * Whether the running brew ends at its weight without the webhook, see
+   * endsAtWeight(). The brew form knows; a saved brew kept the stop weight of
+   * the machine it was made with.
    */
-  machineConnected?: boolean;
+  machineEnds?: boolean;
   /** The stop weight of the running barista program, 0 if it stops at none. */
   programTarget?: number;
   /** The weight the webhook fires at (webhookTarget), 0 if it takes no part. */
@@ -79,15 +80,15 @@ function machineStopWeight(
 }
 
 /**
- * The weight a brew stops at. A connected machine stops it itself, so the
- * webhook counts only in the brew form without one; a saved brew kept only
+ * The weight a brew stops at. The webhook counts in the brew form alone, and
+ * only where the machine does not end the brew there; a saved brew kept only
  * its machine's stop.
  */
 export function brewTargetWeight(
   device: MarkedBrew['preparationDeviceBrew'],
   options: Omit<MarkOptions, 'firstDripTappable'> = {},
 ): number | undefined {
-  if (options.machineConnected === false) {
+  if (options.machineEnds === false) {
     return positive(options.webhookTarget);
   }
   return options.programTarget !== undefined
@@ -210,6 +211,13 @@ export function marksOnAxis(
   );
 }
 
+/** The mark of the weight at which the brew is stopped, if it has one. */
+export function stopMarkOf(
+  marks: readonly ChartAnnotation[],
+): ChartAnnotation | undefined {
+  return marks.find(({ id }) => id === 'target');
+}
+
 /** The values of the lines on an axis, which the axis has to reach. */
 export function markExtent(
   marks: readonly ChartAnnotation[],
@@ -229,27 +237,4 @@ export function markExtent(
     }
   }
   return extent;
-}
-
-/**
- * Whether a weight sets the first drip of an espresso: the threshold is
- * reached and the brew has no first drip yet, so a time once set is never
- * overwritten. The barista page records no first drip.
- */
-export function firstDripReached(input: {
-  style: PREPARATION_STYLE_TYPE | undefined;
-  weight: number;
-  threshold: number;
-  firstDripSec: number;
-  /** Asked last: it runs for every weight that reaches the threshold. */
-  fieldShown: () => boolean;
-  baristamode: boolean;
-}): boolean {
-  return (
-    input.style === PREPARATION_STYLE_TYPE.ESPRESSO &&
-    input.weight >= input.threshold &&
-    input.firstDripSec <= 0 &&
-    !input.baristamode &&
-    input.fieldShown()
-  );
 }

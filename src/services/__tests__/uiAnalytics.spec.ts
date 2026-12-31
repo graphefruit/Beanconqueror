@@ -9,6 +9,7 @@ import { Brew } from '../../classes/brew/brew';
 import { DEVICE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { Settings } from '../../classes/settings/settings';
 import { EXPERIENCE_MODE_ENUM } from '../../enums/settings/experienceMode';
+import { useRunningClock } from '../../test-utils/fake-clock';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
@@ -103,10 +104,14 @@ function loadMatomo(): Promise<void> {
 }
 
 describe('UIAnalytics keeps the sync device id out of what it sends', () => {
+  useRunningClock();
+
   let analytics: UIAnalytics;
   let settings: Settings;
   let brew: Brew;
   let sent: string[];
+  /** The requests whose bodies are still read, which takes real time. */
+  let reads: Promise<void>[];
   let storedDevice: string | null;
   let fetchSpy: jasmine.Spy;
 
@@ -124,12 +129,14 @@ describe('UIAnalytics keeps the sync device id out of what it sends', () => {
 
   beforeEach(async () => {
     sent = [];
+    reads = [];
     spyOn(navigator, 'sendBeacon').and.callFake(
       (_url: string | URL, _data?: BodyInit | null) => {
-        void (async () => {
+        const read = async () => {
           const body = _data instanceof Blob ? await _data.text() : '';
           sent.push(decodeURIComponent(`${String(_url)} ${body}`));
-        })();
+        };
+        reads.push(read());
         return true;
       },
     );
@@ -201,6 +208,7 @@ describe('UIAnalytics keeps the sync device id out of what it sends', () => {
   async function sentRequests(_count: number): Promise<string[]> {
     for (let i = 0; i < 150 && sent.length < _count; i++) {
       await new Promise((resolve) => setTimeout(resolve, 20));
+      await Promise.all(reads);
     }
     return sent;
   }

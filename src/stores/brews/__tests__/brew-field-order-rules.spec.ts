@@ -5,6 +5,7 @@ import {
   BREW_FIELD_TOPIC,
   BREW_ORDER_FIELDS,
   brewBlocksPlace,
+  brewFieldsSorted,
   BrewOrderField,
   DEFAULT_BREW_FIELD_ORDER,
   flatBrewOrderStored,
@@ -366,6 +367,69 @@ describe('brew field order rules', () => {
         .SETTINGS as Settings[];
 
       expect(readBrewFieldOrder(imported[0].brew_order)).toEqual(moved);
+    });
+  });
+
+  describe('telling whether somebody has sorted the fields', () => {
+    /** What an installation from before June 2021 has, with all that updates have added. */
+    const FORMER = {
+      before: {
+        grind_size: 1,
+        grind_weight: 2,
+        brew_temperature: 3,
+        method_of_preparation: 4,
+        bean_type: 5,
+        mill: 6,
+        mill_speed: 7,
+        mill_timer: 8,
+        pressure_profile: 9,
+        method_of_preparation_tool: 10,
+        water: 11,
+        bean_weight_in: 12,
+        vessel: 13,
+      },
+      while: stored().while,
+      after: {
+        brew_quantity: 1,
+        coffee_type: 2,
+        coffee_concentration: 3,
+        rating: 4,
+        note: 5,
+        set_custom_brew_time: 6,
+        attachments: 7,
+        tds: 8,
+        brew_beverage_quantity: 9,
+      },
+    };
+
+    it('says no for all that the app has stored by itself', () => {
+      const listed = NEW_INSTALL_ORDER.filter((key) => key !== 'vessel');
+
+      for (const order of [
+        stored(),
+        FORMER,
+        newInstallBrewOrder(),
+        // Of an installation from before a field was added.
+        { ...writtenBrewOrder(NEW_INSTALL_ORDER), fields: listed },
+        { before: null, while: 'x', after: undefined, fields: 'y' },
+        {},
+      ]) {
+        expect(brewFieldsSorted(order))
+          .withContext(JSON.stringify(order))
+          .toBeFalse();
+      }
+    });
+
+    it('says yes once a field was moved, here or in 8.x', () => {
+      const here = writtenBrewOrder(movedBrewFields(NEW_INSTALL_ORDER, 20, 0));
+      const { while: whileBrewing } = newInstallBrewOrder();
+
+      expect(brewFieldsSorted(here)).toBeTrue();
+      for (const order of [stored(), FORMER, newInstallBrewOrder()]) {
+        const moved = { ...order, while: movedIn8x(whileBrewing, 1, 3) };
+
+        expect(brewFieldsSorted(moved)).toBeTrue();
+      }
     });
   });
 

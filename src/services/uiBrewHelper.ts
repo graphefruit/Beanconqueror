@@ -1,4 +1,4 @@
-import { inject, Injector, Service } from '@angular/core';
+import { inject, Injector, Service, type Type } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -8,17 +8,19 @@ import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
+import { newBrewPage, storedBrewPage } from '../app/brew/brew-screens';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
+import type { Suppliers } from '../brew-session/rules/measure-sources';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
 import { BluetoothScale } from '../classes/devices';
+import { sleep } from '../classes/devices/common/util';
 import { PressureDevice } from '../classes/devices/pressureBluetoothDevice';
 import { Preparation } from '../classes/preparation/preparation';
 import { PreparationDeviceType } from '../classes/preparationDevice';
 import { Settings } from '../classes/settings/settings';
 import BREW_TRACKING from '../data/tracking/brewTracking';
-import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
 import { IMill } from '../interfaces/mill/iMill';
@@ -28,23 +30,28 @@ import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
 import { repeatBeansState } from '../stores/brews/brew-bean-rules';
-import { DRAFT_FIELDS } from '../stores/brews/brew-draft';
 import {
   draftFrom,
   emptiedOnSave,
+  takenMachine,
   writeValues,
 } from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
+import { prefillIndex } from '../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../stores/brews/brew-prefill.store';
+import { BrewRecordings } from '../stores/brews/brew-recordings';
 import {
   brewFieldVisible,
   managedBrewParameters,
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
 import { languageTag } from '../stores/core/number-text';
+import { missingSetup, SetupStep } from '../stores/home/home-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
 import { VesselStore } from '../stores/vessels/vessel.store';
 import { WaterStore } from '../stores/waters/water.store';
+import { BrewSetup } from './brew-setup.service';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAlert } from './uiAlert';
@@ -69,6 +76,10 @@ interface IEventPayload {
   name?: string;
   value?: number;
 }
+
+/** A page that opens as a dialog, by whose id it is closed again. */
+type DialogPage = Type<unknown> & { readonly COMPONENT_ID: string };
+
 @Service()
 export class UIBrewHelper {
   private readonly uiBeanStorage = inject(UIBeanStorage);
@@ -85,6 +96,8 @@ export class UIBrewHelper {
   private readonly uiHelper = inject(UIHelper);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiToast = inject(UIToast);
+  private readonly recordings = inject(BrewRecordings);
+  private readonly brewSetup = inject(BrewSetup);
 
   private static instance: UIBrewHelper;
 
@@ -144,25 +157,31 @@ export class UIBrewHelper {
 
   public canBrew(): boolean {
     if (this.canBrewBoolean === undefined || this.canBrewBoolean === false) {
-      this.canBrewBoolean =
-        this.hasUsableBeans() &&
-        this.hasUsablePreparationMethods() &&
-        this.hasUsableMills();
+      this.canBrewBoolean = this.missing().length === 0;
     }
 
     return this.canBrewBoolean;
   }
 
-  public canBrewIfNotShowMessage() {
-    if (this.canBrew() === false) {
-      this.uiAlert.presentCustomPopover(
-        'CANT_START_NEW_BREW_TITLE',
-        'CANT_START_NEW_BREW_WHERE_TO_ADD_MESSAGE',
-        'UNDERSTOOD',
-      );
-      return false;
+  /** What a brew still needs, in the order that Home sets it up in. */
+  private missing(): SetupStep[] {
+    return missingSetup({
+      bean: this.hasUsableBeans(),
+      preparation: this.hasUsablePreparationMethods(),
+      mill: this.hasUsableMills(),
+    });
+  }
+
+  /** Where a brew cannot begin, the user is told what is missing and led there. */
+  public canBrewIfNotShowMessage(): boolean {
+    if (this.canBrew()) {
+      return true;
     }
-    return true;
+    // Nobody is led away from a form that is open, or from a shot.
+    if (this.canOpenBrewFormIfNotShowMessage()) {
+      void this.brewSetup.ask(this.missing());
+    }
+    return false;
   }
 
   public canImportBrew(): boolean {
@@ -201,10 +220,6 @@ export class UIBrewHelper {
     );
   }
 
-  public checkIfBeanPackageIsConsumed(_bean: Bean): boolean {
-    return this.beanPackageLeft(_bean) !== undefined;
-  }
-
   /**
    * After a brew left at most 5 g in the bag of the bean: the archive sheet
    * with the rest, unless it was asked at this weight of the bag before.
@@ -239,9 +254,11 @@ export class UIBrewHelper {
 
   /**
    * Returns nothing unless every bean is open and the preparation and the
-   * mill still exist: a copy without them would be another brew.
+   * mill still exist: a copy without them would be another brew. What else it
+   * takes over is up to the switches for repeating and to the fields of its
+   * form, as if it had been opened there.
    */
-  public copyBrewToRepeat(_brewToCopy: Brew): Brew | undefined {
+  public async copyBrewToRepeat(_brewToCopy: Brew): Promise<Brew | undefined> {
     const brewPreparation: IPreparation = this.uiPreparationStorage.getByUUID(
       _brewToCopy.method_of_preparation,
     );
@@ -254,15 +271,23 @@ export class UIBrewHelper {
       return undefined;
     }
 
+    // The list of all the fields belongs to the form, which the start bundle leaves out.
+    const { shownFields } = await import('../stores/brews/brew-field-rules');
     const repeatBrew: Brew = new Brew();
     const preparation = _brewToCopy.getPreparation();
+    const settings = this.uiSettingsStorage.getSettings();
+    const fields = shownFields(settings, preparation, _brewToCopy.getMill());
     const { values } = draftFrom(_brewToCopy, {
       entry: 'repeat',
       values: repeatBrew,
       preparation,
-      settings: this.uiSettingsStorage.getSettings(),
-      always: new Set(DRAFT_FIELDS),
+      settings,
+      // Nobody can choose them here.
+      always: new Set(['bean_type', 'mill']),
+      shows: (field) => fields.includes(field),
       milliseconds: true,
+      // Nobody would see a value of another brew before it is saved.
+      index: () => prefillIndex([]),
       openBean: () => true,
       openPreparation: () =>
         brewPreparation.finished ? undefined : preparation,
@@ -276,15 +301,16 @@ export class UIBrewHelper {
       _brewToCopy.preparationDeviceBrew.type &&
       _brewToCopy.preparationDeviceBrew.type !== PreparationDeviceType.NONE
     ) {
-      repeatBrew.preparationDeviceBrew = this.uiHelper.cloneData(
-        _brewToCopy.preparationDeviceBrew,
+      repeatBrew.preparationDeviceBrew = takenMachine(
+        this.uiHelper.cloneData(_brewToCopy.preparationDeviceBrew),
       );
     }
 
     return repeatBrew;
   }
 
-  public logUsedBrewParameters(_brew: Brew) {
+  /** Counts the shown parameters and the devices that have measured the brew. */
+  public logUsedBrewParameters(_brew: Brew, _suppliers?: Suppliers) {
     const settingsObj: Settings = this.uiSettingsStorage.getSettings();
     let checkData: Settings | Preparation;
     const preparationName = _brew.getPreparation().name;
@@ -304,8 +330,10 @@ export class UIBrewHelper {
       checkData = settingsObj;
     }
 
+    // One that has gone since has no name here.
     const scaleDevice: BluetoothScale = this.bleManager.getScale();
-    if (!!scaleDevice) {
+    const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
+    if (_suppliers?.weight === 'scale' && scaleDevice) {
       eventsToTrack.push({
         category: BREW_TRACKING.TITLE,
         action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
@@ -313,16 +341,12 @@ export class UIBrewHelper {
       });
     }
 
-    if (_brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      if (!!pressureDevice) {
-        eventsToTrack.push({
-          category: BREW_TRACKING.TITLE,
-          action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
-          name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
-        });
-      }
+    if (_suppliers?.pressure === 'pressureSensor' && pressureDevice) {
+      eventsToTrack.push({
+        category: BREW_TRACKING.TITLE,
+        action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
+        name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
+      });
     }
 
     const keys = Object.keys(checkData.manage_parameters);
@@ -363,11 +387,15 @@ export class UIBrewHelper {
    * bundle leaves them out. The app calls this after its first frame, so the
    * first tap on "Brew" does not wait for the form's code.
    */
-  public loadBrewForm() {
-    return import('../app/brew/brew-add/brew-add.component');
+  public loadBrewForm(): Promise<DialogPage> {
+    return newBrewPage();
   }
 
   public canOpenBrewFormIfNotShowMessage(): boolean {
+    if (this.recordings.any()) {
+      void this.uiToast.showInfoToast('TOAST_BREW_RECORDING');
+      return false;
+    }
     if (this.brewFormOpen) {
       void this.uiToast.showInfoToast('TOAST_BREW_ALREADY_OPEN');
       return false;
@@ -384,14 +412,18 @@ export class UIBrewHelper {
     }
     this.brewFormOpen = true;
     try {
+      const prefill = this.injector.get(BrewPrefillStore);
       const form = await this.screens.load(() => this.loadBrewForm());
       if (!form) {
         return false;
       }
-      const { BrewAddComponent } = form;
+      // Goes through all brews after each change of them: apart from building the form, so that no
+      // frame has to wait for both.
+      prefill.index();
+      await sleep(0);
       const modal = await this.modalController.create({
-        component: BrewAddComponent,
-        id: BrewAddComponent.COMPONENT_ID,
+        component: form,
+        id: form.COMPONENT_ID,
         componentProps: _componentProps,
       });
       // Listen before presenting, else a dismiss during the opening is missed
@@ -450,7 +482,7 @@ export class UIBrewHelper {
     internalBeanShareCode: string,
   ) {
     const bean = this.findBeanByInternalShareCode(internalBeanShareCode);
-    if (bean) {
+    if (bean && this.canBrewIfNotShowMessage()) {
       await this.choosePreparationMethodAndStartBrew(bean);
     }
   }
@@ -537,16 +569,13 @@ export class UIBrewHelper {
     }
   }
   public async editBrew(_brew: Brew): Promise<Brew> {
-    const loaded = await this.screens.load(
-      () => import('../app/brew/brew-edit/brew-edit.component'),
-    );
-    if (!loaded) {
+    const form = await this.screens.load<DialogPage>(storedBrewPage);
+    if (!form) {
       return _brew;
     }
-    const { BrewEditComponent } = loaded;
     const modal = await this.modalController.create({
-      component: BrewEditComponent,
-      id: BrewEditComponent.COMPONENT_ID,
+      component: form,
+      id: form.COMPONENT_ID,
       componentProps: { brew: _brew },
     });
     await modal.present();

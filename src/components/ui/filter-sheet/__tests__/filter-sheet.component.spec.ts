@@ -517,6 +517,21 @@ describe('FilterSheetComponent', () => {
     expect(element().querySelector('.range-head').textContent).toContain('0–5');
   });
 
+  it('has its radios in no list, which could not hold them', async () => {
+    const cards = [
+      ...element().querySelectorAll<
+        HTMLElement & { componentOnReady?(): Promise<unknown> }
+      >('ion-list:has(ion-radio-group)'),
+    ];
+    await Promise.all(cards.map((card) => card.componentOnReady?.()));
+    await settle();
+
+    expect(cards.map((card) => card.getAttribute('role'))).toEqual([
+      'none',
+      'none',
+    ]);
+  });
+
   it('opens as a sheet on a phone and as a dialog on a tablet', async () => {
     const modal = {
       present: () => Promise.resolve(),

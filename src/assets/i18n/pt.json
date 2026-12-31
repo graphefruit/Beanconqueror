@@ -28,7 +28,6 @@
     "POPOVER_BREWS_OPTION_FAST_REPEAT": "Repetição rápida de extração",
     "PAGE_BREWS_NO_ENTRIES": "Nenhuma extração adicionada ainda",
     "PAGE_BREWS_NO_ARCHIVED_ENTRIES": "Você ainda não arquivou nenhuma extração",
-    "CANT_START_NEW_BREW_TITLE": "Falta alguma coisa aqui...",
     "PAGE_HOME_WELCOME_GREETINGS": "Que bom ter você aqui!",
     "PAGE_HOME_TOTAL_BREWS": "Extrações",
     "PAGE_HOME_BEAN_EXPLORED": "Cafés explorados",
@@ -1010,7 +1009,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Não foi possível estabelecer conexão com o Move 2. Certifique-se de estar perto o suficiente do aparelho e de que o Bluetooth esteja ativado.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Não foi possível restabelecer a conexão com o Move 2. Certifique-se de estar perto o suficiente do equipamento e de que o Bluetooth esteja ativado.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "A reconexão foi bem-sucedida.",
             "STOP_AT_WEIGHT": "Pare no peso",
             "TITLE": "Move 2",

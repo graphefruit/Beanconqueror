@@ -1,5 +1,7 @@
 @use '../../../theme/field-label';
 
+// The look without an edge; cell-box.scss has the other one.
+//
 // Label, value and the short line below take the rows of the grid row they
 // stand in, so the values of a row stay on one line when a label wraps.
 :host {
@@ -272,5 +274,31 @@ button {
 
   .note {
     flex-basis: 100%;
+  }
+}
+
+// What a box lays out as one part; without one the parts in it stand for
+// themselves.
+.parts:not(.group),
+.figure {
+  display: contents;
+}
+
+.keys:empty {
+  display: none;
+}
+
+// What to look at is a warning, too, and has its sign beside the colour.
+.hint {
+  display: flex;
+  gap: var(--bq-space-1);
+  color: var(--bq-warn);
+  font-weight: 600;
+
+  ion-icon {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    color: inherit;
   }
 }

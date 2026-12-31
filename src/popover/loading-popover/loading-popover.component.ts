@@ -24,6 +24,9 @@ import { AppEventType } from '../../enums/appEvent/appEvent';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { ShareService } from '../../services/shareService/share-service.service';
 
+/** From then on a popover that allows it can be closed. */
+const DISMISS_AFTER_MS = 10_000;
+
 @Component({
   selector: 'loading-popover',
   templateUrl: './loading-popover.component.html',
@@ -37,8 +40,6 @@ export class LoadingPopoverComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly showDismissAfterSpecificTimeout = input(false);
-  public readonly dismissTimeoutInMilliseconds = input(10000);
-  public readonly showLogs = input(true);
   public readonly message = input('');
 
   /** Starts with the opening message; progress updates arrive as events. */
@@ -58,7 +59,7 @@ export class LoadingPopoverComponent implements OnInit {
     if (this.showDismissAfterSpecificTimeout()) {
       const timeout = setTimeout(() => {
         this.dismissButtonShown.set(true);
-      }, this.dismissTimeoutInMilliseconds());
+      }, DISMISS_AFTER_MS);
       this.destroyRef.onDestroy(() => clearTimeout(timeout));
     }
   }

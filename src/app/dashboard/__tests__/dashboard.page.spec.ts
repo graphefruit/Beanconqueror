@@ -6,10 +6,8 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../classes/settings/settings';
 import { ScreenReaderState } from '../../../services/a11y/screen-reader-state.service';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
+import { BrewSetup } from '../../../services/brew-setup.service';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIMillHelper } from '../../../services/uiMillHelper';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import {
   BrewOverview,
@@ -42,11 +40,7 @@ function setUp() {
     addBrew: jasmine.createSpy('addBrew').and.resolveTo(true),
     longPressAddBrew: jasmine.createSpy('longPressAddBrew').and.resolveTo(),
   };
-  const beanHelper = { addBean: jasmine.createSpy('addBean').and.resolveTo() };
-  const preparationHelper = {
-    addPreparation: jasmine.createSpy('addPreparation').and.resolveTo(),
-  };
-  const millHelper = { addMill: jasmine.createSpy('addMill').and.resolveTo() };
+  const brewSetup = { add: jasmine.createSpy('add').and.resolveTo() };
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService(),
@@ -57,9 +51,7 @@ function setUp() {
       { provide: PreparationStore, useValue: { entries: preparations } },
       { provide: SettingsStore, useValue: { settings } },
       { provide: UIBrewHelper, useValue: brewHelper },
-      { provide: UIBeanHelper, useValue: beanHelper },
-      { provide: UIPreparationHelper, useValue: preparationHelper },
-      { provide: UIMillHelper, useValue: millHelper },
+      { provide: BrewSetup, useValue: brewSetup },
       { provide: ScreenReaderState, useValue: { on: signal(false) } },
     ],
   });
@@ -75,7 +67,7 @@ function setUp() {
     HOME_SET_UP: 'Set up',
     HOME_MISSING: 'Still missing: {{steps}}',
     HOME_STEP_BEAN: 'Bean',
-    HOME_STEP_PREPARATION: 'Method',
+    HOME_STEP_PREPARATION: 'Preparation',
     HOME_STEP_MILL: 'Grinder',
     STATISTIC_CUSTOMIZE: 'Customize {{page}}',
     STATISTIC_CARDS_COUNT: '{{count}} of {{total}} cards',
@@ -91,9 +83,7 @@ function setUp() {
     preparations,
     settings,
     brewHelper,
-    beanHelper,
-    preparationHelper,
-    millHelper,
+    brewSetup,
     fixture,
     element,
     render: async () => {
@@ -103,6 +93,8 @@ function setUp() {
     },
     button: () =>
       element.querySelector<HTMLButtonElement>('app-empty-state button'),
+    plus: () =>
+      element.querySelector<HTMLButtonElement>('app-add-button button'),
   };
 }
 
@@ -124,27 +116,26 @@ describe('DashboardPage', () => {
       'No brew yet.',
     );
     expect(t.element.querySelector('app-empty-state p')?.textContent).toBe(
-      'Bean · Method · Grinder',
+      'Bean · Preparation · Grinder',
     );
     expect(t.button()?.textContent?.trim()).toBe('Set up');
     t.button()?.click();
-    expect(t.beanHelper.addBean).toHaveBeenCalledTimes(1);
+    expect(t.brewSetup.add).toHaveBeenCalledOnceWith('bean');
 
     t.beans.set([entry('bean')]);
     t.preparations.set([entry('old', true)]);
     await t.render();
     expect(t.element.querySelector('app-empty-state p')?.textContent).toBe(
-      'Still missing: Method and Grinder',
+      'Still missing: Preparation and Grinder',
     );
     t.button()?.click();
-    expect(t.preparationHelper.addPreparation).toHaveBeenCalledTimes(1);
+    expect(t.brewSetup.add).toHaveBeenCalledWith('preparation');
 
     t.preparations.set([entry('v60')]);
     await t.render();
-    t.element
-      .querySelector<HTMLButtonElement>('app-add-button button')
-      ?.click();
-    expect(t.millHelper.addMill).toHaveBeenCalledTimes(1);
+    t.plus()?.click();
+    expect(t.brewSetup.add).toHaveBeenCalledWith('mill');
+    expect(t.brewHelper.addBrew).not.toHaveBeenCalled();
 
     t.mills.set([entry('mill')]);
     await t.render();
@@ -152,6 +143,18 @@ describe('DashboardPage', () => {
     expect(t.button()?.textContent?.trim()).toBe('New brew');
     t.button()?.click();
     expect(t.brewHelper.addBrew).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets "+" say what is missing once there is a brew, as the page does not', async () => {
+    const t = setUp();
+    t.overview.update((overview) => ({ ...overview, count: 1 }));
+    t.beans.set([entry('bean', true)]);
+    await t.render();
+
+    t.plus()?.click();
+
+    expect(t.brewHelper.addBrew).toHaveBeenCalledTimes(1);
+    expect(t.brewSetup.add).not.toHaveBeenCalled();
   });
 
   it('shows the blocks and "Customize Home" once there is a brew, with a count only while a card is off', async () => {

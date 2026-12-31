@@ -89,7 +89,9 @@
   color: var(--bq-text-secondary);
 }
 
-.ion-palette-dark {
+// The head of a screen is dark in light mode, too (bq-tokens.scss).
+.ion-palette-dark,
+.bq-on-head {
   --ion-background-color-textarea: #222428;
   --ion-color-graph-background: #222428;
   --ion-item-sort-background: #222428;

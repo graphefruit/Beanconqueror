@@ -11,6 +11,13 @@ import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
+import {
+  prefillIndex,
+  type PrefillIndex,
+} from '../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../stores/brews/brew-prefill.store';
+import { BrewRecordings } from '../../stores/brews/brew-recordings';
+import { advance, withMockClock } from '../../test-utils/fake-clock';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -28,6 +35,7 @@ import { UIToast } from '../uiToast';
 interface IModalOptions {
   component: unknown;
   componentProps?: Record<string, unknown>;
+  backdropDismiss?: boolean;
 }
 
 /**
@@ -37,10 +45,13 @@ interface IModalOptions {
 class FakeModal {
   public presented = false;
   public dismissed = false;
-  public backdropDismiss = false;
+  /** A tap beside it closes it. */
+  public backdropDismiss: boolean;
   private willDismissListeners: ((detail: { data?: unknown }) => void)[] = [];
 
-  constructor(public readonly options: IModalOptions) {}
+  constructor(public readonly options: IModalOptions) {
+    this.backdropDismiss = options.backdropDismiss ?? true;
+  }
 
   public present(): Promise<void> {
     this.presented = true;
@@ -99,8 +110,11 @@ async function settle(): Promise<void> {
 
 describe('UIBrewHelper opening the brew form', () => {
   let helper: UIBrewHelper;
+  let recordings: BrewRecordings;
   let modalController: FakeModalController;
   let showInfoToast: jasmine.Spy;
+  let trackEvent: jasmine.Spy;
+  let prefill: jasmine.Spy<() => PrefillIndex>;
 
   const bean = {
     config: { uuid: 'bean-1' },
@@ -127,6 +141,8 @@ describe('UIBrewHelper opening the brew form', () => {
     });
     modalController = new FakeModalController();
     showInfoToast = jasmine.createSpy('showInfoToast');
+    trackEvent = jasmine.createSpy('trackEvent');
+    prefill = jasmine.createSpy('index').and.returnValue(prefillIndex([]));
     spyOn(UIBeanHelper, 'getInstance').and.returnValue({
       getAllBrewsForThisBean: () => [lastBrew],
     } as unknown as UIBeanHelper);
@@ -154,10 +170,7 @@ describe('UIBrewHelper opening the brew form', () => {
             showMessageWithDetails: Promise.resolve(),
           }),
         },
-        {
-          provide: UIAnalytics,
-          useValue: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
-        },
+        { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: TranslateService, useValue: {} },
         {
           provide: UILog,
@@ -165,11 +178,13 @@ describe('UIBrewHelper opening the brew form', () => {
         },
         { provide: UIHelper, useValue: {} },
         { provide: CoffeeBluetoothDevicesService, useValue: {} },
+        { provide: BrewPrefillStore, useValue: { index: prefill } },
       ],
     });
     helper = TestBed.inject(UIBrewHelper);
     // Already loaded here; a real load would outlast settle().
-    spyOn(helper, 'loadBrewForm').and.resolveTo({ BrewAddComponent });
+    spyOn(helper, 'loadBrewForm').and.resolveTo(BrewAddComponent);
+    recordings = TestBed.inject(BrewRecordings);
   });
 
   it('opens the brew form with the preset of each entry point', async () => {
@@ -200,6 +215,22 @@ describe('UIBrewHelper opening the brew form', () => {
       { brew_template: lastBrew },
       { loadSpecificLastPreparation: preparation },
     ]);
+  });
+
+  it('goes through the brews before it builds the form, a step apart', async () => {
+    const steps: string[] = [];
+    prefill.and.callFake(() => {
+      steps.push('index');
+      setTimeout(() => steps.push('frame'));
+      return prefillIndex([]);
+    });
+    modalController.prepareNextModal = () => steps.push('form');
+
+    void helper.addBrew();
+    await settle();
+    await settle();
+
+    expect(steps).toEqual(['index', 'frame', 'form']);
   });
 
   it('keeps the open brew form when a quick action, NFC tag or link asks for another one', async () => {
@@ -241,7 +272,7 @@ describe('UIBrewHelper opening the brew form', () => {
     expect(uiAlert.showMessageWithDetails.calls.allArgs()).toEqual([
       ['ERROR_OCCURED', failure],
     ]);
-    (helper.loadBrewForm as jasmine.Spy).and.resolveTo({ BrewAddComponent });
+    (helper.loadBrewForm as jasmine.Spy).and.resolveTo(BrewAddComponent);
     void helper.addBrew();
     await settle();
     expect(modalController.brewForms().length).toBe(1);
@@ -255,6 +286,57 @@ describe('UIBrewHelper opening the brew form', () => {
     await settle();
 
     expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
+  });
+
+  describe('while a brew is recorded', () => {
+    /** The brew form, the edit form or the barista mode. */
+    const recording = {};
+    const ways: Record<string, () => unknown> = {
+      'a quick action or the widget': () => helper.addBrew(),
+      'a bean code that starts a brew': () =>
+        helper.startBrewForBeanByInternalShareCode('BEAN01'),
+      'a bean code that repeats the last brew': () =>
+        helper.repeatLastBrewForBeanByInternalShareCode('BEAN01'),
+      'a bean code that asks for the method': () =>
+        helper.startBrewAndChoosePreparationMethodForBeanByInternalShareCode(
+          'BEAN01',
+        ),
+      'a link from Visualizer': () =>
+        helper.addBrewFromVisualizerWithGraph(brewFlow),
+    };
+
+    beforeEach(() => recordings.note(recording, true));
+
+    for (const [name, open] of Object.entries(ways)) {
+      it(`opens no second brew form and says why: ${name}`, async () => {
+        void open();
+        await settle();
+
+        expect(modalController.modals).toEqual([]);
+        expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+      });
+    }
+
+    it('names the recording also when the brew form itself records', async () => {
+      recordings.note(recording, false);
+      void helper.addBrew();
+      await settle();
+      recordings.note(recording, true);
+
+      await expectAsync(helper.addBrew()).toBeResolvedTo(false);
+
+      expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+    });
+
+    it('opens the brew form again once the recording has ended', async () => {
+      expect(helper.canOpenBrewFormIfNotShowMessage()).toBeFalse();
+
+      recordings.note(recording, false);
+      void helper.addBrew();
+      await settle();
+
+      expect(modalController.brewForms().length).toBe(1);
+    });
   });
 
   it('opens one brew form when two entry points are used at the same time', async () => {
@@ -277,6 +359,33 @@ describe('UIBrewHelper opening the brew form', () => {
 
     expect(modalController.preparationChoosers().length).toBe(0);
     expect(modalController.brewForms().length).toBe(1);
+  });
+
+  describe('after a long press on "+"', () => {
+    it(
+      'keeps the preparation chooser for three seconds, as lifting the finger is a tap beside it',
+      withMockClock(async () => {
+        void helper.longPressAddBrew();
+        await advance();
+        const [chooser] = modalController.preparationChoosers();
+        expect(chooser.presented).toBeTrue();
+        expect(chooser.backdropDismiss).withContext('at once').toBeFalse();
+
+        await advance(2999);
+        expect(chooser.backdropDismiss).withContext('just before').toBeFalse();
+        await advance(1);
+        expect(chooser.backdropDismiss).withContext('after that').toBeTrue();
+      }),
+    );
+
+    it('counts it as one, but not where the chooser does not open', async () => {
+      void helper.longPressAddBrew();
+      await settle();
+      void helper.longPressAddBrew();
+      await settle();
+
+      expect(trackEvent).toHaveBeenCalledOnceWith('BREW', 'LONG_PRESS_ADD');
+    });
   });
 
   it('opens the brew form with the preparation picked in the chooser', async () => {

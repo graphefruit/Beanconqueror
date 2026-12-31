@@ -79,14 +79,6 @@ class BaristamodeBrew implements IBaristamodeBrew {
     return brewQuantityTypeName(this.brew_beverage_quantity_type);
   }
 
-  private toFixedIfNecessary(value, dp) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return 0;
-    }
-    return +parsedFloat.toFixed(dp);
-  }
-
   public formateDate(_format?: string): string {
     const settingsDateFormat: string =
       this.getSettingsStorageInstance().getSettings().date_format;

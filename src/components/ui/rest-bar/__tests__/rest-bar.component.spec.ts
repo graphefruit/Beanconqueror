@@ -1,0 +1,195 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { RestBarComponent } from '../rest-bar.component';
+
+/** 200 between the three gaps of 3, so a quarter is 50; with the tokens of the app. */
+@Component({
+  imports: [RestBarComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: '../../../../theme/bq-tokens.scss',
+  template: `<div style="width: 209px" [dir]="dir()">
+    <app-rest-bar [value]="value()" [waiting]="waiting()" [large]="large()" />
+  </div>`,
+})
+class HostComponent {
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
+  public readonly value = signal<number | undefined>(undefined);
+  public readonly waiting = signal(false);
+  public readonly large = signal(false);
+}
+
+describe('RestBarComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  function bar(): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('app-rest-bar');
+  }
+
+  function parts(): HTMLElement[] {
+    return [...bar().querySelectorAll<HTMLElement>('.part')];
+  }
+
+  /** How wide each part is filled, from the start of the line. */
+  function filled(): number[] {
+    return parts().map((part) =>
+      Math.round(part.querySelector('i').getBoundingClientRect().width),
+    );
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    finishTransitions();
+  }
+
+  /** A bar moves to its next value; what counts is where it arrives. */
+  function finishTransitions(): void {
+    for (const motion of bar().getAnimations({ subtree: true })) {
+      if (motion instanceof CSSTransition) {
+        motion.finish();
+      }
+    }
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ imports: [HostComponent] });
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await render();
+  });
+
+  afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+  // [share, how far each of the four parts of 50 is filled]
+  const cases: [number | undefined, number[], string][] = [
+    [undefined, [0, 0, 0, 0], 'without a value'],
+    [0, [0, 0, 0, 0], 'at 0'],
+    [0.1, [20, 0, 0, 0], 'at a tenth'],
+    [0.25, [50, 0, 0, 0], 'at a quarter'],
+    [0.6, [50, 50, 20, 0], 'within a part'],
+    [1, [50, 50, 50, 50], 'at 1'],
+    [1.3, [50, 50, 50, 50], 'over 1'],
+    [-0.2, [0, 0, 0, 0], 'below 0'],
+  ];
+  for (const [value, widths, name] of cases) {
+    it(`is filled ${widths.join(', ')} of 50 in its four parts ${name}`, async () => {
+      host.value.set(value);
+      await render();
+
+      expect(filled()).toEqual(widths);
+    });
+  }
+
+  it('fills from the start of the line, also from right to left', async () => {
+    host.value.set(0.3);
+    await render();
+    const ends = () => {
+      const whole = bar().getBoundingClientRect();
+      const [first, second] = parts().map((part) =>
+        part.querySelector('i').getBoundingClientRect(),
+      );
+      return {
+        fromLeft: [first.left - whole.left, second.left - whole.left],
+        fromRight: [whole.right - first.right, whole.right - second.right],
+      };
+    };
+    expect(ends().fromLeft.map(Math.round)).toEqual([0, 53]);
+
+    host.dir.set('rtl');
+    await render();
+    expect(ends().fromRight.map(Math.round)).toEqual([0, 53]);
+  });
+
+  it('takes a share that is written to it, without a render of the view', () => {
+    bar().style.setProperty('--bq-rest', '0.5');
+    finishTransitions();
+    expect(filled()).toEqual([50, 50, 0, 0]);
+
+    bar().style.setProperty('--bq-rest', '1.02');
+    finishTransitions();
+    expect(filled()).toEqual([50, 50, 50, 50]);
+  });
+
+  it('moves from one share to the next by transform alone', () => {
+    const { transitionProperty, transitionDuration, transitionTimingFunction } =
+      getComputedStyle(bar().querySelector('i'));
+
+    expect(transitionProperty).toBe('transform');
+    expect(transitionDuration).toBe('0.12s');
+    expect(transitionTimingFunction).toBe('linear');
+  });
+
+  it('is 8 high, large 10, with gaps of 3 that show what lies behind it', async () => {
+    expect(bar().getBoundingClientRect().height).toBe(8);
+    const [first, second] = parts().map((part) => part.getBoundingClientRect());
+    expect(second.left - first.right).toBeCloseTo(3, 1);
+    expect(getComputedStyle(bar()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+
+    host.large.set(true);
+    await render();
+    expect(bar().getBoundingClientRect().height).toBe(10);
+  });
+
+  it('is only seen: what it shows stands beside it in words', () => {
+    expect(bar().getAttribute('aria-hidden')).toBe('true');
+    expect(bar().textContent.trim()).toBe('');
+  });
+
+  describe('while something is waited for', () => {
+    /** Where the running piece stands in each part: 0 fills it, 100 or more is outside of it. */
+    function running(): number[] {
+      return parts().map((part) => {
+        const { transform } = getComputedStyle(part, '::after');
+        return Math.round(new DOMMatrix(transform).e);
+      });
+    }
+
+    beforeEach(async () => {
+      host.value.set(0.6);
+      host.waiting.set(true);
+      await render();
+    });
+
+    it('lets one part run through it, over and over, and shows no share', () => {
+      const runs = bar()
+        .getAnimations({ subtree: true })
+        .filter((motion) => motion instanceof CSSAnimation);
+      expect(runs.length).toBe(4);
+      const timing = runs[0].effect.getComputedTiming();
+      expect(timing.duration).toBe(1900);
+      expect(timing.iterations).toBe(Infinity);
+      for (const run of runs) {
+        run.pause();
+        run.currentTime = 0;
+      }
+      expect(running()).toEqual([-50, -100, -150, -200]);
+      runs.forEach((run) => (run.currentTime = 950));
+      // Halfway: in the middle of the second part and the third.
+      expect(running()).toEqual([75, 25, -25, -75]);
+      for (const part of parts()) {
+        expect(getComputedStyle(part.querySelector('i')).visibility).toBe(
+          'hidden',
+        );
+      }
+    });
+
+    it('stands still in the second part where less motion is asked for', () => {
+      bar()
+        .getAnimations({ subtree: true })
+        .forEach((motion) => motion.cancel());
+
+      expect(running()).toEqual([50, 0, -50, -100]);
+    });
+
+    it('shows its share again afterwards', async () => {
+      host.waiting.set(false);
+      await render();
+
+      expect(filled()).toEqual([50, 50, 20, 0]);
+      expect(bar().getAnimations({ subtree: true })).toEqual([]);
+    });
+  });
+});

@@ -69,6 +69,14 @@ export async function seedFirstBrew(
   now: Date = new Date(),
   change?: (data: FirstBrewData) => void,
 ): Promise<void> {
+  await seedDatabase(page, firstBrewData(now, change));
+}
+
+/** What `completeFirstRunWithBrew` stores, for a brew made at `now`; see `startWithFirstBrew`. */
+export function firstBrewData(
+  now: Date,
+  change?: (data: FirstBrewData) => void,
+): FirstBrewData {
   const data = structuredClone(FIRST_BREW_DATA);
   change?.(data);
   const shift = now.getTime() - FIRST_BREW_DATA.BREWS[0].config.created_at;
@@ -81,5 +89,5 @@ export async function seedFirstBrew(
     }
     return key === 'created_at' || key === 'updated_at' ? value + shift : value;
   });
-  await seedDatabase(page, {}, json);
+  return JSON.parse(json) as FirstBrewData;
 }

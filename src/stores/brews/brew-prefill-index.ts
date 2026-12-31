@@ -1,7 +1,7 @@
 import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject, textField } from '../core/stored-entry-fields';
-import { brewSeconds } from '../mills/grind-stats';
+import type { BurrUse } from '../mills/burr-rules';
 import type { StoredBrew } from './brew-overview-rules';
 
 /**
@@ -17,17 +17,29 @@ export interface MillTimer {
   readonly mill_timer_milliseconds: number;
 }
 
-/** A value of a field with the brew it comes from. */
-export interface Newest<T> {
-  readonly value: T;
-  readonly at: number;
+/** Which brew something comes from. */
+export interface BrewRef {
+  /** Uuid of the brew. */
   readonly brew: string;
+  /** When it was made, in unix seconds; 0 without a time. */
+  readonly at: number;
+}
+
+/** A value of a field with the brew it comes from. */
+export interface Newest<T> extends BrewRef {
+  readonly value: T;
 }
 
 export interface GrindValues {
   grind_size?: Newest<string>;
   mill_speed?: Newest<number>;
   mill_timer?: Newest<MillTimer>;
+}
+
+/** The same for one bean, with the brews it was ground for. */
+export interface BeanGrindValues extends GrindValues {
+  /** Those with a grind size, the newest first; of the same time the one stored first. */
+  readonly brews: readonly DatedBrew[];
 }
 
 /** A stored brew with its time in unix seconds; 0 without one. */
@@ -56,7 +68,15 @@ export interface PrefillIndex {
   /** Newest value of each field per grinder, burrs and preparation. */
   readonly byMillPreparation: ReadonlyMap<string, GrindValues>;
   /** The same per group, grinder, burrs and preparation. */
-  readonly byGroupMillPreparation: ReadonlyMap<string, GrindValues>;
+  readonly byGroupMillPreparation: ReadonlyMap<string, BeanGrindValues>;
+  /**
+   * When each grinder was used last with each of its burrs, as `burrUses`
+   * tells it for one grinder: the base burrs under the uuid of the grinder.
+   */
+  readonly burrUsesByMill: ReadonlyMap<
+    string,
+    ReadonlyMap<string, Pick<BurrUse, 'lastAt'>>
+  >;
 }
 
 /** An index while the pass over the brews fills it. */
@@ -66,7 +86,8 @@ interface Filling extends PrefillIndex {
   readonly byGroupPreparation: Map<string, DatedBrew>;
   readonly byMachine: Map<PreparationDeviceType, DatedBrew>;
   readonly byMillPreparation: Map<string, GrindValues>;
-  readonly byGroupMillPreparation: Map<string, GrindValues>;
+  readonly byGroupMillPreparation: Map<string, BeanGrinds>;
+  readonly burrUsesByMill: Map<string, Map<string, { lastAt: number }>>;
 }
 
 function textOf(value: unknown): string {
@@ -114,44 +135,83 @@ function keepNewer(
   values: GrindValues,
   name: GrindField,
   value: unknown,
-  at: number,
-  brew: string,
+  made: BrewRef,
 ): void {
   const kept = values[name];
   // A brew without a value never pushes out an older one with a value; of
   // brews made at the same time, the one stored first stays.
-  if (value !== undefined && (!kept || at > kept.at)) {
-    (values as Record<GrindField, Newest<unknown>>)[name] = { value, at, brew };
+  if (value !== undefined && (!kept || made.at > kept.at)) {
+    // Not spread: with 30,000 brews that makes the pass a fifth slower.
+    const { brew, at } = made;
+    (values as Record<GrindField, Newest<unknown>>)[name] = { value, brew, at };
   }
 }
 
-function valuesIn(map: Map<string, GrindValues>, at: string): GrindValues {
-  let values = map.get(at);
-  if (!values) {
-    values = {};
-    map.set(at, values);
+/**
+ * What a bean was ground at. The pass over the brews only notes which they are;
+ * they are put in order for the few beans that somebody asks for.
+ */
+class BeanGrinds implements BeanGrindValues {
+  public grind_size?: Newest<string>;
+  public mill_speed?: Newest<number>;
+  public mill_timer?: Newest<MillTimer>;
+  private readonly noted: StoredBrew[] = [];
+  private newestFirst?: readonly DatedBrew[];
+
+  public note(brew: StoredBrew): void {
+    this.noted.push(brew);
   }
-  return values;
+
+  public get brews(): readonly DatedBrew[] {
+    return (this.newestFirst ??= this.noted
+      .map((brew) => ({ brew, at: brewRef(brew).at }))
+      .sort((a, b) => b.at - a.at));
+  }
 }
 
-/** The uuid and time of a stored brew. */
-function configOf(brew: Record<string, unknown>): {
-  readonly uuid: string;
-  readonly unix: unknown;
-} {
-  const config = field(brew, 'config', null) as {
-    uuid?: unknown;
-    unix_timestamp?: unknown;
-  } | null;
-  return { uuid: textOf(config?.uuid), unix: config?.unix_timestamp };
+/** What `map` has under `key`; an empty one is put there when it has none. */
+function entryIn<V>(map: Map<string, V>, key: string, empty: () => V): V {
+  let entry = map.get(key);
+  if (entry === undefined) {
+    entry = empty();
+    map.set(key, entry);
+  }
+  return entry;
+}
+
+const noValues = (): GrindValues => ({});
+const noBeanGrinds = () => new BeanGrinds();
+const neverUsed = () => ({ lastAt: 0 });
+const noUses = () => new Map<string, { lastAt: number }>();
+
+/**
+ * The uuid and the time of a stored brew. Older versions stored the time in
+ * milliseconds or as text.
+ */
+export function brewRef(brew: object): BrewRef {
+  const { config } = brew as {
+    config?: { uuid?: unknown; unix_timestamp?: unknown };
+  };
+  return {
+    brew: textOf(config?.uuid),
+    at: estimateCreatedAt(config?.unix_timestamp) / 1000,
+  };
+}
+
+/** What the index asks of a stored brew, read once for all of it. */
+interface ReadBrew {
+  readonly brew: Record<string, unknown>;
+  readonly made: BrewRef;
+  readonly preparation: string;
+  readonly group: string;
+  readonly mill: string;
+  readonly burr: string;
 }
 
 /** A brew without a grind setting has nothing to offer to the grind chain. */
 function addGrind(
   index: Filling,
-  brew: Record<string, unknown>,
-  preparation: string,
-  group: string,
+  { brew, made, preparation, group, mill, burr }: ReadBrew,
 ): void {
   const grind = grindOf(brew);
   const speed = positive(brew, 'mill_speed') || undefined;
@@ -159,24 +219,35 @@ function addGrind(
   if (grind === undefined && speed === undefined && timer === undefined) {
     return;
   }
-  const at = brewSeconds(brew);
-  const { uuid } = configOf(brew);
-  const millPreparation = millKey(
-    textOf(field(brew, 'mill', '')),
-    textOf(field(brew, 'mill_burr', '')),
-    preparation,
-  );
-  const targets = [valuesIn(index.byMillPreparation, millPreparation)];
+  const key = millKey(mill, burr, preparation);
+  const targets: GrindValues[] = [
+    entryIn(index.byMillPreparation, key, noValues),
+  ];
   if (group !== '') {
-    targets.push(
-      valuesIn(index.byGroupMillPreparation, groupKey(group, millPreparation)),
+    const ofBean = entryIn(
+      index.byGroupMillPreparation,
+      groupKey(group, key),
+      noBeanGrinds,
     );
+    targets.push(ofBean);
+    if (grind !== undefined) {
+      ofBean.note(brew);
+    }
   }
   for (const values of targets) {
-    keepNewer(values, 'grind_size', grind, at, uuid);
-    keepNewer(values, 'mill_speed', speed, at, uuid);
-    keepNewer(values, 'mill_timer', timer, at, uuid);
+    keepNewer(values, 'grind_size', grind, made);
+    keepNewer(values, 'mill_speed', speed, made);
+    keepNewer(values, 'mill_timer', timer, made);
   }
+}
+
+function addBurrUse(
+  { burrUsesByMill }: Filling,
+  { made, mill, burr }: ReadBrew,
+): void {
+  const uses = entryIn(burrUsesByMill, mill, noUses);
+  const use = entryIn(uses, burr || mill, neverUsed);
+  use.lastAt = Math.max(use.lastAt, made.at);
 }
 
 function setNewer<K>(map: Map<K, DatedBrew>, key: K, dated: DatedBrew): void {
@@ -188,11 +259,9 @@ function setNewer<K>(map: Map<K, DatedBrew>, key: K, dated: DatedBrew): void {
 
 function addBrew(
   index: Filling,
-  brew: Record<string, unknown>,
-  preparation: string,
-  group: string,
+  { brew, made, preparation, group }: ReadBrew,
 ): void {
-  const dated = { brew, at: estimateCreatedAt(configOf(brew).unix) / 1000 };
+  const dated = { brew, at: made.at };
   if (!index.newest || dated.at > index.newest.at) {
     index.newest = dated;
   }
@@ -231,15 +300,23 @@ export function prefillIndex(
     byMachine: new Map(),
     byMillPreparation: new Map(),
     byGroupMillPreparation: new Map(),
+    burrUsesByMill: new Map(),
   };
   for (const brew of storedBrews) {
     if (!isStoredObject(brew)) {
       continue;
     }
-    const preparation = textOf(field(brew, 'method_of_preparation', ''));
-    const group = groupOf(brew);
-    addBrew(index, brew, preparation, group);
-    addGrind(index, brew, preparation, group);
+    const read: ReadBrew = {
+      brew,
+      made: brewRef(brew),
+      preparation: textOf(field(brew, 'method_of_preparation', '')),
+      group: groupOf(brew),
+      mill: textOf(field(brew, 'mill', '')),
+      burr: textOf(field(brew, 'mill_burr', '')),
+    };
+    addBrew(index, read);
+    addBurrUse(index, read);
+    addGrind(index, read);
   }
   return index;
 }

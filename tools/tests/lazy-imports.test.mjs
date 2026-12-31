@@ -53,25 +53,69 @@ test('Swiper loads only on demand', () => {
 });
 
 // The brew form, edit and detail with their graphs are a fifth of the start bundle; they load when
-// first opened, and the app loads the form after its first frame (UIBrewHelper.loadBrewForm).
-test('the brew form, edit and detail load only on demand', () => {
+// first opened, and the app loads the form after its first frame (UIBrewHelper.loadBrewForm). The
+// page of the barista mode holds the form as well, and the start bundle names it (brew-screens.ts).
+test('the brew form, edit, detail and the barista mode load only on demand', () => {
+  const pages = [
+    'brew-add/brew-add.component',
+    'brew-edit/brew-edit.component',
+    'brew-detail/brew-detail.component',
+    'barista/barista.page',
+    'brew-form/brew-new.page',
+    'brew-form/brew-stored.page',
+    'barista-live/barista-live.page',
+  ];
   assert.deepEqual(
-    staticImporters(
-      files,
-      '[^\'"]*\\/brew-(?:add\\/brew-add|edit\\/brew-edit|detail\\/brew-detail)\\.component',
-    ),
+    staticImporters(files, `[^'"]*\\/(?:${pages.join('|')})`),
     [],
   );
 });
+
+const helpers = files.filter((file) =>
+  file.startsWith(join('src', 'services')),
+);
 
 // Opened through the helpers from every tab; the pages that show the form beside their list are
 // lazy routes of their own and may import it.
 test('the helpers load the bean form and detail only on demand', () => {
   assert.deepEqual(
     staticImporters(
-      files.filter((file) => file.startsWith(join('src', 'services'))),
+      helpers,
       '[^\'"]*\\/(?:bean-form\\/bean-form|beans-detail\\/beans-detail)\\.component',
     ),
+    [],
+  );
+});
+
+// EntityChooser loads the chooser of beans, grinders … by the tap on its field. Only the fields of
+// the older brew form bring theirs along.
+test('only the older brew form imports a chooser', () => {
+  const choosers = [
+    'bean-chooser',
+    'bean-modal-select',
+    'mill-modal-select',
+    'preparation-modal-select',
+    'preparation-tool-modal-select',
+    'vessel-chooser',
+    'water-modal-select',
+  ];
+  assert.deepEqual(
+    staticImporters(files, `[^'"]*\\/(?:${choosers.join('|')})\\.component`),
+    [
+      join('src', 'app', 'vessel', 'vessel-field', 'vessel-field.component.ts'),
+      ...['brew-bean-parts', 'brew-brewing'].map((part) =>
+        join('src', 'components', 'brews', part, `${part}.component.ts`),
+      ),
+      join('src', 'directive', 'entity-picker.directive.ts'),
+    ],
+  );
+});
+
+// The list of all the fields of a brew belongs to its form. The quick repeat asks it as well, and
+// the start bundle holds that.
+test('the helpers load the fields of a brew only on demand', () => {
+  assert.deepEqual(
+    staticImporters(helpers, '[^\'"]*\\/brew-fields?(?:-rules)?'),
     [],
   );
 });

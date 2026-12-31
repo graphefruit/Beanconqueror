@@ -1,15 +1,20 @@
-import { DestroyRef, EventEmitter, Injector } from '@angular/core';
+import { DestroyRef, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
 
 import { BeanModalSelectComponent } from '../../../../app/beans/bean-modal-select/bean-modal-select.component';
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
 import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { NO_SCALE_TAKES } from '../../../../stores/brews/brew-bean-scale-rules';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BeanPartScaleHint } from '../../brew-bean-parts/brew-bean-parts.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -19,7 +24,8 @@ describe('BrewBrewingComponent with several beans', () => {
   let said: string[];
   let log: jasmine.Spy;
   let weight: number;
-  let scale: { weightChange: EventEmitter<{ actual: number }> };
+  let scale: SayingScale;
+  let link: ReturnType<typeof linkScale>;
 
   function brewWithTwoBeans(): Brew {
     const brew = new Brew();
@@ -37,12 +43,11 @@ describe('BrewBrewingComponent with several beans', () => {
   ): BrewBrewingComponent {
     return Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
-      settings: {
-        text_to_speech_active: true,
-        text_to_speech_whole_grams: false,
-        language: 'en',
-      } as Settings,
-      textToSpeech: { speakInFull: (_text: string) => said.push(_text) },
+      settings: { language: 'en' } as Settings,
+      feedback: {
+        weightTaken: (grams: number, into = 'one bean') =>
+          said.push(`${into} ${grams}`),
+      },
       translate: { instant: (key: string) => key } as TranslateService,
       uiLog: { log },
       getActualBluetoothWeight: () => weight,
@@ -53,7 +58,10 @@ describe('BrewBrewingComponent with several beans', () => {
       modalController: {},
       bleManager: { getScale: () => scale },
       destroyRef: TestBed.inject(DestroyRef),
-      graph: () => undefined,
+      session: () => ({
+        parts: { scaleLink: link.link },
+        progress: { tell: () => undefined },
+      }),
       beanScaleTakes: {
         grind_weight: NO_SCALE_TAKES,
         bean_weight_in: NO_SCALE_TAKES,
@@ -67,8 +75,11 @@ describe('BrewBrewingComponent with several beans', () => {
     said = [];
     log = jasmine.createSpy('log');
     weight = 7.3;
-    scale = { weightChange: new EventEmitter() };
+    scale = new SayingScale();
+    link = linkScale(scale);
   });
+
+  afterEach(() => link.link.dispose());
 
   function takePart(form: BrewBrewingComponent, index: number, shows: number) {
     weight = shows;
@@ -95,6 +106,19 @@ describe('BrewBrewingComponent with several beans', () => {
     expect(data.bean_parts).toEqual(brewWithTwoBeans().bean_parts);
     expect(said).toEqual([]);
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes and says dose and bean weight of a single bean', () => {
+    data.bean_parts = [];
+    const form = component();
+
+    weight = 18.27;
+    form.bluetoothScaleSetGrindWeight();
+    weight = 18.3;
+    form.bluetoothScaleSetBeanWeightIn();
+
+    expect([data.grind_weight, data.bean_weight_in]).toEqual([18.27, 18.3]);
+    expect(said).toEqual(['one bean 18.27', 'one bean 18.3']);
   });
 
   describe('taking one bean of several from the scale', () => {
@@ -159,7 +183,7 @@ describe('BrewBrewingComponent with several beans', () => {
     it('counts from 0 once the scale showed less in between', () => {
       const form = component();
       takePart(form, 0, 9);
-      scale.weightChange.emit({ actual: 0 });
+      scale.weigh(0);
 
       takePart(form, 1, 12);
 
@@ -169,7 +193,8 @@ describe('BrewBrewingComponent with several beans', () => {
     it('counts from 0 once the scale is connected anew, as it may have tared itself', () => {
       const form = component();
       takePart(form, 0, 9);
-      scale = { weightChange: new EventEmitter() };
+      scale = new SayingScale();
+      link.connect(scale);
 
       takePart(form, 1, 9);
 
@@ -177,16 +202,14 @@ describe('BrewBrewingComponent with several beans', () => {
       expect(hint(form).take.note).toBe('FROM_ZERO');
     });
 
-    it('starts the next bean from 0 once the app tared the scale', async () => {
-      const tare = jasmine.createSpy('tare');
+    it('starts the next bean from 0 once the app tared the scale', () => {
+      // Its 0 g can come later.
       const form = component();
       takePart(form, 0, 9);
 
-      Object.assign(scale, { tare });
-      await form.tareScale(undefined);
+      (form as unknown as { scaleTared(by: 'app'): void }).scaleTared('app');
       takePart(form, 1, 18);
 
-      expect(tare).toHaveBeenCalled();
       expect(data.bean_parts[1].grind_weight).toBe(18);
     });
 
@@ -296,6 +319,7 @@ describe('BrewBrewingComponent with several beans', () => {
         getPreparation: () => ({ use_custom_parameters: false }),
         preparations: () => [],
         millStore: { entries: () => [] },
+        prefill: { index: () => prefillIndex([]) },
         uiBeanStorage: {
           getByUUID: (_uuid: string) => beans[_uuid],
         },

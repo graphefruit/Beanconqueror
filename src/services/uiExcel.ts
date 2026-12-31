@@ -9,7 +9,7 @@ import type { WorkBook, WorkSheet } from 'xlsx';
 
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
-import { BrewFlow, IBrewWaterFlow } from '../classes/brew/brewFlow';
+import { BrewFlow } from '../classes/brew/brewFlow';
 import { sleep } from '../classes/devices';
 import { GreenBean } from '../classes/green-bean/green-bean';
 import { Settings } from '../classes/settings/settings';
@@ -19,6 +19,7 @@ import { BEAN_ROASTING_TYPE_ENUM } from '../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../enums/beans/mix';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBeanInformation } from '../interfaces/bean/iBeanInformation';
+import { averageScaleFlow } from '../stores/brews/flow-stats-rules';
 import { numberText } from '../stores/core/number-text';
 import { burrOfBrew, burrsOf } from '../stores/mills/burr-rules';
 import { BrewBeanNames } from './brewBeanNames/brew-bean-names';
@@ -882,25 +883,11 @@ export class UIExcel {
 
     return wb;
   }
+  /** Undefined without a recorded flow: an empty cell instead of a measured 0. */
   private getAvgFlow(_flow: BrewFlow): number | undefined {
-    if (_flow.waterFlow && _flow.waterFlow.length > 0) {
-      const waterFlows: Array<IBrewWaterFlow> = _flow.waterFlow;
-      let calculatedFlow: number = 0;
-      let foundEntries: number = 0;
-      for (const water of waterFlows) {
-        if (water.value > 0) {
-          calculatedFlow += water.value;
-          foundEntries += 1;
-        }
-      }
-      if (calculatedFlow > 0) {
-        return calculatedFlow / foundEntries;
-      }
-
-      return 0;
-    }
-    // No flow recorded: leave the cell empty instead of claiming a measured 0.
-    return undefined;
+    return _flow.waterFlow?.length > 0
+      ? averageScaleFlow(_flow.waterFlow)
+      : undefined;
   }
 
   /**

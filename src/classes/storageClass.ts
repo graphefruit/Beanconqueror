@@ -22,17 +22,25 @@ export interface StorageClassAddResult {
   saved: boolean;
 }
 
+interface StorageSaveOptions {
+  /**
+   * What the user reads when the collection could not be saved. The general
+   * text asks to close the app first, which loses an entry that is still open.
+   */
+  failedMessage?: string;
+}
+
 /**
  * Values of a new entry that the caller fixes beforehand, for example a uuid
  * that files belonging to the entry are named after before it is stored.
  * Left out, add() sets them.
  */
-export interface StorageAddOptions {
+export interface StorageAddOptions extends StorageSaveOptions {
   uuid?: string;
   unix_timestamp?: number;
 }
 
-export interface StorageWriteOptions {
+export interface StorageWriteOptions extends StorageSaveOptions {
   /**
    * Defaults to true. False is the system write path for migrations,
    * backfills and similar maintenance: the change info (updated_at, rev,
@@ -338,7 +346,7 @@ export abstract class StorageClass {
       const data = this.storedData;
       data.push(newEntry);
       this.forgetUuidIndex();
-      saved = await this.__save();
+      saved = await this.__save(_options.failedMessage);
       if (saved) {
         this.__sendEvent('ADD', newEntry.config.uuid);
       } else {
@@ -504,7 +512,7 @@ export abstract class StorageClass {
           );
           data[i] = updatedObj;
           this.forgetUuidIndex();
-          const saved = await this.__save();
+          const saved = await this.__save(_options.failedMessage);
           didUpdate = true;
           if (saved) {
             this.__sendEvent('UPDATE', updatedObj.config.uuid);
@@ -1105,7 +1113,7 @@ export abstract class StorageClass {
     }
   }
 
-  private async __save(): Promise<boolean> {
+  private async __save(_failedMessage?: string): Promise<boolean> {
     try {
       return await this.uiStorage.set(this.DB_PATH, this.storedData).then(
         async (_saved) => {
@@ -1114,30 +1122,27 @@ export abstract class StorageClass {
             return true;
           } else {
             this.uiLog.error('Storage - Save Set - Unsuccessfully', _saved);
-            await this.__reportSaveFailed();
+            await this.__reportSaveFailed(_failedMessage);
             return false;
           }
         },
         async (e) => {
           this.uiLog.error('Storage - Save Set Exception - Unsuccessfully', e);
-          await this.__reportSaveFailed();
+          await this.__reportSaveFailed(_failedMessage);
           return false;
         },
       );
     } catch (ex) {
       this.uiLog.error('Storage - Save - Unsuccessfully', ex);
-      await this.__reportSaveFailed();
+      await this.__reportSaveFailed(_failedMessage);
       return false;
     }
   }
 
   /** The reason is in the log only, the user cannot act on it. */
-  private async __reportSaveFailed(): Promise<void> {
-    await this.showAlertSafely(
-      'STORAGE_SAVE_FAILED',
-      undefined,
-      undefined,
-      true,
-    );
+  private async __reportSaveFailed(
+    _message = 'STORAGE_SAVE_FAILED',
+  ): Promise<void> {
+    await this.showAlertSafely(_message, undefined, undefined, true);
   }
 }

@@ -61,18 +61,22 @@ export function importedBeverageQuantity(
 }
 
 /**
- * The unix time a brew is saved with; undefined takes the time of saving.
- * An imported shot keeps its time, also when the field "Time of the brew"
- * is off.
+ * The unix time a brew is saved with: the one that was set, else the start of
+ * its timer; undefined takes the time of saving. An imported shot keeps its
+ * time, also when the field "Time of the brew" is off.
  */
 export function savedBrewUnix(_brew: {
   readonly fieldShown: boolean;
   readonly imported: boolean;
-  /** The time of the field, ISO. */
+  /** The time that was chosen or imported, ISO; empty for none. */
   readonly custom: string;
+  /** When its timer was started, in milliseconds since 1970. */
+  readonly startedAt?: number;
 }): number | undefined {
   if (!_brew.custom || !(_brew.fieldShown || _brew.imported)) {
-    return undefined;
+    return _brew.startedAt === undefined
+      ? undefined
+      : Math.floor(_brew.startedAt / 1000);
   }
   const unix = moment(_brew.custom).unix();
   return Number.isFinite(unix) ? unix : undefined;

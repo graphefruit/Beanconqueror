@@ -1,0 +1,78 @@
+// A field drawn as a box: one that is typed in (`app-cell` with `box`) and one
+// that opens a choice (`.bq-pick.box`) stand side by side and look alike.
+
+// At least 56 high, its name on top, the value on the lower edge.
+@mixin box {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--bq-field-height);
+  padding: calc(var(--bq-space-1) * 1.25) calc(var(--bq-space-1) * 2.5)
+    var(--bq-space-1);
+  border: var(--bq-field-border-width) solid var(--bq-border-field);
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-card);
+}
+
+// The ring of the focus takes the place of the edge, whole and outside of it.
+@mixin focus {
+  border-color: transparent;
+  outline-offset: 0;
+}
+
+@mixin label-size {
+  font-size: var(--bq-type-label);
+  line-height: 1.35;
+}
+
+// Only a word as long as "Extraktionsausbeute" is hyphenated; a shorter one
+// moves down whole, or its box takes a row of its own. A name with a soft hyphen
+// (told by `data-name`) breaks there and nowhere else: WebKit would rather take
+// the last syllable that fits, "Mühlengeschwin-digkeit".
+@mixin label-breaks {
+  hyphens: auto;
+  hyphenate-limit-chars: 14 7 7;
+  -webkit-hyphenate-limit-before: 7;
+  -webkit-hyphenate-limit-after: 7;
+  overflow-wrap: break-word;
+
+  &[data-name*='\ad'] {
+    hyphens: manual;
+  }
+}
+
+@mixin words {
+  font-size: max(var(--bq-type-value), var(--bq-type-input));
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+// A field as wide as the number typed in it, its unit right after it: a hidden
+// copy of the text (`data-text`) gives the width, as not every web view sizes
+// a field by its text (field-sizing).
+@mixin number-line {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+}
+
+@mixin typed-copy {
+  content: attr(data-text);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre;
+}
+
+// WebKit keeps 2 for the caret behind the last letter and pushes the first one
+// out of the field where they are missing.
+@mixin typed-field {
+  grid-area: 1 / 1;
+  width: 0;
+  min-width: calc(100% + var(--bq-space-1) / 2);
+  margin-inline-end: calc(var(--bq-space-1) / -2);
+}
+
+// An empty value is the same dash in every box.
+@mixin no-value {
+  font: 500 var(--bq-type-subhead) / 1.2 var(--bq-font-family-digits);
+  color: var(--bq-text-secondary);
+}

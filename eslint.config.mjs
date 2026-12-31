@@ -6,6 +6,11 @@ import playwright from 'eslint-plugin-playwright';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+const BLUETOOTH_IMPORTS = {
+  group: ['**/coffeeBluetoothDevices/**', 'cordova-plugin-ble-central'],
+  message: 'Device state comes from DeviceState (R3).',
+};
+
 /** Imports the redesigned screens and building blocks do without (DEVELOPING.md, R2-R4, R12). */
 const REDESIGN_IMPORTS = [
   {
@@ -17,10 +22,7 @@ const REDESIGN_IMPORTS = [
     ],
     message: 'Read a store and write through its commands (R2).',
   },
-  {
-    group: ['**/coffeeBluetoothDevices/**', 'cordova-plugin-ble-central'],
-    message: 'Device state comes from DeviceState (R3).',
-  },
+  BLUETOOTH_IMPORTS,
   {
     group: ['**/queueService/**', '**/appEvent/**'],
     message: 'Changes come from store signals, not from a bus (R3).',
@@ -91,9 +93,62 @@ const REDESIGN_SYNTAX = [
   },
 ];
 
-/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4). */
-const SESSION_IMPORTS = [
+/**
+ * Where the form of a brew, its live view and the page of the barista mode are built anew. They
+ * consist of small parts, each with one task, so their files are kept shorter than others.
+ */
+const BREW_PARTS = [
+  'src/app/baristamode/barista-live',
+  'src/app/brew/brew-form',
+  'src/app/brew/live',
+  'src/app/brew/machines',
+  'src/app/brew/sheets',
+  'src/components/brews/devices-sheet',
+  'src/components/brews/graph/line-chips',
+  'src/components/brews/live',
+  'src/components/brews/note-line',
+  'src/components/parameter/brew-form-preview',
+];
+const inBrewParts = (files) => BREW_PARTS.map((folder) => `${folder}/${files}`);
+
+/** Imports all of these do without: only the brew session hears a device or tells it something. */
+const BREW_PART_IMPORTS = [
   ...REDESIGN_IMPORTS,
+  {
+    regex: '/classes/(devices(/(?!types$)|$)|preparationDevice(/|$))',
+    allowTypeImports: true,
+    message:
+      'What a device measures comes from the brew session, which also tells it what to do; import a type with "import type" (R3).',
+  },
+];
+
+/** Beside them, what has a template. */
+const BREW_COMPONENT_IMPORTS = [
+  ...BREW_PART_IMPORTS,
+  {
+    regex: '/classes/brew/brew$',
+    message:
+      'A component gets what it shows as plain data, and the state of the form alone writes a brew (R2).',
+  },
+];
+
+/** And what stands in the form or the live view: it tells what was done, and the page does it. */
+const BREW_FIELD_IMPORTS = [
+  ...BREW_COMPONENT_IMPORTS,
+  {
+    group: ['**/*-commands', '**/*-runner', '**/open-sheet'],
+    message:
+      'Tell the page through output() what was done; it saves and opens.',
+  },
+  {
+    regex: '^@ionic/angular$',
+    importNamePattern: 'Controller$',
+    message: 'Tell the page through output() what is to open.',
+  },
+];
+
+/** What stands above the brew session, a layer below the screens (DEVELOPING.md, R4). */
+const ABOVE_SESSION = [
   {
     group: [
       '**/app/**',
@@ -109,6 +164,12 @@ const SESSION_IMPORTS = [
     group: ['**/native/**'],
     message: 'The brew session runs without native plugins.',
   },
+];
+
+/** Imports the brew session does without. */
+const SESSION_IMPORTS = [
+  ...REDESIGN_IMPORTS,
+  ...ABOVE_SESSION,
   {
     // Every package but these: a list of the plugins would let the next one pass.
     regex: '^(?!\\.|src/|@angular/|(rxjs|moment)(/|$))',
@@ -121,6 +182,41 @@ const SESSION_IMPORTS = [
     allowTypeImports: true,
     message:
       'Of Angular the brew session uses signals only; import a type with "import type".',
+  },
+];
+
+const FOR_THE_SERVICE =
+  'The service gives a brew what it has of the app and its end; all else is a part of the session.';
+
+/** The same where a brew session meets the app around it. */
+const SESSION_SERVICE_IMPORTS = [
+  ...REDESIGN_IMPORTS.filter((imports) => imports !== BLUETOOTH_IMPORTS),
+  ...ABOVE_SESSION,
+  {
+    regex:
+      '^(?!\\.|src/|@angular/core$|@ionic/angular$|@ngx-translate/core$|rxjs(/|$))',
+    message: FOR_THE_SERVICE,
+  },
+  {
+    regex: '^@angular/core$',
+    allowImportNames: [
+      'DestroyRef',
+      'effect',
+      'inject',
+      'Service',
+      'untracked',
+    ],
+    message: FOR_THE_SERVICE,
+  },
+  {
+    regex: '^@ionic/angular$',
+    allowImportNames: ['Platform'],
+    message: FOR_THE_SERVICE,
+  },
+  {
+    regex: '^@ngx-translate/core$',
+    allowImportNames: ['TranslateService'],
+    message: FOR_THE_SERVICE,
   },
 ];
 
@@ -146,6 +242,11 @@ const SESSION_SYNTAX = [
       'What the brew session needs comes in as a parameter, not from a static instance (R4).',
   },
 ];
+
+/** The file that holds the machine of a brew takes it from the app and ends it with the screen, so it injects. */
+const SESSION_MACHINE_IMPORTS = SESSION_IMPORTS.filter(
+  ({ regex }) => regex !== '^@angular/',
+);
 
 /** UI files from before the redesign rules. Whoever rebuilds one takes it out here; no file is added. */
 const OLD_UI_FILES = [
@@ -202,7 +303,6 @@ const LARGE_FILES = [
   'src/app/beans/bean-scan/bean-scan.component.ts',
   'src/app/beans/beans-detail/beans-detail.component.ts',
   'src/app/beans/beans.page.ts',
-  'src/app/brew/brew-add/brew-add.component.ts',
   'src/app/brew/brew-detail/brew-detail.component.ts',
   'src/app/brew/brew.page.ts',
   'src/app/equipment/equipment-list-page.ts',
@@ -224,7 +324,6 @@ const LARGE_FILES = [
   'src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts',
   'src/services/intentHandler/brew-handoff.decoder.ts',
   'src/services/intentHandler/intent-handler.service.ts',
-  'src/services/uiBrewHelper.ts',
   'src/services/uiExcel.ts',
   'src/services/uiExportImportHelper.ts',
   'src/services/uiFileHelper.ts',
@@ -396,6 +495,7 @@ export default defineConfig(
       'src/app/info/log/log-content.component.ts',
       'src/app/mill/**/*.ts',
       'src/app/beans/bean-form/**/*.ts',
+      'src/app/beans/bean-chooser/**/*.ts',
       'src/app/beans/ai-import/**/*.ts',
       'src/app/beans/bean-freeze/**/*.ts',
       'src/app/equipment/**/*.ts',
@@ -453,6 +553,35 @@ export default defineConfig(
     },
   },
   {
+    files: inBrewParts('**/*.ts'),
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'max-lines': [
+        'error',
+        { max: 250, skipBlankLines: true, skipComments: true },
+      ],
+      'no-restricted-imports': ['error', { patterns: BREW_PART_IMPORTS }],
+    },
+  },
+  {
+    files: inBrewParts('**/*.{component,page}.ts'),
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: BREW_COMPONENT_IMPORTS }],
+    },
+  },
+  {
+    files: [
+      'src/app/brew/brew-form/{cards,fields,plate}/**/*.component.ts',
+      'src/components/brews/graph/line-chips/**/*.component.ts',
+      'src/components/brews/{live,note-line}/**/*.component.ts',
+    ],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: BREW_FIELD_IMPORTS }],
+    },
+  },
+  {
     // Rules calculate with plain data (R4, R19). A type disappears when the app is built, so it is no
     // dependency.
     files: ['src/stores/**/*-rules.ts'],
@@ -487,6 +616,15 @@ export default defineConfig(
     rules: {
       'no-restricted-imports': ['error', { patterns: SESSION_IMPORTS }],
       'no-restricted-syntax': ['error', ...SESSION_SYNTAX],
+    },
+  },
+  {
+    files: [
+      'src/brew-session/brew-sessions.service.ts',
+      'src/brew-session/run-brew.ts',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_SERVICE_IMPORTS }],
     },
   },
   {
@@ -572,6 +710,12 @@ export default defineConfig(
     },
   },
   {
+    files: ['src/brew-session/machine-connections.service.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_MACHINE_IMPORTS }],
+    },
+  },
+  {
     files: ['**/*.spec.ts'],
     rules: {
       // jasmine assertions return lots of floating promises, which is fine
@@ -619,5 +763,15 @@ export default defineConfig(
       ...angular.configs.templateAccessibility,
     ],
     rules: {},
+  },
+  {
+    // Also the templates that stand in a component file.
+    files: inBrewParts('**/*.html'),
+    rules: {
+      'max-lines': [
+        'error',
+        { max: 150, skipBlankLines: true, skipComments: true },
+      ],
+    },
   },
 );

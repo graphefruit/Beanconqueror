@@ -99,6 +99,7 @@ export class IntentHandlerService {
    * rather than the last link, so two links before the next run both count.
    */
   private readonly openedLinks = signal<readonly string[]>([]);
+  private linkCame = false;
 
   constructor() {
     effect(() => {
@@ -131,7 +132,13 @@ export class IntentHandlerService {
 
   /** Opens a link that a native callback hands over, see `openedLinks`. */
   public openLink(url: string): void {
+    this.linkCame = true;
     this.openedLinks.update((links) => [...links, url]);
+  }
+
+  /** Whether a link came since the app started, so also the one that opened it. */
+  public hadLink(): boolean {
+    return this.linkCame;
   }
 
   public async handleQRCodeLink(_url) {
@@ -311,9 +318,7 @@ export class IntentHandlerService {
       await this.uiAlert.hideLoadingSpinner();
       const { flowProfileLost } = imported;
       this.uiAlert.showMessage(
-        flowProfileLost
-          ? 'BARISTAMODE_SHOT_GRAPH_NOT_SAVED'
-          : 'BREW_IMPORT_SUCCESSFUL',
+        flowProfileLost ? 'BREW_GRAPH_NOT_SAVED' : 'BREW_IMPORT_SUCCESSFUL',
         flowProfileLost ? 'CARE' : undefined,
         undefined,
         true,
@@ -557,7 +562,7 @@ export class IntentHandlerService {
             // The first text says that everything else was transferred.
             importedCount === envelopes.length
               ? 'FILES_NOT_COPIED'
-              : 'BARISTAMODE_SHOT_GRAPH_NOT_SAVED',
+              : 'BREW_GRAPH_NOT_SAVED',
             { count: graphsLost },
           ),
           this.translate.instant('CARE'),

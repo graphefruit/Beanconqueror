@@ -15,6 +15,26 @@ getTestBed().initTestEnvironment(
   { teardown: { destroyAfterEach: true } },
 );
 
+// Jasmine asks for the file of each describe and it, by the stack of an error
+// without a message. Nothing here shows that file, and mapping 15,000 stacks to
+// the sources took more than half of the time until the first test. So they
+// name the bundle while the spec files load; an error that a describe throws
+// names the sources all the same.
+interface Frame extends NodeJS.CallSite {
+  toString(): string;
+}
+const stacks: {
+  prepareStackTrace?: (error: Error, frames: Frame[]) => string;
+} = Error;
+const withSources = stacks.prepareStackTrace;
+stacks.prepareStackTrace = (error, frames) =>
+  error.message === ''
+    ? `Error\n    at ${frames.join('\n    at ')}`
+    : withSources(error, frames);
+beforeAll(() => {
+  stacks.prepareStackTrace = withSources;
+});
+
 // Scrollbars take no width, as on phones: a classic one (headless Chrome on
 // Linux) narrows a list once it overflows, which changes the heights of its
 // rows and can make the scrollbar come and go within one frame.

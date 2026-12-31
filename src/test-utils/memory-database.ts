@@ -29,14 +29,24 @@ export class MemoryDatabase {
   public readonly failingWrites = new Set<string>();
   /** Keys that cannot be read. */
   public readonly unreadable = new Set<string>();
+  /** Milliseconds a write takes. */
+  public writesTake = 0;
   public readonly set = jasmine
     .createSpy('set')
     .and.callFake((key: string, value: unknown) => {
       if (this.failingWrites.has(key)) {
         return Promise.reject(new Error('write failed'));
       }
-      this.values.set(key, structuredClone(value));
-      return Promise.resolve(true);
+      const copy = structuredClone(value);
+      const write = () => {
+        this.values.set(key, copy);
+        return true;
+      };
+      return this.writesTake > 0
+        ? new Promise((resolve) =>
+            setTimeout(() => resolve(write()), this.writesTake),
+          )
+        : Promise.resolve(write());
     });
 
   public readonly remove = jasmine

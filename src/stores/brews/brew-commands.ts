@@ -1,7 +1,11 @@
 import { inject, Service } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
-import { StorageAddOptions } from '../../classes/storageClass';
+import {
+  StorageAddOptions,
+  StorageWriteOptions,
+} from '../../classes/storageClass';
+import { IBrew } from '../../interfaces/brew/iBrew';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -10,7 +14,13 @@ import { StoreHub, writesInTurn } from '../core/store-hub';
 import { formerBestBrews } from './brew-command-rules';
 import { StoredBrew } from './brew-overview-rules';
 import { toLegacyBrew } from './brew-overview.store';
-import { applyFlowCut, FlowCutSave } from './flow-cut-rules';
+import {
+  applyFlowCut,
+  FlowCutBrewFields,
+  flowCutFields,
+  FlowCutSave,
+} from './flow-cut-rules';
+import { FlowFiles } from './flow-files';
 
 /**
  * The writes of the brew forms, the brew list, its cards and the brew detail.
@@ -22,6 +32,7 @@ import { applyFlowCut, FlowCutSave } from './flow-cut-rules';
 @Service()
 export class BrewCommands {
   private readonly brews = inject(UIBrewStorage);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiLog = inject(UILog);
   /**
    * A change right after a new brew finds it stored; none reads the brews
@@ -30,7 +41,7 @@ export class BrewCommands {
   private readonly inTurn = writesInTurn(inject(StoreHub));
 
   /**
-   * Stores the brew of the add form as a new brew. The entry resolved is the
+   * Stores a new brew, or the copy of one to repeat. The entry resolved is the
    * stored brew, or only what would have been stored when it was not saved.
    */
   public add(
@@ -40,14 +51,24 @@ export class BrewCommands {
     return this.inTurn(() => this.brews.addAndConfirm(brew, options));
   }
 
-  /** Stores the brew of the edit form in place of the stored one. */
-  public update(brew: Brew): Promise<boolean> {
-    return this.inTurn(() => this.brews.update(brew));
-  }
-
-  /** Stores the copy of a brew to repeat as a new brew. */
-  public async repeat(copy: Brew): Promise<boolean> {
-    return (await this.add(copy)).saved;
+  /**
+   * Stores the brew of the edit form in place of the stored one. The upload of
+   * a new brew goes on after its form has closed: an id that the stored one got
+   * from Visualizer meanwhile stays, and `brew` gets it for the next upload.
+   */
+  public update(
+    brew: Brew,
+    options: StorageWriteOptions = {},
+  ): Promise<boolean> {
+    return this.inTurn(() => {
+      const stored = this.brews.getByUUID(brew.config.uuid) as
+        IBrew | undefined;
+      const visualizerId = stored?.customInformation?.visualizer_id;
+      if (visualizerId) {
+        brew.customInformation.visualizer_id = visualizerId;
+      }
+      return this.brews.update(brew, options);
+    });
   }
 
   public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {
@@ -106,11 +127,31 @@ export class BrewCommands {
     });
   }
 
-  /** The times and weight of a cut flow profile; the file is the caller's. */
-  public cutFlow(uuid: string, cut: FlowCutSave): Promise<boolean> {
-    return this.change(uuid, (brew) => {
-      applyFlowCut(brew, cut);
-    });
+  /**
+   * The cut graph in the file at `path`, and the times and weight that go with
+   * it. When one of them cannot be saved, both are as they were; the log says
+   * where the brew could not be taken back.
+   */
+  public async cutFlow(
+    uuid: string,
+    path: string,
+    cut: FlowCutSave,
+  ): Promise<boolean> {
+    let before: FlowCutBrewFields;
+    const graph = await this.flowFiles.replace(
+      path,
+      cut.flowProfile,
+      () =>
+        this.change(uuid, (brew) => {
+          before = flowCutFields(brew);
+          applyFlowCut(brew, cut);
+        }),
+      () =>
+        this.change(uuid, (brew) => {
+          Object.assign(brew, before);
+        }),
+    );
+    return graph === 'replaced';
   }
 
   /**

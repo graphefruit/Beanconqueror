@@ -28,7 +28,6 @@
     "POPOVER_BREWS_OPTION_FAST_REPEAT": "Répétition rapide de l’infusion",
     "PAGE_BREWS_NO_ENTRIES": "Tu n'as pas encore ajouté d’infusion.",
     "PAGE_BREWS_NO_ARCHIVED_ENTRIES": "Tu n'as pas encore archivé d’infusion.",
-    "CANT_START_NEW_BREW_TITLE": "Une infusion uniquement avec de l'air et de l'amour ?",
     "PAGE_HOME_WELCOME_GREETINGS": "C'est bien que tu sois là",
     "PAGE_HOME_TOTAL_BREWS": "Infusions",
     "PAGE_HOME_BEAN_EXPLORED": "Grain découvert",
@@ -1010,7 +1009,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Impossible d'établir la connexion avec Move 2. Veuillez vous assurer que vous êtes suffisamment proche de l'appareil et que le Bluetooth est activé.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Impossible de rétablir la connexion avec Move 2. Veuillez vous assurer que vous êtes suffisamment proche de l'appareil et que le Bluetooth est activé.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "La reconnexion a été réussie.",
             "STOP_AT_WEIGHT": "Arrêt au poids",
             "TITLE": "Move n° 2",

@@ -25,10 +25,6 @@ export class TransducerDirectPressure extends PressureDevice {
 
   public connect() {
     this.attachNotification();
-
-    setTimeout(() => {
-      this.updateZero().catch(() => {});
-    }, 1000);
   }
 
   public async updateZero(): Promise<void> {

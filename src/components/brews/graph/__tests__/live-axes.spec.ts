@@ -21,6 +21,7 @@ function axisLines(right: boolean): number[][][] {
     strokeStyle: '',
     save: () => undefined,
     restore: () => undefined,
+    setLineDash: () => undefined,
     beginPath: () => lines.push([]),
     moveTo: (x: number, y: number) => lines[lines.length - 1].push([x, y]),
     lineTo: (x: number, y: number) => lines[lines.length - 1].push([x, y]),

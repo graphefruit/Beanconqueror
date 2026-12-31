@@ -2,14 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   Injector,
+  input,
   Input,
   OnDestroy,
   OnInit,
+  output,
   signal,
   Type,
+  viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -47,12 +52,20 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
+import type {
+  MachineConnection,
+  MachineMoment,
+  Measured,
+  Shot,
+} from '../../../brew-session/brew-session';
+import type { MachineSearch } from '../../../brew-session/held-machine';
+import { MachineConnections } from '../../../brew-session/machine-connections.service';
+import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
+import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
-import { BrewMachine } from '../../../brew-session/rules/start-rules';
-import { AppEvent } from '../../../classes/appEvent/appEvent';
+import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
-import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
@@ -86,10 +99,11 @@ import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
-import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { AppNumberPipe } from '../../../pipes/app-number';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -104,6 +118,11 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { hasBeanParts } from '../../../stores/brews/brew-bean-rules';
+import { takenMachine } from '../../../stores/brews/brew-draft-rules';
+import {
+  CHOSEN_SCRIPTS,
+  recordedOnXenia,
+} from '../../../stores/brews/brew-form-rules';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
@@ -130,12 +149,23 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 import {
+  sanremoLag,
+  withLearnedLag,
+  withParams,
+} from '../../../stores/preparations/machine-rules';
+import {
+  DeviceChange,
+  PreparationCommands,
+} from '../../../stores/preparations/preparation-commands';
+import {
+  brewStopProgram,
   ChosenStop,
   newBrewStop,
+  StopProgram,
   stopWeight,
+  stopWeightParam,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
-import { SanremoMachines } from '../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
 import {
   machineSlots,
@@ -185,11 +215,24 @@ type ImportedBrewValues = Partial<
   Pick<Brew, (typeof IMPORTED_BREW_VALUES)[number]>
 >;
 
+function clockTime(ms: number): ClockTime {
+  return { seconds: Math.floor(ms / 1000), milliseconds: ms % 1000 };
+}
+
 function pickImported(_brew: Brew): ImportedBrewValues {
   return Object.fromEntries(
     IMPORTED_BREW_VALUES.map((key) => [key, _brew[key]]),
   );
 }
+
+/** Where the form shows what a machine has measured of an imported shot. */
+const FIELD_OF_MEASURED: Partial<Record<keyof Measured, string>> = {
+  time: 'brew_time',
+  firstDrip: 'coffee_first_drip_time',
+  beverage: 'brew_beverage_quantity',
+  temperature: 'brew_temperature',
+  profile: 'pressure_profile',
+};
 
 /** What the machine params of a brew keep of an imported shot. */
 type ImportedShotParams = Record<string, unknown> & {
@@ -203,16 +246,19 @@ interface BeforeShotImport {
   readonly values: ImportedBrewValues;
   readonly custom: string;
   readonly params: Readonly<Record<string, unknown>>;
-  readonly measured: ReadonlySet<MeasuredBrewField>;
-  readonly flow: BrewFlow | undefined;
+  readonly measured: ReadonlyMap<MeasuredBrewField, number>;
+  /** No shot names one, but a reset or another brew can take it away. */
+  readonly bloom: ClockTime;
+  /** What was brewed or stored by then; undefined for an empty form. */
+  readonly shot: Shot | undefined;
 }
 
-/** What the form shows of the machine, taken when it has been connected. */
+/** What the form shows of the machine besides its connection, taken when that is looked for and again once it is there. */
 interface ShownMachine {
-  /** Undefined while the connection is checked. */
-  connected: boolean | undefined;
-  type: PreparationDeviceType | undefined;
-  deviceSet: boolean | undefined;
+  readonly type: PreparationDeviceType | undefined;
+  readonly deviceSet: boolean | undefined;
+  /** The brew has nothing of its machine, as a stored one that was made without it. */
+  readonly isWithout: boolean;
 }
 
 const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
@@ -228,6 +274,31 @@ const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
     'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
   [PreparationDeviceType.GAGGIMATE]:
     'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+};
+
+/** The texts of the group of a machine that is out of reach, translation keys. */
+interface AwayTexts {
+  readonly title: string;
+  readonly titleSpoken: string;
+  readonly titleParams?: { readonly machine: string };
+  readonly check: string;
+  readonly stop: string;
+}
+
+const AWAY_TEXTS: Partial<Record<PreparationDeviceType, AwayTexts>> = {
+  [PreparationDeviceType.SANREMO_YOU]: {
+    title: 'SANREMO_BREW.GROUP',
+    titleSpoken: 'SANREMO_BREW.GROUP_SPOKEN',
+    check: 'SANREMO_MACHINE_AWAY_CHECK',
+    stop: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT',
+  },
+  [PreparationDeviceType.MOVE2]: {
+    title: 'SHOT_IMPORT.GROUP',
+    titleSpoken: 'SHOT_IMPORT.GROUP_SPOKEN',
+    titleParams: { machine: 'Move 2' },
+    check: 'PREPARATION_DEVICE.TYPE_MOVE2.AWAY_CHECK',
+    stop: 'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT',
+  },
 };
 
 @Component({
@@ -287,28 +358,36 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public brewComponent: BrewBrewingComponent;
 
   @Input() public baristamode = false;
+  /** The brew of the form runs. */
+  public readonly brewRunning = input(false);
+  /** Marked in the barista mode. */
+  public readonly runningProgram = input<StopProgram>();
+  /** See MachineAtHand. */
+  public readonly moments = output<MachineMoment>();
 
-  private readonly device = signal<ConnectedMachine | undefined>(undefined);
+  private readonly machine = inject(MachineConnections).open();
   private webhookAsked = false;
   /** Counts the connections begun; one that waited for the user may be outdated. */
   private connectRun = 0;
-  /** Gives the Sanremo YOU lent to the profile screens back. */
-  private giveBackSanremo: (() => void) | undefined;
   private readonly shownMachine = signal<ShownMachine>({
-    connected: undefined,
     type: undefined,
     deviceSet: undefined,
+    isWithout: false,
   });
-  /** The machine as the form shows it, once its connection was tried. */
-  public readonly machine = this.shownMachine.asReadonly();
-
+  /** Undefined while the machine is looked for. For a brew that has nothing of it, it is not connected. */
+  private readonly connected = computed(() => {
+    const { deviceSet, isWithout } = this.shownMachine();
+    const connected = this.machine.connected();
+    return deviceSet === undefined ? undefined : connected && !isWithout;
+  });
   private readonly targetsVersion = signal(0);
   /**
    * The machine's target values of the brew. It is the brew's own object, so
    * that the form writes into the brew; code that changes it outside a
-   * template event publishes it again with publishTargets().
+   * template event publishes it again with publishTargets(), and so does a
+   * field that the bar follows.
    */
-  protected readonly targets = computed(
+  public readonly targets = computed(
     () => {
       this.targetsVersion();
       return this.brew()?.preparationDeviceBrew?.params as
@@ -317,16 +396,37 @@ export class BrewBrewingPreparationDeviceComponent
     { equal: () => false },
   );
 
-  /** The connected machine; undefined while none is connected. */
+  /**
+   * The machine the brew asks; undefined while none is connected. A Move 2
+   * stays here while it is out of reach, `connection()` tells that.
+   */
   public get preparationDevice(): ConnectedMachine | undefined {
-    return this.device();
+    return this.machine.driver() as ConnectedMachine | undefined;
   }
-  /** The same machine as the rules of the start take it. */
-  public readonly brewMachine = computed<BrewMachine | undefined>(() =>
-    this.device()
-      ? { type: this.shownMachine().type, choice: this.targets() ?? {} }
-      : undefined,
-  );
+  /** The machine of the method; undefined for one that has none. */
+  public readonly connection = computed<MachineConnection | undefined>(() => {
+    const { type, deviceSet } = this.shownMachine();
+    const driver = this.machine.driver();
+    return deviceSet
+      ? {
+          type,
+          connected: this.connected(),
+          driver,
+          lag: (program) => {
+            // What is set on the page of the machine counts in the barista mode once that is
+            // closed, the lag as the weights: see baristaWeightsFromMachine().
+            const { connectedPreparationDevice } = (
+              this.baristamode ? driver : this.data
+            ).getPreparation();
+            return sanremoLag(
+              connectedPreparationDevice.customParams ?? {},
+              program,
+              this.baristamode,
+            );
+          },
+        }
+      : undefined;
+  });
 
   protected readonly xenia = computed(() => this.deviceOf(XeniaDevice));
   protected readonly meticulous = computed(() =>
@@ -339,8 +439,6 @@ export class BrewBrewingPreparationDeviceComponent
   protected readonly gaggimate = computed(() => this.deviceOf(GaggimateDevice));
   protected readonly move2 = computed(() => this.deviceOf(Move2Device));
 
-  public activeConnectingDevice: PreparationDevice = undefined;
-
   public preparation: Preparation = undefined;
   public settings: Settings = undefined;
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
@@ -349,7 +447,7 @@ export class BrewBrewingPreparationDeviceComponent
   };
 
   public get uiPreparationDeviceConnected(): boolean | undefined {
-    return this.shownMachine().connected;
+    return this.connected();
   }
   public get uiPreparationDeviceType(): PreparationDeviceType | undefined {
     return this.shownMachine().type;
@@ -383,7 +481,7 @@ export class BrewBrewingPreparationDeviceComponent
       placeDetailKey: sanremoPlaceDetailKey(place ?? 0, this.sanremoSlots()),
     };
   });
-  /** "Start Platz 12" for the timer of the form; none for a key or another machine. */
+  /** What the bar calls the start of a Sanremo YOU; none for another machine. */
   public readonly sanremoStart = computed(() => {
     const group = this.sanremoGroup();
     return sanremoStartLabel(
@@ -411,77 +509,92 @@ export class BrewBrewingPreparationDeviceComponent
   );
 
   /** Reachable but switched off; only the Sanremo YOU tells this. */
-  private readonly sanremoTurnedOff = computed(
-    () => this.sanremoYOU()?.isTurnedOff() ?? false,
-  );
   public get uiPreparationDeviceTurnedOff(): boolean {
-    return this.sanremoTurnedOff();
-  }
-
-  /** A Sanremo YOU that did not answer; its group says so. */
-  protected readonly sanremoAway = computed(() => {
-    const machine = this.shownMachine();
-    return (
-      machine.connected === false &&
-      machine.type === PreparationDeviceType.SANREMO_YOU
-    );
-  });
-
-  private eventQueue = inject(EventQueueService);
-  /** Whether this brew takes its stop from the machine page (a new brew). */
-  private startsStop = false;
-  /** The weight it took, to tell whether the user changed it since. */
-  private startedWeight: number | undefined;
-
-  constructor() {
-    addIcons({ downloadOutline, informationCircleOutline });
-  }
-
-  public async baristaModeWeightChanged(_type: string) {
-    if (_type === 'P1') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP1 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP1;
-    }
-    if (_type === 'P2') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP2 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP2;
-    }
-    if (_type === 'P3') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP3 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP3;
-    }
-    if (_type === 'M') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightM =
-        this.data.preparationDeviceBrew?.params.stopAtWeightM;
-    }
-    await this.savePreparation();
+    return this.machine.isOff();
   }
 
   /**
-   * Just used for baristamode on the sanremo you.
-   * @param program
-   * @param value
+   * A machine that did not answer, or a Move 2 that went out of reach since;
+   * its group says so.
    */
-  public async setResidualLagTimeByProgram(program: number, value: number) {
-    switch (program) {
-      case 1:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP1 =
-          value;
-        break;
-      case 2:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP2 =
-          value;
-        break;
-      case 3:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP3 =
-          value;
-        break;
-      case 4:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeM =
-          value;
-        break;
-    }
-    await this.savePreparation();
+  protected readonly away = computed(() => {
+    const { type } = this.shownMachine();
+    return this.connected() === false && type ? AWAY_TEXTS[type] : undefined;
+  });
+  /**
+   * The stop the brew starts with, which its group keeps in sight. A Sanremo
+   * YOU that only records is not stopped.
+   */
+  protected readonly awayStop = computed(() =>
+    this.shownMachine().type === PreparationDeviceType.MOVE2 ||
+    this.sanremoGroup().control
+      ? this.targets()?.stopAtWeight
+      : undefined,
+  );
+  /**
+   * "Connect again" of the Move 2, whose driver can. Not while the brew runs:
+   * the driver tries by itself, and the stop goes to the machine it holds.
+   */
+  protected readonly canConnectAgain = computed(
+    () =>
+      this.shownMachine().type === PreparationDeviceType.MOVE2 &&
+      !this.brewRunning(),
+  );
+  protected readonly isLookedFor = this.machine.isLookedFor;
+  private readonly awayGroup = viewChild<ElementRef<HTMLElement>>('awayGroup');
+  private readonly move2Title =
+    viewChild<ElementRef<HTMLElement>>('move2Title');
+
+  /** Whether this brew takes its stop from the machine page (a new brew). */
+  private startsStop = false;
+  /**
+   * The weight the app set, to tell whether the user changed it since. It stays
+   * with the machine settings it is in, which the form sets aside for a method
+   * without their machine and takes up again.
+   */
+  private readonly startedWeights = new WeakMap<
+    PreparationDeviceBrew,
+    number | undefined
+  >();
+  private get startedWeight(): number | undefined {
+    return this.startedWeights.get(this.data.preparationDeviceBrew);
+  }
+  private set startedWeight(weight: number | undefined) {
+    this.startedWeights.set(this.data.preparationDeviceBrew, weight);
+  }
+
+  constructor() {
+    addIcons({ downloadOutline, informationCircleOutline });
+    this.machine.moments$
+      .pipe(takeUntilDestroyed())
+      .subscribe((moment) => this.moments.emit(moment));
+    this.machine.reach$.pipe(takeUntilDestroyed()).subscribe((isThere) => {
+      // The form stays as it is, whether the brew runs or is finished.
+      if (isThere) {
+        this.showMove2Back();
+      } else {
+        this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
+      }
+    });
+  }
+
+  /** Keeps the weight typed for a program in the barista mode, once its field is left. */
+  public async baristaModeWeightChanged(program: StopProgram): Promise<void> {
+    const param = stopWeightParam('barista', program);
+    const weight: unknown = this.data.preparationDeviceBrew?.params?.[param];
+    await this.changeStoredMachine((device) =>
+      withParams(device, { [param]: weight }),
+    );
+  }
+
+  /** Keeps the lag a barista shot taught its program. */
+  public async setResidualLagTimeByProgram(
+    program: number,
+    lesson: LagLesson,
+  ): Promise<void> {
+    await this.changeStoredMachine((device) =>
+      withLearnedLag(device, program, lesson),
+    );
   }
 
   /**
@@ -495,10 +608,7 @@ export class BrewBrewingPreparationDeviceComponent
     if (!this.baristamode || !params) {
       return;
     }
-    // The page stored a new preparation; a later save here must not undo it,
-    // and the machine learns its lags on from what the page set (Reset).
-    this.preparation = this.data.getPreparation() ?? this.preparation;
-    this.device()?.usePreparation(this.preparation);
+    this.takeStoredPreparation();
     const stored = (this.preparation?.connectedPreparationDevice
       ?.customParams ?? {}) as Record<string, unknown>;
     params.stopAtWeightP1 = stopWeight(stored, 'barista', 'P1');
@@ -508,29 +618,42 @@ export class BrewBrewingPreparationDeviceComponent
     this.publishTargets();
   }
 
-  private async savePreparation(): Promise<void> {
+  /**
+   * Changes the machine as it is stored then, not as it was read: its page can
+   * be open over the barista mode, and what that stored must stay.
+   */
+  private async changeStoredMachine(change: DeviceChange): Promise<void> {
+    const { uuid } = this.preparation.config;
     await storedOrReported(this.uiAlert, () =>
-      this.uiPreparationStorage.update(this.preparation),
+      this.injector.get(PreparationCommands).saveConnectedDevice(uuid, change),
     );
+    this.takeStoredPreparation();
   }
 
-  private publishTargets(): void {
+  /** The next shot is stopped with the lag stored now, also by the machine page. */
+  private takeStoredPreparation(): void {
+    this.preparation = this.data.getPreparation() ?? this.preparation;
+    this.machine.useMethod(this.preparation);
+  }
+
+  protected publishTargets(): void {
     this.targetsVersion.update((version) => version + 1);
   }
 
-  private setUIParams(checking = false): void {
+  private setUIParams(): void {
     this.publishTargets();
     this.shownMachine.set({
-      connected: checking ? undefined : this.preparationDeviceConnected(),
       type: this.getDataPreparationDeviceType(),
       deviceSet: this.hasAPreparationDeviceSet(),
+      isWithout:
+        this.data.preparationDeviceBrew.type === PreparationDeviceType.NONE,
     });
   }
 
   private deviceOf<T extends ConnectedMachine>(
     kind: new (...args: never[]) => T,
   ): T | undefined {
-    const device = this.device();
+    const device = this.machine.driver();
     return device instanceof kind ? device : undefined;
   }
 
@@ -564,15 +687,17 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   public sanremoSelectedModeChange() {
-    const selectedMode: SanremoYOUMode =
-      this.data.preparationDeviceBrew?.params.selectedMode;
-    if (selectedMode === SanremoYOUMode.LISTENING) {
-      (
-        this.data.preparationDeviceBrew?.params as SanremoYOUParams
-      ).stopAtWeight = 0;
+    const params = this.data.preparationDeviceBrew?.params as
+      SanremoYOUParams | undefined;
+    if (params?.selectedMode === SanremoYOUMode.LISTENING) {
+      if (params.stopAtWeight !== 0) {
+        // Off, but not by the user: the next program starts with its own weight.
+        params.stopAtWeight = 0;
+        this.startedWeight = 0;
+      }
       this.publishTargets();
     }
-    this.sanremoYOUModeSelected();
+    this.machine.tellReady();
   }
 
   protected sanremoControlChanged(control: boolean): void {
@@ -665,9 +790,6 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  public sanremoYOUModeSelected() {
-    this.brewComponent.brewBrewingGraphEl?.sanremoYOUModeSelected();
-  }
   public hasAPreparationDeviceSet() {
     return hasPreparationDevice(
       this.preparation?.connectedPreparationDevice.type,
@@ -690,39 +812,70 @@ export class BrewBrewingPreparationDeviceComponent
     const run = ++this.connectRun;
     await this.disconnectCurrentDevice();
     this.startsStop = !this.isEdit && !this.baristamode && !repeat;
-    this.startedWeight = undefined;
+    // New settings have none yet; they take theirs while the machine connects.
+    const weightBefore = this.formWeight();
+    if (weightBefore !== 0) {
+      // A weight the form had already stays, 0 g only when the user typed it.
+      this.startedWeight = undefined;
+    }
     this.preparation = this.data.getPreparation();
     // While its machine is checked, the new method shows it as not connected
     // rather than the state of the previous method's machine.
-    this.setUIParams(true);
+    this.setUIParams();
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
-    const allowed =
-      !connectedDevice || (await this.mayConnect(connectedDevice));
+    const allowed = await this.mayConnect(connectedDevice);
     // The form was left, or has another method, while the user was asked.
     if (run !== this.connectRun) {
       return;
     }
-    if (connectedDevice && allowed) {
-      this.activeConnectingDevice = connectedDevice;
-      try {
-        await this.instanceConnectedDevice(connectedDevice, _brew);
-      } catch (error) {
-        this.uiLog.error('Preparation device could not be connected', error);
-        this.device.set(undefined);
-        await this.uiAlert.hideLoadingSpinner();
-        this.reportNotConnected();
-      }
+    const search = allowed
+      ? await this.connectMachine(connectedDevice, _brew)
+      : undefined;
+    if (search?.isGivenBack) {
+      // The form was left, or another search has begun and says itself how that goes.
+      return;
+    }
+    const { type, params } = this.data.preparationDeviceBrew;
+    if (
+      weightBefore === undefined &&
+      this.formWeight() === 0 &&
+      !brewStopProgram(type, params.selectedMode)
+    ) {
+      // New settings in a mode without a stop of its own, as "record only": off,
+      // but not by the user.
+      this.startedWeight = 0;
     }
     this.setUIParams();
+    search?.settle();
     // One refusal is told once, not for the machine and the webhook.
-    if (allowed && !this.isEdit && !this.preparationDeviceConnected()) {
+    if (allowed) {
       void this.askForWebhook();
     }
   }
 
-  private mayConnect(device: PreparationDevice): Promise<boolean> {
-    return device instanceof BluetoothPreparationDevice
+  /** Undefined where the method has none, or where the form was left: it follows its method a moment later. */
+  private async connectMachine(
+    driver: PreparationDevice | undefined,
+    _brew: Brew,
+  ): Promise<MachineSearch | undefined> {
+    const search =
+      driver && this.machine.look({ method: this.preparation, driver });
+    if (search) {
+      try {
+        await this.instanceConnectedDevice(search, driver, _brew);
+      } catch (error) {
+        this.uiLog.error('Preparation device could not be connected', error);
+        search.drop();
+        await this.uncover(search);
+        this.reportNotConnected();
+      }
+    }
+    return search;
+  }
+
+  private mayConnect(device: PreparationDevice | undefined): Promise<boolean> {
+    return !device || device instanceof BluetoothPreparationDevice
       ? Promise.resolve(true)
       : this.network.allowedOrTold(
           this.preparation.connectedPreparationDevice.url,
@@ -736,6 +889,9 @@ export class BrewBrewingPreparationDeviceComponent
    */
   private async askForWebhook(): Promise<void> {
     const { active, url } = this.settings?.brew_by_weight_webhook ?? {};
+    if (this.isEdit || this.preparationDeviceConnected()) {
+      return;
+    }
     const run = this.connectRun;
     const wanted = () =>
       run === this.connectRun && !this.brewComponent?.timer?.isTimerRunning();
@@ -746,21 +902,26 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceConnectedDevice(
+    search: MachineSearch,
     connectedDevice: PreparationDevice,
     _brew: Brew,
   ): Promise<void> {
     if (connectedDevice instanceof XeniaDevice) {
-      await this.instanceXeniaPreparationDevice(connectedDevice, _brew);
+      await this.instanceXeniaPreparationDevice(search, connectedDevice, _brew);
     } else if (connectedDevice instanceof MeticulousDevice) {
-      await this.instanceMeticulousPreparationDevice(connectedDevice, _brew);
+      await this.instanceMeticulousPreparationDevice(
+        search,
+        connectedDevice,
+        _brew,
+      );
     } else if (connectedDevice instanceof SanremoYOUDevice) {
-      await this.instanceSanremoYOUPreparationDevice(connectedDevice, _brew);
+      await this.instanceSanremoYOUPreparationDevice(search, _brew);
     } else if (connectedDevice instanceof GaggiuinoDevice) {
-      await this.instanceGaggiuinoPreparationDevice(connectedDevice, _brew);
+      await this.instanceGaggiuinoPreparationDevice(search);
     } else if (connectedDevice instanceof Move2Device) {
-      await this.instanceMove2PreparationDevice(connectedDevice, _brew);
+      await this.instanceMove2PreparationDevice(search, _brew);
     } else if (connectedDevice instanceof GaggimateDevice) {
-      await this.instanceGaggimatePreparationDevice(connectedDevice, _brew);
+      await this.instanceGaggimatePreparationDevice(search);
     }
   }
 
@@ -770,59 +931,91 @@ export class BrewBrewingPreparationDeviceComponent
       void this.uiAlert.showMessage(message, 'CARE', 'OK', true);
     }
   }
+
+  /** The search whose message covers the form. */
+  private covering: MachineSearch | undefined;
+
+  private cover(search: MachineSearch, message?: string): Promise<void> {
+    this.covering = search;
+    return this.uiAlert.showLoadingSpinner(message);
+  }
+
+  /**
+   * Another search can have begun meanwhile: its message stays until that is over, and takes the
+   * one of this along. A driver that was let go may never answer, so nobody waits for that one.
+   */
+  private async uncover(search: MachineSearch): Promise<void> {
+    const { covering } = this;
+    if (!covering || covering === search || covering.isGivenBack) {
+      this.covering = undefined;
+      await this.uiAlert.hideLoadingSpinner();
+    }
+  }
+
+  /** A message covers the form until the machine has answered. Resolves whether the brew has it then. */
+  private async findBelowMessage(
+    search: MachineSearch,
+    message?: string,
+  ): Promise<boolean> {
+    await this.cover(search, message);
+    const isThere = await search.find();
+    if (!isThere) {
+      search.giveUp();
+    }
+    await this.uncover(search);
+    if (search.isGivenBack) {
+      // The form was left, or another method chosen, before the machine answered.
+      return false;
+    }
+    if (isThere) {
+      search.take();
+    } else {
+      this.reportNotConnected();
+    }
+    return isThere;
+  }
+
   private async instanceXeniaPreparationDevice(
-    connectedDevice: PreparationDevice,
+    search: MachineSearch,
+    xenia: XeniaDevice,
     _brew: Brew = null,
   ) {
-    let preparationDeviceNotConnected = false;
+    // Where the check itself breaks off, the machine counts as there.
+    let isThere = true;
     try {
-      await this.uiAlert.showLoadingSpinner(
+      await this.cover(
+        search,
         'PREPARATION_DEVICE.TYPE_XENIA.CHECKING_CONNECTION_TO_PORTAFILTER',
       );
-      await connectedDevice.deviceConnected().then(
-        () => {
-          // No popup needed
-        },
-        () => {
-          preparationDeviceNotConnected = true;
-          this.uiAlert.showMessage(
-            'PREPARATION_DEVICE.TYPE_XENIA.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-            'ERROR_OCCURED',
-            undefined,
-            true,
-          );
-        },
-      );
-      if (preparationDeviceNotConnected) {
-        await this.uiAlert.hideLoadingSpinner();
-        return;
-      }
+      isThere = await search.find();
     } catch (ex) {
       this.uiLog.warn('Xenia - connection check failed', ex);
     }
-
-    if (this.brewComponent.timer?.isTimerRunning()) {
-      //If timer is running, we need to stop, else scripts would get execute which would get realy bad in the end :O
-      this.brewComponent.timer?.pauseTimer();
+    if (!isThere && !search.isGivenBack) {
+      void this.uiAlert.showMessage(
+        'PREPARATION_DEVICE.TYPE_XENIA.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+        'ERROR_OCCURED',
+        undefined,
+        true,
+      );
     }
-    const xenia = connectedDevice as XeniaDevice;
-    this.device.set(xenia);
+    if (!isThere || search.isGivenBack) {
+      await this.uncover(search);
+      return;
+    }
+
+    search.take();
     await this.uiAlert.setLoadingSpinnerMessage(
       'PREPARATION_DEVICE.TYPE_XENIA.GRABING_SCRIPTS',
       true,
     );
+    const areScriptsKnown = await this.loadScripts(search);
     try {
-      try {
-        const xeniaScripts = await xenia.getScripts();
-        xenia.mapScriptsAndSaveTemp(xeniaScripts);
-      } catch (ex) {
-        this.uiLog.warn('Xenia - could not load scripts', ex);
-        this.uiToast.showInfoToast(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPTS_COULD_NOT_BE_LOADED',
-        );
-      }
       // We didn't set any data yet
-      if (this.data.preparationDeviceBrew.type === PreparationDeviceType.NONE) {
+      if (
+        !search.isGivenBack &&
+        this.data.preparationDeviceBrew.type === PreparationDeviceType.NONE
+      ) {
         if (!this.isEdit) {
           // If a brew was passed, we came from loading, else we just swapped the preparation toolings
           let wasSomethingSet = false;
@@ -857,47 +1050,8 @@ export class BrewBrewingPreparationDeviceComponent
               //Something completly broke. reset.
               this.data.preparationDeviceBrew.params = new XeniaParams();
             }
-            //Check if all scripts exists
-            let isAScriptMissing = false;
-            const xeniaParams: XeniaParams = this.data.preparationDeviceBrew
-              .params as XeniaParams;
-            if (
-              xeniaParams.scriptStartId > 2 &&
-              xenia.scriptList.findIndex(
-                (e) => e.INDEX === xeniaParams.scriptStartId,
-              ) === -1
-            ) {
-              // Script not found.
-              this.data.preparationDeviceBrew.params.scriptStartId = 0;
-              isAScriptMissing = true;
-            }
-            if (
-              xeniaParams.scriptAtFirstDripId > 2 &&
-              xenia.scriptList.findIndex(
-                (e) => e.INDEX === xeniaParams.scriptAtFirstDripId,
-              ) === -1
-            ) {
-              // Script not found.
-              this.data.preparationDeviceBrew.params.scriptAtFirstDripId = 0;
-              isAScriptMissing = true;
-            }
-            if (
-              xeniaParams.scriptAtWeightReachedId > 2 &&
-              xenia.scriptList.findIndex(
-                (e) => e.INDEX === xeniaParams.scriptAtWeightReachedId,
-              ) === -1
-            ) {
-              // Script not found.
-              this.data.preparationDeviceBrew.params.scriptAtWeightReachedId = 0;
-              isAScriptMissing = true;
-            }
-            if (isAScriptMissing) {
-              this.uiAlert.showMessage(
-                'PREPARATION_DEVICE.TYPE_XENIA.ERROR_NOT_ALL_SCRIPTS_FOUND',
-                'CARE',
-                undefined,
-                true,
-              );
+            if (areScriptsKnown) {
+              this.resetMissingScripts(xenia);
             }
           } else {
             this.data.preparationDeviceBrew.type = PreparationDeviceType.XENIA;
@@ -907,11 +1061,73 @@ export class BrewBrewingPreparationDeviceComponent
           this.startStop();
         }
       }
+      if (!areScriptsKnown && !search.isGivenBack) {
+        this.nameScriptsByNumber(xenia);
+      }
     } catch (ex) {
       this.uiLog.error('Xenia - settings of the brew could not be set', ex);
     }
 
-    await this.uiAlert.hideLoadingSpinner();
+    await this.uncover(search);
+  }
+
+  /** Resolves whether the machine has told which scripts it has. */
+  private async loadScripts(search: MachineSearch): Promise<boolean> {
+    try {
+      await search.read();
+      return true;
+    } catch (ex) {
+      this.uiLog.warn('Xenia - could not load scripts', ex);
+      if (!search.isGivenBack) {
+        void this.uiToast.showInfoToast(
+          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPTS_COULD_NOT_BE_LOADED',
+        );
+      }
+      return false;
+    }
+  }
+
+  /** The last brew can have chosen a script that the machine does not have any more. */
+  private resetMissingScripts(xenia: XeniaDevice): void {
+    const params = this.data.preparationDeviceBrew.params as XeniaParams;
+    const missing = CHOSEN_SCRIPTS.filter(
+      (script) =>
+        params[script] > LAST_GENERAL_SCRIPT &&
+        !xenia.scriptList.some(({ INDEX }) => INDEX === params[script]),
+    );
+    if (missing.length === 0) {
+      return;
+    }
+    for (const script of missing) {
+      params[script] = 0;
+    }
+    void this.uiAlert.showMessage(
+      'PREPARATION_DEVICE.TYPE_XENIA.ERROR_NOT_ALL_SCRIPTS_FOUND',
+      'CARE',
+      undefined,
+      true,
+    );
+  }
+
+  /**
+   * Without its list nobody knows which scripts the machine has. Those the brew has chosen
+   * stay so, and the form and the note call them by their numbers.
+   */
+  private nameScriptsByNumber(xenia: XeniaDevice): void {
+    const params: Partial<XeniaParams> =
+      this.data.preparationDeviceBrew.params ?? {};
+    const chosen = CHOSEN_SCRIPTS.map((script) => params[script]);
+    const own = [...new Set(chosen)].filter((id) => id > LAST_GENERAL_SCRIPT);
+    const translate = this.injector.get(TranslateService);
+    xenia.mapScriptsAndSaveTemp({
+      index_list: own,
+      title_list: own.map(
+        (number) =>
+          translate.instant('PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_BY_NUMBER', {
+            number,
+          }) as string,
+      ),
+    });
   }
 
   /**
@@ -966,6 +1182,24 @@ export class BrewBrewingPreparationDeviceComponent
       : (deviceBrew?.params as SanremoYOUParams | undefined)?.stopAtWeight;
   }
 
+  /**
+   * The brew begins. A stored one is of the machine from now on that it is recorded on. The other
+   * machines have written that as they connected.
+   */
+  public brewBegins(): void {
+    const { type } = this.data.preparationDeviceBrew;
+    if (
+      this.deviceOf(XeniaDevice) &&
+      type !== PreparationDeviceType.XENIA &&
+      type !== PreparationDeviceType.NONE
+    ) {
+      this.data.preparationDeviceBrew = recordedOnXenia(
+        this.data.preparationDeviceBrew,
+      );
+      this.publishTargets();
+    }
+  }
+
   /** The bean of a new brew was chosen: "Per bean" starts from its last brew. */
   public beanChanged(): void {
     this.restartStop();
@@ -973,32 +1207,23 @@ export class BrewBrewingPreparationDeviceComponent
 
   /**
    * Another program or bean follows with its own start, unless the user
-   * changed the weight.
+   * changed the weight. 0 g counts as well: it means no stop.
    */
   private restartStop(): void {
-    const weight = this.formWeight();
-    if (weight === this.startedWeight || weight === 0) {
+    if (this.formWeight() === this.startedWeight) {
       this.startStop();
     }
   }
 
-  private async disconnectCurrentDevice() {
-    // The Sanremo YOU closes with the last of the brew and the profile screens.
-    this.giveBackSanremo?.();
-    this.giveBackSanremo = undefined;
-    const device = this.device() || this.activeConnectingDevice;
-    if (device instanceof BluetoothPreparationDevice) {
-      device.destroy();
-    } else if (device instanceof MeticulousDevice) {
-      device.disconnectSocket();
-    }
-    this.device.set(undefined);
-    this.activeConnectingDevice = undefined;
+  /** Resolves in a turn of its own: the form goes on with what it has begun before the next machine is named. */
+  private disconnectCurrentDevice(): Promise<void> {
+    this.machine.giveBack();
+    return Promise.resolve();
   }
 
-  public async ngOnDestroy() {
+  public ngOnDestroy(): void {
     this.connectRun++;
-    await this.disconnectCurrentDevice();
+    this.machine.dispose();
   }
 
   /**
@@ -1014,14 +1239,12 @@ export class BrewBrewingPreparationDeviceComponent
       .byMachine.get(type);
     return (
       newest &&
-      (this.uiHelper.cloneData(
-        newest.brew.preparationDeviceBrew,
-      ) as PreparationDeviceBrew)
+      takenMachine(this.uiHelper.cloneData(newest.brew.preparationDeviceBrew))
     );
   }
 
   private async instanceMove2PreparationDevice(
-    connectedDevice: Move2Device,
+    search: MachineSearch,
     _brew: Brew = null,
   ) {
     if (
@@ -1053,91 +1276,81 @@ export class BrewBrewingPreparationDeviceComponent
       }
     }
 
-    await this.uiAlert.showLoadingSpinner(
+    // Not searched for all the time the form is open: the user is told, and
+    // "Connect again" asks for it.
+    await this.findBelowMessage(
+      search,
       'PREPARATION_DEVICE.TYPE_MOVE2.TRYING_ESTABLISHING_CONNECTION',
-      true,
     );
+  }
 
-    const connected = await new Promise<boolean>((resolve) => {
-      let successCallback = () => {
-        // Resolve the await and immediately overwrite both callbacks so that
-        // any subsequent auto-reconnect cycles are silent no-ops.
-        resolve(true);
-        successCallback = () => {};
-        errorCallback = () => {};
-      };
-      let errorCallback = () => {
-        // All retries exhausted – resolve false and silence future calls.
-        connectedDevice.destroy();
-        resolve(false);
-        successCallback = () => {};
-        errorCallback = () => {};
-      };
+  /** The group shows the state without a word; a screen reader hears it. */
+  private sayAway(_state: string): void {
+    const texts = this.away();
+    if (!texts) {
+      return;
+    }
+    const translate = this.injector.get(TranslateService);
+    const machine = translate.instant(
+      texts.titleSpoken,
+      texts.titleParams,
+    ) as string;
+    this.injector
+      .get(Announcer)
+      .announce(`${machine}, ${translate.instant(_state) as string}`);
+  }
 
-      let hasAutoDisconnectBeenCalled = false;
-      let ignoreAutoReconnect = false;
-
-      connectedDevice.connect(
-        () => {
-          successCallback();
-        },
-        () => {
-          errorCallback();
-        },
-        () => {
-          if (!ignoreAutoReconnect) {
-            /**User dismissed, even so we may connected, ignore it because we throw away the screen **/
-            this.uiToast.showInfoToast(
-              'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECTION_COULD_BE_ESTABLISHED',
-            );
-            this.uiAlert.hideLoadingSpinner();
-          }
-          /**Reset**/
-          hasAutoDisconnectBeenCalled = false;
-        },
-        async () => {
-          if (!hasAutoDisconnectBeenCalled) {
-            hasAutoDisconnectBeenCalled = true;
-
-            if (!this.brewComponent.timer?.isTimerRunning()) {
-              // Only show the alert if the timer is not running, else we may have already started a brew and the user would get confused if we show an alert in the middle of the brew, even so the device got reconnected.
-              const dismissedData =
-                await this.uiAlert.showLoadingMessageWithCustomTimeout(
-                  'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-                  true,
-                  true,
-                  5000,
-                );
-              if (dismissedData?.dismissed) {
-                ignoreAutoReconnect = true;
-                /**
-                 * This event is grabbed on brew-add screen, so when the preparation cant be connected why ever we close the screen then.
-                 */
-                this.eventQueue.dispatch(
-                  new AppEvent(AppEventType.CLOSE_BREW_SCREEN, undefined),
-                );
-              }
-            }
-          }
-        },
-      );
+  /**
+   * "Connect again": a new connection as on opening the form, but the form
+   * stays free meanwhile and the settings of the brew stay. The form holds the
+   * machine from the tap on, as after a loss: a brew that starts meanwhile
+   * asks it for the shot and tells when that did not start.
+   */
+  protected async connectAgain(): Promise<void> {
+    if (this.isLookedFor()) {
+      return;
+    }
+    const machine = this.uiPreparationHelper.getConnectedDevice(
+      this.preparation,
+    );
+    if (!(machine instanceof Move2Device)) {
+      return;
+    }
+    this.sayAway('PREPARATION_MACHINE_STATE_CHECKING');
+    const search = this.machine.lookAgain({
+      method: this.preparation,
+      driver: machine,
     });
-
-    await this.uiAlert.hideLoadingSpinner();
-
-    if (connected) {
-      this.device.set(connectedDevice);
-    } else {
-      this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-        'CARE',
-        'OK',
-        true,
-      );
+    const isThere = await search.find();
+    if (search.isGivenBack) {
+      // Another method was chosen meanwhile, or the form was left.
+      return;
+    }
+    search.settle(isThere);
+    if (!isThere) {
+      this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
+      return;
+    }
+    this.showMove2Back();
+    const focused = document.activeElement;
+    if (
+      focused === document.body ||
+      this.awayGroup()?.nativeElement.contains(focused)
+    ) {
+      // The row that was tapped goes with its group; iOS gives it no focus.
+      focusAfterRender(this.injector, () => this.move2Title()?.nativeElement);
     }
   }
 
+  private showMove2Back(): void {
+    this.setUIParams();
+    this.uiToast.showInfoToast(
+      'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECTION_COULD_BE_ESTABLISHED',
+    );
+  }
+
   private async instanceMeticulousPreparationDevice(
+    search: MachineSearch,
     connectedDevice: MeticulousDevice,
     _brew: Brew = null,
   ) {
@@ -1156,8 +1369,8 @@ export class BrewBrewingPreparationDeviceComponent
           _brew?.preparationDeviceBrew.params
         ) {
           // A copy: the form changes them, and the brew belongs to the storage
-          this.data.preparationDeviceBrew.params = this.uiHelper.cloneData(
-            _brew.preparationDeviceBrew.params,
+          this.data.preparationDeviceBrew = takenMachine(
+            this.uiHelper.cloneData(_brew.preparationDeviceBrew),
           );
         } else {
           /** Just if we don't have a chosenProfile find one :)**/
@@ -1172,39 +1385,35 @@ export class BrewBrewingPreparationDeviceComponent
       }
     }
 
-    await connectedDevice.connectToSocket().then(
-      async (_connected) => {
-        if (_connected) {
-          this.device.set(connectedDevice);
-          await connectedDevice.loadProfiles();
+    const isThere = await search.find();
+    if (search.isGivenBack) {
+      return;
+    }
+    if (!isThere) {
+      this.reportNotConnected();
+      return;
+    }
+    search.take();
+    await search.read();
+    if (search.isGivenBack) {
+      return;
+    }
 
-          /**Check if this profile is still existing, if yes, preset, if not cancel**/
-          const profileFound = connectedDevice
-            .getProfiles()
-            .find(
-              (e) =>
-                e.id === this.data.preparationDeviceBrew.params.chosenProfileId,
-            );
-          if (profileFound) {
-            //Everything great
-          } else {
-            //Revert to zero
-            this.data.preparationDeviceBrew.params.chosenProfileId = '';
-          }
-        } else {
-          this.reportNotConnected();
-        }
-      },
-      () => {
-        //Should never trigger
-      },
-    );
+    /**Check if this profile is still existing, if yes, preset, if not cancel**/
+    const profileFound = connectedDevice
+      .getProfiles()
+      .find(
+        (e) => e.id === this.data.preparationDeviceBrew.params.chosenProfileId,
+      );
+    if (profileFound) {
+      //Everything great
+    } else {
+      //Revert to zero
+      this.data.preparationDeviceBrew.params.chosenProfileId = '';
+    }
   }
 
-  private async instanceGaggiuinoPreparationDevice(
-    connectedDevice: GaggiuinoDevice,
-    _brew: Brew = null,
-  ) {
+  private async instanceGaggiuinoPreparationDevice(search: MachineSearch) {
     if (
       this.data.preparationDeviceBrew.type !==
         PreparationDeviceType.GAGGIUINO ||
@@ -1214,35 +1423,13 @@ export class BrewBrewingPreparationDeviceComponent
       this.data.preparationDeviceBrew.params = new GaggiuinoParams();
     }
 
-    await this.uiAlert.showLoadingSpinner();
-    await connectedDevice.deviceConnected().then(
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        this.device.set(connectedDevice);
-      },
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        //Not connected
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_GAGGIUINO.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-          'CARE',
-          'OK',
-          true,
-        );
-      },
-    );
+    await this.findBelowMessage(search);
   }
 
   private async instanceSanremoYOUPreparationDevice(
-    ownDevice: SanremoYOUDevice,
+    search: MachineSearch,
     _brew: Brew = null,
   ) {
-    // The machine accepts one socket client: the brew joins one a screen holds open.
-    const held = this.injector.get(SanremoMachines).hold(ownDevice);
-    this.giveBackSanremo = held.release;
-    const connectedDevice = held.device;
-    connectedDevice.usePreparation(this.preparation);
-    this.activeConnectingDevice = connectedDevice;
     if (
       this.data.preparationDeviceBrew.type !==
         PreparationDeviceType.SANREMO_YOU ||
@@ -1274,93 +1461,24 @@ export class BrewBrewingPreparationDeviceComponent
       }
     }
 
-    await this.uiAlert.showLoadingSpinner();
-    await connectedDevice.deviceConnected().then(
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        this.device.set(connectedDevice);
-      },
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        //Not connected
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_SANREMO_YOU.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-          'CARE',
-          'OK',
-          true,
-        );
-      },
-    );
-
-    if (!this.device()) {
-      //Ignore the rest of this function
+    if (!(await this.findBelowMessage(search))) {
       return;
-    } else {
-      if (
-        this.baristamode === false &&
-        this.data.preparationDeviceBrew.params.selectedMode ===
-          SanremoYOUMode.SLOT_CONTROLLING
-      ) {
-        void this.loadSanremoNames();
-      }
-      if (this.baristamode === true) {
-        this.data.preparationDeviceBrew.params.selectedMode =
-          SanremoYOUMode.LISTENING_AND_CONTROLLING;
-        this.sanremoYOUModeSelected();
-
-        this.baristaWeightsFromMachine();
-      }
     }
+    if (this.baristamode === true) {
+      this.data.preparationDeviceBrew.params.selectedMode =
+        SanremoYOUMode.LISTENING_AND_CONTROLLING;
+      this.machine.tellReady();
 
-    return;
-    /**
-        // Seccond call
-        await connectedDevice.deviceConnected().then(
-          () => {},
-          () => {},
-        );
-        //Third call call
-
-        const apiThirdCallDelayStart = moment(); // create a moment with the current time
-        let apiDelayEnd;
-        const delayCallTimeout = setTimeout(() => {
-          let apiTakesToLong: boolean = false;
-          let delta;
-          if (apiDelayEnd === undefined) {
-            //After 2 seconds we didn't even hit the return
-            delta = 1000;
-          } else {
-            delta = apiDelayEnd.diff(apiThirdCallDelayStart, 'milliseconds'); // get the millisecond difference
-          }
-          if (delta > 200) {
-            apiTakesToLong = true;
-          }
-
-          if (apiTakesToLong) {
-            this.uiAlert.showMessage(
-              this.translate.instant('SANREMO_API_RESPONSE_TAKE_TO_LONG', {
-                time: delta,
-              }),
-              this.translate.instant('CARE'),
-              this.translate.instant('OK'),
-              false,
-            );
-          }
-        }, 1000);
-        await connectedDevice.deviceConnected().then(
-          () => {
-            apiDelayEnd = moment(); // create a moment with the other time timestamp in seconds
-          },
-          () => {
-            clearTimeout(delayCallTimeout);
-          },
-        );**/
+      this.baristaWeightsFromMachine();
+    } else if (
+      this.data.preparationDeviceBrew.params.selectedMode ===
+      SanremoYOUMode.SLOT_CONTROLLING
+    ) {
+      void this.loadSanremoNames();
+    }
   }
 
-  private async instanceGaggimatePreparationDevice(
-    connectedDevice: GaggimateDevice,
-    _brew: Brew = null,
-  ) {
+  private async instanceGaggimatePreparationDevice(search: MachineSearch) {
     if (
       this.data.preparationDeviceBrew.type !==
         PreparationDeviceType.GAGGIMATE ||
@@ -1370,29 +1488,18 @@ export class BrewBrewingPreparationDeviceComponent
       this.data.preparationDeviceBrew.params = new GaggimateParams();
     }
 
-    await this.uiAlert.showLoadingSpinner();
-    await connectedDevice.deviceConnected().then(
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        this.device.set(connectedDevice);
-      },
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        //Not connected
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-          'CARE',
-          'OK',
-          true,
-        );
-      },
-    );
+    await this.findBelowMessage(search);
   }
 
   /** The bar offers to import a shot as its main button. */
-  public readonly importOffered = computed(
-    () => MACHINE_CAPABILITIES[this.brewMachine()?.type]?.importOnly === true,
-  );
+  public readonly importOffered = computed(() => {
+    // Read for its signal: it tells when the plain settings of the brew change.
+    this.targets();
+    return (
+      this.preparationDeviceConnected() &&
+      MACHINE_CAPABILITIES[this.shownMachine().type]?.importOnly === true
+    );
+  });
 
   /** The form before the first import, which "Undo" brings back. */
   private beforeImport: BeforeShotImport | undefined;
@@ -1504,44 +1611,38 @@ export class BrewBrewingPreparationDeviceComponent
     _machine: string,
   ): void {
     const form = this.brewComponent;
+    form.makeRoomForShot();
     const data = form.data;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     if (this.beforeImport) {
       // Another shot replaces the first: nothing of the first one stays.
-      this.restoreBeforeImport(this.beforeImport);
+      this.restoreBeforeImport(this.beforeImport, this.isBloomTyped());
     } else {
       this.beforeImport = {
         values: pickImported(data),
         custom: form.customCreationDate,
         params: { ...params },
-        measured: new Set(form.measured),
-        flow: form.brewBrewingGraphEl?.flow_profile_raw,
+        measured: new Map(form.measured),
+        bloom: {
+          seconds: data.coffee_blooming_time ?? 0,
+          milliseconds: data.coffee_blooming_time_milliseconds ?? 0,
+        },
+        shot: form.shotSoFar(),
       };
     }
-    const taken = new Set<string>(['brew_time']);
+    const measured = this.measuredOf(_shot);
+    form.showShot({ measured, flow: _shot.flow });
+    const taken = new Set(
+      (Object.keys(measured) as (keyof Measured)[]).map(
+        (name) => FIELD_OF_MEASURED[name],
+      ),
+    );
     const take = (field: string, apply: () => void, given: boolean) => {
       if (given) {
         apply();
         taken.add(field);
       }
     };
-    form.measured.add('brew_time');
-    form.measured.add('brew_beverage_quantity');
-    take(
-      'brew_beverage_quantity',
-      () => (data.brew_beverage_quantity = _shot.beverageQuantity),
-      _shot.beverageQuantity > 0,
-    );
-    take(
-      'pressure_profile',
-      () => (data.pressure_profile = _shot.profile),
-      _shot.profile !== '' && this.isProfileParameterActive(),
-    );
-    take(
-      'brew_temperature',
-      () => (data.brew_temperature = _shot.temperature),
-      _shot.temperature !== undefined,
-    );
     take(
       'grind_size',
       () => (data.grind_size = _shot.grindSize),
@@ -1572,20 +1673,9 @@ export class BrewBrewingPreparationDeviceComponent
         (form.customCreationDate = moment.unix(_shot.timestamp).toISOString()),
       _shot.timestamp > 0,
     );
-    take(
-      'coffee_first_drip_time',
-      () => {
-        form.brewFirstDripTime?.setTime(
-          Math.floor(_shot.firstDripMs / 1000),
-          _shot.firstDripMs % 1000,
-        );
-        form.brewFirstDripTime?.changeEvent();
-      },
-      _shot.firstDripMs !== undefined,
-    );
-    form.timer?.setTime(Math.floor(_shot.ms / 1000), _shot.ms % 1000);
-    form.timer?.changeEvent();
-    form.brewBrewingGraphEl?.showShot(_shot.flow);
+    if (measured.firstDrip) {
+      form.showFirstDrip(measured.firstDrip);
+    }
 
     // The Meticulous starts its own profile; its history names another.
     if (_shot.source !== 'METICULOUS') {
@@ -1611,6 +1701,23 @@ export class BrewBrewingPreparationDeviceComponent
     });
   }
 
+  /** What the machine does not tell, or the form does not show, is none of the brew. */
+  private measuredOf({
+    beverageQuantity,
+    firstDripMs,
+    ms,
+    profile,
+    temperature,
+  }: ShotImport): Measured {
+    return {
+      time: clockTime(ms),
+      ...(firstDripMs !== undefined && { firstDrip: clockTime(firstDripMs) }),
+      ...(beverageQuantity > 0 && { beverage: beverageQuantity }),
+      ...(temperature !== undefined && { temperature }),
+      ...(profile !== '' && this.isProfileParameterActive() && { profile }),
+    };
+  }
+
   /** The bean the import set, named at its field like the other values. */
   private importedBeanRow(_bean: string): ShotImportRow {
     const value = this.uiBeanStorage.getEntryByUUID(_bean)?.name ?? '';
@@ -1625,22 +1732,47 @@ export class BrewBrewingPreparationDeviceComponent
     };
   }
 
-  /** "Undo" of the origin line: the form as before the first import. */
-  public undoShotImport(): void {
+  /** "Undo" of the origin line: the form as before the first import. Returns whether it is. */
+  public undoShotImport(): boolean {
     const before = this.beforeImport;
     const form = this.brewComponent;
     if (!before) {
-      return;
+      return false;
     }
+    // Another brew can have begun since, or be about to.
+    form.makeRoomForShot();
+    const isBloomTyped = this.isBloomTyped();
     this.beforeImport = undefined;
-    this.restoreBeforeImport(before);
-    form.brewBrewingGraphEl?.showShot(before.flow ?? new BrewFlow());
+    if (before.shot) {
+      form.showShot(before.shot);
+    } else {
+      form.showNoShot({
+        seconds: before.values.brew_time ?? 0,
+        milliseconds: before.values.brew_time_milliseconds ?? 0,
+      });
+    }
+    // Only now: what somebody had changed goes over what was measured of that shot.
+    this.restoreBeforeImport(before, isBloomTyped);
     form.shotImport.set(undefined);
     form.checkChanges();
+    return true;
   }
 
-  /** Puts the values of the form back as they were before the first import. */
-  private restoreBeforeImport(before: BeforeShotImport): void {
+  /** The bloom time in the form is not the one that was taken in the brew here. */
+  private isBloomTyped(): boolean {
+    const { data } = this.brewComponent;
+    const taken = this.brewComponent.shotSoFar()?.measured.bloom?.seconds;
+    return data.coffee_blooming_time > 0 && data.coffee_blooming_time !== taken;
+  }
+
+  /**
+   * Puts the values of the form back as they were before the first import, but for a bloom time
+   * that somebody has typed since.
+   */
+  private restoreBeforeImport(
+    before: BeforeShotImport,
+    keepsBloom: boolean,
+  ): void {
     const form = this.brewComponent;
     Object.assign(form.data, before.values);
     form.changedRating();
@@ -1654,35 +1786,21 @@ export class BrewBrewingPreparationDeviceComponent
     Object.assign(params, before.params);
     this.publishTargets();
     form.measured.clear();
-    before.measured.forEach((field) => form.measured.add(field));
-    form.timer?.setTime(
-      before.values.brew_time ?? 0,
-      before.values.brew_time_milliseconds ?? 0,
-    );
-    form.timer?.changeEvent();
-    form.brewFirstDripTime?.setTime(
-      before.values.coffee_first_drip_time ?? 0,
-      before.values.coffee_first_drip_time_milliseconds ?? 0,
-    );
-    form.brewFirstDripTime?.changeEvent();
-  }
-
-  public getPreparationDeviceType() {
-    if (this.preparationDevice instanceof XeniaDevice) {
-      return PreparationDeviceType.XENIA;
-    } else if (this.preparationDevice instanceof MeticulousDevice) {
-      return PreparationDeviceType.METICULOUS;
-    } else if (this.preparationDevice instanceof SanremoYOUDevice) {
-      return PreparationDeviceType.SANREMO_YOU;
-    } else if (this.preparationDevice instanceof Move2Device) {
-      return PreparationDeviceType.MOVE2;
-    } else if (this.preparationDevice instanceof GaggimateDevice) {
-      return PreparationDeviceType.GAGGIMATE;
+    before.measured.forEach((value, field) => form.measured.set(field, value));
+    form.showFirstDrip({
+      seconds: before.values.coffee_first_drip_time ?? 0,
+      milliseconds: before.values.coffee_first_drip_time_milliseconds ?? 0,
+    });
+    if (!keepsBloom) {
+      const { seconds, milliseconds } = before.bloom;
+      // The field can be hidden, and writes nothing then.
+      form.data.coffee_blooming_time = seconds;
+      form.data.coffee_blooming_time_milliseconds = milliseconds;
+      form.showBloomTime(before.bloom);
     }
-    return PreparationDeviceType.NONE;
   }
 
-  public preparationDeviceConnected(): boolean {
+  private preparationDeviceConnected(): boolean {
     return preparationDeviceConnected(
       this.preparationDevice,
       this.data.preparationDeviceBrew.type,

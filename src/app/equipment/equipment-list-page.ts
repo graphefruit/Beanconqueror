@@ -87,7 +87,7 @@ export interface EquipmentKind<E> {
   readonly searchFrom?: number;
   /** Translation keys of sorts the kind names in its own words. */
   readonly sortLabels?: Partial<Record<UsageSort, string>>;
-  /** The sort the list opens with; used last first (V4 K3) if not given. */
+  /** The sort the list opens with; used last first if not given. */
   readonly firstSort?: UsageSort;
   /** The archive counts only its own entries: "1 roasting machine in the archive". */
   readonly statusInArchive?: boolean;

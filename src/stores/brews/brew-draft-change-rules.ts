@@ -8,58 +8,70 @@ import {
   DraftField,
   DraftValues,
   FieldChange,
+  FieldContent,
+  FoundValue,
+  GrindGround,
   Origin,
   Origins,
-  Suggestion,
 } from './brew-draft';
 import {
+  fittingGrind,
+  followingGrind,
+  GRIND_FIELDS,
+  groundKey,
+  MillSources,
+  onOtherBurrs,
+  takenMill,
+} from './brew-draft-mill-rules';
+import {
   copiedValues,
+  DraftPreparation,
   DraftStart,
+  EarlierBrew,
   emptied,
   hiddenFields,
   isEmpty,
   isOfParts,
+  originOf,
   sourceOf,
-  takenMill,
+  takenValue,
+  TakingBrew,
+  valueKeys,
   valuesOfBrew,
 } from './brew-draft-rules';
-import { beanAsGroup, GrindField, PrefillIndex } from './brew-prefill-index';
-import { grindChain, newestWith } from './prefill-rules';
+import { beanAsGroup, GrindField } from './brew-prefill-index';
+import { newestWith } from './prefill-rules';
 
 /**
- * What follows when bean, preparation or grinder of a brew change, as pure
- * functions. What was taken over follows. What the user or a device entered
- * stays, and a value of the user gets the other one as a suggestion. A grind
- * size never comes from another grinder, other burrs or another preparation,
- * and one that was taken over does not stay beside them. The bean never
- * follows.
+ * What follows when bean, preparation or grinder of a brew change, or the
+ * earlier brew it is filled from, as pure functions. What was taken over
+ * follows. What the user or a device entered stays, and a value of the user
+ * gets the other one as a suggestion. A grind size never comes from another
+ * grinder, other burrs or another preparation, and one that was taken over does
+ * not stay beside them. The bean never follows.
  */
 
-export interface ChangeSources {
-  readonly index: PrefillIndex;
+export interface ChangeSources extends MillSources {
   /** Whether the form shows a field once the change is made. */
   readonly shows: (field: DraftField) => boolean;
   /** Whether the change may fill a field, see `filledFields`. */
   readonly fills: (field: DraftField) => boolean;
-  /** The burrs that are in a grinder, for a brew that names none. */
-  readonly installedBurr: (mill: string) => string | undefined;
 }
 
 /** What a change of the preparation asks besides. */
 export type PreparationSources = ChangeSources &
-  Pick<DraftStart, 'milliseconds' | 'openMill' | 'vesselOf'>;
+  Pick<DraftStart, 'milliseconds' | 'vesselOf'>;
+
+/** What a change of the source asks besides: the accessories of the preparation. */
+export type EarlierBrewSources = ChangeSources &
+  Pick<DraftStart, 'milliseconds'> &
+  Pick<DraftPreparation, 'tools'>;
 
 /** What the choice means for a field; without a value found it is emptied. */
 interface Offer {
   readonly field: DraftField;
-  readonly found?: Suggestion;
+  readonly found?: FoundValue;
 }
-
-const GRIND_FIELDS: readonly GrindField[] = [
-  'grind_size',
-  'mill_speed',
-  'mill_timer',
-];
 
 /** Fields that follow a preparation in a way of their own, or never. */
 const NOT_OF_RECIPE: ReadonlySet<DraftField> = new Set<DraftField>([
@@ -90,11 +102,7 @@ export function changeBean(
   );
 }
 
-/**
- * Grind size, speed and timer follow grinder and burrs. A repeated brew keeps
- * the speed and timer it repeats; only its grind size means nothing on another
- * grinder.
- */
+/** Grind size, speed and timer follow grinder and burrs. */
 export function changeMill(
   draft: BrewDraft,
   mill: Pick<DraftValues, 'mill' | 'mill_burr'>,
@@ -102,16 +110,14 @@ export function changeMill(
 ): BrewDraft {
   const chosen = { mill_burr: undefined, ...mill };
   if (!follows(draft)) {
-    return changed(draft, 'mill', chosen);
+    return withGrindOf(changed(draft, 'mill', chosen), draft);
   }
-  const fields: readonly GrindField[] =
-    draft.entry === 'repeat' ? ['grind_size'] : GRIND_FIELDS;
   return changed(
     draft,
     'mill',
     chosen,
-    grindOffers(draft, chosen, fields, sources),
-    intersection(GRIND_FIELDS, hidden(draft, sources.shows)),
+    grindOffers(draft, chosen, followingGrind(draft.entry), sources),
+    hiddenOfGrinder(draft, sources.shows),
   );
 }
 
@@ -128,12 +134,14 @@ export function changePreparation(
   const chosen = { method_of_preparation: uuid };
   const accessories: Offer = { field: 'method_of_preparation_tool' };
   if (!follows(draft)) {
-    return changed(draft, 'method_of_preparation', chosen, [accessories]);
+    return withGrindOf(
+      changed(draft, 'method_of_preparation', chosen, [accessories]),
+      draft,
+    );
   }
   const recipe =
     draft.entry === 'new' ? recipeOffers(draft, uuid, sources) : [];
   const mill = recipe.find(({ field }) => field === 'mill')?.found?.values;
-  const otherMill = differs('mill', draft.values, { ...draft.values, ...mill });
   return changed(
     draft,
     'method_of_preparation',
@@ -143,7 +151,7 @@ export function changePreparation(
       ...grindOffers(
         draft,
         { ...chosen, ...mill },
-        otherMill ? GRIND_FIELDS : ['grind_size'],
+        mill ? GRIND_FIELDS : ['grind_size'],
         sources,
       ),
       ...vesselOffers(draft, uuid, sources),
@@ -153,12 +161,113 @@ export function changePreparation(
   );
 }
 
+/** Fields that follow another earlier brew in a way of their own, or never. */
+const NOT_OF_SOURCE: ReadonlySet<DraftField> = new Set<DraftField>([
+  'bean_type',
+  'method_of_preparation',
+  'mill',
+]);
+
+/**
+ * Another earlier brew with the preparation of this one to take the values
+ * from: this brew then holds what it would have if it had been opened with
+ * that one. Its bean and preparation stay, which the user has chosen.
+ */
+export function changeSource(
+  draft: BrewDraft,
+  brew: object,
+  sources: EarlierBrewSources,
+): BrewDraft {
+  if (!follows(draft)) {
+    return draft;
+  }
+  const from: EarlierBrew = {
+    values: valuesOfBrew(brew),
+    source: sourceOf(brew, 'chosen'),
+    method: draft.values.method_of_preparation,
+    tools: sources.tools,
+  };
+  const taking: TakingBrew = { ...sources, entry: draft.entry };
+  const mill = sourceMill(draft, from, taking, sources);
+  const values = { ...draft.values, ...mill?.found.values };
+  const others = DRAFT_FIELDS.filter(
+    (field) =>
+      sources.shows(field) &&
+      sources.fills(field) &&
+      !NOT_OF_SOURCE.has(field) &&
+      !isOfParts(field, draft.values) &&
+      // That of a new brew goes with its preparation, whatever brew it is.
+      (field !== 'vessel' || draft.entry === 'repeat'),
+  ).map((field): Offer => {
+    const found = takenValue(field, from, taking, values);
+    return isEmpty(field, found.values) ? { field } : { field, found };
+  });
+  return mill
+    ? changed(
+        draft,
+        'source',
+        {},
+        [mill, ...others],
+        hiddenOfGrinder(draft, sources.shows),
+      )
+    : changed(draft, 'source', {}, others);
+}
+
+/** The grinder of the earlier brew, when it is another one or has other burrs. */
+function sourceMill(
+  draft: BrewDraft,
+  from: EarlierBrew,
+  taking: TakingBrew,
+  { shows, fills }: ChangeSources,
+): Offer | undefined {
+  const found =
+    shows('mill') && fills('mill') && !isEntered(draft, 'mill')
+      ? takenValue('mill', from, taking, draft.values)
+      : undefined;
+  const before = draft.values;
+  const isOther =
+    found !== undefined &&
+    (before.mill === '' ||
+      onOtherBurrs(before, { ...before, ...found.values }, taking));
+  return isOther ? { field: 'mill', found } : undefined;
+}
+
+/**
+ * A draft where grind settings stand beside another grinder or method than in `from`, as
+ * they have not followed: each says then what it was set for, unless it does so already.
+ */
+export function withGrindOf(
+  draft: BrewDraft,
+  from: BrewDraft,
+  fields: readonly DraftField[] = GRIND_FIELDS,
+): BrewDraft {
+  const grindOf = groundOf(from.values);
+  const said = GRIND_FIELDS.filter(
+    (field) =>
+      fields.includes(field) &&
+      !isEmpty(field, draft.values) &&
+      !originOf(draft, field).grindOf &&
+      groundKey(field, draft.values) !== groundKey(field, grindOf),
+  ).map((field) => [field, { ...originOf(draft, field), grindOf }]);
+  return {
+    ...draft,
+    origins: { ...draft.origins, ...Object.fromEntries(said) },
+  };
+}
+
+function groundOf(values: Readonly<DraftValues>): GrindGround {
+  return pick(values, ['mill', 'mill_burr', 'method_of_preparation']);
+}
+
 /** Nothing follows in a stored brew, or once a brew has started. */
-function follows(draft: BrewDraft): boolean {
+function follows(
+  draft: BrewDraft,
+): draft is BrewDraft & { readonly entry: 'new' | 'repeat' } {
   return draft.entry !== 'edit' && !draft.brewed;
 }
 
-function isEntered({ origins }: BrewDraft, field: DraftField): boolean {
+/** Whether the user or a device has put something into a field, or the user has cleared it. */
+export function isEntered({ origins }: BrewDraft, field: DraftField): boolean {
   const kind = origins[field]?.kind;
   return kind === 'own' || kind === 'measured';
 }
@@ -172,41 +281,36 @@ function hidden(draft: BrewDraft, shows: ChangeSources['shows']): DraftField[] {
   );
 }
 
+/** What another grinder does not have. */
+function hiddenOfGrinder(
+  draft: BrewDraft,
+  shows: ChangeSources['shows'],
+): DraftField[] {
+  return intersection(GRIND_FIELDS, hidden(draft, shows));
+}
+
 function grindOffers(
   draft: BrewDraft,
   chosen: Partial<DraftValues>,
   fields: readonly GrindField[],
-  { index, fills, installedBurr }: ChangeSources,
+  sources: ChangeSources,
 ): Offer[] {
-  const values = { ...draft.values, ...chosen };
-  const chain = grindChain(index, {
-    group: beanAsGroup({ bean: values.bean }),
-    mill: values.mill,
-    burr: values.mill_burr || installedBurr(values.mill),
-    preparation: values.method_of_preparation,
-  });
-  return fields.map((field) => {
-    const { value, source } = chain[field];
+  const fitting = fittingGrind({ ...draft.values, ...chosen }, sources);
+  return fields.map((field) =>
     // An own value gets its suggestion also while nothing is filled.
-    return value === undefined || !(fills(field) || isEntered(draft, field))
-      ? { field }
-      : {
-          field,
-          found: {
-            values: typeof value === 'object' ? value : { [field]: value },
-            source,
-          },
-        };
-  });
+    sources.fills(field) || isEntered(draft, field)
+      ? { field, found: fitting(field) }
+      : { field },
+  );
 }
 
-/** An own grinder stays without a suggestion. */
 function recipeOffers(
   draft: BrewDraft,
   uuid: string,
-  { index, fills, milliseconds, openMill }: PreparationSources,
+  sources: PreparationSources,
 ): Offer[] {
-  const newest = newestWith(index, {
+  const { index, fills, milliseconds } = sources;
+  const newest = newestWith(index(), {
     group: beanAsGroup({ bean: draft.values.bean }),
     preparation: uuid,
   });
@@ -226,11 +330,24 @@ function recipeOffers(
       ? { field }
       : offer(field, copiedValues(field, earlier, milliseconds)),
   );
-  const mill =
-    fills('mill') && !isEntered(draft, 'mill')
-      ? takenMill(earlier, openMill)
-      : undefined;
+  const mill = otherMill(draft, earlier, sources);
   return mill ? [offer('mill', mill), ...recipe] : recipe;
+}
+
+/**
+ * The grinder of the earlier brew when it is another one. An own grinder stays
+ * without a suggestion.
+ */
+function otherMill(
+  draft: BrewDraft,
+  earlier: DraftValues,
+  sources: PreparationSources,
+): Partial<DraftValues> | undefined {
+  return sources.fills('mill') &&
+    !isEntered(draft, 'mill') &&
+    earlier.mill !== draft.values.mill
+    ? takenMill(earlier, 'new', sources)
+    : undefined;
 }
 
 /** An own vessel stays without a suggestion. */
@@ -256,16 +373,15 @@ function vesselOffers(
   ];
 }
 
-function differs(
+/** Whether a field holds something else; two empty ones do not, whatever their unit. */
+export function differs(
   field: DraftField,
-  before: DraftValues,
-  after: DraftValues,
+  before: Readonly<DraftValues>,
+  after: Readonly<DraftValues>,
 ): boolean {
   return (
     !(isEmpty(field, before) && isEmpty(field, after)) &&
-    DRAFT_KEYS[field].some(
-      (key) => !isEqual(before[key] || undefined, after[key] || undefined),
-    )
+    DRAFT_KEYS[field].some((key) => !isEqual(before[key], after[key]))
   );
 }
 
@@ -284,7 +400,9 @@ function changed(
   const taken = open.filter(
     ({ field }) =>
       // Accessories belong to the preparation, also those the user chose.
-      field === 'method_of_preparation_tool' || !isEntered(draft, field),
+      (of === 'method_of_preparation' &&
+        field === 'method_of_preparation_tool') ||
+      !isEntered(draft, field),
   );
   const values = Object.assign(
     { ...draft.values, ...chosen },
@@ -306,7 +424,8 @@ function changed(
     origins: {
       ...omit(draft.origins, [...taken.map(({ field }) => field), ...dropped]),
       ...originsOf(taken),
-      [of]: { kind: 'own' },
+      // The source is no field, each value names it itself.
+      ...(of !== 'source' && { [of]: { kind: 'own' } }),
     },
     change: {
       of,
@@ -368,34 +487,87 @@ function kept(
   };
 }
 
-/** A value of the user or of a device, which stays with every change to come. */
+function ownOrigin(field: DraftField, values: Readonly<DraftValues>): Origin {
+  return field === 'grind_size'
+    ? { kind: 'own', grindOf: groundOf(values) }
+    : { kind: 'own' };
+}
+
+/** What fields hold and where that comes from, of a draft or only of some of them. */
+interface HeldFields {
+  readonly values: Readonly<Partial<DraftValues>>;
+  readonly origins: Origins;
+}
+
+/** A field as `from` holds it, instead of what `draft` has in it. */
+export function withFieldOf(
+  draft: BrewDraft,
+  field: DraftField,
+  from: HeldFields,
+): BrewDraft {
+  return {
+    ...draft,
+    values: {
+      ...omit(draft.values, DRAFT_KEYS[field]),
+      ...pick(from.values, DRAFT_KEYS[field]),
+    } as DraftValues,
+    origins: { ...omit(draft.origins, field), ...pick(from.origins, field) },
+  };
+}
+
+/** The last change once a field was entered after it, so its undo leaves that. */
+export function enteredSince(
+  change: DraftChange,
+  field: DraftField,
+): DraftChange {
+  return {
+    ...change,
+    fields: change.fields.filter((other) => other.field !== field),
+    entered: [...change.entered.filter((other) => other !== field), field],
+  };
+}
+
+function withEntered(
+  draft: BrewDraft,
+  field: DraftField,
+  from: HeldFields,
+): BrewDraft {
+  const next = withFieldOf(draft, field, from);
+  return draft.change
+    ? { ...next, change: enteredSince(draft.change, field) }
+    : next;
+}
+
+/**
+ * What the user or a device puts into a field; it stays with every change to come. A unit
+ * alone is no value: with it an empty field is as empty as before, and a weighed amount still
+ * is one.
+ */
 export function enterValue(
   draft: BrewDraft,
   field: DraftField,
-  entered: Readonly<Partial<DraftValues>>,
+  content: FieldContent,
   kind: 'own' | 'measured',
 ): BrewDraft {
-  const values = { ...draft.values, ...entered };
-  const origin: Origin =
-    kind === 'own' && field === 'grind_size'
-      ? {
-          kind,
-          grindOf: pick(values, ['mill', 'mill_burr', 'method_of_preparation']),
-        }
-      : { kind };
-  const { change } = draft;
-  return {
-    ...draft,
-    values,
-    origins: { ...draft.origins, [field]: origin },
-    ...(change && {
-      change: {
-        ...change,
-        fields: change.fields.filter((other) => other.field !== field),
-        entered: [...change.entered.filter((other) => other !== field), field],
-      },
-    }),
-  };
+  // No milliseconds, no second bean and no burrs stay of what stood there before.
+  const cleared = {
+    ...omit(draft.values, valueKeys(field)),
+    ...emptied(field),
+  } as DraftValues;
+  if (content === 'emptied') {
+    return withEntered(draft, field, {
+      values: cleared,
+      origins: { [field]: { kind: 'own', emptied: true } },
+    });
+  }
+  const isUnit = !valueKeys(field).some((key) => key in content);
+  const values = { ...(isUnit ? draft.values : cleared), ...content };
+  const isMeasured = originOf(draft, field).kind === 'measured';
+  if (isUnit && (isMeasured || isEmpty(field, values))) {
+    return withEntered(draft, field, { values, origins: draft.origins });
+  }
+  const origin = kind === 'own' ? ownOrigin(field, values) : { kind };
+  return withEntered(draft, field, { values, origins: { [field]: origin } });
 }
 
 /** The user takes what a field would have got; it counts as taken over then. */
@@ -427,8 +599,9 @@ export function takeSuggestion(draft: BrewDraft, field: DraftField): BrewDraft {
 /**
  * The draft before its last change, with the change before that one. What was
  * entered since stays, unless it belongs to the choice that goes: the grind
- * size, the accessories of a preparation and what only its form `shows`. A
- * brew that has started stays as it is.
+ * size, the accessories of a preparation and what only its form `shows`; or to
+ * the parts of several beans that come back. A brew that has started stays as
+ * it is.
  */
 export function undoChange(
   draft: BrewDraft,
@@ -438,18 +611,22 @@ export function undoChange(
   if (!change || draft.brewed) {
     return draft;
   }
-  const goes: DraftField[] = [...hidden(draft, shows), 'grind_size'];
+  const goes = hidden(draft, shows);
   if (change.of === 'method_of_preparation') {
     goes.push('method_of_preparation_tool');
   }
-  return difference(change.entered, goes).reduce(
-    (restored, field) =>
-      enterValue(
-        restored,
-        field,
-        pick(draft.values, DRAFT_KEYS[field]),
-        draft.origins[field]?.kind === 'measured' ? 'measured' : 'own',
-      ),
-    change.before,
-  );
+  // Another source leaves bean and preparation, so a grind size only goes with
+  // the grinder that it may have brought.
+  if (
+    change.of !== 'source' ||
+    differs('mill', change.before.values, draft.values)
+  ) {
+    goes.push('grind_size');
+  }
+  return difference(change.entered, goes)
+    .filter((field) => !isOfParts(field, change.before.values))
+    .reduce(
+      (restored, field) => withEntered(restored, field, draft),
+      change.before,
+    );
 }

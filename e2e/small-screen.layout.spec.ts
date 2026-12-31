@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { BREW_FORM } from './support/brew-form';
 import { seedFirstBrew } from './support/first-brew';
 import type { FirstBrewData } from './support/first-brew';
 import type { StoredSettings } from './support/settings';
@@ -174,8 +175,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await page.locator('dashboard app-add-button button').click();
-      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await expect(page.locator('ion-modal brew-add')).toBeVisible();
+      await expect(page.locator(`ion-modal ${BREW_FORM.whole}`)).toBeVisible();
     },
     known: {
       overflow:
