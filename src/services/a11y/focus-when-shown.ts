@@ -36,6 +36,16 @@ export function focusAfterRender(
   afterNextRender(() => focusFound(target, frames), { injector });
 }
 
+/** Scrolls what `target` finds into view once Angular has rendered the change that moves it. */
+export function revealAfterRender(
+  injector: Injector,
+  target: () => Element | null | undefined,
+): void {
+  afterNextRender(() => target()?.scrollIntoView({ block: 'nearest' }), {
+    injector,
+  });
+}
+
 function focusFound(
   target: () => HTMLElement | null | undefined,
   frames: number,

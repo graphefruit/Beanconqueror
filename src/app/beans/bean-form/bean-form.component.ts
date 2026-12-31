@@ -60,7 +60,10 @@ import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import {
+  focusAfterRender,
+  revealAfterRender,
+} from '../../../services/a11y/focus-when-shown';
 import { suggestionCountAnnouncer } from '../../../services/a11y/suggestion-count';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
@@ -866,6 +869,10 @@ export class BeanFormComponent {
     if (error) {
       this.announcer.announce(this.text(error));
       this.focus('#bean-form-roastingDate .date');
+      // The focus shows only the button; the message is below it.
+      revealAfterRender(this.injector, () =>
+        this.host.nativeElement.querySelector('#bean-form-roastingDate'),
+      );
       return;
     }
     const fields = changedFields(this.start(), {
