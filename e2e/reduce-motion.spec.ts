@@ -2,13 +2,21 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
+import { connectMachine } from './support/baristamode';
 import { startWithFirstBrew } from './support/first-brew';
+import {
+  createPreparationDataSet,
+  PREPARATIONS,
+  seededPreparation,
+  startAppWith,
+} from './support/preparations';
 import {
   settingSwitch,
   startOnSettings,
   storedSetting,
   switchOn,
 } from './support/settings';
+import { SANREMO_URL } from './support/synthetic-data';
 
 /**
  * "Reduce motion" (the app's setting or the system's) turns off Ionic's page
@@ -111,4 +119,49 @@ test('the system setting turns the motion off while the app is open', async ({
       attribute: 'false',
       ionicAnimated: true,
     });
+});
+
+test('what runs turns its bean, and says it by its word alone with less motion', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  seededPreparation(data, PREPARATIONS.espresso).connectedPreparationDevice = {
+    type: 'SANREMO_YOU',
+    url: SANREMO_URL,
+    bluetoothId: '',
+    bluetoothName: '',
+    customParams: {},
+  };
+  Object.assign(data.SETTINGS[0], { startup_view: '4' });
+  await connectMachine(page);
+  await page.route(/\/api\/(temperature|pressure)\//, (route) =>
+    route.fulfill({
+      status: 200,
+      json: { tempGroup: 93, coffeeBoiler: 93, steamPressure: 1.5 },
+    }),
+  );
+  await startAppWith(page, data);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+  ).toBeVisible();
+  // The machine takes its time from now on, so the test of it keeps running.
+  await page.route(`${SANREMO_URL}/**`, () => undefined);
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  const step = page
+    .getByRole('list', { name: 'Test steps' })
+    .getByRole('listitem')
+    .first();
+  await expect(step).toHaveText(/Reachable\s*running/);
+  // The bean is hidden from screen readers: its width and how many animations it has.
+  const bean = () =>
+    step.evaluate((row) => {
+      const icon = row.querySelector('app-busy-mark ion-icon');
+      return [icon?.clientWidth, icon?.getAnimations().length];
+    });
+  await expect.poll(bean).toEqual([22, 1]);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  await expect.poll(bean).toEqual([22, 0]);
+  await expect(step).toHaveText(/Reachable\s*running/);
 });

@@ -135,6 +135,30 @@ describe('ImportSheetComponent', () => {
     translate.use('en');
   });
 
+  it('starts its words and its steps in line with the title, however wide its edge is', async () => {
+    await create({});
+    document.body.append(element());
+    // Without these tokens of the app the paddings do not count at all.
+    element().style.cssText =
+      '--bq-space-1: 4px; --bq-space-3: 12px; --bq-gutter: 24px';
+    const start = (part: Element) =>
+      part.getBoundingClientRect().left +
+      parseFloat(getComputedStyle(part).paddingLeft);
+    const page = element().getBoundingClientRect();
+    await element().querySelector('ion-content').getScrollElement();
+    expect(start(title()) - page.left).toBe(24);
+    expect(start(element().querySelector('p')) - page.left).toBe(24);
+
+    button('DATA_BACKUP.BACKUP_AND_REPLACE').click();
+    await settle();
+
+    const row = element().querySelector('.steps li');
+    expect(start(row) - page.left).toBe(24);
+    expect(row.getBoundingClientRect().left).toBe(page.left);
+    expect(row.getBoundingClientRect().right).toBeCloseTo(page.right, 0);
+    element().remove();
+  });
+
   it('names today and yesterday in the comparison, with the time', async () => {
     spyOn(Date, 'now').and.returnValue(new Date(2026, 11, 4, 8, 0).getTime());
     await create({});

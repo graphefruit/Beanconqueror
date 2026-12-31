@@ -68,7 +68,6 @@ const STATE_KEYS: Record<TestStepState, string> = {
     <ion-content>
       <app-sheet-edge />
       <app-step-list
-        look="icons"
         [label]="'PREPARATION_MACHINE_TEST_STEPS' | translate"
         [steps]="steps()"
       />

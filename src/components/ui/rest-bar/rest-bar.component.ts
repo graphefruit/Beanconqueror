@@ -81,8 +81,7 @@ import {
     }
 
     /* While something is waited for, a piece as long as a part runs through the
-       bar: in each part the same run, seen from there. It stands still in the
-       second part where less motion is asked for. */
+       bar: in each part the same run, seen from there. */
     :host(.waiting) i {
       visibility: hidden;
     }
@@ -92,8 +91,13 @@ import {
       position: absolute;
       inset: 0;
       background: var(--bq-rest-fill, var(--bq-brass));
-      transform: translateX(calc((1 - var(--at)) * 100%));
       animation: run var(--motion-waiting) var(--motion-waiting-ease) infinite;
+    }
+
+    /* Where less motion is asked for only its room is left: at rest the piece,
+       and the empty bar as well, would look like a share. */
+    :host-context([data-pref-reduce-motion='true']).waiting {
+      visibility: hidden;
     }
 
     @keyframes run {
@@ -122,7 +126,10 @@ import {
 export class RestBarComponent {
   /** From 0 to 1; what is over is full. Left out where the share is written to the host. */
   public readonly value = input<number | undefined>(undefined);
-  /** Something is waited for: a part runs through the bar in place of the share. */
+  /**
+   * Something is waited for: a part runs through the bar in place of the share. A word says
+   * so as well, as the bar is not seen where less motion is asked for.
+   */
   public readonly waiting = input(false, { transform: booleanAttribute });
   /** 10 high instead of 8. */
   public readonly large = input(false, { transform: booleanAttribute });
