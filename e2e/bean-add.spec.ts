@@ -198,10 +198,13 @@ test.describe('on the smallest phone with large text', () => {
     await page.getByRole('button', { name: 'Save' }).click();
 
     await expect(date).toBeFocused();
+    // Scrolling stops at whole pixels: a fraction of one may be cut.
     await expect(
-      page.getByRole('dialog').getByText('The roast date is in the future.'),
-    ).toBeInViewport({ ratio: 1 });
-    await expect(date).toBeInViewport({ ratio: 1 });
+      page
+        .getByRole('paragraph')
+        .filter({ hasText: 'The roast date is in the future.' }),
+    ).toBeInViewport({ ratio: 0.99 });
+    await expect(date).toBeInViewport({ ratio: 0.99 });
   });
 });
 
