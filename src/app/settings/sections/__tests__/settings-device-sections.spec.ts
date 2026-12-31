@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
+import { ScaleType } from '../../../../classes/devices';
+import { Settings } from '../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
-import { DeviceCommands } from '../../../../stores/devices/device-commands';
+import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { ScaleDeviceComponent } from '../../../profile/devices/scale-device.component';
@@ -84,43 +85,46 @@ describe('settings of the Bluetooth devices', () => {
     });
   });
 
-  it('shows the graphs of the second weight only for a scale that has it', async () => {
-    const harness = new SectionHarness(SettingsScaleGraphsComponent);
-    harness.configure();
-    await harness.render();
-    const title = () => harness.checkbox(harness.t('BREW_FLOW_WEIGHT_SECOND'));
-    expect(title()).toBeUndefined();
+  describe('curves of the second weight', () => {
+    async function render(
+      settings: Partial<ISettings>,
+    ): Promise<SectionHarness<SettingsScaleGraphsComponent>> {
+      const harness = new SectionHarness(SettingsScaleGraphsComponent);
+      harness.configure();
+      harness.given(settings);
+      await harness.render();
+      return harness;
+    }
+    const curves = (harness: SectionHarness<SettingsScaleGraphsComponent>) =>
+      ['graph.filterWeightSecond', 'graph.filterRealtimeFlowSecond'].map(
+        (id) => harness.element.querySelector(`[id="${id}"]`) !== null,
+      );
 
-    TestBed.inject(DeviceState).setScale({
-      supportsTwoWeights: true,
-    } as BluetoothScale);
-    await harness.settle();
+    it('are offered for a scale with two weights that is set up, not connected', async () => {
+      const harness = await render({
+        scale_id: 'scale-1',
+        scale_type: ScaleType.TIMEMORESCALE,
+      });
 
-    expect(title()).toBeDefined();
-  });
-
-  it('hides the graphs of the second weight once the scale is disconnected here', async () => {
-    const harness = new SectionHarness(SettingsScaleGraphsComponent);
-    harness.configure();
-    harness.given({ scale_id: 'scale-1' });
-    const deviceState = TestBed.inject(DeviceState);
-    const scale = { supportsTwoWeights: true } as BluetoothScale;
-    deviceState.setScale(scale);
-    harness.bluetooth.getScale.and.returnValue(scale);
-    await harness.render();
-    const title = () => harness.checkbox(harness.t('BREW_FLOW_WEIGHT_SECOND'));
-    expect(title()).toBeDefined();
-    // Like the service: the scale is gone, and no device event is sent.
-    harness.bluetooth.disconnect.and.callFake(() => {
-      deviceState.setScale(null);
-      harness.bluetooth.getScale.and.returnValue(undefined);
-      return Promise.resolve(true);
+      expect(TestBed.inject(DeviceState).scale()).toBeNull();
+      expect(curves(harness)).toEqual([true, true]);
     });
 
-    await TestBed.inject(DeviceCommands).disconnect(BluetoothTypes.SCALE);
-    await harness.settle();
+    it('are missing for any other scale and keep what was chosen', async () => {
+      const graph = new Settings().graph;
+      graph.FILTER.weightSecond = false;
+      const harness = await render({
+        scale_id: 'scale-1',
+        scale_type: ScaleType.TIMEMORE_BASIC,
+        graph,
+      });
+      expect(curves(harness)).toEqual([false, false]);
 
-    expect(title()).toBeUndefined();
+      await harness.tap(harness.checkbox(harness.t('BREW_FLOW_WEIGHT')));
+
+      expect(harness.stored().graph.FILTER.weightSecond).toBeFalse();
+      expect(harness.stored().graph.FILTER.realtime_flowSecond).toBeTrue();
+    });
   });
 
   describe('graph colors', () => {

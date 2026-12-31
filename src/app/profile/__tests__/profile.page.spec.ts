@@ -14,7 +14,7 @@ import { NEVER, of } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
-import { BluetoothTypes } from '../../../classes/devices/types';
+import { BluetoothTypes, ScaleType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -900,6 +900,23 @@ describe('ProfilePage', () => {
   it('finds no pitch where the app does not speak', async () => {
     settings.text_to_speech_active = true;
     expect(await found('Tonhöhe')).toEqual([]);
+  });
+
+  it('finds the curves of the second weight for a scale that is set up, not connected', async () => {
+    settings.scale_id = 'S1';
+    settings.scale_type = ScaleType.TIMEMORESCALE;
+    expect(await found('raus')).toEqual(
+      jasmine.arrayContaining([
+        de.BREW_FLOW_WEIGHT_SECOND,
+        de.BREW_FLOW_WEIGHT_REALTIME_SECOND,
+      ]),
+    );
+  });
+
+  it('finds no curves of a second weight for another scale', async () => {
+    settings.scale_id = 'S1';
+    settings.scale_type = ScaleType.TIMEMORE_DOT;
+    expect(await found('raus')).toEqual([]);
   });
 
   it('switches a plain switch right in the hit', async () => {

@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
   input,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +19,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { DeviceState } from '../../../stores/devices/device-state';
+import { hasTwoWeights } from '../../../stores/settings/second-weight-rules';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
 import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
@@ -52,16 +51,14 @@ import { SettingsEditor } from '../settings-editor';
   ],
 })
 export class SettingsScaleGraphsComponent {
-  private readonly deviceState = inject(DeviceState);
-
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
 
-  /** Only such a scale has the graphs of the second weight. */
-  protected readonly scaleWeighsTwice = computed(
-    () => this.deviceState.scale()?.supportsTwoWeights === true,
+  /** Offered before the scale is connected, so the choice can be made ahead of a brew. */
+  protected readonly twoWeights = computed(() =>
+    hasTwoWeights(this.settings()),
   );
 }

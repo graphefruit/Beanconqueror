@@ -29,7 +29,7 @@ import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIHealthKit } from '../../../services/uiHealthKit';
-import { DeviceState } from '../../../stores/devices/device-state';
+import { hasTwoWeights } from '../../../stores/settings/second-weight-rules';
 import {
   SettingCapability,
   SettingsField,
@@ -67,7 +67,6 @@ export class HubSearchComponent {
   private readonly translate = inject(TranslateService);
   private readonly texts = inject(SearchDictionaries);
   private readonly platform = inject(Platform);
-  private readonly scale = inject(DeviceState).scale;
   private readonly speech = inject(TextToSpeechService);
   private readonly editor = new SettingsEditor();
   private readonly health = signal(false);
@@ -150,7 +149,7 @@ export class HubSearchComponent {
       ...(app && (ios || this.platform.is('android'))
         ? (['folders'] as const)
         : []),
-      ...(this.scale()?.supportsTwoWeights === true
+      ...(hasTwoWeights(this.editor.settings())
         ? (['secondWeight'] as const)
         : []),
     ]);
