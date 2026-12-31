@@ -6,6 +6,7 @@ import { IonContent } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { UILog } from '../../../services/uiLog';
+import { hardwareBack } from '../../../test-utils/hardware-back';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -80,6 +81,7 @@ describe('BarTitleComponent', () => {
   /** What the observer of an element reports, as the test tells it. */
   let watched: Map<Element, (...inView: boolean[]) => void>;
   let stopped: number;
+  let back: ReturnType<typeof hardwareBack>;
 
   function page(): HTMLElement {
     return (fixture.nativeElement as HTMLElement).querySelector('.page');
@@ -156,6 +158,7 @@ describe('BarTitleComponent', () => {
         { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
       ],
     });
+    back = hardwareBack();
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
     document.body.append(fixture.nativeElement as HTMLElement);
@@ -319,6 +322,24 @@ describe('BarTitleComponent', () => {
     await settle();
     expect(find<HTMLElement>('.search-row').offsetHeight).toBe(0);
     expect(getComputedStyle(list).marginBottom).toBe('14px');
+  });
+
+  it('closes the open search with Android back, which leaves the page alone meanwhile', async () => {
+    expect(back.press()).toBe('passed on');
+    await roll(true);
+    inBar('ion-button.search').click();
+    await settle();
+
+    // A page of another tab keeps its search, and back is that of the tab shown.
+    page().style.display = 'none';
+    expect(back.press()).toBe('passed on');
+    page().style.display = '';
+
+    expect(back.press()).toBe('taken');
+    await settle();
+    expect(inBar('ion-searchbar')).toBeNull();
+    expect(find<HTMLElement>('.search-row').hidden).toBeFalse();
+    expect(back.press()).toBe('passed on');
   });
 
   it('closes the open search with Escape, and does not search again for nothing', async () => {

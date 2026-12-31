@@ -20,6 +20,7 @@ import { closeOutline, optionsOutline, searchOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { leadUpWithHardwareBack } from '../../classes/angular/lead-one-level-up';
 import { refitOnResize } from '../../classes/angular/refit-on-resize';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { HeaderButtonComponent } from '../header/header-button.component';
@@ -134,6 +135,13 @@ export class BarTitleComponent {
 
   public constructor() {
     addIcons({ closeOutline, optionsOutline, searchOutline });
+    // Android back closes the search, as Escape does in its field.
+    leadUpWithHardwareBack(this.searching, () => {
+      const head = this.list();
+      if (head) {
+        this.closeSearch(head);
+      }
+    });
     // Before the bar and the head change over: the button that has the focus
     // is about to go, and the same one of the other takes it.
     effect(() => {
