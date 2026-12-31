@@ -105,24 +105,35 @@ export function matchByName<T extends NamedEntry>(
 type Bean = DeepReadonly<IBean>;
 
 /**
- * As `matchByName`, but all bags of the same coffee are one hit: the first of
- * them in stock, else the first frozen one, in the order of `beans`.
+ * As `matchByName`, but all bags of the same coffee are one hit, whichever of
+ * them has the name: their names can differ, and an archived one still tells
+ * the coffee. Taken is the first bag in stock, else the first frozen one, in
+ * the order of `beans`; a coffee with archived bags only is never matched.
  */
 export function beanMatch<T extends Bean>(
   beans: readonly T[],
   name: unknown,
 ): NameMatch<T> {
-  const match = matchByName(beans, name);
-  if (match.kind !== 'several') {
-    return match;
-  }
   const bags = groupedBy(beans, bagKey);
-  const coffees = groupedBy(match.entries, (bean) =>
+  const coffees = groupedBy(beans, (bean) =>
     packGroupKey(bean, bags.get(bagKey(bean))),
   );
-  const entries = [...coffees.values()].map(
-    (bags) => bags.find((bean) => segmentOf(bean) === 'open') ?? bags[0],
-  );
+  const names = [...coffees.values()].flatMap((coffee) => {
+    const usable = usableEntries(coffee);
+    const first =
+      usable.find((bean) => segmentOf(bean) === 'open') ?? usable[0];
+    return first
+      ? coffee.map(({ name, config }) => ({ name, config, first }))
+      : [];
+  });
+  const match = matchByName(names, name);
+  if (match.kind === 'none' || match.kind === 'nameless') {
+    return match;
+  }
+  if (match.kind !== 'several') {
+    return { kind: match.kind, entry: match.entry.first };
+  }
+  const entries = [...new Set(match.entries.map(({ first }) => first))];
   return entries.length === 1
     ? { kind: match.by === 'name' ? 'exact' : 'similar', entry: entries[0] }
     : { ...match, entries };

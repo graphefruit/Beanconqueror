@@ -651,7 +651,8 @@ controlled. The decoder's defences are:
 - It sanitises opaque objects by rebuilding them and dropping
   `__proto__`, `constructor`, and `prototype`.
 - It normalises `sourceUrl` through the `URL` constructor and accepts only
-  `https:`.
+  `https:`. An address with a user name or password is stored, but the app
+  never offers it as a link.
 - It caps labels, notes, opaque data, metric counts, chunk counts, and series
   lengths.
 

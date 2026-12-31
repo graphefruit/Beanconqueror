@@ -131,6 +131,43 @@ describe('beanMatch', () => {
     });
   });
 
+  it('goes from the bag with the name to the one of its coffee to use first', () => {
+    const beans = [
+      bean('Kiambu AA', { packGroupId: 'g', frozenDate: '2026-12-01' }),
+      bean('Kiambu AA 2026', { packGroupId: 'g' }),
+    ];
+    expect(beanMatch(beans, 'Kiambu AA')).toEqual({
+      kind: 'exact',
+      entry: beans[1],
+    });
+  });
+
+  it('knows a coffee by the name of an archived bag while another can be used', () => {
+    const archived = bean('Kiambu AA', { packGroupId: 'g', finished: true });
+    const open = bean('Kiambu-AA', { packGroupId: 'g' });
+    expect(beanMatch([archived, open], 'Kiambu AA')).toEqual({
+      kind: 'exact',
+      entry: open,
+    });
+
+    open.finished = true;
+    expect(told(beanMatch([archived, open], 'Kiambu AA'))).toEqual(['none']);
+  });
+
+  it('leaves the choice between coffees when the name of one is on an archived bag', () => {
+    const beans = [
+      bean('Halo', { packGroupId: 'g', finished: true }),
+      bean('Halo Beriti', { packGroupId: 'g' }),
+      bean('HALO'),
+    ];
+    expect(told(beanMatch(beans, 'Halo'))).toEqual([
+      'several',
+      'name',
+      'Halo Beriti',
+      'HALO',
+    ]);
+  });
+
   it('counts coffees, not bags, when several fit', () => {
     const beans = [
       bean('Halo', { packGroupId: 'g' }),

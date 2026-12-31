@@ -9,13 +9,16 @@ import { field, isStoredObject } from '../core/stored-entry-fields';
 /** Characters nobody sees: controls, halves of an emoji, marks that turn the direction. */
 const UNSEEN = /(?!\s)[\p{Cc}\p{Cs}\p{Bidi_Control}\u200B\u2060]/gu;
 
+/** A sign that is drawn: some letters and symbols are blank like a space. */
+const DRAWN = /[^\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u;
+
 /** On one line; empty when there is nothing to see in it. */
 function onOneLine(text: unknown): string {
   if (typeof text !== 'string') {
     return '';
   }
   const line = text.replace(UNSEEN, '').replace(/\s+/g, ' ').trim();
-  return /[^\s\p{Cf}]/u.test(line) ? line : '';
+  return DRAWN.test(line) ? line : '';
 }
 
 /**

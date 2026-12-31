@@ -48,6 +48,9 @@ describe('shownForeignText', () => {
       ' \n\t ',
       RIGHT_TO_LEFT,
       '\u200D',
+      // Hangul filler, empty braille pattern: signs that are drawn as nothing.
+      '\u3164',
+      '\u2800',
       null,
       undefined,
       7,
@@ -115,6 +118,7 @@ describe('brewSource', () => {
       {},
       { sourceName: '  ' },
       { sourceName: 5 },
+      { sourceName: '\u3164' },
     ]) {
       expect(brewSource(imported)).toBeUndefined();
     }
