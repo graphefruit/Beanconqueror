@@ -92,11 +92,7 @@ import { ListSearchComponent } from './list-search.component';
       }
     }
     @if (head && searching()) {
-      <app-list-search
-        class="in-bar"
-        [of]="head"
-        (keydown.escape)="closeSearch(head)"
-      >
+      <app-list-search inBar [of]="head" (keydown.escape)="closeSearch(head)">
         <button
           type="button"
           class="close"

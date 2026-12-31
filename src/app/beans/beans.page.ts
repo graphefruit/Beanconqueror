@@ -35,6 +35,7 @@ import {
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import {
   ActiveChip,
@@ -487,7 +488,7 @@ export class BeansPage {
     }
     this.chosenStates.set(START_STATES);
     this.query.set('');
-    this.focusOn('ion-button.filter');
+    this.focusOn(HEAD_FILTER);
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -517,7 +518,7 @@ export class BeansPage {
     this.open.set(null);
     this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
-      this.focusOn('ion-button.filter');
+      this.focusOn(HEAD_FILTER);
     }
   }
 
@@ -822,7 +823,7 @@ export class BeansPage {
             root.querySelector<HTMLElement>(
               `[data-bean="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>('ion-button.filter') ||
+          root.querySelector<HTMLElement>(HEAD_FILTER) ||
           root.querySelector<HTMLElement>('app-add-button button');
         focusWhenShown(target);
       },

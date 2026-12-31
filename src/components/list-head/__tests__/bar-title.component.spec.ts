@@ -11,6 +11,7 @@ import {
   VirtualRowDirective,
 } from '../../virtual-list/virtual-list.component';
 import { BarTitleComponent } from '../bar-title.component';
+import { HEAD_FILTER } from '../head-filter';
 import { ListHeadComponent } from '../list-head.component';
 
 /** An earlier page Ionic keeps in the DOM, with the same list, then the page shown. */
@@ -266,6 +267,11 @@ describe('BarTitleComponent', () => {
     await settle();
     expect(row.hidden).toBeTrue();
     expect(filterButtons().length).toBe(0);
+    // One button empties and closes it, not a second one of Ionic's over it.
+    expect(
+      inBar<HTMLElement & { showClearButton: string }>('ion-searchbar')
+        .showClearButton,
+    ).toBe('never');
     // The page keeps its heading below the field.
     expect(find('h1')).not.toBeNull();
 
@@ -284,6 +290,35 @@ describe('BarTitleComponent', () => {
     expect(inBar('ion-searchbar')).toBeNull();
     expect(row.hidden).toBeFalse();
     expect(restore).toHaveBeenCalledOnceWith(anchor as never);
+  });
+
+  it('has something the page can put the focus on where its filters are gone', async () => {
+    const target = () => page().querySelector<HTMLElement>(HEAD_FILTER);
+    expect(target()).toBe(filterButtons()[0]);
+    await roll(true);
+    expect(target()).toBe(filterButtons()[0]);
+
+    inBar('ion-button.search').click();
+    await settle();
+    expect(target()).toBe(inBar('.close'));
+    target().focus();
+    expect(document.activeElement).toBe(inBar('.close'));
+
+    // Its few hits bring the list back to the top; the bar keeps the search.
+    await roll(false);
+    expect(target()).toBe(inBar('.close'));
+  });
+
+  it('keeps what follows as far below the head while the bar holds the search', async () => {
+    const list = find('app-list-head');
+    list.style.setProperty('--bq-space-3', '12px');
+    list.style.setProperty('--bq-space-1', '4px');
+    expect(getComputedStyle(list).marginBottom).toBe('14px');
+    await roll(true);
+    inBar('ion-button.search').click();
+    await settle();
+    expect(find<HTMLElement>('.search-row').offsetHeight).toBe(0);
+    expect(getComputedStyle(list).marginBottom).toBe('14px');
   });
 
   it('closes the open search with Escape, and does not search again for nothing', async () => {

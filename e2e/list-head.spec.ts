@@ -176,7 +176,7 @@ test.describe('the head of a list', () => {
     await expect(filterButton(page)).toHaveCount(1);
   });
 
-  test('offers the terms searched last from the bar, too, and closes with Escape', async ({
+  test('offers the terms searched last from the bar, too, takes a tap on one, and closes with Escape', async ({
     page,
   }) => {
     await startWithManyBrews(page);
@@ -188,13 +188,49 @@ test.describe('the head of a list', () => {
     await scrollList(page, 1500);
 
     await page.getByRole('button', { name: 'Search brews' }).click();
+    // Over the list, which would take the tap otherwise.
+    await recent(page).getByRole('button', { name: 'kenya' }).click();
+    await expect(brewSearch(page)).toHaveValue('kenya');
+    await expect(brewSearch(page)).toBeFocused();
+    // One button beside the text: that of the bar, not Ionic's below it.
     await expect(
-      recent(page).getByRole('button', { name: 'kenya' }),
-    ).toBeInViewport();
+      page.locator(BAR).getByRole('button', { name: /search$/i }),
+    ).toHaveCount(1);
+    await brewSearch(page).fill('');
+    await expect(recent(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(recent(page)).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Search brews' }),
+    ).toBeFocused();
+  });
+
+  test('takes a suggestion from the bar, and keeps the focus there once its filter is gone', async ({
+    page,
+  }) => {
+    await startWithManyBrews(page);
+    await scrollList(page, 1500);
+    await page.getByRole('button', { name: 'Search brews' }).click();
+    await expect(brewSearch(page)).toBeFocused();
+    await brewSearch(page).fill('v60');
+    await page
+      .getByRole('group', { name: 'Suggestions' })
+      .getByRole('button')
+      .first()
+      .click();
+    await expect(brewSearch(page)).toHaveValue('');
+
+    const chip = page
+      .locator(BREWS)
+      .getByRole('button', { name: /, remove filter$/ });
+    await expect(chip).toHaveCount(1);
+    // What the empty field offers lies over it until the focus leaves the search.
+    await chip.focus();
+    await expect(recent(page)).toHaveCount(0);
+    await chip.click();
+    await expect(chip).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Close search' }),
     ).toBeFocused();
   });
 

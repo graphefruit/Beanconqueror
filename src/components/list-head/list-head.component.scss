@@ -1,6 +1,11 @@
-// The search row of 54 with its red line; the list starts 14 below.
+// The search row of 54 with its red line; the list starts 14 below, also while the
+// bar holds the search.
 :host {
   display: block;
+}
+
+:host(.searchable) {
+  margin-block-end: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
 }
 
 .search-row {
@@ -9,7 +14,6 @@
   display: flex;
   align-items: flex-start;
   gap: var(--bq-space-1);
-  margin-block-end: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
   padding: 0 var(--bq-gutter) calc(var(--bq-space-2) + var(--bq-space-1) / 2);
   background: none;
 

@@ -25,6 +25,7 @@ import {
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { HeadSuggestion } from '../../components/list-head/list-search.component';
 import {
@@ -658,7 +659,7 @@ export class BrewPage {
     }
     this.chosenStates.set(BREW_START);
     this.search('');
-    this.focusOn('ion-button.filter');
+    this.focusOn(HEAD_FILTER);
     const undone = await this.toast.showUndoToast(
       'LIST_FILTER_RESET_UNDO',
       undefined,
@@ -687,7 +688,7 @@ export class BrewPage {
     this.cards.open.set(null);
     this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
-      this.focusOn('ion-button.filter');
+      this.focusOn(HEAD_FILTER);
     }
   }
 

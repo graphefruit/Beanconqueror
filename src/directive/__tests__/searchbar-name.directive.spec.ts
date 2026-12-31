@@ -1,10 +1,11 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { searchOutline } from 'ionicons/icons';
+import { closeOutline, searchOutline } from 'ionicons/icons';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { refreshTextScale } from '../../classes/angular/text-scale';
 import { SearchbarNameDirective } from '../searchbar-name.directive';
 
 /**
@@ -90,7 +91,7 @@ describe('SearchbarNameDirective', () => {
     expect(nameOf('button')).toBe('Clear search');
   });
 
-  it('shows the name as the placeholder where it fits, else the short word', async () => {
+  it('shows the name as the placeholder where it fits, else and at large text the short word', async () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector<
       HTMLElement & { placeholder?: string }
     >('.named');
@@ -109,6 +110,20 @@ describe('SearchbarNameDirective', () => {
     resized();
     await settle();
     expect(field.placeholder).toBe('Suchen');
+
+    field.style.width = '400px';
+    resized();
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      await settle();
+      expect(field.placeholder).toBe('Suchen');
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+    await settle();
+    expect(field.placeholder).toBe('Bohnen durchsuchen');
   });
 
   it('leaves the placeholder of a field without the option alone', () => {
@@ -118,10 +133,11 @@ describe('SearchbarNameDirective', () => {
     expect(field.placeholder).toBeUndefined();
   });
 
-  it('draws the magnifier as an outline', () => {
+  it('draws its signs as outlines', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector<
-      HTMLElement & { searchIcon?: string }
+      HTMLElement & { searchIcon?: string; clearIcon?: string }
     >('test-searchbar');
     expect(field.searchIcon).toBe(searchOutline);
+    expect(field.clearIcon).toBe(closeOutline);
   });
 });

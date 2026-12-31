@@ -26,6 +26,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { RoastHistoryPage } from '../../components/roast-history/roast-history.page';
 import {
@@ -329,7 +330,7 @@ export class GreenBeansPage {
     this.open.set(new Set());
     this.list()?.scrollToTop();
     if (!on) {
-      this.focusAfterRender('ion-button.filter');
+      this.focusAfterRender(HEAD_FILTER);
     }
   }
 
@@ -533,7 +534,7 @@ export class GreenBeansPage {
     this.archive.set(chosen.only.includes(ARCHIVE));
     this.open.set(new Set());
     this.list()?.scrollToTop();
-    this.focusAfterRender('ion-button.filter');
+    this.focusAfterRender(HEAD_FILTER);
   }
 
   private filterModel(): FilterSheetModel {

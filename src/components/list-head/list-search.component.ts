@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -58,6 +59,7 @@ export interface SearchOfList {
   selector: 'app-list-search',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '[class.in-bar]': 'inBar()',
     // Capacitor's keyboard: Android back closes it, the field keeps the focus.
     '(window:keyboardWillShow)': 'keyboard.set(true)',
     '(window:keyboardWillHide)': 'keyboard.set(false)',
@@ -72,6 +74,7 @@ export interface SearchOfList {
         class="bq-search"
         role="search"
         [value]="of().query()"
+        [showClearButton]="inBar() ? 'never' : 'always'"
         [searchName]="of().searchName()"
         namePlaceholder
         [debounce]="of().debounce()"
@@ -132,6 +135,8 @@ export interface SearchOfList {
 })
 export class ListSearchComponent {
   public readonly of = input.required<SearchOfList>();
+  /** In the bar, where the button beside the field empties and closes it. */
+  public readonly inBar = input(false, { transform: booleanAttribute });
 
   private readonly field = viewChild.required('field', { read: ElementRef });
   protected readonly focused = signal(false);

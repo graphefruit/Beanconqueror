@@ -9,16 +9,18 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
-import { searchOutline } from 'ionicons/icons';
+import { closeOutline, searchOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { largeTextOfApp } from '../components/ui/cell-grid/large-text';
 import { translateIonicLabels } from '../services/a11y/ionic-labels';
 
 type StencilElement = HTMLElement & {
   componentOnReady?: () => Promise<unknown>;
   placeholder?: string;
   searchIcon?: string;
+  clearIcon?: string;
 };
 
 let ruler: CanvasRenderingContext2D | null | undefined;
@@ -52,7 +54,7 @@ function fitsField(field: HTMLElement, text: string): boolean {
  * Names the search field of an ion-searchbar after what it searches, and its
  * clear button in the app language. Ionic names them "search text" and
  * "reset" in English and passes no name from the host to the field. Its
- * magnifier is an outline as every sign of the app; Ionic's own one is heavy.
+ * signs are outlines as every sign of the app; Ionic's own ones are heavy.
  */
 @Directive({ selector: 'ion-searchbar[searchName]' })
 export class SearchbarNameDirective {
@@ -63,20 +65,22 @@ export class SearchbarNameDirective {
   /** What the field searches, e.g. "Search beans". */
   public readonly searchName = input.required<string>();
   /**
-   * Shows the name as the placeholder where it fits the field, else the
-   * short "Search"; Ionic's own placeholder is English.
+   * Shows the name as the placeholder where it fits the field, else and at
+   * large text the short "Search"; Ionic's own placeholder is English.
    */
   public readonly namePlaceholder = input(false, {
     transform: booleanAttribute,
   });
 
   private readonly fits = signal(true);
+  private readonly large = largeTextOfApp();
 
   private readonly rendered = signal(false);
   private readonly language = toSignal(this.translate.onLangChange);
 
   constructor() {
     this.host.searchIcon = searchOutline;
+    this.host.clearIcon = closeOutline;
 
     // ion-searchbar renders its field into the light DOM once it has loaded.
     const loaded = this.host.componentOnReady?.() ?? Promise.resolve();
@@ -113,9 +117,10 @@ export class SearchbarNameDirective {
     effect(() => {
       this.language();
       if (this.namePlaceholder()) {
-        this.host.placeholder = this.fits()
-          ? this.searchName()
-          : (this.translate.instant('LIST_HEAD_SEARCH_SHORT') as string);
+        this.host.placeholder =
+          this.fits() && !this.large()
+            ? this.searchName()
+            : (this.translate.instant('LIST_HEAD_SEARCH_SHORT') as string);
       }
     });
   }

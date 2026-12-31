@@ -30,6 +30,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HeaderButtonComponent, ListSearchComponent],
   styleUrl: './list-head.component.scss',
+  host: { '[class.searchable]': 'searchable()' },
   template: `
     @if (searchable()) {
       <div class="search-row bq-on-head" [hidden]="searchInBar()">
