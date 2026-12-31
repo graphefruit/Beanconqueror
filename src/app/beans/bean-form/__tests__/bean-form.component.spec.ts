@@ -95,6 +95,7 @@ function fullBean(uuid = 'full'): IBean {
     unfrozenDate: '2026-01-04T10:00:00.000Z',
     frozenId: 'abc123',
     frozenGroupId: 'group-1',
+    packGroupId: 'pack-group',
     frozenStorageType: 'ZIP_LOCK' as IBean['frozenStorageType'],
     frozenNote: 'top shelf',
     bestDate: '2026-02-01T10:00:00.000Z',

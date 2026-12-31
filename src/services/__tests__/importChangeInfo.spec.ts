@@ -7,7 +7,11 @@ import { BlobReader, ZipReader } from '@zip.js/zip.js';
 
 import { CHANGE_TRACKED_COLLECTIONS } from '../../classes/changeTracking/changeTracking';
 import { withImportedUserProfile } from '../../classes/settings/importedUserProfile';
+import { Settings } from '../../classes/settings/settings';
 import { withoutSettingsSecrets } from '../../classes/settings/settingsSecrets';
+import { IBean } from '../../interfaces/bean/iBean';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { ingestBean } from '../../stores/beans/bean.store';
 import {
   createLegacyData,
   LEGACY_DUPLICATE_BREW_UUID,
@@ -200,5 +204,66 @@ describe('Importing a backup fills in missing change info', () => {
       rev: 0,
       updated_by: '',
     });
+  });
+});
+
+describe('Groups of bags in a backup', () => {
+  /** Exports `data` and imports it on another device. */
+  async function restored(data: ReturnType<typeof createLegacyData>) {
+    const { backup } = await exportBackup(data);
+    const target = await startDevice({});
+    await target.uiStorage.import(backup);
+    const beans = target.data.get('BEANS') as IBean[];
+    const [stored] = target.data.get('SETTINGS') as ISettings[];
+    const settings = new Settings();
+    settings.initializeByObject(stored);
+    return {
+      beans,
+      stored,
+      groups: beans.map((bean) => ingestBean(JSON.stringify(bean)).packGroupId),
+      declined: settings.bean_pack_suggestions_declined,
+    };
+  }
+
+  it('come back with the declined suggestions as they were', async () => {
+    const data = createLegacyData({ brews: 1, beans: 3 });
+    data.BEANS[0].packGroupId = 'group';
+    data.BEANS[1].packGroupId = 'group';
+    const declined = ['name:kenya', 'bag:bean-2'];
+    data.SETTINGS[0].bean_pack_suggestions_declined = declined;
+
+    const { groups, declined: read } = await restored(data);
+
+    expect(groups).toEqual(['group', 'group', '']);
+    expect(read).toEqual(declined);
+  });
+
+  it('are missing in an older backup, which is stored as it is', async () => {
+    const data = createLegacyData({ brews: 1, beans: 2 });
+    for (const bean of data.BEANS) {
+      delete bean.packGroupId;
+    }
+    delete data.SETTINGS[0].bean_pack_suggestions_declined;
+
+    const { beans, stored, groups, declined } = await restored(data);
+
+    expect(groups).toEqual(['', '']);
+    expect(declined).toEqual([]);
+    expect(beans.some((bean) => 'packGroupId' in bean)).toBeFalse();
+    expect('bean_pack_suggestions_declined' in stored).toBeFalse();
+  });
+
+  it('read declined suggestions of another form as none or as their texts', async () => {
+    const forms: [unknown, string[]][] = [
+      [null, []],
+      ['name:kenya', []],
+      [['name:kenya', 5], ['name:kenya']],
+    ];
+    for (const [form, expected] of forms) {
+      const data = createLegacyData({ brews: 1, beans: 1 });
+      data.SETTINGS[0].bean_pack_suggestions_declined = form;
+
+      expect((await restored(data)).declined).toEqual(expected);
+    }
   });
 });

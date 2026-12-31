@@ -104,6 +104,7 @@ function fullBean(uuid: string, fields: Partial<IBean> = {}): IBean {
     unfrozenDate: '',
     frozenId: '',
     frozenGroupId: '',
+    packGroupId: 'pack-group',
     frozenStorageType: 'UNKNOWN',
     frozenNote: '',
     bestDate: '2027-01-01T00:00:00.000Z',

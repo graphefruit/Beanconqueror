@@ -151,6 +151,7 @@ export interface SyntheticBean {
   unfrozenDate: string;
   frozenId: string;
   frozenGroupId: string;
+  packGroupId: string;
   frozenStorageType: string;
   frozenNote: string;
   bestDate: string;
@@ -1208,6 +1209,7 @@ function createBeans(
         unfrozenDate: '',
         frozenId: '',
         frozenGroupId: '',
+        packGroupId: '',
         frozenStorageType: 'UNKNOWN',
         frozenNote: '',
         bestDate: '',

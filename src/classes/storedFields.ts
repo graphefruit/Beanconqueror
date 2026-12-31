@@ -35,6 +35,13 @@ export function storedNumber(value: unknown): number {
   return typeof number === 'number' && Number.isFinite(number) ? number : 0;
 }
 
+/** The texts of a stored list of texts; none when it is no list. */
+export function storedTexts(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry) => typeof entry === 'string')
+    : [];
+}
+
 /**
  * What says yes and no: a cell of Excel, and what is typed as text in English
  * and German, in lower case. A cross ticks a column by hand. An empty cell is
