@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { Subject } from 'rxjs';
 
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../../enums/settings/webhookAuthType';
 import { environment } from '../../../../environments/environment';
@@ -652,6 +654,14 @@ describe('settings sections of the general tab', () => {
       expect(shown()).not.toContain(
         harness.t('TEXT_TO_SPEECH.ANDROID_RATE_HINT'),
       );
+    });
+
+    it('names its own slider in the hint on late announcements', () => {
+      for (const { TEXT_TO_SPEECH: speechTexts } of [de, en]) {
+        expect(speechTexts.ANDROID_RATE_HINT).toMatch(
+          new RegExp(`[„“]${speechTexts.RATE}[“”]`),
+        );
+      }
     });
 
     it('on iOS shows no hint on the Android rate', async () => {
