@@ -38,6 +38,7 @@ import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { BeanProto } from '../../generated/src/classes/bean/bean';
 import { ServerBean } from '../../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';
+import { rebuyTemplate } from '../../stores/beans/bean-page-rules';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import { ShareService } from '../shareService/share-service.service';
@@ -373,7 +374,7 @@ describe('UIBeanHelper', () => {
         {
           component: BeanFormComponent,
           id: 'bean-form',
-          componentProps: { template: { ...bean, roastingDate: '' } },
+          componentProps: { template: rebuyTemplate(bean) },
         },
       ],
       [

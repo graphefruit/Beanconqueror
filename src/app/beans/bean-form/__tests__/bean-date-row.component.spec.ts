@@ -58,7 +58,12 @@ describe('BeanDateRowComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const buttons = () => [...element.querySelectorAll('button')];
-    return { element, buttons, chosen };
+    const set = async (name: string, value: string) => {
+      fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    return { element, buttons, chosen, set };
   }
 
   it('offers today, yesterday and a date while empty, named by the label', async () => {
@@ -119,6 +124,25 @@ describe('BeanDateRowComponent', () => {
 
     expect(chosen).toEqual(['']);
     expect(pickDate).not.toHaveBeenCalled();
+  });
+
+  it('says below the date what is wrong with it, or else what to look at', async () => {
+    const { element, buttons, set } = await show('2026-04-01T10:00:00.000Z');
+    const note = () => element.querySelector('.note')?.textContent;
+    const described = () =>
+      document.getElementById(
+        buttons()[0].getAttribute('aria-describedby') ?? '',
+      )?.textContent;
+    expect(note()).toBeUndefined();
+    expect(buttons()[0].hasAttribute('aria-describedby')).toBeFalse();
+
+    await set('hint', 'LOOK');
+    expect([note(), described()]).toEqual(['LOOK', 'LOOK']);
+    expect(element.classList).not.toContain('error');
+
+    await set('error', 'WRONG');
+    expect([note(), described()]).toEqual(['WRONG', 'WRONG']);
+    expect(element.classList).toContain('error');
   });
 
   it('puts the quick buttons of 44 below the label at its edge, also where both fit in a line', async () => {

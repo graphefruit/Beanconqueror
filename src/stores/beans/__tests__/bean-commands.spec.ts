@@ -5,7 +5,9 @@ import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingSto
 import { IBean } from '../../../interfaces/bean/iBean';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { roastIndex } from '../../roasts/roast-history-rules';
 import { BeanCommands } from '../bean-commands';
+import { BeanFreezeCommands } from '../bean-freeze-commands';
 
 const NOW = Date.parse('2026-04-01T09:00:00.000Z');
 
@@ -270,6 +272,64 @@ describe('BeanCommands', () => {
 
       expect(stored('f1').frozenGroupId).toBe('g');
       expect(stored('f2').frozenGroupId).toBe('g');
+    });
+
+    it('takes both of two portions out of the group once one has no frozen date', async () => {
+      expect(await commands.saveEdit('f2', { frozenDate: '' })).toBeTrue();
+
+      expect(stored('f1').frozenGroupId).toBe('');
+      expect(stored('f2').frozenGroupId).toBe('');
+      expect(stored('f1').frozenDate).not.toBe('');
+    });
+
+    it('keeps the opened bag of a roast in the group of its frozen portions', async () => {
+      db.values.set('BEANS', [
+        storedBean('bag', {
+          name: 'Own roast',
+          weight: 250,
+          roastingDate: '2026-03-20T10:00:00.000Z',
+          bean_roast_information: {
+            ...new Bean().bean_roast_information,
+            bean_uuid: 'green',
+            green_bean_weight: 300,
+          },
+        }),
+      ]);
+      await storage.reinitializeStorage();
+      await TestBed.inject(BeanFreezeCommands).freeze('bag', {
+        mode: 'portions',
+        sizes: [{ count: 3, grams: 50 }],
+        fields: {
+          date: '2026-03-22T10:00:00.000Z',
+          storage: BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK,
+          note: '',
+        },
+      });
+      const group = stored('bag').frozenGroupId;
+      expect(group).not.toBe('');
+
+      expect(
+        await commands.saveEdit('bag', { note: 'Opened today' }),
+      ).toBeTrue();
+
+      const beans = db.values.get('BEANS') as IBean[];
+      expect(stored('bag').note).toBe('Opened today');
+      expect(beans.map((bean) => bean.frozenGroupId)).toEqual(
+        Array<string>(4).fill(group),
+      );
+      expect(roastIndex(beans).byGreenBean.get('green').length).toBe(1);
+    });
+
+    it('clears the group of an opened bag whose portions are all gone', async () => {
+      db.values.set('BEANS', [
+        storedBean('bag', { name: 'Left over', frozenGroupId: 'gone' }),
+        storedBean('b', { name: 'Other' }),
+      ]);
+      await storage.reinitializeStorage();
+
+      expect(await commands.saveEdit('bag', { note: 'x' })).toBeTrue();
+
+      expect(stored('bag').frozenGroupId).toBe('');
     });
 
     it('changes neither bean when it could not be saved', async () => {

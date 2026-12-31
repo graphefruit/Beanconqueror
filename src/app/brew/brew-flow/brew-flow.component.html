@@ -12,7 +12,7 @@
       @let weightIgnored = brew().bar.ignored();
       <div class="first">
         @if (row.main; as main) {
-          @let zeroMain = main === 'pressure' && pressureZeroable();
+          @let zeroMain = main === 'pressure' && brew().canZeroPressure();
           <p class="cell big" [class.ignored]="main === 'weight' && weightIgnored"
              [attr.role]="zeroMain ? 'button' : null" [attr.tabindex]="zeroMain ? 0 : null"
              (click)="zeroMain && zeroPressure()" (keydown.enter)="zeroMain && zeroPressure()"
@@ -42,7 +42,7 @@
       @if (row.side.length) {
         <ul class="side">
           @for (value of row.side; track value) {
-            @let zero = value === 'pressure' && pressureZeroable();
+            @let zero = value === 'pressure' && brew().canZeroPressure();
             <li class="cell" [attr.role]="zero ? 'button' : null" [attr.tabindex]="zero ? 0 : null"
                 (click)="zero && zeroPressure()" (keydown.enter)="zero && zeroPressure()"
                 (keydown.space)="zero && zeroPressure($event)">

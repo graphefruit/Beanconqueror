@@ -141,7 +141,11 @@ export class BeanCommands {
       found = true;
       const edited = toLegacyBean(current);
       Object.assign(edited, changed);
-      Object.assign(edited, frozenFieldsOnEdit(edited, newFrozenId));
+      const others = stored.filter((bean) => bean !== current);
+      Object.assign(
+        edited,
+        frozenFieldsOnEdit(edited, current, others, newFrozenId),
+      );
       const alone = leftAloneInFrozenGroup(edited, stored);
       if (!alone) {
         return [edited];

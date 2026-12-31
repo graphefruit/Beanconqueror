@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
 } from '@angular/core';
@@ -21,31 +23,55 @@ import {
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cloudUploadOutline } from 'ionicons/icons';
+import {
+  analyticsOutline,
+  cloudUploadOutline,
+  optionsOutline,
+  searchOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import {
+  BrewFilterParts,
+  BrewState,
+} from '../../../app/brew/brew-filter/brew-filter-parts';
 import { PlainListDirective } from '../../../directive/plain-list.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { listStatusAnnouncer } from '../../../services/a11y/list-status';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import {
+  BREW_START,
+  brewFilterValues,
+  withoutBrewFilterValue,
+} from '../../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../../stores/brews/brew-list.store';
 import { clockText } from '../../../stores/core/clock-text';
 import { countKey } from '../../../stores/core/count-key';
 import { settingsDay } from '../../../stores/core/value-text';
 import { GraphStore } from '../../../stores/graphs/graph.store';
 import {
+  aboveScale,
+  archivedMatches,
   brewOptions,
+  FILTER_ARCHIVE,
+  FILTER_ONLY,
   filterCount,
+  fromReferenceState,
   graphOptions,
-  NO_REFERENCE_FILTER,
+  leavesOutCurves,
+  noReferenceFilter,
   ReferenceFilter,
   ReferenceFor,
   ReferenceOption,
+  ReferenceStock,
   referenceSuggestions,
   shownOptions,
   SuggestionReason,
+  toReferenceState,
 } from '../../../stores/graphs/reference-choice-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -62,7 +88,9 @@ import {
 import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component';
 import {
   FilterSheetComponent,
+  FilterSheetModel,
   FilterState,
+  FilterStateOption,
 } from '../../ui/filter-sheet/filter-sheet.component';
 import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../ui/sheet/open-sheet';
@@ -109,21 +137,23 @@ interface ChoiceRow {
 
 const ADD_ROLE = 'add';
 const BACK_ROLE = 'back';
-const FILTER_ONLY = 'only';
-const FILTER_ARCHIVE = 'archive';
+const FILTER_BUTTON = '.search-row ion-button.filter';
 
 /**
  * "Choose reference curve" in one sheet, 90 % high: the saved reference,
  * "None" and up to three suggestions on top, below them "All", the curves
  * of the library and the brews with a curve mixed, newest first, with a
- * search and "Filter". A tap takes the curve and closes; at the end the
- * way to add a curve. Opened from
- * the large graph it only shows what is chosen ("View only").
+ * search and "Filter", which narrows the brews as in the brew list. A tap
+ * takes the curve and closes; at the end the way to add a curve. Opened from
+ * the large graph it only shows what is chosen ("View only"). Search and
+ * filters last while the sheet is open.
  */
 @Component({
   selector: 'app-reference-choice-sheet',
+  host: { class: 'bq-page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     IonContent,
     IonIcon,
@@ -142,173 +172,7 @@ const FILTER_ARCHIVE = 'archive';
     VirtualRowDirective,
   ],
   styleUrl: './reference-choice-sheet.component.scss',
-  template: `
-    <app-sheet-head
-      [title]="'CHOOSE_REFERENCE_GRAPH' | translate"
-      [backName]="
-        context().fromView ? ('GRAPH_BACK_TO_VIEW' | translate) : undefined
-      "
-      (closed)="close($event)"
-      (back)="leave(backRole)"
-    >
-      @if (context().viewOnly) {
-        <p class="sub">{{ 'GRAPH_VIEW_ONLY' | translate }}</p>
-      }
-    </app-sheet-head>
-    <ion-content>
-      <!-- Each group holds its radios only; headings, search and "Filter"
-           stand between the groups. -->
-      @if (!narrowed()) {
-        <ion-radio-group
-          [value]="current()"
-          [attr.aria-label]="'CHOOSE_REFERENCE_GRAPH' | translate"
-          (ionChange)="choose($event)"
-          (keydown)="chooseByKey($event)"
-        >
-          <ion-list class="bq-rows bq-choice" inset plainList>
-            @for (row of top(); track row.key) {
-              <ion-item lines="full">
-                <ion-radio
-                  [value]="row.key"
-                  justify="start"
-                  labelPlacement="end"
-                >
-                  <span class="visually-hidden">{{ row.said }}</span>
-                  <span class="name" aria-hidden="true">{{ row.name }}</span>
-                  @if (row.sub) {
-                    <span class="hint" aria-hidden="true">{{ row.sub }}</span>
-                  }
-                </ion-radio>
-              </ion-item>
-            }
-          </ion-list>
-        </ion-radio-group>
-        @if (suggestions().length > 0) {
-          <h2 class="bq-section-title">
-            {{ 'GRAPH_SUGGESTIONS' | translate }}
-          </h2>
-          <ion-radio-group
-            [value]="current()"
-            [attr.aria-label]="'GRAPH_SUGGESTIONS' | translate"
-            (ionChange)="choose($event)"
-            (keydown)="chooseByKey($event)"
-          >
-            <ion-list class="bq-rows bq-choice" inset plainList>
-              @for (row of suggestions(); track row.key) {
-                <ion-item lines="full">
-                  <ion-radio
-                    [value]="row.key"
-                    justify="start"
-                    labelPlacement="end"
-                  >
-                    <span class="visually-hidden">{{ row.said }}</span>
-                    <span class="name" aria-hidden="true">{{ row.name }}</span>
-                    <span class="hint" aria-hidden="true">{{ row.sub }}</span>
-                  </ion-radio>
-                </ion-item>
-              }
-            </ion-list>
-          </ion-radio-group>
-        }
-      }
-      @if (any()) {
-        <h2 class="bq-section-title">{{ 'GRAPH_ALL' | translate }}</h2>
-        <div class="search-row">
-          <ion-searchbar
-            class="bq-search bq-search-pick"
-            [value]="query()"
-            [searchName]="'GRAPH_SEARCH_CURVES' | translate"
-            namePlaceholder
-            [debounce]="0"
-            (ionInput)="query.set($event.detail.value ?? '')"
-          />
-          <app-header-button
-            icon="options-outline"
-            buttonClass="filter"
-            hasPopup="dialog"
-            [count]="filters()"
-            [ariaLabel]="filterSay()"
-            (clicked)="openFilter()"
-          />
-        </div>
-        <app-active-chips
-          [chips]="chips()"
-          [status]="narrowed() ? hits() : ''"
-          (removed)="removeChip($event)"
-          (cleared)="resetFilters()"
-        />
-        @if (all().length === 0) {
-          <app-empty-state
-            icon="search-outline"
-            [text]="'GRAPH_CHOICE_NONE' | translate: { query: query() }"
-            [live]="true"
-          />
-        }
-        <!-- The rows of "All" are the one list, each row a card of its own
-             that only draws its part of the frame. -->
-        <ion-radio-group
-          [value]="current()"
-          [attr.aria-label]="'GRAPH_ALL' | translate"
-          (ionChange)="choose($event)"
-          (keydown)="chooseByKey($event)"
-        >
-          <app-virtual-list
-            [items]="all()"
-            [itemKey]="rowKey"
-            [estimateSize]="64"
-            [clearOfAddButton]="false"
-          >
-            <ng-template [appVirtualRow]="all()" let-row>
-              <ion-list
-                class="bq-rows bq-choice all"
-                inset
-                plainList
-                [class.first]="row.key === ends().first"
-                [class.last]="row.key === ends().last"
-              >
-                <ion-item lines="full">
-                  <ion-radio
-                    [value]="row.key"
-                    justify="start"
-                    labelPlacement="end"
-                  >
-                    <span class="visually-hidden">{{ row.said }}</span>
-                    <span class="name" aria-hidden="true">{{ row.name }}</span>
-                    <span class="hint" aria-hidden="true">{{ row.sub }}</span>
-                  </ion-radio>
-                </ion-item>
-              </ion-list>
-            </ng-template>
-          </app-virtual-list>
-        </ion-radio-group>
-      } @else {
-        <app-empty-state
-          icon="analytics-outline"
-          [text]="'GRAPH_CHOICE_EMPTY' | translate"
-          [action]="'GRAPH_ADD_ELLIPSIS' | translate"
-          (acted)="leave(addRole)"
-        />
-      }
-      @if (any()) {
-        <ion-list class="bq-rows ways" inset>
-          <ion-item
-            lines="none"
-            button
-            detail="false"
-            class="add"
-            (click)="leave(addRole)"
-          >
-            <ion-icon
-              slot="start"
-              name="cloud-upload-outline"
-              aria-hidden="true"
-            />
-            {{ 'GRAPH_ADD_ELLIPSIS' | translate }}
-          </ion-item>
-        </ion-list>
-      }
-    </ion-content>
-  `,
+  templateUrl: './reference-choice-sheet.component.html',
 })
 export class ReferenceChoiceSheetComponent {
   private readonly modalController = inject(ModalController);
@@ -319,6 +183,8 @@ export class ReferenceChoiceSheetComponent {
   private readonly beans = inject(BeanStore);
   private readonly preparations = inject(PreparationStore);
   private readonly settings = inject(SettingsStore).settings;
+  private readonly parts = inject(BrewFilterParts);
+  private readonly injector = inject(Injector);
   private readonly t = appText();
   private readonly language = appLanguage();
 
@@ -329,7 +195,12 @@ export class ReferenceChoiceSheetComponent {
   protected readonly rowKey = (row: ChoiceRow): string => row.key;
 
   protected readonly query = signal('');
-  protected readonly filter = signal<ReferenceFilter>(NO_REFERENCE_FILTER);
+  /** As the brew list: a search through all brews is not for every keystroke. */
+  protected readonly searchDebounce = 300;
+  private readonly maxRating = computed(() => this.settings().brew_rating);
+  protected readonly filter = signal<ReferenceFilter>(
+    noReferenceFilter(this.maxRating()),
+  );
 
   protected readonly current = computed(
     () => this.context().current ?? NO_REFERENCE,
@@ -352,6 +223,12 @@ export class ReferenceChoiceSheetComponent {
       method: (uuid) => methods.get(uuid) ?? '',
     });
   });
+  private readonly stock = computed((): ReferenceStock => ({
+    graphs: this.graphOptions(),
+    brews: this.brewOptions(),
+    references: this.brews.references(),
+    maxRating: this.maxRating(),
+  }));
   private readonly byKey = computed(
     () =>
       new Map(
@@ -398,24 +275,43 @@ export class ReferenceChoiceSheetComponent {
         ...this.suggested().map((one) => one.option.key),
       ]),
   );
-  protected readonly filters = computed(() => filterCount(this.filter()));
+  protected readonly filters = computed(() =>
+    filterCount(this.filter(), this.maxRating()),
+  );
   protected readonly narrowed = computed(
     () => this.query().trim() !== '' || this.filters() > 0,
   );
   private readonly shown = computed(() =>
-    shownOptions(
-      this.graphOptions(),
-      this.brewOptions(),
-      this.filter(),
-      this.query(),
-      this.topKeys(),
-    ),
+    shownOptions(this.stock(), this.filter(), this.query(), this.topKeys()),
   );
   protected readonly all = computed((): ChoiceRow[] =>
     this.shown().map((one) => this.row(one, '')),
   );
   /** "6 results", "No results". */
   protected readonly hits = computed(() => this.hitsOf(this.shown().length));
+
+  /** Without a row: what was not found, and the way to what the archive has of it. */
+  protected readonly empty = computed(() => {
+    if (this.shown().length > 0) {
+      return undefined;
+    }
+    const query = this.query().trim();
+    const archived = this.archivedNote(this.filter());
+    const text = query
+      ? this.t('GRAPH_CHOICE_NONE', { query })
+      : this.filters() > 0
+        ? this.t('GRAPH_CHOICE_NONE_FILTERED')
+        : '';
+    // Every current curve is on top: nothing is missing but the archive.
+    if (text === '' && archived === '') {
+      return undefined;
+    }
+    return {
+      text: text || archived,
+      note: text ? archived : '',
+      action: archived ? this.t('GRAPH_WITH_ARCHIVE') : '',
+    };
+  });
 
   protected readonly chips = computed((): ActiveChip[] => [
     ...(this.filter().onlyCurves
@@ -424,6 +320,12 @@ export class ReferenceChoiceSheetComponent {
     ...(this.filter().withArchive
       ? [{ key: FILTER_ARCHIVE, label: this.t('GRAPH_WITH_ARCHIVE') }]
       : []),
+    ...brewFilterValues(this.filter().brews, BREW_START, this.maxRating()).map(
+      (value) => ({
+        key: value.key,
+        label: this.parts.chipLabel(value, this.filter().brews.rating),
+      }),
+    ),
   ]);
 
   protected readonly filterSay = computed(() => {
@@ -444,7 +346,12 @@ export class ReferenceChoiceSheetComponent {
   }));
 
   public constructor() {
-    addIcons({ cloudUploadOutline });
+    addIcons({
+      analyticsOutline,
+      cloudUploadOutline,
+      optionsOutline,
+      searchOutline,
+    });
   }
 
   /**
@@ -496,58 +403,27 @@ export class ReferenceChoiceSheetComponent {
   }
 
   /**
-   * The sheet "Filter" over this one: only the curves of the library, with
-   * the archive, and the order of the dates. Its count is the count of "All"
-   * for what it shows, worked out as the list does.
+   * The sheet "Sort and filter" over this one: the order of the dates, only
+   * the curves of the library, with the archive, and what the brew list
+   * filters by. Its count is the count of "All" for what it shows, worked
+   * out as the list does.
    */
   protected async openFilter(): Promise<void> {
-    const filter = this.filter();
-    const count = (state: FilterState) =>
-      shownOptions(
-        this.graphOptions(),
-        this.brewOptions(),
-        this.filterOf(state),
-        this.query(),
-        this.topKeys(),
-      ).length;
     const chosen = await FilterSheetComponent.open(
       this.modalController,
       this.platform.is('tablet'),
-      {
-        sorts: [{ value: 'date', label: this.t('GRAPH_SORT_DATE') }],
-        orders: () => [
-          this.t('GRAPH_NEWEST_FIRST'),
-          this.t('GRAPH_OLDEST_FIRST'),
-        ],
-        only: [
-          {
-            value: FILTER_ONLY,
-            label: this.t('GRAPH_ONLY_CURVES'),
-            count: this.graphOptions().filter((one) => !one.archived).length,
-          },
-          {
-            value: FILTER_ARCHIVE,
-            label: this.t('GRAPH_WITH_ARCHIVE'),
-            count: [...this.byKey().values()].filter((one) => one.archived)
-              .length,
-          },
-        ],
-        groups: [],
-        result: (state) => this.hitsOf(count(state)),
-      },
-      {
-        sort: 'date',
-        reversed: filter.oldestFirst,
-        only: [
-          ...(filter.onlyCurves ? [FILTER_ONLY] : []),
-          ...(filter.withArchive ? [FILTER_ARCHIVE] : []),
-        ],
-        picked: [],
-      },
+      this.filterModel(),
+      toReferenceState(this.filter(), this.maxRating()),
     );
     if (chosen) {
       this.filter.set(this.filterOf(chosen));
     }
+  }
+
+  /** The archive too, from the list that found nothing without it. */
+  protected showArchive(): void {
+    this.filter.update((filter) => ({ ...filter, withArchive: true }));
+    this.focusOn(`app-active-chips [data-key="${FILTER_ARCHIVE}"]`);
   }
 
   protected removeChip(key: string): void {
@@ -556,16 +432,110 @@ export class ReferenceChoiceSheetComponent {
       ...filter,
       ...(key === FILTER_ONLY ? { onlyCurves: false } : {}),
       ...(key === FILTER_ARCHIVE ? { withArchive: false } : {}),
+      brews: withoutBrewFilterValue(
+        filter.brews,
+        BREW_START,
+        this.maxRating(),
+        key,
+      ).filter,
     }));
     this.status.removed(label);
+    if (this.chips().length === 0) {
+      this.focusOn(FILTER_BUTTON);
+    }
   }
 
   protected resetFilters(): void {
-    this.filter.update((filter) => ({
-      ...NO_REFERENCE_FILTER,
-      oldestFirst: filter.oldestFirst,
+    this.filter.update(({ oldestFirst }) => ({
+      ...noReferenceFilter(this.maxRating()),
+      oldestFirst,
     }));
     this.status.removed(this.t('LIST_FILTER_RESET_ALL'));
+    this.focusOn(FILTER_BUTTON);
+  }
+
+  private filterModel(): FilterSheetModel {
+    return {
+      sorts: [
+        { value: BREW_SORT_AFTER.BREW_DATE, label: this.t('GRAPH_SORT_DATE') },
+      ],
+      orders: () => [
+        this.t('GRAPH_NEWEST_FIRST'),
+        this.t('GRAPH_OLDEST_FIRST'),
+      ],
+      only: this.boxes(this.filter().withArchive),
+      groups: [],
+      ...this.parts.sections(),
+      counts: (state) =>
+        new Map(
+          this.boxes(this.filterOf(state).withArchive).map((box) => [
+            box.value,
+            box.count,
+          ]),
+        ),
+      result: (state) =>
+        this.hitsOf(
+          shownOptions(
+            this.stock(),
+            this.filterOf(state),
+            this.query(),
+            this.topKeys(),
+          ).length,
+        ),
+      note: (state) => this.noteOf(this.filterOf(state)),
+    };
+  }
+
+  /** The boxes under "Filter"; only that of the archive counts what is archived whether it is ticked or not. */
+  private boxes(withArchive: boolean): FilterStateOption[] {
+    const within = (one: ReferenceOption) => withArchive || !one.archived;
+    const brews = this.brewOptions().filter(within);
+    const count = (state: BrewState) =>
+      brews.filter((one) => one.row[state] === true).length;
+    return [
+      {
+        value: FILTER_ONLY,
+        label: this.t('GRAPH_ONLY_CURVES'),
+        count: this.graphOptions().filter(within).length,
+      },
+      {
+        value: FILTER_ARCHIVE,
+        label: this.t('GRAPH_WITH_ARCHIVE'),
+        count: [...this.byKey().values()].filter((one) => one.archived).length,
+      },
+      ...this.parts.boxes(['favourite', 'best_brew'], count),
+    ];
+  }
+
+  /** One sentence at most: what is archived, above the scale, or left out. */
+  private noteOf(filter: ReferenceFilter): string {
+    return (
+      this.archivedNote(filter) ||
+      this.parts.ratingNote(filter.brews, () =>
+        aboveScale(this.stock(), filter, this.query()),
+      ) ||
+      (leavesOutCurves(this.stock(), filter, this.query())
+        ? this.t('GRAPH_FILTER_NO_CURVES')
+        : '')
+    );
+  }
+
+  /** "3 more in the archive"; empty with the archive or without a match. */
+  private archivedNote(filter: ReferenceFilter): string {
+    const count = archivedMatches(
+      this.stock(),
+      filter,
+      this.query(),
+      this.topKeys(),
+    );
+    const text = countKey('GRAPH_FILTER_IN_ARCHIVE', count, this.language());
+    return count > 0 ? this.t(text.key, text.params) : '';
+  }
+
+  private focusOn(selector: string): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
+    );
   }
 
   private chosen(key: string): Chosen {
@@ -574,11 +544,9 @@ export class ReferenceChoiceSheetComponent {
   }
 
   private filterOf(state: FilterState): ReferenceFilter {
-    return {
-      onlyCurves: state.only.includes(FILTER_ONLY),
-      withArchive: state.only.includes(FILTER_ARCHIVE),
-      oldestFirst: state.reversed,
-    };
+    return fromReferenceState(state, this.maxRating(), (tool) =>
+      this.parts.methodOfTool(tool),
+    );
   }
 
   private hitsOf(count: number): string {

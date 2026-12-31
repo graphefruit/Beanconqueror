@@ -4,7 +4,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
 import { amount, FreezeIds, freezeRest } from './bean-freeze-rules';
 import { segmentOf } from './bean-list-rules';
-import { beanAgeInDays, isFrozen } from './bean-rules';
+import { isFrozen, shownAgeInDays } from './bean-rules';
 import { splitBean } from './bean-split-rules';
 
 /**
@@ -144,7 +144,7 @@ export interface ThawAge {
   readonly counted: number;
 }
 
-/** The age a bean has once thawed `now`; undefined without a roast date. */
+/** The age a bean has once thawed `now`; undefined where it has none to show. */
 export function thawAge(
   bean: Pick<
     StoredBean,
@@ -152,10 +152,15 @@ export function thawAge(
   >,
   now: number,
 ): ThawAge | undefined {
-  if (!bean.roastingDate || !bean.frozenDate) {
+  const date = new Date(now).toISOString();
+  const days = shownAgeInDays(
+    { ...bean, finished: false, unfrozenDate: date },
+    now,
+    undefined,
+  );
+  if (days === undefined || !bean.frozenDate) {
     return undefined;
   }
-  const date = new Date(now).toISOString();
   const frozenDays = Math.max(
     0,
     moment(now)
@@ -163,11 +168,7 @@ export function thawAge(
       .diff(moment(bean.frozenDate).startOf('day'), 'days'),
   );
   return {
-    days: beanAgeInDays(
-      { ...bean, finished: false, unfrozenDate: date },
-      now,
-      undefined,
-    ),
+    days,
     frozenDays,
     counted: Math.floor(frozenDays / 90),
   };

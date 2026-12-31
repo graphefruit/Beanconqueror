@@ -1,5 +1,25 @@
+import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
+import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
-import type { BrewListRow, SegmentedRows } from '../brews/brew-list-rules';
+import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
+import { foldSearchText } from '../../services/beanSortFilterHelper/fold-search-text';
+import {
+  BrewListRow,
+  BrewReferences,
+  countAboveRatingScale,
+  matchesFilter,
+  search,
+  SegmentedRows,
+} from '../brews/brew-list-rules';
+import {
+  BREW_START,
+  brewFilterCount,
+  BrewFilterState,
+  defaultBrewFilter,
+  fromBrewFilterState,
+  toBrewFilterState,
+} from '../brews/brew-list-view-rules';
+import { DeepReadonly } from '../core/read-only';
 import { numberField } from '../core/stored-entry-fields';
 
 /**
@@ -25,12 +45,12 @@ export interface ReferenceOption {
   /** The preparation method of the brew; empty for a curve. */
   readonly method: string;
   readonly archived: boolean;
-  /** The words the search finds it by, in lower case. */
-  readonly search: string;
 }
 
 /** A brew as option, with what the suggestions compare. */
 export interface ReferenceBrew extends ReferenceOption {
+  /** What the filters and the search of the brew list read. */
+  readonly row: BrewListRow;
   readonly beans: readonly string[];
   readonly methodId: string;
   readonly best: boolean;
@@ -52,13 +72,67 @@ export interface ReferenceFilter {
   /** Archived curves and brews of archived beans, grinders or methods too. */
   readonly withArchive: boolean;
   readonly oldestFirst: boolean;
+  /**
+   * What narrows the brews, as in the brew list; `chart_data` is never set,
+   * as every brew here has a curve.
+   */
+  readonly brews: DeepReadonly<IBrewPageFilter>;
 }
 
-export const NO_REFERENCE_FILTER: ReferenceFilter = {
-  onlyCurves: false,
-  withArchive: false,
-  oldestFirst: false,
-};
+/** Nothing left out but the archive, the newest first. */
+export function noReferenceFilter(maxRating: number): ReferenceFilter {
+  return {
+    onlyCurves: false,
+    withArchive: false,
+    oldestFirst: false,
+    brews: defaultBrewFilter(maxRating),
+  };
+}
+
+/** The boxes of the choice among those of the brews, also the keys of their chips. */
+export const FILTER_ONLY = 'only';
+export const FILTER_ARCHIVE = 'archive';
+
+/** The filter as the sheet "Sort and filter" shows it. */
+export function toReferenceState(
+  filter: ReferenceFilter,
+  maxRating: number,
+): BrewFilterState {
+  const brews = toBrewFilterState(
+    filter.brews,
+    {
+      sort_after: BREW_SORT_AFTER.BREW_DATE,
+      sort_order: BREW_SORT_ORDER.DESCENDING,
+    },
+    BREW_START,
+    maxRating,
+  );
+  return {
+    ...brews,
+    // The sheet offers no states to show together: the archive is a box.
+    show: undefined,
+    reversed: filter.oldestFirst,
+    only: [
+      ...(filter.onlyCurves ? [FILTER_ONLY] : []),
+      ...(filter.withArchive ? [FILTER_ARCHIVE] : []),
+      ...brews.only,
+    ],
+  };
+}
+
+/** What the sheet chose; `methodOf` names the method of an accessory. */
+export function fromReferenceState(
+  state: BrewFilterState,
+  maxRating: number,
+  methodOf: (tool: string) => string | undefined,
+): ReferenceFilter {
+  return {
+    onlyCurves: state.only.includes(FILTER_ONLY),
+    withArchive: state.only.includes(FILTER_ARCHIVE),
+    oldestFirst: state.reversed,
+    brews: fromBrewFilterState(state, maxRating, methodOf).filter,
+  };
+}
 
 /** The brew a curve is chosen for: the suggestions are like it. */
 export interface ReferenceFor {
@@ -128,7 +202,6 @@ export function graphOptions(
     seconds: 0,
     method: '',
     archived: !!graph.finished,
-    search: (graph.name ?? '').toLowerCase(),
   }));
 }
 
@@ -162,7 +235,7 @@ function brewOption(
     seconds: numberField(row.raw, 'brew_time'),
     method,
     archived,
-    search: `${name} ${method} ${row.note}`.toLowerCase(),
+    row,
     beans,
     methodId,
     best: row.best_brew === true,
@@ -235,33 +308,127 @@ export function referenceSuggestions(
   return suggestions;
 }
 
+/** The curves to choose from and what the filters and the search need. */
+export interface ReferenceStock {
+  readonly graphs: readonly ReferenceOption[];
+  readonly brews: readonly ReferenceBrew[];
+  readonly references: BrewReferences;
+  /** The top of the rating scale. */
+  readonly maxRating: number;
+}
+
 /**
- * What "All" lists: by the search and the filters, newest first unless the
- * filter turns it round. Without search and filter the rows already on top
- * (`top`: the saved one and the suggestions) are left out, so the count of
- * the list is the count of these rows, whatever was shown before.
+ * Whether something narrows the brews. The curves of the library have no
+ * bean, grinder or rating, so none of them fits then.
  */
-export function shownOptions(
-  graphs: readonly ReferenceOption[],
-  brews: readonly ReferenceOption[],
+function narrowsBrews(filter: ReferenceFilter, maxRating: number): boolean {
+  return brewFilterCount(filter.brews, BREW_START, maxRating) > 0;
+}
+
+/** How many filters are set, for the count on the filter button. */
+export function filterCount(
+  filter: ReferenceFilter,
+  maxRating: number,
+): number {
+  return (
+    Number(filter.onlyCurves) +
+    Number(filter.withArchive) +
+    brewFilterCount(filter.brews, BREW_START, maxRating)
+  );
+}
+
+function graphsFound(
+  { graphs }: ReferenceStock,
+  query: string,
+): readonly ReferenceOption[] {
+  const wanted = foldSearchText(query.trim());
+  return graphs.filter((one) =>
+    foldSearchText(String(one.name ?? '')).includes(wanted),
+  );
+}
+
+/**
+ * The curves and brews that fit the filters and the search, the archived
+ * too. Only without search and filter the rows already on top (`top`: the
+ * saved one and the suggestions) are left out.
+ */
+function matching(
+  stock: ReferenceStock,
   filter: ReferenceFilter,
   query: string,
   top: ReadonlySet<string>,
 ): ReferenceOption[] {
-  const term = query.trim().toLowerCase();
-  const narrowed = term !== '' || filter.onlyCurves || filter.withArchive;
-  const all = filter.onlyCurves ? graphs : [...graphs, ...brews];
-  const shown = all.filter(
-    (one) =>
-      (filter.withArchive || !one.archived) &&
-      (term === '' || one.search.includes(term)) &&
-      (narrowed || !top.has(one.key)),
-  );
-  shown.sort(newestFirst);
+  const { brews, references, maxRating } = stock;
+  const rows = filter.onlyCurves
+    ? []
+    : brews
+        .map((one) => one.row)
+        .filter((row) => matchesFilter(row, filter.brews, maxRating));
+  const found = new Set(search(rows, query.trim(), references));
+  const fitting = [
+    ...(narrowsBrews(filter, maxRating) ? [] : graphsFound(stock, query)),
+    ...brews.filter((one) => found.has(one.row)),
+  ];
+  return query.trim() !== '' || filterCount(filter, maxRating) > 0
+    ? fitting
+    : fitting.filter((one) => !top.has(one.key));
+}
+
+/**
+ * What "All" lists: by the search and the filters, newest first unless the
+ * filter turns it round. The count of the list is the count of these rows,
+ * whatever was shown before.
+ */
+export function shownOptions(
+  stock: ReferenceStock,
+  filter: ReferenceFilter,
+  query: string,
+  top: ReadonlySet<string>,
+): ReferenceOption[] {
+  const shown = matching(stock, filter, query, top)
+    .filter((one) => filter.withArchive || !one.archived)
+    .sort(newestFirst);
   return filter.oldestFirst ? shown.reverse() : shown;
 }
 
-/** How many filters are set, for the count on the filter button. */
-export function filterCount(filter: ReferenceFilter): number {
-  return Number(filter.onlyCurves) + Number(filter.withArchive);
+/** How many more fit in the archive, while the archive is left out. */
+export function archivedMatches(
+  stock: ReferenceStock,
+  filter: ReferenceFilter,
+  query: string,
+  top: ReadonlySet<string>,
+): number {
+  return filter.withArchive
+    ? 0
+    : matching(stock, filter, query, top).filter((one) => one.archived).length;
+}
+
+/** The brews a range of ratings hides only because they lie above the scale. */
+export function aboveScale(
+  { brews, references, maxRating }: ReferenceStock,
+  filter: ReferenceFilter,
+  query: string,
+): number {
+  const rows = filter.onlyCurves
+    ? []
+    : brews
+        .filter((one) => filter.withArchive || !one.archived)
+        .map((one) => one.row);
+  return countAboveRatingScale(
+    search(rows, query.trim(), references),
+    filter.brews,
+    maxRating,
+  );
+}
+
+/** Whether curves of the library are missing because something narrows the brews. */
+export function leavesOutCurves(
+  stock: ReferenceStock,
+  filter: ReferenceFilter,
+  query: string,
+): boolean {
+  return (
+    narrowsBrews(filter, stock.maxRating) &&
+    graphsFound(stock, query).some((one) => filter.withArchive || !one.archived)
+  );
 }

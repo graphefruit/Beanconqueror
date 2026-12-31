@@ -65,6 +65,12 @@ function text(read: () => string | number | undefined): string {
   }
 }
 
+/** The age of the bean on the day of the brew; none where the dates give a negative one. */
+function beanAge(brew: Brew): number | undefined {
+  const days = brew.getCalculatedBeanAge();
+  return days < 0 ? undefined : days;
+}
+
 /**
  * The picture of a brew to share: the brew card as the app shows it, the
  * graph below it with the names of its curves, in a colour of choice and with
@@ -306,7 +312,7 @@ export class BrewShareComponent implements OnInit {
           brew.getFormattedTotalCoffeeFirstDripTime(language),
         ),
         water: text(() => brew.getWater().name),
-        beanAge: text(() => brew.getCalculatedBeanAge()),
+        beanAge: text(() => beanAge(brew)),
         tools: brew.method_of_preparation_tools.map((uuid) =>
           text(() => brew.getPreparationToolName(uuid)),
         ),

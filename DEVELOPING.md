@@ -1237,6 +1237,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A brew card in a view: rating in the head, compact line, recipe pairs   | `brewCardView()`                                                       | `src/app/brew/brew-card/brew-card-texts.ts`                   |
 | The values of a card as a grid (columns by the card's width)            | `app-card-values` (pairs, `hiddenIn`), `fullAmong()`, `valuesAsList()` | `src/components/ui/card-values/`                              |
 | A brew card in a list with the heads of its day, opening and actions    | `app-brew-card-row`, `BrewCards`                                       | `src/app/brew/brew-card-row/`                                 |
+| Filter brews in the sheet of a list: properties, rating, boxes, chips   | `BrewFilterParts`                                                      | `src/app/brew/brew-filter/brew-filter-parts.ts`               |
 | Heads of days and months of the brew list sorted by date                | `withDayHeads()` (in the first card row of a day), `app-brew-day-head` | `brew-list-view-rules.ts`, `src/app/brew/brew-day-head/`      |
 | Day and month of a time on this device; a stored time made safe         | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                             | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |

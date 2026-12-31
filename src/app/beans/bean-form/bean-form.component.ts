@@ -86,6 +86,7 @@ import {
   roastValues,
   storedText as textOf,
 } from '../../../stores/beans/bean-page-rules';
+import { roastDateAhead } from '../../../stores/beans/bean-rules';
 import { beanRatingControl } from '../../../stores/beans/bean-sheet-rules';
 import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
 import {
@@ -568,6 +569,19 @@ export class BeanFormComponent {
   protected readonly dates = computed(
     () => this.draft() as Readonly<Record<string, unknown>>,
   );
+  /**
+   * A roast date in the future is an error, but only a hint on a bean stored
+   * with it, so its other fields can still be changed.
+   */
+  protected readonly roastDateNote = computed(() => {
+    const date = this.draft().roastingDate;
+    const note = roastDateAhead(date, this.clock.today())
+      ? 'BEAN_ROAST_DATE_FUTURE'
+      : '';
+    return this.editing() && date === this.start().roastingDate
+      ? { error: '', hint: note }
+      : { error: note, hint: '' };
+  });
   protected readonly dateFormat = computed(() => this.settings().date_format);
 
   protected readonly roastingTypes = ROASTING_TYPES;
@@ -844,6 +858,14 @@ export class BeanFormComponent {
       this.nameMissing.set(true);
       this.announcer.announce(this.text('BEAN.VALIDATION.NAME_REQUIRED'));
       this.focus('#bean-form-name input, #bean-form-name textarea');
+      return;
+    }
+    // The day may have changed since the clock last ticked.
+    this.clock.tick();
+    const { error } = this.roastDateNote();
+    if (error) {
+      this.announcer.announce(this.text(error));
+      this.focus('#bean-form-roastingDate .date');
       return;
     }
     const fields = changedFields(this.start(), {

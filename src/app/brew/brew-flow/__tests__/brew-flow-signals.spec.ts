@@ -142,6 +142,7 @@ describe('BrewFlowComponent from signals', () => {
 
   it('sets the pressure of a pressure sensor to zero on a tap or a key', () => {
     brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
+    brew.canZeroPressure.set(true);
     fixture.detectChanges();
     expect(element().querySelectorAll('[role=button]').length).toBe(1);
     const pressure = element().querySelector<HTMLElement>(
@@ -215,8 +216,8 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('[data-value=weight]')).toBe('18.4');
   });
 
-  it('leaves the pressure of a machine alone when it is tapped', () => {
-    brew.supply({ weight: 'machine', pressure: 'machine' });
+  it('leaves the pressure alone when it is tapped, where nothing sets it to zero', () => {
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
     expect(values()).toEqual(['weight', 'flow', 'pressure']);
     expect(element().querySelector('[role=button]')).toBeNull();
