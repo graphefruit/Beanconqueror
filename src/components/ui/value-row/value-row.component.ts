@@ -10,6 +10,8 @@ export interface ValuePair {
   readonly said?: string;
   /** A rating: a star in brass leads the number. */
   readonly star?: boolean;
+  /** A date, which is text: the digits font is for figures. */
+  readonly date?: boolean;
 }
 
 /**
@@ -26,13 +28,13 @@ export interface ValuePair {
       <span class="pair">
         <span class="label">{{ pair.label | translate }}</span>
         @if (pair.said) {
-          <span class="value"
+          <span class="value" [class.date]="pair.date"
             ><span aria-hidden="true">{{ pair.value }}</span
             ><span class="visually-hidden">{{ pair.said }}</span></span
           >
         } @else {
           <!-- prettier-ignore -->
-          <span class="value">@if (pair.star) {<span class="star">★</span>&ngsp;}{{ pair.value }}</span>
+          <span class="value" [class.date]="pair.date">@if (pair.star) {<span class="star">★</span>&ngsp;}{{ pair.value }}</span>
         }
       </span>
     }

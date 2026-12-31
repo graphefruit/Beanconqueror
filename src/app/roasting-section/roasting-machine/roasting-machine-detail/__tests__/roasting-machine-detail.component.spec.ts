@@ -70,6 +70,8 @@ describe('RoastingMachineDetailComponent', () => {
       ['Roast quantity', '1,180 g green beans'],
       ['Last roasted', 'Dec 12'],
     ]);
+    expect(element().querySelectorAll('app-value-row .date').length).toBe(1);
+    expect(text('app-value-row .date [aria-hidden]')).toMatch(/^Dec\s12$/);
     // One roast without green bean weight counts, adds nothing, and is named.
     expect(text('.without')).toBe('1 roast without green bean weight');
   });

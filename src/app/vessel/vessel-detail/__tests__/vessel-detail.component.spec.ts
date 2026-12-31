@@ -100,6 +100,9 @@ describe('VesselDetailComponent', () => {
       'NAV_BREWS: 0',
       'LAST_USE: –',
     ]);
+    expect(
+      element().querySelector('app-value-row .date [aria-hidden]').textContent,
+    ).toBe('–');
     expect(element().querySelectorAll('ion-item').length).toBe(0);
   });
 

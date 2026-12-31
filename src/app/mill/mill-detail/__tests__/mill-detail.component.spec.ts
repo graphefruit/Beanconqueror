@@ -120,6 +120,7 @@ describe('MillDetailComponent', () => {
     const values = texts(element, 'app-value-row .value');
     expect(values[0]).toBe('2');
     expect(values[2]).toBe('16');
+    expect(texts(element, 'app-value-row .date')).toEqual([values[1]]);
     expect(element.querySelector('.note')?.textContent).toBe('Two\nlines');
     // No burrs section for a grinder with one set of burrs.
     expect(texts(element, 'h2')).not.toContain('Burrs');

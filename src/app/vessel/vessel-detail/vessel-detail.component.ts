@@ -139,6 +139,7 @@ export class VesselDetailComponent {
         label: 'LAST_USE',
         value: last?.shown ?? '–',
         said: last?.said ?? none,
+        date: true,
       },
     ];
   });

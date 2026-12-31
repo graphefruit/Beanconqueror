@@ -127,4 +127,27 @@ describe('ValueRowComponent', () => {
       'rgb(1, 2, 3)',
     );
   });
+
+  it('keeps a date in the font of text', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.values.set([
+      { label: 'LAST', value: '26.02.2026', date: true },
+      { label: 'DRY', value: '26.02.2026', said: '26 February', date: true },
+      { label: 'BREWS', value: '12' },
+    ]);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--bq-font-family-digits', 'Digits');
+    host.style.fontFamily = 'Text';
+
+    expect(
+      [...host.querySelectorAll('.value')].map(
+        (value) => getComputedStyle(value).fontFamily,
+      ),
+    ).toEqual(['Text', 'Text', 'Digits']);
+  });
 });

@@ -253,6 +253,7 @@ export class MillDetailComponent {
             (key) => this.t(key),
             moment(this.today()),
           ) ?? '–',
+        date: true,
       },
       { label: 'LAST_USED_GRIND_SIZE_SETTING', value: facts.lastGrind ?? '–' },
     ];
