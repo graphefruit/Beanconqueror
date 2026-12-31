@@ -55,11 +55,12 @@ describe('ThumbComponent', () => {
     await settle();
   });
 
-  it('is a sand tile of 40 with corners of 10, hidden from screen readers', () => {
+  it('is a sand tile of 40 with corners of 12, hidden from screen readers', () => {
+    thumb().style.setProperty('--bq-radius-tile', '12px');
     const style = getComputedStyle(thumb());
     expect(style.width).toBe('40px');
     expect(style.height).toBe('40px');
-    expect(style.borderRadius).toBe('10px');
+    expect(style.borderRadius).toBe('12px');
     expect(style.backgroundColor).toBe('rgb(243, 233, 220)');
     expect(thumb().getAttribute('aria-hidden')).toBe('true');
   });

@@ -30,7 +30,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.bare]': 'bare()' },
   styles: `
-    /* A card: 16 round, 14 by 16 inside. */
+    /* A card: 12 round, 14 by 16 inside. */
     :host {
       display: block;
       padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2) var(--bq-space-4);

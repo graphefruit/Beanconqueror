@@ -1381,7 +1381,6 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     ion-list.bq-rows {
       --row-reach: calc(var(--bq-space-1) * 2.5);
-      --bq-radius-card: var(--bq-radius-tile);
       margin-inline: calc(var(--bq-gutter) - var(--row-reach));
       border: 0;
       box-shadow: none;
@@ -1463,7 +1462,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     // app.scss squares every modal on wide screens (--border-radius with
     // !important), so the dialog is rounded on its part.
     &::part(content) {
-      border-radius: var(--bq-radius-card);
+      border-radius: var(--bq-radius-sheet);
     }
   }
 
@@ -1497,7 +1496,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     --backdrop-opacity: var(--ion-backdrop-opacity);
 
     &::part(content) {
-      border-radius: var(--bq-radius-card);
+      border-radius: var(--bq-radius-sheet);
     }
   }
 

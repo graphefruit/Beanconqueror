@@ -1,6 +1,6 @@
 @use '../../../theme/bq-mode-colours' as mode;
 
-// 40 (a row sets its own size) with a radius of 10 at every text size, no
+// 40 (a row sets its own size) with a radius of 12 at every text size, no
 // frame, no shadow. Sand and the light roles of the drawings in both modes:
 // never a dark tile.
 :host {
@@ -13,7 +13,7 @@
   width: var(--bq-thumb-size, 40px);
   height: var(--bq-thumb-size, 40px);
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--bq-radius-tile);
   background: var(--il-kachel);
   // An outline drawn in the colour of the icons, as the drop, in ink: the
   // light icons of dark mode would vanish on the sand.
@@ -60,7 +60,6 @@ img {
   container-type: size;
   // No larger than the tile, or a drawing that reaches beyond it would leave its middle.
   grid-template: 100% / 100%;
-  border-radius: var(--bq-radius-tile);
   background: var(--bq-tile);
 
   ion-icon,

@@ -11,7 +11,7 @@ let nextId = 0;
   selector: 'app-detail-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    /* A card: 16 round, 14 by 16 inside, 10 below. */
+    /* A card: 12 round, 14 by 16 inside, 10 below. */
     :host {
       display: block;
       margin-block-start: calc(var(--bq-space-2) + var(--bq-space-1) / 2);

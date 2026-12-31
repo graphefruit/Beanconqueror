@@ -7,7 +7,7 @@
 // One frame around tabs, fields and totals, so they read as one thing.
 .bean-parts {
   border: 2px solid var(--ion-color-accent);
-  border-radius: 12px;
+  border-radius: var(--bq-radius-tile);
   overflow: hidden;
   background: var(--ion-card-background);
 
@@ -72,7 +72,7 @@
   // A tab cut off at the edge still reads as a tab.
   border: 2px solid rgba(var(--ion-color-accent-rgb), 0.3);
   border-bottom: 0;
-  border-radius: 10px 10px 0 0;
+  border-radius: var(--bq-radius-tile) var(--bq-radius-tile) 0 0;
   background: transparent;
   color: var(--ion-text-color);
   font: inherit;

@@ -191,6 +191,37 @@ describe('the call to action colour', () => {
   });
 });
 
+describe('the corners', () => {
+  test('are 16 on a sheet and 12 on all that holds something', () => {
+    const corner = (name: string) => token('light', `--bq-radius-${name}`);
+
+    assert.equal(corner('sheet'), '16px');
+    for (const name of ['card', 'field', 'tile', 'overlay']) {
+      assert.equal(corner(name), '12px', name);
+    }
+  });
+
+  test('of the building blocks come from the tokens, but for a circle', () => {
+    const folder = 'src/components/ui';
+    const own = (
+      readdirSync(join(ROOT, folder), { recursive: true }) as string[]
+    )
+      .filter((path) => /\.(scss|component\.ts)$/.test(path))
+      .flatMap((path) =>
+        [
+          ...read(join(folder, path)).matchAll(
+            /(?:border(?:-[a-z]+)*|--border)-radius:\s*([^;]+);/g,
+          ),
+        ]
+          .map(([, value]) => value)
+          .filter((value) => /\d(px|rem|em)\b/.test(value))
+          .map((value) => `${path}: ${value}`),
+      );
+
+    assert.deepEqual(own, []);
+  });
+});
+
 describe('contrast of the token pairs (WCAG AA)', () => {
   const GROUNDS = ['--bq-surface-page', '--bq-surface-card'];
   const PAIRS: Pair[] = [
