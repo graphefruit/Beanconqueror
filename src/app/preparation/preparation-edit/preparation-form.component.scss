@@ -130,15 +130,9 @@ ion-list.bq-rows.type-rows ion-item.after-tile {
   display: flex;
   // At large text the button moves below the heading instead of being cut off.
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: 0 var(--bq-space-3);
-
-  // The button stands beside the heading, in the room around it.
-  ion-button {
-    margin-block: 0;
-    margin-inline: calc(var(--bq-space-1) * -1);
-  }
 
   .bq-section-title {
     padding-inline: 0;

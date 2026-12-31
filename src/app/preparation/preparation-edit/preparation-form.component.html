@@ -115,13 +115,13 @@
       <div class="tools-head">
         <h2 class="bq-section-title" id="preparation-form-tools-title">{{ 'PREPARATION_FORM_TOOLS' | translate }}</h2>
         @if (mode() === 'edit') {
-          <ion-button
+          <button
+            type="button"
             id="preparation-form-tools-manage"
-            class="bq-text"
-            fill="clear"
+            class="bq-textlink"
             [attr.aria-label]="'PREPARATION_FORM_TOOLS_MANAGE_SAY' | translate"
             (click)="manageTools()"
-            >{{ 'PREPARATION_FORM_TOOLS_MANAGE' | translate }}</ion-button
+            >{{ 'PREPARATION_FORM_TOOLS_MANAGE' | translate }}</button
           >
         }
       </div>
