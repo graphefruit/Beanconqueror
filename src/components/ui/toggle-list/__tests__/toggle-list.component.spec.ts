@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideIonicAngular } from '@ionic/angular';
+
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { ReorderMove } from '../../../reorder-buttons/reorder-buttons.component';
@@ -60,7 +62,10 @@ describe('ToggleListComponent', () => {
   }
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    TestBed.configureTestingModule({
+      // Ionic draws a switch only once it knows its mode.
+      providers: [provideIonicAngular(), provideTranslateService()],
+    });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', { ON_THE_PAGE: '{{name}} on the page' });
     translate.use('en');
