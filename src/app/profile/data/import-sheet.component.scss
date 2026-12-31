@@ -1,4 +1,10 @@
 :host {
+  // In line with the title, also on a tablet.
+  ion-content {
+    --padding-start: var(--bq-gutter);
+    --padding-end: var(--bq-gutter);
+  }
+
   // Three equal columns that never grow past the sheet, also at large text
   // sizes: both states must be seen before anything is replaced.
   table {
@@ -48,8 +54,8 @@
   // From edge to edge of the sheet, in line with its words; the head keeps the
   // first row off already.
   .steps {
-    --bq-section-pad: var(--bq-space-4);
-    margin-inline: calc(-1 * var(--bq-space-4));
+    --bq-section-pad: var(--bq-gutter);
+    margin-inline: calc(-1 * var(--bq-gutter));
     margin-block-start: calc(var(--bq-space-1) * -4.75);
   }
 
