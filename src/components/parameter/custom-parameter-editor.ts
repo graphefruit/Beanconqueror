@@ -94,12 +94,19 @@ export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
   };
 }
 
+/**
+ * The style of the form `data` is of, for its count, rows and previews. The
+ * template is the form of filter and espresso alike.
+ */
+export function shownStyle(data: CustomParameters): PREPARATION_STYLE_TYPE {
+  return data instanceof Preparation
+    ? styleOf(data)
+    : PREPARATION_STYLE_TYPE.POUR_OVER;
+}
+
 /** An espresso has no brew quantity of its own, only the beverage's. */
 export function isBrewQuantityFixed(data: CustomParameters): boolean {
-  return (
-    data instanceof Preparation &&
-    data.style_type === PREPARATION_STYLE_TYPE.ESPRESSO
-  );
+  return shownStyle(data) === PREPARATION_STYLE_TYPE.ESPRESSO;
 }
 
 /** The dialog of the fields of a method, for what it shows. */
@@ -133,7 +140,7 @@ export function injectTakeOver(): (data: CustomParameters) => TakeOver {
   return (data) =>
     data instanceof Preparation
       ? takeOver(
-          dialog?.stored() ?? { ...data, style_type: styleOf(data) },
+          dialog?.stored() ?? { ...data, style_type: shownStyle(data) },
           settings(),
         )
       : takeOver(undefined, data);

@@ -18,13 +18,16 @@ import {
 } from '../../../brew-session/rules/brewFieldLayout';
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { isBrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { exampleSaid, fieldExample, presetText } from '../brew-field-examples';
-import { CustomParameters, injectTakeOver } from '../custom-parameter-editor';
+import {
+  CustomParameters,
+  injectTakeOver,
+  shownStyle,
+} from '../custom-parameter-editor';
 
 const LABELS = new OrderBrewParameter();
 
@@ -83,10 +86,7 @@ export class BrewFieldPreviewComponent {
       // The template is the form of filter and espresso alike.
       use_custom_parameters:
         !(data instanceof Preparation) || data.use_custom_parameters,
-      style_type:
-        data instanceof Preparation
-          ? data.style_type
-          : PREPARATION_STYLE_TYPE.POUR_OVER,
+      style_type: shownStyle(data),
     });
     const takes = this.takeOverOf(data);
     const cards = (groups: readonly BrewFieldGroup[]) =>

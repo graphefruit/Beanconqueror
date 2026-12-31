@@ -44,6 +44,7 @@ function storedMethod(
   const preparation = new Preparation();
   preparation.name = 'V60';
   preparation.config.uuid = 'v60';
+  preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
   preparation.use_custom_parameters = useCustomParameters;
   preparation.manage_parameters.tds = false;
   Object.assign(preparation.brew_order, writtenBrewOrder(['note']));
@@ -241,7 +242,6 @@ describe('PreparationCustomParametersComponent', () => {
   it('says what a brew takes over by the hidden switch of a method, until it has fields of its own', async () => {
     // Its own fields, which nobody sees now, still have a new brew start from the last one.
     const stored = storedMethod(false) as IPreparation;
-    stored.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
     Object.assign(stored.manage_parameters, { set_last_coffee_brew: true });
     stored.default_last_coffee_parameters.grind_size = false;
     let undo: (undone: boolean) => void = () => undefined;

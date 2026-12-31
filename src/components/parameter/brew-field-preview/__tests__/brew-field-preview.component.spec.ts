@@ -9,6 +9,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import {
   BREW_ORDER_FIELDS,
   newInstallBrewOrder,
@@ -63,10 +64,28 @@ describe('BrewFieldPreviewComponent', () => {
     return fixture;
   }
 
+  /** An old method that was stored before it had a style. */
+  function oldPortafilter(): Preparation {
+    const preparation = method();
+    preparation.type = PREPARATION_TYPES.PORTAFILTER;
+    preparation.style_type = undefined;
+    preparation.manage_parameters.brew_quantity = true;
+    return preparation;
+  }
+
   const texts = (fixture: ComponentFixture<unknown>, selector: string) =>
     [...(fixture.nativeElement as HTMLElement).querySelectorAll(selector)].map(
       (element) => element.textContent?.replace(/\s+/g, ' ').trim(),
     );
+
+  it('shows the form of the type for an old method without a style', async () => {
+    const fixture = await render(oldPortafilter());
+
+    // An espresso has no brew quantity.
+    expect(texts(fixture, '.field .label')).not.toContain(
+      de.BREW_DATA_BREW_QUANTITY,
+    );
+  });
 
   it('shows the fields of the form in its order, the blocks before the first measured one', async () => {
     const fixture = await render(method());

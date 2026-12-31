@@ -15,7 +15,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { CARD_HEADS } from '../../../stores/brews/brew-card-heads';
 import { boxLabel, shownFields } from '../../../stores/brews/brew-field-rules';
@@ -34,6 +33,7 @@ import { StarRatingComponent } from '../../ui/star-rating/star-rating.component'
 import { exampleSaid, FieldExample, presetText } from '../brew-field-examples';
 import {
   injectTakeOver,
+  shownStyle,
   type CustomParameters,
 } from '../custom-parameter-editor';
 import { formExamples } from './form-examples';
@@ -119,7 +119,7 @@ export class BrewFormPreviewComponent {
       ...data,
       // The template is the form of filter and espresso alike.
       use_custom_parameters: !isMethod || data.use_custom_parameters,
-      style_type: isMethod ? data.style_type : PREPARATION_STYLE_TYPE.POUR_OVER,
+      style_type: shownStyle(data),
     };
     const shown = shownFields(method, method);
     const exampleOf = formExamples({

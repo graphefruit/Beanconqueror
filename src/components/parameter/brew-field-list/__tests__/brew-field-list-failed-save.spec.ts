@@ -7,6 +7,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -36,6 +37,7 @@ describe('BrewFieldListComponent when storing fails', () => {
   beforeEach(async () => {
     method = new Preparation();
     method.config.uuid = 'v60';
+    method.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
     method.use_custom_parameters = true;
     Object.assign(
       method.brew_order,

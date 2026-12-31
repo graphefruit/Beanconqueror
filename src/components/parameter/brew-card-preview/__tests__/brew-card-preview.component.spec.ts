@@ -47,6 +47,7 @@ function method(uuid: string, name: string): Preparation {
   const preparation = withCard(new Preparation());
   preparation.config.uuid = uuid;
   preparation.name = name;
+  preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
   preparation.use_custom_parameters = true;
   return preparation;
 }

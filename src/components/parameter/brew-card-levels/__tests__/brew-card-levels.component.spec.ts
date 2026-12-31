@@ -41,6 +41,12 @@ import {
 } from '../../custom-parameter-editor';
 import { BrewCardLevelsComponent } from '../brew-card-levels.component';
 
+function pourOver(): Preparation {
+  const preparation = new Preparation();
+  preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
+  return preparation;
+}
+
 /** Every field in the form; on the card rating, dose, quantity, time and TDS. */
 function withCard<T extends CustomParameters>(data: T): T {
   const form = data.manage_parameters as unknown as Record<string, boolean>;
@@ -404,7 +410,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('counts the values a change before it moved into the view, when "All one level down" is written', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     const { fixture, levels } = await render(preparation);
@@ -429,7 +435,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('keeps stored values the card does not know and reads a method without views, as older versions store it', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     delete preparation.card_view;
@@ -448,7 +454,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('puts a value into another view from its sheet and says where', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     const { levels, fixture } = await render(preparation);
@@ -480,7 +486,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('moves a value within its view from its sheet or by dragging', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     const { levels, fixture } = await render(preparation);
@@ -497,7 +503,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('takes back "All one level down" of a method that changes in place', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     const { fixture, levels } = await render(preparation);
@@ -522,7 +528,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('builds a second change on the first while the first is being stored', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     const { fixture, levels } = await render(preparation);
@@ -545,7 +551,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('shows the stored views again when a change could not be stored, and reports nothing', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     storedMethods.set([
@@ -564,7 +570,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('takes own fields with the first change of a method as the template, without a toast of its own', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.use_custom_parameters = false;
     const { levels } = await render(preparation);
 
@@ -577,7 +583,7 @@ describe('BrewCardLevelsComponent', () => {
   });
 
   it('changes an espresso by its beverage and lists no water amount', async () => {
-    const preparation = withCard(new Preparation());
+    const preparation = withCard(pourOver());
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
     const { levels } = await render(preparation);
 

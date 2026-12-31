@@ -29,7 +29,7 @@ type ExampleOf = (key: BrewFieldKey) => FieldExample;
 export interface PreviewedForm {
   readonly data: CustomParameters;
   /** What a new brew takes over in it. */
-  readonly takes: Pick<TakeOver, 'fresh'>;
+  readonly takes: Pick<TakeOver, 'inForm' | 'fresh'>;
   readonly style: PREPARATION_STYLE_TYPE;
   /** Those that a brew has with the method, see `shownFields()`. */
   readonly fields: readonly BrewFieldKey[];

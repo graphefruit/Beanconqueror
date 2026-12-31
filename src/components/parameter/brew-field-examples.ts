@@ -1,11 +1,9 @@
 import { Preparation } from '../../classes/preparation/preparation';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { AppText } from '../../interfaces/i18n/appText';
 import {
   BrewOrderField,
   isBrewOrderField,
 } from '../../stores/brews/brew-field-order-rules';
-import { brewFieldInForm } from '../../stores/brews/brew-field-summary-rules';
 import type { TakeOver } from '../../stores/brews/brew-takeover-rules';
 import { numberText } from '../../stores/core/number-text';
 import { pluralKey } from '../../stores/core/plural-key';
@@ -76,7 +74,7 @@ export interface FieldExample {
 export function fieldExample(
   key: string,
   data: CustomParameters,
-  takes: Pick<TakeOver, 'fresh'>,
+  takes: Pick<TakeOver, 'inForm' | 'fresh'>,
   language: string,
   t: AppText,
 ): FieldExample {
@@ -85,7 +83,7 @@ export function fieldExample(
     return { value, isPreset: false };
   }
   if (key === 'brew_ratio') {
-    return { value: exampleRatio(data, takes, language), isPreset: false };
+    return { value: exampleRatio(takes, language), isPreset: false };
   }
   return isBrewOrderField(key) && takes.fresh.includes(key)
     ? { value: exampleText(key, t), isPreset: true }
@@ -122,14 +120,10 @@ export function presetText(
  * water, or the beverage of a brew that has no field for the water.
  */
 function exampleRatio(
-  data: CustomParameters,
-  { fresh }: Pick<TakeOver, 'fresh'>,
+  { inForm, fresh }: Pick<TakeOver, 'inForm' | 'fresh'>,
   language: string,
 ): string {
-  const isEspresso =
-    data instanceof Preparation &&
-    data.style_type === PREPARATION_STYLE_TYPE.ESPRESSO;
-  const amount = brewFieldInForm(data, 'brew_quantity', isEspresso)
+  const amount = inForm.includes('brew_quantity')
     ? 'brew_quantity'
     : 'brew_beverage_quantity';
   if (!fresh.includes('grind_weight') || !fresh.includes(amount)) {

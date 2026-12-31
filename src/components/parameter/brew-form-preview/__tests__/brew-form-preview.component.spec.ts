@@ -14,6 +14,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import {
   BREW_ORDER_FIELDS,
   BrewOrderField,
@@ -125,6 +126,20 @@ describe('The preview of the form that is built anew', () => {
     all('.card').map((card) => textOf(card.querySelector('h3')));
   const cardOf = (heading: string) =>
     all('.card').find((card) => textOf(card.querySelector('h3')) === heading);
+
+  it('shows the form of the type for an old method without a style', async () => {
+    const espresso = method(BREW_ORDER_FIELDS, PREPARATION_STYLE_TYPE.ESPRESSO);
+    await show(espresso);
+    const expected = boxesIn(root());
+    fixture.destroy();
+    root().remove();
+
+    const old = method(BREW_ORDER_FIELDS, undefined);
+    old.type = PREPARATION_TYPES.PORTAFILTER;
+    old.style_type = undefined;
+    await show(old);
+    expect(boxesIn(root())).toEqual(expected);
+  });
 
   it('shows on the dark head what a brew begins with, in the rows of the form', async () => {
     await show(method());

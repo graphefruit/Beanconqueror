@@ -10,6 +10,7 @@ import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -93,6 +94,23 @@ describe('BrewFieldListComponent', () => {
       'ion-list.toggle-rows ion-item',
     ),
   ];
+
+  it('counts and lists an old method without a style as its type', async () => {
+    const old = method();
+    old.type = PREPARATION_TYPES.PORTAFILTER;
+    const seen = [];
+    for (const style of [PREPARATION_STYLE_TYPE.ESPRESSO, undefined]) {
+      old.style_type = style;
+      const fixture = await render(old);
+      const element = fixture.nativeElement as HTMLElement;
+      seen.push([
+        element.querySelector('.list-head')?.textContent,
+        items(fixture).map((row) => row.textContent),
+        fixture.componentInstance.rows(),
+      ]);
+    }
+    expect(seen[1]).toEqual(seen[0]);
+  });
 
   it('lists every field once in the order of the form, named by the head', async () => {
     const fixture = await render(method());
