@@ -31,6 +31,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
   findShotBean,
@@ -78,6 +79,7 @@ interface ListRow {
   selector: 'app-brew-import-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     GraphDisplayCardComponent,

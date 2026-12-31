@@ -19,6 +19,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PlainListDirective } from '../../../directive/plain-list.directive';
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../sheet/open-sheet';
 
@@ -128,6 +129,7 @@ export async function openChosen<T>(
     IonRadio,
     IonRadioGroup,
     PlainListDirective,
+    SheetEdgeComponent,
     SheetHeadComponent,
   ],
   template: `
@@ -136,6 +138,7 @@ export async function openChosen<T>(
       (closed)="close($event, undefined, 'cancel')"
     />
     <ion-content>
+      <app-sheet-edge />
       <ion-radio-group
         [value]="value()"
         [attr.aria-label]="title()"

@@ -256,15 +256,30 @@ test.describe('the head of a list', () => {
   test('keeps the head of a sheet light', async ({ page }) => {
     await startWithBrews(page);
     await filterButton(page).click();
-    const head = brewFilterSheet(page).locator(HEADER);
-    await expect(head).toBeVisible();
-    await expect
-      .poll(() =>
-        head.evaluate((element) =>
-          getComputedStyle(element).getPropertyValue('--bq-text-primary'),
-        ),
-      )
-      .toBe('#211914');
+    const title = brewFilterSheet(page).getByRole('heading', { level: 1 });
+    await expect(title).toBeVisible();
+    // The first ground behind the title: the head has none of its own.
+    const colours = () =>
+      title.evaluate((heading) => {
+        let ground: Element | null = heading;
+        while (
+          ground &&
+          getComputedStyle(ground).backgroundColor === 'rgba(0, 0, 0, 0)'
+        ) {
+          ground =
+            ground.assignedSlot ??
+            ground.parentElement ??
+            (ground.getRootNode() as ShadowRoot).host;
+        }
+        return {
+          title: getComputedStyle(heading).color,
+          ground: ground && getComputedStyle(ground).backgroundColor,
+        };
+      });
+    await expect.poll(colours).toEqual({
+      title: 'rgb(33, 25, 20)',
+      ground: 'rgb(255, 255, 255)',
+    });
   });
 });
 

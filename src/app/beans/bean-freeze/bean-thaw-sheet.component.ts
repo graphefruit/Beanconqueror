@@ -24,6 +24,7 @@ import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
 } from '../../../components/ui/choice-rows/choice-rows.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import {
   setSheetDismissible,
   SheetHeadComponent,
@@ -88,6 +89,7 @@ const START_GRAMS = 20;
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    SheetEdgeComponent,
     SheetHeadComponent,
     ChoiceRowsComponent,
     StepperComponent,

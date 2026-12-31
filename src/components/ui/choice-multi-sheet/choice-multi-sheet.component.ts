@@ -31,6 +31,7 @@ import { focusControl } from '../../../app/settings/group/focus-setting';
 import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { CHOSEN_ROLE } from '../choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import {
   SheetKey,
@@ -68,6 +69,7 @@ export interface MultiChoiceResult {
   imports: [
     SheetKeysComponent,
     IonFooter,
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     SearchbarNameDirective,
@@ -86,6 +88,7 @@ export interface MultiChoiceResult {
       (closed)="close($event, undefined, 'cancel')"
     />
     <ion-content>
+      <app-sheet-edge />
       @if (addLabel()) {
         <ion-list class="bq-rows" inset>
           @if (adding()) {

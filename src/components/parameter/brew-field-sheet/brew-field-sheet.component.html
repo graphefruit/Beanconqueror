@@ -1,5 +1,6 @@
 <app-sheet-head [title]="row().name" (closed)="close()" />
 <ion-content>
+  <app-sheet-edge />
   @if (row().hints.length > 0) {
     <div class="hints">
       @for (hint of row().hints; track hint) {

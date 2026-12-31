@@ -10,6 +10,7 @@ import { IonContent, ModalController } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { DataBackupComponent } from '../../app/profile/data/data-backup.component';
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../components/ui/sheet/open-sheet';
 
@@ -25,7 +26,13 @@ const LOADED = 'loaded';
   selector: 'app-load-backup-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [SheetHeadComponent, DataBackupComponent, TranslatePipe, IonContent],
+  imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    DataBackupComponent,
+    TranslatePipe,
+    IonContent,
+  ],
   styles: `
     ion-content {
       --padding-top: 0;
@@ -38,6 +45,7 @@ const LOADED = 'loaded';
       (closed)="close($event)"
     />
     <ion-content>
+      <app-sheet-edge />
       <app-data-backup restoreOnly (imported)="loaded()" />
     </ion-content>
   `,

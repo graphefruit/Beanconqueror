@@ -280,7 +280,7 @@ describe('every sheet', () => {
 
     expect(drawn('ion-radio', '.radio-icon').borderWidth).toBe('2px');
     expect(size('ion-radio', '.radio-icon')).toEqual([22, 22]);
-    expect(size('ion-checkbox', '.checkbox-icon')).toEqual([26, 26]);
+    expect(size('ion-checkbox', '.checkbox-icon')).toEqual([22, 22]);
     expect(size('ion-toggle', '.toggle-icon')).toEqual([46, 28]);
     expect(size('ion-toggle', '.toggle-inner')).toEqual([22, 22]);
   });

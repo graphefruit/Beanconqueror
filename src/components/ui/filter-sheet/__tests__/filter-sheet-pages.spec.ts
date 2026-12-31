@@ -100,12 +100,15 @@ describe('the head and the pages of FilterSheetComponent', () => {
       new CustomEvent('ionChange', { detail: { checked: true } }),
     );
     await fixture.whenStable();
-    const clear = find('.reset-line ion-button');
+    const clear = find('.foot .reset');
     expect(clear.textContent.trim()).toBe('Clear selection');
     await tap(clear);
     expect(
       element().querySelector<HTMLIonCheckboxElement>('ion-checkbox').checked,
     ).toBeFalse();
+    // It is gone with the selection: the focus goes on to the button beside it.
+    expect(find('.foot .reset')).toBeNull();
+    expect(await isFocused(find('.foot .bq-primary'))).toBeTrue();
 
     await tap(find('app-sheet-head .back'));
     expect(head()).toEqual(['Sort and filter', 'Close']);

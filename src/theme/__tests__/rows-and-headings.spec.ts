@@ -1,6 +1,10 @@
 import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { provideIonicAngular } from '@ionic/angular';
+import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
+import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
+
 /** A page and a sheet of settings with the styles of the app. */
 @Component({
   selector: 'test-host',
@@ -11,17 +15,25 @@ import { TestBed } from '@angular/core/testing';
 class HostComponent {}
 
 describe('a card of rows and the heading above it', () => {
+  // No test before may have started Ionic, which marks the page and draws its elements so.
+  beforeEach(() => {
+    document.documentElement.classList.add('md');
+    TestBed.configureTestingModule({
+      providers: [provideIonicAngular({ mode: 'md' })],
+    });
+  });
+
   async function show(markup: string): Promise<HTMLElement> {
     const fixture = TestBed.createComponent(HostComponent);
     const host = fixture.nativeElement as HTMLElement;
     host.innerHTML = markup;
-    // What lies in an element of Ionic has a style once that has rendered its slot.
+    // An element of Ionic and what lies in it have their style once it has rendered.
     const parts = [...host.querySelectorAll('*')];
-    for (
-      let frame = 0;
-      frame < 60 && parts.some((part) => !getComputedStyle(part).display);
-      frame++
-    ) {
+    const isDrawn = (part: Element) =>
+      getComputedStyle(part).display !== '' &&
+      (!part.localName.startsWith('ion-') ||
+        part.classList.contains('hydrated'));
+    for (let frame = 0; frame < 60 && !parts.every(isDrawn); frame++) {
       await new Promise((done) => requestAnimationFrame(done));
     }
     return host;
@@ -54,6 +66,17 @@ describe('a card of rows and the heading above it', () => {
     });
   }
 
+  it('gives every row of a sheet the height of a choice', async () => {
+    const host = await show(
+      '<ion-modal class="bq-sheet" style="display: block"><ion-list class="bq-rows"><ion-item><ion-checkbox>In stock</ion-checkbox></ion-item></ion-list></ion-modal>',
+    );
+    const row = getComputedStyle(host.querySelector('ion-item'));
+    const box = getComputedStyle(host.querySelector('ion-checkbox'));
+
+    expect(row.getPropertyValue('--min-height').trim()).toBe('52px');
+    expect(box.getPropertyValue('--size').trim()).toBe('22px');
+  });
+
   it('sets the heading larger and stronger than the names it leads, in full ink', async () => {
     const host = await show(
       '<h2 class="bq-section-title">Devices</h2><ion-list class="bq-rows"><ion-item><ion-label>Scale</ion-label></ion-item></ion-list>',
@@ -81,5 +104,70 @@ describe('a card of rows and the heading above it', () => {
     document.documentElement.style.fontSize = '';
 
     expect(sizes).toEqual(['32px', '30px', '28px', '26px']);
+  });
+
+  describe('beside each other while they fit', () => {
+    const SMALLEST = 288;
+    /** Left edge, top edge and width of each part, rounded. */
+    const places = (host: HTMLElement, parts: string) =>
+      [...host.querySelectorAll(parts)].map((part) => {
+        const { left, top, width } = part.getBoundingClientRect();
+        return { left, top, width: Math.round(width) };
+      });
+    const answers = (width: number) =>
+      `<div style="width: ${width}px"><div class="bq-page"><div class="bq-answers"><ion-button class="bq-secondary" fill="outline">Cancel</ion-button><ion-button class="bq-primary" color="accent">Freeze 4 portions</ion-button></div></div></div>`;
+    const segment = `<div style="width: ${SMALLEST}px"><ion-segment value="list"><ion-segment-button value="list"><ion-label>Felder</ion-label></ion-segment-button><ion-segment-button value="preview"><ion-label>Vorschau</ion-label></ion-segment-button></ion-segment></div>`;
+
+    afterEach(() => {
+      document.documentElement.style.fontSize = '';
+      document.documentElement.classList.remove('bq-tablet');
+    });
+
+    it('draws the answers of a sheet alike in width, on a tablet, too', async () => {
+      document.documentElement.classList.add('bq-tablet');
+      const [cancel, freeze] = places(
+        await show(answers(472)),
+        '.bq-answers ion-button',
+      );
+      expect(cancel.width).toBe(232);
+      expect(freeze.width).toBe(232);
+      expect(freeze.top).toBe(cancel.top);
+      expect(freeze.left).toBeGreaterThan(cancel.left);
+    });
+
+    it('gives each answer the whole width at large text', async () => {
+      document.documentElement.style.fontSize = '200%';
+      const [cancel, freeze] = places(
+        await show(answers(SMALLEST)),
+        '.bq-answers ion-button',
+      );
+      expect([cancel.width, freeze.width]).toEqual([SMALLEST, SMALLEST]);
+      expect(freeze.top).toBeGreaterThan(cancel.top);
+    });
+
+    it('stacks the parts of a segment of Ionic at large text', async () => {
+      defineSegment();
+      defineSegmentButton();
+      const [list, preview] = places(await show(segment), 'ion-segment-button');
+      expect(preview.top).toBe(list.top);
+
+      document.documentElement.style.fontSize = '200%';
+      const [first, second] = places(await show(segment), 'ion-segment-button');
+      expect(second.top).toBeGreaterThan(first.top);
+      expect(second.left).toBe(first.left);
+      expect(first.width).toBeGreaterThan(SMALLEST - 40);
+    });
+
+    it('keeps the name of a stepper within its row at large text', async () => {
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(
+        '<div lang="de" style="width: 262px"><div class="bq-stepper-row"><span class="bq-stepper-label">Standardzielgewichtseinstellung</span></div></div>',
+      );
+      const label = host.querySelector('.bq-stepper-label');
+      expect(places(host, '.bq-stepper-label')[0].width).toBeLessThanOrEqual(
+        262,
+      );
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    });
   });
 });

@@ -18,6 +18,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { SettingsEditor } from '../settings-editor';
@@ -32,6 +33,7 @@ import { SettingsEditor } from '../settings-editor';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    SheetEdgeComponent,
     SheetHeadComponent,
     SaveLineComponent,
     IonContent,
@@ -71,6 +73,7 @@ import { SettingsEditor } from '../settings-editor';
       (closed)="close()"
     />
     <ion-content>
+      <app-sheet-edge />
       <!-- Shown above the field as drawn; said with the field as its description. -->
       <p class="hint" aria-hidden="true">
         {{ 'CLOUD_AI_PROMPT_APPENDIX_HINT' | translate }}

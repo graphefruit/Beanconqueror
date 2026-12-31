@@ -28,6 +28,7 @@ import { addOutline, trashOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { SegmentComponent } from '../../components/ui/segment/segment.component';
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../components/ui/stepper/stepper.component';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -114,6 +115,7 @@ interface StepperField {
   imports: [
     NgTemplateOutlet,
     SegmentComponent,
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     StepperComponent,

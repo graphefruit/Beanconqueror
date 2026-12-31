@@ -22,7 +22,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     hyphens: auto;
 
     // A word of a name as its own box (pipe `words`): it moves down whole and
-    // is hyphenated only when it alone is wider than its line (V5 6.13).
+    // is hyphenated only when it alone is wider than its line.
     .bq-word {
       display: inline-block;
       max-width: 100%;
@@ -103,7 +103,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       letter-spacing: normal;
     }
 
-    // A symbol in the colour of its word, e.g. the bin of "Delete" (T2) or
+    // A symbol in the colour of its word, e.g. the bin of "Delete" or
     // the arrow of a red outline button.
     ion-button:is(.bq-text, .bq-secondary[color]) ion-icon {
       color: inherit;
@@ -814,22 +814,21 @@ $bq-page: ':where(.bq-page):is(html *)';
     background: var(--bq-surface-sheet);
   }
 
-  // The answers of a sheet below each other, the main action as wide as the
-  // sheet: "Cancel" below it in ink, as coral is kept for the one main action.
+  // The answers of a sheet side by side, alike in width, "Cancel" as an outline
+  // before the main one; where they do not fit, each fills its own line.
   .bq-answers {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    flex-wrap: wrap;
     gap: var(--bq-space-2);
 
-    ion-button.bq-text {
-      --color: var(--bq-text-primary);
+    ion-button {
+      flex: 1 1 8em;
     }
   }
 
   // ── A card of content that is no rows, e.g. a chart or a choice ─────────
   // On the page gutter with the card padding and the shadow of the cards of
-  // rows (V4 12.7); in dark mode its edge.
+  // rows; in dark mode its edge.
   .bq-card {
     margin: 0 var(--bq-gutter);
     padding: var(--bq-card-pad);
@@ -846,7 +845,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // A card first on its page, without a title, keeps off the head.
-  ion-content > ion-list.bq-rows:first-child {
+  ion-content > ion-list.bq-rows:is(:first-child, app-sheet-edge + *) {
     margin-top: var(--bq-space-4);
   }
 
@@ -959,7 +958,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // The value of a row in the letters of the concept, e.g. "for espresso ·
-    // connected" below the name of a scale (V5 T12: 14).
+    // connected" below the name of a scale.
     .bq-state.bq-state--value {
       font-size: var(--bq-type-caption);
     }
@@ -1197,6 +1196,46 @@ $bq-page: ':where(.bq-page):is(html *)';
     forced-color-adjust: none;
   }
 
+  // ── Controls of Ionic at large text and in high contrast ─────────────────
+  // At large text below each other in the same frame, as app-segment. Ionic puts
+  // every button in the first row.
+  ion-segment:not([scrollable='true'], .segment-scrollable) {
+    container: bq-ion-segment / inline-size;
+  }
+  @container bq-ion-segment (max-width: 14em) {
+    ion-segment-button {
+      grid-area: auto / 1;
+    }
+  }
+
+  // The high contrast of the system takes every ground but its own colours.
+  @media (forced-colors: active) {
+    ion-button.button-solid::part(native) {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+
+    ion-toggle::part(track) {
+      outline: var(--bq-toggle-border-width) solid CanvasText;
+      outline-offset: calc(-1 * var(--bq-toggle-border-width));
+    }
+
+    ion-toggle::part(handle),
+    ion-radio::part(mark) {
+      background: CanvasText;
+    }
+
+    ion-toggle.toggle-checked {
+      &::part(track) {
+        background: var(--bq-selected-fill);
+      }
+
+      &::part(handle) {
+        background: var(--bq-selected-text);
+      }
+    }
+  }
+
   // ── A value set with a stepper, its name before it ───────────────────────
   // Beside each other while both fit, else the stepper fills the line below:
   // it grows only where it stands alone, as the name takes the rest of a line.
@@ -1233,6 +1272,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     max-width: 100%;
     hyphens: manual;
     overflow-wrap: break-word;
+  }
+
+  // At large text a word wider than the row is hyphenated instead of cut.
+  @container bq-stepper-row (max-width: 13em) {
+    .bq-stepper-label {
+      min-width: 0;
+      hyphens: auto;
+    }
   }
 
   // The explanation under name and stepper, across the whole row: beside the
@@ -1328,7 +1375,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     ion-checkbox {
-      --size: 26px;
+      --size: 22px;
       --checkbox-background-checked: var(--bq-action-primary);
       --border-color-checked: var(--bq-action-primary);
       --checkmark-color: var(--bq-action-primary-contrast);
@@ -1345,6 +1392,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       -webkit-hyphenate-limit-after: 4;
 
       ion-item {
+        --min-height: var(--bq-row-height);
         --padding-start: var(--row-reach);
         --inner-padding-end: var(--row-reach);
         --background-activated: var(--bq-surface-fill);
@@ -1378,8 +1426,14 @@ $bq-page: ':where(.bq-page):is(html *)';
         font-weight: 400;
       }
 
-      &.bq-choice-rows .label {
-        font-size: var(--bq-type-body);
+      &.bq-choice-rows {
+        ion-item {
+          --min-height: calc(var(--bq-row-height) - 2 * var(--bq-space-1));
+        }
+
+        .label {
+          font-size: var(--bq-type-body);
+        }
       }
 
       .radio-label-placement-end::part(label),

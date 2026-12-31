@@ -32,6 +32,7 @@ import {
   radioChosenByKey,
 } from '../choice-sheet/choice-sheet.component';
 import { MoveGroupComponent } from '../move-group/move-group.component';
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { closeSheet } from '../sheet/open-sheet';
 
@@ -70,6 +71,7 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
     IonItem,
     IonRadioGroup,
     IonRadio,
+    SheetEdgeComponent,
     SheetHeadComponent,
     MoveGroupComponent,
   ],
@@ -80,6 +82,7 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
       }
     </app-sheet-head>
     <ion-content>
+      <app-sheet-edge />
       <p class="bq-section-title" aria-hidden="true">
         {{ 'PREPARATION_FIELD_ON_CARD' | translate }}
       </p>

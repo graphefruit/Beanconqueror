@@ -3107,7 +3107,6 @@
     "LIST_FILTER_REMOVED": "Filter {{name}} entfernt, {{count}}",
     "LIST_FILTER_PROPERTIES": "Eigenschaften",
     "LIST_FILTER_APPLY": "{{result}} anzeigen",
-    "LIST_FILTER_SHOW_BUTTON": "Anzeigen",
     "LIST_FILTER_ALL_VALUES": "alle {{count}}",
     "LIST_FILTER_BACK": "Zurück zu Sortieren und filtern",
     "LIST_FILTER_CLEAR_SELECTION": "Auswahl aufheben",

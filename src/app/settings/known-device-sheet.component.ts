@@ -55,20 +55,19 @@ const CHOSEN = 'chosen';
         <p class="question">{{ question() }}</p>
         <div class="bq-answers">
           <ion-button
+            class="bq-secondary"
+            fill="outline"
+            (click)="close($event.target)"
+          >
+            {{ 'CANCEL' | translate }}
+          </ion-button>
+          <ion-button
             class="bq-primary"
             color="accent"
-            expand="block"
             (click)="choose($event.target, { action: 'forget' })"
           >
             <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
             {{ 'KNOWN_DEVICES.FORGET_BUTTON' | translate }}
-          </ion-button>
-          <ion-button
-            class="bq-text"
-            fill="clear"
-            (click)="close($event.target)"
-          >
-            {{ 'CANCEL' | translate }}
           </ion-button>
         </div>
       </div>
@@ -94,19 +93,18 @@ const CHOSEN = 'chosen';
           />
           <div class="bq-answers">
             <ion-button
-              class="bq-primary save"
-              color="accent"
-              expand="block"
-              (click)="save($event.target)"
-            >
-              {{ 'SAVE' | translate }}
-            </ion-button>
-            <ion-button
-              class="bq-text"
-              fill="clear"
+              class="bq-secondary"
+              fill="outline"
               (click)="renaming.set(false)"
             >
               {{ 'CANCEL' | translate }}
+            </ion-button>
+            <ion-button
+              class="bq-primary save"
+              color="accent"
+              (click)="save($event.target)"
+            >
+              {{ 'SAVE' | translate }}
             </ion-button>
           </div>
         </div>

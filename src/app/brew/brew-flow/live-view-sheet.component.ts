@@ -18,6 +18,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import type { LiveCurve } from '../../../components/brews/brew-brewing-graph/live-series-state';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 
 /**
@@ -63,6 +64,7 @@ export interface LiveViewControls {
     IonList,
     IonToggle,
     NgTemplateOutlet,
+    SheetEdgeComponent,
     SheetHeadComponent,
   ],
   styleUrl: './live-view-sheet.component.scss',
@@ -89,6 +91,7 @@ export interface LiveViewControls {
       </ion-list>
     </ng-template>
     <ion-content>
+      <app-sheet-edge />
       @if (controls().chooseReference && controls().referenceFirst) {
         <ng-container [ngTemplateOutlet]="referenceRow" />
       }

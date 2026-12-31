@@ -4,15 +4,9 @@
   (back)="back()"
   (closed)="close($event, false)"
 />
-<ng-template #clearSelection>
-  <ion-button class="reset bq-text" fill="clear" [disabled]="!facet()?.any" (click)="clearPage()">{{
-    'LIST_FILTER_CLEAR_SELECTION' | translate
-  }}</ion-button>
-</ng-template>
 <ion-content>
   <app-sheet-edge />
   @if (facet(); as facet) {
-    <div class="reset-line"><ng-container [ngTemplateOutlet]="clearSelection" /></div>
     @if (facet.searchable) {
       <ion-searchbar
         class="bq-search"
@@ -40,13 +34,6 @@
       </ion-list>
     }
   } @else {
-    <!-- Reset in a line of its own above the filters it sets back, away from
-         Close in the head, so neither is tapped for the other. -->
-    <div class="reset-line">
-      <ion-button class="reset bq-text" fill="clear" [disabled]="!dirty()" (click)="reset()">{{
-        'LIST_FILTER_RESET' | translate
-      }}</ion-button>
-    </div>
     <!-- What it shows and narrows to come first, so they are on the first screen
          above the long sort. -->
     @if (showStates().length > 0) {
@@ -109,18 +96,11 @@
         </ion-item>
       </ion-list>
     } @else {
-      <fieldset class="order">
-        <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
-        <ion-list class="bq-rows" plainList>
-          <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
-            @for (label of orders(); track $index) {
-              <ion-item lines="full">
-                <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
-              </ion-item>
-            }
-          </ion-radio-group>
-        </ion-list>
-      </fieldset>
+      <div class="apart order">
+        <!-- The segment has the same name. -->
+        <p class="legend" aria-hidden="true">{{ 'LIST_FILTER_ORDER' | translate }}</p>
+        <app-segment label="LIST_FILTER_ORDER" [options]="orders()" [value]="reversed()" (valueChange)="reversed.set($event === true)" />
+      </div>
     }
     @if (groups().length > 0 || facetRows().length > 0 || model().range) {
       <section class="apart properties" aria-labelledby="filter-sheet-properties">
@@ -205,16 +185,21 @@
 </ion-content>
 <ion-footer>
   <div class="foot bq-sheet-foot">
-    <!-- What it shows above "Show" (two words at most), which is
-         named with it; Ionic reads an aria-label once, the text follows. -->
-    <p class="result" aria-hidden="true">{{ result() }}</p>
     @if (note()) {
-      <p class="result note" aria-hidden="true">{{ note() }}</p>
+      <p class="note" aria-hidden="true">{{ note() }}</p>
     }
-    <ion-button class="bq-primary" color="accent" expand="block" (click)="close($event.target, true)">
-      <span class="visually-hidden">{{ 'LIST_FILTER_APPLY' | translate: { result: result() } }}</span>
-      <span aria-hidden="true">{{ 'LIST_FILTER_SHOW_BUTTON' | translate }}</span>
-    </ion-button>
+    <div class="bq-answers">
+      @if (facet(); as facet) {
+        @if (facet.any) {
+          <ion-button class="bq-secondary reset" fill="outline" (click)="clearPage()">{{ 'LIST_FILTER_CLEAR_SELECTION' | translate }}</ion-button>
+        }
+      } @else if (dirty()) {
+        <ion-button class="bq-secondary reset" fill="outline" (click)="reset()">{{ 'LIST_FILTER_RESET' | translate }}</ion-button>
+      }
+      <ion-button #apply class="bq-primary" color="accent" (click)="close($event.target, true)">{{
+        'LIST_FILTER_APPLY' | translate: { result: result() }
+      }}</ion-button>
+    </div>
     <span class="visually-hidden" role="status">{{ status() }}</span>
   </div>
 </ion-footer>

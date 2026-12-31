@@ -1,36 +1,11 @@
-// Sections 8 below the head, the order 12 below the sort, the others 24;
-// legends 14/600 in the secondary text, 8 above their rows.
-// A text button as written; dimmed to the secondary text while nothing
-// differs from the default. bq-text keeps the blocks from drawing it in
-// ink; :host lets its weight and colours win over that of bq-text.
-:host ion-button.reset {
-  --padding-start: var(--bq-space-2);
-  --padding-end: var(--bq-space-2);
-  min-height: var(--bq-touch-target);
-  margin: 0;
-  font-size: var(--bq-type-body);
-  font-weight: 500;
-  letter-spacing: normal;
-  text-transform: none;
-
-  // A toolbar sets the colour of its buttons' native part itself.
-  &::part(native) {
-    color: var(--bq-text-accent);
-  }
-
-  &.button-disabled {
-    opacity: 1;
-
-    &::part(native) {
-      color: var(--bq-text-secondary);
-    }
-  }
+// A heading leads each part, larger than the names of the rows below it. "Reset" is as wide as
+// its word beside the main key, and as wide as the sheet where the two do not fit side by side.
+.foot .reset {
+  flex: 1 1 auto;
 }
 
-.reset-line {
-  display: flex;
-  justify-content: flex-end;
-  margin-inline-end: calc(-1 * var(--bq-space-2));
+.foot .bq-primary {
+  flex: 999 1 9em;
 }
 
 ion-content {
@@ -47,26 +22,27 @@ fieldset {
   border: 0;
 }
 
-.order {
-  margin-block-start: var(--bq-space-3);
-}
-
 .apart {
   margin-block-start: var(--bq-section-gap);
 
-  // The sort leads where there is nothing to show or narrow to.
-  &:first-child {
+  // The first part follows the title of the sheet.
+  app-sheet-edge + & {
     margin-block-start: 0;
   }
 }
 
 .legend {
   margin: 0;
-  padding: 0 0 var(--bq-space-2);
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+  padding: 0 0 var(--bq-space-1);
+  font-size: var(--bq-type-lead);
+  font-weight: 700;
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-primary);
+
+  // The frame of what follows needs more room than a row.
+  &:has(+ app-segment, + .chips) {
+    padding-block-end: calc(var(--bq-space-1) * 2.5);
+  }
 }
 
 // The words of the rows and of the search stand at the edge of the title: the
@@ -76,7 +52,7 @@ ion-searchbar.bq-search {
   --bq-gutter: 0px;
 }
 
-// "Set sort order" in place of the order: 12 below the sort, as the order.
+// "Set sort order" in place of the order, 12 below the sort.
 ion-list.bq-rows.order {
   margin-block-start: var(--bq-space-3);
 }
@@ -155,6 +131,12 @@ ion-checkbox.kept {
     margin-block: auto;
   }
 
+  // The box Ionic draws is a picture, which high contrast leaves as it is.
+  &::before,
+  &::after {
+    forced-color-adjust: none;
+  }
+
   &::before {
     border-radius: var(--bq-radius-control);
     background: var(--checkbox-background-checked);
@@ -167,10 +149,14 @@ ion-checkbox.kept {
   }
 }
 
-// The groups 12 apart, the first at the top of the section; the rows of a
+// Rows 12 apart, a group with a heading 24, the first at the top of the section; the rows of a
 // group are a list, which would lose its margin to the rule above.
 .properties > * + * {
   margin-block-start: var(--bq-space-3);
+}
+
+.properties > :not(h2) + .group:has(.legend) {
+  margin-block-start: var(--bq-section-gap);
 }
 
 .properties > h2 + * {
@@ -220,32 +206,18 @@ ion-checkbox.kept {
   }
 }
 
-// The foot stands off the content by its hairline only; its button is 48.
+// The foot stands off the content by its hairline only.
 ion-footer {
   box-shadow: none;
 }
 
-.result {
+.note {
   margin: 0 0 var(--bq-space-2);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-// The note keeps 4 below the result it belongs to.
-.note {
-  margin-block-start: calc(var(--bq-space-1) - var(--bq-space-2));
-}
-
-// The foot itself is the sheet foot of _bq-blocks.
-.foot {
-  ion-button {
-    --border-radius: var(--bq-radius-pill);
-    height: var(--bq-space-12);
-    margin: 0;
-  }
 }
 
 // A property or a group of many values: its name over what is chosen.

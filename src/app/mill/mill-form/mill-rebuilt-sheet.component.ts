@@ -14,6 +14,7 @@ import { IonButton, IonContent, IonFooter, IonInput } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { nameDialogAfterTitle } from '../../../services/a11y/overlay-stack-a11y.service';
 import {
@@ -49,6 +50,7 @@ export const ANSWERED_ROLE = 'answer';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonButton,
@@ -59,6 +61,7 @@ export const ANSWERED_ROLE = 'answer';
   template: `
     <app-sheet-head [title]="title() | translate" (closed)="close()" />
     <ion-content>
+      <app-sheet-edge />
       @if (!naming()) {
         <p class="bq-lead ask">{{ brewsText() }}</p>
         <p class="bq-lead fit" role="status">{{ fitText() }}</p>

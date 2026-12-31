@@ -18,6 +18,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { largeTextOf } from '../ui/cell-grid/large-text';
+import { SheetEdgeComponent } from '../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
 
@@ -34,6 +35,7 @@ import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
     IonButton,
     IonContent,
     IonFooter,
+    SheetEdgeComponent,
     SheetHeadComponent,
   ],
   styles: `
@@ -60,6 +62,7 @@ import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content class="ion-padding">
+      <app-sheet-edge />
       <!-- At large text the words may scroll: then the keys reach them too. -->
       <p
         class="bq-measure"

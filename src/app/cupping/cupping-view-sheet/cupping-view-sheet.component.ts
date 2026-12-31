@@ -16,6 +16,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { CuppingNetComponent } from '../../../components/ui/cupping-net/cupping-net.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 import { ICupping } from '../../../interfaces/cupping/iCupping';
@@ -47,6 +48,7 @@ export type CuppingViewRole = 'edit' | 'cancel';
     IonContent,
     IonFooter,
     IonButton,
+    SheetEdgeComponent,
     SheetHeadComponent,
     CuppingNetComponent,
   ],
@@ -120,6 +122,7 @@ export type CuppingViewRole = 'edit' | 'cancel';
       (closed)="close($event, 'cancel')"
     />
     <ion-content class="ion-padding">
+      <app-sheet-edge />
       @if (!chartOnly()) {
         <p class="score">
           @if (rated()) {

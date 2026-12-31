@@ -58,7 +58,10 @@ import { HomeNavItem, HomeTab } from '../../app/home/home-nav';
       width: var(--bq-nav-rail-width);
       height: 100%;
       overflow-y: auto;
-      padding-block: calc(var(--bq-space-4) + env(safe-area-inset-top))
+      /* The first section stands level with the content below a head. */
+      padding-block: calc(
+          var(--bq-space-12) + var(--bq-space-3) + env(safe-area-inset-top)
+        )
         calc(var(--bq-space-4) + env(safe-area-inset-bottom));
       padding-inline-start: env(safe-area-inset-left);
       background: var(--ion-tab-bar-background);

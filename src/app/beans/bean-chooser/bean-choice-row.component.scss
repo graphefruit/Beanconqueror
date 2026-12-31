@@ -62,16 +62,14 @@
 }
 
 .mark.box {
-  --mark-size: 26px;
-
   display: grid;
   place-items: center;
   border-radius: calc(var(--bq-space-1) * 1.5);
   color: var(--bq-action-primary-contrast);
 
   ion-icon {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
     color: inherit;
   }
 }

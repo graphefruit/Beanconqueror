@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { showScreen } from './support/navigation';
+import { openSettings, switchOn } from './support/settings';
 
 /**
  * The basic form controls stay operable by role and expose their state to
@@ -194,3 +195,37 @@ for (const dark of [false, true]) {
     ).toBeGreaterThanOrEqual(3);
   });
 }
+
+test('a switch shows its track, its knob and whether it is on in high contrast', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openSettings(page, 'General');
+  const water = page.getByRole('switch', { name: /^Water/ });
+  const drawn = () =>
+    water.evaluate((control) => {
+      const host = control.closest('ion-toggle')!;
+      const style = (part: string) =>
+        getComputedStyle(host.shadowRoot!.querySelector(`[part=${part}]`)!);
+      return {
+        edge: style('track').outlineStyle,
+        track: style('track').backgroundColor,
+        knob: style('handle').backgroundColor,
+      };
+    });
+  const seen = [];
+  for (const checked of [false, true]) {
+    await expect(water).toBeChecked({ checked });
+    await expect
+      .poll(async () => {
+        const { edge, track, knob } = await drawn();
+        return edge === 'solid' && track !== knob;
+      })
+      .toBe(true);
+    seen.push((await drawn()).track);
+    if (!checked) {
+      await switchOn(water);
+    }
+  }
+  expect(seen[1]).not.toBe(seen[0]);
+});

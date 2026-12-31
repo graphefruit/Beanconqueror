@@ -8,7 +8,7 @@ import {
 import { isInSight } from '../sheet/in-sight';
 
 /**
- * The upper edge of what scrolls in a sheet of a brew, first in its `ion-content`: a line below the
+ * The upper edge of what scrolls in a sheet, first in its `ion-content`: a line below the
  * head or the search as long as something of the content lies above it.
  */
 @Component({

@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { StepperComponent } from '../../stepper/stepper.component';
 import { FieldRowComponent } from '../field-row.component';
 
 @Component({
@@ -23,6 +24,16 @@ import { FieldRowComponent } from '../field-row.component';
 class HostComponent {
   public readonly fontSize = signal(16);
 }
+
+@Component({
+  imports: [FieldRowComponent, StepperComponent],
+  template: `<div [style.width.px]="320" [style.font-size.px]="32">
+    <app-field-row label="BREW_DATA_RATING">
+      <app-stepper label="Rating" [value]="5" [min]="0" [max]="10" />
+    </app-field-row>
+  </div>`,
+})
+class SteppedHostComponent {}
 
 describe('FieldRowComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -87,5 +98,17 @@ describe('FieldRowComponent', () => {
 
     expect(element.querySelector('.amount')?.classList).toContain('stacked');
     expect(value.top).toBeGreaterThanOrEqual(label.bottom - 1);
+  });
+
+  it('gives a stepper in it the whole row at large text', async () => {
+    const stepped = TestBed.createComponent(SteppedHostComponent);
+    const element = stepped.nativeElement as HTMLElement;
+    document.body.append(element);
+    await stepped.whenStable();
+    const width = (selector: string) =>
+      element.querySelector(selector).getBoundingClientRect().width;
+
+    expect(width('app-stepper')).toBe(width('.amount'));
+    element.remove();
   });
 });

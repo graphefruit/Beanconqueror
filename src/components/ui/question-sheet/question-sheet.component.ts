@@ -10,6 +10,7 @@ import {
 
 import { IonContent, IonFooter, ModalController } from '@ionic/angular';
 
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { SheetKeysComponent } from '../sheet-keys/sheet-keys.component';
 import { closeSheet, openSheet } from '../sheet/open-sheet';
@@ -50,11 +51,18 @@ let sheets = 0;
   selector: 'app-question-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [IonContent, IonFooter, SheetHeadComponent, SheetKeysComponent],
+  imports: [
+    IonContent,
+    IonFooter,
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    SheetKeysComponent,
+  ],
   styleUrl: './question-sheet.component.scss',
   template: `
     <app-sheet-head [title]="question().title" (closed)="close($event)" />
     <ion-content>
+      <app-sheet-edge />
       <p class="text" [id]="textId">{{ question().text }}</p>
     </ion-content>
     <ion-footer class="ion-no-border">

@@ -21,6 +21,7 @@ import {
   CHOSEN_ROLE,
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { ScaleRole } from '../../../interfaces/settings/iScaleSetup';
 import {
@@ -74,7 +75,13 @@ export function openScaleRoleSheet(
   selector: 'app-scale-role-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [SheetHeadComponent, TranslatePipe, ChoiceRowsComponent, IonContent],
+  imports: [
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    TranslatePipe,
+    ChoiceRowsComponent,
+    IonContent,
+  ],
   template: `
     <app-sheet-head
       [title]="'SCALE_ROLE.USE_FOR' | translate"
@@ -84,6 +91,7 @@ export function openScaleRoleSheet(
       <span class="sub">{{ name() }}</span>
     </app-sheet-head>
     <ion-content>
+      <app-sheet-edge />
       <app-choice-rows
         labelledBy="scale-role-title"
         [options]="options()"

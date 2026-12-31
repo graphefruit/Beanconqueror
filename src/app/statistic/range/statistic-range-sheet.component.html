@@ -1,5 +1,6 @@
 <app-sheet-head [title]="'STATISTIC_RANGE' | translate" titleId="statistic-range-title" (closed)="close()" />
 <ion-content>
+  <app-sheet-edge />
   <app-choice-rows labelledBy="statistic-range-title" [options]="options()" [value]="mode()" (chosen)="choose($event)" />
   @if (mode() === 'CUSTOM') {
     <ion-list class="bq-rows custom" inset>

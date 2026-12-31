@@ -48,6 +48,13 @@ button {
   forced-color-adjust: none;
 }
 
+// High contrast draws every edge: the room around an option stays the ground.
+@media (forced-colors: active) {
+  button {
+    border-color: Canvas;
+  }
+}
+
 // Where the options do not fit side by side, and always at large text: below
 // each other in the same frame.
 .stacked {

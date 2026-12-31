@@ -92,6 +92,7 @@ import {
   FilterState,
   FilterStateOption,
 } from '../../ui/filter-sheet/filter-sheet.component';
+import { SheetEdgeComponent } from '../../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../ui/sheet/open-sheet';
 import {
@@ -164,6 +165,7 @@ const FILTER_BUTTON = '.search-row ion-button.filter';
     IonSearchbar,
     PlainListDirective,
     SearchbarNameDirective,
+    SheetEdgeComponent,
     SheetHeadComponent,
     HeaderButtonComponent,
     ActiveChipsComponent,

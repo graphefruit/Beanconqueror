@@ -28,7 +28,7 @@ export function setSheetDismissible(
 }
 
 /**
- * The head of every sheet (V5 T2): the title on the start side as a heading
+ * The head of every sheet: the title on the start side as a heading
  * of level 1, which wraps and is never cut off, "✕" at the end. A sheet that
  * leads on from another has "‹" before the title, named after where it goes.
  * `closed` and `back` pass the button, from which the sheet finds its modal.

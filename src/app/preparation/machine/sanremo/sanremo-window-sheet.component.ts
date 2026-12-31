@@ -26,6 +26,7 @@ import {
   SanremoSchedulerEnd,
   SanremoSchedulerSlot,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { SheetEdgeComponent } from '../../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../../components/ui/sheet-head/sheet-head.component';
 import { DatetimeButtonLabelDirective } from '../../../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../../../directive/datetime-language.directive';
@@ -46,6 +47,7 @@ import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     DatetimeButtonLabelDirective,
@@ -71,6 +73,7 @@ import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
       (closed)="close($event)"
     />
     <ion-content>
+      <app-sheet-edge />
       <div class="sr-body">
         <ion-list class="bq-rows" inset>
           @for (time of times; track time.id) {

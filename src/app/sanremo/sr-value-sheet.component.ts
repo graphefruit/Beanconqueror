@@ -18,6 +18,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../components/ui/stepper/stepper.component';
 import { EditBounds } from '../../stores/sanremo/profile-edit-rules';
@@ -50,6 +51,7 @@ export type SrValue =
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
@@ -64,6 +66,7 @@ export type SrValue =
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content>
+      <app-sheet-edge />
       <div class="sr-body">
         <ion-list class="bq-rows" inset>
           @if (number(); as field) {

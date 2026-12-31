@@ -17,6 +17,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
@@ -44,6 +45,7 @@ const CHOSEN = 'chosen';
     IonButton,
     IonContent,
     IonFooter,
+    SheetEdgeComponent,
     SheetHeadComponent,
   ],
   styles: `
@@ -71,10 +73,16 @@ const CHOSEN = 'chosen';
       font-size: var(--bq-type-caption);
       color: var(--bq-text-secondary);
     }
+
+    /* Up to three long answers: each has its own line, the main one first. */
+    .bq-answers.bq-sheet-foot ion-button {
+      flex-basis: 100%;
+    }
   `,
   template: `
     <app-sheet-head [title]="title()" (closed)="choose($event, undefined)" />
     <ion-content class="ion-padding">
+      <app-sheet-edge />
       <p id="ai-import-problem-text" class="bq-measure">
         {{ view().text | translate: params() }}
       </p>
@@ -103,7 +111,6 @@ const CHOSEN = 'chosen';
             <ion-button
               class="bq-primary"
               color="accent"
-              expand="block"
               (click)="choose($event.target, answer.action)"
               >{{ answer.label | translate }}</ion-button
             >
@@ -111,7 +118,6 @@ const CHOSEN = 'chosen';
             <ion-button
               class="bq-secondary"
               fill="outline"
-              expand="block"
               (click)="choose($event.target, answer.action)"
               >{{ answer.label | translate }}</ion-button
             >

@@ -41,8 +41,8 @@
   }
 }
 
-// Right below the title in the head; at large text the parts go below each
-// other instead of being cut.
+// Right below the title in the head; the parts go below each other before one
+// of them wraps.
 .subtitle {
   margin: 0;
   padding-block-end: var(--bq-space-1);
@@ -52,7 +52,7 @@
 }
 
 .part {
-  white-space: nowrap;
+  display: inline-block;
 }
 
 .status {
@@ -119,7 +119,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-// Deleting: word and icon in the accent, no second red (D B4).
+// Deleting: word and icon in the accent, no second red .
 .danger {
   color: var(--bq-text-accent);
 }

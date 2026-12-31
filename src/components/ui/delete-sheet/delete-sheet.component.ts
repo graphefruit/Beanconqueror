@@ -18,6 +18,7 @@ import { trashOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { PluralKeyPipe } from '../../../pipes/plural-key';
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../sheet/open-sheet';
 
@@ -59,6 +60,7 @@ const CHOSEN = 'chosen';
     IonButton,
     IonIcon,
     IonContent,
+    SheetEdgeComponent,
     SheetHeadComponent,
   ],
   styles: `
@@ -94,6 +96,7 @@ const CHOSEN = 'chosen';
       (closed)="close($event, undefined)"
     />
     <ion-content class="ion-padding">
+      <app-sheet-edge />
       @let plural = textPlural() | pluralKey: brews() | translate: counted();
       <p class="bq-measure text">{{ text() || plural }}</p>
       <div class="answers">

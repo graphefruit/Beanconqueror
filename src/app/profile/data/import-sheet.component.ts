@@ -22,6 +22,7 @@ import { refreshOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import {
   setSheetDismissible,
   SheetHeadComponent,
@@ -111,6 +112,7 @@ export const FAILURE_AFTER_FOCUS_MS = 600;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     PluralKeyPipe,
     TranslatePipe,

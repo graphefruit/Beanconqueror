@@ -1,5 +1,5 @@
 // The first card sits right under the head, as in the concept's sheets.
-ion-content > ion-list.bq-rows:first-child {
+ion-content > app-sheet-edge + ion-list.bq-rows {
   margin-top: 0;
 }
 

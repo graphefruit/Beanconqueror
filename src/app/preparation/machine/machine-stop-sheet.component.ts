@@ -23,6 +23,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { LagCardComponent } from '../../../components/ui/lag-card/lag-card.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { lagDiffers } from '../../../stores/preparations/lag-rules';
@@ -64,6 +65,7 @@ const START_GRAMS = 36;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     LagCardComponent,
@@ -79,6 +81,7 @@ const START_GRAMS = 36;
       <span class="mode">{{ mode() }}</span>
     </app-sheet-head>
     <ion-content>
+      <app-sheet-edge />
       <div class="m-card">
         <!-- The weight right under its switch, without a line. -->
         <div>

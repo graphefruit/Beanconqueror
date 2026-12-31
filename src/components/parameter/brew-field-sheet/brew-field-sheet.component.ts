@@ -15,6 +15,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
+import { SheetEdgeComponent } from '../../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
 import type { BrewParameterSection } from '../custom-parameter-editor';
@@ -30,6 +31,7 @@ import type { BrewParameterSection } from '../custom-parameter-editor';
   selector: 'app-brew-field-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonContent,

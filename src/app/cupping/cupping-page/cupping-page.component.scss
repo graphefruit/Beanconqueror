@@ -199,8 +199,9 @@
 
 // A value: its name with the explanation, − value + at the end. One layout
 // for all rows: where the name needs the room, all steppers go below it, at
-// the end of the row.
+// the end of the row; at large text they fill it.
 .feature {
+  container: bq-stepper-row / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -229,6 +230,10 @@
   .big & {
     .name {
       flex-basis: 100%;
+    }
+
+    app-stepper {
+      margin-block-end: var(--bq-space-2);
     }
   }
 }

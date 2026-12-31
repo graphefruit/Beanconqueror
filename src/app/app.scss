@@ -271,7 +271,7 @@ ion-alert {
 
   ion-tab-bar {
     --border: 0px;
-    box-shadow: var(--bq-shadow-bar);
+    box-shadow: 0 -1px 0 var(--bq-border-subtle);
     height: calc(var(--bq-space-12) + var(--bq-space-3));
     padding-bottom: max(var(--bq-space-2), env(safe-area-inset-bottom));
   }

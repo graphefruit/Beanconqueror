@@ -26,6 +26,7 @@ import {
   chosenByPointer,
   radioChosenByKey,
 } from '../../ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
 
 /**
@@ -38,6 +39,7 @@ import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
   selector: 'app-sanremo-place-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonContent,
@@ -52,6 +54,7 @@ import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
       (closed)="close($event, undefined, 'cancel')"
     />
     <ion-content>
+      <app-sheet-edge />
       <p class="intro">{{ 'SANREMO_BREW.PLACE_INTRO' | translate }}</p>
       <ion-radio-group
         [value]="value()"

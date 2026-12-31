@@ -14,6 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { ReorderMove } from '../../../components/reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../../components/ui/move-group/move-group.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { injectStatisticTexts } from '../statistic-texts';
 import {
@@ -32,6 +33,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonContent,
@@ -43,6 +45,7 @@ import {
   template: `
     <app-sheet-head [title]="name()" (closed)="close()" />
     <ion-content>
+      <app-sheet-edge />
       <ion-list class="bq-rows" inset>
         <ion-item lines="none">
           <ion-toggle

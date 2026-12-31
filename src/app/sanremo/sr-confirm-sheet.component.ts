@@ -9,6 +9,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { closeSrSheet, openSrSheet, SR_APPLY } from './sr-sheet';
 
@@ -21,6 +22,7 @@ import { closeSrSheet, openSrSheet, SR_APPLY } from './sr-sheet';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
     IonButton,
@@ -31,6 +33,7 @@ import { closeSrSheet, openSrSheet, SR_APPLY } from './sr-sheet';
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content>
+      <app-sheet-edge />
       <div class="sr-body">
         <p class="sr-text">{{ text() }}</p>
       </div>

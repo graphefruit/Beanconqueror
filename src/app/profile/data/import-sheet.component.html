@@ -1,5 +1,6 @@
 <app-sheet-head [title]="titleKey() | translate" [closable]="phase() !== 'running'" (closed)="close()" />
 <ion-content class="ion-padding">
+  <app-sheet-edge />
   @if (phase() === 'confirm') {
     <table>
       <thead>

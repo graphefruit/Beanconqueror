@@ -1,4 +1,4 @@
-import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import { NgComponentOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -42,6 +42,7 @@ import {
   MultiChoiceResult,
 } from '../choice-multi-sheet/choice-multi-sheet.component';
 import { openChosen } from '../choice-sheet/choice-sheet.component';
+import { SegmentComponent } from '../segment/segment.component';
 import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { sheetFrame } from '../sheet/open-sheet';
@@ -195,13 +196,14 @@ export function facetOptions(
 
 /**
  * The one sheet "Sort and filter" of a list: sort as radio rows,
- * below it the order in the words of the sort, the states to show together
+ * below it the order in the words of the sort as a segment, the states to show together
  * and those to keep to under "Filter" as boxes with their counts, values as
  * chips to pick several. A
  * group of many values is one row naming the picked, which opens its values
  * as boxes on a page of the sheet, searchable from nine on.
  * Nothing changes until its button "Show 7 methods"; × closes without.
- * Reset sets the filters back, not the sort.
+ * Reset stands beside it while a filter is set, and sets the filters back,
+ * not the sort.
  */
 @Component({
   selector: 'app-filter-sheet',
@@ -221,10 +223,10 @@ export function facetOptions(
     IonRange,
     IonSearchbar,
     NgComponentOutlet,
-    NgTemplateOutlet,
     PlainListDirective,
     RangeNameDirective,
     SearchbarNameDirective,
+    SegmentComponent,
     SheetEdgeComponent,
     SheetHeadComponent,
   ],
@@ -239,14 +241,15 @@ export class FilterSheetComponent {
     SheetHeadComponent,
     ElementRef<HTMLElement>
   >(SheetHeadComponent, { read: ElementRef });
+  private readonly apply = viewChild.required('apply', {
+    read: ElementRef<HTMLElement>,
+  });
   private readonly pageRows = viewChildren('pageRow', {
     read: ElementRef<HTMLElement>,
   });
 
   public readonly model = input.required<FilterSheetModel>();
   public readonly state = input.required<FilterState>();
-  /** Over a sheet of a brew, it has the look and the head of that. */
-  public readonly flat = input(false);
 
   protected readonly sort = linkedSignal(() => this.state().sort);
   protected readonly reversed = linkedSignal(() => this.state().reversed);
@@ -278,12 +281,16 @@ export class FilterSheetComponent {
     facets: this.facetValues(),
     ...(this.range() === undefined ? {} : { range: this.range() }),
   }));
-  protected readonly orders = computed(() => this.model().orders(this.sort()));
+  /** The two orders of the sort, each with whether it is the reversed one. */
+  protected readonly orders = computed(() =>
+    this.model()
+      .orders(this.sort())
+      .map((label, at) => ({ value: at === 1, label })),
+  );
   /** The custom sort is chosen: its button instead of the order. */
   protected readonly arranging = computed(
     () => this.model().arrange?.sort === this.sort(),
   );
-  protected readonly order = computed(() => (this.reversed() ? '1' : '0'));
   protected readonly result = computed(() =>
     this.model().result(this.current()),
   );
@@ -470,10 +477,6 @@ export class FilterSheetComponent {
     this.sort.set(value);
   }
 
-  protected chooseOrder(value: string): void {
-    this.reversed.set(value === '1');
-  }
-
   protected tick(value: string, checked: boolean): void {
     this.only.update((only) =>
       checked ? [...only, value] : only.filter((one) => one !== value),
@@ -527,8 +530,13 @@ export class FilterSheetComponent {
     const at = this.page();
     if (typeof at === 'string') {
       this.facetValues.update((all) => ({ ...all, [at]: [] }));
-      return;
+    } else {
+      this.clearGroup(at);
     }
+    this.leaveReset();
+  }
+
+  private clearGroup(at: number | null): void {
     const values = new Set(
       this.model().groups[at ?? -1]?.options.map((option) => option.value),
     );
@@ -590,6 +598,12 @@ export class FilterSheetComponent {
     this.picked.set([]);
     this.facetValues.set({});
     this.range.set(this.fullRange());
+    this.leaveReset();
+  }
+
+  /** The button that sets back is gone once it has: the focus goes to its neighbour. */
+  private leaveReset(): void {
+    void focusControl(this.apply().nativeElement);
   }
 
   /** Ionic gives a two-knob range as an object, a one-knob range as a number. */

@@ -89,7 +89,7 @@ describe('KnownDeviceSheetComponent', () => {
     expect(dismiss).toHaveBeenCalledOnceWith({ action: 'forget' }, 'chosen');
   });
 
-  it('renames in a field below the id with Save and Cancel below each other, the name at most 40 characters', async () => {
+  it('renames in a field below the id with Save after Cancel, the name at most 40 characters', async () => {
     const { fixture, element } = await render(DEVICE);
 
     element.querySelector<HTMLElement>('.rename').click();
@@ -106,13 +106,13 @@ describe('KnownDeviceSheetComponent', () => {
       ...element.querySelectorAll<HTMLElement>('.bq-answers ion-button'),
     ];
     expect(buttons.map((button) => button.textContent.trim())).toEqual([
-      'Speichern',
       'Abbrechen',
+      'Speichern',
     ]);
 
     const input = await field.getInputElement();
     input.value = `  ${'x'.repeat(45)} `;
-    buttons[0].click();
+    buttons[1].click();
     await fixture.whenStable();
 
     expect(dismiss).toHaveBeenCalledOnceWith(
@@ -155,7 +155,7 @@ describe('KnownDeviceSheetComponent', () => {
     await fixture.whenStable();
 
     element
-      .querySelector<HTMLElement>('.bq-answers ion-button.bq-text')
+      .querySelector<HTMLElement>('.bq-answers ion-button.bq-secondary')
       .click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -164,7 +164,7 @@ describe('KnownDeviceSheetComponent', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
-  it('asks before a connected device is forgotten, forgetting filled and Cancel below', async () => {
+  it('asks before a connected device is forgotten, forgetting filled after Cancel', async () => {
     const { element } = await render({
       question: 'Büro · 5E08 wird getrennt und nicht mehr verwendet.',
     });
@@ -175,11 +175,11 @@ describe('KnownDeviceSheetComponent', () => {
     expect(element.querySelector('.question').textContent).toBe(
       'Büro · 5E08 wird getrennt und nicht mehr verwendet.',
     );
-    const [forget, cancel] = [
+    const [cancel, forget] = [
       ...element.querySelectorAll<HTMLElement>('.bq-answers ion-button'),
     ];
     expect(forget.textContent.trim()).toBe('Vergessen');
-    expect(forget.getAttribute('expand')).toBe('block');
+    expect(forget.className).toContain('bq-primary');
     cancel.click();
     await Promise.resolve();
     expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');

@@ -7,6 +7,7 @@
   <span class="subtitle">{{ subtitle() }}</span>
 </app-sheet-head>
 <ion-content>
+  <app-sheet-edge />
   @if (step() === 'list') {
     @switch (listState()) {
       @case ('loading') {

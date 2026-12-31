@@ -30,6 +30,7 @@ import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
 } from '../../../components/ui/choice-rows/choice-rows.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { DatetimeButtonLabelDirective } from '../../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../../directive/datetime-language.directive';
@@ -73,6 +74,7 @@ const MODES: readonly STATISTIC_RANGE_MODE[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     FormsModule,
     TranslatePipe,

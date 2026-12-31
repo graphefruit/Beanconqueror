@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { BEANS, ROASTER_NORTH } from './support/bean-data';
@@ -587,4 +587,31 @@ test('a photo that loads late moves the cards below it', async ({
     const below = (await next.boundingBox())!;
     expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
   }).toPass();
+});
+
+test('high contrast keeps the ticked box and the chosen sort of the filter marked', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await startWithBeans(page);
+  await beanFilterButton(page).click();
+
+  // The last state on stays ticked and is drawn again over the box of Ionic.
+  const inStock = page.getByRole('checkbox', { name: /^In stock/ });
+  await expect(inStock).toBeChecked();
+  const ground = (locator: Locator, mark: 'box' | 'dot') =>
+    locator.evaluate((control, which) => {
+      const host = control.closest('ion-checkbox, ion-radio')!;
+      return getComputedStyle(
+        which === 'box'
+          ? host
+          : host.shadowRoot!.querySelector('.radio-inner')!,
+        which === 'box' ? '::before' : null,
+      ).backgroundColor;
+    }, mark);
+  const canvas = 'rgb(255, 255, 255)';
+  expect(await ground(inStock, 'box')).not.toBe(canvas);
+  const sorts = page.getByRole('radiogroup').first();
+  const chosen = sorts.getByRole('radio', { checked: true });
+  expect(await ground(chosen, 'dot')).not.toBe(canvas);
 });
