@@ -2,7 +2,12 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { beanList, showTab } from './support/beans';
-import { brewCardHead, brewCards, brewUuidOf } from './support/brew-list';
+import {
+  brewCardHead,
+  brewCards,
+  brewPage,
+  brewUuidOf,
+} from './support/brew-list';
 import { tabKey } from './support/keyboard';
 import { seedDatabase } from './support/seed';
 import { statisticScreen } from './support/statistics';
@@ -67,10 +72,9 @@ function visible(locator: Locator): Locator {
  * tabs back, the dashboard is still on its way out and offers the same button.
  */
 async function addBrew(page: Page, t: Texts): Promise<void> {
-  const list = page.getByRole('main').filter({
-    has: page.getByRole('heading', { level: 1, name: t('NAV_BREWS') }),
-  });
-  const add = visible(list.getByRole('button', { name: t('ADD_BREW') }));
+  const add = visible(
+    brewPage(page).getByRole('button', { name: t('ADD_BREW') }),
+  );
   await expect(add).toHaveCount(1);
   await add.click();
 }

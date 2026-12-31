@@ -388,10 +388,10 @@ test.describe('with the largest text 320 wide', () => {
       };
     });
     const { button: outer, icon, badge } = boxes;
-    // The button keeps its 44, the symbol has grown to 36.
+    // The button keeps its 44 and the symbol its 24 at every text size.
     expect(Math.round(outer.right - outer.left)).toBe(44);
     expect(Math.round(outer.bottom - outer.top)).toBe(44);
-    expect(Math.round(icon.right - icon.left)).toBe(36);
+    expect(Math.round(icon.right - icon.left)).toBe(24);
     // The count stays in the top end corner: it covers at most a fifth of
     // the symbol and none of its lower half.
     const covered =
@@ -408,11 +408,11 @@ test.describe('with the largest text 320 wide', () => {
     expect(badge.bottom).toBeLessThanOrEqual((icon.top + icon.bottom) / 2);
     expect(badge.top).toBeGreaterThanOrEqual(outer.top);
     expect(badge.right).toBeLessThanOrEqual(outer.right + 0.5);
-    // In line with the other symbol of the bar.
+    // Below the last symbol of the bar, in line with it.
     const view = await page
       .getByRole('button', { name: /^View/ })
       .filter({ visible: true })
       .boundingBox();
-    expect(Math.round(view!.y)).toBe(Math.round(outer.top));
+    expect(Math.round(view!.x)).toBe(Math.round(outer.left));
   });
 });

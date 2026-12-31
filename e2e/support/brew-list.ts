@@ -410,6 +410,12 @@ export function brewFilterButton(page: Page): Locator {
     .filter({ visible: true });
 }
 
+/** The page of the brews, also while another page is still on its way out. */
+export function brewPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('brew');
+}
+
 /** The search of the brews. */
 export function brewSearch(page: Page): Locator {
   return page.getByRole('searchbox', { name: 'Search brews' });
