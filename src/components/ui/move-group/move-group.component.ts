@@ -46,14 +46,13 @@ import {
     </div>
   `,
   styles: `
-    /* Measures of the design: the position in the
-       caption size above the two buttons, each half the width, stacked with
+    /* A line sets it off the choices above; the position in the caption
+       size stands above the two buttons, each half the width, stacked with
        large text. */
     .move {
-      margin: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
-      padding: var(--bq-space-3) var(--bq-card-pad) var(--bq-space-2);
-      border-radius: var(--bq-radius-card);
-      background: var(--bq-surface-card);
+      margin: calc(var(--bq-space-1) * 2.5) var(--bq-gutter) var(--bq-space-4);
+      padding-block: calc(var(--bq-space-1) * 3.5) var(--bq-space-2);
+      border-block-start: 1px solid var(--bq-border-subtle);
     }
 
     .position {

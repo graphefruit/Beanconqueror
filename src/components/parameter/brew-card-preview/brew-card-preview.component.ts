@@ -71,7 +71,7 @@ interface PreviewCard {
 
 /**
  * The brew card of a method or of the template in a view chosen with
- * chips, only to look at: the last brew of the method, of the template the
+ * the segment, only to look at: the last brew of the method, of the template the
  * last of the methods that follow it. Without one it shows example values
  * and says so. It follows every change of the views at once.
  */

@@ -221,6 +221,33 @@ test('the fields of the template hide and show fields in the brew form', async (
   );
 });
 
+test('the search of the fields finds them by other words too and switches the one found', async ({
+  page,
+}) => {
+  await openFieldsTemplate(page);
+  const rows = page
+    .getByRole('list', { name: /^Fields/ })
+    .getByRole('listitem');
+  const all = await rows.count();
+  const search = page.getByRole('searchbox', { name: 'Search field' });
+
+  await search.fill('equipment');
+  await expect(rows).toHaveCount(3);
+  await expect(rows).toContainText(['Accessories', 'Water', 'Vessel']);
+  await setInForm(page, 'Vessel', true);
+  await expect(rows).toHaveCount(3);
+  await expect(search).toHaveValue('equipment');
+
+  await search.fill('xyz');
+  await expect(page.getByText('No field found for “xyz”.')).toBeVisible();
+  await search.fill('');
+  await expect(rows).toHaveCount(all);
+
+  await backToBrews(page);
+  await openAddBrew(page);
+  await expect(vesselField(page)).toBeVisible();
+});
+
 test('the order of the fields of the template is the order of the brew form', async ({
   page,
 }) => {

@@ -35,7 +35,7 @@ const APP_ELEMENTS: Targets = {
   rows: 'app-card-views-page ion-list.bq-rows',
   row: 'app-card-views-page ion-list.bq-rows ion-item',
   previewTitle: 'app-brew-card-preview h2',
-  chips: 'app-brew-card-preview app-chip-group',
+  chips: 'app-brew-card-preview app-segment',
   card: 'app-brew-card-preview app-list-row',
   formRow: 'app-brew-field-list ion-item',
 };

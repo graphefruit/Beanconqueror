@@ -22,7 +22,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { CardPreviewComponent } from '../../ui/card-preview/card-preview.component';
 
 /**
- * The bean card in a view chosen with chips, only to look at: the card of
+ * The bean card in a view chosen with the segment, only to look at: the card of
  * the list itself, of the bean brewed last, else of one there is. Without a
  * bean it shows example values and says so. It follows the stored views.
  */

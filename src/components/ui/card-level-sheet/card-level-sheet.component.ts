@@ -21,7 +21,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   CARD_GROUP_CHOICE_NAMES,
-  CARD_GROUP_NAMES,
   CardGroup,
   CardLevelSection,
 } from '../../../interfaces/parameter/iCardLevel';
@@ -46,21 +45,16 @@ export interface CardLevelSheetHost<K extends string> {
   move(key: K, by: number): Promise<void>;
 }
 
-/** What each choice adds to its name: the views it also shows in. */
-const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
-  compact: 'CARD_LEVEL_FROM_COMPACT_HINT',
-  standard: 'CARD_LEVEL_FROM_STANDARD_HINT',
-};
-
 /**
  * The sheet of a value of the card: its group as a radio group, a view
- * that is full locked with the reason, and its place among the values of its
+ * that is full locked with its count, and its place among the values of its
  * group with "Up" and "Down". The arrow keys only move the choice; a tap,
  * Space or Enter takes it, and the sheet stays open. Escape and "✕" close
  * it without a change.
  */
 @Component({
   selector: 'app-card-level-sheet',
+  host: { class: 'bq-page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
@@ -83,10 +77,7 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
     </app-sheet-head>
     <ion-content>
       <app-sheet-edge />
-      <p class="bq-section-title" aria-hidden="true">
-        {{ 'PREPARATION_FIELD_ON_CARD' | translate }}
-      </p>
-      <ion-list class="bq-rows bq-choice" inset>
+      <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
         <ion-radio-group
           name="card-level"
           [value]="group()"
@@ -98,38 +89,23 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
             <ion-label>{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</ion-label>
           </ion-list-header>
           @for (option of options(); track option.group) {
-            <ion-item>
+            <ion-item lines="none">
               <ion-radio
                 [value]="option.group"
                 [disabled]="option.locked"
-                justify="space-between"
+                justify="start"
+                labelPlacement="end"
               >
                 <span class="label">{{ option.label | translate }}</span>{{
                   ' '
                 }}
                 @if (option.locked) {
                   <span class="hint">{{
-                    'CARD_LEVEL_FULL_HINT'
-                      | translate
-                        : {
-                            view: (option.view | translate),
-                            count: option.count,
-                            max: option.max,
-                          }
+                    (option.count > option.max
+                      ? 'CARD_LEVEL_OVER_SHORT'
+                      : 'CARD_LEVEL_FULL_SHORT'
+                    ) | translate: { count: option.count, max: option.max }
                   }}</span>
-                } @else if (option.also) {
-                  <span class="hint"
-                    >{{ option.also | translate }}{{ ' · '
-                    }}{{
-                      'CARD_LEVEL_VIEW_COUNT'
-                        | translate
-                          : {
-                              view: (option.view | translate),
-                              count: option.count,
-                              max: option.max,
-                            }
-                    }}</span
-                  >
                 }
               </ion-radio>
             </ion-item>
@@ -152,6 +128,17 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
       margin: var(--bq-space-1) 0 0;
+    }
+
+    /* A locked view is quiet, but why it is locked is read as any hint. */
+    ion-radio.radio-disabled {
+      &::part(label) {
+        opacity: 1;
+      }
+
+      .label {
+        opacity: 0.5;
+      }
     }
   `,
 })
@@ -181,8 +168,6 @@ export class CardLevelSheetComponent<K extends string> {
     return sections.map((section) => ({
       group: section.group,
       label: CARD_GROUP_CHOICE_NAMES[section.group],
-      view: CARD_GROUP_NAMES[section.group],
-      also: ALSO[section.group],
       count: section.count,
       max: section.max,
       locked:
@@ -191,13 +176,16 @@ export class CardLevelSheetComponent<K extends string> {
     }));
   });
 
-  /** The place among the values of its group that can move. */
+  /** The place among the values of its group that can move; alone it has no other. */
   protected readonly place = computed(() => {
     const row = this.row();
     if (!row || row.placed || this.group() === 'none') {
       return undefined;
     }
     const free = (this.section()?.rows ?? []).filter((one) => !one.placed);
+    if (free.length < 2) {
+      return undefined;
+    }
     return { index: free.indexOf(row), count: free.length };
   });
 

@@ -1,34 +1,27 @@
-// Measures of the concept (the card of the views, .av-shrow, .av-cap): the
-// heading with its count and "All one level down" on one line, wrapping
-// with large text, the note below it, then the card of rows.
+// The heading with its count and "All one level down" on one line, the button
+// below it where both do not fit, the note below them, then the card of rows.
 :host {
   display: block;
-}
-
-// The views stand apart as in the concept (51 between two cards of rows).
-.group + .group {
-  margin-top: var(--bq-space-4);
 }
 
 .head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--bq-space-3);
-  padding: var(--bq-section-gap) var(--bq-gutter) 0;
+  gap: 0 var(--bq-space-2);
+  padding: var(--bq-group-before) var(--bq-gutter) 0;
 }
 
 .title {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--bq-space-3);
+  gap: 0 var(--bq-space-2);
   margin: 0;
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-state-head);
+  font-weight: 650;
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-primary);
 }
 
 .title:focus-visible {
@@ -37,27 +30,36 @@
 }
 
 .count {
+  font-size: var(--bq-type-caption);
   font-weight: 400;
+  color: var(--bq-text-secondary);
 }
 
 // A text button in the colour of the actions, 44 high to the touch; the
 // margins keep the line as high as the heading, with or without it.
 .down {
   min-height: var(--bq-touch-target);
-  // The padding widens the target as in the concept; the margin at its start
-  // keeps the text flush with the heading when the button wraps below it.
+  // The padding widens the target; the margin takes it back at the end, so the
+  // text ends at the edge of the card, beside the heading and below it.
   margin-block: calc(-1 * var(--bq-space-3));
-  margin-inline-start: calc(-1 * var(--bq-space-2));
+  margin-inline: auto calc(-1 * var(--bq-space-2));
   padding: 0 var(--bq-space-2);
   border: 0;
   background: none;
   color: var(--bq-text-accent);
   font: inherit;
-  font-size: var(--bq-type-caption);
+  font-size: var(--bq-type-group);
   font-weight: 600;
   line-height: var(--bq-leading-caption);
   text-align: end;
   cursor: pointer;
+}
+
+// At large text it always stands below the heading and starts with it.
+:host(.bq-large) .down {
+  margin-block: 0;
+  margin-inline: calc(-1 * var(--bq-space-2)) 0;
+  text-align: start;
 }
 
 .down:focus-visible {
@@ -65,42 +67,40 @@
   outline-offset: var(--bq-focus-ring-offset);
 }
 
-.note,
-.over {
+.note {
   margin: 0;
-  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-head-gap);
+  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-group-after);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-.over {
-  margin: 0 var(--bq-gutter) var(--bq-space-2);
-  padding: var(--bq-space-2) var(--bq-space-3);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-mid);
-  color: var(--bq-text-primary);
+// Without a note the rows keep the same distance to their heading.
+.head + :is(.empty, ion-list) {
+  margin-top: var(--bq-group-after);
 }
 
-// The place of a row in an empty view, edged as a card of example values
-// (.bq-sample-card): as high as a row, its text where a name stands.
+// The place of a row in an empty view, as high as a row, in the card
+// of the rows.
 .empty {
   display: flex;
   align-items: center;
-  min-height: 52px;
+  min-height: var(--bq-row-height);
   margin: 0 var(--bq-gutter);
-  padding: var(--bq-space-2) var(--bq-card-pad);
-  border: 1px dashed var(--bq-border-strong);
+  padding: var(--bq-space-3) var(--bq-section-pad);
+  border: 1px solid var(--bq-card-edge);
   border-radius: var(--bq-radius-card);
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-// The rows as the one list of the fields (toggle-list): at least 52 high,
-// the name in the body size with its hint below, the handle at the end.
+// The rows as those of the switches (toggle-list): the name in the body size
+// with its hint below, the handle at the end.
 ion-list.level-rows ion-item {
-  --min-height: 52px;
+  --min-height: var(--bq-row-height);
   --padding-start: 0;
   --inner-padding-end: 0;
 }
@@ -110,11 +110,11 @@ ion-list.level-rows ion-item {
   flex: 1 1 auto;
   flex-direction: column;
   justify-content: center;
-  gap: calc(var(--bq-space-1) / 2);
+  gap: var(--bq-space-1);
   min-width: 0;
-  min-height: 52px;
-  padding: var(--bq-space-2) var(--bq-space-2) var(--bq-space-2)
-    var(--bq-card-pad);
+  min-height: var(--bq-row-height);
+  padding: var(--bq-space-3) var(--bq-space-2) var(--bq-space-3)
+    var(--bq-section-pad);
   border: 0;
   background: none;
   color: var(--bq-text-primary);
@@ -130,7 +130,8 @@ ion-list.level-rows ion-item {
 
 .name {
   font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  font-weight: 500;
+  line-height: var(--bq-leading-subhead);
   overflow-wrap: break-word;
 }
 
@@ -145,13 +146,27 @@ ion-list.level-rows ion-item {
 }
 
 ion-reorder {
-  width: 44px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
   margin: 0;
-  font-size: 1.5rem;
-  color: var(--bq-text-secondary);
+  font-size: var(--bq-space-6);
 
+  // On the icon itself: every icon has a colour of its own in the app.
   ion-icon {
     display: block;
     margin-inline: auto;
+    color: var(--bq-text-secondary);
   }
+}
+
+// Where the handle of the rows that move stands, as wide.
+.opens {
+  width: var(--bq-space-6);
+  height: var(--bq-space-6);
+  margin: 0;
+  padding-inline: calc((var(--bq-touch-target) - var(--bq-space-6)) / 2);
+  color: var(--bq-text-secondary);
 }

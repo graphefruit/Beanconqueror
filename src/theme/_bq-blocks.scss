@@ -157,6 +157,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   ion-searchbar.bq-search {
     --bq-search-icon: calc(var(--bq-space-4) + var(--bq-space-1));
     --background: var(--bq-surface-card);
+    --color: var(--bq-text-primary);
     --border-radius: var(--bq-radius-field);
     --box-shadow: none;
     --icon-color: var(--bq-text-secondary);
@@ -201,7 +202,6 @@ $bq-page: ':where(.bq-page):is(html *)';
   // of 44, the magnifier 10 from its edge and 10 before the text.
   :is(#{on-head.$ground}) ion-searchbar.bq-search {
     --background: var(--bq-surface-fill);
-    --color: var(--bq-text-primary);
 
     .searchbar-input {
       min-height: var(--bq-touch-target);

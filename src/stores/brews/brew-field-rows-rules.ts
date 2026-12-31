@@ -1,6 +1,7 @@
 import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
 import { CardSwitch, cardSwitch } from '../core/card-field-rules';
 import { cardLevelSections } from '../core/card-level-rules';
+import { nameMatches } from '../core/name-match';
 import { brewCardParams, brewCardSource } from './brew-card-rules';
 import {
   BrewOrderField,
@@ -133,6 +134,26 @@ const FIELD_LIST_ROWS: BrewParameterRows = {
   set_custom_brew_time: {},
   attachments: {},
 };
+
+/** Texts of further words a field is found by, never shown. */
+const SEARCH_WORDS: Readonly<Partial<Record<BrewOrderField, string>>> = {
+  method_of_preparation_tool: 'FIELDS_SEARCH_WORDS.TOOLS',
+  water: 'FIELDS_SEARCH_WORDS.WATER',
+  vessel: 'FIELDS_SEARCH_WORDS.VESSEL',
+};
+
+/** The rows with a word of their name, or of their further words, that starts with `query`. */
+export function brewFieldsMatching<
+  R extends { readonly key: BrewOrderField; readonly name: string },
+>(rows: readonly R[], query: string, t: (key: string) => string): R[] {
+  return rows.filter((row) => {
+    const words = SEARCH_WORDS[row.key];
+    return (
+      nameMatches(row.name, query) ||
+      (words !== undefined && nameMatches(t(words), query))
+    );
+  });
+}
 
 /** The sets of brew parameters the one list of fields reads. */
 export interface BrewFieldListSets {

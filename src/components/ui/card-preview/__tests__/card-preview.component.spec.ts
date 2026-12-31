@@ -41,7 +41,7 @@ describe('CardPreviewComponent', () => {
     await fixture.whenStable();
   });
 
-  it('is a section named by its title, with the view as a named group of chips and the card', async () => {
+  it('is a section named by its title, with the view as a named segment and the card', async () => {
     expect(
       element().querySelector('section')?.getAttribute('aria-labelledby'),
     ).toBe('preview-title');
@@ -51,18 +51,19 @@ describe('CardPreviewComponent', () => {
     expect(
       element().querySelector('[role=radiogroup]')?.getAttribute('aria-label'),
     ).toBe(de.CARD_PREVIEW_LEVEL);
-    const chips = [
+    const options = [
       ...element().querySelectorAll<HTMLButtonElement>('[role=radio]'),
     ];
-    expect(chips.map((chip) => chip.textContent?.trim())).toEqual([
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
       de.CARD_LEVEL_COMPACT,
       de.CARD_LEVEL_STANDARD,
       de.CARD_LEVEL_DETAILED,
     ]);
+    expect(element().querySelector('app-segment')).not.toBeNull();
     expect(element().querySelector('.card .the-card')).not.toBeNull();
     expect(element().querySelector('.sample')).toBeNull();
 
-    chips[0].click();
+    options[0].click();
     await fixture.whenStable();
     expect(fixture.componentInstance.level()).toBe('compact');
   });
