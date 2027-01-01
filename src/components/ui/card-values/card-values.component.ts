@@ -1,6 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -21,6 +23,7 @@ import {
   star,
 } from 'ionicons/icons';
 
+import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { TooltipDirective } from '../../../directive/tooltip.directive';
@@ -137,8 +140,12 @@ const NONE: ReadonlySet<string> = new Set();
   styleUrl: './card-values.component.scss',
   host: {
     '[class.list]': 'listed()',
+    '[class.inline]': 'inline()',
     '[class.places]': 'places() !== undefined && !listed()',
-    '[class.before]': "places() !== undefined && labels() === 'before'",
+    '[class.below]': "places() !== undefined && labels() === 'below'",
+    '[class.stackable]': 'stackable()',
+    '[class.before]': "places() !== undefined && labels() !== 'below'",
+    '[class.brief]': "places() !== undefined && labels() === 'brief'",
     '[style.--places]': 'places()',
   },
   template: `
@@ -157,6 +164,10 @@ const NONE: ReadonlySet<string> = new Set();
           [class.linked]="!!cell.link"
           [class.later]="cell.place > 1"
           [class.text]="!cell.figure && !cell.parts"
+          [class.thousands]="cell.place === 1 && cell.figure?.number.length > 4"
+          [class.ten-thousands]="
+            cell.place === 1 && cell.figure?.number.length > 5
+          "
           [style.grid-column]="cell.place"
           [attr.data-key]="cell.key"
         >
@@ -204,14 +215,25 @@ const NONE: ReadonlySet<string> = new Set();
   `,
 })
 export class CardValuesComponent {
+  /** Its one value behind the label, for a place beside a heading. */
+  public readonly inline = input(false, { transform: booleanAttribute });
+
   public readonly values = input.required<readonly CardValue[]>();
   /**
    * Two or three fixed places, one for each of `values`: every card of a list has a value
    * in the same column. An empty one (`shown` is '') keeps its place free.
    */
   public readonly places = input<2 | 3 | undefined>(undefined);
-  /** Where the labels stand in such places: below the value, or before it in one line. */
-  public readonly labels = input<'below' | 'before'>('below');
+  /**
+   * Where the labels stand in such places: below the value, or before it in one line. Brief
+   * ones, such as "GH", leave room for both places on a narrow card too.
+   */
+  public readonly labels = input<'below' | 'before' | 'brief'>('below');
+  /**
+   * Places that do not fit side by side stand below each other. Not in a list, whose cards
+   * keep their columns alike.
+   */
+  public readonly stackable = input(false, { transform: booleanAttribute });
   /** A value that is a link was tapped: its key. */
   public readonly opened = output<string>();
 
@@ -221,7 +243,12 @@ export class CardValuesComponent {
   /** Content width of the grid as last reported by the shared ResizeObserver. */
   private observedWidth = 0;
 
-  protected readonly listed = computed(() => valuesAsList(this.textScale()));
+  /** The places did not fit side by side when last measured. */
+  private readonly stacked = signal(false);
+  private readonly largeText = computed(() => valuesAsList(this.textScale()));
+  protected readonly listed = computed(
+    () => this.largeText() || (this.stackable() && this.stacked()),
+  );
 
   /** Cells that did not fit their column when last measured. */
   private readonly cut = signal(NONE);
@@ -314,7 +341,12 @@ export class CardValuesComponent {
         this.apply(result.cut);
       },
     });
-    // One shared ResizeObserver watches all card grids after layout.
+    this.keepPlacesFitted();
+    this.observeGrid();
+  }
+
+  /** One shared ResizeObserver watches all card grids after layout. */
+  private observeGrid(): void {
     effect((onCleanup) => {
       const grid = this.grid().nativeElement;
       onCleanup(
@@ -326,6 +358,44 @@ export class CardValuesComponent {
         }),
       );
     });
+  }
+
+  /** Called by the constructor: fits the places anew with their values and their width. */
+  private keepPlacesFitted(): void {
+    const fitPlaces = () => this.fitPlaces();
+    afterRenderEffect(() => {
+      this.values();
+      this.stackable();
+      this.textScale();
+      untracked(fitPlaces);
+    });
+    refitOnResize(
+      computed(() => (this.stackable() ? this.grid() : undefined)),
+      fitPlaces,
+    );
+    afterNextRender(() => {
+      void document.fonts?.ready.then(fitPlaces);
+    });
+  }
+
+  /** Whether the places, none narrower than its words, fit side by side. */
+  private fitPlaces(): void {
+    if (!this.stackable() || this.largeText()) {
+      return;
+    }
+    const grid = this.grid().nativeElement;
+    const { classList } = grid.parentElement;
+    const wasListed = classList.contains('list');
+    classList.remove('list');
+    classList.add('places');
+    const room = grid.getBoundingClientRect().width;
+    const places = [...grid.children].reduce(
+      (sum, place) => sum + place.getBoundingClientRect().width,
+      0,
+    );
+    classList.toggle('list', wasListed);
+    classList.toggle('places', !wasListed);
+    this.stacked.set(places > room + 0.5);
   }
 
   private plan(

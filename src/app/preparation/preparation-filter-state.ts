@@ -10,16 +10,15 @@ import {
   orderKey,
   PreparationListState,
   showKey,
+  STYLE_ORDER,
   styleKey,
 } from '../../stores/preparations/preparation-list-rules';
 
 const SORTS: readonly ListSort[] = ['lastUsed', 'name', 'style', 'brews'];
-const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
-  PREPARATION_STYLE_TYPE.POUR_OVER,
-  PREPARATION_STYLE_TYPE.ESPRESSO,
-  PREPARATION_STYLE_TYPE.FULL_IMMERSION,
-  PREPARATION_STYLE_TYPE.PERCOLATION,
-];
+
+export function sortKey(sort: ListSort): string {
+  return `PREPARATION_LIST_SORT_${sort.toUpperCase()}`;
+}
 
 /**
  * What the sheet "Sort and filter" offers: the archive with its count where the settings
@@ -33,7 +32,7 @@ export function filterModel(
   return {
     sorts: SORTS.map((sort) => ({
       value: sort,
-      label: t(`PREPARATION_LIST_SORT_${sort.toUpperCase()}`),
+      label: t(sortKey(sort)),
     })),
     orders: (sort) => [
       t(orderKey(sort as ListSort, false)),
@@ -52,7 +51,7 @@ export function filterModel(
     groups: [
       {
         title: t('PREPARATION_LIST_STYLES'),
-        options: STYLES.map((style) => ({
+        options: STYLE_ORDER.map((style) => ({
           value: style,
           label: t(styleKey(style)),
         })),

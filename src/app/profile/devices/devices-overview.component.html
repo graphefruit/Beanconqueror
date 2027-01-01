@@ -1,27 +1,27 @@
-<app-section-title>{{ "DEVICES.SECTION.BLUETOOTH" | translate }}</app-section-title>
+<app-section-card icon="bluetooth-outline" [heading]="'DEVICES.SECTION.BLUETOOTH' | translate">
 <ion-list class="bq-rows" inset>
   @for (row of bluetoothRows(); track row.kind) {
-  <ion-item detail="true" [attr.data-pane-page]="row.page" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+  <ion-item detail="true" [attr.data-pane-page]="row.page" [attr.aria-label]="row.said" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+    <ion-icon slot="start" class="device-sign" [class.on]="row.isConnected" [name]="row.icon" aria-hidden="true" />
     <ion-label class="ion-text-wrap">
-      {{ row.title | translate }}
-      <!-- No dot for the state; the device in the form of its sheet, "BOOKOO_SC · 3F2A · connected". -->
-      <p class="bq-state bq-state--value">
-        @if (row.connection === "none") {
-        {{ row.line }}
+      <!-- The state is read last and stands at the end of the line of the kind, or below it where both do not fit. -->
+      <div class="device-row">
+        <span>{{ row.title }}</span>&ngsp;
+        @if (row.word) {
+        <p class="bq-state bq-state--value"><span class="device-name">{{ row.name }}</span> · {{ row.short }}</p>&ngsp;
         } @else {
-        <!-- In spans: the name keeps to one line, the id and state follow it. -->
-        <span class="device-name bq-oneline" [title]="row.name">{{ row.name }}</span><span> · {{ row.lead }}@if (row.word) {<span class="bq-state-word">{{ row.word }}</span>}</span>
+        <p class="bq-state bq-state--value">{{ row.name }}</p>
         }
-      </p>
-      @if (row.count > 1) {
-      <p class="bq-state">{{ "DEVICES.SCALES" | pluralKey: row.count | translate: { count: row.count } }}</p>
-      }
+        @if (row.scales) {<p class="bq-state bq-state--value">{{ row.scales }}</p>&ngsp;}
+        @if (row.word) {<app-standing [on]="row.isConnected" [word]="row.word" />}
+      </div>
     </ion-label>
   </ion-item>
   }
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "DEVICES.SECTION.ALL_DEVICES" | translate }}</app-section-title>
+<app-section-card icon="options-outline" [heading]="'DEVICES.SECTION.ALL_DEVICES' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item detail="true" data-pane-page="bekannte-geraete" [rowLink]="pane ? null : knownLink" (click)="pane?.open('bekannte-geraete')">
     <ion-label class="ion-text-wrap">{{ "DEVICES.KNOWN" | translate }}</ion-label>
@@ -33,17 +33,18 @@
     </ion-label>
   </ion-item>
   <ion-item>
-    <ion-toggle id="devices.connectionMessages" justify="space-between" [checked]="settings().bluetooth_devices_show_connection_messages"
-      [helperText]="'DEVICES.CONNECTION_MESSAGES_HINT' | translate"
+    <ion-toggle id="devices.connectionMessages" justify="space-between" alignment="start" [checked]="settings().bluetooth_devices_show_connection_messages"
       (ionChange)="editor.change({ bluetooth_devices_show_connection_messages: $event.detail.checked })">
-      {{ "DEVICES.CONNECTION_MESSAGES" | translate }}
+      <span class="field-label">{{ "DEVICES.CONNECTION_MESSAGES" | translate }}</span>
+      <p class="bq-state">{{ 'DEVICES.CONNECTION_MESSAGES_HINT' | translate }}</p>
     </ion-toggle>
   </ion-item>
   <ion-item lines="none">
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_log"
-      [helperText]="'SETTINGS_ROW.BLUETOOTH_LOG_HINT' | translate"
+    <ion-toggle justify="space-between" alignment="start" [checked]="settings().bluetooth_log"
       (ionChange)="devices.switchLog($event.detail.checked, editor)">
-      {{ "SETTINGS_ROW.BLUETOOTH_LOG" | translate }}
+      <span class="field-label">{{ "SETTINGS_ROW.BLUETOOTH_LOG" | translate }}</span>
+      <p class="bq-state">{{ 'SETTINGS_ROW.BLUETOOTH_LOG_HINT' | translate }}</p>
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>

@@ -10,6 +10,7 @@ import {
   machineLink,
   preparationIcon,
   presetStyleOf,
+  styleOf,
   typeGroups,
   typeNameKey,
   typesMatching,
@@ -310,6 +311,17 @@ describe('preparationIcon', () => {
     expect(preparationIcon('NEW_TYPE_OF_A_NEWER_APP')).toBe(
       'beanconqueror-preparation-custom',
     );
+  });
+});
+
+describe('styleOf', () => {
+  it('takes the stored style, and that of the type for a missing or an empty one', () => {
+    const type = T.V60;
+    expect(styleOf({ type, style_type: S.ESPRESSO })).toBe(S.ESPRESSO);
+    expect(styleOf({ type })).toBe(S.POUR_OVER);
+    expect(
+      styleOf({ type, style_type: '' as unknown as PREPARATION_STYLE_TYPE }),
+    ).toBe(S.POUR_OVER);
   });
 });
 

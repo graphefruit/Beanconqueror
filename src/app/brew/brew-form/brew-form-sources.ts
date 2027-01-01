@@ -18,6 +18,7 @@ import type { OpenSources } from '../../../stores/brews/brew-entry-open-rules';
 import type { EquipmentSources } from '../../../stores/brews/brew-equipment-rules';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewTextsStore } from '../../../stores/brews/brew-texts.store';
+import type { EquipmentUsage } from '../../../stores/brews/brew-usage-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import type { FieldWriting } from '../../../stores/brews/field-text-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
@@ -41,6 +42,7 @@ export interface FormSources {
   readonly brewsOf: (method: string) => readonly unknown[];
   readonly brewsWithBean: (bean: string) => readonly unknown[];
   readonly brewOf: (uuid: string) => unknown;
+  readonly millUsage: () => ReadonlyMap<string, EquipmentUsage>;
   readonly equipment: Signal<Pick<EquipmentSources, 'waters' | 'vessels'>>;
   readonly beanUsageOf: (uuid: string) => BeanUsage | undefined;
   /** What earlier brews hold in a field of free text, the newest first. */
@@ -100,6 +102,8 @@ export class BrewFormSources implements FormSources {
   public readonly brewsWithBean = (bean: string) =>
     this.usage.storedBrewsOf('bean', bean);
   public readonly brewOf = (uuid: string) => this.usage.storedBrew(uuid);
+
+  public readonly millUsage = this.usage.byMill;
 
   public readonly equipment = computed(() => ({
     waters: this.waters.entries(),

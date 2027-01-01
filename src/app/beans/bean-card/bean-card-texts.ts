@@ -1,3 +1,4 @@
+import { CardRating } from '../../../components/ui/card-marks/card-marks.component';
 import { CardValue } from '../../../components/ui/card-values/card-values.component';
 import { AppText } from '../../../interfaces/i18n/appText';
 import type { ValueFigure } from '../../../interfaces/i18n/sentence';
@@ -5,10 +6,15 @@ import { BeanRemaining } from '../../../stores/beans/bean-card-rules';
 import { BEAN_DETAIL_ICONS } from '../../../stores/beans/bean-detail-rules';
 import { BeanCardKey } from '../../../stores/beans/bean-field-rows-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
-import { numberText } from '../../../stores/core/number-text';
+import { numberText, positiveDecimal } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
-import { figureText } from '../../../stores/core/value-text';
+import {
+  figureText,
+  ratingText,
+  ValueText,
+} from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
+import { ratingDisplay } from '../../../stores/settings/settings-view-rules';
 
 /** What is left of a bag as its card and the head of its details show it. */
 export interface BeanRestLine {
@@ -138,7 +144,11 @@ function restLine(input: BeanRestInput): BeanRestLine {
       spoken: t('BEAN_CARD_REST_EMPTY_SCREEN_READER', { bagGrams: bag }),
     };
   }
-  const side = enoughFor(input.brewsLeft, language, t);
+  // "Almost empty" already says that it is not enough for a brew.
+  const side =
+    remaining.low && input.brewsLeft < 1
+      ? ''
+      : enoughFor(input.brewsLeft, language, t);
   return {
     ...line,
     ...(input.compact ? { quiet: '' } : {}),
@@ -202,6 +212,39 @@ function enoughFor(
     : t(pluralKey('BEAN_REST_ENOUGH_FOR', brews, language), {
         count: numberText(brews, language, { max: 0 }),
       });
+}
+
+/** The scale that beans are rated on. */
+export interface RatingScale {
+  readonly max: number;
+  readonly steps: number;
+}
+
+/**
+ * The rating of a bean as its card and the head of its details show it: five stars filled
+ * to it with the number, on another scale or above it the number alone. Older data hold it
+ * as text. Undefined where the bean is not rated.
+ */
+export function beanRating(
+  stored: unknown,
+  { max, steps }: RatingScale,
+  language: string,
+  t: AppText,
+): (ValueText & Pick<CardRating, 'stars'>) | undefined {
+  const rating = positiveDecimal(stored);
+  const { empty, over, stars, number } = ratingDisplay(
+    rating,
+    max,
+    steps,
+    language,
+  );
+  if (empty) {
+    return undefined;
+  }
+  return {
+    ...ratingText(rating, max, steps, language, t),
+    ...(stars && !over ? { stars: { share: rating / max, number } } : {}),
+  };
 }
 
 /** A value of the bean card as a cell, and as it is said. */

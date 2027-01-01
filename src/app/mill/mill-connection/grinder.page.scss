@@ -4,37 +4,6 @@ ion-content {
   --background: var(--bq-surface-page);
 }
 
-// A long name is cut before the word behind it; at large text that has a line of its own.
-.in-bar {
-  display: flex;
-  max-width: 100%;
-  font-size: var(--bq-type-head-title);
-  font-weight: 600;
-
-  .who {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .state {
-    flex: none;
-  }
-
-  &:not(.large) .state::before {
-    content: '\00a0· ';
-  }
-
-  &.large {
-    flex-direction: column;
-    align-items: center;
-
-    .who {
-      max-width: 100%;
-    }
-  }
-}
-
 // 14 below the red line of the head; the first card brings no gap of its own.
 .page {
   padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2 - var(--bq-card-gap))
@@ -44,35 +13,6 @@ ion-content {
 // Every value has its sentence, which ends as far off the line as a section off its card.
 app-reported-values {
   --report-hint-end: var(--bq-section-after);
-}
-
-// How it stands: a full dot or a ring before its word.
-.standing {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--bq-space-1) * 1.5);
-  color: var(--bq-text-secondary);
-  font-size: var(--bq-type-body);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-
-  &.on {
-    color: var(--bq-text-primary);
-    font-weight: 600;
-  }
-}
-
-.lamp {
-  flex: none;
-  box-sizing: border-box;
-  width: calc(var(--bq-space-1) * 3.25);
-  height: calc(var(--bq-space-1) * 3.25);
-  border: calc(var(--bq-space-1) / 2) solid currentColor;
-  border-radius: 50%;
-
-  .on > & {
-    background: currentColor;
-  }
 }
 
 // On the head, below the picture: the one button for its connection.
@@ -95,18 +35,8 @@ app-reported-values {
     gap: var(--bq-space-2);
     width: 100%;
 
-    &:not(.main, .quiet) {
+    &:not(.bq-outline-pill-main, .quiet) {
       border-color: var(--bq-text-secondary);
-    }
-
-    &.main {
-      border-color: transparent;
-      background: var(--bq-action-primary);
-      color: var(--bq-action-primary-contrast);
-
-      &:active {
-        background: var(--bq-action-primary-shade);
-      }
     }
 
     // It works: its word stays as readable as before.

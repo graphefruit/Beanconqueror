@@ -38,7 +38,6 @@ const ALL = [kiambu, portion, daterra, empty, thawed];
 const OFFER: BeanOffer = {
   chosen: [],
   excluded: [],
-  withFrozen: true,
   withArchive: false,
 };
 const names = (beans: readonly IBean[]) => beans.map(({ name }) => name);
@@ -54,14 +53,6 @@ describe('the beans that a chooser offers', () => {
     expect(offered({ withArchive: true })).toEqual(names(ALL));
   });
 
-  it('are no frozen ones where the app does not freeze', () => {
-    expect(offered({ withFrozen: false })).toEqual([
-      'Kiambu',
-      'Daterra',
-      'Thawed',
-    ]);
-  });
-
   it('are not the others of a blend', () => {
     expect(offered({ excluded: ['Kiambu', 'Portion'] })).toEqual([
       'Daterra',
@@ -71,9 +62,7 @@ describe('the beans that a chooser offers', () => {
 
   it('always hold the chosen one, in whatever state it is by now', () => {
     expect(offered({ chosen: ['Empty'] })).toContain('Empty');
-    expect(offered({ chosen: ['Portion'], withFrozen: false })).toContain(
-      'Portion',
-    );
+    expect(offered({ chosen: ['Portion'] })).toContain('Portion');
   });
 });
 

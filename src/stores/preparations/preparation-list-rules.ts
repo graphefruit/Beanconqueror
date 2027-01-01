@@ -57,7 +57,8 @@ export interface PreparationList<P> {
   readonly total: number;
 }
 
-const STYLE_ORDER: readonly PREPARATION_STYLE_TYPE[] = [
+/** The styles in the order of the list and of its filter. */
+export const STYLE_ORDER: readonly PREPARATION_STYLE_TYPE[] = [
   PREPARATION_STYLE_TYPE.POUR_OVER,
   PREPARATION_STYLE_TYPE.FULL_IMMERSION,
   PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -179,6 +180,18 @@ export function afterBack(
   return state.show === 'active' ? undefined : { ...state, show: 'active' };
 }
 
+/** The card in place of an empty list. */
+export interface EmptyList {
+  readonly text: string;
+  readonly note: string;
+  /** What its button does; none without. */
+  readonly button: 'add' | 'search' | 'filters' | undefined;
+  readonly action: string;
+  /** "Show archive", or ''. */
+  readonly second: string;
+  readonly live: boolean;
+}
+
 /** A row of the list: a card, the head of the archived hits, the archive row. */
 export type ListRow<P> =
   | {
@@ -212,8 +225,8 @@ export function paneChoice<P>(
 /**
  * The rows of `list`: its cards, then the archived hits of a search under
  * their head, else the archive row. Without `archive` (hidden in the
- * settings) neither shows. Where the filters leave no current method the
- * empty list says what the archive holds instead of the row.
+ * settings) neither shows. Without a current method the empty list leads to
+ * the archive, or says what it holds, instead of the row.
  */
 export function listRows<P extends ListItem>(
   list: PreparationList<P>,
@@ -237,8 +250,7 @@ export function listRows<P extends ListItem>(
     };
     return [...rows, head, ...list.archiveHits.map(card)];
   }
-  return showsArchiveRow(state, list.counts) &&
-    (rows.length > 0 || state.styles.length === 0)
+  return showsArchiveRow(state, list.counts) && rows.length > 0
     ? [
         ...rows,
         { kind: 'archiveRow', key: 'archive-row', count: list.counts.archive },

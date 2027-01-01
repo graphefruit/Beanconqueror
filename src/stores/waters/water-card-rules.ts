@@ -161,14 +161,11 @@ export function waterSubline(
   ].filter((part) => part !== '');
 }
 
-/**
- * The values an opened card shows below its actions: the
- * dissolved solids, calcium and magnesium that were entered.
- */
+/** The values only an opened card shows: the dissolved solids and minerals that were entered. */
 export function waterCardValues(
   water: WaterValues,
 ): { readonly field: WaterField; readonly amount: WaterAmount }[] {
-  return (['tds', 'calcium', 'magnesium'] as const).flatMap((field) => {
+  return (['tds', ...WATER_MINERALS] as const).flatMap((field) => {
     const amount = waterAmount(water, field);
     return amount ? [{ field, amount }] : [];
   });

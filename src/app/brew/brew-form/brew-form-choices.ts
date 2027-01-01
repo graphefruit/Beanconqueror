@@ -49,10 +49,7 @@ export class BrewFormChoices {
   private readonly shownMachine = shownMachine();
 
   private readonly values = computed(() => this.brew.entry().draft.values);
-  /** What it has changed is marked once somebody has been told of it. */
-  private readonly change = computed(() =>
-    this.brew.isUntold() ? undefined : this.brew.entry().draft.change,
-  );
+  private readonly change = computed(() => this.brew.entry().draft.change);
 
   /** One for each bean, as it is called and stands. */
   public readonly beans = computed(() => this.facts.beans());
@@ -134,8 +131,8 @@ export class BrewFormChoices {
     );
   }
 
-  /** For a brew that is still to come. */
-  private machineStanding(): MachineStanding | undefined {
+  /** How its machine stands, for a brew that is still to come. */
+  public readonly machineStanding = (): MachineStanding | undefined => {
     const { stands } = this.shownMachine();
     if (!stands || this.session.state().phase === 'done') {
       return undefined;
@@ -146,8 +143,12 @@ export class BrewFormChoices {
     const state = stands.isOn
       ? t('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')
       : stands.state;
-    return { state: isBusy ? t('BREW_HEAD.CONNECTING') : state, isBusy };
-  }
+    return {
+      state: isBusy ? t('BREW_HEAD.CONNECTING') : state,
+      isBusy,
+      isThere: !isBusy && stands.isOn,
+    };
+  };
 
   /** Some brew was made with this bean, method and grinder, also if nobody noted down how fine. */
   private isUsedTogether(): boolean {

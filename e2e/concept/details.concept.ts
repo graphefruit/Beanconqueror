@@ -46,7 +46,7 @@ const APP: Targets = {
   number: 'app-detail-group .bq-card-value-text.figure',
   text: 'app-detail-group .bq-card-value-text:not(.figure)',
   foot: 'ion-footer app-save-line',
-  main: 'ion-footer app-save-line ion-button',
+  main: 'ion-footer app-save-line ion-button.bq-primary',
 };
 
 const FRAME: Targets = {

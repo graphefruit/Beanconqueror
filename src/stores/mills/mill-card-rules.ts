@@ -123,6 +123,11 @@ export function isLongGrind(grind: string): boolean {
   return grind.length > 9;
 }
 
+/** A grind size such as "medium", set as a text; "2.4.7" and "3B" are numbers. */
+export function isGrindInWords(grind: string): boolean {
+  return /\p{L}{2}/u.test(grind);
+}
+
 /** A grind size within a sentence: in the digits of values, or as words where it is long. */
 export function grindPart(grind: string): SentencePart {
   return isLongGrind(grind) ? { strong: grind } : { number: grind, unit: '' };
@@ -170,23 +175,6 @@ export function millFormLine(
     ...(['', preset.name].includes(named) ? [] : [preset.name]),
     t(KIND_KEYS[kind]),
   ];
-}
-
-/**
- * The line below the name in the grinder list: what the
- * grinder is and its brews (`count` words them), each part that is known;
- * the last use is a value of the opened card, as for every equipment.
- */
-export function millSubline(
-  facts: Pick<MillCardFacts, 'kind' | 'installed' | 'brews'>,
-  mergedName: string,
-  t: AppText,
-  count: (brews: number) => string,
-): string[] {
-  return [
-    millLead(facts, mergedName, t),
-    facts.brews > 0 ? count(facts.brews) : undefined,
-  ].filter((part): part is string => !!part);
 }
 
 /**

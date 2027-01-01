@@ -17,6 +17,7 @@ import {
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
+import { BurrInstalling } from './burr-installing';
 import { choiceKey } from './choice-key';
 import { formFoot } from './form-foot';
 
@@ -40,6 +41,7 @@ export class ChoiceUndo {
   private readonly brew = inject(BrewEntryState);
   private readonly editor = inject(BrewEntryEditor);
   private readonly facts = inject(BrewFormFacts);
+  private readonly burrs = inject(BurrInstalling);
   private readonly toasts = inject(UIToast);
   private readonly announcer = inject(Announcer);
 
@@ -47,7 +49,11 @@ export class ChoiceUndo {
     const { change } = this.brew.entry().draft;
     const before = this.shown();
     const isStopSet = this.brew.isStopSetSince();
-    if (!change || !this.editor.undoChoice()) {
+    if (!change) {
+      return;
+    }
+    this.burrs.takeBack();
+    if (!this.editor.undoChoice()) {
       return;
     }
     const since = [

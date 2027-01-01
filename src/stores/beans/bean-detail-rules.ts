@@ -1,5 +1,11 @@
+import { IBean } from '../../interfaces/bean/iBean';
 import { DetailGroup, detailGroups } from '../core/detail-groups';
-import { Part, SELF_ROASTED_KEY, THAWED_KEY } from './bean-card-rules';
+import {
+  categoryPart,
+  Part,
+  SELF_ROASTED_KEY,
+  THAWED_KEY,
+} from './bean-card-rules';
 import { isFrozen, isSelfRoasted } from './bean-rules';
 
 /** The groups of the bean details, in the order they are shown. */
@@ -80,6 +86,7 @@ export type BeanDetailKey =
   | 'url'
   | 'ean_article_number'
   | 'co2e_kg'
+  | 'source'
   | 'aromatics'
   | 'cupping_points'
   | 'flavors'
@@ -90,8 +97,6 @@ export type BeanDetailKey =
 
 /** What the bean details know of the bean and the settings. */
 export interface BeanDetailFacts {
-  /** Freezing is switched on in the settings. */
-  readonly freezing: boolean;
   /** Roasted by the user: the bean has a roast log. */
   readonly selfRoasted: boolean;
   /** No variety, one, or several (a blend) in lines of their own. */
@@ -151,7 +156,15 @@ const GROUPS: readonly (readonly [
   ['origin', [...VARIETY, 'varieties']],
   [
     'purchase',
-    ['cost', 'buyDate', 'weight', 'url', 'ean_article_number', 'co2e_kg'],
+    [
+      'cost',
+      'buyDate',
+      'weight',
+      'url',
+      'ean_article_number',
+      'co2e_kg',
+      'source',
+    ],
   ],
   [
     'tasting',
@@ -169,9 +182,8 @@ function oneOf<K extends string>(list: readonly K[], key: string): key is K {
  * The groups of the bean details: freshness, roast, the roast log of a bean
  * the user roasted, origin, purchase, tasting, note and photos, each value
  * at a fixed place. A value shows whenever the bean has it, also with its
- * field switched off in the form, so nothing stored stays out of sight; the
- * frozen values need freezing switched on. One variety shows value by value,
- * a blend one line per variety.
+ * field or freezing switched off, so nothing stored stays out of sight. One
+ * variety shows value by value, a blend one line per variety.
  */
 export function beanDetailGroups(
   bean: BeanDetailFacts,
@@ -182,9 +194,6 @@ export function beanDetailGroups(
     }
     if (oneOf(ROAST_LOG, key)) {
       return bean.selfRoasted;
-    }
-    if (oneOf(FROZEN, key)) {
-      return bean.freezing;
     }
     return key !== 'varieties' || bean.varieties === 'several';
   };
@@ -200,32 +209,36 @@ interface HeadBean {
   readonly attachments?: readonly string[];
   readonly bean_roast_information?: { readonly bean_uuid?: string };
   readonly frozenId?: string;
+  readonly bean_roasting_type?: IBean['bean_roasting_type'];
 }
 
-/** "Frozen", or for a portion of a roast its place and id: "Portion 3 · K1-3". */
+/** The id of a portion of a bag, by which it is found in the freezer. */
+function portionId(bean: HeadBean, portion?: number): HeadPart[] {
+  return portion && bean.frozenId ? [{ text: bean.frozenId }] : [];
+}
+
+/** "Frozen", or for a portion of a bag its place and id: "Portion 3 · K1-3". */
 function frozenParts(bean: HeadBean, portion?: number): HeadPart[] {
-  if (!portion) {
-    return [{ key: 'FROZEN_BEANS' }];
-  }
-  return [{ portion }, ...(bean.frozenId ? [{ text: bean.frozenId }] : [])];
+  return portion
+    ? [{ portion }, ...portionId(bean, portion)]
+    : [{ key: 'FROZEN_BEANS' }];
 }
 
-/** A part of the head: "Portion 3", the place of a frozen portion of a roast. */
+/** A part of the head: "Portion 3", the place of a frozen portion of a bag. */
 export type HeadPart = Part | { readonly portion: number };
 
 /**
  * The line below the name in the head of the bean details, and whether its
- * photo shows: archived, frozen or thawed (with freezing switched on), then
- * the roaster or "Self-roasted" – also of a frozen bean, which its card
- * names by its freezing. Roaster and photo show whenever the bean has them,
+ * photo shows: archived, frozen or thawed, then the roaster or
+ * "Self-roasted", and the roast category. Roaster and photo show whenever the bean has them,
  * as the values in the groups do. The frozen id and decaf have values of
  * their own in the groups, so the head does not repeat them – except for a
- * portion of a roast still frozen (`portion`, its place among them), which
- * the head names with its id instead of "Frozen": "Portion 3 · K1-3".
+ * portion of a bag (`portion`, its place among them), which the others look
+ * like: still frozen it is "Portion 3 · K1-3" instead of "Frozen", thawed
+ * "Thawed · K1-3".
  */
 export function beanDetailHead(
   bean: HeadBean,
-  freezing: boolean,
   portion?: number,
 ): { readonly parts: readonly HeadPart[]; readonly photo: boolean } {
   const frozen = isFrozen({
@@ -238,12 +251,14 @@ export function beanDetailHead(
     : bean.roaster
       ? [{ text: bean.roaster }]
       : [];
+  const category = categoryPart(bean);
   return {
     parts: [
       ...(bean.finished ? [{ key: 'ARCHIVED' }] : []),
-      ...(freezing && frozen ? frozenParts(bean, portion) : []),
-      ...(freezing && thawed ? [{ key: THAWED_KEY }] : []),
+      ...(frozen ? frozenParts(bean, portion) : []),
+      ...(thawed ? [{ key: THAWED_KEY }, ...portionId(bean, portion)] : []),
       ...roaster,
+      ...(category ? [category] : []),
     ],
     photo: (bean.attachments?.length ?? 0) > 0,
   };

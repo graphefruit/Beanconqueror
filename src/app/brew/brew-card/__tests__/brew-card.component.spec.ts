@@ -537,6 +537,63 @@ describe('BrewCardComponent', () => {
     });
   });
 
+  describe('of a brew from another app', () => {
+    const from = (imported: unknown) =>
+      makeBrew({
+        customInformation: {
+          imported,
+        } as unknown as Brew['customInformation'],
+      });
+    const XBLOOM = {
+      source: 'xbloom',
+      sourceName: 'xBloom',
+      device: 'xBloom Studio',
+      sourceUrl: 'https://example.com/brews/42',
+      schema: 1,
+    };
+
+    function source(): HTMLElement | null {
+      return element().querySelector('app-brew-source');
+    }
+
+    it('names the app below the values in standard and detailed, without device and link', () => {
+      for (const level of ['standard', 'detailed'] as const) {
+        render(from(XBLOOM), false, level);
+
+        expect(shown(source())).toBe('Von xBloom');
+        expect(source().closest('.values').lastElementChild).toBe(source());
+        // Read after the values of the card, not shown alone.
+        expect(source().closest('[aria-hidden="true"]')).toBeNull();
+        expect(source().querySelector('a, button')).toBeNull();
+      }
+    });
+
+    it('names nothing in compact, closed or opened', () => {
+      for (const expanded of [false, true]) {
+        render(from(XBLOOM), expanded, 'compact');
+        expect(source()).toBeNull();
+      }
+    });
+
+    it('has room for 24 characters of the name', () => {
+      render(from({ ...XBLOOM, sourceName: 'Example Brewer Companion App' }));
+      expect(shown(source())).toBe('Von Example Brewer…');
+
+      render(from({ ...XBLOOM, sourceName: 'x'.repeat(512) }));
+      expect(shown(source())).toBe(`Von ${'x'.repeat(23)}…`);
+    });
+
+    it('is the card of any other brew for what a backup holds instead of a source', () => {
+      for (const imported of ['xBloom', 42, null, undefined, [], {}]) {
+        render(from(imported));
+        expect(source()).toBeNull();
+      }
+      render(makeBrew({ customInformation: null }));
+      expect(source()).toBeNull();
+      expect(values().length).toBe(6);
+    });
+  });
+
   it('reads the form of a method with its own fields', () => {
     const brew = makeBrew();
     preparation.use_custom_parameters = true;

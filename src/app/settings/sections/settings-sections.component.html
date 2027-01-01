@@ -1,8 +1,8 @@
-<app-section-title>{{ "SETTINGS_SECTION.APP_SECTIONS" | translate }}</app-section-title>
+<app-section-card icon="options-outline" [heading]="'SETTINGS_SECTION.APP_SECTIONS' | translate">
 <ion-list class="bq-rows" inset>
   @for (section of sections; track section.field) {
   <ion-item>
-    <ion-toggle justify="space-between" [id]="section.id" [checked]="settings()[section.field]"
+    <ion-toggle justify="space-between" alignment="start" [id]="section.id" [checked]="settings()[section.field]"
       (ionChange)="toggle(section.field, $event.detail.checked)">
       <span class="field-label">{{ section.title | translate }}</span>
       <p class="bq-state">{{ section.description | translate }}</p>
@@ -10,8 +10,9 @@
   </ion-item>
   }
   <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
+    <ion-label class="bq-note ion-text-wrap">
       <p class="bq-state">{{ "PAGE_SECTIONS_DESCRIPTION" | translate }}</p>
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>

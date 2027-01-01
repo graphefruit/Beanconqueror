@@ -17,8 +17,8 @@ import moment from 'moment';
 import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { DetailPhotoComponent } from '../../../components/ui/detail/detail-photo.component';
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
-import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import {
   ValuePair,
   ValueRowComponent,
@@ -83,9 +83,9 @@ interface FieldRow {
     TranslatePipe,
     DetailGroupComponent,
     DetailHeadComponent,
+    DetailPhotoComponent,
     MillGrindStatsComponent,
     SentenceComponent,
-    ThumbComponent,
     ValueRowComponent,
     IonItem,
     IonLabel,
@@ -93,6 +93,7 @@ interface FieldRow {
   ],
   host: { '[class.large]': 'large()' },
   styleUrls: [
+    '../../equipment/equipment-head.scss',
     '../../equipment/equipment-rows.scss',
     './mill-detail.component.scss',
   ],
@@ -103,22 +104,13 @@ interface FieldRow {
       [lines]="lines()"
       [titleId]="titleId() || null"
     >
-      @if (photo(); as path) {
-        <button
-          bqLead
-          type="button"
-          class="photo"
-          [attr.aria-label]="photoSaid()"
-          (click)="showPhotos()"
-        >
-          <app-thumb size="head" [icon]="illustration()" [photo]="path" />
-          @if (photoCount() > 1) {
-            <span class="count" aria-hidden="true">1 / {{ photoCount() }}</span>
-          }
-        </button>
-      } @else {
-        <app-thumb bqLead size="head" [icon]="illustration()" />
-      }
+      <app-detail-photo
+        bqLead
+        [icon]="illustration()"
+        [photos]="photos()"
+        [label]="photoSaid()"
+        (opened)="showPhotos()"
+      />
       @if (values().length > 0) {
         <app-value-row bqBelow class="values" inHead [values]="values()" />
       }
@@ -138,19 +130,16 @@ interface FieldRow {
         <p bqBelow class="used">{{ used() }}</p>
       }
       <!-- Without the picture its photos are opened by a word. -->
-      @if (photo() && head.bare()) {
-        <button
+      @if (photos().length > 0 && head.bare()) {
+        <app-detail-photo
           bqBelow
-          type="button"
-          class="photos"
-          [attr.aria-label]="
+          [word]="true"
+          [label]="
             'MILL_DETAIL_PHOTOS_SCREEN_READER'
               | translate: { millName: mill().name }
           "
-          (click)="showPhotos()"
-        >
-          {{ 'PHOTOS' | translate }}
-        </button>
+          (opened)="showPhotos()"
+        />
       }
     </app-detail-head>
 
@@ -289,18 +278,13 @@ export class MillDetailComponent {
     ),
   );
 
-  protected readonly photoCount = computed(
-    () => this.mill().attachments?.length ?? 0,
-  );
-  protected readonly photo = computed(() =>
-    this.photoCount() > 0 ? this.mill().attachments[0] : undefined,
-  );
+  protected readonly photos = computed(() => this.mill().attachments ?? []);
   protected readonly illustration = computed(() =>
     millIllustration(this.facts().kind),
   );
   protected readonly photoSaid = computed(() =>
     this.t('MILL_DETAIL_PHOTO_SAY', {
-      count: this.photoCount(),
+      count: this.photos().length,
       name: this.mill().name,
     }),
   );
@@ -382,7 +366,7 @@ export class MillDetailComponent {
   /** "23 beans · 12.4 kg ground": the different beans and what was ground of them. */
   protected readonly used = computed(() => {
     const usage = this.millUsage();
-    const beans = [...(usage?.beans ?? [])].filter((bean) => !!bean).length;
+    const beans = usage?.beans.size ?? 0;
     return [
       beans > 0 ? this.counted('PREPARATION_DETAIL_BEANS', beans) : '',
       this.kilogramsText(usage?.grindWeight ?? 0),

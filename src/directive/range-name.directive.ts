@@ -197,6 +197,8 @@ export class RangeNameDirective {
   private readonly rendered = signal(false);
   private readonly language = toSignal(this.translate.onLangChange);
 
+  /** A finger or a pointer is what moves the knob, not a key. */
+  private pointed = false;
   private knobMoving = false;
   private dragging = false;
   private dragValue: RangeValue = 0;
@@ -243,6 +245,10 @@ export class RangeNameDirective {
       capture: true,
       signal: listening.signal,
     });
+    this.host.addEventListener('pointerdown', () => (this.pointed = true), {
+      capture: true,
+      signal: listening.signal,
+    });
     destroyRef.onDestroy(() => {
       observer?.disconnect();
       listening.abort();
@@ -264,6 +270,7 @@ export class RangeNameDirective {
 
   /** Moves the focused knob by key steps, with the events of an Ionic step. */
   private onKeyDown(event: KeyboardEvent): void {
+    this.pointed = false;
     const keyStep = this.rangeKeyStep();
     const steps = KEY_STEPS[event.key];
     const knob = event.composedPath()[0];
@@ -298,8 +305,10 @@ export class RangeNameDirective {
     this.knobMoving = true;
     this.dragValue = event.detail.value;
     this.spoken = '';
-    // Ionic starts and ends a keyboard step within one task, a drag ends in a
-    // later one: only a move still going on after this task is a drag.
+    this.dragging = this.pointed;
+    // Ionic starts and ends a keyboard step within one task: a move still going
+    // on after it is a drag as well. A busy browser can hand on a whole drag in
+    // one task, which only its pointer tells from a step.
     queueMicrotask(() => (this.dragging = this.knobMoving));
   }
 
@@ -337,6 +346,7 @@ export class RangeNameDirective {
 
   private onKnobMoveEnd(event: KnobMoveEvent): void {
     const dragged = this.dragging;
+    this.pointed = false;
     this.knobMoving = false;
     this.dragging = false;
     clearTimeout(this.timer);

@@ -30,7 +30,9 @@
             [text]="(searching() ? 'ROASTING_MACHINE_SEARCH_NONE' : 'ROASTING_MACHINE_LIST_EMPTY') | translate: { query: query() }"
             [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ROASTING_MACHINE_ADD' | translate) : ''"
             [live]="searching()"
+            [second]="offersArchive() ? ('GREEN_BEAN_LIST_SHOW_ARCHIVE' | translate) : ''"
             (acted)="searching() ? resetSearch() : add()"
+            (secondActed)="showArchive()"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>

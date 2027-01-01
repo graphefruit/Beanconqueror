@@ -19,10 +19,8 @@ import {
   offStepperStates,
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep } from '../../settings/group/open-choice';
-import {
-  SectionHeadingsDirective,
-  SectionTitleComponent,
-} from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
+import { SectionHeadingsDirective } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { CompatibleDevicesLinkComponent } from './compatible-devices-link.component';
 import { DeviceConnectionComponent } from './device-connection.component';
@@ -37,7 +35,7 @@ import { DeviceResetComponent } from './device-reset.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CompatibleDevicesLinkComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,

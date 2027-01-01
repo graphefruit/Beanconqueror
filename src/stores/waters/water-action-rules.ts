@@ -22,19 +22,19 @@ const entry = (
 ): WaterActionEntry => ({ role, translationKey, icon });
 
 const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
-const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
+const DETAIL = entry(A.DETAIL, 'DETAIL_ALL', 'list-outline');
 const UNARCHIVE = entry(A.UNARCHIVE, 'WATER_UNARCHIVE', 'arrow-undo-outline');
 const PHOTO = entry(A.PHOTO_CHANGE, 'WATER_PHOTO_CHANGE', 'camera-outline');
 
 /**
- * The buttons of an opened water card before its "…": edit and the main
- * action, details for a current water, restoring for an archived one.
- * Deleting never has a fixed place.
+ * The keys of an opened water card before its "…", below the row to all
+ * details: edit, and restoring for an archived one. Deleting never has a
+ * fixed place.
  */
 export function waterCardBar(
   water: Pick<DeepReadonly<IWater>, 'finished'>,
 ): WaterActionEntry[] {
-  return [EDIT, water.finished ? UNARCHIVE : DETAIL];
+  return water.finished ? [EDIT, UNARCHIVE] : [EDIT];
 }
 
 /** What the menu of a water depends on besides the water. */

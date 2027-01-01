@@ -46,7 +46,7 @@ describe('GrinderPage', () => {
   const standing = () =>
     screen.element.querySelector('.standing').textContent.trim();
   const key = () => screen.element.querySelector<HTMLElement>('.keys > button');
-  const isMain = () => key().classList.contains('main');
+  const isMain = () => key().classList.contains('bq-outline-pill-main');
   const connected = async (changed: Partial<IMill> = {}) => {
     await open(changed);
     await screen.press('CONNECT');

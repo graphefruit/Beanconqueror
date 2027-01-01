@@ -489,11 +489,29 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
       note: '',
+      button: 'add',
       action: 'ADD_PREPARATION',
+      second: '',
       live: false,
     });
     await page().emptyAction();
     expect(helper.addPreparation.calls.count()).toBe(1);
+  });
+
+  it('leads to the archive where nothing else is there', () => {
+    entries.set([
+      preparation('Moka', true, PREPARATION_STYLE_TYPE.PERCOLATION),
+    ]);
+    expect(kinds()).toEqual([]);
+    expect(page().empty()).toEqual(
+      jasmine.objectContaining({
+        text: 'PREPARATION_LIST_EMPTY',
+        button: 'add',
+        second: 'GREEN_BEAN_LIST_SHOW_ARCHIVE',
+      }),
+    );
+    page().showArchive();
+    expect(kinds()).toEqual(['card:Moka']);
   });
 
   it('offers a new method where all are archived and the settings hide the archive', async () => {
@@ -507,40 +525,71 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
       note: '',
+      button: 'add',
       action: 'ADD_PREPARATION',
+      second: '',
       live: false,
     });
     await page().emptyAction();
     expect(helper.addPreparation.calls.count()).toBe(1);
   });
 
-  it('says when nothing is found and resets the filters from there, with undo', async () => {
+  it('says when nothing is found and takes back the search alone from there', async () => {
+    spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: 'lastUsed',
+      reversed: false,
+      only: [],
+      picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+    });
+    await page().openFilter();
     page().search('nothing');
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_NO_HITS',
       note: '',
-      action: 'LIST_FILTER_RESET_ALL',
+      button: 'search',
+      action: 'LIST_SEARCH_RESET',
+      second: '',
       live: true,
     });
     await page().emptyAction();
     expect(page().query()).toBe('');
-    expect(toast.showUndoToast.calls.allArgs()).toEqual([
-      [
-        'LIST_FILTER_RESET_UNDO',
-        undefined,
-        jasmine.objectContaining({ until: jasmine.anything() }),
-      ],
-    ]);
-    expect(toast.announceUndone.calls.count()).toBe(0);
+    expect(kinds()).toContain('card:Espresso');
+    expect(page().filters()).toBe(1);
+    expect(toast.showUndoToast.calls.count()).toBe(0);
   });
 
-  it('brings the search and the filters back when the reset is undone', async () => {
-    toast.showUndoToast.and.resolveTo(true);
-    page().search('nothing');
-    await page().emptyAction();
-    await fixture.whenStable();
-    expect(page().query()).toBe('nothing');
-    expect(toast.announceUndone.calls.count()).toBe(1);
+  describe('resetting the filters where none of them finds a method', () => {
+    beforeEach(async () => {
+      spyOn(FilterSheetComponent, 'open').and.resolveTo({
+        sort: 'lastUsed',
+        reversed: false,
+        only: [],
+        picked: [PREPARATION_STYLE_TYPE.FULL_IMMERSION],
+      });
+      await page().openFilter();
+      expect(page().empty().button).toBe('filters');
+    });
+
+    it('offers to undo it', async () => {
+      await page().emptyAction();
+      expect(page().filters()).toBe(0);
+      expect(toast.showUndoToast.calls.allArgs()).toEqual([
+        [
+          'LIST_FILTER_RESET_UNDO',
+          undefined,
+          jasmine.objectContaining({ until: jasmine.anything() }),
+        ],
+      ]);
+      expect(toast.announceUndone.calls.count()).toBe(0);
+    });
+
+    it('brings them back when it is undone', async () => {
+      toast.showUndoToast.and.resolveTo(true);
+      await page().emptyAction();
+      await fixture.whenStable();
+      expect(page().filters()).toBe(1);
+      expect(toast.announceUndone.calls.count()).toBe(1);
+    });
   });
 
   it('says in a sentence when the archive holds methods that match', async () => {
@@ -557,7 +606,9 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_NONE_SHOWN',
       note: 'PREPARATION_LIST_ARCHIVE_MATCHES_ONE',
+      button: 'filters',
       action: 'LIST_FILTER_RESET_ALL',
+      second: '',
       live: true,
     });
 
@@ -761,18 +812,24 @@ describe('PreparationPage', () => {
         expect(focusedCard()).toBe('Espresso');
       });
 
-      it('goes to "Sort and filter" where it was the only card', async () => {
+      it('goes to the button of the empty list where only archived methods are left', async () => {
         entries.set([
           preparation('V60'),
           preparation('Moka', true, PREPARATION_STYLE_TYPE.PERCOLATION),
         ]);
         await render();
+        const focus = spyOn(HTMLElement.prototype, 'focus');
 
         await page().more(entries()[0]);
         await settle();
 
         expect(cards()).toEqual([]);
-        expect(document.activeElement?.matches('ion-button.filter')).toBe(true);
+        // A test before may still look for its own focus.
+        const target = focus.calls
+          .all()
+          .map(({ object }) => object as HTMLElement)
+          .find((part) => element().contains(part));
+        expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
       });
 
       it('goes to the button of the empty list where no method is left', async () => {
@@ -783,7 +840,11 @@ describe('PreparationPage', () => {
         await page().more(entries()[0]);
         await settle();
 
-        const target = focus.calls.first().object as HTMLElement;
+        // A test before may still look for its own focus.
+        const target = focus.calls
+          .all()
+          .map(({ object }) => object as HTMLElement)
+          .find((part) => element().contains(part));
         expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
       });
 
@@ -827,16 +888,15 @@ describe('PreparationPage', () => {
         });
       });
 
-      it('opens with the focus on its chip', async () => {
+      it('opens with the focus on its first card', async () => {
         await render();
 
         page().showArchive();
+        drawCards();
         await settle();
 
         expect(cards()).toEqual(['Espresso old', 'Moka']);
-        expect(document.activeElement?.matches('app-active-chips .chip')).toBe(
-          true,
-        );
+        expect(focusedCard()).toBe('Espresso old');
       });
 
       it('is left by Back with the focus on "Sort and filter"', async () => {
@@ -856,10 +916,12 @@ describe('PreparationPage', () => {
         page().showArchive();
         expect(kinds()).toEqual([]);
         expect(page().empty()).toEqual({
-          text: 'PREPARATION_LIST_NONE_SHOWN',
+          text: 'PREPARATION_LIST_NO_ARCHIVED',
           note: '',
-          action: 'LIST_FILTER_RESET_ALL',
-          live: true,
+          button: undefined,
+          action: '',
+          second: '',
+          live: false,
         });
       });
 
@@ -910,12 +972,12 @@ describe('PreparationPage', () => {
                 label: 'PREPARATION_STYLE_POUR_OVER',
               },
               {
-                value: PREPARATION_STYLE_TYPE.ESPRESSO,
-                label: 'PREPARATION_STYLE_ESPRESSO',
-              },
-              {
                 value: PREPARATION_STYLE_TYPE.FULL_IMMERSION,
                 label: 'PREPARATION_STYLE_FULL_IMMERSION',
+              },
+              {
+                value: PREPARATION_STYLE_TYPE.ESPRESSO,
+                label: 'PREPARATION_STYLE_ESPRESSO',
               },
               {
                 value: PREPARATION_STYLE_TYPE.PERCOLATION,

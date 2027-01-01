@@ -3,13 +3,13 @@ import moment from 'moment';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { DeepReadonly } from '../../core/read-only';
 import {
+  isLongGrind,
   lastUsedText,
   millCardFacts,
   millFormLine,
   millIllustration,
   millLead,
   millPickSubline,
-  millSubline,
   scaleKindKey,
 } from '../mill-card-rules';
 
@@ -219,56 +219,37 @@ describe('lastUsedText', () => {
   });
 });
 
-describe('millLead and millSubline', () => {
+describe('millLead', () => {
   const t = (key: string, params?: Record<string, unknown>) =>
     params ? `${key}(${params.name as string})` : key;
-  const count = (brews: number) => `${brews} brews`;
 
-  it('says what the grinder is and its brews, not when it was used last', () => {
-    expect(
-      millSubline(
-        { kind: 'hand', installed: undefined, brews: 1312 },
-        '',
-        t,
-        count,
-      ),
-    ).toEqual(['MILL_KIND_HAND', '1312 brews']);
+  it('says what the grinder is', () => {
+    expect(millLead({ kind: 'hand', installed: undefined }, '', t)).toBe(
+      'MILL_KIND_HAND',
+    );
     expect(millLead({ kind: 'electric', installed: undefined }, '', t)).toBe(
       'MILL_KIND_ELECTRIC',
     );
   });
 
   it('puts the installed burrs, or where a merged one went, in place of the kind', () => {
-    expect(
-      millSubline(
-        { kind: 'hand', installed: 'SSP MP', brews: 0 },
-        '',
-        t,
-        count,
-      ),
-    ).toEqual(['MILL_CARD_INSTALLED(SSP MP)']);
-    expect(
-      millSubline(
-        { kind: 'hand', installed: 'SSP MP', brews: 0 },
-        'Niche',
-        t,
-        count,
-      ),
-    ).toEqual(['MILL_CARD_MERGED(Niche)']);
+    const facts = { kind: 'hand', installed: 'SSP MP' } as const;
+    expect(millLead(facts, '', t)).toBe('MILL_CARD_INSTALLED(SSP MP)');
+    expect(millLead(facts, 'Niche', t)).toBe('MILL_CARD_MERGED(Niche)');
   });
 
-  it('guesses no kind and leaves out what is not known, also no brews', () => {
-    expect(
-      millSubline(
-        { kind: undefined, installed: undefined, brews: 0 },
-        '',
-        t,
-        count,
-      ),
-    ).toEqual([]);
+  it('guesses no kind', () => {
     expect(
       millLead({ kind: undefined, installed: undefined }, '', t),
     ).toBeUndefined();
+  });
+});
+
+describe('isLongGrind', () => {
+  it('counts more than nine signs as many words', () => {
+    expect(isLongGrind('2.4.7')).toBeFalse();
+    expect(isLongGrind('123456789')).toBeFalse();
+    expect(isLongGrind('kurz vor 4')).toBeTrue();
   });
 });
 

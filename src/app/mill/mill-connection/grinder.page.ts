@@ -43,6 +43,7 @@ import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
+import { StandingComponent } from '../../../components/ui/standing/standing.component';
 import { SwitchRowComponent } from '../../../components/ui/switch-row/switch-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -110,6 +111,7 @@ interface ConnectionKey {
     DeviceLogLinkComponent,
     MoreRowComponent,
     ReportedValuesComponent,
+    StandingComponent,
     SwitchRowComponent,
     ThumbComponent,
     IonHeader,

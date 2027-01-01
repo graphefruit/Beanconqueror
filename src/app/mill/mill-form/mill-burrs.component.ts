@@ -31,6 +31,7 @@ import {
   addedBurrs,
   archivable,
   BurrMill,
+  burrText,
   BurrUse,
   installedBurr,
   keepingInstalled,
@@ -351,7 +352,7 @@ export class MillBurrsComponent {
   }
 
   private nameOf(burr: Pick<IMillBurr, 'name'>): string {
-    return burr.name?.trim() || this.t('MILL_BURR_UNNAMED');
+    return burrText(burr, (key) => this.t(key));
   }
 
   private headId(uuid: string): string {

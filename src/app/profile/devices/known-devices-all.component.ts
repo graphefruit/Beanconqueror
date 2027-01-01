@@ -17,7 +17,7 @@ import { DEVICE_KINDS } from '../../../stores/settings/device-rules';
 import { knownOfKind } from '../../../stores/settings/known-device-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
-import { DEVICE_KIND_TITLE } from './devices';
+import { DEVICE_KIND_ICON, DEVICE_KIND_TITLE } from './devices';
 
 /**
  * The known devices of every kind on one page: the list of each kind as on
@@ -44,7 +44,11 @@ import { DEVICE_KIND_TITLE } from './devices';
       />
     }
     @for (kind of kinds; track kind) {
-      <app-known-devices [kind]="kind" [heading]="titles[kind]" />
+      <app-known-devices
+        [kind]="kind"
+        [heading]="titles[kind]"
+        [icon]="icons[kind]"
+      />
     }
   `,
 })
@@ -54,6 +58,7 @@ export class KnownDevicesAllComponent {
 
   protected readonly kinds = DEVICE_KINDS;
   protected readonly titles = DEVICE_KIND_TITLE;
+  protected readonly icons = DEVICE_KIND_ICON;
   protected readonly empty = computed(() => {
     const settings = this.settings();
     return DEVICE_KINDS.every(

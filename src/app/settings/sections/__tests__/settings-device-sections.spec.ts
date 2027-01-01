@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { NavController } from '@ionic/angular';
+
 import { ScaleType } from '../../../../classes/devices';
 import { Settings } from '../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
@@ -17,7 +19,10 @@ describe('settings of the Bluetooth devices', () => {
     let harness: SectionHarness<ScaleDeviceComponent>;
 
     beforeEach(async () => {
-      harness = new SectionHarness(ScaleDeviceComponent, [provideRouter([])]);
+      harness = new SectionHarness(ScaleDeviceComponent, [
+        provideRouter([]),
+        { provide: NavController, useValue: {} },
+      ]);
       harness.configure();
       harness.given({ scale_id: 'scale-1' });
       await harness.render();
@@ -71,9 +76,10 @@ describe('settings of the Bluetooth devices', () => {
         harness.element.querySelector('[id="scale.resetTimerOnOpen"]'),
       ).not.toBeNull();
       const toggle = harness.element.querySelector('[id="scale.timerOnOpen"]');
-      expect((toggle as HTMLElement & { helperText?: string }).helperText).toBe(
-        harness.t('SMART_SCALE_TIMER_ON_BREW_MIXED'),
-      );
+      expect(
+        document.getElementById(toggle.getAttribute('aria-describedby'))
+          ?.textContent,
+      ).toBe(harness.t('SMART_SCALE_TIMER_ON_BREW_MIXED'));
     });
 
     it('no longer shows the filters of negative and anomaly values, which were fixed off', () => {

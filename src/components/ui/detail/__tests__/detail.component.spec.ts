@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { HEADING_OFFSET } from '../../../../app/settings/group/section-title.component';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { DetailBarComponent } from '../detail-bar.component';
 import { DetailGroupComponent } from '../detail-group.component';
@@ -31,7 +32,10 @@ import { DetailHeadComponent } from '../detail-head.component';
         <button bqMarks type="button" class="heart">Favourite</button>
       </app-detail-head>
     </div>
-    <app-detail-group heading="Recipe"><p>values</p></app-detail-group>
+    <app-detail-group heading="Recipe"
+      ><button bqAction type="button" class="manage">Manage</button>
+      <p>values</p></app-detail-group
+    >
   `,
 })
 class HostComponent {
@@ -74,6 +78,16 @@ class PhotoHostComponent {}
   `,
 })
 class PageHostComponent {}
+
+@Component({
+  imports: [DetailHeadComponent],
+  providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
+  template: `<app-detail-head name="Kiambu AA" /><app-detail-head
+      name="Acaia Lunar"
+      [level]="3"
+    />`,
+})
+class PaneHostComponent {}
 
 describe('detail building blocks', () => {
   beforeEach(() => {
@@ -169,6 +183,21 @@ describe('detail building blocks', () => {
     expect(head.querySelector('h2 button')).toBeNull();
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
     expect(head.classList).not.toContain('bare');
+  });
+
+  it('heads the detail beside a list with its name, and only a page with a title above it one level lower', async () => {
+    const fixture = TestBed.createComponent(PaneHostComponent);
+    await fixture.whenStable();
+    const names = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'app-detail-head .name',
+    );
+
+    expect(
+      [...names].map((name) => [name.tagName, name.textContent.trim()]),
+    ).toEqual([
+      ['H2', 'Kiambu AA'],
+      ['H3', 'Acaia Lunar'],
+    ]);
   });
 
   it('has no heading in a form, and a name that stands in for one is quiet', async () => {
@@ -307,6 +336,28 @@ describe('detail building blocks', () => {
     const heading = section.querySelector('h3');
     expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(heading.textContent.trim()).toBe('Recipe');
+  });
+
+  it('holds a key for the whole group at the end of its heading, which goes below it where both do not fit', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const group = element.querySelector<HTMLElement>('app-detail-group');
+    const [heading, key] = ['h3', '.manage'].map((part) =>
+      group.querySelector<HTMLElement>(part),
+    );
+    document.body.append(element);
+    group.style.width = '320px';
+    expect(heading.contains(key)).toBeFalse();
+    expect(key.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().right,
+    );
+
+    group.style.width = '90px';
+    expect(key.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom,
+    );
+    element.remove();
   });
 
   it('keeps the lines below the name in their order, and tells once it has rolled away', async () => {

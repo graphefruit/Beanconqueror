@@ -4,14 +4,16 @@
   </app-header>
 </ion-header>
 <ion-content>
+  <app-section-card>
   <ion-list class="bq-rows" inset>
     @for (row of rows; track row.link) {
       <ion-item [rowLink]="row.link" detail="true" [lines]="$last ? 'none' : 'full'">
         <ion-label>
           {{ row.title | translate }}
-          <p>{{ row.description | translate }}</p>
+          <p class="bq-state">{{ row.description | translate }}</p>
         </ion-label>
       </ion-item>
     }
   </ion-list>
+  </app-section-card>
 </ion-content>

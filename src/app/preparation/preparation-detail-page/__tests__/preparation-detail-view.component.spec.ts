@@ -5,6 +5,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import en from '../../../../assets/i18n/en.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -16,9 +17,11 @@ import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { freezeInDev } from '../../../../stores/core/read-only';
+import { MillStore } from '../../../../stores/mills/mill.store';
 import { storedPreparation } from '../../../../stores/preparations/__tests__/preparation-fixtures';
 import { MachinePower } from '../../../../stores/preparations/preparation-device-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { HEADING_OFFSET } from '../../../settings/group/section-title.component';
 import { PreparationDetailViewComponent } from '../preparation-detail-view.component';
 
 const NOW = moment('2026-12-05T12:00:00');
@@ -65,6 +68,9 @@ function brew(uuid: string, at: number, values: Record<string, unknown>) {
 
 describe('PreparationDetailViewComponent', () => {
   let brews: Record<string, unknown>[];
+  let headingOffset: number;
+  let quantity: number;
+  let grindWeight: number;
   let settings: Settings;
   let detailBrew: jasmine.Spy;
   let viewPhotos: jasmine.Spy;
@@ -73,6 +79,9 @@ describe('PreparationDetailViewComponent', () => {
     jasmine.clock().install();
     jasmine.clock().mockDate(NOW.toDate());
     settings = new Settings();
+    headingOffset = 0;
+    quantity = 41_200;
+    grindWeight = 6200;
     brews = [
       brew('b1', YESTERDAY, { rating: 4.5 }),
       brew('b2', TODAY, { rating: 3, bean: 'brazil' }),
@@ -84,6 +93,7 @@ describe('PreparationDetailViewComponent', () => {
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
+        { provide: HEADING_OFFSET, useFactory: () => headingOffset },
         {
           provide: BrewUsageStore,
           useValue: {
@@ -96,8 +106,8 @@ describe('PreparationDetailViewComponent', () => {
                         'v60',
                         {
                           brews: brews.length,
-                          grindWeight: 6200,
-                          quantity: 0,
+                          grindWeight,
+                          quantity,
                           beans: new Set(['kenia', 'brazil']),
                           lastBrew: brews[brews.length - 1],
                         },
@@ -112,6 +122,18 @@ describe('PreparationDetailViewComponent', () => {
           useValue: {
             entries: signal([
               { config: { uuid: 'kenia' }, name: 'Kenia Kiambu AA' },
+            ]),
+          },
+        },
+        {
+          provide: MillStore,
+          useValue: {
+            entries: signal([
+              {
+                config: { uuid: 'clicks' },
+                name: 'Hand grinder',
+                grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40 },
+              },
             ]),
           },
         },
@@ -150,67 +172,88 @@ describe('PreparationDetailViewComponent', () => {
     element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const all = (root: HTMLElement, selector: string) =>
     [...root.querySelectorAll(selector)].map(text);
+  /** The text of an element without what only a screen reader hears. */
+  const seen = (element: Element | null) => {
+    const copy = element?.cloneNode(true) as Element | undefined;
+    copy?.querySelectorAll('.visually-hidden').forEach((part) => part.remove());
+    return text(copy ?? null);
+  };
+  const group = (root: HTMLElement, name: string) =>
+    root.querySelector<HTMLElement>(`[data-group="${name}"]`);
+  /** The values of the head, each with its label. */
+  const values = (root: HTMLElement) =>
+    [...root.querySelectorAll('app-value-row .pair')].map(
+      (pair) =>
+        `${text(pair.querySelector('.label'))}: ${text(pair.querySelector('.value'))}`,
+    );
+  const lines = (root: HTMLElement) =>
+    [...root.querySelectorAll('app-detail-head .lines')].map(seen);
 
-  it('heads the page with the name below the bar, the type and the line of use', async () => {
+  it('heads the page with the name, the type, the last use and what the brews add up to', async () => {
     const root = (await render(v60())).nativeElement as HTMLElement;
 
     // The bar of the page names the kind as the level-1 heading.
     expect(root.querySelector('h1')).toBeNull();
-    expect(text(root.querySelector('h2.title'))).toBe('V60 02');
-    expect(root.querySelector('h2.title')?.hasAttribute('id')).toBeFalse();
-    expect(text(root.querySelector('.type [aria-hidden]'))).toBe(
-      'Type: V60 · Pourover',
+    expect(text(root.querySelector('app-detail-head h2'))).toBe('V60 02');
+    expect(
+      root.querySelector('app-detail-head h2')?.hasAttribute('id'),
+    ).toBeFalse();
+    expect(lines(root)).toEqual(['Type: V60 · Pourover', 'last today 7:10']);
+    expect(text(root.querySelector('app-detail-head .lines'))).toBe(
+      'Type: V60 ·, Pourover',
     );
-    expect(text(root.querySelector('.type .visually-hidden'))).toBe(
-      'Type: V60, Pourover',
+    expect(values(root)).toEqual(['brews: 2', 'beans: 2', 'ground: 6.2 kg']);
+    expect(seen(root.querySelector('.used'))).toBe('41.2 l drunk');
+    expect(text(root.querySelector('.used .visually-hidden'))).toBe(
+      '41.2 litres drunk',
     );
-    expect(all(root, '.use .part')).toEqual([
-      '2 brews',
-      '· last today 7:10',
-      '· 2 beans',
-      '· 6.2 kg',
-      '· Mean 3.8',
-    ]);
-    root.style.setProperty('--bq-brass', 'rgb(1, 2, 3)');
-    expect(getComputedStyle(root.querySelector('.use .star')).color).toBe(
-      'rgb(1, 2, 3)',
-    );
-    expect(text(root.querySelector('.use .visually-hidden'))).toBe(
-      '2 brews, last today 7:10, 2 beans, 6.2 kg, mean rating 3.8 of 5 stars',
+    expect(seen(root.querySelector('.mean'))).toBe('3.8Mean');
+    expect(text(root.querySelector('.mean .visually-hidden'))).toBe(
+      'mean rating 3.8 of 5 stars',
     );
   });
 
-  it('writes the line of use in an app language with a region (zh_TW)', async () => {
+  it('writes the last use in an app language with a region (zh_TW)', async () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('zh_TW', en);
     translate.use('zh_TW');
 
     const root = (await render(v60())).nativeElement as HTMLElement;
 
-    expect(all(root, '.use .part')).toEqual([
-      '2 brews',
-      '· last today 7:10',
-      '· 2 beans',
-      '· 6.2 kg',
-      '· Mean 3.8',
-    ]);
+    expect(lines(root)[1]).toBe('last today 7:10');
+    expect(values(root)).toEqual(['brews: 2', 'beans: 2', 'ground: 6.2 kg']);
   });
 
-  it('breaks a part wider than the line between its words', async () => {
-    brews = [brew('b1', NOW.clone().subtract(300, 'days').unix(), {})];
+  it('names one brew and one bean in the singular, and nothing below 50 g', async () => {
+    brews = [brew('b1', TODAY, { rating: 0 })];
+    quantity = 40;
+    grindWeight = 15;
     const root = (await render(v60())).nativeElement as HTMLElement;
-    document.body.append(root);
-    root.style.setProperty('--bq-type-caption', '28px');
 
-    const part = root.querySelectorAll<HTMLElement>('.use .part')[1];
-    expect(text(part)).toMatch(/^· last \d\d\.\d\d\.\d{4} \d+:\d\d$/);
-    root.style.setProperty('--bq-gutter', '0px');
-    root.style.width = '180px';
-    expect(part.scrollWidth).toBeLessThanOrEqual(180);
-    expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
-      root.getBoundingClientRect().right,
+    expect(values(root)).toEqual(['brew: 1', 'beans: 2']);
+    expect(root.querySelector('.used')).toBeNull();
+    expect(root.querySelector('.mean')).toBeNull();
+  });
+
+  it('shows the mean as points on a scale that is none of five stars', async () => {
+    settings.brew_rating = 10;
+    const root = (await render(v60())).nativeElement as HTMLElement;
+
+    expect(root.querySelector('.mean .stars')).toBeNull();
+    expect(seen(root.querySelector('.mean'))).toContain('3.8/10');
+    expect(text(root.querySelector('.mean .visually-hidden'))).toBe(
+      'mean rating 3.8 of 10',
     );
-    root.remove();
+  });
+
+  it('says the rating of the last success as points on such a scale', async () => {
+    settings.brew_rating = 10;
+    brews = [brew('b1', TODAY, { rating: 9 })];
+    const root = (await render(v60())).nativeElement as HTMLElement;
+
+    expect(text(group(root, 'success').querySelector('button.open'))).toMatch(
+      /Grind size 24, rated 9 of 10$/,
+    );
   });
 
   it('names a type of a newer app as an own method', async () => {
@@ -218,71 +261,83 @@ describe('PreparationDetailViewComponent', () => {
       await render(v60({ type: 'NEW_DRIPPER' as PREPARATION_TYPES }))
     ).nativeElement as HTMLElement;
 
-    expect(text(root.querySelector('.type [aria-hidden]'))).toBe(
-      'Type: Own preparation · Pourover',
-    );
+    expect(lines(root)[0]).toBe('Type: Own preparation · Pourover');
   });
 
-  it('shows the drawing of the type in the head, the photo of a machine in its place', async () => {
+  it('shows the drawing of the type in the head, the picture of a machine in its place', async () => {
     let root = (await render(v60())).nativeElement as HTMLElement;
-    expect(root.querySelector('.illu ion-icon')?.getAttribute('name')).toBe(
-      'beanconqueror-preparation-v60',
-    );
-    expect(root.querySelector('.illu img')).toBeNull();
+    expect(
+      root.querySelector('app-detail-head ion-icon')?.getAttribute('name'),
+    ).toBe('beanconqueror-preparation-v60');
+    expect(root.querySelector('app-detail-head img')).toBeNull();
+    expect(root.querySelector('app-detail-head button')).toBeNull();
 
     root = (await render(v60({ type: PREPARATION_TYPES.XENIA })))
       .nativeElement as HTMLElement;
-    expect(root.querySelector('.illu ion-icon')).toBeNull();
-    expect(root.querySelector('.illu img')?.getAttribute('src')).toBe(
+    expect(root.querySelector('app-detail-head img')?.getAttribute('src')).toBe(
       'assets/custom-ion-icons/beanconqueror-preparation-xenia.svg',
     );
-    // The small card of the last success keeps the drawing.
-    expect(root.querySelector('.success .sil')?.getAttribute('name')).toBe(
-      'beanconqueror-preparation-portafilter',
-    );
   });
 
-  it('shows no photo area without a photo', async () => {
-    const root = (await render(v60())).nativeElement as HTMLElement;
-
-    expect(root.querySelector('.photo')).toBeNull();
-  });
-
-  it('shows the first photo over the title and opens the photo viewer', async () => {
+  it('shows the first photo in place of the drawing and opens the photo viewer', async () => {
     const root = (await render(v60({ attachments: ['a.jpg', 'b.jpg'] })))
       .nativeElement as HTMLElement;
-    const photo = root.querySelector<HTMLButtonElement>('button.photo');
+    const photo = root.querySelector<HTMLButtonElement>(
+      'app-detail-head button.photo',
+    );
 
     expect(photo?.getAttribute('aria-label')).toBe(
       'Photo 1 of 2 of the preparation V60 02, show full screen',
     );
-    expect(text(photo?.querySelector('.count') ?? null)).toBe('1 / 2');
-    expect(
-      photo?.compareDocumentPosition(root.querySelector('h2.title') as Node),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(photo?.querySelector('.count')?.getAttribute('data-text')).toBe(
+      '1 / 2',
+    );
     photo?.click();
     expect(viewPhotos).toHaveBeenCalledTimes(1);
     expect(viewPhotos.calls.mostRecent().args[0].config.uuid).toBe('v60');
   });
 
-  it('shows the last success as a small card that opens its brew', async () => {
-    const root = (await render(v60())).nativeElement as HTMLElement;
-    const card = root.querySelector<HTMLElement>('.success');
+  it('opens the photos by a word at large text, where the picture has gone', async () => {
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      const root = (await render(v60({ attachments: ['a.jpg'] })))
+        .nativeElement as HTMLElement;
+      const word = root.querySelector<HTMLButtonElement>('button.photos');
+      expect(text(word)).toBe('Photos');
+      expect(word?.getAttribute('aria-label')).toBe(
+        'Photos of the preparation V60 02, show full screen',
+      );
+      word?.click();
+      expect(viewPhotos).toHaveBeenCalledTimes(1);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
 
-    expect(text(card.querySelector('.success-bean'))).toBe('Kenia Kiambu AA');
-    expect(text(card.querySelector('.success-when'))).toBe(
-      'Yesterday 7:10 · V60 02',
+  /** The last success as its three places, each with what is below it. */
+  const recipe = (root: HTMLElement) =>
+    [...group(root, 'success').querySelectorAll('.bq-card-value')].map(
+      (cell) =>
+        `${seen(cell.querySelector('dd'))} | ${text(cell.querySelector('dt'))}`,
     );
-    expect(all(card, 'app-value-row .value')).toEqual([
-      '15 g · 250 g',
-      '1:16.7',
-      '2:45 min',
-      '24',
-      '★ 4.5',
+
+  it('shows the last success as a card that opens its brew', async () => {
+    const root = (await render(v60())).nativeElement as HTMLElement;
+    const card = group(root, 'success');
+
+    expect(text(card.querySelector('.name'))).toBe('Kenia Kiambu AA');
+    expect(text(card.querySelector('.when'))).toBe('Yesterday 7:10 · V60 02');
+    expect(seen(card.querySelector('app-card-rating'))).toBe('4.5');
+    expect(recipe(root)).toEqual([
+      '15 → 250 g | 1 : 16.7',
+      '2:45 min | Brew time',
+      '24 | Grind size',
     ]);
-    const open = card.querySelector<HTMLButtonElement>('button.success-open');
+    const open = card.querySelector<HTMLButtonElement>('button.open');
     expect(text(open)).toBe(
-      'Kenia Kiambu AA, Yesterday 7:10, V60 02, Dose and water 15 g, 250 g, Ratio 1:16.7, Brew time 2:45 min, Grind size 24, 4.5 of 5 stars',
+      'Kenia Kiambu AA, Yesterday 7:10, V60 02, 15 g of coffee with 250 g of water, ratio 1 to 16.7, Brew time 2 minutes 45 seconds, Grind size 24, 4.5 of 5 stars',
     );
 
     open.click();
@@ -293,7 +348,58 @@ describe('PreparationDetailViewComponent', () => {
     ).toBe('b1');
   });
 
-  it('lists the current accessories with their brews, the note and the fields', async () => {
+  it('takes the beverage of an espresso, and the clicks of its grinder', async () => {
+    brews = [
+      brew('b1', TODAY, {
+        rating: 5,
+        grind_weight: 18,
+        brew_quantity: 0,
+        brew_beverage_quantity: 36.4,
+        brew_time: 28,
+        grind_size: '14',
+        mill: 'clicks',
+      }),
+    ];
+    const root = (
+      await render(v60({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }))
+    ).nativeElement as HTMLElement;
+
+    expect(recipe(root)).toEqual([
+      '18 → 36.4 g | 1 : 2.02',
+      '0:28 min | Brew time',
+      '14 clicks | Grind size',
+    ]);
+    expect(text(group(root, 'success').querySelector('button.open'))).toContain(
+      '18 g of coffee to 36.4 g of beverage, ratio 1 to 2.02',
+    );
+  });
+
+  it('keeps the place of a value the last success does not have', async () => {
+    brews = [
+      brew('b1', TODAY, {
+        rating: 5,
+        bean: 'gone',
+        brew_quantity: null,
+        brew_time: '165',
+        grind_size: null,
+      }),
+    ];
+    const root = (await render(v60())).nativeElement as HTMLElement;
+
+    expect(recipe(root)).toEqual(['15 g | Dose', '2:45 min | Brew time']);
+    expect(
+      [
+        ...group(root, 'success').querySelectorAll<HTMLElement>(
+          '.bq-card-value',
+        ),
+      ].map((cell) => cell.style.gridColumn),
+    ).toEqual(['1', '2']);
+    expect(text(group(root, 'success').querySelector('button.open'))).toBe(
+      'Today 7:10, V60 02, Dose 15 g, Brew time 2 minutes 45 seconds, 5 of 5 stars',
+    );
+  });
+
+  it('lists the current accessories with their brews and a bar, the note and the fields', async () => {
     const fixture = await render(v60());
     const root = fixture.nativeElement as HTMLElement;
     const manage = jasmine.createSpy('manage');
@@ -302,21 +408,55 @@ describe('PreparationDetailViewComponent', () => {
     fixture.componentInstance.fields.subscribe(fields);
 
     expect(all(root, 'li.tool')).toEqual(['Paper 02, 2 brews']);
-    expect(text(root.querySelector('.note'))).toBe(
+    expect(text(root.querySelector('p.note'))).toBe(
       'Rinse the paper. Stir twice.',
     );
-    expect(text(root.querySelector('.navrow .sub'))).toBe('as the template');
-    expect(all(root, 'h2.bq-section-title, .bq-section-title h2')).toEqual([
+    expect(text(root.querySelector('.fields .hint'))).toBe('as the template');
+    expect(all(root, '.detail h2')).toEqual([
       'Last success',
       'Accessories',
       'Note',
-      'Fields and hints',
     ]);
 
-    root.querySelector<HTMLElement>('.section-with-action ion-button').click();
-    root.querySelector<HTMLButtonElement>('button.navrow').click();
+    const key = root.querySelector<HTMLButtonElement>('button.manage');
+    expect(text(key)).toBe('Manage');
+    expect(key.getAttribute('aria-label')).toBe('Manage accessories');
+    key.click();
+    root.querySelector<HTMLElement>('.fields').click();
     expect(manage).toHaveBeenCalledTimes(1);
     expect(fields).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures the bars of the accessories by the most used one, and leaves one never used empty', async () => {
+    const tool = (uuid: string) => ({
+      name: uuid,
+      archived: false,
+      config: { uuid, unix_timestamp: 1 },
+    });
+    brews = [1, 2, 3, 4].map((at) =>
+      brew(`b${at}`, TODAY + at, {
+        method_of_preparation_tools: at === 1 ? ['paper', 'metal'] : ['paper'],
+      }),
+    );
+    const root = (
+      await render(v60({ tools: ['metal', 'paper', 'new'].map(tool) }))
+    ).nativeElement as HTMLElement;
+    const shares = () =>
+      [...root.querySelectorAll<HTMLElement>('.tool app-rest-bar')].map((bar) =>
+        bar.style.getPropertyValue('--bq-rest'),
+      );
+
+    expect(all(root, 'li.tool')).toEqual([
+      'metal, 1 brew',
+      'paper, 4 brews',
+      'new, 0 brews',
+    ]);
+    expect(shares()).toEqual(['0.25', '1', '0']);
+    expect(
+      [...root.querySelectorAll('.tool app-rest-bar')].every(
+        (bar) => bar.getAttribute('aria-hidden') === 'true',
+      ),
+    ).toBeTrue();
   });
 
   // As "Fields and hints" below the presets of a new method.
@@ -328,7 +468,7 @@ describe('PreparationDetailViewComponent', () => {
       ([key, on]) => on && key !== 'set_last_coffee_brew',
     ).length;
 
-    expect(text(root.querySelector('.navrow .sub'))).toBe(
+    expect(text(root.querySelector('.fields .hint'))).toBe(
       `${inForm} fields · none preset`,
     );
   });
@@ -345,7 +485,7 @@ describe('PreparationDetailViewComponent', () => {
     const root = (await render(v60({ use_custom_parameters: true })))
       .nativeElement as HTMLElement;
 
-    expect(text(root.querySelector('.navrow .sub'))).toMatch(
+    expect(text(root.querySelector('.fields .hint'))).toMatch(
       /^\d+ fields · 1 preset$/,
     );
   });
@@ -359,12 +499,14 @@ describe('PreparationDetailViewComponent', () => {
     ).nativeElement as HTMLElement;
 
     expect(root.querySelector('h1')).toBeNull();
-    expect(root.querySelector('h2.title')?.id).toBe('pane-title');
-    expect(all(root, '.use .part')).toEqual(['0 brews']);
-    expect(root.querySelector('.success')).toBeNull();
-    expect(root.querySelector('.note')).toBeNull();
+    expect(root.querySelector('app-detail-head h2')?.id).toBe('pane-title');
+    expect(lines(root)).toEqual(['Type: V60 · Pourover', '0 brews']);
+    expect(values(root)).toEqual([]);
+    expect(root.querySelector('.used')).toBeNull();
+    expect(group(root, 'success')).toBeNull();
+    expect(root.querySelector('p.note')).toBeNull();
     expect(root.querySelector('li.tool')).toBeNull();
-    expect(text(root.querySelector('.navrow .sub'))).toMatch(
+    expect(text(root.querySelector('.fields .hint'))).toMatch(
       /^\d+ fields · none preset$/,
     );
   });
@@ -384,22 +526,57 @@ describe('PreparationDetailViewComponent', () => {
     fixture.componentInstance.switchOn.subscribe(switchOn);
     fixture.componentInstance.machineSettings.subscribe(settings);
 
-    expect(text(root.querySelector('.device .visually-hidden'))).toBe(
-      'Sanremo YOU, Machine, standby',
+    expect(text(root.querySelector('.device .words'))).toBe(
+      'Sanremo YOU, standby',
     );
+    expect(root.querySelector('.device .lamp')?.classList).not.toContain('on');
     const button = root.querySelector<HTMLElement>('.switch-on');
-    // Ionic moves the name to the button in its shadow root.
-    expect(
-      button.shadowRoot?.querySelector('button')?.getAttribute('aria-label') ??
-        button.getAttribute('aria-label'),
-    ).toBe('Power on, Sanremo YOU');
+    expect(text(button)).toBe('Power on');
+    expect(button.getAttribute('aria-label')).toBe('Power on, Sanremo YOU');
+    // Nothing is sent before somebody asks for it.
+    expect(switchOn).not.toHaveBeenCalled();
+    document.body.append(root);
+    button.focus();
     button.click();
-    root.querySelectorAll<HTMLButtonElement>('button.navrow')[0].click();
+    // The button goes; the focus waits at the machine.
+    expect(document.activeElement).toBe(root.querySelector('.device'));
+    root.remove();
+    root.querySelector<HTMLElement>('ion-item.settings').click();
     expect(switchOn).toHaveBeenCalledTimes(1);
     expect(settings).toHaveBeenCalledTimes(1);
 
     fixture.componentRef.setInput('power', 'on');
     await fixture.whenStable();
+    expect(root.querySelector('.switch-on')).toBeNull();
+    expect(text(root.querySelector('.device .words'))).toBe('Sanremo YOU, on');
+    expect(root.querySelector('.device .lamp')?.classList).toContain('on');
+
+    fixture.componentRef.setInput('power', 'offline');
+    await fixture.whenStable();
+    expect(root.querySelector('.switch-on')).toBeNull();
+    expect(text(root.querySelector('.device .words'))).toBe(
+      'Sanremo YOU, not reachable',
+    );
+  });
+
+  it('does not offer to switch on the machine of an archived method', async () => {
+    const root = (
+      await render(
+        v60({
+          finished: true,
+          connectedPreparationDevice: {
+            type: PreparationDeviceType.SANREMO_YOU,
+            url: 'http://sanremo',
+            customParams: {},
+          } as IPreparation['connectedPreparationDevice'],
+        }),
+        { power: 'off' },
+      )
+    ).nativeElement as HTMLElement;
+
+    expect(text(root.querySelector('.device .words'))).toBe(
+      'Sanremo YOU, standby',
+    );
     expect(root.querySelector('.switch-on')).toBeNull();
   });
 
@@ -414,11 +591,11 @@ describe('PreparationDetailViewComponent', () => {
     const settings = jasmine.createSpy('settings');
     fixture.componentInstance.machineSettings.subscribe(settings);
 
-    const connect = root.querySelector<HTMLButtonElement>(
+    const connect = root.querySelector<HTMLElement>(
       '#preparation-detail-connect',
     );
-    expect(text(connect.querySelector('.label'))).toBe('Connect machine');
-    expect(text(connect.querySelector('.sub'))).toBe(
+    expect(text(connect.querySelector('.name'))).toBe('Connect machine');
+    expect(text(connect.querySelector('.hint'))).toBe(
       'Sanremo, Move 2, Meticulous, Xenia …',
     );
     connect.click();
@@ -436,24 +613,23 @@ describe('PreparationDetailViewComponent', () => {
     });
     const root = (await render(move2)).nativeElement as HTMLElement;
 
-    expect(text(root.querySelector('.device .sub'))).toBe(
-      'Machine · Bluetooth',
+    expect(text(root.querySelector('.device .words'))).toBe(
+      'Profitec Move 2, Bluetooth',
     );
+    expect(root.querySelector('.device .lamp')).toBeNull();
+    expect(root.querySelector('.switch-on')).toBeNull();
   });
 
-  it('sets the name 22/600 and the numbers in the digits font', async () => {
+  it('puts its groups a level down where it stands below another title', async () => {
+    headingOffset = 1;
     const root = (await render(v60(), { titleId: 'pane-title' }))
       .nativeElement as HTMLElement;
-    root.style.setProperty('--bq-type-detail-name', '22px');
-    root.style.setProperty('--bq-font-family-digits', 'Digits');
 
-    const name = getComputedStyle(root.querySelector('h2.title'));
-    expect(name.fontSize).toBe('22px');
-    expect(name.fontWeight).toBe('600');
-    for (const number of ['.use b', 'li.tool .value', 'app-value-row .value']) {
-      expect(getComputedStyle(root.querySelector(number)).fontFamily)
-        .withContext(number)
-        .toBe('Digits');
-    }
+    expect(all(root, 'h2')).toEqual(['V60 02']);
+    expect(all(root, '.detail h3')).toEqual([
+      'Last success',
+      'Accessories',
+      'Note',
+    ]);
   });
 });

@@ -160,16 +160,26 @@ test('another bean joins the brew from the foot of the sheet', async ({
   const [first] = (await chosen.getAttribute('aria-label'))!.split(',');
 
   await page
-    .getByRole('button', { name: 'Use another bean in this brew' })
+    .getByRole('button', { name: 'Add another bean', exact: true })
     .click();
 
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Another bean' }),
+    page.getByRole('heading', { level: 1, name: 'Add another bean' }),
   ).toBeVisible();
-  await expect(row(page, first)).toHaveCount(0);
-  const other = page.getByRole('radio').first();
-  const [second] = (await other.getAttribute('aria-label'))!.split(',');
+  await expectScreenContract(page, { heading: 'Add another bean' });
+  const other = page.getByRole('button', { name: / add$/ }).first();
+  const second = (await other.innerText()).split('\n')[0].trim();
   await other.click();
+
+  // It stays open, now with both of them.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Beans' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: `Swap ${second}` }),
+  ).toBeVisible();
+  await expectScreenContract(page, { heading: 'Beans' });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   await isClosed(page);
   await expect(brewBean(page)).toHaveAccessibleName(new RegExp(first));
@@ -184,7 +194,7 @@ test('a bean that is added in the sheet is that of the brew at once', async ({
   await startWithBeans(page);
   await openBeanChooser(page);
   const add = page.getByRole('button', {
-    name: 'Create a new bean',
+    name: 'New bean',
     exact: true,
   });
 

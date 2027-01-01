@@ -725,9 +725,9 @@ describe('the undo of a choice in a brew with several beans', () => {
     });
   }
 
-  it('brings the beans back with their weights where a bean was the choice', () => {
+  it('brings only the bean back that was the choice, and leaves the weights that were typed', () => {
     const other = blend().bean('peru', 0).types('grind_weight', '12', 0);
-    expect(doses(other.undoes())).toEqual([18, 'kenya 10', 'brazil 8']);
+    expect(doses(other.undoes())).toEqual([20, 'kenya 12', 'brazil 8']);
 
     const fewer = blend()
       .adds('peru')
@@ -735,9 +735,9 @@ describe('the undo of a choice in a brew with several beans', () => {
       .takesOut(0)
       .types('grind_weight', '5', 0);
     expect(doses(fewer.undoes())).toEqual([
-      21,
+      18,
       'kenya 10',
-      'brazil 8',
+      'brazil 5',
       'peru 3',
     ]);
   });

@@ -317,12 +317,12 @@ export async function preparationAction(
     .click();
 }
 
-/** Opens the detail of a method by "Details" in the sheet of its card. */
+/** Opens the detail of a method by "All details" in the sheet of its card. */
 export async function openPreparationDetail(
   page: Page,
   name: string,
 ): Promise<void> {
-  await preparationAction(page, name, 'Details');
+  await preparationAction(page, name, 'All details');
   // The action starts as the sheet slides out; until it is gone its title is
   // a second heading of the name.
   await dialogsClosed(page);

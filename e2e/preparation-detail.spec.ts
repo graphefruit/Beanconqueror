@@ -12,6 +12,7 @@ import {
   detailDefinition,
   detailTitle,
 } from './support/details';
+import { mainNavItem } from './support/navigation';
 import {
   createPreparationDataSet,
   ESPRESSO_NOTE,
@@ -20,6 +21,7 @@ import {
   preparationDetailPage,
   PREPARATIONS,
   seededPreparation,
+  showPreparationArchive,
   startAppWith,
   startWithPreparations,
   TOOLS,
@@ -28,12 +30,13 @@ import { SANREMO_URL } from './support/synthetic-data';
 import { toast } from './support/toast';
 
 /**
- * The detail of a preparation method: a page of its own with the type, the line of use, the
- * accessories with their brews, the note and the fields, and "Brew" in its foot. The list opens
- * it from "Details" of the sheet "More actions" of a card.
+ * The detail of a preparation method: a page of its own whose head says what the brews add up
+ * to, with a card each for the last success, the machine, the accessories and the note, the way
+ * to the fields, and "Brew" in its foot. The list opens it from "All details" of the sheet "More
+ * actions" of a card.
  */
 
-test('"Details" of the sheet of a card shows the detail of the method', async ({
+test('"All details" of the sheet of a card shows the detail of the method', async ({
   page,
 }) => {
   await startWithPreparations(page);
@@ -42,7 +45,11 @@ test('"Details" of the sheet of a card shows the detail of the method', async ({
   await expect(
     page.getByRole('heading', { level: 2, name: PREPARATIONS.v60 }),
   ).toBeVisible();
-  await expect(page.getByText('Type: V60, Pourover')).toBeAttached();
+  const head = preparationDetailPage(page);
+  await expect(head.getByText('Type: V60')).toBeVisible();
+  for (const label of ['beans', 'ground']) {
+    await expect(head.getByText(label, { exact: true })).toBeVisible();
+  }
   // The current accessories, the archived one left out, each with its brews.
   await expect(
     page.getByRole('list', { name: 'Accessories' }).getByRole('listitem'),
@@ -51,7 +58,7 @@ test('"Details" of the sheet of a card shows the detail of the method', async ({
     new RegExp(`^${TOOLS.metal}\\s*,?\\s*1 brew$`),
   ]);
   await expect(
-    page.getByRole('button', { name: /^Fields\s+as the template$/ }),
+    page.getByRole('button', { name: /^Fields and hints\s+as the template$/ }),
   ).toBeVisible();
   await leavePreparationDetail(page);
 
@@ -66,6 +73,32 @@ test('"Details" of the sheet of a card shows the detail of the method', async ({
     { useInnerText: true },
   );
   await expectNoAxeViolations(page);
+});
+
+test('the last success opens its brew', async ({ page }) => {
+  const data = createPreparationDataSet();
+  const v60 = seededPreparation(data, PREPARATIONS.v60);
+  const [success] = data.BREWS.filter(
+    (brew) => brew.method_of_preparation === v60.config.uuid,
+  ).sort((a, b) => b.config.unix_timestamp - a.config.unix_timestamp);
+  Object.assign(success, {
+    rating: 5,
+    grind_weight: 15,
+    brew_time: 165,
+    grind_size: '24',
+  });
+  await startWithPreparations(page, data);
+  await openPreparationDetail(page, PREPARATIONS.v60);
+
+  const card = page.getByRole('region', { name: 'Last success' });
+  await expect(card).toContainText('1 : 16.7');
+  await expectNoAxeViolations(page);
+  await card
+    .getByRole('button', {
+      name: /15 g of coffee with 250 g of water, ratio 1 to 16\.7, Brew time 2 minutes 45 seconds, Grind size 24, 5 of 5 stars$/,
+    })
+    .click();
+  await expect(detailTitle(page)).toHaveText('Brew');
 });
 
 test('the detail is a page of its own with "Brew" in its foot', async ({
@@ -97,9 +130,35 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
     `More actions for ${PREPARATIONS.v60}`,
   );
   await expectNoAxeViolations(page);
+  // The foot takes the place of the tab bar, which the list has again.
+  await expect(mainNavItem(page, 'Profile')).toBeHidden();
+  await detailBarButton(page, 'Back', detail).click();
+  await expect(mainNavItem(page, 'Profile')).toBeVisible();
+  await openPreparationDetail(page, PREPARATIONS.v60);
 
-  await page.getByRole('button', { name: 'Brew', exact: true }).click();
+  await page
+    .getByRole('contentinfo')
+    .getByRole('button', { name: 'Brew', exact: true })
+    .click();
   await expectBrewFormOpen(page);
+});
+
+test('an archived method has no foot and keeps the tab bar', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+  await showPreparationArchive(page);
+  await openPreparationDetail(page, PREPARATIONS.archived);
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.archived }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('contentinfo')
+      .getByRole('button', { name: 'Brew', exact: true }),
+  ).toHaveCount(0);
+  await expect(mainNavItem(page, 'Profile')).toBeVisible();
 });
 
 test('opened from the details of a brew, the method is a dialog that Back closes', async ({
@@ -136,13 +195,23 @@ test('the machine of a method shows its state, and is switched on from its row',
     customParams: {},
   };
   await connectMachine(page);
-  await page.route(`${SANREMO_URL}/api/action/on`, (route) =>
-    route.fulfill({ status: 200, json: { result: true } }),
-  );
+  let switched = 0;
+  await page.route(`${SANREMO_URL}/api/action/on`, (route) => {
+    switched++;
+    return route.fulfill({ status: 200, json: { result: true } });
+  });
   await startWithPreparations(page, data);
 
   await openPreparationDetail(page, PREPARATIONS.espresso);
-  await expect(page.getByText('Sanremo YOU, Machine, standby')).toBeAttached();
+  await expect(
+    page.getByRole('group', { name: /^Sanremo YOU\s*,\s*standby$/ }),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
+  // Opening and scrolling only read: nothing is switched before it is asked for.
+  await page
+    .getByRole('button', { name: /^Fields and hints/ })
+    .scrollIntoViewIfNeeded();
+  expect(switched).toBe(0);
   // The card of the list stays behind the page; Baristamode is the foot of the page.
   await expect(
     page.getByRole('contentinfo').getByRole('button', {
@@ -153,6 +222,10 @@ test('the machine of a method shows its state, and is switched on from its row',
 
   await page.getByRole('button', { name: 'Power on, Sanremo YOU' }).click();
   await expect(toast(page, 'Machine turned on successfully')).toBeVisible();
+  expect(switched).toBe(1);
+  await expect(
+    page.getByRole('group', { name: /^Sanremo YOU\s*,/ }),
+  ).toBeFocused();
 });
 
 test('the start view Sanremo YOU opens the machine page after a restart', async ({

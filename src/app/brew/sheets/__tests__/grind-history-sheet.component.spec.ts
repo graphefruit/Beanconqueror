@@ -5,7 +5,10 @@ import { accessibleName } from '../../../../test-utils/accessible-name';
 import { DrawnPart } from '../../../../test-utils/drawn-part';
 import { buttonName } from '../../../../test-utils/tap';
 import type { GrindHistoryView, GroundRow } from '../grind-history-rules';
-import { GrindHistorySheetComponent } from '../grind-history-sheet.component';
+import {
+  BURRS_ROLE,
+  GrindHistorySheetComponent,
+} from '../grind-history-sheet.component';
 
 const SET: GroundRow = {
   brew: 'b1',
@@ -52,6 +55,7 @@ function historyOf(
 ): GrindHistoryView {
   return {
     of: OF,
+    others: [],
     brews: rows.map(({ brew }) => ({ brew }) as GroundBrew),
     rowOf: ({ brew }) => rows.find((row) => row.brew === brew),
     ...(from && { from }),
@@ -102,7 +106,7 @@ describe('GrindHistorySheetComponent', () => {
     page.place(partOf(row, selector));
 
   it('says what all of the brews have in common below its title', () => {
-    expect(page.find('h1').textContent).toBe('Mahlgrade mit dieser Bohne');
+    expect(page.find('h1').textContent).toBe('Mahlgrade');
     expect(
       page.all('.of .piece').map(({ textContent }) => textContent),
     ).toEqual(OF);
@@ -211,6 +215,40 @@ describe('GrindHistorySheetComponent', () => {
     expect(answers).toEqual([SENTENCE.stored, undefined, undefined]);
   });
 
+  it('has those of other burrs below, which a key takes and no row', async () => {
+    page.host.history.set({
+      ...historyOf([SET]),
+      burrs: { name: 'Original', note: 'gewählt, eingebaut' },
+      others: [
+        {
+          burr: 'nitro',
+          name: 'Nitro Blade',
+          note: '',
+          rows: [CLICKS, SENTENCE],
+          take: 'Nitro Blade nehmen',
+        },
+      ],
+    });
+    await page.drawn();
+
+    expect(page.all('h2').map((head) => head.innerText.trim())).toEqual([
+      'Original gewählt, eingebaut',
+      'Nitro Blade',
+    ]);
+    expect(page.all('button.row').length).toBe(1);
+    expect(page.all('.other .row').length).toBe(2);
+    expect(page.find('.bq-outline-pill').offsetHeight).toBeGreaterThanOrEqual(
+      44,
+    );
+    const answers: unknown[] = [];
+    const modal = Object.assign(document.createElement('ion-modal'), {
+      dismiss: (...answer: unknown[]) => Promise.resolve(answers.push(answer)),
+    });
+    modal.append(page.find('app-grind-history-sheet'));
+    modal.querySelector<HTMLElement>('.bq-outline-pill')?.click();
+    expect(answers).toEqual([['nitro', BURRS_ROLE]]);
+  });
+
   it('says that there is none yet, and from which other bean the one comes that is set', async () => {
     const from = [
       '14,5 kommt von Kiambu AA, gestern, ',
@@ -232,10 +270,12 @@ describe('GrindHistorySheetComponent', () => {
     // Also above those of its own, none of which is set then.
     page.host.history.set(historyOf([CLICKS], from));
     await page.drawn();
-    expect(page.all('p').map((text) => accessibleName(text))).toEqual([
+    expect(page.all('p:not(.of)').map((text) => accessibleName(text))).toEqual([
       '14,5 kommt von Kiambu AA, gestern, 15:20 .',
     ]);
-    expect(page.place('p').bottom).toBeLessThanOrEqual(page.place('ul').top);
+    expect(page.place('p:not(.of)').bottom).toBeLessThanOrEqual(
+      page.place('ul').top,
+    );
   });
 
   it('draws the newest first, and older ones as they are asked for', async () => {

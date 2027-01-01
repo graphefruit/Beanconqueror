@@ -66,6 +66,46 @@ describe('ChoiceRowComponent', () => {
     );
   });
 
+  for (const [card, tag, name] of [
+    ['a card of settings', 'app-section-card', ''],
+    ['rows folded under a head', 'div', 'bq-fold'],
+  ]) {
+    it(`sets the value below the name at large text in ${card}, the arrow behind it`, () => {
+      const around = document.createElement(tag);
+      around.className = name;
+      around.style.cssText = 'display: block; width: 320px';
+      around.append(fixture.nativeElement as HTMLElement);
+      document.body.append(around);
+      const box = (part: string) =>
+        button().querySelector(part).getBoundingClientRect();
+      expect(box('.value').top).toBeLessThan(box('.label').bottom);
+
+      around.classList.add('bq-large');
+
+      expect(box('.value').top).toBeGreaterThanOrEqual(box('.label').bottom);
+      expect(box('.value').left).toBe(box('.label').left);
+      expect(box('svg').left - box('.value').right).toBeLessThan(13);
+      around.remove();
+    });
+  }
+
+  it('has a name as strong as those of the other rows in a card and under a head', () => {
+    const weight = (name: string) => {
+      const around = document.createElement('div');
+      around.className = name;
+      around.append(fixture.nativeElement as HTMLElement);
+      document.body.append(around);
+      const { fontWeight } = getComputedStyle(button().querySelector('.label'));
+      around.remove();
+      return fontWeight;
+    };
+    expect(['', 'bq-section-card', 'bq-fold'].map(weight)).toEqual([
+      '400',
+      '500',
+      '500',
+    ]);
+  });
+
   it('follows the chosen value', async () => {
     fixture.componentInstance.value.set('DD.MM.YYYY');
     fixture.detectChanges();

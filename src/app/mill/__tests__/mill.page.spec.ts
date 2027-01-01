@@ -478,6 +478,84 @@ describe('MillPage', () => {
     ).toBeTrue();
   });
 
+  it('leads to the archive from the card of the empty list, in place of the row', async () => {
+    entries.set([mill('Zassenhaus', true)]);
+    const fixture = TestBed.createComponent(MillPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const second = () =>
+      element.querySelector<HTMLElement>('app-empty-state ion-button.second');
+
+    expect(element.querySelector('app-archive-row')).toBeNull();
+    expect(second()?.textContent?.trim()).toBe('GREEN_BEAN_LIST_SHOW_ARCHIVE');
+    second().click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.segment()).toBe('archive');
+    expect(element.querySelector('app-empty-state')).toBeNull();
+
+    // Back from there the focus is on the button that leads there again.
+    document.body.append(element);
+    try {
+      expect(
+        await fixture.componentInstance.mayLeave('/home/profile'),
+      ).toBeFalse();
+      await fixture.whenStable();
+      for (
+        let frame = 0;
+        frame < 60 && document.activeElement !== second();
+        frame++
+      ) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      expect(second()).not.toBeNull();
+      expect(document.activeElement).toBe(second());
+    } finally {
+      element.remove();
+    }
+
+    // Hidden by the settings, the archive is not mentioned.
+    settings.set({ ...settings(), show_archived_mills: false });
+    await fixture.whenStable();
+    expect(element.querySelector('app-empty-state')).not.toBeNull();
+    expect(second()).toBeNull();
+  });
+
+  it('moves the focus to the button of the empty list once the last card has left', async () => {
+    entries.set([mill('Hand'), mill('Zassenhaus', true)]);
+    runner.archive.and.callFake(() => {
+      entries.set([mill('Hand', true), mill('Zassenhaus', true)]);
+      return Promise.resolve(true);
+    });
+    const fixture = TestBed.createComponent(MillPage);
+    await fixture.whenStable();
+    const focus = spyOn(HTMLElement.prototype, 'focus');
+
+    await fixture.componentInstance.act(mill('Hand'), 'ARCHIVE');
+    await fixture.whenStable();
+
+    // A test before may still look for its own focus.
+    const target = focus.calls
+      .all()
+      .map(({ object }) => object as HTMLElement)
+      .find((part) => (fixture.nativeElement as HTMLElement).contains(part));
+    expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
+  });
+
+  it('names its button by what the list is sorted by and in which order', () => {
+    entries.set([mill('Hand')]);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      LIST_FILTER_SORTED_SCREEN_READER:
+        'sortiert nach {{sortName}}, {{orderName}}',
+      PREPARATION_LIST_SORT_LASTUSED: 'Zuletzt benutzt',
+      PREPARATION_LIST_ORDER_RECENT: 'Neueste zuerst',
+    });
+    translate.use('de');
+    expect(page().filterSay()).toBe(
+      'sortiert nach Zuletzt benutzt, Neueste zuerst',
+    );
+  });
+
   it('takes the search back where nothing is found', async () => {
     entries.set([mill('Hand')]);
     const fixture = TestBed.createComponent(MillPage);
@@ -498,14 +576,14 @@ describe('MillPage', () => {
     expect(fixture.componentInstance.shownEntries().length).toBe(1);
   });
 
-  it('shows the neutral grinder drawing when no grinder was added', () => {
+  it('shows the hand grinder when no grinder was added', () => {
     const fixture = TestBed.createComponent(MillPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const icon = element.querySelector<HTMLElement & { name?: string }>(
       'app-empty-state ion-icon',
     );
-    expect(icon?.name).toBe('beanconqueror-mill');
+    expect(icon?.name).toBe('beanconqueror-mill-hand');
   });
 
   it('offers adding once beside an empty right column, which only says so', async () => {
@@ -655,7 +733,11 @@ describe('MillPage', () => {
       await fixture.whenStable();
 
       // None is left: the way to add the first.
-      const target = focus.calls.first().object as HTMLElement;
+      // A test before may still look for its own focus.
+      const target = focus.calls
+        .all()
+        .map(({ object }) => object as HTMLElement)
+        .find((part) => (fixture.nativeElement as HTMLElement).contains(part));
       expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
     });
 

@@ -43,6 +43,10 @@ p:not(.lead),
   overflow-wrap: anywhere;
 }
 
+p.note {
+  font-size: var(--empty-note-size, var(--bq-type-body));
+}
+
 * + p,
 .hint {
   margin-block-start: calc(var(--bq-space-1) * 1.5);
@@ -76,6 +80,11 @@ p:not(.lead),
 
   p {
     color: var(--bq-text-primary);
+  }
+
+  .note {
+    font-size: var(--bq-type-caption);
+    color: var(--bq-text-secondary);
   }
 }
 

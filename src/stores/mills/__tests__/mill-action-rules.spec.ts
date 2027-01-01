@@ -6,14 +6,10 @@ const roles = (entries: { role: MILL_ACTION }[]) =>
   entries.map((entry) => entry.role);
 
 describe('millCardBar', () => {
-  it('offers edit and details on an opened current card, never deleting', () => {
-    expect(roles(millCardBar({ finished: false }, false))).toEqual([
-      A.EDIT,
-      A.DETAIL,
-    ]);
+  it('offers edit on an opened current card, never deleting', () => {
+    expect(roles(millCardBar({ finished: false }, false))).toEqual([A.EDIT]);
     expect(roles(millCardBar({ finished: undefined }, false))).toEqual([
       A.EDIT,
-      A.DETAIL,
     ]);
   });
 
@@ -28,11 +24,8 @@ describe('millCardBar', () => {
     ]);
   });
 
-  it('keeps details for a merged grinder, which comes back by splitting only', () => {
-    expect(roles(millCardBar({ finished: true }, true))).toEqual([
-      A.EDIT,
-      A.DETAIL,
-    ]);
+  it('offers no restoring for a merged grinder, which comes back by splitting only', () => {
+    expect(roles(millCardBar({ finished: true }, true))).toEqual([A.EDIT]);
   });
 });
 

@@ -114,7 +114,7 @@ test('opening the grinder detail', async ({ page }, testInfo) => {
     page,
     () =>
       millCard(page, name)
-        .getByRole('button', { name: 'Details', exact: true })
+        .getByRole('button', { name: 'All details', exact: true })
         .click(),
     { selector: 'app-mill-detail-page ion-item[data-field="timer"]' },
   );

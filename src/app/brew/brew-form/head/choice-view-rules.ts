@@ -9,6 +9,7 @@ import type { ChoiceKind, ChoiceNote, ChoiceView } from './choice-view';
 export interface MachineStanding {
   readonly state: string;
   readonly isBusy: boolean;
+  readonly isThere: boolean;
 }
 
 /** The ends of the keys that name each of them. */

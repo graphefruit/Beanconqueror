@@ -106,6 +106,13 @@ describe('bean page rules', () => {
       expect(start.qr_code).toBeUndefined();
     });
 
+    it('is no longer a shared bean, as one received stays when it is saved', () => {
+      const received = { ...bag, shared: true };
+
+      expect(newBeanStart(received).shared).toBeTrue();
+      expect(newBeanStart(rebuyTemplate(received)).shared).toBeUndefined();
+    });
+
     it('keeps everything else and leaves the old bag as it is', () => {
       const before = structuredClone(bag);
 

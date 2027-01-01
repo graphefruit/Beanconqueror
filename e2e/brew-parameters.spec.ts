@@ -26,7 +26,10 @@ import {
 import { detailGroup, detailTerms } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { showScreen } from './support/navigation';
-import { openPreparationDetailRow } from './support/preparations';
+import {
+  leavePreparationDetail,
+  openPreparationDetailRow,
+} from './support/preparations';
 import { toast, toastButton } from './support/toast';
 
 /**
@@ -313,6 +316,8 @@ test('custom parameters of a method replace the global ones for that method only
   await expect(page.getByText('V60 now has its own fields.')).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The foot of the method stands in the place of the tabs, which its list has again.
+  await leavePreparationDetail(page);
   await addPreparationMethod(page, 'Espresso Machine');
 
   await openAddBrew(page);

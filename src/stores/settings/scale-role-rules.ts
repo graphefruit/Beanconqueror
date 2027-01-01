@@ -9,6 +9,7 @@ import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import type { ScaleSearch } from '../devices/device-state';
+import { isAcaiaOpenMode } from './acaia-mode-rules';
 import {
   connectedTitle,
   connectsHere,
@@ -731,9 +732,27 @@ export function hasAcaiaValues(type: ScaleType | null, name: string): boolean {
 }
 
 /**
+ * Which of the values of Acaia have a control for the scale `id`, '' while
+ * none is set up, as the one to come may be an Acaia. The open protocol needs
+ * no heartbeat.
+ */
+export function acaiaControls(
+  settings: ScaleSetupSettings,
+  id: string,
+): { readonly mode: boolean; readonly heartbeat: boolean } {
+  const mode =
+    id === '' ||
+    hasAcaiaValues(scaleTypeOf(settings, id), scaleNameOf(settings, id));
+  return {
+    mode,
+    heartbeat: mode && !isAcaiaOpenMode(setupValues(settings, id).acaiaMode),
+  };
+}
+
+/**
  * Whether a global value of a scale has a control, so the search may lead to
- * it: while no scale is set up on the scale page, else on the page of the
- * scale for everything, a value of Acaia (`acaia`) only where that scale has
+ * it: while none or one scale is set up on the scale page, else on the page of
+ * the scale for everything, a value of Acaia (`acaia`) only where that scale has
  * one. With two scales of their own roles the global values belong to neither.
  */
 export function globalScaleValueShown(

@@ -4,6 +4,7 @@
   </app-header>
 </ion-header>
 <ion-content>
+  <app-section-card>
   <ion-list class="bq-rows" inset>
     <ion-item>
       <span class="bq-iconcircle" slot="start" aria-hidden="true">
@@ -31,16 +32,17 @@
     </ion-item>
     @if (analyticsEnabled()) {
       <ion-item lines="none">
-        <ion-label>
+        <ion-label class="bq-note ion-text-wrap">
           <p class="bq-state">{{ 'ANALYTICS_INFORMATION_ABOUT' | translate: { analyticsId: analyticsId() } }}</p>
         </ion-label>
       </ion-item>
     }
   </ion-list>
-  <app-section-title>{{ 'INFO_HELP.SECTION_THANKS' | translate }}</app-section-title>
+  </app-section-card>
+  <app-section-card icon="heart-outline" [heading]="'INFO_HELP.SECTION_THANKS' | translate">
   <ion-list class="bq-rows" inset>
     <ion-item>
-      <ion-label>
+      <ion-label class="bq-note ion-text-wrap">
         <p class="bq-state">{{ 'INFO_HELP.THANKS' | translate }}</p>
       </ion-label>
     </ion-item>
@@ -48,4 +50,5 @@
       <ion-label class="bq-action">{{ 'INFO_HELP.CONTRIBUTORS' | translate }}</ion-label>
     </ion-item>
   </ion-list>
+  </app-section-card>
 </ion-content>

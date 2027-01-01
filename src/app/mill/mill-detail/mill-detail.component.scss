@@ -7,52 +7,6 @@
   display: block;
 }
 
-// The photo opens all of them, and says how many there are.
-.photo {
-  position: relative;
-  display: block;
-  padding: 0;
-  border: 0;
-  border-radius: var(--bq-radius-tile);
-  background: none;
-  cursor: pointer;
-}
-
-.count {
-  position: absolute;
-  inset-block-end: var(--bq-space-1);
-  inset-inline-end: var(--bq-space-1);
-  padding: calc(var(--bq-space-1) / 4) calc(var(--bq-space-1) * 1.5);
-  border-radius: var(--bq-radius-control);
-  background: var(--bq-head);
-  color: var(--bq-head-text);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  font-variant-numeric: tabular-nums;
-}
-
-.photo:focus-visible,
-.photos:focus-visible {
-  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-  outline-offset: var(--bq-focus-ring-offset);
-}
-
-.photos {
-  display: block;
-  min-height: var(--bq-touch-target);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--bq-text-primary);
-  font: inherit;
-  font-size: var(--bq-type-group);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
 // A grind size in words takes the width of the head, below a line.
 .long {
   margin: var(--bq-space-3) 0 0;
@@ -73,13 +27,6 @@
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
-}
-
-.used {
-  margin: var(--bq-space-2) 0 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
 }
 
 .field-value {

@@ -18,19 +18,18 @@ export interface BeanOffer {
   readonly chosen: readonly string[];
   /** Such as the other beans of a blend. */
   readonly excluded: readonly string[];
-  /** The app keeps frozen beans apart. */
-  readonly withFrozen: boolean;
   readonly withArchive: boolean;
 }
 
 /** What is chosen is on offer as well, in whatever state it is by now. */
 export function offeredBeans<T extends ChoiceBean>(
   beans: readonly T[],
-  { chosen, excluded, withFrozen, withArchive }: BeanOffer,
+  { chosen, excluded, withArchive }: BeanOffer,
 ): T[] {
   const isOffered: Record<BeanSegment, boolean> = {
     open: true,
-    frozen: withFrozen,
+    // Also for whoever does not freeze any more.
+    frozen: true,
     archive: withArchive,
   };
   return beans.filter(

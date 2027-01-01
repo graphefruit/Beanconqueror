@@ -5,7 +5,8 @@
 </ion-header>
 <ion-content>
   <!-- The values: name on the start side, a short field and its unit at the end. -->
-  <div class="bq-card amounts">
+  <app-section-card>
+  <div class="bq-section-body amounts">
     @for (field of fields(); track field.id; let index = $index, last = $last) {
       <div class="amount">
         <span class="amount-label" aria-hidden="true">{{ field.label }}</span>
@@ -29,9 +30,11 @@
       </div>
     }
   </div>
+  </app-section-card>
 
   <!-- Said as a whole once typing rests or a field is left, not per digit. -->
-  <div class="result" role="status">
+  <div role="status">
+    <app-section-card>
     <ion-list class="bq-rows" inset role="list">
       @for (result of results(); track $index) {
         <ion-item [lines]="$last ? 'none' : 'full'">
@@ -45,6 +48,7 @@
         </ion-item>
       }
     </ion-list>
+    </app-section-card>
   </div>
 
   <p class="bq-lead bq-measure">{{ calculator.hint | translate }}</p>

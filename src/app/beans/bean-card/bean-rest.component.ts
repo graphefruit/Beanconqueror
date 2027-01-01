@@ -68,6 +68,7 @@ import { BeanRestLine } from './bean-card-texts';
     }
 
     .low {
+      white-space: nowrap;
       font-weight: 600;
       color: var(--bq-text-accent);
     }

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -29,6 +30,9 @@ import { StarLineComponent } from './star-line.component';
 /** So many are drawn at once; whoever wants to see older ones asks for as many again. */
 const AT_ONCE = 50;
 
+/** The sheet closes with other burrs, which the brew is to have. */
+export const BURRS_ROLE = 'burrs';
+
 /**
  * The grind sizes that a bean was brewed with, one brew below the other: what each has brought,
  * so that the next one can be chosen by it. A tap takes it: the sheet closes with it, as it is
@@ -41,6 +45,7 @@ const AT_ONCE = 50;
   imports: [
     IonContent,
     IonIcon,
+    NgTemplateOutlet,
     PiecesComponent,
     PluralKeyPipe,
     SentenceComponent,
@@ -81,6 +86,10 @@ export class GrindHistorySheetComponent {
 
   protected close(from: EventTarget | null): Promise<void> {
     return closeSheet(from);
+  }
+
+  protected takeBurrs(from: EventTarget | null, burr: string): Promise<void> {
+    return closeSheet(from, burr, BURRS_ROLE);
   }
 
   protected take({ currentTarget }: Event, row: GroundRow): Promise<void> {

@@ -1,0 +1,13 @@
+// The dot before the word for the state of a device: a ring, and filled while it is on
+// (`on`), so that it differs by more than its colour.
+@mixin lamp($size, $ring) {
+  box-sizing: border-box;
+  width: $size;
+  height: $size;
+  border: $ring solid currentColor;
+  border-radius: 50%;
+
+  &.on {
+    background: currentColor;
+  }
+}

@@ -9,64 +9,50 @@
       [attr.role]="scrolls() ? 'region' : null"
       [attr.aria-label]="scrolls() ? view.title : null"
     >
-      <div class="tiles">
-        @for (tile of view.tiles; track $index) {
-          <div class="tile">
-            <app-thumb
-              fill
-              [icon]="tile.picture.icon"
-              [image]="tile.picture.image"
-              [photo]="tile.picture.photo"
-              [roast]="tile.picture.photo ? 0 : (tile.roast ?? 0)"
-            />
-            <p>
-              <app-sentence class="chosen" [text]="tile.name" />
-              @if (tile.instead; as instead) {
-                <app-sentence class="instead" [text]="instead" />
-              }
-            </p>
-          </div>
+      <p class="way">
+        @if (view.chosen.before; as before) {
+          <span class="before">{{ before }}</span>
+          <span class="to" aria-hidden="true">→</span>
+          <span class="visually-hidden">{{ 'BREW_CHANGE.TO' | translate }}</span>
         }
-      </div>
-      @if (view.from.length > 0) {
-        <p class="from"><app-sentence [text]="view.from" /></p>
-      }
-      @if (view.grind; as grind) {
-        <div class="grind">
-          <p class="visually-hidden">{{ grind.said }}</p>
-          <p class="name" aria-hidden="true">{{ grind.name }}</p>
-          <p class="values" aria-hidden="true">
-            <app-sentence class="before" [text]="grind.before" />
-            <span class="to">→</span>
-            <app-sentence class="now" [text]="grind.now" />
-          </p>
-        </div>
+        <b>{{ view.chosen.now }}</b>
+      </p>
+      @for (machine of view.machines; track $index) {
+        <p class="machine">
+          <ion-icon name="swap-horizontal-outline" aria-hidden="true" />{{ machine }}
+        </p>
       }
       @if (view.rows.length > 0) {
+        @if (asks()) {
+          <h2>{{ 'BREW_CHANGE.CHANGES' | translate }}</h2>
+        }
         <ul class="rows">
           @for (row of view.rows; track row.of) {
-            <li [class.in-words]="row.isInWords">
+            <li>
               <span class="visually-hidden">{{ row.said }}</span>
               <span class="name" aria-hidden="true">{{ row.name }}</span>
               <app-sentence class="before" aria-hidden="true" [text]="row.before" />
               <span class="to" aria-hidden="true">→</span>
-              <app-sentence class="now" aria-hidden="true" [text]="row.now" />
+              <app-sentence class="now" [class.gone]="row.isGone" aria-hidden="true" [text]="row.now" />
             </li>
           }
         </ul>
+      } @else if (view.kept.length === 0) {
+        <p class="quiet">{{ 'BREW_CHANGE.NOTHING_ELSE' | translate }}</p>
       }
       @if (view.kept.length > 0) {
+        <h2>{{ 'BREW_CHANGE.YOURS_STAY' | translate }}</h2>
         <ul class="kept">
           @for (row of view.kept; track row.of) {
             <li>
               <span class="stays">
-                <app-sentence class="value" [text]="row.text" />
-                <span class="by" [class.for-another]="row.isForAnother">
-                  @if (row.isForAnother) {
-                    <ion-icon name="warning-outline" aria-hidden="true" />
-                  }
-                  <span>{{ row.by }}</span>
-                </span>
+                <span class="label">{{ row.name }}</span>
+                &ngsp;<app-sentence class="value" [text]="row.value" />
+                @if (row.hint; as hint) {
+                  &ngsp;<span class="hint"
+                    ><ion-icon name="warning-outline" aria-hidden="true" />{{ hint }}</span
+                  >
+                }
               </span>
               @if (row.take; as take) {
                 <button
@@ -81,6 +67,12 @@
             </li>
           }
         </ul>
+      }
+      @if (view.from.length > 0) {
+        <p class="quiet"><app-sentence [text]="view.from" /></p>
+      }
+      @if (view.stays) {
+        <p class="quiet">{{ view.stays }}</p>
       }
     </div>
   }

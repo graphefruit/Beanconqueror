@@ -192,7 +192,9 @@ describe('WaterPage', () => {
     shown.showArchive();
     expect(shown.chips()).toEqual([{ key: 'show', label: 'Archive' }]);
     // The number on the button to sort and filter is said, too.
-    expect(shown.filterSay()).toBe('LIST_FILTER_SAY, LIST_FILTER_SAY_SET_ONE');
+    expect(shown.filterSay()).toBe(
+      'LIST_FILTER_SORTED_SCREEN_READER, LIST_FILTER_SAY_SET_ONE',
+    );
     expect(shown.status()).toBe('1 of 2 waters');
   });
 
@@ -643,7 +645,7 @@ describe('WaterPage', () => {
       const shown = page();
       // Used last first; B has a brew.
       expect(names(shown)).toEqual(['B', 'A']);
-      expect(shown.filterSay()).toBe('LIST_FILTER_SAY');
+      expect(shown.filterSay()).toBe('LIST_FILTER_SORTED_SCREEN_READER');
 
       await shown.openFilter();
 
@@ -847,7 +849,11 @@ describe('WaterPage', () => {
       await fixture.whenStable();
 
       // None is left: the way to add the first.
-      const target = focus.calls.first().object as HTMLElement;
+      // A test before may still look for its own focus.
+      const target = focus.calls
+        .all()
+        .map(({ object }) => object as HTMLElement)
+        .find((part) => (fixture.nativeElement as HTMLElement).contains(part));
       expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
     });
 

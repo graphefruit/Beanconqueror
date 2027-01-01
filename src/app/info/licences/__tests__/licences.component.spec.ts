@@ -32,7 +32,9 @@ describe('LicencesComponent', () => {
 
   function cards(): HTMLElement[] {
     return Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('ion-card'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-section-card',
+      ),
     );
   }
 
@@ -49,9 +51,7 @@ describe('LicencesComponent', () => {
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );
-    expect(cards().some((card) => card.querySelector('ion-card-content'))).toBe(
-      false,
-    );
+    expect(cards().some((card) => card.querySelector('.text'))).toBe(false);
   });
 
   it('names each toggle after its licence and tells whether it is open', async () => {
@@ -64,7 +64,7 @@ describe('LicencesComponent', () => {
     await fixture.whenStable();
 
     expect(toggle(second).getAttribute('aria-expanded')).toBe('true');
-    const text = second.querySelector('ion-card-content');
+    const text = second.querySelector('.text');
     expect(toggle(second).getAttribute('aria-controls')).toBe(text.id);
     expect(toggle(first).getAttribute('aria-expanded')).toBe('false');
   });
@@ -73,8 +73,8 @@ describe('LicencesComponent', () => {
     const [first, second] = cards();
     toggle(second).click();
     await fixture.whenStable();
-    expect(first.querySelector('ion-card-content')).toBeNull();
-    expect(second.querySelector('ion-card-content').textContent).toContain(
+    expect(first.querySelector('.text')).toBeNull();
+    expect(second.querySelector('.text').textContent).toContain(
       'Copyright (c) 2015-present Ionic',
     );
     expect(
@@ -83,7 +83,7 @@ describe('LicencesComponent', () => {
 
     toggle(second).click();
     await fixture.whenStable();
-    expect(second.querySelector('ion-card-content')).toBeNull();
+    expect(second.querySelector('.text')).toBeNull();
     expect(
       second.querySelector('ion-icon[slot="start"]').getAttribute('name'),
     ).toBe('chevron-down-outline');
@@ -96,7 +96,7 @@ describe('LicencesComponent', () => {
     toggle(card).click();
     await fixture.whenStable();
     return Array.from(
-      card.querySelectorAll('ion-card-content p'),
+      card.querySelectorAll('.text p'),
       (paragraph) => paragraph.textContent,
     );
   }
@@ -142,15 +142,6 @@ describe('LicencesComponent', () => {
       'https://ionicframework.com/',
     );
     expect(click.defaultPrevented).toBe(true);
-    expect(cards()[0].querySelector('ion-card-content')).toBeNull();
-  });
-
-  it('starts its rows below the title of their card', () => {
-    const host = fixture.nativeElement as HTMLElement;
-    host.style.setProperty('--bq-gutter', '16px');
-    const row = getComputedStyle(projectLink(cards()[0]));
-
-    expect(row.getPropertyValue('--padding-start').trim()).toBe('16px');
-    expect(row.getPropertyValue('--padding-end').trim()).toBe('16px');
+    expect(cards()[0].querySelector('.text')).toBeNull();
   });
 });

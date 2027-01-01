@@ -30,6 +30,7 @@ import { BrewLeaving } from './brew-leaving';
 import { BrewMarking } from './brew-marking';
 import { BrewNeeds } from './brew-needs';
 import { BrewPlace } from './brew-place';
+import { BurrInstalling } from './burr-installing';
 import { ChoiceUndo } from './choice-undo';
 import { DeviceKeys } from './device-keys';
 import { FieldAnswers } from './field-answers';
@@ -75,6 +76,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewMarking,
     BrewNeeds,
     BrewPlace,
+    BurrInstalling,
     ChoiceUndo,
     DeviceKeys,
     FieldAnswers,

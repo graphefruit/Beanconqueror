@@ -1,19 +1,24 @@
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
+import { advance, useFakeClock } from '../../../../test-utils/fake-clock';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
-import { RatingScaleComponent } from '../rating-scale.component';
+import { ASK_AFTER_MS, RatingScaleComponent } from '../rating-scale.component';
 
 describe('RatingScaleComponent', () => {
   let harness: SectionHarness<RatingScaleComponent>;
   let brews: { rating: number }[];
   let beans: { rating: number }[];
+  let announcer: jasmine.SpyObj<Announcer>;
 
   beforeEach(() => {
     brews = [];
     beans = [];
+    announcer = jasmine.createSpyObj<Announcer>('Announcer', ['announce']);
     harness = new SectionHarness(RatingScaleComponent, [
       { provide: UIBrewStorage, useValue: { getRawEntries: () => brews } },
       { provide: UIBeanStorage, useValue: { getRawEntries: () => beans } },
+      { provide: Announcer, useValue: announcer },
     ]);
     harness.configure();
     harness.inputs = { kind: 'brew' };
@@ -167,16 +172,40 @@ describe('RatingScaleComponent', () => {
         `${brewRating()}, ${harness.t('SETTINGS_RATING.POINTS_100')}`,
       );
     });
+  });
+
+  describe('a maximum that is lowered', () => {
+    useFakeClock();
+    const maximum = () => harness.stepper(harness.t('SETTINGS_RATING.MAX'));
+    const decrease = () =>
+      harness.element.querySelector<HTMLElement>('app-stepper button');
+    const stepDown = async (times: number) => {
+      for (let step = 0; step < times; step++) {
+        decrease().click();
+        await harness.settle();
+      }
+    };
+
+    const rest = async () => {
+      await advance(ASK_AFTER_MS);
+      await harness.settle();
+    };
+
+    beforeEach(async () => {
+      harness.given({ brew_rating: 20, brew_rating_steps: 1 });
+      brews = [{ rating: 20 }, { rating: 16 }, { rating: 3 }];
+      await harness.render();
+      document.body.append(harness.element);
+    });
+
+    afterEach(() => harness.element.remove());
 
     it('asks before a typed lower maximum hides ratings', async () => {
-      harness.given({ brew_rating: 20, brew_rating_steps: 0.5 });
-      brews = [{ rating: 15 }];
-      await harness.render();
-
       await harness.typeInto(
         harness.stepper(harness.t('SETTINGS_RATING.MAX')),
         '12',
       );
+      await rest();
       expect(harness.stored().brew_rating).toBe(20);
       expect(warning()).not.toBeNull();
 
@@ -186,6 +215,113 @@ describe('RatingScaleComponent', () => {
       );
       expect(harness.stored().brew_rating).toBe(30);
       expect(warning()).toBeNull();
+    });
+
+    it('is asked about once, below its stepper, and stored only with the answer', async () => {
+      const asked = () =>
+        announcer.announce.calls
+          .allArgs()
+          .filter(([, , key]) => key === undefined);
+      await stepDown(5);
+      const { top } = maximum().getBoundingClientRect();
+      expect(maximum().value).toBe('15');
+      expect(warning()).toBeNull();
+
+      await rest();
+
+      expect(asked().map(([message]) => message)).toEqual([
+        harness.t('SETTINGS_RATING.BREWS_ABOVE', { max: '15', count: '2' }),
+      ]);
+      expect(
+        maximum().compareDocumentPosition(warning()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        Math.abs(maximum().getBoundingClientRect().top - top),
+      ).toBeLessThanOrEqual(1);
+      expect(harness.stored().brew_rating).toBe(20);
+
+      buttons()[0].click();
+      await harness.settle();
+      expect(harness.stored().brew_rating).toBe(15);
+      expect(warning()).toBeNull();
+    });
+
+    it('shows the old maximum again when it is cancelled, with the focus on its stepper', async () => {
+      await stepDown(5);
+      await rest();
+
+      buttons()[1].click();
+      await harness.settle();
+
+      expect(maximum().value).toBe('20');
+      expect(harness.stored().brew_rating).toBe(20);
+      expect(warning()).toBeNull();
+      expect(document.activeElement).toBe(decrease());
+    });
+
+    it('stores nothing on the way past values that hide no rating, so cancel leads back to the start', async () => {
+      brews = [{ rating: 16 }];
+      await stepDown(5);
+      expect(harness.stored().brew_rating).toBe(20);
+      await rest();
+      expect(warning()).not.toBeNull();
+
+      buttons()[1].click();
+      await harness.settle();
+
+      expect(maximum().value).toBe('20');
+      expect(harness.stored().brew_rating).toBe(20);
+    });
+
+    it('stores one that hides no rating once it rests, or when the page goes before', async () => {
+      brews = [{ rating: 3 }];
+      await stepDown(2);
+      expect(maximum().value).toBe('18');
+      await rest();
+      expect(harness.stored().brew_rating).toBe(18);
+      expect(warning()).toBeNull();
+
+      await stepDown(1);
+      harness.fixture.destroy();
+      await advance(0);
+      expect(harness.stored().brew_rating).toBe(17);
+    });
+
+    it('takes the question back once it hides nothing any more', async () => {
+      await stepDown(1);
+      await rest();
+      expect(warning()).not.toBeNull();
+
+      await harness.typeInto(maximum(), '30');
+
+      expect(warning()).toBeNull();
+      expect(harness.stored().brew_rating).toBe(30);
+    });
+
+    it('goes along with a step or another step size while it is asked', async () => {
+      await stepDown(1);
+      await rest();
+      await stepDown(4);
+      expect(warning().textContent).toBe(
+        harness.t('SETTINGS_RATING.BREWS_ABOVE', { max: '15', count: '2' }),
+      );
+      await harness.choose(harness.t('PAGE_SETTINGS_BREW_RATING_STEPS'), 0.5);
+
+      buttons()[0].click();
+      await harness.settle();
+
+      expect(harness.stored().brew_rating).toBe(15);
+      expect(harness.stored().brew_rating_steps).toBe(0.5);
+    });
+
+    it('asks nothing once the page has gone', async () => {
+      await stepDown(1);
+      announcer.announce.calls.reset();
+      harness.fixture.destroy();
+      await advance(ASK_AFTER_MS);
+      expect(announcer.announce.calls.count()).toBe(0);
+      expect(harness.stored().brew_rating).toBe(20);
     });
   });
 
