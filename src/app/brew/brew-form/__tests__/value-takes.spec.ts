@@ -108,6 +108,7 @@ describe('a weight taken from the scale', () => {
       ]);
 
       await advance(5000);
+      await form.drawn();
       expect(shown()).toBeUndefined();
     });
 
@@ -138,6 +139,7 @@ describe('a weight taken from the scale', () => {
       form.session.send({ onScale: 0 });
       await take({});
       await advance(5000);
+      await form.drawn();
       expect(shown()).toBeUndefined();
     });
   });
