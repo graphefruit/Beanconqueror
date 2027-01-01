@@ -2,7 +2,7 @@
 <ion-content>
   <app-sheet-edge />
   <!-- As high as it has been, so that no switch moves away when one below it goes. -->
-  <div #body [style.min-height.px]="height()">
+  <div #body class="body" [style.min-height.px]="height()">
     @for (hint of row().hints; track hint) {
       <p class="hint">{{ hint | translate }}</p>
     }

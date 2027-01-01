@@ -59,6 +59,14 @@ export function vesselField(page: Page): Locator {
   return page.getByRole('button', { name: /^Vessel, / });
 }
 
+/** The method of the brew, which opens its chooser, once it is `name`. */
+export function brewMethod(page: Page, name: string): Locator {
+  return page.getByRole('button', {
+    name: `${FORM_NAMES.method}${name}`,
+    exact: true,
+  });
+}
+
 /** The bean of the brew, which opens its chooser. */
 export function brewBean(page: Page): Locator {
   const { place, key } = FORM_NAMES.bean;

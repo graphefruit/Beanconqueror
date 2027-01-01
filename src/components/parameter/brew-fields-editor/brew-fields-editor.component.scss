@@ -1,10 +1,25 @@
-// The dark head goes on below the bar, from edge to edge, and ends in the red line.
+// At large text these headings grow as far as the name in the head, so that none is smaller
+// than the names of the fields below it.
+:host {
+  --bq-type-state-head: min(1.125rem, var(--bq-type-detail-name));
+  display: block;
+}
+
+// The dark head goes on below the bar, from edge to edge, and ends in the red line. On a tablet
+// its words keep to the column of the page: the image of its edge, which takes no room, paints
+// the ground and the line beyond it, as wide as the bar.
 app-detail-head {
   padding: calc(var(--bq-space-1) / 2) var(--bq-gutter)
     calc(var(--bq-space-3) + var(--bq-space-1) / 2);
   border-radius: 0;
+  border-image: linear-gradient(
+      to top,
+      var(--bq-head-line) 2px,
+      var(--bq-head) 2px
+    )
+    fill 0 / 0 / 0 100vw;
   background: var(--bq-head);
-  box-shadow: inset 0 -2px var(--bq-head-line);
+  box-shadow: none;
 }
 
 app-thumb {

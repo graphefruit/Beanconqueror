@@ -20,6 +20,8 @@ const LEVELS = CARD_LEVELS.map((level) => ({
   label: CARD_GROUP_NAMES[level],
 }));
 
+let nextId = 0;
+
 /**
  * The preview of a list card, only to look at: what it answers as its title,
  * the view chosen with the segment, a note when it shows
@@ -32,8 +34,8 @@ const LEVELS = CARD_LEVELS.map((level) => ({
   imports: [TranslatePipe, SegmentComponent],
   styleUrl: './card-preview.component.scss',
   template: `
-    <section [attr.aria-labelledby]="headId()">
-      <h2 class="bq-section-title" [id]="headId()">
+    <section [attr.aria-labelledby]="headId">
+      <h2 class="bq-section-title" [id]="headId">
         {{ 'FIELDS_CARD_QUESTION' | translate }}
       </h2>
       <app-segment
@@ -52,11 +54,10 @@ const LEVELS = CARD_LEVELS.map((level) => ({
   `,
 })
 export class CardPreviewComponent {
-  /** Id of the title, which names the preview. */
-  public readonly headId = input.required<string>();
   /** Said while the card shows examples: "No brew yet – …". */
   public readonly sample = input('');
   public readonly level = model<CardLevel>('standard');
 
+  protected readonly headId = `card-preview-${nextId++}`;
   protected readonly levels = LEVELS;
 }

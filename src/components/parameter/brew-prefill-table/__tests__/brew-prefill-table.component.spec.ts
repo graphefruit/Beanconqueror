@@ -98,9 +98,9 @@ describe('BrewPrefillTableComponent', () => {
           document.createElement('p'),
       ),
     }));
-  const tap = async (id: string) => {
+  const tap = async (id: 'prefill' | 'method') => {
     const toggle = element.querySelector<HTMLIonToggleElement>(
-      `#${id} ion-toggle`,
+      `[data-switch=${id}] ion-toggle`,
     );
     toggle.dispatchEvent(
       new CustomEvent('ionChange', { detail: { checked: !toggle.checked } }),
@@ -132,7 +132,7 @@ describe('BrewPrefillTableComponent', () => {
       },
     ]);
 
-    await tap('prefill-method-switch');
+    await tap('method');
     fixture.componentRef.setInput('data', settings());
     await fixture.whenStable();
     expect(
@@ -167,7 +167,7 @@ describe('BrewPrefillTableComponent', () => {
     await render(preparation);
     expect(columns()).toEqual([de.FIELDS_COLUMN_REPEAT]);
 
-    await tap('prefill-switch');
+    await tap('prefill');
     expect(columns()).toEqual([de.FIELDS_COLUMN_NEW, de.FIELDS_COLUMN_REPEAT]);
     expect(saveCustomParameters).toHaveBeenCalledOnceWith(
       preparation.config.uuid,
@@ -244,7 +244,7 @@ describe('BrewPrefillTableComponent', () => {
     preparation.repeat_coffee_parameters.repeat_coffee_active = true;
     await render(preparation);
     const box = () =>
-      element.querySelector<HTMLElement>('#prefill-repeated-grind_size');
+      element.querySelector<HTMLElement>('[data-cell=repeated-grind_size]');
     expect(box().getAttribute('aria-checked')).toBe('true');
 
     box().click();

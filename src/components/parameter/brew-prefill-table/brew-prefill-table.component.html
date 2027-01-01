@@ -1,7 +1,7 @@
 <h2 class="bq-section-title">{{ 'FIELDS_PREFILL_QUESTION' | translate }}</h2>
 <div class="card">
   <app-switch-row
-    id="prefill-switch"
+    data-switch="prefill"
     [name]="'FIELDS_PREFILL_SWITCH' | translate"
     [on]="switches().fresh"
     [hint]="switches().freshHint | translate"
@@ -11,7 +11,7 @@
   @switch (kind()) {
     @case ('template') {
       <app-switch-row
-        id="prefill-method-switch"
+        data-switch="method"
         [name]="'FIELDS_PREFILL_METHOD' | translate"
         [on]="switches().method"
         [hint]="switches().method ? '' : ('FIELDS_PREFILL_METHOD_OFF' | translate)"
@@ -20,7 +20,7 @@
     }
     @case ('own') {
       <app-switch-row
-        id="prefill-repeat-switch"
+        data-switch="repeat"
         [name]="'FIELDS_REPEAT_SWITCH' | translate"
         [on]="switches().repeat"
         [hint]="switches().repeat ? '' : ('FIELDS_REPEAT_SWITCH_OFF' | translate)"
@@ -33,10 +33,14 @@
   <app-note-card warn [heading]="'FIELDS_DESPITE_TITLE' | translate">
     <p>{{ warning.text }}</p>
     @if (warning.stored) {
-      <ion-button id="prefill-stored-off" class="bq-secondary" fill="outline" expand="block" (click)="switchOffStored()">{{ 'FIELDS_SWITCH_OFF_THERE' | translate }}</ion-button>
+      <div class="keys">
+        <ion-button data-action="stored-off" class="bq-secondary" fill="outline" (click)="switchOffStored()">{{ 'FIELDS_SWITCH_OFF_THERE' | translate }}</ion-button>
+      </div>
     } @else {
-      <ion-button id="prefill-choose" class="bq-secondary" fill="outline" expand="block" (click)="chooseHere()">{{ 'FIELDS_SELECT_HERE' | translate }}</ion-button>
-      <ion-button class="bq-secondary" fill="outline" expand="block" (click)="toTemplate.emit()">{{ 'FIELDS_TO_TEMPLATE' | translate }}</ion-button>
+      <div class="keys">
+        <ion-button data-action="choose" class="bq-secondary" fill="outline" (click)="chooseHere()">{{ 'FIELDS_SELECT_HERE' | translate }}</ion-button>
+        <ion-button class="bq-secondary" fill="outline" (click)="toTemplate.emit()">{{ 'FIELDS_TO_TEMPLATE' | translate }}</ion-button>
+      </div>
     }
   </app-note-card>
 }
@@ -113,7 +117,7 @@
     <button
       type="button"
       role="checkbox"
-      [id]="'prefill-' + cell.entry + '-' + row.key"
+      [attr.data-cell]="cell.entry + '-' + row.key"
       [attr.aria-checked]="cell.on"
       [attr.aria-label]="cell.said | translate: { fieldName: row.name }"
       (click)="switchCell(cell.entry, row.key, !cell.on)"

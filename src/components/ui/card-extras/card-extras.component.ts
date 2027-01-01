@@ -33,7 +33,7 @@ let nextId = 0;
     <div class="rows" role="group" [attr.aria-labelledby]="headId">
       @for (row of rows(); track row.key) {
         <app-switch-row
-          [id]="'card-extra-' + row.key"
+          [attr.data-extra]="row.key"
           [name]="row.name"
           [on]="row.on"
           [grey]="row.offForm"

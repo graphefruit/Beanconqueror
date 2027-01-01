@@ -20,6 +20,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { CARD_GROUP_CHOICE_NAMES } from '../../../interfaces/parameter/iCardLevel';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
+import { largeTextOfApp } from '../../ui/cell-grid/large-text';
 import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
 import { SheetEdgeComponent } from '../../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
@@ -50,7 +51,7 @@ export const ON_CARD_ROLE = 'on-card';
     SwitchRowComponent,
     MoveGroupComponent,
   ],
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   templateUrl: './brew-field-sheet.component.html',
   styleUrl: './brew-field-sheet.component.scss',
 })
@@ -68,6 +69,7 @@ export class BrewFieldSheetComponent {
   );
   protected readonly row = computed(() => this.list().rows()[this.index()]);
   protected readonly count = computed(() => this.list().rows().length);
+  protected readonly large = largeTextOfApp();
   protected readonly levelNames = CARD_GROUP_CHOICE_NAMES;
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   protected readonly height = signal<number | null>(null);

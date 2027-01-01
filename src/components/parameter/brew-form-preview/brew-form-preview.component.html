@@ -13,7 +13,7 @@
 @for (card of form().cards; track card.id) {
   <div class="card">
     <div [class.rated]="card.rating">
-      <h3 [id]="card.id"><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h3>
+      <h2 [id]="card.id"><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h2>
       @if (card.rating; as rating) {
         <div class="rating">
           <span class="visually-hidden">{{ rating.said }}</span>

@@ -13,10 +13,7 @@ import { CardPreviewComponent } from '../card-preview.component';
 
 @Component({
   imports: [CardPreviewComponent],
-  template: `<app-card-preview
-    headId="preview-title"
-    [sample]="sample()"
-    [(level)]="level"
+  template: `<app-card-preview [sample]="sample()" [(level)]="level"
     ><p class="the-card">Karte</p></app-card-preview
   >`,
 })
@@ -42,12 +39,12 @@ describe('CardPreviewComponent', () => {
   });
 
   it('is a section named by its title, with the view as a named segment and the card', async () => {
+    const title = element().querySelector('h2');
+    expect(title?.textContent?.trim()).toBe(de.FIELDS_CARD_QUESTION);
+    expect(title?.id).not.toBe('');
     expect(
       element().querySelector('section')?.getAttribute('aria-labelledby'),
-    ).toBe('preview-title');
-    expect(element().querySelector('#preview-title')?.textContent?.trim()).toBe(
-      de.FIELDS_CARD_QUESTION,
-    );
+    ).toBe(title?.id);
     expect(
       element().querySelector('[role=radiogroup]')?.getAttribute('aria-label'),
     ).toBe(de.CARD_PREVIEW_LEVEL);

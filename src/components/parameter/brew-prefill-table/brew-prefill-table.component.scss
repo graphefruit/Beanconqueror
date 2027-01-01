@@ -20,14 +20,18 @@ app-note-card {
     margin: 0;
   }
 
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bq-space-3) var(--bq-space-2);
+    margin-block-start: var(--bq-space-3);
+  }
+
   ion-button {
     --bq-button-height: var(--bq-touch-target);
-    margin: var(--bq-space-3) 0 0;
+    flex: 1 1 auto;
+    margin: 0;
     font-size: var(--bq-type-group);
-
-    & + ion-button {
-      margin-block-start: calc(var(--bq-space-4) + var(--bq-space-1));
-    }
   }
 }
 
@@ -231,9 +235,19 @@ li + li {
     text-align: end;
   }
 
+  // The box ends where the switches above end.
   button,
   .fixed {
     flex: none;
+    justify-items: end;
     width: 64px;
+  }
+}
+
+// Room for each word of a head and for "from the template" in one line.
+@media (min-width: 900px) {
+  td,
+  thead th {
+    width: 200px;
   }
 }

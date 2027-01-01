@@ -152,6 +152,8 @@ export function brewCardViews(page: BrewCardPart): BrewCardViews {
   };
 }
 
+let nextId = 0;
+
 /**
  * What the brew card of a method or of the template shows (tab "Card"): the card in a chosen
  * view, then its values in the views, with the sheet of a value and "All one level down" with
@@ -174,7 +176,7 @@ export function brewCardViews(page: BrewCardPart): BrewCardViews {
       [version]="version() + changes.count()"
     />
     <app-card-level-list
-      idPrefix="brew-card-level-"
+      [idPrefix]="idPrefix"
       [sections]="views.sections()"
       [names]="views.names()"
       (opened)="open($event)"
@@ -201,6 +203,8 @@ export function brewCardViews(page: BrewCardPart): BrewCardViews {
 export class BrewCardLevelsComponent {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** The views of the template open over those of a method, so both lists are on the page. */
+  protected readonly idPrefix = `brew-card-levels-${nextId++}-`;
   private readonly t = appText();
   private readonly editor = new CustomParameterEditor();
   private readonly list = viewChild.required<CardLevelListComponent<CardParam>>(
@@ -240,13 +244,13 @@ export class BrewCardLevelsComponent {
     await this.views.open(key);
     // Back on the row of the value, wherever it went, once it is shown.
     focusWhenShown(
-      this.host.querySelector<HTMLElement>(`#brew-card-level-${key} .open`),
+      this.host.querySelector<HTMLElement>(`#${this.idPrefix}${key} .open`),
     );
   }
 
   /** The card above, which shows the note too, gets longer or shorter. */
   protected async showNote(on: boolean): Promise<void> {
-    keepInPlace(this.host.querySelector('#card-extra-note'));
+    keepInPlace(this.host.querySelector('[data-extra=note]'));
     await this.changes.show(
       this.editor.toggle(
         this.data(),

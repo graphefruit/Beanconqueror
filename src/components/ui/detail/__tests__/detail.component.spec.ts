@@ -148,6 +148,22 @@ describe('detail building blocks', () => {
     expect(head.classList).not.toContain('bare');
   });
 
+  it('keeps no place for marks that there are none of once the picture has gone', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.width.set(120);
+    fixture.componentInstance.name.set('Ausserordentlichkeitsmischung');
+    await fixture.whenStable();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await fixture.whenStable();
+    const marks = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head.bare .marks',
+    );
+
+    expect(getComputedStyle(marks).display).toBe('none');
+    marks.append('5');
+    expect(getComputedStyle(marks).display).toBe('flex');
+  });
+
   it('lets the picture go where a word of the name does not fit beside it', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.width.set(120);

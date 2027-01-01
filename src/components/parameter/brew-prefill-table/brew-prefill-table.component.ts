@@ -227,19 +227,19 @@ export class BrewPrefillTableComponent {
   }
 
   protected switchPrefill(on: boolean): Promise<void> {
-    return this.change('#prefill-switch', {
+    return this.change('[data-switch=prefill]', {
       manage_parameters: { set_last_coffee_brew: on },
     });
   }
 
   protected switchMethod(on: boolean): Promise<void> {
-    return this.change('#prefill-method-switch', {
+    return this.change('[data-switch=method]', {
       default_last_coffee_parameters: { method_of_preparation: on },
     });
   }
 
   protected switchRepeat(on: boolean): Promise<void> {
-    return this.change('#prefill-repeat-switch', {
+    return this.change('[data-switch=repeat]', {
       repeat_coffee_parameters: { repeat_coffee_active: on },
     });
   }
@@ -250,7 +250,7 @@ export class BrewPrefillTableComponent {
     on: boolean,
   ): Promise<void> {
     return this.change(
-      `#prefill-${entry}-${key}`,
+      `[data-cell=${entry}-${key}]`,
       takeOverChange(this.data(), entry, key, on),
     );
   }
@@ -272,7 +272,7 @@ export class BrewPrefillTableComponent {
   /** The button that was used is gone with its warning. */
   private focusSwitch(): void {
     focusAfterRender(this.injector, () =>
-      this.host.querySelector<HTMLElement>('#prefill-switch ion-toggle'),
+      this.host.querySelector<HTMLElement>('[data-switch=prefill] ion-toggle'),
     );
   }
 

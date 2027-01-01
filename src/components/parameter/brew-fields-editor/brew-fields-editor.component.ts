@@ -139,7 +139,7 @@ export class BrewFieldsEditorComponent {
   });
 
   /** Whose fields these are. */
-  protected readonly head = computed(() => {
+  public readonly head = computed(() => {
     const data = this.data();
     if (!(data instanceof Preparation)) {
       return {
@@ -200,7 +200,11 @@ export class BrewFieldsEditorComponent {
   public async showPreview(): Promise<void> {
     await openSheet(this.modalController, {
       component: BrewPreviewSheetComponent,
-      props: { data: this.data(), takes: this.takes() },
+      props: {
+        name: this.head().name,
+        data: this.data(),
+        takes: this.takes(),
+      },
       tablet: this.tablet(),
       focus: 'title',
     });

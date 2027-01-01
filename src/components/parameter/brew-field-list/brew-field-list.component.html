@@ -1,8 +1,8 @@
-<h2 class="bq-section-title" id="brew-field-list-head">{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}&ngsp;<span class="list-count">{{ count() }}</span></h2>
+<h2 class="bq-section-title" [id]="headId"><span>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</span>&ngsp;<span class="list-count">{{ count() }}</span></h2>
 <!-- One list in the order of the form; the handle drags, the sheet of a field moves it without dragging. -->
 <app-toggle-list
-  headId="brew-field-list-head"
-  idPrefix="brew-field-"
+  [headId]="headId"
+  [idPrefix]="idPrefix"
   switchLabel="PREPARATION_FIELDS_IN_FORM"
   [sortable]="searched() === ''"
   [rows]="listRows()"

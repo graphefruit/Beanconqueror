@@ -103,6 +103,8 @@ describe('BrewFieldListComponent', () => {
     ),
   ];
 
+  const keyOf = (item: HTMLElement) => item.id.split('-').at(-1);
+
   it('counts and lists an old method without a style as its type', async () => {
     const old = method();
     old.type = PREPARATION_TYPES.PORTAFILTER;
@@ -363,10 +365,10 @@ describe('BrewFieldListComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     await type(fixture, 'ausrüstung');
-    expect(items(fixture).map((row) => row.id)).toEqual([
-      'brew-field-method_of_preparation_tool',
-      'brew-field-water',
-      'brew-field-vessel',
+    expect(items(fixture).map(keyOf)).toEqual([
+      'method_of_preparation_tool',
+      'water',
+      'vessel',
     ]);
     expect(element.querySelector('ion-reorder')).toBeNull();
     // The count is of all fields, whatever the search shows.
@@ -413,7 +415,7 @@ describe('BrewFieldListComponent', () => {
     const espresso = method();
     espresso.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
     const row = items(await render(espresso)).find(
-      (item) => item.id === 'brew-field-brew_quantity',
+      (item) => keyOf(item) === 'brew_quantity',
     );
     expect(row.querySelector('ion-toggle')).toBeNull();
     expect(row.querySelector('.hint')?.textContent?.trim()).toBe(
@@ -436,11 +438,7 @@ describe('BrewFieldListComponent', () => {
       'bean_type',
       'grind_size',
     ]);
-    expect(
-      items(fixture)
-        .slice(0, 1)
-        .map((row) => row.id),
-    ).toEqual(['brew-field-brew_quantity']);
+    expect(items(fixture).slice(0, 1).map(keyOf)).toEqual(['brew_quantity']);
     expect(changes).toBe(1);
   });
 

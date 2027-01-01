@@ -115,6 +115,29 @@ describe('BrewFieldsEditorComponent', () => {
       part.textContent?.replace(/[\s\u00a0]*·,?$/, '').trim(),
     );
 
+  it('has names of its own in every tab while the template is open over a method', async () => {
+    const over = TestBed.createComponent(HostComponent);
+    over.componentInstance.data.set(settings());
+    document.body.append(element, over.nativeElement as HTMLElement);
+    for (const tab of ['form', 'prefill', 'card'] as const) {
+      for (const page of [fixture, over]) {
+        page.componentInstance.tab.set(tab);
+        await page.whenStable();
+      }
+      const ids = [
+        ...document.querySelectorAll<HTMLElement>(
+          'app-brew-fields-editor [id]',
+        ),
+      ].map(({ id }) => id);
+
+      expect(ids.filter((id, index) => ids.indexOf(id) !== index))
+        .withContext(tab)
+        .toEqual([]);
+    }
+    over.destroy();
+    element.remove();
+  });
+
   it('has the form, what fills itself in and the card in three tabs, each with what the host adds', async () => {
     const tabs = () => [
       ...element.querySelectorAll<HTMLElement>('app-detail-head [role=radio]'),

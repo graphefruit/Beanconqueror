@@ -2,6 +2,8 @@
 @use '../../../theme/paper-card';
 
 :host {
+  // Its cards stay cards in a sheet, which takes their room away.
+  --bq-card-pad: var(--bq-space-3);
   display: block;
   padding-bottom: var(--bq-space-6);
 }
@@ -41,7 +43,7 @@
   margin-block-start: var(--bq-space-3);
 }
 
-h3 {
+h2 {
   @include paper-card.heading;
 }
 
@@ -54,7 +56,7 @@ h3 {
   column-gap: var(--bq-space-2);
   padding: calc(var(--bq-space-1) * 1.25) var(--bq-card-pad);
 
-  h3 {
+  h2 {
     padding: calc(var(--bq-space-1) * 1.5) 0;
   }
 

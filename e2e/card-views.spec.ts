@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import {
+  brewMethod,
   leaveBrewForm,
   openAddBrew,
   setParameter,
@@ -366,7 +367,6 @@ test('a new brew begins with the first method of the list where the one used las
       preparation_sort: { OPEN: byName, ARCHIVED: byName },
     }),
   );
-  const method = page.getByRole('button', { name: /^Preparation, / });
   for (const [usedLast, name] of [
     [false, PREPARATIONS.jebena],
     [true, ESPRESSO],
@@ -378,7 +378,7 @@ test('a new brew begins with the first method of the list where the one used las
     await backToList(page);
 
     await openAddBrew(page);
-    await expect(method).toHaveAccessibleName(`Preparation, ${name}`);
+    await expect(brewMethod(page, name)).toBeVisible();
     await leaveBrewForm(page);
   }
 });

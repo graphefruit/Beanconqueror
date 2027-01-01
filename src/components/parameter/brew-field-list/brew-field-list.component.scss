@@ -3,10 +3,15 @@ ion-searchbar {
   padding: 0 var(--bq-gutter) var(--bq-space-2);
 }
 
+h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bq-space-2);
+}
+
 // Quiet beside the heading, below it where both do not fit.
 .list-count {
-  display: inline-block;
-  margin-inline-start: var(--bq-space-1);
   font-size: var(--bq-type-caption);
   font-weight: 400;
   color: var(--bq-text-secondary);

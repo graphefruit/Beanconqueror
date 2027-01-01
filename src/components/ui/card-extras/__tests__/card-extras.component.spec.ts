@@ -36,7 +36,7 @@ describe('CardExtrasComponent', () => {
       ),
     ).toEqual([en.CARD_LEVEL_OFF_FORM]);
     element
-      .querySelector('#card-extra-note ion-toggle')
+      .querySelector('[data-extra=note] ion-toggle')
       .dispatchEvent(
         new CustomEvent('ionChange', { detail: { checked: true } }),
       );

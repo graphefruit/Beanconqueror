@@ -1,18 +1,27 @@
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  ElementRef,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { IonToggle } from '@ionic/angular';
 
 import { EitherTextComponent } from '../either-text/either-text.component';
 
+type LoadedToggle = HTMLElement & {
+  componentOnReady?: () => Promise<unknown>;
+};
+
 /**
  * A row with a switch in the middle of its name, and what the switch does below both: the
- * switch stays where it is when that text changes, comes or goes.
+ * switch stays where it is when that text changes, comes or goes. A screen reader hears it
+ * with the switch, as its description, and not once more below it.
  */
 @Component({
   selector: 'app-switch-row',
@@ -20,6 +29,7 @@ import { EitherTextComponent } from '../either-text/either-text.component';
   imports: [IonToggle, EitherTextComponent],
   template: `
     <ion-toggle
+      #toggle
       justify="space-between"
       [checked]="on()"
       (ionChange)="switched.emit($event.detail.checked)"
@@ -28,12 +38,13 @@ import { EitherTextComponent } from '../either-text/either-text.component';
     @if (hintOff()) {
       <app-either-text
         class="hint"
+        aria-hidden="true"
         [text]="hint()"
         [other]="hintOff()"
         [second]="!on()"
       />
     } @else if (hint()) {
-      <p class="hint">{{ hint() }}</p>
+      <p class="hint" aria-hidden="true">{{ hint() }}</p>
     }
   `,
   styles: `
@@ -54,6 +65,7 @@ import { EitherTextComponent } from '../either-text/either-text.component';
 
       &::part(label) {
         margin-block: 0;
+        margin-inline-end: var(--bq-space-3);
       }
     }
 
@@ -88,4 +100,27 @@ export class SwitchRowComponent {
   /** What it switches does not show now. */
   public readonly grey = input(false, { transform: booleanAttribute });
   public readonly switched = output<boolean>();
+
+  private readonly toggle = viewChild.required<
+    unknown,
+    ElementRef<LoadedToggle>
+  >('toggle', {
+    read: ElementRef,
+  });
+  private readonly said = computed(() =>
+    this.on() ? this.hint() : this.hintOff() || this.hint(),
+  );
+
+  public constructor() {
+    afterRenderEffect(() => {
+      const text = this.said();
+      const toggle = this.toggle().nativeElement;
+      // Ionic takes what is set before it has loaded away from the switch.
+      void (toggle.componentOnReady?.() ?? Promise.resolve()).then(() => {
+        if (text === this.said()) {
+          toggle.setAttribute('aria-description', text);
+        }
+      });
+    });
+  }
 }

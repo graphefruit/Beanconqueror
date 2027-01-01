@@ -59,6 +59,8 @@ const SAMPLE_EXTRA: Readonly<Partial<Record<BrewCardField, number>>> = {
   bean_age_by_brew_date: 12,
 };
 
+let nextId = 0;
+
 /** The card the preview shows: of the last brew, or of examples. */
 interface PreviewCard {
   readonly title: string;
@@ -88,7 +90,6 @@ interface PreviewCard {
   ],
   template: `
     <app-card-preview
-      headId="brew-card-preview-title"
       [sample]="card().sample ? sampleNote() : ''"
       [(level)]="level"
     >
@@ -104,7 +105,7 @@ interface PreviewCard {
         [subtitle]="card().subtitle"
         [said]="said()"
         [expanded]="expanded()"
-        panelId="brew-card-preview-panel"
+        [panelId]="panelId"
       >
         <app-thumb
           bqLead
@@ -128,6 +129,7 @@ interface PreviewCard {
   `,
 })
 export class BrewCardPreviewComponent {
+  protected readonly panelId = `brew-card-preview-${nextId++}-panel`;
   private readonly usage = inject(BrewUsageStore);
   private readonly preparations = inject(PreparationStore);
   private readonly menu = inject(BrewMenu);

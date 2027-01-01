@@ -1,16 +1,9 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { IonContent } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
-import { appText } from '../../../services/i18n/app-language';
 import { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import { SheetEdgeComponent } from '../../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
@@ -30,6 +23,12 @@ import { FormPreviewComponent } from '../form-preview';
     TranslatePipe,
   ],
   host: { class: 'bq-page' },
+  styles: `
+    app-brew-field-preview:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  `,
   template: `
     <app-sheet-head
       titleId="brew-field-preview-title"
@@ -38,22 +37,23 @@ import { FormPreviewComponent } from '../form-preview';
     />
     <ion-content>
       <app-sheet-edge />
-      <app-brew-field-preview [data]="data()" [takes]="takes()" />
+      <!-- Nothing in it takes the focus, without which Safari lets no key roll it. -->
+      <app-brew-field-preview
+        tabindex="0"
+        role="region"
+        aria-labelledby="brew-field-preview-title"
+        [data]="data()"
+        [takes]="takes()"
+      />
     </ion-content>
   `,
 })
 export class BrewPreviewSheetComponent {
-  private readonly t = appText();
-
+  /** Whose fields these are, as the head of the page names them. */
+  public readonly name = input.required<string>();
   public readonly data = input.required<CustomParameters>();
   /** What a new brew takes over with these fields. */
   public readonly takes = input.required<TakeOver>();
-
-  /** The method, or "Template". */
-  protected readonly name = computed(() => {
-    const data = this.data();
-    return data instanceof Preparation ? data.name : this.t('FIELDS_TEMPLATE');
-  });
 
   protected close(from: EventTarget | null): Promise<void> {
     return closeSheet(from);

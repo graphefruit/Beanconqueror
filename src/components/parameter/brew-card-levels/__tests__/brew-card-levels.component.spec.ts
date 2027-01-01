@@ -284,8 +284,8 @@ describe('BrewCardLevelsComponent', () => {
       }),
     );
     expect(announceUndone).toHaveBeenCalled();
-    expect(document.activeElement?.id).toBe('brew-card-level-standard');
-    expect(element.querySelector('#brew-card-level-standard')).not.toBeNull();
+    expect(document.activeElement?.id).toMatch(/-standard$/);
+    expect(element.querySelector('[id$=-standard]')).not.toBeNull();
   });
 
   it('asks before it takes all values of detailed off the card, and keeps them when cancelled', async () => {
@@ -329,7 +329,7 @@ describe('BrewCardLevelsComponent', () => {
     showConfirm.calls.reset();
     showUndoToast.and.callFake(async () => {
       await fixture.whenStable();
-      expect(document.activeElement?.id).toBe('brew-card-level-detailed');
+      expect(document.activeElement?.id).toMatch(/-detailed$/);
       // Meanwhile the mill goes off the card again.
       await levels.views.choose('mill', 'none');
       await fixture.whenStable();
@@ -347,7 +347,7 @@ describe('BrewCardLevelsComponent', () => {
     );
     expect(keys(levels, 'detailed')).toEqual(detailed);
     expect(keys(levels, 'none')).toEqual(jasmine.arrayWithExactContents(off));
-    expect(document.activeElement?.id).toBe('brew-card-level-none');
+    expect(document.activeElement?.id).toMatch(/-none$/);
   });
 
   it('does not ask before moving the values of standard one level down', async () => {
@@ -602,7 +602,7 @@ describe('BrewCardLevelsComponent', () => {
   it('opens the sheet of a value with itself as its host and returns to the row', async () => {
     const { levels, element } = await render();
 
-    element.querySelector<HTMLElement>('#brew-card-level-tds .open')?.click();
+    element.querySelector<HTMLElement>('[id$=-tds] .open')?.click();
     await new Promise((resolve) => setTimeout(resolve));
 
     expect(create).toHaveBeenCalledWith(
@@ -628,7 +628,7 @@ describe('BrewCardLevelsComponent', () => {
     const { fixture, element, levels } = await render();
     const toggle = () =>
       element.querySelector<HTMLIonToggleElement>(
-        '#card-extra-note ion-toggle',
+        '[data-extra=note] ion-toggle',
       );
     const counts = () => levels.views.sections().map(({ count }) => count);
     const before = counts();
@@ -654,7 +654,7 @@ describe('BrewCardLevelsComponent', () => {
     const { element } = await render(method);
 
     expect(
-      element.querySelector('#card-extra-note .hint')?.textContent?.trim(),
+      element.querySelector('[data-extra=note] .hint')?.textContent?.trim(),
     ).toBe(de.CARD_LEVEL_OFF_FORM);
   });
 });

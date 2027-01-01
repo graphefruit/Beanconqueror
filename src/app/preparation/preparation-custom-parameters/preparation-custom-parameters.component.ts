@@ -111,6 +111,7 @@ export class PreparationCustomParametersComponent
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly editor = viewChild.required(BrewFieldsEditorComponent);
   private readonly backButton = viewChild('backButton', { read: ElementRef });
 
   public static COMPONENT_ID = 'preparation-custom-parameters';
@@ -205,7 +206,7 @@ export class PreparationCustomParametersComponent
       before &&
       (await this.uiToast.showUndoToast(
         'FIELDS_OWN_CREATED',
-        { name: this.data.name },
+        { name: this.editor().head().name },
         { until: this.destroyRef },
       ))
     ) {
@@ -230,7 +231,7 @@ export class PreparationCustomParametersComponent
     if (
       await this.uiToast.showUndoToast(
         'FIELDS_FOLLOWS_TEMPLATE_AGAIN',
-        { name: this.data.name },
+        { name: this.editor().head().name },
         { until: this.destroyRef },
       )
     ) {

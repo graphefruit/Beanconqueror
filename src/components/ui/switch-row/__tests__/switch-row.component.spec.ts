@@ -45,6 +45,21 @@ describe('SwitchRowComponent', () => {
     expect(switched).toEqual([false]);
   });
 
+  it('says what it does now as the description of the switch, and only there', async () => {
+    const said = () => toggle().getAttribute('aria-description');
+    await set({ hint: 'Applies to all.', hintOff: 'Applies to none.' });
+    expect(said()).toBe('Applies to all.');
+    expect(element.querySelector('.hint').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+
+    await set({ on: false });
+    expect(said()).toBe('Applies to none.');
+
+    await set({ hint: '', hintOff: '' });
+    expect(said()).toBe('');
+  });
+
   it('keeps the switch where it is when its hint comes or goes', async () => {
     const before = top();
     await set({

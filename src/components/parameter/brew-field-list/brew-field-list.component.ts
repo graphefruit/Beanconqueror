@@ -86,6 +86,8 @@ export interface BrewFieldSheetHost {
   move(move: ReorderMove): Promise<void>;
 }
 
+let nextId = 0;
+
 /**
  * All fields of a method as one list in the order of the brew form: whether
  * each is in the form, a handle to drag it, and what else is set for it. A tap
@@ -119,6 +121,9 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   /** A field was switched or moved; a method changes in place. */
   public readonly changed = output<void>();
 
+  /** The fields of the template open over those of a method, so both lists are on the page. */
+  protected readonly idPrefix = `brew-fields-${nextId++}-`;
+  protected readonly headId = `${this.idPrefix}head`;
   private readonly editor = new CustomParameterEditor();
   private readonly takeOverOf = injectTakeOver();
   private readonly changes = new ShownChanges(() => this.changed.emit());
@@ -249,7 +254,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   }
 
   public switchInForm(key: string, on: boolean): Promise<void> {
-    keepInPlace(this.host.querySelector(`#brew-field-${key}`));
+    keepInPlace(this.host.querySelector(`#${this.idPrefix}${key}`));
     return this.change({ manage_parameters: { [key]: on } });
   }
 
@@ -314,7 +319,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     afterNextRender(
       () =>
         focusWhenShown(
-          this.host.querySelector<HTMLElement>(`#brew-field-${key} .open`),
+          this.host.querySelector<HTMLElement>(`#${this.idPrefix}${key} .open`),
         ),
       { injector: this.injector },
     );

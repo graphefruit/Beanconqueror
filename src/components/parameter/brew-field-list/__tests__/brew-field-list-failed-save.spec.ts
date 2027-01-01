@@ -95,7 +95,7 @@ describe('BrewFieldListComponent when storing fails', () => {
 
   function toggleOf(key: string): HTMLIonToggleElement {
     return (fixture.nativeElement as HTMLElement).querySelector(
-      `#brew-field-${key} ion-toggle`,
+      `ion-item[id$="-${key}"] ion-toggle`,
     );
   }
 

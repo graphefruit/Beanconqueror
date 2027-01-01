@@ -21,6 +21,8 @@ interface BrewFormNames {
   readonly live: string;
   /** Fields whose name in the form of today has the unit in it. */
   readonly fields: Readonly<Record<string, string>>;
+  /** What the key of its method is called before the name of the method. */
+  readonly method: string;
   /** The bean of the brew and its chooser. */
   readonly bean: {
     /** The part of the form that holds its key, the first one with this name. */
@@ -44,6 +46,7 @@ const TODAY: BrewFormNames = {
   leave: 'Back',
   live: 'Maximize flow graph',
   fields: {},
+  method: 'Preparation, ',
   bean: {
     place: 'brew-add',
     key: /^Bean Type, /,
@@ -69,6 +72,7 @@ const ANEW: BrewFormNames = {
     'Total dissolved solids %': 'TDS',
     'Extraction Yield %': 'Extraction yield',
   },
+  method: 'Preparation: ',
   bean: {
     place: 'app-brew-strip',
     key: /./,

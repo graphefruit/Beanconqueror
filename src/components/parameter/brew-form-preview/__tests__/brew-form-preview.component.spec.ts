@@ -132,9 +132,9 @@ describe('The preview of the form that is built anew', () => {
       all('.name, .value', box).map(textOf).join(': '),
     );
   const cards = () =>
-    all('.card').map((card) => textOf(card.querySelector('h3')));
+    all('.card').map((card) => textOf(card.querySelector('h2')));
   const cardOf = (heading: string) =>
-    all('.card').find((card) => textOf(card.querySelector('h3')) === heading);
+    all('.card').find((card) => textOf(card.querySelector('h2')) === heading);
 
   it('shows the form of the type for an old method without a style', async () => {
     const espresso = method(BREW_ORDER_FIELDS, PREPARATION_STYLE_TYPE.ESPRESSO);
@@ -296,7 +296,7 @@ describe('The preview of the form that is built anew', () => {
     const said = () => textOf(rating().querySelector('.visually-hidden'));
     const filled = () => rating().querySelectorAll('.fill').length;
     const places = () =>
-      ['h3', 'app-star-rating'].map((part) =>
+      ['h2', 'app-star-rating'].map((part) =>
         cardOf('Bewertung').querySelector(part).getBoundingClientRect(),
       );
 

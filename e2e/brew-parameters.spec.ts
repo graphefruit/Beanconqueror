@@ -381,6 +381,26 @@ test('the eye shows the form with the fields chosen', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('the switch in the sheet of a field stays under the finger, off and on', async ({
+  page,
+}) => {
+  await openFieldsTemplate(page);
+  await openFieldSheet(page, 'Grind Setting');
+  const inForm = page.getByRole('switch', { name: 'In the form', exact: true });
+  // A trial click waits until the sheet has slid in.
+  await inForm.click({ trial: true });
+  const before = await top(inForm);
+
+  for (const on of [false, true]) {
+    await inForm.click();
+    await expect(inForm).toBeChecked({ checked: on });
+    expect(Math.abs((await top(inForm)) - before)).toBeLessThanOrEqual(1);
+  }
+  await expect(
+    page.getByRole('button', { name: /^On the card/ }),
+  ).toBeVisible();
+});
+
 test('a switch of the table stays under the finger while own fields are taken', async ({
   page,
 }) => {

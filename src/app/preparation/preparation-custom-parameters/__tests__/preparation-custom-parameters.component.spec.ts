@@ -198,6 +198,29 @@ describe('PreparationCustomParametersComponent', () => {
     expect(added.element.querySelector('h2')?.textContent?.trim()).toBe(
       'Chemex',
     );
+
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+      querySelector: () => null,
+    });
+    added.element
+      .querySelector<HTMLElement>('ion-button[header-slot=end]')
+      .click();
+    await added.fixture.whenStable();
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        componentProps: jasmine.objectContaining({ name: 'Chemex' }),
+      }),
+    );
+    await list(added.fixture).switchInForm('tds', false);
+    await added.fixture.whenStable();
+    expect(showUndoToast.calls.mostRecent().args[1]).toEqual({
+      name: 'Chemex',
+    });
+    expect(
+      added.element.querySelector('.back-to-template')?.textContent,
+    ).toContain('Chemex then follows the template again.');
   });
 
   it('shows the fields of the template for a method that follows it, and stores nothing on opening', async () => {
@@ -319,7 +342,7 @@ describe('PreparationCustomParametersComponent', () => {
     );
     // Said with the button, shown below it.
     const said =
-      'V60 then follows the template again (form and card). Its own fields stay saved.';
+      'V60 then follows the template again. Its own fields stay saved.';
     const hint = element.querySelector('.back-to-template app-button-hint');
     expect(hint?.textContent?.trim()).toBe(said);
     expect(hint?.getAttribute('aria-hidden')).toBe('true');
@@ -478,7 +501,7 @@ describe('PreparationCustomParametersComponent', () => {
         'Prefilling is still on in the stored own fields of V60. Values are taken as the template selects.',
       );
 
-      element.querySelector<HTMLElement>('#prefill-stored-off').click();
+      element.querySelector<HTMLElement>('[data-action=stored-off]').click();
       await settle(fixture);
 
       expect(saveCustomParameters).toHaveBeenCalledOnceWith('v60', {
@@ -496,7 +519,7 @@ describe('PreparationCustomParametersComponent', () => {
       saveCustomParameters.and.resolveTo(false);
       const { fixture, element } = await render(stored, undefined, 'prefill');
 
-      element.querySelector<HTMLElement>('#prefill-stored-off').click();
+      element.querySelector<HTMLElement>('[data-action=stored-off]').click();
       await settle(fixture);
 
       expect(warning(element)).toBeDefined();
@@ -512,7 +535,7 @@ describe('PreparationCustomParametersComponent', () => {
       );
       expect(warning(element)).toContain('V60 takes');
 
-      element.querySelector<HTMLElement>('#prefill-choose').click();
+      element.querySelector<HTMLElement>('[data-action=choose]').click();
       await settle(fixture);
 
       expect(saveCustomParameters).toHaveBeenCalledOnceWith('v60', {
@@ -529,12 +552,12 @@ describe('PreparationCustomParametersComponent', () => {
         'prefill',
       );
       element
-        .querySelector<HTMLElement>('#prefill-repeated-grind_size')
+        .querySelector<HTMLElement>('[data-cell=repeated-grind_size]')
         .click();
       await settle(fixture);
       template.repeat_coffee_parameters.repeat_coffee_active = true;
 
-      const box = element.querySelector('#prefill-repeated-grind_size');
+      const box = element.querySelector('[data-cell=repeated-grind_size]');
       expect(box?.getAttribute('aria-checked')).toBe('false');
     });
 
@@ -555,7 +578,7 @@ describe('PreparationCustomParametersComponent', () => {
         'prefill',
       );
       const box = () =>
-        element.querySelector<HTMLElement>('#prefill-repeated-grind_size');
+        element.querySelector<HTMLElement>('[data-cell=repeated-grind_size]');
       expect(box().getAttribute('aria-checked')).toBe('true');
 
       box().click();

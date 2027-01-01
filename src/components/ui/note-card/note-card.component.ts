@@ -9,6 +9,8 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { informationCircleOutline, warningOutline } from 'ionicons/icons';
 
+import { largeTextOfApp } from '../cell-grid/large-text';
+
 /**
  * A note about what a page shows, as a card between its others: a sign, a title if it needs
  * one, a sentence and what to do about it (the content). It stays where it is and is read in
@@ -18,7 +20,7 @@ import { informationCircleOutline, warningOutline } from 'ionicons/icons';
   selector: 'app-note-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
-  host: { '[class.warn]': 'warn()' },
+  host: { '[class.warn]': 'warn()', '[class.bq-large]': 'large()' },
   template: `
     <ion-icon
       [name]="warn() ? 'warning-outline' : 'information-circle-outline'"
@@ -42,14 +44,14 @@ import { informationCircleOutline, warningOutline } from 'ionicons/icons';
       background: var(--bq-surface-card);
       box-shadow: var(--bq-shadow-card);
       font-size: var(--bq-type-group);
-      line-height: var(--bq-leading-body);
+      line-height: var(--bq-leading-caption);
       color: var(--bq-text-primary);
     }
 
     ion-icon {
       flex: none;
-      width: calc(var(--bq-space-4) + var(--bq-space-1));
-      height: calc(var(--bq-space-4) + var(--bq-space-1));
+      width: calc(var(--bq-space-1) * 5.5);
+      height: calc(var(--bq-space-1) * 5.5);
       color: var(--bq-brass);
     }
 
@@ -63,6 +65,15 @@ import { informationCircleOutline, warningOutline } from 'ionicons/icons';
       overflow-wrap: break-word;
     }
 
+    /* The sign stands above the words, which need the width. */
+    :host(.bq-large) {
+      flex-wrap: wrap;
+    }
+
+    :host(.bq-large) .body {
+      flex-basis: 100%;
+    }
+
     h3 {
       margin: 0 0 var(--bq-space-1);
       font-size: var(--bq-type-body);
@@ -72,6 +83,7 @@ import { informationCircleOutline, warningOutline } from 'ionicons/icons';
   `,
 })
 export class NoteCardComponent {
+  protected readonly large = largeTextOfApp();
   public readonly heading = input('');
   /** Something is not as it looks: the sign of a warning. */
   public readonly warn = input(false, { transform: booleanAttribute });
