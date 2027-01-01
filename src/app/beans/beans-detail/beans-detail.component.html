@@ -76,13 +76,13 @@
     <div class="bq-section-card ways">
       @if (brews(); as brews) {
         <button type="button" class="way brews" [attr.aria-label]="brews.said" (click)="run(actions.SHOW_BREWS)">
-          <span class="name">{{ 'BEAN_DETAIL_BREWS' | translate }}</span>
-          <span class="count">
-            <span class="bq-figure">{{ brews.count }}</span>
+          <span class="name">
+            {{ 'BEAN_DETAIL_BREWS' | translate }}
             @if (brews.last) {
-              <span class="part">{{ brews.last }}</span>
+              <small>{{ brews.last }}</small>
             }
           </span>
+          <span class="bq-figure">{{ brews.count }}</span>
           <ion-icon name="chevron-forward-outline" aria-hidden="true" />
         </button>
       }

@@ -52,9 +52,8 @@
 
 .way {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--bq-space-1) var(--bq-space-3);
+  gap: var(--bq-space-3);
   width: 100%;
   min-height: 52px;
   padding: var(--bq-space-2) var(--bq-section-pad);
@@ -72,29 +71,28 @@
 
   ion-icon {
     flex: none;
-    font-size: 1.25rem;
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
     color: var(--bq-text-secondary);
   }
 }
 
 .name {
   flex: 1;
-  min-width: min-content;
+  min-width: 0;
   font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    font-size: var(--bq-type-caption);
+    font-weight: 400;
+    color: var(--bq-text-secondary);
+  }
 }
 
-.count {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--bq-space-2);
-  font-size: var(--bq-type-caption);
-  color: var(--bq-text-secondary);
-
-  .bq-figure {
-    font-size: var(--bq-type-lead);
-    color: var(--bq-text-primary);
-  }
+.way .bq-figure {
+  font-size: var(--bq-type-lead);
 }
 
 .part {

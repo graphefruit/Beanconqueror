@@ -70,6 +70,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     .beside {
       --border-width: 1px;
       --border-color: var(--bq-border-field);
+      --color: var(--bq-text-primary);
     }
 
     /* 20, and 8 before the word. */
