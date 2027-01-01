@@ -140,6 +140,7 @@ export class BrewFieldsEditorComponent {
 
   /** Whose fields these are. */
   public readonly head = computed(() => {
+    this.version();
     const data = this.data();
     if (!(data instanceof Preparation)) {
       return {

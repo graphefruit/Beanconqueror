@@ -22,10 +22,7 @@ import { BeanCardLevelsComponent } from '../../components/beans/bean-card-levels
 import { BeanCardPreviewComponent } from '../../components/beans/bean-card-preview/bean-card-preview.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { provideSettingsEditor } from '../../components/parameter/custom-parameter-editor';
-import {
-  FIELDS_PANE_TITLE,
-  FieldsPane,
-} from '../../components/parameter/fields-bar/fields-pane';
+import { FieldsPane } from '../../components/parameter/fields-bar/fields-pane';
 import { FieldsPreviewSplitComponent } from '../../components/ui/fields-preview-split/fields-preview-split.component';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 
@@ -57,7 +54,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
     <ion-header>
       <app-header
         [title]="'BEAN_CARD_LEVELS_TITLE' | translate"
-        [titleId]="pane() && paneTitle"
+        [titleId]="paneTitle()"
         [inPane]="pane() === 'beside'"
       >
         @if (pane() === 'alone') {
@@ -101,9 +98,10 @@ export class FieldsBeanCardPage {
   );
   /** In a column of the overview; not set on its own page. */
   public readonly pane = input<FieldsPane>();
+  /** The id for its heading, which names the column. */
+  public readonly paneTitle = input<string>();
   /** Back of what stands alone in the place of the overview. */
   public readonly closed = output<void>();
-  protected readonly paneTitle = FIELDS_PANE_TITLE;
   /** From the list of the beans back to it, else to Profile › Fields. */
   protected readonly back =
     (inject(ActivatedRoute).snapshot.data.back as string | undefined) ??

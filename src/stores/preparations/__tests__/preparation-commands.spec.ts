@@ -240,6 +240,32 @@ describe('PreparationCommands', () => {
       expect(storedOne('a').manage_parameters.grind_size).toBeFalse();
     });
 
+    it('takes the fields of the template only while the method has none of its own, else the change alone', async () => {
+      const template = {
+        use_custom_parameters: true,
+        manage_parameters: { grind_size: true, tds: true },
+        card_view: { compact: [] },
+      };
+      const change = {
+        sets: { manage_parameters: { tds: true } },
+        card: { card_view: { order: ['tds' as const] } },
+      };
+      await commands.saveCustomParameters('a', template, change);
+      expect(storedOne('a').card_view).toEqual({ compact: [] });
+
+      await commands.saveCustomParameters('a', {
+        manage_parameters: { grind_size: false, tds: false },
+        card_view: { compact: ['rating'] },
+      });
+      await commands.saveCustomParameters('a', template, change);
+      expect(storedOne('a').manage_parameters.grind_size).toBeFalse();
+      expect(storedOne('a').manage_parameters.tds).toBeTrue();
+      expect(storedOne('a').card_view).toEqual({
+        compact: ['rating'],
+        order: ['tds'],
+      });
+    });
+
     it('takes the views over whole with the own fields and back', async () => {
       await commands.saveCardView('a', { card_view: { detailed: ['water'] } });
 

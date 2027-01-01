@@ -7,6 +7,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -67,6 +68,8 @@ export interface ShownBrewField extends BrewFieldRow {
   readonly hint: string;
   /** Shown in its place while the field is out of the form. */
   readonly hintOff?: string;
+  /** What `hint` was before the method had own fields; its place is kept. */
+  readonly hintRoom?: string;
   /** The name of the row for screen readers: name and hint. */
   readonly say: string;
 }
@@ -147,17 +150,32 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     this.version();
     return this.takeOverOf(this.data());
   });
-  /** The shown rows: moved at once, read again once all moves are done. */
-  public readonly rows = computed<readonly ShownBrewField[]>(() => {
+  private readonly read = computed(() => {
     this.changes.count();
     this.version();
     const data = this.data();
-    const rows = brewFieldRows(
+    return brewFieldRows(
       data,
       isBrewQuantityFixed(data),
       this.takes(),
       data instanceof Preparation && data.use_custom_parameters,
-    ).map((row) => this.shown(row));
+    );
+  });
+  /** The fields that were only for an espresso since the list is open: their rows keep the room. */
+  private readonly wereEspressoOnly = linkedSignal<
+    readonly BrewFieldRow[],
+    ReadonlySet<string>
+  >({
+    source: this.read,
+    computation: (rows, before) =>
+      new Set([
+        ...(before?.value ?? []),
+        ...rows.filter((row) => row.espressoOnly).map((row) => row.key),
+      ]),
+  });
+  /** The shown rows: moved at once, read again once all moves are done. */
+  public readonly rows = computed<readonly ShownBrewField[]>(() => {
+    const rows = this.read().map((row) => this.shown(row));
     const order = this.moving();
     if (!order) {
       return rows;
@@ -184,6 +202,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       name: row.name,
       hint: row.hint,
       hintOff: row.hintOff,
+      hintRoom: row.hintRoom,
       say: row.say,
       on: row.inForm,
       state: row.always
@@ -227,6 +246,11 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       name,
       hint: set.join(' · '),
       ...(switched ? { hintOff } : {}),
+      ...(this.wereEspressoOnly().has(row.key) && !row.espressoOnly
+        ? {
+            hintRoom: this.setFor({ ...row, espressoOnly: true }).join(' · '),
+          }
+        : {}),
       say: [name, ...(switched && !row.inForm ? [hintOff] : set)].join(', '),
     };
   }

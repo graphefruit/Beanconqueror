@@ -33,7 +33,7 @@ import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
   `,
   template: `
     <app-header
-      class="bq-head-goes-on"
+      [class.bq-head-goes-on]="!rolled()"
       [title]="'FIELDS_TITLE' | translate"
       [inPane]="beside()"
       [runningName]="head()?.block.name() ?? ''"

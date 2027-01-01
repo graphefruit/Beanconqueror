@@ -2,6 +2,7 @@ import {
   afterNextRender,
   computed,
   Directive,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -17,10 +18,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { leadUpWithHardwareBack } from '../../classes/angular/lead-one-level-up';
 import { HeaderComponent } from '../../components/header/header.component';
 import { FieldsTab } from '../../components/parameter/brew-fields-editor/brew-fields-editor.component';
-import {
-  FIELDS_PANE_TITLE,
-  FieldsPane,
-} from '../../components/parameter/fields-bar/fields-pane';
+import { FieldsPane } from '../../components/parameter/fields-bar/fields-pane';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
   SplitShown,
@@ -39,6 +37,8 @@ import { FieldsBeanCardPage } from './fields-bean-card.page';
 import { FieldsBeansPage } from './fields-beans.page';
 import { FieldsOverviewComponent } from './fields-overview.component';
 import { FieldsTemplatePage } from './fields-template.page';
+
+let nextId = 0;
 
 /** What the template of the two overviews, `fields-list.page.html`, is made of. */
 export const FIELDS_LIST_IMPORTS = [
@@ -82,7 +82,10 @@ export abstract class FieldsListPage {
   /** What the empty column asks for. */
   protected abstract readonly chooseText: string;
 
-  protected readonly paneTitle = FIELDS_PANE_TITLE;
+  /** Of its own, as both overviews can be on the page at once. */
+  protected readonly paneTitle = `fields-pane-title-${nextId++}`;
+  /** Counts how often this page was opened, also by coming back to it. */
+  protected readonly opening = signal(0);
   protected readonly beanPages = BEAN_FIELD_PAGES;
 
   /** The row chosen in the column: the template, a page of a bean, or the uuid of a method. */
@@ -125,6 +128,24 @@ export abstract class FieldsListPage {
       () => this.layout() === 'detail',
       () => this.close(),
     );
+    // Turned upright, the list goes and takes the focus of its row along.
+    let before: SplitShown | undefined;
+    effect(() => {
+      const layout = this.layout();
+      const list = this.host.nativeElement.querySelector('.bq-split-list');
+      if (
+        before === 'both' &&
+        layout === 'detail' &&
+        list?.contains(document.activeElement)
+      ) {
+        this.focusPane();
+      }
+      before = layout;
+    });
+  }
+
+  public ionViewWillEnter(): void {
+    this.opening.update((count) => count + 1);
   }
 
   /** A row was pressed. */
@@ -171,8 +192,9 @@ export abstract class FieldsListPage {
 
   /** Shows `row` in the column at `tab`; what stands there already stays as it is. */
   private choose(row: string, tab: FieldsTab): void {
+    const stands = this.layout() !== 'list' && row === this.shown();
     this.opened.set(true);
-    if (row === this.shown()) {
+    if (stands) {
       return;
     }
     this.tab.set(tab);

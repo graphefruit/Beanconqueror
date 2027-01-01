@@ -30,10 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { provideSettingsEditor } from '../../components/parameter/custom-parameter-editor';
-import {
-  FIELDS_PANE_TITLE,
-  FieldsPane,
-} from '../../components/parameter/fields-bar/fields-pane';
+import { FieldsPane } from '../../components/parameter/fields-bar/fields-pane';
 import { ItemButtonDirective } from '../../directive/item-button.directive';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { Announcer } from '../../services/a11y/announcer.service';
@@ -89,9 +86,10 @@ export class FieldsBeansPage {
 
   /** In a column of the overview; not set on its own page. */
   public readonly pane = input<FieldsPane>();
+  /** The id for its heading, which names the column. */
+  public readonly paneTitle = input<string>();
   /** Back of what stands alone in the place of the overview. */
   public readonly closed = output<void>();
-  protected readonly paneTitle = FIELDS_PANE_TITLE;
 
   protected readonly page = BEAN_FIELD_PAGES[this.setting];
   protected readonly open = signal(false);

@@ -11,7 +11,7 @@
   <app-brew-fields-editor
     #editor
     [data]="data"
-    [titleId]="pane() ? paneTitle : null"
+    [titleId]="paneTitle()"
     [(tab)]="tab"
     [follows]="following()"
     [version]="version()"

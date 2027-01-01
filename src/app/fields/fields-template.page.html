@@ -14,5 +14,5 @@
   </app-fields-bar>
 </ion-header>
 <ion-content>
-  <app-brew-fields-editor #editor [data]="data()" [(tab)]="tab" [titleId]="pane() ? paneTitle : null" />
+  <app-brew-fields-editor #editor [data]="data()" [(tab)]="tab" [titleId]="paneTitle() ?? null" />
 </ion-content>

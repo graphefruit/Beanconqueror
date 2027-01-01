@@ -335,6 +335,83 @@ describe('the overview of the fields on a tablet', () => {
     expect(page.listShown()).toBeTrue();
   });
 
+  it('keeps a method in its group in the list while it changes beside it, until the page is opened again', async () => {
+    const page = await render(FieldsPage);
+    const order = () =>
+      [
+        ...page.element.querySelectorAll<HTMLElement>(
+          'app-fields-overview [data-fields]',
+        ),
+      ].map((row) => row.dataset.fields);
+    const groups = () =>
+      page.element.querySelectorAll('app-fields-overview app-group-head')
+        .length;
+    const before = order();
+    await page.choose('Chemex');
+    entries.update((all) =>
+      all.map((method) =>
+        method.name === 'Chemex'
+          ? { ...method, use_custom_parameters: true }
+          : method,
+      ),
+    );
+    await page.fixture.whenStable();
+    expect(order()).toEqual(before);
+    await page.choose('V60');
+    expect(order()).toEqual(before);
+    const shownGroups = groups();
+
+    (page.fixture.componentInstance as FieldsPage).ionViewWillEnter();
+    await page.fixture.whenStable();
+    expect(groups()).toBe(shownGroups + 1);
+    expect(order().indexOf('c')).toBeGreaterThan(order().indexOf('v'));
+  });
+
+  it('names each column by its own heading while both overviews are on the page', async () => {
+    const fields = await render(FieldsPage);
+    await fields.choose('V60');
+    const views = await render(CardViewsPage);
+    // The test bed takes the one before off the page.
+    document.body.append(fields.element);
+    for (const row of [de.FIELDS_TEMPLATE, 'Chemex']) {
+      await views.choose(row);
+      const id = views.region().getAttribute('aria-labelledby');
+
+      expect(document.querySelectorAll(`#${id}`).length)
+        .withContext(row)
+        .toBe(1);
+      expect(document.getElementById(id)?.textContent?.trim()).toBe(row);
+    }
+  });
+
+  it('opens a row at its first tab again after the page of it was closed', async () => {
+    const page = await render(FieldsPage);
+    await page.choose('V60');
+    await page.pressTab(de.FIELDS_TAB_PREFILL);
+    page.region().querySelector<HTMLElement>('.to-template').click();
+    await page.fixture.whenStable();
+    await page.turn(false);
+    expect(page.tab()).toBe(de.FIELDS_TAB_PREFILL);
+    page.backKey().click();
+    await page.fixture.whenStable();
+
+    await page.choose(de.FIELDS_TEMPLATE);
+    expect(page.tab()).toBe(de.FIELDS_TAB_FORM);
+  });
+
+  it('takes the focus from the row to the page beside it when the list goes', async () => {
+    const page = await render(FieldsPage);
+    await page.choose('V60');
+    const row = page.element.querySelector<HTMLElement>('[data-fields=v]');
+    row.tabIndex = -1;
+    row.focus();
+    expect(document.activeElement).toBe(row);
+
+    await page.turn(false);
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(page.region().querySelector('h1'));
+  });
+
   it('opens at the card from the page of the views', async () => {
     const page = await render(CardViewsPage);
     expect(page.name()).toBe(de.FIELDS_CHOOSE_PANE_VIEWS);

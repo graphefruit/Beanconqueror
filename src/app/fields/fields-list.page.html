@@ -6,7 +6,7 @@
       </app-header>
     </ion-header>
     <ion-content>
-      <app-fields-overview [mode]="mode" [shown]="pane() === 'beside' ? shown() : undefined" (opened)="open($event)" />
+      <app-fields-overview [mode]="mode" [opening]="opening()" [shown]="pane() === 'beside' ? shown() : undefined" (opened)="open($event)" />
     </ion-content>
   </div>
   <!-- Projected content is built even where it is not shown: only with the column. -->
@@ -19,19 +19,20 @@
           [preparation]="method"
           [tab]="tab()"
           [pane]="pane()"
+          [paneTitle]="paneTitle"
           (templateAsked)="toTemplate($event)"
           (closed)="close()"
         />
       } @empty {
         @switch (shown()) {
           @case ('template') {
-            <app-fields-template-page class="ion-page" [tabInDialog]="tab()" [pane]="pane()" (closed)="close()" />
+            <app-fields-template-page class="ion-page" [tabInDialog]="tab()" [pane]="pane()" [paneTitle]="paneTitle" (closed)="close()" />
           }
           @case (beanPages.bean_manage_parameters.path) {
-            <app-fields-beans-page class="ion-page" [pane]="pane()" (closed)="close()" />
+            <app-fields-beans-page class="ion-page" [pane]="pane()" [paneTitle]="paneTitle" (closed)="close()" />
           }
           @case (beanPages.bean_visible_list_view_parameters.path) {
-            <app-fields-bean-card-page class="ion-page" [pane]="pane()" (closed)="close()" />
+            <app-fields-bean-card-page class="ion-page" [pane]="pane()" [paneTitle]="paneTitle" (closed)="close()" />
           }
           @default {
             <app-empty-state quiet [titleId]="paneTitle" [text]="chooseText | translate" />

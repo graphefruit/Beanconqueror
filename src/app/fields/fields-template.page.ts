@@ -28,10 +28,7 @@ import {
   provideSettingsEditor,
 } from '../../components/parameter/custom-parameter-editor';
 import { FieldsBarComponent } from '../../components/parameter/fields-bar/fields-bar.component';
-import {
-  FIELDS_PANE_TITLE,
-  FieldsPane,
-} from '../../components/parameter/fields-bar/fields-pane';
+import { FieldsPane } from '../../components/parameter/fields-bar/fields-pane';
 import { closeSheet } from '../../components/ui/sheet/open-sheet';
 import { SettingsEditor } from '../settings/settings-editor';
 
@@ -66,9 +63,10 @@ export class FieldsTemplatePage {
 
   /** In a column of the overview; not set on its own page. */
   public readonly pane = input<FieldsPane>();
+  /** The id for its heading, which names the column. */
+  public readonly paneTitle = input<string>();
   /** Back of what stands alone in the place of the overview. */
   public readonly closed = output<void>();
-  protected readonly paneTitle = FIELDS_PANE_TITLE;
 
   /** The tab it opens at as a dialog or in a column; not set on its own page. */
   public readonly tabInDialog = input<FieldsTab>();

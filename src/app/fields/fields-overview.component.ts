@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
 } from '@angular/core';
 
@@ -31,6 +32,7 @@ import { listText } from '../../stores/core/list-text';
 import { pluralKey } from '../../stores/core/plural-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import {
+  FieldsOverview,
   fieldsOverview,
   methodCardFill,
   methodFieldCounts,
@@ -75,12 +77,41 @@ export class FieldsOverviewComponent {
   public readonly mode = input.required<'fields' | 'views'>();
   /** The row whose fields stand beside the list. */
   public readonly shown = input<string>();
+  /** Changes each time the page is opened. */
+  public readonly opening = input(0);
   /** A row was pressed: the template, a page of a bean, or the uuid of a method. */
   public readonly opened = output<string>();
 
   private readonly overview = computed(() =>
     fieldsOverview(this.preparations(), this.language()),
   );
+
+  /**
+   * The groups of the list. One that changes beside it keeps its place, so that the row marked
+   * does not move away, until the page is opened again or the list alone.
+   */
+  private readonly grouped = linkedSignal<
+    {
+      opening: number;
+      beside: boolean;
+      preparations: readonly DeepReadonly<IPreparation>[];
+      language: string;
+    },
+    FieldsOverview
+  >({
+    source: () => ({
+      opening: this.opening(),
+      beside: this.shown() !== undefined,
+      preparations: this.preparations(),
+      language: this.language(),
+    }),
+    computation: ({ opening, beside, preparations, language }, before) =>
+      fieldsOverview(
+        preparations,
+        language,
+        beside && before?.source.opening === opening ? before.value : undefined,
+      ),
+  });
 
   /** Its line, and what screen readers hear in its place where that says more. */
   protected readonly template = computed(() => {
@@ -102,7 +133,7 @@ export class FieldsOverviewComponent {
   });
 
   protected readonly groups = computed(() => {
-    const { following, own } = this.overview();
+    const { following, own } = this.grouped();
     return [
       {
         label: 'CARD_VIEWS_AS_TEMPLATE',

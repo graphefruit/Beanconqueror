@@ -1050,6 +1050,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   tablet with room for one column it stands there alone (`FieldsPane`), not as a page or dialog, so
   that turning the tablet builds nothing anew; Android back then leads to the overview first
   (`leadUpWithHardwareBack`). Beside the overview Back leaves the overview.
+  The column stays while another tab is used, so the fields of a method take over there what is
+  stored elsewhere, but not while a write of their own runs (`MethodFieldsDialog.during`). A method
+  that changes its group beside the overview moves in it only when that is opened again.
 
 ### Look, motion and speed
 
