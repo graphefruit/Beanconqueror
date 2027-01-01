@@ -724,6 +724,33 @@ describe('settings sections of the general tab', () => {
       expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.RATE'));
     });
 
+    it('takes all it says off the page when it is switched off, and keeps the focus on the switch', async () => {
+      await openSpeech();
+      document.body.append(harness.element);
+      try {
+        const rows = () => [
+          ...harness.element.querySelectorAll('.bq-stepper-label, ion-range'),
+          ...[...harness.element.querySelectorAll('ion-label')].filter((row) =>
+            row.textContent.includes(harness.t('TEXT_TO_SPEECH.TEST_SPEAK')),
+          ),
+        ];
+        expect(rows().length).toBe(5);
+        const active = harness.switch(harness.t('TEXT_TO_SPEECH.ACTIVATE'));
+        active.focus();
+        const focused = document.activeElement;
+        expect(focused).not.toBe(document.body);
+
+        await harness.tap(active);
+
+        expect(harness.stored().text_to_speech_active).toBeFalse();
+        expect(rows()).toEqual([]);
+        expect(harness.switches().length).toBe(1);
+        expect(document.activeElement).toBe(focused);
+      } finally {
+        harness.element.remove();
+      }
+    });
+
     it('shows a stored pitch and rate and keeps them as they are', async () => {
       environment.production = true;
       harness.given({ text_to_speech_pitch: 1.4, text_to_speech_rate: 3 });
