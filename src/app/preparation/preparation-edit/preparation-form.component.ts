@@ -13,7 +13,6 @@ import {
   OnInit,
   output,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import {
@@ -67,6 +66,7 @@ import {
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { HeadTypingDirective } from '../../../components/ui/detail/head-typing.directive';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
 import { NoteCardComponent } from '../../../components/ui/note-card/note-card.component';
@@ -182,12 +182,7 @@ const FIELD_LABELS = new OrderBrewParameter();
 @Component({
   selector: 'app-preparation-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    class: 'bq-page',
-    '[class.bq-large]': 'large()',
-    '(window:pointerup)': 'released()',
-    '(window:pointercancel)': 'released()',
-  },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   providers: [
     provideSignalFormsConfig({
       classes: {
@@ -208,6 +203,7 @@ const FIELD_LABELS = new OrderBrewParameter();
     CellGridComponent,
     ChoiceRowComponent,
     DetailHeadComponent,
+    HeadTypingDirective,
     NoteCardComponent,
     ThumbComponent,
     IonButton,
@@ -385,18 +381,6 @@ export class PreparationFormComponent implements OnInit {
   protected readonly large = largeTextOfApp();
   protected readonly head = viewChild.required(DetailHeadComponent);
   private readonly content = viewChild.required(IonContent);
-  /** A field of words has the focus: the name in the head keeps to one line. */
-  protected readonly inWords = signal(false);
-  protected readonly pressed = signal(false);
-  /**
-   * The name unfolds once the finger that has left the field is up again, as it moves the
-   * key below it.
-   */
-  protected readonly typing = linkedSignal<boolean, boolean>({
-    source: () => this.inWords() || this.pressed(),
-    computation: (held, before) =>
-      held && (untracked(this.inWords) || !!before?.value),
-  });
   protected readonly name = computed(() => this.draft().name.trim());
   /** The first photo, which the photo field tells of as it changes. */
   protected readonly cover = linkedSignal<string | undefined>(
@@ -618,15 +602,6 @@ export class PreparationFormComponent implements OnInit {
 
   protected toTop(): void {
     void this.content().scrollToTop(300);
-  }
-
-  protected followTyping({ target }: FocusEvent): void {
-    this.inWords.set((target as Element).matches('textarea'));
-  }
-
-  /** After the click, whose target would move before it. */
-  protected released(): void {
-    setTimeout(() => this.pressed.set(false));
   }
 
   protected toggleTool(name: string): void {

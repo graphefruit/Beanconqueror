@@ -10,7 +10,7 @@ import { TranslatedText } from '../delete-rules';
 import { installedBurr, showsBurrChoice } from './burr-rules';
 import { grindScaleOf, hearGrind, parseGrind, shownGrind } from './grind-scale';
 import { brewSeconds, lastEnteredGrind, LastGrind } from './last-grind';
-import { MILL_MODELS, MillKind } from './mill-models';
+import { MILL_MODELS, MillKind, modelPreset } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
 
@@ -41,6 +41,11 @@ const SCALE_KEYS: Readonly<Record<IGrindScale['kind'], string>> = {
   text: 'MILL_SCALE_KIND_TEXT',
 };
 
+/** Hand or electric; only a known model tells. */
+export function millKind(model: string | undefined): MillKind | undefined {
+  return MILL_MODELS.find(({ id }) => id === model)?.kind;
+}
+
 /** The short name of a kind of scale; clicks with Red Clix by that name. */
 export function scaleKindKey(scale: IGrindScale): string {
   return scale.kind === 'clicks' && scale.rc
@@ -65,7 +70,7 @@ export function millCardFacts(
     ? (field(lastBrew, 'config', null) as { unix_timestamp?: number } | null)
     : undefined;
   return {
-    kind: MILL_MODELS.find((model) => model.id === mill.model)?.kind,
+    kind: millKind(mill.model),
     scaleKey: scaleKindKey(grindScaleOf(mill)),
     installed: showsBurrChoice(mill) ? installedBurr(mill)?.name : undefined,
     brews: usage?.brews ?? 0,
@@ -148,6 +153,26 @@ export function millLead(
 }
 
 /**
+ * The line below the name in the head of the form: the model, unless the name says it, and
+ * what it is.
+ */
+export function millFormLine(
+  { name, model }: Pick<Mill, 'name' | 'model'>,
+  t: AppText,
+): string[] {
+  const preset = modelPreset(model);
+  const kind = millKind(model);
+  const named = name.trim();
+  if (!preset || !kind) {
+    return named === '' ? [] : [t('MILL_MODEL_OTHER_GRINDER')];
+  }
+  return [
+    ...(['', preset.name].includes(named) ? [] : [preset.name]),
+    t(KIND_KEYS[kind]),
+  ];
+}
+
+/**
  * The line below the name in the grinder list: what the
  * grinder is and its brews (`count` words them), each part that is known;
  * the last use is a value of the opened card, as for every equipment.
@@ -174,7 +199,7 @@ export function millPickSubline(
   t: AppText,
   count: (brews: number) => string,
 ): string {
-  const kind = MILL_MODELS.find((model) => model.id === mill.model)?.kind;
+  const kind = millKind(mill.model);
   return [
     kind ? t(KIND_KEYS[kind]) : undefined,
     t(scaleKindKey(grindScaleOf(mill))),

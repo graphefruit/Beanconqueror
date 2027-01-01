@@ -1,0 +1,46 @@
+:host {
+  display: block;
+}
+
+// A tint without an edge, so that it is not taken for a field.
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-1) calc(var(--bq-space-1) * 1.5);
+  padding: calc(var(--bq-space-1) * 1.5);
+  padding-inline-start: calc(var(--bq-space-1) * 2.5);
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-fill);
+}
+
+.label {
+  flex: 1 1 7rem;
+  min-width: 0;
+  font-size: var(--bq-type-caption);
+  line-height: 1.3;
+  color: var(--bq-text-secondary);
+
+  b {
+    display: block;
+    font-weight: 600;
+    color: var(--bq-text-primary);
+  }
+}
+
+.grind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-1) calc(var(--bq-space-1) * 1.5);
+}
+
+.value {
+  text-align: center;
+  font: 600 1.375rem / 1.15 var(--bq-font-family-digits);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+ion-input {
+  flex: 1 1 9rem;
+}

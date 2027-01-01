@@ -20,7 +20,7 @@ import { toast } from './support/toast';
 
 async function openAddMill(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add grinder' }).click();
-  await expect(page.getByRole('dialog', { name: 'New grinder' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add grinder' })).toBeVisible();
 }
 
 test('a grinder is added with a model from the search sheet', async ({
@@ -96,9 +96,15 @@ test('without a matching model the scale is chosen by hand', async ({
 
   await page.getByRole('radio', { name: 'Clicks' }).click();
   await page.getByRole('button', { name: 'Coarsest 40, increase' }).click();
-  await expect(page.getByRole('slider', { name: 'Grind scale' })).toHaveValue(
-    '20',
-  );
+  // The preview begins in the middle of the new scale and goes on step by step; it is not stored.
+  const preview = page.getByRole('group', {
+    name: 'Preview while brewing, grind setting',
+  });
+  await expect(preview.getByText('20 clicks')).toBeAttached();
+  await preview.getByRole('button', { name: 'Coarser, to 21 clicks' }).click();
+  await expect(
+    preview.getByRole('button', { name: 'Coarser, to 22 clicks' }),
+  ).toBeFocused();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await dialogsClosed(page);
@@ -130,7 +136,7 @@ test('a grinder without a name is not added, and closing with input asks first',
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await answerDiscardQuestion(page, 'Keep editing');
-  await expect(page.getByRole('dialog', { name: 'New grinder' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add grinder' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);

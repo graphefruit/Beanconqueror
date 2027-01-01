@@ -1,8 +1,8 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 
-import { DrawnPart } from '../../../../../test-utils/drawn-part';
-import { advance, useFakeClock } from '../../../../../test-utils/fake-clock';
-import { buttonName } from '../../../../../test-utils/tap';
+import { DrawnPart } from '../../../../test-utils/drawn-part';
+import { advance, useFakeClock } from '../../../../test-utils/fake-clock';
+import { buttonName } from '../../../../test-utils/tap';
 import { StepButtonsComponent } from '../step-buttons.component';
 
 /** What a phone of 390 leaves between its edges. */
@@ -12,8 +12,8 @@ const PHONE = 358;
   imports: [StepButtonsComponent],
   encapsulation: ViewEncapsulation.None,
   styleUrls: [
-    '../../../../../theme/bq-tokens.scss',
-    '../../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+    '../../../../test-utils/drawn-part.scss',
   ],
   // Its place says how much room there is, as the row of the grind size does.
   styles:

@@ -12,6 +12,7 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { installedBurr } from '../../../../stores/mills/burr-rules';
 import { MillCommands } from '../../../../stores/mills/mill-commands';
 import { MillDraft } from '../../../../stores/mills/mill-form-rules';
 import { MillFormComponent } from '../mill-form.component';
@@ -40,12 +41,14 @@ describe('The form of a grinder, tapped and saved', () => {
   let add: jasmine.Spy;
   let edit: jasmine.Spy;
   let brews: unknown[];
+  let create: jasmine.Spy;
 
   const element = () => fixture.nativeElement as HTMLElement;
   const form = () =>
     fixture.componentInstance as unknown as {
       draft: { update(change: (draft: MillDraft) => MillDraft): void };
       save(): Promise<void>;
+      confirmLeave(): Promise<boolean>;
     };
 
   async function show(mill?: IMill): Promise<void> {
@@ -88,10 +91,11 @@ describe('The form of a grinder, tapped and saved', () => {
     add = jasmine.createSpy('add').and.resolveTo({ saved: true });
     edit = jasmine.createSpy('edit').and.resolveTo({ saved: true });
     brews = [];
+    create = jasmine.createSpy('create');
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: ModalController, useValue: {} },
+        { provide: ModalController, useValue: { create } },
         { provide: HapticService, useValue: { tick: () => Promise.resolve() } },
         {
           provide: BrewUsageStore,
@@ -220,5 +224,86 @@ describe('The form of a grinder, tapped and saved', () => {
       { name: 'Original', archived: false, ofGrinder: true },
       { name: 'SSP', archived: false, ofGrinder: false },
     ]);
+  });
+
+  it('leaves the installed burrs in where new ones are only added', async () => {
+    await show(MILL);
+    await tap('More fields');
+    await tap('Add burrs');
+    form().draft.update((draft) => ({
+      ...draft,
+      burrs: draft.burrs.map((burr) => ({ ...burr, name: burr.name || 'SSP' })),
+    }));
+    await form().save();
+
+    const [, { burrs }] = edit.calls.mostRecent().args as [
+      string,
+      Partial<IMill>,
+    ];
+    expect(installedBurr({ ...MILL, burrs })?.config.uuid).toBe('c40');
+  });
+
+  it('takes a try in the preview for no change', async () => {
+    await show({ ...MILL, grind_scale: CLICKS });
+    await tap('Coarser, to 21 clicks');
+    expect(element().querySelector('.preview .value')?.textContent).toContain(
+      '21',
+    );
+
+    expect(await form().confirmLeave()).toBeTrue();
+    expect(create).not.toHaveBeenCalled();
+    await form().save();
+    expect(edit).toHaveBeenCalledOnceWith('c40', {});
+  });
+
+  it('puts the focus on the kind of the scale where "Scale changed" is cancelled', async () => {
+    brews = [
+      {
+        mill: 'c40',
+        grind_size: '24',
+        config: { uuid: 'b', unix_timestamp: 5 },
+      },
+    ];
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onDidDismiss: () => Promise.resolve({ role: 'cancel' }),
+    });
+    await show({ ...MILL, grind_scale: CLICKS });
+    await tap('Coarsest 40, increase');
+    await form().save();
+
+    expect(edit).not.toHaveBeenCalled();
+    expect(document.activeElement?.textContent?.trim()).toBe('Clicks');
+    expect(document.activeElement?.getAttribute('role')).toBe('radio');
+  });
+
+  it('follows name, model and photo in its head', async () => {
+    await show();
+    const head = () =>
+      element()
+        .querySelector('app-detail-head')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+    const quiet = () =>
+      element().querySelector('app-detail-head')?.classList.contains('quiet');
+    const icon = () =>
+      element()
+        .querySelector('app-detail-head app-thumb ion-icon')
+        ?.getAttribute('name');
+    expect(head()).toBe('Other grinder');
+    expect(quiet()).toBeTrue();
+    expect(icon()).toBe('beanconqueror-mill');
+
+    form().draft.update((draft) => ({
+      ...draft,
+      name: 'Office',
+      model: 'niche-zero',
+    }));
+    await fixture.whenStable();
+    expect(head()).toContain('Office');
+    expect(head()).toContain('Niche Zero');
+    expect(head()).toContain('Electric grinder');
+    expect(quiet()).toBeFalse();
+    expect(icon()).toBe('beanconqueror-mill-electric');
   });
 });

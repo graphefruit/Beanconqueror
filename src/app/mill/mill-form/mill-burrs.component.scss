@@ -2,34 +2,45 @@
   display: block;
 }
 
-// Rows in a card (bq-card): they reach its edge and keep the card padding.
-.bq-card.card {
-  padding: 0;
-  overflow: hidden;
+.intro {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-section-pad) calc(var(--bq-space-1) * 3.5);
+  font-size: var(--bq-type-group);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+h3 {
+  margin: 0;
+  padding: calc(var(--bq-space-1) * 3.5) var(--bq-section-pad) 0;
+  border-block-start: 1px solid var(--bq-card-line);
+  font-size: var(--bq-type-value);
+  font-weight: 700;
+  line-height: var(--bq-leading-caption);
 }
 
 .burr + .burr {
-  border-top: 1px solid var(--bq-border-subtle);
+  border-block-start: 1px solid var(--bq-card-line);
 }
 
-// The open row is set off like a chosen row of a list.
-.burr.open .head {
-  background: var(--bq-surface-icon);
-}
-
-.head {
+.head,
+.add {
   display: flex;
   align-items: center;
   gap: var(--bq-space-3);
   width: 100%;
-  min-height: var(--bq-space-12);
-  padding: var(--bq-space-2) var(--bq-card-pad);
+  min-height: var(--bq-row-height);
+  padding: var(--bq-space-3) var(--bq-section-pad);
   border: 0;
   background: none;
   color: var(--bq-text-primary);
   font: inherit;
   text-align: start;
   cursor: pointer;
+
+  ion-icon {
+    flex: none;
+  }
 
   &:focus-visible {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
@@ -45,36 +56,33 @@
   overflow-wrap: anywhere;
 }
 
-.sub {
+.name {
+  font-weight: 600;
+  line-height: var(--bq-leading-heading);
+}
+
+.sub,
+.stays {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-.chevron {
-  flex: none;
-  color: var(--bq-text-secondary);
+// A "installed ·" stays whole when the line wraps.
+.fact {
+  display: inline-block;
 }
 
-// The installed burrs carry a filled circle.
-.dot {
-  flex: none;
-  width: 0.75em;
-  height: 0.75em;
-  border: 2px solid var(--bq-text-secondary);
-  border-radius: 50%;
-
-  &.filled {
-    border-color: var(--bq-text-primary);
-    background: var(--bq-text-primary);
-  }
+.chevron {
+  font-size: 1.25rem;
+  color: var(--bq-text-secondary);
 }
 
 .body {
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-2);
-  padding: var(--bq-space-1) var(--bq-space-4) var(--bq-space-3);
+  padding: var(--bq-space-1) var(--bq-section-pad) var(--bq-section-after);
 }
 
 // The gaps of the body are its distance.
@@ -82,37 +90,13 @@
   margin: 0;
 }
 
-// A "· installed" stays whole when the title wraps.
-.tag {
-  white-space: nowrap;
-}
-
-// A text button in line with the section titles; at large text sizes its
-// words wrap left aligned beside the "+" at the top.
 .add {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--bq-space-1);
-  min-height: var(--bq-touch-target);
-  margin: var(--bq-space-1) var(--bq-space-2) 0;
-  padding: var(--bq-space-3) var(--bq-space-2);
-  border: 0;
-  border-radius: var(--bq-radius-control);
-  background: none;
+  border-block-start: 1px solid var(--bq-card-line);
   color: var(--bq-text-accent);
-  font: inherit;
   font-weight: 600;
-  text-align: start;
-  cursor: pointer;
 
   ion-icon {
-    flex: none;
-    margin-block-start: 0.125em;
     color: inherit;
-    font-size: 1.25em;
-  }
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    font-size: 1.5rem;
   }
 }

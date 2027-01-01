@@ -51,10 +51,8 @@ interface BurrRow {
   readonly nameLabel: string;
   /** The name, or "unnamed". */
   readonly name: string;
-  /** "installed", "new": each kept whole with its dot at a line break. */
-  readonly tags: readonly string[];
-  /** The brews made with them. */
-  readonly sub: string;
+  /** "installed", "new", the brews made with them: each whole at a line break. */
+  readonly facts: readonly string[];
   /** What a screen reader says for the row: name, installed, brews. */
   readonly said: string;
   readonly installed: boolean;
@@ -65,10 +63,10 @@ interface BurrRow {
 }
 
 /**
- * The burrs of a grinder in its form: rows in a card that open in place,
- * with name, "Installed now" and archiving; new burrs can be discarded
- * until "Save". Scale and speed are the grinder's. Archived burrs stand in
- * a card below the others. Everything stays a draft of the form.
+ * The burrs of a grinder in its form: rows of a section (`.bq-rows`) that open in
+ * place, with name, "Installed now" and archiving; new burrs can be discarded until
+ * "Save". Scale and speed are the grinder's. Archived burrs stand below the others under
+ * a heading of their own. Everything stays a draft of the form.
  */
 @Component({
   selector: 'app-mill-burrs',
@@ -77,18 +75,18 @@ interface BurrRow {
   styleUrl: './mill-burrs.component.scss',
   template: `
     @if (mill().burrs.length === 0) {
-      <p class="bq-lead intro">{{ 'MILL_BURRS_INTRO' | translate }}</p>
+      <p class="intro">{{ 'MILL_BURRS_INTRO' | translate }}</p>
     }
     @for (group of groups(); track group.key) {
       @if (group.rows.length > 0) {
         @if (group.key === 'archived') {
-          <h3 class="bq-section-title">
+          <h3 [attr.aria-level]="headingLevel()">
             {{
               'MILL_BURRS_ARCHIVED' | translate: { count: group.rows.length }
             }}
           </h3>
         }
-        <div class="bq-card card" role="list">
+        <div role="list">
           @for (row of group.rows; track row.uuid) {
             <div
               class="burr"
@@ -102,20 +100,16 @@ interface BurrRow {
                 [attr.aria-expanded]="open().has(row.uuid)"
                 (click)="toggle(row.uuid)"
               >
-                <span
-                  class="dot"
-                  [class.filled]="row.installed"
-                  aria-hidden="true"
-                ></span>
                 <span class="visually-hidden">{{ row.said }}</span>
                 <span class="text" aria-hidden="true">
-                  <span class="title">
-                    <span>{{ row.name }}</span>
-                    @for (tag of row.tags; track tag) {
-                      &ngsp;<span class="tag">· {{ tag }}</span>
+                  <span class="name">{{ row.name }}</span>
+                  <span class="sub">
+                    @for (fact of row.facts; track fact; let last = $last) {
+                      <!-- prettier-ignore -->
+                      <span class="fact">{{ fact }}{{ last ? '' : ' ·' }}</span
+                      >{{ last ? '' : ' ' }}
                     }
                   </span>
-                  <span class="sub">{{ row.sub }}</span>
                 </span>
                 <ion-icon
                   class="chevron"
@@ -175,7 +169,7 @@ interface BurrRow {
                     }
                   </div>
                   @if (row.stays) {
-                    <p class="sub stays">{{ row.stays }}</p>
+                    <p class="stays">{{ row.stays }}</p>
                   }
                 </div>
               }
@@ -211,6 +205,8 @@ export class MillBurrsComponent {
   public readonly hasBrews = input(false);
   /** Uuid of the burrs whose row is open from the start. */
   public readonly opened = input<string | undefined>(undefined);
+  /** The level of the heading of the archived ones, where it is not its own. */
+  public readonly headingLevel = input<number | null>(null);
   public readonly burrsChange = output<IMillBurr[]>();
 
   protected readonly open = linkedSignal<ReadonlySet<string>>(() => {
@@ -384,11 +380,11 @@ export class MillBurrsComponent {
       this.translate.getCurrentLang() ?? 'en',
     );
     const name = this.nameOf(burr);
-    const tags = [
+    const facts = [
       installed ? this.t('MILL_BURR_INSTALLED') : '',
       stored ? '' : this.t('MILL_BURR_NEW'),
-    ].filter((tag) => tag !== '');
-    const sub = this.t(brews.key, brews.params);
+      this.t(brews.key, brews.params),
+    ].filter((fact) => fact !== '');
     return {
       burr,
       uuid,
@@ -404,9 +400,8 @@ export class MillBurrsComponent {
       nameLabel:
         !stored && base && this.hasBrews() ? 'MILL_BURR_NAME_OLD' : 'NAME',
       name,
-      tags,
-      sub,
-      said: [name, ...tags, sub].join(', '),
+      facts,
+      said: [name, ...facts].join(', '),
     };
   }
 }

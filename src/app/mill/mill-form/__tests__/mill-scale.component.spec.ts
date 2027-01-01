@@ -1,7 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { GestureController } from '@ionic/angular';
-
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { IGrindScale } from '../../../../interfaces/mill/iMill';
@@ -29,6 +27,11 @@ describe('MillScaleComponent', () => {
     ].find((chip) => chip.textContent?.trim() === name);
   }
 
+  /** The sentence below the kinds. */
+  function note(): string | undefined {
+    return element().querySelector('app-segment ~ .note')?.textContent?.trim();
+  }
+
   function button(name: string): HTMLButtonElement {
     return element().querySelector(`button[aria-label="${name}"]`);
   }
@@ -40,15 +43,6 @@ describe('MillScaleComponent', () => {
         provideTranslateService(),
         { provide: HapticService, useValue: { tick: () => Promise.resolve() } },
         { provide: Announcer, useValue: { announce: () => true } },
-        {
-          provide: GestureController,
-          useValue: {
-            create: () => ({
-              enable: () => undefined,
-              destroy: () => undefined,
-            }),
-          },
-        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -82,8 +76,8 @@ describe('MillScaleComponent', () => {
   });
 
   it('offers the steps of a number scale and gives a scale with the chosen step', () => {
-    const steps = [...element().querySelectorAll('.params [role="radio"]')].map(
-      (chip) => chip.textContent?.trim(),
+    const steps = [...element().querySelectorAll('.part [role="radio"]')].map(
+      (option) => option.textContent?.trim(),
     );
     expect(steps).toEqual(['0.1', '0.25', '0.5', '1']);
     radio('1').click();
@@ -118,16 +112,27 @@ describe('MillScaleComponent', () => {
   });
 
   it('shows a note instead of settings for free text, and no fit', () => {
+    fixture.componentRef.setInput('editing', true);
     fixture.componentRef.setInput('fit', {
       fitting: 1,
       unfitting: 1,
       examples: [],
     });
     show({ kind: 'text' });
-    expect(element().querySelector('.params')?.textContent).toContain(
-      'MILL_SCALE_TEXT_NOTE',
-    );
+    expect(note()).toBe('MILL_SCALE_TEXT_NOTE');
+    expect(element().querySelector('app-stepper')).toBeNull();
     expect(element().querySelector('.fit')).toBeNull();
+  });
+
+  it('tells of a new grinder that its model brings the scale, as long as none is chosen', () => {
+    show({ kind: 'text' });
+    expect(note()).toBe('MILL_SCALE_TEXT_NEW');
+    fixture.componentRef.setInput('model', {
+      name: 'Zassenhaus',
+      scale: { kind: 'text' },
+    });
+    fixture.detectChanges();
+    expect(note()).toBe('MILL_SCALE_TEXT_NEW_OF_MODEL');
   });
 
   it('says how many old grind sizes fit and names those that do not', () => {
@@ -183,14 +188,16 @@ describe('MillScaleComponent', () => {
     expect(element().querySelector('.fit')).toBeNull();
   });
 
-  it('offers every kind as a chip, µm among them, with nothing to open', () => {
+  it('offers every kind side by side, µm among them, with nothing to open', () => {
     const kinds = () =>
       [...element().querySelectorAll('[role="radio"]')]
         .map((chip) => chip.textContent?.trim())
         .filter((name) => !/^[0-9.]+$/.test(name ?? ''));
     expect(kinds()).toEqual(['Number', 'Clicks', 'Turns', 'µm', 'Free text']);
     expect(element().querySelectorAll('[role="radiogroup"]').length).toBe(2);
-    expect(element().querySelector('[aria-expanded]:not(.info)')).toBeNull();
+    expect(
+      element().querySelector('[aria-expanded]:not([aria-controls$="-info"])'),
+    ).toBeNull();
 
     radio('µm').click();
     expect(scales.at(-1)?.kind).toBe('micron');
@@ -241,17 +248,27 @@ describe('MillScaleComponent', () => {
     expect(element().textContent).not.toContain('Show');
   });
 
-  it('previews only the grind size card, in the middle of the scale', () => {
-    expect(
-      element().querySelector('app-grind-dial .value')?.textContent,
-    ).toContain('25');
-    expect(element().querySelectorAll('.preview-row').length).toBe(0);
+  it('shows the preview once, as the last of it', () => {
+    const sections = () => [...element().querySelectorAll('section')];
+    const previews = () =>
+      sections().map(
+        (section) => !!section.querySelector('app-mill-grind-preview'),
+      );
+    // It ends the section of the scale, and stands below the old values where there are some.
+    expect(previews()).toEqual([true]);
+    fixture.componentRef.setInput('fit', {
+      fitting: 3,
+      unfitting: 0,
+      examples: [],
+    });
+    fixture.detectChanges();
+    expect(previews()).toEqual([false, false, true]);
   });
 
-  it('keeps the kind and its settings in one card', () => {
-    const card = element().querySelector('.card');
-    expect(card?.querySelector('app-chip-group')).not.toBeNull();
-    expect(card?.querySelector('.params')).not.toBeNull();
+  it('puts its headings where the form says', () => {
+    fixture.componentRef.setInput('headingLevel', 3);
+    fixture.detectChanges();
+    expect(element().querySelector('h2')?.getAttribute('aria-level')).toBe('3');
   });
 
   it('shows the explanation behind (i) and focuses the kind on request', () => {

@@ -942,6 +942,17 @@ $bq-page: ':where(.bq-page):is(html *)';
     margin-block-start: 0;
   }
 
+  // The picture in the head of a form: another one is a new element and fades in.
+  .bq-form-picture {
+    animation: bq-form-picture-comes var(--motion-base) var(--motion-ease);
+  }
+
+  @keyframes bq-form-picture-comes {
+    from {
+      opacity: 0;
+    }
+  }
+
   // ── A form whose sections are cards of their own ──────────────────────────
   // The sheet keeps the sections apart and off its edges; a page or a column of a
   // tablet says how wide it is. A section holds its head, then its fields.
@@ -975,6 +986,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     ion-item {
       --background: transparent;
+      --min-height: var(--bq-row-height);
       --padding-start: var(--bq-section-pad);
       --inner-padding-end: var(--bq-section-pad);
       --border-color: var(--bq-card-line);

@@ -13,7 +13,6 @@ import {
   IonContent,
   IonItem,
   IonList,
-  IonListHeader,
   IonRadio,
   IonRadioGroup,
   IonSearchbar,
@@ -81,7 +80,6 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
     IonContent,
     IonItem,
     IonList,
-    IonListHeader,
     IonRadio,
     IonRadioGroup,
     IonSearchbar,
@@ -100,11 +98,12 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
     <ion-content class="bq-page">
       <app-sheet-edge />
       <ion-radio-group [value]="value()" (keydown)="chooseByKey($event)">
-        <ion-list class="bq-rows bq-choice" inset>
-          <ion-item>
+        <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+          <ion-item lines="none">
             <ion-radio
               [value]="other"
-              justify="space-between"
+              justify="start"
+              labelPlacement="end"
               (click)="choose($event, other)"
             >
               <span class="label">{{
@@ -117,25 +116,28 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
           </ion-item>
         </ion-list>
         @for (group of groups(); track group.maker) {
-          <ion-list class="bq-rows bq-choice" inset>
-            <ion-list-header>
-              <h2>{{ group.maker }}</h2>
-            </ion-list-header>
-            @for (model of group.models; track model.id) {
-              <ion-item>
-                <ion-radio
-                  [value]="model.id"
-                  justify="space-between"
-                  (click)="choose($event, model.id)"
-                >
-                  <span class="label">{{ model.name }}</span>
-                  <span class="hint">{{
-                    model.scale.key | translate: model.scale.params
-                  }}</span>
-                </ion-radio>
-              </ion-item>
-            }
-          </ion-list>
+          <h2 class="bq-section-title" [id]="headIds + $index">
+            {{ group.maker }}
+          </h2>
+          <div role="group" [attr.aria-labelledby]="headIds + $index">
+            <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+              @for (model of group.models; track model.id) {
+                <ion-item lines="none">
+                  <ion-radio
+                    [value]="model.id"
+                    justify="start"
+                    labelPlacement="end"
+                    (click)="choose($event, model.id)"
+                  >
+                    <span class="label">{{ model.name }}</span>
+                    <span class="hint">{{
+                      model.scale.key | translate: model.scale.params
+                    }}</span>
+                  </ion-radio>
+                </ion-item>
+              }
+            </ion-list>
+          </div>
         } @empty {
           <p class="empty">
             {{ 'MILL_MODEL_NONE' | translate: { query: query() } }}
@@ -151,12 +153,6 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }
-
-    h2 {
-      margin: 0;
-      font-size: var(--bq-type-caption);
-      font-weight: 600;
-    }
   `,
 })
 export class MillModelSheetComponent {
@@ -167,6 +163,7 @@ export class MillModelSheetComponent {
   public readonly value = input<string>(OTHER_MODEL);
 
   protected readonly other = OTHER_MODEL;
+  protected readonly headIds = 'mill-model-maker-';
   protected readonly query = signal('');
   private readonly language = this.translate.getCurrentLang() ?? 'en';
   private readonly matches = computed(() => modelMatches(this.query()));

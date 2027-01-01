@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   model,
   output,
   signal,
@@ -13,22 +12,17 @@ import {
 
 import { IonButton, IonIcon, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { informationCircleOutline } from 'ionicons/icons';
+import { informationCircleOutline, swapVerticalOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { ChipGroupComponent } from '../../../components/ui/chip-group/chip-group.component';
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { GrindScaleKind, IGrindScale } from '../../../interfaces/mill/iMill';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
-import {
-  formatGrind,
-  grindAt,
-  grindScaleOf,
-  grindSteps,
-} from '../../../stores/mills/grind-scale';
+import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import {
   SCALE_KINDS,
   SCALE_STEPS,
@@ -37,19 +31,35 @@ import {
 } from '../../../stores/mills/mill-form-rules';
 import { ScaleFit } from '../../../stores/mills/mill-rules';
 import { announceStep } from '../../settings/group/open-choice';
-import { GrindDialComponent } from '../grind-dial/grind-dial.component';
+import { MillGrindPreviewComponent } from './mill-grind-preview.component';
 
 const KIND_OPTIONS: ChoiceOption<GrindScaleKind>[] = SCALE_KINDS.map(
   (kind) => ({ value: kind, label: `MILL_SCALE_KIND_${kind.toUpperCase()}` }),
 );
 
+const TURN_PARTS = [
+  { key: 'turns', label: 'MILL_SCALE_TURNS', max: 20 },
+  { key: 'numbers', label: 'MILL_SCALE_NUMBERS', max: 40 },
+  { key: 'ticks', label: 'MILL_SCALE_TICKS', max: 20 },
+] as const;
+
+/** A number of the scale that is set with a stepper. */
+interface ScalePart {
+  readonly key: 'min' | 'max' | 'turns' | 'numbers' | 'ticks';
+  readonly label: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly longest: number | null;
+  readonly step: number;
+}
+
 let nextId = 0;
 
 /**
- * The scale of a grinder: the kind as chips and its settings with an
- * example in a card of fixed height, then, with `fit`, how many old grind sizes fit
- * (they are only read) with the way to those that do not, and the grind
- * size card as a live preview.
+ * The scale of a grinder as sections of its form: the kind with its settings and an
+ * example, then, with `fit`, how many old grind sizes fit (they are only read) with the
+ * way to those that do not. What it gives while brewing closes the last of them.
  */
 @Component({
   selector: 'app-mill-scale',
@@ -59,138 +69,129 @@ let nextId = 0;
     IonButton,
     IonIcon,
     IonToggle,
-    ChipGroupComponent,
+    SegmentComponent,
     StepperComponent,
-    GrindDialComponent,
+    MillGrindPreviewComponent,
   ],
   styleUrl: './mill-scale.component.scss',
   template: `
-    <div class="head">
-      <h2 class="bq-section-title">{{ 'MILL_SCALE' | translate }}</h2>
-      <button
-        type="button"
-        class="info"
-        [attr.aria-expanded]="info()"
-        [attr.aria-controls]="infoId"
-        [attr.aria-label]="'MILL_SCALE_INFO_BUTTON' | translate"
-        (click)="info.set(!info())"
-      >
-        <ion-icon name="information-circle-outline" aria-hidden="true" />
-      </button>
-    </div>
-    <div class="bq-card card">
+    <section class="bq-form-section" [attr.aria-labelledby]="titleId">
+      <div class="bq-form-section-head">
+        <h2 [id]="titleId" [attr.aria-level]="headingLevel()">
+          <ion-icon name="beanconqueror-nodo-gauge" aria-hidden="true" />{{
+            'MILL_SCALE' | translate
+          }}
+        </h2>
+        <button
+          type="button"
+          [attr.aria-expanded]="info()"
+          [attr.aria-controls]="infoId"
+          [attr.aria-label]="'MILL_SCALE_INFO_BUTTON' | translate"
+          (click)="info.set(!info())"
+        >
+          <ion-icon name="information-circle-outline" aria-hidden="true" />
+        </button>
+      </div>
       <p class="note" [id]="infoId" [hidden]="!info()">
         {{ 'MILL_SCALE_INFO' | translate }}
       </p>
-      <app-chip-group
+      <app-segment
+        #kind
         class="kinds"
-        [label]="'MILL_SCALE_KIND' | translate"
+        label="MILL_SCALE_KIND"
         [options]="kinds"
         [value]="scale().kind"
         (valueChange)="chooseKind($event)"
       />
-      <div class="params" [class.free]="scale().kind === 'text'">
-        @switch (scale().kind) {
-          @case ('text') {
-            <p class="note">{{ 'MILL_SCALE_TEXT_NOTE' | translate }}</p>
-          }
-          @case ('turns') {
-            @for (part of turnParts; track part.key) {
-              <div class="bq-stepper-row">
-                <span class="bq-stepper-label">{{
-                  part.label | translate
-                }}</span>
-                <app-stepper
-                  [label]="part.label | translate"
-                  [value]="scale()[part.key] ?? 1"
-                  [min]="1"
-                  [max]="part.max"
-                  (valueChange)="set(part.key, $event)"
-                  (announce)="announce($event)"
-                />
-              </div>
-            }
-          }
-          @default {
-            @if (steps().length > 0) {
-              <app-chip-group
-                [label]="'MILL_SCALE_STEP' | translate"
-                [options]="steps()"
-                [value]="scale().step"
-                (valueChange)="set('step', $event)"
-              />
-            }
-            <div class="bq-stepper-row">
-              <span class="bq-stepper-label">{{
-                'MILL_SCALE_FROM' | translate
-              }}</span>
+      @if (scale().kind === 'text') {
+        <p class="note">{{ textNote() | translate }}</p>
+      } @else {
+        @if (steps().length > 0) {
+          <div class="part">
+            <span class="name">{{ 'MILL_SCALE_STEP' | translate }}</span>
+            <app-segment
+              label="MILL_SCALE_STEP"
+              [options]="steps()"
+              [value]="scale().step ?? null"
+              (valueChange)="set('step', $event)"
+            />
+          </div>
+        }
+        <div class="parts">
+          @for (part of parts(); track part.key) {
+            <div class="part">
+              <span class="name">{{ part.label | translate }}</span>
               <app-stepper
-                [label]="'MILL_SCALE_FROM' | translate"
-                [value]="scale().min ?? 0"
-                [min]="0"
-                [max]="scale().max ?? 0"
-                [longest]="maxSetting()"
-                [step]="scale().step ?? 1"
-                (valueChange)="set('min', $event)"
+                [label]="part.label | translate"
+                [value]="part.value"
+                [min]="part.min"
+                [max]="part.max"
+                [longest]="part.longest"
+                [step]="part.step"
+                (valueChange)="set(part.key, $event)"
                 (announce)="announce($event)"
               />
             </div>
-            <div class="bq-stepper-row">
-              <span class="bq-stepper-label">{{
-                'MILL_SCALE_TO' | translate
-              }}</span>
-              <app-stepper
-                [label]="'MILL_SCALE_TO' | translate"
-                [value]="scale().max ?? 0"
-                [min]="scale().min ?? 0"
-                [max]="maxSetting()"
-                [step]="scale().step ?? 1"
-                (valueChange)="set('max', $event)"
-                (announce)="announce($event)"
-              />
-            </div>
-            @if (scale().kind === 'clicks') {
-              <ion-toggle
-                justify="space-between"
-                [checked]="scale().rc === true"
-                (ionChange)="set('rc', $event.detail.checked)"
-                >{{ 'MILL_SCALE_RC' | translate }}</ion-toggle
-              >
-            }
           }
+        </div>
+        @if (scale().kind === 'clicks') {
+          <ion-toggle
+            class="bq-form-toggle"
+            justify="space-between"
+            [checked]="scale().rc === true"
+            (ionChange)="set('rc', $event.detail.checked)"
+            >{{ 'MILL_SCALE_RC' | translate }}</ion-toggle
+          >
         }
-        @if (example(); as text) {
-          <p class="note example">{{ text }}</p>
-        }
-      </div>
-    </div>
-    @if (fitLines(); as lines) {
-      <h2 class="bq-section-title">{{ oldValues() }}</h2>
-      <div class="bq-card fit" role="status">
-        <p class="count">
-          <b>{{ lines.fitting.value }}</b> {{ lines.fitting.word
-          }}<span aria-hidden="true"> · </span>
-          <b>{{ lines.unfitting.value }}</b> {{ lines.unfitting.word }}
-        </p>
-        @if (lines.examples) {
-          <p class="examples">{{ lines.examples }}</p>
-        }
-      </div>
-      @if (unfitText(); as show) {
-        <ion-button
-          class="bq-text unfit"
-          fill="clear"
-          (click)="showUnfit.emit()"
-          >{{ show }}</ion-button
-        >
       }
+      @if (example(); as text) {
+        <p class="note example">{{ text }}</p>
+      }
+      @if (!fitLines()) {
+        <app-mill-grind-preview [scale]="scale()" />
+      }
+    </section>
+    @if (fitLines(); as lines) {
+      <section class="bq-form-section" [attr.aria-labelledby]="fitId">
+        <h2
+          class="bq-form-section-head"
+          [id]="fitId"
+          [attr.aria-level]="headingLevel()"
+        >
+          <ion-icon name="swap-vertical-outline" aria-hidden="true" />{{
+            oldValues()
+          }}
+        </h2>
+        <div class="note fit" role="status">
+          <p class="count">
+            <b>{{ lines.fitting.value }}</b> {{ lines.fitting.word
+            }}<span aria-hidden="true"> · </span>
+            <b>{{ lines.unfitting.value }}</b> {{ lines.unfitting.word }}
+          </p>
+          @if (lines.examples) {
+            <p class="examples">{{ lines.examples }}</p>
+          }
+        </div>
+        @if (unfitText(); as show) {
+          <ion-button
+            class="bq-secondary unfit"
+            fill="outline"
+            (click)="showUnfit.emit()"
+            >{{ show }}</ion-button
+          >
+        }
+      </section>
+      <section class="bq-form-section alone" [attr.aria-labelledby]="previewId">
+        <h2
+          class="visually-hidden"
+          [id]="previewId"
+          [attr.aria-level]="headingLevel()"
+        >
+          {{ 'MILL_SCALE_PREVIEW' | translate }}
+        </h2>
+        <app-mill-grind-preview [scale]="scale()" />
+      </section>
     }
-    <h2 class="bq-section-title">{{ 'MILL_SCALE_PREVIEW' | translate }}</h2>
-    <app-grind-dial
-      [scale]="scale()"
-      [label]="dialLabel()"
-      [(value)]="preview"
-    />
   `,
 })
 export class MillScaleComponent {
@@ -201,8 +202,10 @@ export class MillScaleComponent {
   public readonly scale = model.required<IGrindScale>();
   /** How the old grind sizes fit the scale; null for none. */
   public readonly fit = input<ScaleFit | null>(null);
-  /** Grinder and burrs, the head of the preview card. */
-  public readonly dialLabel = input('');
+  /** The grinder is stored already, maybe with grind sizes in words. */
+  public readonly editing = input(false);
+  /** The level of its headings, where it is not theirs. */
+  public readonly headingLevel = input<number | null>(null);
   /** The model of the grinder, for the example and a chosen kind. */
   public readonly model = input<
     { readonly name: string; readonly scale: IGrindScale } | undefined
@@ -211,14 +214,14 @@ export class MillScaleComponent {
   public readonly showUnfit = output<void>();
 
   protected readonly kinds = KIND_OPTIONS;
-  protected readonly infoId = `mill-scale-info-${nextId++}`;
+  private readonly id = `mill-scale-${nextId++}`;
+  protected readonly titleId = `${this.id}-title`;
+  protected readonly infoId = `${this.id}-info`;
+  protected readonly fitId = `${this.id}-fit`;
+  protected readonly previewId = `${this.id}-preview`;
   protected readonly info = signal(false);
-  protected readonly turnParts = [
-    { key: 'turns', label: 'MILL_SCALE_TURNS', max: 20 },
-    { key: 'numbers', label: 'MILL_SCALE_NUMBERS', max: 40 },
-    { key: 'ticks', label: 'MILL_SCALE_TICKS', max: 20 },
-  ] as const;
-  private readonly kindGroup = viewChild.required(ChipGroupComponent);
+  private readonly kindGroup =
+    viewChild.required<SegmentComponent<GrindScaleKind>>('kind');
 
   private readonly language = this.translate.getCurrentLang() ?? 'en';
   protected readonly steps = computed<ChoiceOption<number>[]>(() => {
@@ -244,17 +247,47 @@ export class MillScaleComponent {
         }) as string)
       : '';
   });
-  protected readonly maxSetting = computed(() =>
-    this.scale().kind === 'clicks' ? 300 : 2000,
-  );
-  /** The preview starts in the middle of the scale; it is never stored. */
-  protected readonly preview = linkedSignal(() =>
-    this.scale().kind === 'text'
-      ? ''
-      : formatGrind(
-          grindAt(Math.floor(grindSteps(this.scale()) / 2), this.scale()),
-          this.scale(),
-        ),
+  /** What is set side by side, where there is room. */
+  protected readonly parts = computed<readonly ScalePart[]>(() => {
+    const scale = this.scale();
+    if (scale.kind === 'turns') {
+      return TURN_PARTS.map((part) => ({
+        ...part,
+        value: scale[part.key] ?? 1,
+        min: 1,
+        longest: null,
+        step: 1,
+      }));
+    }
+    const { min = 0, max = 0, step = 1 } = scale;
+    const most = scale.kind === 'clicks' ? 300 : 2000;
+    const common = { longest: most, step };
+    return [
+      {
+        key: 'min',
+        label: 'MILL_SCALE_FROM',
+        value: min,
+        min: 0,
+        max,
+        ...common,
+      },
+      {
+        key: 'max',
+        label: 'MILL_SCALE_TO',
+        value: max,
+        min,
+        max: most,
+        ...common,
+      },
+    ];
+  });
+  /** A new grinder gets its scale from its model; an old one keeps its texts. */
+  protected readonly textNote = computed(() =>
+    this.editing()
+      ? 'MILL_SCALE_TEXT_NOTE'
+      : this.model()
+        ? 'MILL_SCALE_TEXT_NEW_OF_MODEL'
+        : 'MILL_SCALE_TEXT_NEW',
   );
   protected readonly oldValues = computed(() => {
     const fit = this.fit();
@@ -308,7 +341,7 @@ export class MillScaleComponent {
   });
 
   public constructor() {
-    addIcons({ informationCircleOutline });
+    addIcons({ informationCircleOutline, swapVerticalOutline });
   }
 
   /** Puts the focus on the chosen kind, e.g. after "Rebuilt?" was cancelled. */
@@ -316,7 +349,10 @@ export class MillScaleComponent {
     this.kindGroup().focus();
   }
 
-  protected chooseKind(kind: GrindScaleKind): void {
+  protected chooseKind(kind: GrindScaleKind | null): void {
+    if (kind === null) {
+      return;
+    }
     this.scale.set(scaleForKind(kind, this.scale(), this.model()?.scale));
   }
 

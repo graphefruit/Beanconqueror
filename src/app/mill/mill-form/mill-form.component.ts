@@ -17,45 +17,53 @@ import {
   form,
   FormField,
   provideSignalFormsConfig,
+  required,
   requiredError,
   validate,
 } from '@angular/forms/signals';
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonItem,
-  IonList,
   IonTextarea,
   IonToggle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronDownOutline, closeOutline } from 'ionicons/icons';
+import {
+  chevronDownOutline,
+  closeOutline,
+  documentTextOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { HeaderComponent } from '../../../components/header/header.component';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+import { CellComponent } from '../../../components/ui/cell/cell.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { HeadTypingDirective } from '../../../components/ui/detail/head-typing.directive';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
-import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
+import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -65,6 +73,11 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { changedFields } from '../../../stores/core/changed-fields';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { burrUses } from '../../../stores/mills/burr-rules';
+import {
+  millFormLine,
+  millIllustration,
+  millKind,
+} from '../../../stores/mills/mill-card-rules';
 import { MillCommands } from '../../../stores/mills/mill-commands';
 import {
   millDraft,
@@ -108,7 +121,7 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
 @Component({
   selector: 'app-mill-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   providers: [
     // Ionic copies the ng- classes of a field into the ion- classes that show
     // its error text, and drops ion- classes it did not copy.
@@ -120,9 +133,13 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     }),
   ],
   imports: [
-    OneLineDirective,
     TranslatePipe,
+    HeaderComponent,
     HeadSaveComponent,
+    HeadTypingDirective,
+    DetailHeadComponent,
+    CellComponent,
+    ThumbComponent,
     FormField,
     PhotoAddComponent,
     StepperComponent,
@@ -130,17 +147,14 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     MillBurrsComponent,
     MoreRowComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
     IonItem,
-    IonList,
     IonTextarea,
     IonToggle,
-    IonToolbar,
   ],
-  styleUrl: '../../equipment/equipment-form.scss',
+  styleUrl: './mill-form.component.scss',
   templateUrl: './mill-form.component.html',
 })
 export class MillFormComponent implements OnInit {
@@ -149,6 +163,7 @@ export class MillFormComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly announcer = inject(Announcer);
   private readonly requiredFields = inject(RequiredFields);
   private readonly millCommands = inject(MillCommands);
@@ -189,6 +204,7 @@ export class MillFormComponent implements OnInit {
   protected readonly maxSpeed = MAX_SPEED;
   protected readonly draft = linkedSignal(() => millDraft(this.mill()));
   protected readonly millForm = form(this.draft, (path) => {
+    required(path.name);
     // Only spaces are no name either.
     validate(path.name, ({ value }) =>
       isBlank(value()) ? requiredError() : undefined,
@@ -206,6 +222,28 @@ export class MillFormComponent implements OnInit {
     return entry;
   });
   protected readonly modelTaken = signal(false);
+
+  protected readonly large = largeTextOfApp();
+  protected readonly head = viewChild.required(DetailHeadComponent);
+  private readonly content = viewChild.required(IonContent);
+  protected readonly title = computed(() =>
+    this.mill() ? 'EDIT_MILL' : 'ADD_MILL',
+  );
+  protected readonly name = computed(() => this.draft().name.trim());
+  /** The first photo, which the photo field tells of as it changes. */
+  protected readonly cover = linkedSignal<string | undefined>(
+    () => this.photos().attachments[0],
+  );
+  protected readonly drawing = computed(() =>
+    millIllustration(millKind(this.draft().model)),
+  );
+  protected readonly headLines = computed(() => [
+    millFormLine(this.draft(), this.t),
+  ]);
+  protected readonly nameMissing = computed(() => {
+    const name = this.millForm.name();
+    return name.touched() && name.invalid();
+  });
 
   private readonly scaleSection = viewChild<MillScaleComponent>('scale');
 
@@ -250,7 +288,7 @@ export class MillFormComponent implements OnInit {
   protected readonly modelName = computed(
     () =>
       modelPreset(this.draft().model)?.name ??
-      (this.translate.instant('MILL_MODEL_OTHER_GRINDER') as string),
+      this.t('MILL_MODEL_OTHER_GRINDER'),
   );
   private readonly equipment = injectEquipmentForm({
     initial: () => ({
@@ -264,7 +302,9 @@ export class MillFormComponent implements OnInit {
     closed: this.closed,
     photos: () => this.photos(),
   });
-  protected readonly headingLevel = this.equipment.headingLevel;
+  /** Beside the list: its title and headings are a level lower. */
+  protected readonly inPane = !this.equipment.hostModal;
+  protected readonly sectionLevel = this.inPane ? 3 : null;
   protected readonly saving = this.equipment.saving;
   protected readonly saved = this.equipment.saved;
 
@@ -274,11 +314,11 @@ export class MillFormComponent implements OnInit {
   });
 
   public constructor() {
-    addIcons({ chevronDownOutline, closeOutline });
+    addIcons({ chevronDownOutline, closeOutline, documentTextOutline });
     // In a modal, Ionic moves the focus to the modal once it is presented
     // (ionViewDidEnter); beside the list nothing does.
     afterNextRender(() => {
-      if (!this.equipment.hostModal) {
+      if (this.inPane) {
         void this.focusField();
       }
     });
@@ -301,7 +341,7 @@ export class MillFormComponent implements OnInit {
    */
   private async focusField(): Promise<void> {
     const focus = this.focus();
-    if (!focus && !this.equipment.hostModal) {
+    if (!focus && this.inPane) {
       const title =
         this.host.nativeElement.querySelector<HTMLElement>('#mill-form-title');
       if (title) {
@@ -326,6 +366,10 @@ export class MillFormComponent implements OnInit {
   /** Beside the list: whether another grinder may replace the form. */
   public confirmLeave(): Promise<boolean> {
     return this.equipment.guard.confirmLeave();
+  }
+
+  protected toTop(): void {
+    void this.content().scrollToTop(300);
   }
 
   protected setScale(grind_scale: IGrindScale): void {
