@@ -2,20 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
   linkedSignal,
-  viewChild,
 } from '@angular/core';
 
-import {
-  IonContent,
-  IonFooter,
-  IonIcon,
-  IonModalToken,
-  IonToggle,
-} from '@ionic/angular';
+import { IonContent, IonFooter, IonIcon, IonModalToken } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { warningOutline } from 'ionicons/icons';
 
@@ -23,10 +15,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { LagCardComponent } from '../../../components/ui/lag-card/lag-card.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
-import { lagDiffers } from '../../../stores/preparations/lag-rules';
 import {
   secondsText,
   StopEntry,
@@ -45,10 +37,10 @@ import { LagTexts, STOP_OFF_KEYS } from './machine-texts';
 export type StopAnswer = StopValues & { readonly reset?: boolean };
 
 /**
- * One program in one mode: "Stop at weight" with its weight,
- * what a Sanremo program is set to at the machine, and the lag; a learned
- * lag as its card with Reset, one the user sets with a stepper. Nothing is
- * stored here; the page stores the answer on Save.
+ * One program in one mode: the weight it stops at, what a Sanremo program is set to at the
+ * machine, and the lag; a learned lag with how the last shots hit their target and Reset, one
+ * the user sets with a stepper and its factory value beside it. It knows neither the page nor
+ * the card that opens it. Nothing is stored here; the page stores the answer on Save.
  */
 @Component({
   selector: 'app-machine-stop-sheet',
@@ -59,113 +51,74 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
     SheetHeadComponent,
     TranslatePipe,
     LagCardComponent,
+    SaveLineComponent,
     StepperComponent,
     IonIcon,
-    IonToggle,
     IonContent,
     IonFooter,
   ],
   styleUrls: ['./machine-sheet.scss', './machine-stop-sheet.component.scss'],
   template: `
-    <app-sheet-head [title]="title()" (closed)="close()">
-      <span class="mode">{{ mode() }}</span>
-    </app-sheet-head>
+    <app-sheet-head [title]="title()" (closed)="close()" />
     <ion-content>
       <app-sheet-edge />
-      <div class="m-card">
-        <!-- The weight right under its switch, without a line. -->
-        <div>
-          <div class="m-row">
-            <ion-toggle
-              labelPlacement="start"
-              justify="space-between"
-              [checked]="on()"
-              (ionChange)="on.set($event.detail.checked)"
-            >
-              <span class="m-texts">
-                <span class="m-plain">{{
-                  'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate
-                }}</span>
-                @if (!on()) {
-                  <span class="m-value">{{
-                    offKey() | translate: { program: title(), ml: volume() }
-                  }}</span>
-                }
-              </span>
-            </ion-toggle>
-          </div>
-          @if (on()) {
-            <div class="stepper">
-              <app-stepper
-                [label]="'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate"
-                [value]="weight()"
-                [min]="1"
-                [max]="200"
-                [step]="0.5"
-                [fixedDecimals]="true"
-                unit="g"
-                [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
-                [language]="language()"
-                (valueChange)="weight.set($event ?? weight())"
-                (announce)="say($event)"
-              />
-              @if (startNote()) {
-                <p class="note">{{ startNote() }}</p>
-              }
-            </div>
-          }
+      <p class="mode">{{ mode() }}</p>
+      @if (!entry().lag.learned) {
+        <h2>{{ 'PREPARATION_MACHINE_STOP_START_FIXED' | translate }}</h2>
+        @if (startNote()) {
+          <p class="note">{{ startNote() }}</p>
+        }
+      }
+      <div class="part" [class.tall]="entry().lag.learned">
+        <div class="bq-stepper-row">
+          <span class="bq-stepper-label">{{
+            'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate
+          }}</span>
+          <app-stepper
+            [label]="'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate"
+            [value]="weight()"
+            [off]="!on()"
+            [min]="1"
+            [max]="200"
+            [step]="0.5"
+            unit="g"
+            [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
+            [language]="language()"
+            (valueChange)="setWeight($event)"
+            (announce)="say($event)"
+          />
+          <p class="bq-stepper-hint">
+            {{ offKey() | translate: { program: program(), ml: volume() } }}
+          </p>
         </div>
-        @if (volume(); as ml) {
-          <div class="m-row volume">
-            <span class="m-texts">
-              <span class="m-plain">{{
-                'PREPARATION_MACHINE_STOP_VOLUME' | translate
-              }}</span>
-              <span class="m-value" aria-live="polite">
-                @if (tooSmall()) {
-                  <span class="warn">
-                    <ion-icon name="warning-outline" aria-hidden="true" />
-                    {{
-                      'PREPARATION_MACHINE_STOP_VOLUME_SMALL'
-                        | translate: { ml }
-                    }}
-                  </span>
-                } @else {
-                  {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
-                }
-              </span>
-            </span>
-            <span class="ml">{{ ml }}&nbsp;ml</span>
-          </div>
-        }
-        <!-- Xenia: counting the lag in matters only while it stops. -->
-        @if (brewByWeight() !== undefined && on()) {
-          <div class="m-row">
-            <ion-toggle
-              labelPlacement="start"
-              justify="space-between"
-              [checked]="brewByWeight()"
-              (ionChange)="brewByWeight.set($event.detail.checked)"
-            >
-              <span class="m-texts">
-                <span class="m-plain">{{
-                  'PREPARATION_DEVICE.TYPE_XENIA.BREW_BY_WEIGHT_ACTIVE'
-                    | translate
-                }}</span>
-                <!-- The seconds are in the lag below it. -->
-                <span class="m-value">{{
-                  'PREPARATION_MACHINE_STOP_COUNTS_LAG' | translate
-                }}</span>
-              </span>
-            </ion-toggle>
-          </div>
-        }
       </div>
-      <!-- A lag matters only while the weight stops. -->
+      @if (volume(); as ml) {
+        <div class="part volume">
+          <span class="name">{{
+            'PREPARATION_MACHINE_STOP_VOLUME' | translate
+          }}</span>
+          <span class="bq-figure">{{ ml }}<small>&#160;ml</small></span>
+          <span class="bq-stepper-hint" aria-live="polite">
+            @if (tooSmall()) {
+              <span class="warn">
+                <ion-icon name="warning-outline" aria-hidden="true" />
+                <span>{{
+                  'PREPARATION_MACHINE_STOP_VOLUME_SMALL' | translate: { ml }
+                }}</span>
+              </span>
+            } @else {
+              {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
+            }
+          </span>
+        </div>
+      }
+      <!-- Nothing is learned without the stop; a lag of one's own keeps its place. -->
       @if (on() && entry().lag.learned) {
         <app-lag-card
-          class="m-gap"
+          plain
+          class="part"
           cardId="sheet"
+          [heading]="'MACHINE_STOP.LAG_LEARNED' | translate"
           [title]="lagTexts().title"
           [origin]="lagTexts().origin"
           [misses]="entry().lag.misses"
@@ -174,9 +127,9 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
           [resetLabel]="lagTexts().reset"
           (resetTapped)="answer(true)"
         />
-      } @else if (setsLag()) {
-        <div class="m-card m-gap">
-          <div class="stepper bq-stepper-row" #lagRow tabindex="-1">
+      } @else if (!entry().lag.learned) {
+        <div class="part">
+          <div class="bq-stepper-row">
             <span class="bq-stepper-label">{{
               'PREPARATION_MACHINE_LAG' | translate
             }}</span>
@@ -193,31 +146,29 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
               (valueChange)="lag.set($event ?? lag())"
               (announce)="say($event)"
             />
+            <p class="bq-stepper-hint">
+              {{
+                (entry().brewByWeight === false
+                  ? 'MACHINE_STOP.LAG_NEEDS_BREW_BY_WEIGHT'
+                  : 'MACHINE_STOP.FACTORY_LAG'
+                ) | translate: { seconds: resetSeconds() }
+              }}
+            </p>
           </div>
-          @if (lagChanged()) {
-            <div class="m-row">
-              <button type="button" class="m-text" (click)="resetLag()">
-                {{
-                  'PREPARATION_MACHINE_LAG_RESET'
-                    | translate: { seconds: resetSeconds() }
-                }}
-              </button>
-            </div>
-          }
         </div>
       }
     </ion-content>
-    <ion-footer class="m-foot">
-      <button type="button" class="m-primary" (click)="answer(false)">
-        {{ 'SAVE' | translate }}
-      </button>
+    <ion-footer class="ion-no-border">
+      <app-save-line detail (save)="answer(false)" />
     </ion-footer>
   `,
 })
 export class MachineStopSheetComponent {
-  /** "Program 1", or "Stop at weight" for a machine without programs. */
+  /** "P1: Barista mode", "Stop and lag". */
   public readonly title = input.required<string>();
-  /** "Barista mode" or "New brew". */
+  /** The program in a sentence, "P1". */
+  public readonly program = input('');
+  /** What it is for: "Brew · Program 1". */
   public readonly mode = input.required<string>();
   public readonly entry = input.required<StopEntry>();
   public readonly lagTexts = input.required<LagTexts>();
@@ -230,7 +181,6 @@ export class MachineStopSheetComponent {
   public readonly startNote = input('');
 
   private readonly hostModal = inject(IonModalToken, { optional: true });
-  private readonly lagRow = viewChild<ElementRef<HTMLElement>>('lagRow');
   protected readonly say = announceStep();
 
   protected readonly on = linkedSignal(() => this.entry().weight > 0);
@@ -238,9 +188,6 @@ export class MachineStopSheetComponent {
     this.entry().weight > 0 ? this.entry().weight : SWITCHED_ON_GRAMS,
   );
   protected readonly lag = linkedSignal(() => this.entry().lag.seconds);
-  protected readonly brewByWeight = linkedSignal(
-    () => this.entry().brewByWeight,
-  );
 
   /** What happens to the shot without the stop. */
   protected readonly offKey = computed(
@@ -249,28 +196,23 @@ export class MachineStopSheetComponent {
         stopOffKind(this.type(), this.entry().program, this.volume())
       ],
   );
-  /** A lag acts only while the weight stops, a Xenia's while counted in. */
-  protected readonly setsLag = computed(
-    () => this.on() && this.brewByWeight() !== false,
-  );
   protected readonly tooSmall = computed(
     () => this.on() && volumeTooSmall(this.volume(), this.weight()),
   );
   protected readonly resetSeconds = computed(() =>
     secondsText(this.entry().lag.reset, this.language()),
   );
-  protected readonly lagChanged = computed(() =>
-    lagDiffers(this.lag(), this.entry().lag.reset),
-  );
 
   public constructor() {
     addIcons({ warningOutline });
   }
 
-  /** The button goes with the change; the focus stays with the lag. */
-  protected resetLag(): void {
-    this.lag.set(this.entry().lag.reset);
-    this.lagRow()?.nativeElement.focus();
+  /** Off keeps the weight, which comes back as it is switched on again. */
+  protected setWeight(grams: number | null): void {
+    this.on.set(grams !== null);
+    if (grams !== null) {
+      this.weight.set(grams);
+    }
   }
 
   /** Answers what the sheet shows; a reset sets the learned lag back. */
@@ -278,9 +220,6 @@ export class MachineStopSheetComponent {
     const answer: StopAnswer = {
       weight: this.on() ? this.weight() : 0,
       lag: reset ? this.entry().lag.reset : this.lag(),
-      ...(this.brewByWeight() !== undefined && {
-        brewByWeight: this.brewByWeight(),
-      }),
       ...(reset && { reset }),
     };
     void closeMachineSheet(this.hostModal, answer);

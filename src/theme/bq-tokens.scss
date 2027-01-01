@@ -191,8 +191,6 @@ $bq-on-action-primary: #ffffff;
   --bq-control-toggle-off: var(--bq-surface-card);
   --bq-control-toggle-off-border: var(--bq-border-field);
   --bq-control-handle: var(--bq-text-secondary);
-  // Only the segments of the machine page still lift their chosen part.
-  --bq-shadow-segment: 0 1px 3px rgba(33, 25, 20, 0.15);
   // The five fields of the roast degree, light to dark, the same in both
   // modes; the tick on the two light ones is ink (5.1:1 at the second), on
   // the dark ones white (5.9:1 at the third).
@@ -706,7 +704,6 @@ brew-timer,
   --bq-control-toggle-off-border: var(--bq-border-field);
   --bq-control-handle: var(--bq-text-secondary);
   // A list item, not `none`: it is combined with the outline.
-  --bq-shadow-segment: 0 0 0 transparent;
 
   --bq-shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.4);
   --bq-sheet-edge: 0 -1px 0 rgba(234, 217, 196, 0.35);
@@ -1059,7 +1056,7 @@ $ink-sets:
   '--ion-color-medium', '--ion-color-inactive';
 $no-shadow-names:
   '--bq-shadow-card', '--bq-shadow-card-open', '--bq-shadow-fab',
-  '--bq-shadow-bar', '--bq-shadow-segment', '--bq-shadow-overlay';
+  '--bq-shadow-bar', '--bq-shadow-overlay';
 
 @mixin black-and-white($paper, $ink) {
   @include ionic-base($paper, $ink, $paper, $ink);

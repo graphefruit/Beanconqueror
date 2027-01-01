@@ -51,7 +51,6 @@ const K = {
   onSlot: P + 'ON_SLOT',
   notOnMachine: P + 'NOT_ON_MACHINE',
   changed: P + 'CHANGED_SINCE_UPLOAD',
-  ceilingLowered: P + 'CEILING_LOWERED_LINE',
   off: P + 'OFF',
   ml: P + 'VALUE_ML',
   seconds: P + 'VALUE_S',
@@ -284,13 +283,11 @@ export function placeText(slot: number): SrText {
     : { key: K.onKey, params: { key } };
 }
 
-/** "Med-Dark · Lever · 1:2,5 · 8 Stufen", and the ceiling when it was lowered. */
+/** "Med-Dark · Lever · 1:2,5 · 8 Stufen". */
 export function libraryLine(
   shipped: {
     readonly tag: string | null;
     readonly profile: SanremoProfile;
-    readonly ceilingLowered: boolean;
-    readonly originalCeiling: number;
   },
   language: string,
 ): SrText[] {
@@ -299,14 +296,7 @@ export function libraryLine(
     .map((tag) => tag.trim())
     .filter((tag) => tag !== '')
     .map((tag) => ({ key: K.tag, params: { tag: localRatio(tag, language) } }));
-  const parts = [...tags, stagesText(shipped.profile.stages.length)];
-  if (shipped.ceilingLowered) {
-    parts.push({
-      key: K.ceilingLowered,
-      params: { from: whole(shipped.originalCeiling / 10, language) },
-    });
-  }
-  return parts;
+  return [...tags, stagesText(shipped.profile.stages.length)];
 }
 
 /** The tags of the library are its own words; a ratio like "1:2.5" takes the decimal sign of the language. */

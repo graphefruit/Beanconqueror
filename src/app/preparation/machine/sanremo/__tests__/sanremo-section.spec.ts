@@ -207,9 +207,9 @@ describe('MachineSanremoSectionComponent', () => {
   }
 
   function rowNamed(element: HTMLElement, label: string): HTMLButtonElement {
-    return [...element.querySelectorAll<HTMLButtonElement>('.m-navrow')].find(
-      (row) => textOf(row.querySelector('.m-label')) === label,
-    );
+    return [
+      ...element.querySelectorAll<HTMLButtonElement>('app-open-row button'),
+    ].find((row) => textOf(row.querySelector('.name')) === label);
   }
 
   /** A machine that answers nothing. */
@@ -246,7 +246,7 @@ describe('MachineSanremoSectionComponent', () => {
       'on · 2 time windows · Mo–Fr 06:45',
     );
     expect(element.querySelector('#machine-sanremo-profiles')).toBeNull();
-    expect(element.querySelector('[data-care]')).toBeNull();
+    expect(element.querySelector('[id^=machine-care-]')).toBeNull();
   });
 
   it('writes the temperatures for an app language with a region, as Traditional Chinese', async () => {
@@ -297,11 +297,21 @@ describe('MachineSanremoSectionComponent', () => {
     expect(device.connectToSocket).toHaveBeenCalled();
   });
 
+  it('does not say that YOUmod is missing while the machine does not answer', async () => {
+    away();
+    telemetry.set(undefined);
+    const { element } = await render({ firmware: 'custom' });
+    const firmware = textOf(element.querySelector('app-sanremo-firmware'));
+
+    expect(firmware).not.toContain('YOUmod not detected yet');
+    expect(firmware).toContain('machine not reachable');
+  });
+
   it('shows the profiles of custom before detection and greys out care with the reason', async () => {
     const { element, fixture } = await render({ firmware: 'custom' });
 
     expect(element.querySelector('#machine-sanremo-profiles')).not.toBeNull();
-    const rows = [...element.querySelectorAll('[data-care]')];
+    const rows = [...element.querySelectorAll('[id^=machine-care-]')];
     expect(rows.map((row) => row.getAttribute('aria-disabled'))).toEqual([
       'true',
       'true',
@@ -310,13 +320,25 @@ describe('MachineSanremoSectionComponent', () => {
     ]);
     expect(textOf(rows[2])).toContain('waits for YOUmod');
 
-    element.querySelector<HTMLButtonElement>('[data-care=light]').click();
+    element.querySelector<HTMLButtonElement>('#machine-care-light').click();
     await settle(fixture);
     expect(modals.created.length).toBe(0);
     expect(device.sendYoumodCommand).not.toHaveBeenCalled();
     expect(toast.showNoteToast).toHaveBeenCalledOnceWith(
       'SANREMO_MACHINE_CARE_NOT_DETECTED',
     );
+  });
+
+  it('lets the care that needs the machine wait for it until it has answered', async () => {
+    telemetry.set(undefined);
+    device.getApiTemperature.and.returnValue(new Promise(() => undefined));
+    const { element } = await render({ firmware: 'custom' });
+    const care = (id: string) =>
+      textOf(element.querySelector(`#machine-care-${id}`));
+
+    expect(care('backflush')).toContain('waiting for the machine');
+    expect(care('purge')).toContain('waiting for the machine');
+    expect(care('light')).toContain('waits for YOUmod');
   });
 
   it('reads the machine again once Check again reached it', async () => {
@@ -359,8 +381,8 @@ describe('MachineSanremoSectionComponent', () => {
       'Set 92.0 · now 92.4 °C',
     );
     expect(
-      [...element.querySelectorAll('[data-care]')].map((row) =>
-        row.getAttribute('data-care'),
+      [...element.querySelectorAll('[id^=machine-care-]')].map((row) =>
+        row.id.replace('machine-care-', ''),
       ),
     ).toEqual(['backflush', 'purge', 'light', 'energy']);
 
@@ -379,7 +401,7 @@ describe('MachineSanremoSectionComponent', () => {
   it('starts a backflush only after the question', async () => {
     const { element, fixture } = await custom();
     const backflush = element.querySelector<HTMLButtonElement>(
-      '[data-care=backflush]',
+      '#machine-care-backflush',
     );
 
     backflush.click();
@@ -402,7 +424,7 @@ describe('MachineSanremoSectionComponent', () => {
     const { element, fixture } = await custom();
     modals.results.push({ data: 5, role: SR_APPLY });
 
-    element.querySelector<HTMLButtonElement>('[data-care=purge]').click();
+    element.querySelector<HTMLButtonElement>('#machine-care-purge').click();
     await settle(fixture);
 
     const props = modals.propsOf(SrValueSheetComponent);
@@ -421,7 +443,7 @@ describe('MachineSanremoSectionComponent', () => {
   it('sets the deck light and the energy mode, and says what went wrong', async () => {
     const { element, fixture } = await custom();
     modals.results.push({ data: 100, role: CHOSEN_ROLE });
-    element.querySelector<HTMLButtonElement>('[data-care=light]').click();
+    element.querySelector<HTMLButtonElement>('#machine-care-light').click();
     await settle(fixture);
     expect(device.sendYoumodCommand).toHaveBeenCalledWith({
       kind: 'deckLights',
@@ -435,7 +457,7 @@ describe('MachineSanremoSectionComponent', () => {
 
     device.sendYoumodCommand.and.rejectWith(new SanremoApiError('BREWING'));
     modals.results.push({ data: 'coffeeEco', role: CHOSEN_ROLE });
-    element.querySelector<HTMLButtonElement>('[data-care=energy]').click();
+    element.querySelector<HTMLButtonElement>('#machine-care-energy').click();
     await settle(fixture);
     expect(device.sendYoumodCommand).toHaveBeenCalledWith({
       kind: 'eco',
@@ -449,7 +471,9 @@ describe('MachineSanremoSectionComponent', () => {
   it('keeps backflush and purge for a machine that is on and not brewing', async () => {
     telemetry.set({ ...ON, status: 2 });
     const { element, fixture } = await custom();
-    const purge = element.querySelector<HTMLButtonElement>('[data-care=purge]');
+    const purge = element.querySelector<HTMLButtonElement>(
+      '#machine-care-purge',
+    );
 
     expect(purge.getAttribute('aria-disabled')).toBe('true');
     expect(textOf(purge)).toContain('only after switching on');
@@ -467,15 +491,25 @@ describe('MachineSanremoSectionComponent', () => {
     expect(textOf(purge)).toContain('not during a shot');
   });
 
-  it('names alarms and warnings in plain words', async () => {
+  it('tells the page of alarms and warnings, once each time they change', async () => {
     telemetry.set({ ...ON, alarms: 0x02, warnings: 0x100 });
-    const { element } = await render();
-    const report = element.querySelector('.m-state.bare');
+    const fixture = TestBed.createComponent(MachineSanremoSectionComponent);
+    fixture.componentRef.setInput('preparation', method({}));
+    const reported: unknown[] = [];
+    fixture.componentInstance.reported.subscribe((report) =>
+      reported.push(report),
+    );
+    const faults = () => reported.filter((report) => report !== undefined);
+    await settle(fixture);
+    expect(faults()).toEqual([{ alarm: true, keys: jasmine.any(Array) }]);
 
-    expect(report.getAttribute('role')).toBe('alert');
-    expect(textOf(report)).toContain('The machine reports a fault');
-    expect(textOf(report)).toContain('Water tank empty');
-    expect(textOf(report)).toContain('Low water level in the steam boiler');
+    telemetry.set({ ...ON, alarms: 0x02, warnings: 0x100, coffeeCelsius: 90 });
+    await settle(fixture);
+    expect(faults().length).toBe(1);
+
+    telemetry.set(ON);
+    await settle(fixture);
+    expect(reported.at(-1)).toBeUndefined();
   });
 
   it('greys out temperatures and schedule while the machine does not answer, with nothing old', async () => {
@@ -487,13 +521,8 @@ describe('MachineSanremoSectionComponent', () => {
 
     for (const row of [coffee, schedule]) {
       expect(row.getAttribute('aria-disabled')).toBe('true');
-      expect(textOf(row.querySelector('.m-value'))).toBe(
-        'machine not reachable',
-      );
+      expect(textOf(row.querySelector('.line'))).toBe('machine not reachable');
     }
-    expect(textOf(element)).toContain(
-      'Temperatures, steam pressure and schedule are read once',
-    );
 
     expect(coffee.hasAttribute('aria-haspopup')).toBeFalse();
     coffee.click();
@@ -517,10 +546,10 @@ describe('MachineSanremoSectionComponent', () => {
     const { element, fixture } = await render();
 
     const coffee = rowNamed(element, 'Coffee boiler');
-    expect(textOf(coffee.querySelector('.m-value'))).toBe('not readable');
+    expect(textOf(coffee.querySelector('.line'))).toBe('not readable');
     // A tap reads it again, so the row is a button that says so.
-    expect(coffee.getAttribute('aria-disabled')).toBe('false');
-    expect(coffee.getAttribute('aria-label')).toBe(
+    expect(coffee.getAttribute('aria-disabled')).toBeNull();
+    expect(textOf(coffee.querySelector('.visually-hidden'))).toBe(
       'Coffee boiler, not readable, tap to read again',
     );
     expect(coffee.hasAttribute('aria-haspopup')).toBeFalse();
@@ -591,9 +620,7 @@ describe('MachineSanremoSectionComponent', () => {
     coffee.click();
     await settle(fixture);
     // While it is asked, a tap does nothing.
-    expect(textOf(coffee.querySelector('.m-value'))).toBe(
-      'Asking the machine …',
-    );
+    expect(textOf(coffee.querySelector('.line'))).toBe('Asking the machine …');
     expect(coffee.getAttribute('aria-disabled')).toBe('true');
     coffee.click();
     await settle(fixture);
@@ -634,7 +661,7 @@ describe('MachineSanremoSectionComponent', () => {
       'SANREMO_MACHINE_AWAY',
     );
     for (const name of ['Coffee boiler', 'Group']) {
-      expect(textOf(rowNamed(element, name).querySelector('.m-value'))).toBe(
+      expect(textOf(rowNamed(element, name).querySelector('.line'))).toBe(
         'machine not reachable',
       );
     }
@@ -732,7 +759,7 @@ describe('MachineSanremoSectionComponent', () => {
     const { element } = await render();
 
     const schedule = rowNamed(element, 'Schedule');
-    expect(textOf(schedule.querySelector('.m-value'))).toBe('not readable');
+    expect(textOf(schedule.querySelector('.line'))).toBe('not readable');
     expect(textOf(rowNamed(element, 'Group'))).toContain('Set 92.0');
   });
 
@@ -746,9 +773,7 @@ describe('MachineSanremoSectionComponent', () => {
     await settle(fixture);
     const coffee = rowNamed(element, 'Coffee boiler');
     expect(coffee.getAttribute('aria-disabled')).toBe('true');
-    expect(textOf(coffee.querySelector('.m-value'))).toBe(
-      'machine not reachable',
-    );
+    expect(textOf(coffee.querySelector('.line'))).toBe('machine not reachable');
     expect(textOf(rowNamed(element, 'Schedule'))).toContain(
       'machine not reachable',
     );
@@ -768,7 +793,9 @@ describe('MachineSanremoSectionComponent', () => {
     telemetry.set(undefined);
     const { element, fixture } = await render({ firmware: 'custom' });
 
-    const light = element.querySelector<HTMLButtonElement>('[data-care=light]');
+    const light = element.querySelector<HTMLButtonElement>(
+      '#machine-care-light',
+    );
     expect(textOf(light)).toContain('machine not reachable');
     expect(light.hasAttribute('aria-haspopup')).toBeFalse();
     expect(textOf(element)).not.toContain('Temperatures and schedule work');
@@ -792,7 +819,7 @@ describe('MachineSanremoSectionComponent', () => {
     await settle(fixture);
 
     const coffee = rowNamed(element, 'Coffee boiler');
-    expect(coffee.getAttribute('aria-disabled')).toBe('false');
+    expect(coffee.getAttribute('aria-disabled')).toBeNull();
     expect(textOf(coffee)).toContain('Set 93.0 · now 93.1 °C');
     expect(textOf(rowNamed(element, 'Schedule'))).toContain('on · 2 time');
 
@@ -863,7 +890,7 @@ describe('MachineSanremoSectionComponent', () => {
     expect(device.setApiTemperature).toHaveBeenCalledWith('group', 93);
     expect(refused.status).toBe('rejected');
     fixture.detectChanges();
-    expect(textOf(rowNamed(element, 'Group').querySelector('.m-value'))).toBe(
+    expect(textOf(rowNamed(element, 'Group').querySelector('.line'))).toBe(
       'not readable',
     );
 
@@ -875,7 +902,7 @@ describe('MachineSanremoSectionComponent', () => {
     ).toBe('UNREACHABLE');
     fixture.detectChanges();
     expect(
-      textOf(rowNamed(element, 'Coffee boiler').querySelector('.m-value')),
+      textOf(rowNamed(element, 'Coffee boiler').querySelector('.line')),
     ).toBe('not readable');
   });
 

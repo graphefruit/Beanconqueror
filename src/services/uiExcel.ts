@@ -133,7 +133,7 @@ export class UIExcel {
     _build: () => WorkBook | Promise<WorkBook>,
   ): Promise<void> {
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('WAIT.EXPORT');
       try {
         await loadXlsx();
         const wb: WorkBook = await _build();
@@ -1067,6 +1067,7 @@ export class UIExcel {
   ): Promise<ExcelImportIssue[]> {
     const issues: ExcelImportIssue[] = [];
     try {
+      await this.uiAlert.showLoadingSpinner('WAIT.EXCEL_IMPORT');
       await loadXlsx();
       /* data is an ArrayBuffer */
       const wb = XLSX.read(_arrayBuffer);
@@ -1262,6 +1263,7 @@ export class UIExcel {
       );
       const storageReported = StorageClass.getMessagesShown() !== shown;
       await this.showFieldsOfImportedBeans(addedBeans);
+      await this.uiAlert.hideLoadingSpinner();
       await this.reportImport(
         toAddBeans.length,
         addedBeans.length,
@@ -1271,6 +1273,7 @@ export class UIExcel {
       );
     } catch (ex) {
       this.uiLog.error(`Excel import - Failed: ${ex?.message}`);
+      await this.uiAlert.hideLoadingSpinner();
       void this.uiAlert.showMessage(
         'ERROR_OCCURED',
         'IMPORT_UNSUCCESSFULLY',
@@ -1285,6 +1288,7 @@ export class UIExcel {
   public async importBeansByExcel(_arrayBuffer): Promise<ExcelImportIssue[]> {
     const issues: ExcelImportIssue[] = [];
     try {
+      await this.uiAlert.showLoadingSpinner('WAIT.EXCEL_IMPORT');
       await loadXlsx();
       /* data is an ArrayBuffer */
       const wb = XLSX.read(_arrayBuffer);
@@ -1536,6 +1540,7 @@ export class UIExcel {
       );
       const storageReported = StorageClass.getMessagesShown() !== shown;
       await this.showFieldsOfImportedBeans(addedBeans);
+      await this.uiAlert.hideLoadingSpinner();
       await this.reportImport(
         toAddBeans.length,
         addedBeans.length,
@@ -1548,6 +1553,7 @@ export class UIExcel {
       }
     } catch (ex) {
       this.uiLog.error(`Excel import - Failed: ${ex?.message}`);
+      await this.uiAlert.hideLoadingSpinner();
       void this.uiAlert.showMessage(
         'ERROR_OCCURED',
         'IMPORT_UNSUCCESSFULLY',

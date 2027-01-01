@@ -366,7 +366,7 @@ describe('UIImage choosing a photo', () => {
     spyOn(FilePickerWeb.prototype, 'pickFiles').and.rejectWith(cause);
 
     await expectAsync(uiImage.choosePhoto()).toBeRejectedWith(cause);
-    expect(uiAlert.showLoadingSpinner).not.toHaveBeenCalled();
+    expect(uiAlert.showLoadingCount).not.toHaveBeenCalled();
   });
 });
 
@@ -438,7 +438,7 @@ describe('UIImage choosing a photo on iOS', () => {
     spyOn(FilePickerWeb.prototype, 'pickImages').and.rejectWith(cause);
 
     await expectAsync(uiImage.choosePhoto()).toBeRejectedWith(cause);
-    expect(uiAlert.showLoadingSpinner).not.toHaveBeenCalled();
+    expect(uiAlert.showLoadingCount).not.toHaveBeenCalled();
   });
 });
 

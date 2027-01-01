@@ -142,11 +142,11 @@ test('what runs turns its bean, and says it by its word alone with less motion',
   );
   await startAppWith(page, data);
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+    page.getByRole('heading', { level: 2, name: 'Sanremo YOU' }),
   ).toBeVisible();
   // The machine takes its time from now on, so the test of it keeps running.
   await page.route(`${SANREMO_URL}/**`, () => undefined);
-  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await page.getByRole('button', { name: /^Check connection/ }).click();
   const step = page
     .getByRole('list', { name: 'Test steps' })
     .getByRole('listitem')

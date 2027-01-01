@@ -6,6 +6,8 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideIonicAngular } from '@ionic/angular';
+
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import german from '../assets/i18n/de.json';
@@ -35,7 +37,13 @@ export class DrawnPart<H extends PageOfPart> {
   ): Promise<void> {
     TestBed.configureTestingModule({
       imports: [host],
-      providers: [provideTranslateService(), ...providers],
+      providers: [
+        // Without a mode, which another test may or may not have set before, the parts of
+        // Ionic have no styles and grow with their words.
+        provideIonicAngular({ mode: 'md' }),
+        provideTranslateService(),
+        ...providers,
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', german);

@@ -78,8 +78,7 @@
 <ion-footer class="ion-no-border">
   <div class="sr-foot">
     @if (count() > 1) {
-      <ion-button class="bq-text danger" fill="clear" (click)="remove($event.target)">
-        <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
+      <ion-button class="bq-secondary danger" fill="outline" (click)="remove($event.target)">
         {{ 'SANREMO_PROFILE_DELETE_STAGE' | translate }}
       </ion-button>
     }

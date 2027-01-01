@@ -15,7 +15,7 @@ import { closeSrSheet, openSrSheet, SR_APPLY } from './sr-sheet';
 
 /**
  * A question before something is overwritten or deleted: what happens, and
- * "Cancel" beside the answer. The focus starts on "Cancel", the safe answer.
+ * "Cancel" below the answer. The focus starts on "Cancel", the safe answer.
  */
 @Component({
   selector: 'app-sr-confirm-sheet',
@@ -39,21 +39,21 @@ import { closeSrSheet, openSrSheet, SR_APPLY } from './sr-sheet';
       </div>
     </ion-content>
     <ion-footer class="ion-no-border">
-      <div class="sr-foot">
-        <ion-button
-          class="bq-secondary"
-          fill="outline"
-          data-sr-focus
-          (click)="close($event.target)"
-        >
-          {{ 'CANCEL' | translate }}
-        </ion-button>
+      <div class="sr-foot question">
         <ion-button
           class="bq-primary main"
           color="accent"
           (click)="close($event.target, true)"
         >
           {{ confirm() }}
+        </ion-button>
+        <ion-button
+          class="bq-text quiet"
+          fill="clear"
+          data-sr-focus
+          (click)="close($event.target)"
+        >
+          {{ 'CANCEL' | translate }}
         </ion-button>
       </div>
     </ion-footer>

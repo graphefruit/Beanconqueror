@@ -62,7 +62,6 @@ import { MillDetailComponent } from './mill-detail.component';
       @if (mill(); as shown) {
         <app-mill-detail
           [mill]="shown"
-          [heading]="shown.name"
           (edit)="edit($event)"
           (changeBurrs)="menu.changeBurrs(shown)"
         />

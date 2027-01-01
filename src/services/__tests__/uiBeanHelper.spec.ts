@@ -175,7 +175,7 @@ describe('UIBeanHelper', () => {
         Promise.resolve(`downloaded-${requests.length}${_ending}`),
       );
     const alert = {
-      showLoadingSpinner: () => step('spinner'),
+      showLoadingSpinner: (key: string) => step(key),
       hideLoadingSpinner: () => step('spinner hidden'),
       showMessage,
     };
@@ -617,7 +617,7 @@ describe('UIBeanHelper', () => {
       ]);
       expect(trackEvent.calls.allArgs()).toEqual([['QR', 'SCAN_SUCCESSFULLY']]);
       expect(steps).toEqual([
-        'spinner',
+        'WAIT.BEAN',
         'spinner hidden',
         'create bean-form',
         'present bean-form',
@@ -663,7 +663,7 @@ describe('UIBeanHelper', () => {
 
       expect(createModal).not.toHaveBeenCalled();
       expect(showMessage.calls.allArgs()).toEqual([ERROR_MESSAGE]);
-      expect(steps).toEqual(['spinner', 'spinner hidden', 'message']);
+      expect(steps).toEqual(['WAIT.BEAN', 'spinner hidden', 'message']);
     });
 
     itKnownWrong(
