@@ -79,7 +79,7 @@ ion-icon {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--bq-space-1) * 1.5);
-  margin-inline-start: var(--bq-space-1);
+  margin-inline-start: var(--bq-space-3);
   font-size: var(--bq-type-label);
   font-weight: 500;
 
@@ -87,6 +87,7 @@ ion-icon {
 }
 
 .note.quiet {
+  margin-inline-start: var(--bq-space-2);
   color: var(--bq-text-secondary);
 
   &::before {

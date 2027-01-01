@@ -54,9 +54,7 @@ let nextId = 0;
             <span class="count">· {{ count() }}</span>
           }
           @if (note()) {
-            &ngsp;<span class="note" [class.quiet]="quietNote()">{{
-              note()
-            }}</span>
+            <span class="note" [class.quiet]="quietNote()">{{ note() }}</span>
           }
         </span>
         <ion-icon

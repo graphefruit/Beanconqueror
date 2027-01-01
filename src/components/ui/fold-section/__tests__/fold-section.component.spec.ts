@@ -215,6 +215,9 @@ describe('FoldSectionComponent on a page', () => {
     const note = page().querySelector('.note');
     expect(note.textContent.trim()).toBe('installed');
     expect(getComputedStyle(note, '::before').borderRadius).not.toBe('0px');
+    // The dot stands 12 after the count, where both have room in one line.
+    page().style.width = '390px';
+    expect(box('.note').left - box('.count').right).toBeCloseTo(12, 0);
     expect(accessibleName(key())).toBe(
       'SSP High Uniformity, 7 beans, installed',
     );
