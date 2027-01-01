@@ -366,7 +366,7 @@ export class MillDetailComponent {
   /** "23 beans · 12.4 kg ground": the different beans and what was ground of them. */
   protected readonly used = computed(() => {
     const usage = this.millUsage();
-    const beans = [...(usage?.beans ?? [])].filter((bean) => !!bean).length;
+    const beans = usage?.beans.size ?? 0;
     return [
       beans > 0 ? this.counted('PREPARATION_DETAIL_BEANS', beans) : '',
       this.kilogramsText(usage?.grindWeight ?? 0),
