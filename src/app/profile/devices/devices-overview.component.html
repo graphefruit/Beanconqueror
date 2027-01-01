@@ -1,21 +1,20 @@
 <app-section-card icon="bluetooth-outline" [heading]="'DEVICES.SECTION.BLUETOOTH' | translate">
 <ion-list class="bq-rows" inset>
   @for (row of bluetoothRows(); track row.kind) {
-  <ion-item detail="true" [attr.data-pane-page]="row.page" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+  <ion-item detail="true" [attr.data-pane-page]="row.page" [attr.aria-label]="row.said" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+    <ion-icon slot="start" class="device-sign" [class.on]="row.isConnected" [name]="row.icon" aria-hidden="true" />
     <ion-label class="ion-text-wrap">
-      {{ row.title | translate }}
-      <!-- No dot for the state; the device in the form of its sheet, "BOOKOO_SC · 3F2A · connected". -->
-      <p class="bq-state bq-state--value">
-        @if (row.connection === "none") {
-        {{ row.line }}
+      <!-- The state is read last and stands at the end of the line of the kind, or below it where both do not fit. -->
+      <div class="device-row">
+        <span>{{ row.title }}</span>&ngsp;
+        @if (row.word) {
+        <p class="bq-state bq-state--value"><span class="device-name">{{ row.name }}</span> · {{ row.short }}</p>&ngsp;
         } @else {
-        <!-- In spans: the name keeps to one line, the id and state follow it. -->
-        <span class="device-name bq-oneline" [title]="row.name">{{ row.name }}</span><span> · {{ row.lead }}@if (row.word) {<span class="bq-state-word">{{ row.word }}</span>}</span>
+        <p class="bq-state bq-state--value">{{ row.name }}</p>
         }
-      </p>
-      @if (row.count > 1) {
-      <p class="bq-state">{{ "DEVICES.SCALES" | pluralKey: row.count | translate: { count: row.count } }}</p>
-      }
+        @if (row.scales) {<p class="bq-state bq-state--value">{{ row.scales }}</p>&ngsp;}
+        @if (row.word) {<app-standing [on]="row.isConnected" [word]="row.word" />}
+      </div>
     </ion-label>
   </ion-item>
   }

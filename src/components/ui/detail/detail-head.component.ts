@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -11,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { shownLevel } from '../../../app/settings/group/section-title.component';
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
@@ -40,7 +42,7 @@ export interface DetailHeadPart {
 @Component({
   selector: 'app-detail-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardSignComponent],
+  imports: [CardSignComponent, NgTemplateOutlet],
   styleUrl: './detail-head.component.scss',
   host: {
     class: 'bq-on-head',
@@ -53,10 +55,19 @@ export interface DetailHeadPart {
         ><ng-content select="[bqLead]"
       /></span>
       <div class="words">
-        <h2 class="name" [attr.id]="titleId()">
+        <ng-template #called>
           <!-- prettier-ignore -->
           @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
-        </h2>
+        </ng-template>
+        @if (level() > 2) {
+          <h3 class="name" [attr.id]="titleId()">
+            <ng-container [ngTemplateOutlet]="called" />
+          </h3>
+        } @else {
+          <h2 class="name" [attr.id]="titleId()">
+            <ng-container [ngTemplateOutlet]="called" />
+          </h2>
+        }
         @for (line of shownLines(); track $index) {
           <p class="lines">
             @for (part of line; track $index; let last = $last) {
@@ -86,6 +97,9 @@ export class DetailHeadComponent {
 
   /** Whether it has rolled away under the bar, which then says its name. */
   public readonly rolled = rollsAwayUnderBar(this).rolled;
+
+  /** Its page stands below the title of a pane, so the name is a heading below that. */
+  protected readonly level = shownLevel(signal(2));
 
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
   protected readonly shownLines = computed(() =>

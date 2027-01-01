@@ -129,7 +129,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   ]);
   await expect(
     group.getByRole('button', { name: /^Scale/ }),
-  ).toHaveAccessibleName(/DECENT · EE01 · not connected/);
+  ).toHaveAccessibleName('Scale, DECENT, EE01, not connected');
   await expect(
     group.getByRole('button', { name: /^Thermometer/ }),
   ).toHaveAccessibleName(/Not set up/);
@@ -316,7 +316,7 @@ test('a device page starts its head at the edge of its cards, starts its rows at
   }
 });
 
-test('the devices group starts every row with its name at one edge and lists no machine, the method tiles of Fields stay 40', async ({
+test('the devices group puts a sign before each kind, starts the names of a card at one edge and lists no machine, the method tiles of Fields stay 40', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -328,17 +328,14 @@ test('the devices group starts every row with its name at one edge and lists no 
   await expect(group.getByRole('button', { name: /^Scale/ })).toBeVisible();
   // A machine is connected on its method, not here.
   await expect(group.getByText(/Sanremo/)).toHaveCount(0);
-  expect(
-    await group.evaluate(
-      (root) => root.querySelectorAll('ion-list.bq-rows [slot="start"]').length,
-    ),
-  ).toBe(0);
   const starts = await deviceRowNameStarts(page);
-  expect(Object.keys(starts)).toEqual(
-    expect.arrayContaining(['Scale', 'Refractometer', 'Known devices']),
-  );
-  for (const [row, start] of Object.entries(starts)) {
-    expect(start, row).toBeCloseTo(starts['Scale'], 0);
+  const kinds = ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'];
+  // 16 to the edge of the card, a place of 40 for the sign and 12 to the name.
+  for (const kind of kinds) {
+    expect(starts[kind], kind).toBeCloseTo(68, 0);
+  }
+  for (const row of ['Known devices', 'Live graph']) {
+    expect(starts[row], row).toBeCloseTo(16, 0);
   }
 
   await openFromProfile(page, 'Fields');
@@ -432,7 +429,7 @@ test('a saved scale offers Connect, not Disconnect, and is forgotten from the sh
 
   await scale
     .getByRole('button', {
-      name: 'DECENT, EE01, not connected, Rename · Forget',
+      name: 'Rename · Forget',
     })
     .click();
   const sheet = page.getByRole('dialog', { name: 'DECENT' });

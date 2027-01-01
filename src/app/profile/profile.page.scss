@@ -59,6 +59,12 @@
     padding: var(--bq-space-1);
   }
 
+  // On the ground of the head below it, which goes on up to the edge of the pane.
+  .pane-head.bq-on-head {
+    position: relative;
+    z-index: 1;
+  }
+
   .pane-action {
     min-width: var(--bq-touch-target);
     height: var(--bq-touch-target);

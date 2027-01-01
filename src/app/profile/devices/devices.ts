@@ -1,10 +1,11 @@
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { AppText } from '../../../interfaces/i18n/appText';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import { DeviceConnection } from '../../../stores/settings/device-rules';
 import {
   readSetups,
   ScaleSetupSettings,
-  scaleTitle,
 } from '../../../stores/settings/scale-role-rules';
 import { SETTINGS_PATH } from '../../../stores/settings/settings-registry';
 
@@ -57,13 +58,32 @@ export const DEVICE_KIND_TITLE: Readonly<Record<KnownDeviceKind, string>> = {
   [BluetoothTypes.TDS]: 'DEVICES.KIND.REFRACTOMETER',
 };
 
-/** The sign of each kind; a refractometer has none of its own yet. */
+/** The sign of each kind. */
 export const DEVICE_KIND_ICON: Readonly<Record<KnownDeviceKind, string>> = {
   [BluetoothTypes.SCALE]: 'beanconqueror-nodo-kitchen-scale',
   [BluetoothTypes.PRESSURE]: 'beanconqueror-nodo-gauge',
   [BluetoothTypes.TEMPERATURE]: 'beanconqueror-nodo-thermometer',
   [BluetoothTypes.TDS]: 'beanconqueror-nodo-pipette',
 };
+
+/** How a device that is set up stands, in a word. */
+export const DEVICE_STATE_WORD: Readonly<
+  Record<Exclude<DeviceConnection, 'none'>, string>
+> = {
+  connected: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+  saved: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
+};
+
+/** What stands below the name of a device: the end of its id, its battery once it told it. */
+export function deviceDetails(
+  text: AppText,
+  short: string,
+  battery: number | undefined,
+): string[] {
+  return battery === undefined
+    ? [short]
+    : [short, text('DEVICES.STATE.BATTERY', { percent: battery })];
+}
 
 /** The page of each of two scales, in the order they are set up. */
 export const SCALE_SETUP_PAGES: readonly DevicePage[] = ['waage-1', 'waage-2'];
@@ -91,17 +111,6 @@ export function scaleSettingTarget(
     ? readSetups(settings).findIndex((setup) => setup.role === 'all')
     : -1;
   return index < 0 ? undefined : { page: SCALE_SETUP_PAGES[index], control };
-}
-
-/** The title of a page: a translation key, for a page of one scale its name. */
-export function devicePageTitle(
-  page: DevicePage,
-  settings: ScaleSetupSettings,
-  titles: Readonly<Record<DevicePage, string>>,
-): string {
-  const index = SCALE_SETUP_PAGES.indexOf(page);
-  const setup = index < 0 ? undefined : readSetups(settings)[index];
-  return setup ? scaleTitle(settings, setup.id) : titles[page];
 }
 
 /** The state line of the live graph row: whether it fills the screen on start. */

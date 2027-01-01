@@ -463,10 +463,12 @@ export async function deviceRowNameStarts(
       [...group.querySelectorAll('ion-list.bq-rows ion-item')]
         .filter((item) => item.querySelector(':scope > ion-label'))
         .map((item) => {
+          // The row of a device names its kind in the first line of a block.
           const label = item.querySelector('ion-label')!;
+          const name = label.querySelector('.device-row > span') ?? label;
           const card = item.closest('ion-list.bq-rows')!;
           return [
-            label.firstChild!.textContent!.trim(),
+            name.firstChild!.textContent!.trim(),
             label.getBoundingClientRect().left -
               card.getBoundingClientRect().left,
           ];

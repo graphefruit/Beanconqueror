@@ -98,17 +98,17 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete\/waage-2$/);
   // The scale page stays below until the new page slid in.
   await expect(
-    page.getByRole('heading', { level: 1, name: 'LUNAR-F', exact: true }),
+    page.getByRole('heading', { level: 2, name: 'LUNAR-F', exact: true }),
   ).toBeVisible();
-  // The status card opens renaming and forgetting.
-  const card = devicePage(page).getByRole('button', {
-    name: 'LUNAR-F, EE0F, not connected, Rename · Forget',
-  });
-  await expect(card).toBeVisible();
   await expect(
-    devicePage(page).getByText('EE0F · not connected'),
+    devicePage(page).getByText('not connected', { exact: true }),
   ).toBeVisible();
-  await expect(devicePage(page).getByText('Rename · Forget')).toBeVisible();
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
+  ).toHaveAccessibleDescription('Connecting disconnects the other scale.');
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Rename · Forget' }),
+  ).toBeVisible();
 
   await devicePage(page)
     .getByRole('button', { name: /^Use for/ })
@@ -193,7 +193,7 @@ test('a scale from before two scales is the one for everything, and nothing is w
   // Its values are on its page, without a role to choose.
   await scaleRows(page).first().click();
   await expect(
-    devicePage(page).getByText('EE0E · not connected'),
+    devicePage(page).getByText('not connected', { exact: true }),
   ).toBeVisible();
   await expect(
     devicePage(page).getByRole('slider', { name: /command delay/i }),

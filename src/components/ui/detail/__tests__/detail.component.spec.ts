@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { HEADING_OFFSET } from '../../../../app/settings/group/section-title.component';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { DetailBarComponent } from '../detail-bar.component';
 import { DetailGroupComponent } from '../detail-group.component';
@@ -57,6 +58,13 @@ class HostComponent {
   `,
 })
 class PageHostComponent {}
+
+@Component({
+  imports: [DetailHeadComponent],
+  providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
+  template: `<app-detail-head name="Kiambu AA" />`,
+})
+class PaneHostComponent {}
 
 describe('detail building blocks', () => {
   beforeEach(() => {
@@ -152,6 +160,17 @@ describe('detail building blocks', () => {
     expect(head.querySelector('h2 button')).toBeNull();
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
     expect(head.classList).not.toContain('bare');
+  });
+
+  it('makes the name a heading below the title of a pane that its page stands in', async () => {
+    const fixture = TestBed.createComponent(PaneHostComponent);
+    await fixture.whenStable();
+    const name = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head .name',
+    );
+
+    expect(name.tagName).toBe('H3');
+    expect(name.textContent.trim()).toBe('Kiambu AA');
   });
 
   it('keeps no place for marks that there are none of', async () => {
