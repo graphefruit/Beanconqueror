@@ -2103,6 +2103,10 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding: 0;
     overflow-wrap: break-word;
     hyphens: auto;
+    // As in every page.
+    hyphenate-limit-chars: 10 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
   }
 
   &::part(header) {
