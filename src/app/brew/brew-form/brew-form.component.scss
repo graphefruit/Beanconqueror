@@ -63,6 +63,8 @@ app-note-line {
   }
 
   app-brew-choices {
+    --brew-rows-corner: 0;
+
     margin-block-start: var(--bq-space-2);
   }
 }

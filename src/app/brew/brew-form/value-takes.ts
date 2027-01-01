@@ -144,11 +144,10 @@ export class ValueTakes {
   ): void {
     const parts = beanPartsOfBrew(this.brew.entry().draft.values);
     const isAlone = at === undefined;
-    const { bean } = parts[at ?? 0];
     const { grams, note, reading, minus } = this.weighing.take(
       field,
-      bean,
-      isAlone,
+      parts.map(({ bean }) => bean),
+      at ?? 0,
       onScale,
     );
     if (isAlone) {

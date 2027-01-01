@@ -1,7 +1,10 @@
 import { computed, inject, Injectable } from '@angular/core';
 
 import type { BeanPartWeight } from '../../../stores/brews/brew-bean-form-rules';
-import { beanPartsOfBrew } from '../../../stores/brews/brew-bean-rules';
+import {
+  beanPartsOfBrew,
+  doseOfPart,
+} from '../../../stores/brews/brew-bean-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../stores/brews/field-view';
 import {
@@ -15,6 +18,7 @@ import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
+import { BrewFormSources } from './brew-form-sources';
 import { BrewNeeds } from './brew-needs';
 import { FieldAnswers } from './field-answers';
 import type { BrewChoices } from './head/bean-amounts';
@@ -41,6 +45,7 @@ export class BrewFormChoices {
   private readonly devices = inject(BrewFormDevices);
   private readonly answers = inject(FieldAnswers);
   private readonly needs = inject(BrewNeeds);
+  private readonly stored = inject(BrewFormSources);
   private readonly shownMachine = shownMachine();
 
   private readonly values = computed(() => this.brew.entry().draft.values);
@@ -67,6 +72,10 @@ export class BrewFormChoices {
     const parts = beanPartsOfBrew(this.values());
     const weights = WEIGHTS.filter((key) => this.has(key));
     const mill = this.facts.mill();
+    // Also one that was deleted, or is still to be chosen, keeps the grams that it has.
+    const isWeighed = beans.map(
+      ({ bean }, at) => bean !== '' || doseOfPart(parts[at]) > 0,
+    );
     return {
       beans: beans.map((line, at) => ({
         choice: beanRow(
@@ -74,11 +83,13 @@ export class BrewFormChoices {
           { at, count: beans.length, isAnyThere: offered.bean },
           t,
         ),
-        amounts: line.bean
+        amounts: isWeighed[at]
           ? weights.map((key) => this.weightOf(key, beans.length > 1, at))
           : [],
       })),
-      sums: beans[0]?.bean ? beanSums(parts, weights, { t, language }) : {},
+      sums: isWeighed.includes(true)
+        ? beanSums(parts, weights, { t, language })
+        : {},
       method: methodRow(
         this.facts.method() && this.method(),
         {
@@ -99,7 +110,7 @@ export class BrewFormChoices {
               burrIdOfBrew(mill, this.values()) ===
                 installedBurr(mill)?.config.uuid,
             lastGrind: this.lastGrind(),
-            isNew: this.facts.grindHistory().length === 0,
+            isNew: !this.isUsedTogether(),
           },
           t,
         ),
@@ -130,12 +141,23 @@ export class BrewFormChoices {
       return undefined;
     }
     const isBusy = this.devices.facts().machine?.connected === undefined;
-    return {
-      state: isBusy
-        ? this.facts.words().t('BREW_HEAD.CONNECTING')
-        : stands.state,
-      isBusy,
-    };
+    const { t } = this.facts.words();
+    // That it is on goes without saying.
+    const state = stands.isOn
+      ? t('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')
+      : stands.state;
+    return { state: isBusy ? t('BREW_HEAD.CONNECTING') : state, isBusy };
+  }
+
+  /** Some brew was made with this bean, method and grinder, also if nobody noted down how fine. */
+  private isUsedTogether(): boolean {
+    const { bean, method_of_preparation: method, mill } = this.values();
+    return this.stored.brewsWithBean(bean).some((entry) => {
+      const brew = entry as Partial<
+        Record<'mill' | 'method_of_preparation', unknown>
+      > | null;
+      return brew?.mill === mill && brew?.method_of_preparation === method;
+    });
   }
 
   private lastGrind(): string | undefined {

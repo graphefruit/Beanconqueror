@@ -75,23 +75,42 @@ describe('a brew that lacks something', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the form of the first one and goes on with what was set up there', async () => {
-    await openWith({ mills: [] });
-    const { mills } = kitchen();
-    const setup = TestBed.inject(BrewSetup);
-    const add = spyOn(setup, 'add').and.callFake(() => {
-      form.setUp({ mills });
-      return Promise.resolve();
+  for (const [kind, at, key, step] of [
+    ['bean', 0, 'beans', 'bean'],
+    ['method', 1, 'methods', 'preparation'],
+    ['mill', 2, 'mills', 'mill'],
+  ] as const) {
+    it(`opens the form of the first ${kind} and goes on with what was set up there`, async () => {
+      await openWith({ [key]: [], brews: [] });
+      const first = kitchen()[key][0];
+      const isMissing = () => names()[at].startsWith('Add a ');
+      expect(isMissing()).toBeTrue();
+      const add = spyOn(TestBed.inject(BrewSetup), 'add').and.callFake(() => {
+        form.setUp({ [key]: [first] });
+        return Promise.resolve();
+      });
+
+      form.find(`app-brew-choice button.${kind}`).click();
+      for (let i = 0; i < 40 && isMissing(); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await form.drawn();
+      }
+
+      expect(add).toHaveBeenCalledOnceWith(step);
+      expect(names()[at]).toBe(first.name);
     });
+  }
 
-    form.find('app-brew-choice button.mill').click();
-    for (let i = 0; i < 40 && names()[2] === 'Add a grinder'; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      await form.drawn();
-    }
+  it('leads there from the live view as well', async () => {
+    await openWith({ mills: [] });
+    form.get(BrewFormActions).run({ do: 'live' });
+    await form.drawn();
 
-    expect(add).toHaveBeenCalledOnceWith('mill');
-    expect(names()[2]).toBe(mills[0].name);
+    form.get(BrewFormActions).run({ do: 'press', action: 'start' });
+    await form.settled();
+
+    expect(form.find('app-live-view').inert).toBeTrue();
+    expect(focused()).toContain('mill');
   });
 
   it('starts at once where it has everything', async () => {

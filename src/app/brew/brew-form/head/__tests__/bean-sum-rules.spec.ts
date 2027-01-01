@@ -17,7 +17,7 @@ describe('what stands below the beans of a brew', () => {
     beanSums(parts, BOTH, words).grinding;
 
   it('is what stays in the grinder, only where each bean has both weights', () => {
-    expect(grinding(part(18, 20))).toBe('BREW_HEAD.GRIND_LOSS 2\u00a0g');
+    expect(grinding(part(18, 20))).toBe('BREW_HEAD.GRIND_LOSS 2,0\u00a0g');
     expect(grinding(part(10, 11), part(8, 8.5))).toBe(
       'BREW_HEAD.GRIND_LOSS 1,5\u00a0g',
     );

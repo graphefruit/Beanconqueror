@@ -36,7 +36,7 @@ import type { ChoiceView } from './choice-view';
             <app-brew-choice
               [choice]="bean.choice"
               [locked]="locked()"
-              [sortStays]="all.beans.length > 1"
+              sortStays
               (tapped)="open(bean.choice, at)"
             />
             @if (bean.amounts.length > 0) {
@@ -53,7 +53,7 @@ import type { ChoiceView } from './choice-view';
           </div>
         }
         @if (all.sums.together || all.sums.grinding) {
-          <div class="sums">
+          <div class="sums" [class.of-one]="all.beans.length === 1">
             @if (all.sums.together; as sums) {
               <p class="together">
                 <span class="first">{{

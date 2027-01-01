@@ -31,6 +31,7 @@ import { currentMainNavItem } from './support/navigation';
 import { chooseRange, statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
+import { NEW_BREW } from './tools/new-brew';
 
 /**
  * The Home tab: the method to repeat, the three newest brews, the beans almost
@@ -231,11 +232,16 @@ test.describe('with the largest text on the smallest phone', () => {
     await startOnDashboard(page, data);
 
     await tapAddBrew(page);
+    // The form that is built anew opens, and leads there by its first row.
     const question = page.getByRole('alertdialog', {
       name: /^Still missing: Bean/,
     });
     // Longer than the screen, so its button has to be scrolled to.
-    await question.getByRole('button', { name: 'Add bean' }).click();
+    await (
+      NEW_BREW
+        ? page.getByRole('button', { name: 'Add a bean' })
+        : question.getByRole('button', { name: 'Add bean' })
+    ).click();
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Add bean' }),

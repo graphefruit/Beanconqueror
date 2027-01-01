@@ -95,7 +95,7 @@ export class BrewChoiceComponent {
   public readonly choice = input.required<ChoiceView>();
   /** From the tap on "Start" until the shot is over. */
   public readonly locked = input(false, { transform: booleanAttribute });
-  /** What it is stands above the name also in a narrow row, as it tells several apart. */
+  /** What it is stands above the name also in a narrow row, where it can tell several apart. */
   public readonly sortStays = input(false, { transform: booleanAttribute });
   public readonly tapped = output();
 

@@ -91,6 +91,31 @@ describe('a weight taken from the scale', () => {
     expect(doses().map(({ text }) => text)).toEqual(['11', '8,5']);
   });
 
+  it('goes on in the place of a bean that another one has taken, and of one that is back', async () => {
+    const editor = form.get(BrewEntryEditor);
+    const doses = () =>
+      form.brew.entry().draft.values.bean_parts?.map((one) => one.grind_weight);
+    form.session.send({ onScale: 10 });
+    await take({});
+    editor.addBean('brazil');
+    form.session.send({ onScale: 18 });
+    await take({ bean: 1 });
+    expect(doses()).toEqual([10, 8]);
+
+    // It is poured out of the cup, and the other one in.
+    editor.chooseBean('sidamo', 1);
+    form.session.send({ onScale: 10 });
+    form.session.send({ onScale: 19 });
+    await take({ bean: 1 });
+    expect(doses()).toEqual([10, 9]);
+
+    editor.removeBean(0);
+    editor.undoChoice();
+    form.session.send({ onScale: 20 });
+    await take({ bean: 1 });
+    expect(doses()).toEqual([10, 10]);
+  });
+
   it('counts from nothing again once the scale was away', async () => {
     form.session.send({ onScale: 12 });
     await take({});

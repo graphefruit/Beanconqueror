@@ -75,7 +75,8 @@ export function brewBeanLines(
   sources: BeanLineSources,
 ): BeanLine[] {
   const { beanOf, usageOf, titlesOf, isToCome } = sources;
-  const parts = beanPartsOfBrew(brew, { has: (uuid) => !!beanOf(uuid) });
+  // Each that is gone has a line of its own, in whose place its grams stand.
+  const parts = beanPartsOfBrew(brew);
   const titles = titlesOf(parts);
   return parts.map((part, index) => {
     const bean = beanOf(part.bean);

@@ -92,7 +92,8 @@ app-thumb {
 
 .sign {
   justify-self: center;
-  font-size: 1.25rem;
+  width: calc(var(--bq-space-1) * 5);
+  height: calc(var(--bq-space-1) * 5);
   color: var(--bq-text-accent);
 }
 

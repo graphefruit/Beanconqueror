@@ -13,7 +13,7 @@
 
 .rows {
   overflow: hidden;
-  border-radius: var(--bq-radius-tile);
+  border-radius: var(--brew-rows-corner, var(--bq-radius-tile));
   background: var(--brew-rows-line, var(--bq-card-line));
 }
 
@@ -51,7 +51,7 @@
 }
 
 // Below a single bean it belongs to the two weights.
-.bean-row:only-of-type + .sums {
+.sums.of-one {
   margin-block-start: calc(var(--bq-space-1) / -4);
   padding-block-start: 0;
 }
@@ -80,6 +80,7 @@
 @container (width < 15.25em) {
   .amounts {
     grid-auto-flow: row;
+    padding-inline: var(--bq-space-3);
   }
 }
 

@@ -4,7 +4,7 @@ import {
 } from '../../../../stores/brews/brew-bean-rules';
 import { boxLabel } from '../../../../stores/brews/brew-field-rules';
 import type { FieldWords } from '../../../../stores/brews/field-view';
-import { NO_VALUE } from '../../../../stores/core/number-text';
+import { NO_VALUE, numberText } from '../../../../stores/core/number-text';
 import { amountText } from '../../../../stores/core/value-text';
 import type { BeanSums } from './bean-amounts';
 
@@ -18,7 +18,6 @@ export function beanSums(
 ): BeanSums {
   const hasBoth = shown.length > 1;
   const loss = hasBoth ? grindLoss(parts) : undefined;
-  const grams = (value: number) => amountText(value, 'g', language, 1);
   const sumOf = (key: Weight) =>
     parts.reduce((sum, part) => sum + (part[key] ?? 0), 0);
   return {
@@ -34,7 +33,9 @@ export function beanSums(
       }),
     ...(hasBoth && {
       grinding: loss
-        ? t('BREW_HEAD.GRIND_LOSS', { grams: grams(loss) })
+        ? t('BREW_HEAD.GRIND_LOSS', {
+            grams: `${numberText(loss, language, { min: 1, max: 1 })}\u00a0g`,
+          })
         : t('BREW_HEAD.WHEN_WEIGHED'),
     }),
   };

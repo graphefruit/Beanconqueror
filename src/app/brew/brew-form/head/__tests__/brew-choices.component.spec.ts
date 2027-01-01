@@ -62,13 +62,17 @@ describe('BrewChoicesComponent', () => {
 
   it('leaves the first bean and its dose where they are as a second one comes', async () => {
     const places = () => [page.place('button.bean'), page.place('app-cell')];
-    const before = places();
-    expect(before[0].bottom - before[0].top).toBeGreaterThanOrEqual(60);
+    for (const width of [358, 288]) {
+      await page.resize(width, 100);
+      await show(ONE_BEAN);
+      const before = places();
+      expect(before[0].bottom - before[0].top).toBeGreaterThanOrEqual(54);
 
-    await show(TWO_BEANS);
+      await show(TWO_BEANS);
 
-    expect(rows().length).toBe(4);
-    expect(places()).toEqual(before);
+      expect(rows().length).toBe(4);
+      expect(places()).withContext(`${width}`).toEqual(before);
+    }
   });
 
   it('says what each is, its name and how it stands, and opens its chooser', async () => {
@@ -123,6 +127,10 @@ describe('BrewChoicesComponent', () => {
         .map((cell) => Math.round(cell.getBoundingClientRect().top));
     expect(new Set(tops()).size).toBe(1);
     expect(page.find('.sums').textContent).toContain('2 g Verlust');
+    // It belongs to them, so no line sets it apart.
+    expect(page.place('.sums').top).toBeLessThanOrEqual(
+      page.place('.bean-row').bottom,
+    );
 
     await page.resize(296, 200);
     expect(new Set(tops()).size).toBe(2);

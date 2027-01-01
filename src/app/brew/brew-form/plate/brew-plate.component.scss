@@ -67,6 +67,11 @@ app-recipe-row {
     --below-line: calc(var(--bq-space-1) * 0.75);
   }
 
+  // As wide as the cards on the page below.
+  app-brew-choices {
+    margin-inline: var(--bq-space-1);
+  }
+
   app-recipe-row.first {
     margin-block: calc(var(--bq-space-1) * 1.75) calc(var(--bq-space-1) / 4);
   }

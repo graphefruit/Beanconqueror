@@ -62,15 +62,17 @@ export class BrewNeeds {
     if (!isToCome || !counts || !missing) {
       return false;
     }
-    if (this.live.isOpen()) {
-      this.live.close();
-    }
     void this.toasts.showNoteToast(
       missingText(missing, this.offered()[missing]),
       true,
       { above: formFoot(this.page) },
     );
-    this.focus.leadTo(() => choiceKey(this.page, missing));
+    const row = () => choiceKey(this.page, missing);
+    if (this.live.isOpen()) {
+      this.live.close(row);
+    } else {
+      this.focus.leadTo(row);
+    }
     return true;
   }
 }
