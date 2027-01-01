@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import {
+  brewMethod,
+  leaveBrewForm,
+  openAddBrew,
+  setParameter,
+  showFieldsTab,
+} from './support/brew-form';
+import { brewCards, openBrewCard } from './support/brew-list';
 import { openCardViews } from './support/card-level';
 import {
   createPreparationDataSet,
@@ -14,6 +22,7 @@ import { toast, toastButton, toastRunsOut } from './support/toast';
  * fields at the tab "Card", where each value stands in a view (compact,
  * standard, detailed or not on the card). The espresso machine follows the
  * template, so its first change takes own fields, which "Undo" takes back.
+ * What the template sets for all shows in the list and in a new brew.
  */
 
 const ESPRESSO = PREPARATIONS.espresso;
@@ -88,10 +97,10 @@ async function openViews(page: Page): Promise<void> {
 async function openMethod(page: Page, name: string): Promise<void> {
   await method(page, name).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   await expect(
-    page.getByRole('tab', { name: 'Card', exact: true }),
-  ).toHaveAttribute('aria-selected', 'true');
+    page.getByRole('radio', { name: 'Card', exact: true }),
+  ).toBeChecked();
 }
 
 test('the views list the template and every method with its fields', async ({
@@ -118,7 +127,7 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await openViews(page);
   await openMethod(page, ESPRESSO);
   const follows = page.getByText(
-    `As the template. A change creates own fields for ${ESPRESSO}.`,
+    `A change creates own fields for ${ESPRESSO}.`,
   );
   await expect(follows).toBeVisible();
   await expect(
@@ -141,25 +150,23 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
   await expect(row(page, 'Standard', 'Brew time')).toBeVisible();
 
-  // Space takes the choice: the first change takes own fields, "Undo" takes
-  // both back. Escape closes the sheet only once the toast is gone (Ionic
-  // gives it the key).
+  // Space takes the choice and leaves the sheet open; the first change takes own
+  // fields, which is said once it is closed, and "Undo" takes both back.
   await row(page, 'Standard', 'Brew time').focus();
   await page.keyboard.press('Enter');
   await standard.focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
-  await expect(toast(page, OWN_FIELDS)).toBeVisible();
   await expect(detailed).toBeChecked();
-  await expect(follows).toBeHidden();
-  await toastButton(page, OWN_FIELDS, 'Undo').click();
-  await expect(standard).toBeChecked();
-  // Escape reaches the sheet once the toast is gone.
   await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(title).toBeHidden();
+  await expect(toast(page, OWN_FIELDS)).toBeVisible();
+  await expect(follows).toBeHidden();
+  await toastButton(page, OWN_FIELDS, 'Undo').click();
   await expect(row(page, 'Standard', 'Brew time')).toBeVisible();
   await expect(follows).toBeVisible();
+  await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
 
   // Own fields again, by Enter this time.
   await row(page, 'Standard', 'Brew time').focus();
@@ -167,10 +174,11 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await standard.focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await toastRunsOut(page, OWN_FIELDS);
-  await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
+  await expect(detailed).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(title).toBeHidden();
+  await toastRunsOut(page, OWN_FIELDS);
+  await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
   await expect(row(page, 'Detailed', 'Brew time')).toBeVisible();
 
   // All of standard one level down, and back with "Undo".
@@ -254,24 +262,15 @@ test('a lever machine with its four standard values switched off in the form cou
   await openMethod(page, 'Flair');
 
   // As the user did: four fields out of the form in the tab "Form".
-  const fields = page.getByRole('tab', { name: 'Form', exact: true });
-  await fields.focus();
-  await page.keyboard.press('Enter');
-  for (const name of [
-    'Brew time',
-    'Grinder',
-    'First drip time',
-    'Brew profile',
-  ]) {
+  await showFieldsTab(page, 'Form');
+  for (const name of ['Brew time', 'Grinder', 'First drip', 'Brew profile']) {
     const inForm = page.getByRole('switch', {
       name: new RegExp(`^${name}( / [^,]+)? in the form$`),
     });
     await inForm.click();
     await expect(inForm).not.toBeChecked();
   }
-  const cardTab = page.getByRole('tab', { name: 'Card', exact: true });
-  await cardTab.focus();
-  await page.keyboard.press('Enter');
+  await showFieldsTab(page, 'Card');
 
   // Standard names exactly its four rows, all grey, of its own six; compact
   // has its own two.
@@ -311,4 +310,75 @@ test('a lever machine with its four standard values switched off in the form cou
   await toastButton(page, down, 'Undo').click();
   await expect(head).toHaveAccessibleName('Standard, 4 of 6 values');
   await expect(row(page, 'Compact', 'Dose')).toBeVisible();
+});
+
+/** Opens the template from the views of the card. */
+async function openTemplate(page: Page): Promise<void> {
+  await openCardViews(page);
+  await page.getByRole('button', { name: /^Template / }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Template', level: 2 }),
+  ).toBeVisible();
+}
+
+/** From the template over the views back to the list of the brews. */
+async function backToList(page: Page): Promise<void> {
+  for (const url of [/\/card-views$/, /\/home\/brews$/]) {
+    await page
+      .getByRole('button', { name: 'Back', exact: true })
+      .last()
+      .click();
+    await expect(page).toHaveURL(url);
+  }
+}
+
+test('the note switched on for the card shows on an open card and takes no place of a view', async ({
+  page,
+}) => {
+  const data = dataSet() as ReturnType<typeof createPreparationDataSet>;
+  await startAppWith(page, {
+    ...data,
+    BREWS: data.BREWS.map((brew) => ({ ...brew, note: 'Sweet and clear' })),
+  });
+  await openTemplate(page);
+  const head = view(page, 'Standard').getByRole('heading');
+  const count = (await head.getAttribute('aria-label'))!;
+  const note = page.getByRole('switch', { name: 'Notes', exact: true });
+  await expect(note).not.toBeChecked();
+
+  await note.click();
+  await expect(note).toBeChecked();
+  await expect(head).toHaveAccessibleName(count);
+  await backToList(page);
+
+  const card = brewCards(page).first();
+  await openBrewCard(card);
+  await expect(card.getByText('Sweet and clear')).toBeVisible();
+});
+
+test('a new brew begins with the first method of the list where the one used last is switched off', async ({
+  page,
+}) => {
+  // By name the unused Jebena comes first; the last brew was an espresso.
+  const byName = { sort_after: 'NAME', sort_order: 'ASCENDING' };
+  await startAppWith(
+    page,
+    createPreparationDataSet({
+      preparation_sort: { OPEN: byName, ARCHIVED: byName },
+    }),
+  );
+  for (const [usedLast, name] of [
+    [false, PREPARATIONS.jebena],
+    [true, ESPRESSO],
+  ] as const) {
+    await openTemplate(page);
+    await showFieldsTab(page, 'Prefill');
+    await setParameter(page, 'Start a new brew with the last values', true);
+    await setParameter(page, 'Start with the method used last', usedLast);
+    await backToList(page);
+
+    await openAddBrew(page);
+    await expect(brewMethod(page, name)).toBeVisible();
+    await leaveBrewForm(page);
+  }
 });

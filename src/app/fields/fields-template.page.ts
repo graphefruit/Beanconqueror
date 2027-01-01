@@ -3,14 +3,21 @@ import {
   Component,
   computed,
   inject,
+  input,
+  linkedSignal,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
+import {
+  IonBackButton,
+  IonButton,
+  IonContent,
+  IonHeader,
+  IonIcon,
+} from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { HeaderComponent } from '../../components/header/header.component';
 import {
   BrewFieldsEditorComponent,
   FieldsTab,
@@ -19,38 +26,51 @@ import {
   brewParametersOf,
   provideSettingsEditor,
 } from '../../components/parameter/custom-parameter-editor';
-import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { FieldsBarComponent } from '../../components/parameter/fields-bar/fields-bar.component';
+import { closeSheet } from '../../components/ui/sheet/open-sheet';
 import { SettingsEditor } from '../settings/settings-editor';
 
 /**
  * The template: the fields of every method without its own, kept in the
  * settings and changed in the same editor as the fields of a method. From
- * the page of the views it opens at the tab "Card" (route data `tab`).
+ * the page of the views it opens at the tab "Card" (route data `tab`), from the
+ * fields of a method as a dialog over them, at their tab.
  */
 @Component({
   selector: 'app-fields-template-page',
   templateUrl: './fields-template.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.bq-page--wide]': 'split()' },
+  host: { class: 'bq-page' },
   providers: [provideSettingsEditor()],
   imports: [
     TranslatePipe,
-    HeaderComponent,
+    FieldsBarComponent,
     BrewFieldsEditorComponent,
     IonHeader,
     IonBackButton,
+    IonButton,
     IonContent,
+    IonIcon,
   ],
 })
 export class FieldsTemplatePage {
   private readonly editor = inject(SettingsEditor);
-  protected readonly split = inject(TabletLayoutService).split;
-  protected readonly tab: FieldsTab =
+  private readonly tabOfRoute: FieldsTab =
     inject(ActivatedRoute).snapshot.data.tab === 'card' ? 'card' : 'form';
+
+  /** The tab it opens at as a dialog; not set on its own page. */
+  public readonly tabInDialog = input<FieldsTab>();
+  protected readonly tab = linkedSignal(
+    () => this.tabInDialog() ?? this.tabOfRoute,
+  );
 
   protected readonly data = computed(() =>
     brewParametersOf(this.editor.settings()),
   );
+
+  protected close(from: EventTarget | null): Promise<void> {
+    return closeSheet(from);
+  }
 }
 
 export default FieldsTemplatePage;

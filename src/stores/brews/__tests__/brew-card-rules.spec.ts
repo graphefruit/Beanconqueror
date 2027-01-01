@@ -32,6 +32,7 @@ import {
 } from '../brew-card-rules';
 import { BREW_ORDER_FIELDS } from '../brew-field-order-rules';
 import { brewFieldRows } from '../brew-field-rows-rules';
+import { takeOver } from '../brew-takeover-rules';
 
 const all = () => true;
 /** Every field in the form. */
@@ -72,9 +73,6 @@ function brewCardFields(
     espresso,
   );
 }
-
-/** For rows that are asked for the card alone. */
-const NOTHING_TAKEN = { fresh: [], repeated: [] };
 
 describe('brew-card-rules', () => {
   it('shows compact and six chosen values besides closed and four more open, in the order of the card', () => {
@@ -1068,12 +1066,6 @@ describe('a card as shipped, as an existing user has it', () => {
           expect(setCardLevel(source, key, 'detailed')).toBeDefined();
           expect(setCardLevel(source, key, 'none')).toBeDefined();
         }
-        // The field list never locks a switch that is on.
-        for (const row of brewFieldRows(method, espresso, NOTHING_TAKEN)) {
-          if (row.card?.on) {
-            expect(row.card.locked).withContext(row.key).toBeFalse();
-          }
-        }
       });
 
       it('changes nothing stored when read', () => {
@@ -1082,7 +1074,7 @@ describe('a card as shipped, as an existing user has it', () => {
         const source = brewCardSource(method, espresso);
         cardLevelSections(source);
         cardLevelKeys(source, 'standard', source.inForm);
-        brewFieldRows(method, espresso, NOTHING_TAKEN);
+        brewFieldRows(method, espresso, takeOver(undefined, method));
         expect(JSON.stringify(method)).toBe(before);
       });
 

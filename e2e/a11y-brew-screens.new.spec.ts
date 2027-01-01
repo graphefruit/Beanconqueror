@@ -9,7 +9,6 @@ import {
   openBaristaMode,
   startWithShots,
 } from './support/baristamode';
-import { showTab } from './support/beans';
 import {
   brewAction,
   doneButton,
@@ -104,10 +103,10 @@ test('the preview of the fields draws this form, with a heading and a list for e
   await startWithFirstBrew(page);
   await openFieldsTemplate(page);
 
-  await showTab(page.getByRole('tab', { name: 'Preview', exact: true }));
+  await page.getByRole('button', { name: 'Preview of the form' }).click();
 
   const cards = ['Measuring', 'Result', 'Rating'];
-  await expect(page.getByRole('heading', { level: 3 })).toHaveText(cards);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(cards);
   for (const name of ['Preview · Template', ...cards]) {
     await expect(
       page.getByRole('list', { name, exact: true }).getByRole('listitem'),
@@ -115,6 +114,6 @@ test('the preview of the fields draws this form, with a heading and a list for e
   }
   for (const dark of [false, true]) {
     await setDarkTheme(page, dark);
-    await expectScreenContract(page, { heading: 'Template' });
+    await expectScreenContract(page, { heading: 'Preview · Template' });
   }
 });

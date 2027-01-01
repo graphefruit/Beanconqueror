@@ -241,7 +241,7 @@ describe('The machine of a brew', () => {
 
       const fields = await brewOn(new XeniaStub());
 
-      expect(await fields.names()).not.toContain('First drip time');
+      expect(await fields.names()).not.toContain('First drip');
       expect(await fields.locked(FIRST_DRIP)).toBeTrue();
     });
   });

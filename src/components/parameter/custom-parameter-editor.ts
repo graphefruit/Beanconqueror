@@ -15,7 +15,6 @@ import { Preparation } from '../../classes/preparation/preparation';
 import { storedOrReported } from '../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -45,10 +44,10 @@ import {
   ownFieldsOf,
   shownOwnFields,
 } from '../../stores/preparations/preparation-form-rules';
-import { styleOf } from '../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../stores/settings/backup-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { shownStyle } from './shown-style';
 
 /** Switches of several sets, stored together. */
 export type BrewParametersChange = Partial<
@@ -94,21 +93,6 @@ export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
   };
 }
 
-/**
- * The style of the form `data` is of, for its count, rows and previews. The
- * template is the form of filter and espresso alike.
- */
-export function shownStyle(data: CustomParameters): PREPARATION_STYLE_TYPE {
-  return data instanceof Preparation
-    ? styleOf(data)
-    : PREPARATION_STYLE_TYPE.POUR_OVER;
-}
-
-/** An espresso has no brew quantity of its own, only the beverage's. */
-export function isBrewQuantityFixed(data: CustomParameters): boolean {
-  return shownStyle(data) === PREPARATION_STYLE_TYPE.ESPRESSO;
-}
-
 /** The dialog of the fields of a method, for what it shows. */
 export interface MethodFieldsDialog {
   /** A method being added: changed in place, stored by its form on "Save". */
@@ -124,6 +108,11 @@ export interface MethodFieldsDialog {
    * that back when storing failed.
    */
   adopt(): () => void;
+  /**
+   * Switches prefilling off in the stored fields of a method that follows the template, and
+   * nothing else: it goes on following it.
+   */
+  switchOffStored(): Promise<void>;
 }
 
 export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
@@ -144,6 +133,29 @@ export function injectTakeOver(): (data: CustomParameters) => TakeOver {
           settings(),
         )
       : takeOver(undefined, data);
+}
+
+/**
+ * What takes `key` over in a new or in a repeated brew, or no longer. A method that follows
+ * the template takes its fields as its own with it; its choice for repeating only counts once
+ * that is switched on as well.
+ */
+export function takeOverChange(
+  data: CustomParameters,
+  entry: 'fresh' | 'repeated',
+  key: BrewOrderField,
+  on: boolean,
+): BrewParametersChange {
+  if (entry === 'fresh') {
+    return { default_last_coffee_parameters: { [key]: on } };
+  }
+  const follows = data instanceof Preparation && !data.use_custom_parameters;
+  return {
+    repeat_coffee_parameters: {
+      [key]: on,
+      ...(follows ? { repeat_coffee_active: true } : {}),
+    },
+  };
 }
 
 /** For a page with the brew parameters of the settings, and its tabs. */

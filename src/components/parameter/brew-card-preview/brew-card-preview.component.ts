@@ -24,9 +24,11 @@ import {
   BREW_CARD_LABELS,
   BrewCardField,
   brewCardLabel,
+  brewCardNoteShown,
   brewCardPreviewBrew,
   brewLevelFields,
 } from '../../../stores/brews/brew-card-rules';
+import { switchedOn } from '../../../stores/brews/brew-field-summary-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { CardLevel } from '../../../stores/core/card-level-rules';
@@ -47,11 +49,8 @@ import { CardValuesComponent } from '../../ui/card-values/card-values.component'
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
 import { exampleValue } from '../brew-field-examples';
-import {
-  brewCardSetsOf,
-  CustomParameters,
-  isBrewQuantityFixed,
-} from '../custom-parameter-editor';
+import { brewCardSetsOf, CustomParameters } from '../custom-parameter-editor';
+import { isBrewQuantityFixed } from '../shown-style';
 
 /** The example rating and values the form preview has none of. */
 const SAMPLE_RATING = 4.5;
@@ -60,18 +59,21 @@ const SAMPLE_EXTRA: Readonly<Partial<Record<BrewCardField, number>>> = {
   bean_age_by_brew_date: 12,
 };
 
+let nextId = 0;
+
 /** The card the preview shows: of the last brew, or of examples. */
 interface PreviewCard {
   readonly title: string;
   readonly subtitle: readonly string[];
   readonly picture: { readonly icon: string; readonly image?: string };
   readonly texts: ReadonlyMap<BrewCardField, ValueText | undefined>;
+  readonly note: string;
   readonly sample: boolean;
 }
 
 /**
  * The brew card of a method or of the template in a view chosen with
- * the segment, only to look at: the last brew of the method, of the template the
+ * the segment, only to look at, and open only while the note is on it: the last brew of the method, of the template the
  * last of the methods that follow it. Without one it shows example values
  * and says so. It follows every change of the views at once.
  */
@@ -88,11 +90,11 @@ interface PreviewCard {
   ],
   template: `
     <app-card-preview
-      headId="brew-card-preview-title"
       [sample]="card().sample ? sampleNote() : ''"
       [(level)]="level"
     >
       <app-list-row
+        inert
         objectCard
         valuesRead
         [line]="level() !== 'compact'"
@@ -103,8 +105,7 @@ interface PreviewCard {
         [subtitle]="card().subtitle"
         [said]="said()"
         [expanded]="expanded()"
-        panelId="brew-card-preview-panel"
-        (toggled)="expanded.set(!expanded())"
+        [panelId]="panelId"
       >
         <app-thumb
           bqLead
@@ -129,6 +130,7 @@ interface PreviewCard {
   `,
 })
 export class BrewCardPreviewComponent {
+  protected readonly panelId = `brew-card-preview-${nextId++}-panel`;
   private readonly usage = inject(BrewUsageStore);
   private readonly preparations = inject(PreparationStore);
   private readonly menu = inject(BrewMenu);
@@ -142,12 +144,20 @@ export class BrewCardPreviewComponent {
   public readonly version = input(0);
 
   protected readonly level = signal<CardLevel>('standard');
-  protected readonly expanded = signal(false);
 
   private readonly espresso = computed(() => isBrewQuantityFixed(this.data()));
   private readonly sets = computed(() => {
     this.version();
     return brewCardSetsOf(this.data());
+  });
+
+  /** Open while it shows the note, which has its place there. */
+  protected readonly expanded = computed(() => {
+    const sets = this.sets();
+    return brewCardNoteShown(
+      switchedOn(sets.visible_list_view_parameters, 'note'),
+      sets,
+    );
   });
 
   /** The last stored brew of the method, or of a method that follows the template. */
@@ -197,6 +207,7 @@ export class BrewCardPreviewComponent {
             brewCardText(brew, field, espresso, words),
           ]),
         ),
+        note: (brew.note ?? '').trim(),
         sample: false,
       };
     }
@@ -208,6 +219,7 @@ export class BrewCardPreviewComponent {
         data instanceof Preparation ? data.type : PREPARATION_TYPES.V60,
       ),
       texts: new Map(fields.map((field) => [field, this.sample(field)])),
+      note: exampleValue('note', this.t)?.shown ?? '',
       sample: true,
     };
   });
@@ -248,6 +260,7 @@ export class BrewCardPreviewComponent {
       espresso,
       value: (field) => brewCardValue(field, labels[field], texts.get(field)),
       t: this.t,
+      note: this.expanded() ? this.card().note : '',
     });
   });
 

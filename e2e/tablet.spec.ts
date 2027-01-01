@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { setDarkTheme, settle } from './support/axe';
 import { openBeanChooser } from './support/beans';
+import { showFieldsTab } from './support/brew-form';
 import { answerDiscardQuestion } from './support/discard';
 import { startWithFirstBrew } from './support/first-brew';
 import { homeStartButton, startWithSkippedFirstRun } from './support/first-run';
@@ -17,8 +18,12 @@ import {
 import { MILLS, startWithMills } from './support/mills';
 import { openTab } from './support/navigation';
 import {
+  createPreparationDataSet,
+  openPreparationDetailRow,
+  preparationCardHead,
   preparationCards,
   preparationNames,
+  PREPARATIONS,
   startWithPreparations,
 } from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
@@ -326,6 +331,35 @@ test('methods: the list beside the detail, a card chooses the method shown', asy
   await expect(head(1)).toHaveAttribute('aria-current', 'true');
   await expect(head(0)).not.toHaveAttribute('aria-current');
   await expect(page.getByRole('region', { name: second })).toBeVisible();
+});
+
+test('the keys of a warning stand beside each other from the edge of its text', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  Object.assign(data.SETTINGS[0], {
+    manage_parameters: { set_last_coffee_brew: true },
+  });
+  await startWithPreparations(page, data);
+  const wide = page.viewportSize()!.width >= SPLIT_MIN_WIDTH;
+  // It has fields of its own, in which nothing is prefilled.
+  if (wide) {
+    await preparationCardHead(page, PREPARATIONS.jebena).click();
+    await page.getByRole('button', { name: /^Fields/ }).click();
+  } else {
+    await openPreparationDetailRow(page, PREPARATIONS.jebena, /^Fields/);
+  }
+  await showFieldsTab(page, 'Prefill');
+
+  const box = async (part: Locator) => (await part.boundingBox())!;
+  const text = await box(page.getByText(/^The template switches it on/));
+  const choose = await box(page.getByRole('button', { name: 'Select here' }));
+  const lead = await box(page.getByRole('button', { name: 'Go to template' }));
+  expect(Math.abs(choose.x - text.x)).toBeLessThanOrEqual(1);
+  expect(lead.y).toBe(choose.y);
+  expect(
+    Math.abs(lead.x + lead.width - (text.x + text.width)),
+  ).toBeLessThanOrEqual(1);
 });
 
 test('"Scan pack" dims the whole camera picture around the finder, not only the column', async ({

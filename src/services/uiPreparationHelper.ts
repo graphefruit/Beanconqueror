@@ -159,7 +159,7 @@ export class UIPreparationHelper {
   public async editCustomParameters(
     _preparation: DeepReadonly<IPreparation>,
     adding?: Preparation,
-    tab: 'form' | 'card' = 'form',
+    tab: 'form' | 'prefill' | 'card' = 'form',
   ) {
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,

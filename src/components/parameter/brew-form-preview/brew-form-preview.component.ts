@@ -25,17 +25,15 @@ import {
   BrewFieldKey,
 } from '../../../stores/brews/brew-fields';
 import { formPreview } from '../../../stores/brews/brew-form-preview-rules';
+import { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
 import { ratingAsStars } from '../../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { StarRatingComponent } from '../../ui/star-rating/star-rating.component';
 import { exampleSaid, FieldExample, presetText } from '../brew-field-examples';
-import {
-  injectTakeOver,
-  shownStyle,
-  type CustomParameters,
-} from '../custom-parameter-editor';
+import type { CustomParameters } from '../custom-parameter-editor';
+import { shownStyle } from '../shown-style';
 import { formExamples } from './form-examples';
 
 /** A box of the form with an example in it. */
@@ -88,12 +86,11 @@ export class BrewFormPreviewComponent {
   private readonly settings = inject(SettingsStore).settings;
   private readonly language = appLanguage();
   private readonly t = appText();
-  private readonly takeOverOf = injectTakeOver();
 
   /** A method, or the template, which belongs to no method. */
   public readonly data = input.required<CustomParameters>();
-  /** Changes with every change of the method, which keeps the same object. */
-  public readonly version = input(0);
+  /** What a new brew takes over in it. */
+  public readonly takes = input.required<TakeOver>();
 
   protected readonly none = NO_VALUE;
   protected readonly isInStars = computed(() => {
@@ -101,15 +98,7 @@ export class BrewFormPreviewComponent {
     return ratingAsStars(brew_rating, brew_rating_steps);
   });
 
-  /** The method, or "Template". */
-  protected readonly name = computed(() => {
-    this.version();
-    const data = this.data();
-    return data instanceof Preparation ? data.name : this.t('FIELDS_TEMPLATE');
-  });
-
   protected readonly form = computed(() => {
-    this.version();
     const data = this.data();
     const isMethod = data instanceof Preparation;
     const machine =
@@ -124,7 +113,7 @@ export class BrewFormPreviewComponent {
     const shown = shownFields(method, method);
     const exampleOf = formExamples({
       data,
-      takes: this.takeOverOf(data),
+      takes: this.takes(),
       style: method.style_type,
       fields: shown,
       language: this.language(),

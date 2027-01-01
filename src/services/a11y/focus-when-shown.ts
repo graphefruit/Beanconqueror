@@ -54,6 +54,49 @@ export function revealAfterRender(
   );
 }
 
+/** As long as Ionic may take to draw what a change has brought. */
+const SETTLES_MS = 300;
+
+/**
+ * Keeps `element` where it is on the screen while a change that is about to be made brings or
+ * takes something above it: what somebody has tapped does not move away under the finger. The
+ * page scrolls by what the height above changes.
+ */
+export function keepInPlace(element: Element | null | undefined): void {
+  const content = element?.closest('ion-content');
+  if (!element || !content) {
+    return;
+  }
+  const top = element.getBoundingClientRect().top;
+  const until = performance.now() + SETTLES_MS;
+  void content.getScrollElement().then((scroller) => {
+    const hold = () => {
+      const moved = element.getBoundingClientRect().top - top;
+      if (element.isConnected && Math.abs(moved) >= 0.5) {
+        scroller.scrollTop += moved;
+      }
+    };
+    // Told of a new height before the page is painted with it.
+    const resized = new ResizeObserver(hold);
+    for (
+      let around = element.parentElement;
+      around && around !== content;
+      around = around.parentElement
+    ) {
+      resized.observe(around);
+    }
+    const follow = () => {
+      hold();
+      if (element.isConnected && performance.now() < until) {
+        requestAnimationFrame(follow);
+      } else {
+        resized.disconnect();
+      }
+    };
+    requestAnimationFrame(follow);
+  });
+}
+
 function focusFound(
   target: () => HTMLElement | null | undefined,
   frames: number,

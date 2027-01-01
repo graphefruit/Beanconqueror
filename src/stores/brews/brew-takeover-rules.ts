@@ -7,6 +7,7 @@ import {
   takenFields,
 } from './brew-draft-rules';
 import {
+  BREW_ORDER_FIELDS,
   BrewOrderField,
   readBrewFieldOrder,
   StoredBrewOrder,
@@ -43,6 +44,16 @@ export interface TakeOver {
   readonly repeatedFrom: 'own' | 'template';
   /** It starts although the switch that is shown is off: what switches it on. */
   readonly despite?: 'template' | 'stored';
+  /** What the choice that decides has on, also of fields that are not in the form. */
+  readonly chosen: TakeOverOf<ReadonlySet<BrewOrderField>>;
+  /** The choice that decides is not the one that the page of the method changes. */
+  readonly fixed: TakeOverOf<boolean>;
+}
+
+/** Something of what a new and of what a repeated brew takes over. */
+export interface TakeOverOf<T> {
+  readonly fresh: T;
+  readonly repeated: T;
 }
 
 /**
@@ -54,6 +65,18 @@ const NEVER_TAKEN: ReadonlySet<BrewOrderField> = new Set<BrewOrderField>([
   'set_custom_brew_time',
   'attachments',
 ]);
+
+const ALL_IN_FORM = Object.fromEntries(
+  BREW_ORDER_FIELDS.map((key) => [key, true]),
+);
+
+/** With every field in the form, so that only the choice of fields counts. */
+function withAllInForm<T extends PrefillSwitches>(stored: T): T {
+  return {
+    ...stored,
+    manage_parameters: { ...stored.manage_parameters, ...ALL_IN_FORM },
+  };
+}
 
 /** An old entry can lack a whole set; nothing is switched on in it then. */
 function withAllSets<T extends StoredTemplateFields>(stored: T): T {
@@ -86,6 +109,18 @@ function fieldsInForm(
   return readBrewFieldOrder(brew_order).filter((key) => shown.has(key));
 }
 
+/** What starts a brew from an earlier one although the switch that is shown is off. */
+function despiteOf(
+  hasOwn: boolean,
+  ownStarts: boolean,
+  templateStarts: boolean,
+): TakeOver['despite'] {
+  if (hasOwn) {
+    return templateStarts && !ownStarts ? 'template' : undefined;
+  }
+  return ownStarts && !templateStarts ? 'stored' : undefined;
+}
+
 /**
  * What a brew with `method` takes over, or one with any method that follows the template,
  * without one. A page that shows a method with the fields of the template still has to give
@@ -107,33 +142,41 @@ export function takeOver(
     tools: [],
   };
   const inForm = fieldsInForm(template, own);
-  const taken = (entry: 'new' | 'repeat') => {
-    const takes = takenFields(entry, preparation, template);
-    return inForm.filter(
-      (key) => !NEVER_TAKEN.has(key) && takes(key as DraftField),
+  const chosenFor = (entry: 'new' | 'repeat') => {
+    const takes = takenFields(
+      entry,
+      withAllInForm(preparation),
+      withAllInForm(template),
+    );
+    return new Set(
+      BREW_ORDER_FIELDS.filter(
+        (key) => !NEVER_TAKEN.has(key) && takes(key as DraftField),
+      ),
     );
   };
+  const chosen = { fresh: chosenFor('new'), repeated: chosenFor('repeat') };
   const hasOwn = preparation.use_custom_parameters === true;
   const ownStarts = preparation.manage_parameters.set_last_coffee_brew === true;
   const templateStarts =
     template.manage_parameters.set_last_coffee_brew === true;
   const starts = startsFromEarlierBrew(preparation, template);
+  const repeatedFrom =
+    hasOwn && preparation.repeat_coffee_parameters.repeat_coffee_active === true
+      ? 'own'
+      : 'template';
+  const despite = despiteOf(hasOwn, ownStarts, templateStarts);
   return {
     inForm,
     starts,
-    fresh: starts ? taken('new') : [],
-    repeated: taken('repeat'),
+    fresh: starts ? inForm.filter((key) => chosen.fresh.has(key)) : [],
+    repeated: inForm.filter((key) => chosen.repeated.has(key)),
     freshFrom: hasOwn && ownStarts ? 'own' : 'template',
-    repeatedFrom:
-      hasOwn &&
-      preparation.repeat_coffee_parameters.repeat_coffee_active === true
-        ? 'own'
-        : 'template',
-    ...(hasOwn && !ownStarts && templateStarts
-      ? { despite: 'template' as const }
-      : {}),
-    ...(!hasOwn && ownStarts && !templateStarts
-      ? { despite: 'stored' as const }
-      : {}),
+    repeatedFrom,
+    ...(despite ? { despite } : {}),
+    chosen,
+    fixed: {
+      fresh: despite !== undefined,
+      repeated: hasOwn && repeatedFrom === 'template',
+    },
   };
 }
