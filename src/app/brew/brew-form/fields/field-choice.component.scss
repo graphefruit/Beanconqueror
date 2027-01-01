@@ -1,5 +1,7 @@
 :host {
   display: contents;
+  // Its words stand in line with the numbers around them.
+  --bq-words-place: stretch;
 }
 
 // Nothing opens, so it looks like any other value that is only to read.

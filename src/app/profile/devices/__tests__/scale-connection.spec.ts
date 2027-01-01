@@ -92,9 +92,14 @@ describe('A scale known only by its type that connects', () => {
         useValue: {
           create: ({ message }: { message: string }) => {
             shown.push(message);
-            const present = () => Promise.resolve();
+            // Ionic is there only where another spec has brought it.
+            const toast = {
+              present: () => Promise.resolve(),
+              dismiss: () => Promise.resolve(true),
+              onDidDismiss: () => new Promise(() => undefined),
+            };
             return Promise.resolve(
-              Object.assign(document.createElement('ion-toast'), { present }),
+              Object.assign(document.createElement('ion-toast'), toast),
             );
           },
         },

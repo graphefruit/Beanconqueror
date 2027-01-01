@@ -1,4 +1,4 @@
-import { inject, Service, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 
 import { ModalController, Platform } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -285,6 +285,10 @@ export class UIImage {
     });
   }
 
+  private readonly picking = signal<Promise<unknown> | undefined>(undefined);
+  /** The camera or the library is open, or what came from it is being stored. */
+  public readonly isPicking = computed(() => this.picking() !== undefined);
+
   /**
    * Asks for a photo from the camera, the library or the clipboard and
    * stores it; the paths of the stored photos. Tells the user why none was
@@ -292,6 +296,22 @@ export class UIImage {
    * nothing was chosen, it resolves no paths.
    */
   public async pickPhotos(): Promise<string[]> {
+    const picked = this.pick();
+    this.picking.set(picked);
+    try {
+      return await picked;
+    } finally {
+      this.picking.set(undefined);
+    }
+  }
+
+  /** Once whoever has asked for photos has them. */
+  public async picked(): Promise<void> {
+    await this.picking();
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+
+  private async pick(): Promise<string[]> {
     const option = await this.chooseSource();
     if (option === undefined) {
       return [];

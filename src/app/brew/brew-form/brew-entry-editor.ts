@@ -14,6 +14,7 @@ import type {
 import type { Undos } from '../../../stores/brews/brew-entry-held';
 import {
   addedBean,
+  choiceTold,
   chosenBean,
   chosenMethod,
   chosenMill,
@@ -35,6 +36,7 @@ import {
   weighedBean,
   withParams,
   withStartStopTaken,
+  withStopAgain,
   withSuggestion,
   withTarget,
   withWebhookGrams,
@@ -122,6 +124,11 @@ export class BrewEntryEditor {
     return this.state.change(withoutChoice);
   }
 
+  /** Somebody has seen what the last choice has changed. */
+  public choiceTold(): void {
+    this.state.change(choiceTold);
+  }
+
   /** What a field could have got with the last choice. */
   public takeSuggestion(field: DraftField): void {
     this.state.change((held) => withSuggestion(held, field));
@@ -139,6 +146,11 @@ export class BrewEntryEditor {
   /** The weight to be had for the machine in the place of one that was typed. */
   public takeStartStop(): void {
     this.state.change(withStartStopTaken);
+  }
+
+  /** The machine is stopped at a weight again, after that was switched off. */
+  public stopAgain(): void {
+    this.state.change(withStopAgain);
   }
 
   /** What was chosen in the sheet of the machine. */

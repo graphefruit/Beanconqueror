@@ -19,6 +19,7 @@ import {
   prefillIndex,
 } from '../../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
+import { BrewTextsStore } from '../../../../stores/brews/brew-texts.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
@@ -93,6 +94,10 @@ describe('what the rules of a brew ask in its form', () => {
           useValue: { index: signal(prefillIndex(WITH_JUG)) },
         },
         {
+          provide: BrewTextsStore,
+          useValue: { texts: { pressure_profile: signal(['Turbo', 'Lever']) } },
+        },
+        {
           provide: BeanSortFilterHelperService,
           useValue: { initializeBeansView: listed },
         },
@@ -123,6 +128,10 @@ describe('what the rules of a brew ask in its form', () => {
     expect(sources.brewsOf('v60')).toEqual(WITH_JUG);
     expect(sources.brewOf(brewRef(WITH_JUG[0]).brew)).toBe(WITH_JUG[0]);
     expect(sources.beanUsageOf('kenya')?.grams).toBe(180);
+  });
+
+  it('is what earlier brews hold in a field of free text', () => {
+    expect(sources.textsOf('pressure_profile')).toEqual(['Turbo', 'Lever']);
   });
 
   it('is no curve to brew against yet', () => {

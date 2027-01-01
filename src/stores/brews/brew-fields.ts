@@ -48,8 +48,8 @@ export type FieldTool =
   /** Takes what the refractometer reads. */
   | 'refractometer'
   | 'brixCalculator'
-  /** The beverage from the weight with its vessel. */
-  | 'amountCalculator'
+  /** Grams or millilitres, and the beverage worked out from the weight with its vessel. */
+  | 'amounts'
   | 'extractionChart'
   | 'lastGrinds'
   | 'grindHistory'
@@ -183,7 +183,7 @@ const FIELDS = {
     before: 'plate',
     after: 'plate',
     chosenUnder: 'brewing',
-    tools: ['scale'],
+    tools: ['scale', 'amounts'],
     needs: ({ espresso }) => !espresso,
     measuredAs: 'water',
   },
@@ -245,7 +245,7 @@ const FIELDS = {
     decimals: 2,
     before: 'result',
     after: 'plate',
-    tools: ['scale', 'amountCalculator'],
+    tools: ['scale', 'amounts'],
     measuredAs: 'beverage',
   },
   brew_time: {

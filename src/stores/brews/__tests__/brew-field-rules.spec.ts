@@ -607,6 +607,7 @@ describe('cardsOf', () => {
       'adjust',
     ]);
     expect(cards({ ...facts, done: true })).toEqual([
+      'changed',
       'rating',
       'graph',
       'recipe',

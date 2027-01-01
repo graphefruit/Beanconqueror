@@ -115,6 +115,31 @@ describe('a field of a form in the input of Ionic', () => {
     expect(value.fontSize).toBe('20px');
   });
 
+  it('has its value where a field that opens a choice has it', async () => {
+    const middle = (box: HTMLElement, value: HTMLElement) => {
+      const { top, height } = value.getBoundingClientRect();
+      return top + height / 2 - box.getBoundingClientRect().top;
+    };
+    const pick = await show(
+      '<button class="bq-pick hydrated"><span class="bq-pick-label">Model</span><span class="bq-pick-line native-wrapper"><span class="bq-pick-value">Niche Zero</span></span></button>',
+    );
+    const place = middle(pick, part(pick, '.bq-pick-value'));
+    expect(place).toBeCloseTo(40.4, 0);
+
+    for (const kind of ['ion-input', 'ion-textarea']) {
+      const field = await show(
+        `<${kind} class="bq-field one-line" label="Name" label-placement="stacked" rows="1" value="Niche"></${kind}>`,
+      );
+      const at = middle(
+        part(field, '.input-wrapper, .textarea-wrapper'),
+        part(field, 'input, textarea'),
+      );
+      expect(Math.abs(at - place))
+        .withContext(kind)
+        .toBeLessThan(1);
+    }
+  });
+
   it('grows with the lines of a note', async () => {
     const field = await show(
       '<ion-textarea class="bq-field" label="Notes" label-placement="stacked" auto-grow="true" rows="1" value="Sweet\nlong\nfinish"></ion-textarea>',

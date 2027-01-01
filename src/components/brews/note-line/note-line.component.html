@@ -4,6 +4,7 @@
 @if (text()) {
   @if (opens()) {
     <button
+      #room
       type="button"
       class="words"
       [attr.aria-haspopup]="opens() === 'sheet' ? 'dialog' : null"
@@ -12,7 +13,7 @@
       <ng-container [ngTemplateOutlet]="words" />
     </button>
   } @else {
-    <p class="words"><ng-container [ngTemplateOutlet]="words" /></p>
+    <p #room class="words"><ng-container [ngTemplateOutlet]="words" /></p>
   }
 }
 @if (keys().length > 0) {
@@ -29,7 +30,7 @@
         @if (action.icon) {
           <ion-icon aria-hidden="true" [name]="action.icon" />
         } @else {
-          <span [textContent]="action.text"></span>
+          <span [class.leading]="action.opens" [textContent]="action.text"></span>
         }
         @if (action.opens) {
           <ng-container [ngTemplateOutlet]="arrow" />
@@ -40,18 +41,20 @@
 }
 
 <ng-template #words>
-  <app-sentence class="text" [text]="text()" />
-  @if (opens()) {
-    <ng-container [ngTemplateOutlet]="arrow" />
+  @for (text of texts(); track $index) {
+    <span class="line" [attr.data-at]="$index">
+      <app-sentence class="text" [class.leading]="opens()" [text]="text" />
+      @if (opens()) {
+        <ng-container [ngTemplateOutlet]="arrow" />
+      }
+    </span>
   }
   @if (more()) {
     <app-sentence class="more" [text]="more()" />
   }
 </ng-template>
 
-<!-- Joined to the word before it. -->
 <ng-template #arrow
-  ><span aria-hidden="true">&#8288;</span
   ><ion-icon
     class="leads"
     name="chevron-forward-outline"

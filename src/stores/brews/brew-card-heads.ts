@@ -1,4 +1,4 @@
-import type { BrewCard } from './brew-fields';
+import type { BrewCard, BrewFieldKey } from './brew-fields';
 
 /** The heading of a card: the key of its text, and the sign before it. */
 export interface CardHead {
@@ -34,3 +34,14 @@ export const CARD_HEADS: Readonly<Partial<Record<BrewCard, CardHead>>> = {
   },
   rating: { title: 'BREW_DATA_RATING', icon: 'document-text-outline' },
 };
+
+/** The heading of a card with these fields; undefined for a card that has none. */
+export function cardHead(
+  card: BrewCard,
+  fields: readonly BrewFieldKey[],
+): CardHead | undefined {
+  const head = CARD_HEADS[card];
+  return card === 'rating' && !fields.includes('rating')
+    ? { ...head, title: 'BREW_DATA_NOTES' }
+    : head;
+}

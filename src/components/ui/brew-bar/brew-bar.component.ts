@@ -14,6 +14,7 @@ import {
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  checkmarkOutline,
   closeOutline,
   playOutline,
   starOutline,
@@ -26,6 +27,7 @@ import {
   BrewBarAction,
   BrewBarButtons,
   BrewBarMark,
+  SaveProgress,
 } from '../../../interfaces/brew/brew-bar';
 import { isMark, mainKeyOf, SideKey, sideKeysOf } from './brew-bar-keys';
 import { fitLine } from './fit-line';
@@ -57,7 +59,8 @@ const ROUND_STEPS = [
  * With `round` it is the bar of the new brew form, and its buttons come from `barOf`. The
  * sign of a button stands over its word, which stays on a narrow screen, too. A mark that
  * is set shows its time there, and a tap on it is `corrected`. What cannot be pressed now
- * keeps its place and the focus.
+ * keeps its place and the focus. "Save" stays pressed as long as the brew is being stored,
+ * and gives way to a tick then.
  */
 @Component({
   selector: 'app-brew-bar',
@@ -120,6 +123,8 @@ const ROUND_STEPS = [
         #main
         type="button"
         class="main"
+        [class.saves]="saving() === 'runs'"
+        [class.saved]="saving() === 'done'"
         [attr.data-action]="shown.action"
         [attr.aria-label]="
           shown.name ? (shown.name | translate: shown.params) : null
@@ -156,6 +161,9 @@ const ROUND_STEPS = [
             >
           }
         </span>
+        @if (saving() === 'done') {
+          <ion-icon class="tick" name="checkmark-outline" aria-hidden="true" />
+        }
       </button>
     </div>
   `,
@@ -167,6 +175,8 @@ export class BrewBarComponent {
   /** The weight of the scale is ignored ("Ignore scale weight" pressed). */
   public readonly ignored = input(false);
   public readonly round = input(false, { transform: booleanAttribute });
+  /** What has come of a tap on "Save", which can stand elsewhere: then nothing shows it here. */
+  public readonly progress = input<SaveProgress>();
   public readonly pressed = output<BrewBarAction>();
   /** A mark that is set was tapped, to correct its time. */
   public readonly corrected = output<BrewBarMark>();
@@ -176,6 +186,9 @@ export class BrewBarComponent {
   );
   protected readonly mainKey = computed(() =>
     mainKeyOf(this.buttons(), this.round()),
+  );
+  protected readonly saving = computed(() =>
+    this.mainKey().action === 'save' ? this.progress() : undefined,
   );
   protected placeWithFocus: string | undefined;
   /** Between "Done" and its time, never read out. */
@@ -198,7 +211,13 @@ export class BrewBarComponent {
   );
 
   public constructor() {
-    addIcons({ closeOutline, playOutline, starOutline, stopOutline });
+    addIcons({
+      checkmarkOutline,
+      closeOutline,
+      playOutline,
+      starOutline,
+      stopOutline,
+    });
     afterRenderEffect(() => {
       this.content();
       this.fitLine();

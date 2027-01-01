@@ -63,8 +63,11 @@ export interface ToastAction {
 export interface FootMessage {
   /** Closes it with that screen, as there is nothing left there to take back. */
   readonly until?: DestroyRef;
-  /** It leaves this free, too, e.g. the bar of a form. */
-  readonly above?: HTMLElement;
+  /**
+   * It leaves this free, too, e.g. the bar of a form. What still moves at the time of the call is
+   * given by a function, asked as the message is shown.
+   */
+  readonly above?: HTMLElement | (() => HTMLElement | undefined);
   /** It takes the place of the message with that key that is still shown. */
   readonly key?: string;
 }
@@ -519,7 +522,10 @@ export class UIToast {
     this.atFoot.at(-1)?.stop();
     this.atFoot.push(time);
     time.run();
-    const leave = keepAtFoot(toast, above);
+    const leave = keepAtFoot(
+      toast,
+      typeof above === 'function' ? above() : above,
+    );
     await this.present(
       toast,
       said ?? message,

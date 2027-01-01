@@ -404,7 +404,10 @@ writes:
   the stored brew (photos, machine, upload, opening date, statistics) is listed
   for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
   repeat of the card included: a step that fails is logged, the others run and
-  the form closes. The upload of a new brew then goes on without its form. An
+  the form closes. The upload of a new brew then goes on without its form. The
+  form that is built anew closes before (`closesFirst`): what needs no user begins
+  as soon as the brew is stored, and what the user is told and asked waits until
+  the form is gone, so it stands over the list behind it. An
   edited brew replaces the stored one as a whole, but for the id that upload got
   from Visualizer meanwhile (`BrewCommands.update()`).
 - `applyChanges({ update, remove, add })` is the one way to write several
@@ -728,8 +731,8 @@ new code ◀─signal── CollectionStore      entries
   gives a brew of this method and this grinder, as nobody sees the rest.
   `brew-draft-change-rules.ts` says what follows another bean, method or
   grinder: every field with its value before and after, a suggestion for a
-  value of the user, and undo. The brew form uses it for the grinder; bean and
-  method wait for a form that shows what changed.
+  value of the user, and undo. The form of today uses it for the grinder; bean
+  and method follow only in the new one, which shows what changed (below).
   These rules look earlier brews up in the index of `BrewPrefillStore`
   (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
   method and per kind of machine, the newest grind settings per grinder, burrs
@@ -781,6 +784,17 @@ new code ◀─signal── CollectionStore      entries
   and an undo of that gives it back as it was. What is special to a machine
   stands in its folder in `src/app/brew/machines/`; `MACHINE_FACES`
   lists them. A rule imports no screen, so it is handed the list.
+- What the form shows of its machine follows from one look at it, `shownMachine()`
+  (`src/app/brew/brew-form/shown-machine.ts`): the row, the title of the live view
+  and the word on "Start" by `machineView()`, the sheet by `machineSheetView()`,
+  each the same for every kind of machine. The face of a kind has the words for
+  what is chosen there and the part of the sheet in which that is set
+  (`MachineSheet`), which loads with the first tap. `MachineSheetComponent` is the
+  frame around that part. It stays open while the brew changes behind it, and has
+  what is chosen, to read, in the place of the part from the start of a shot on and
+  while the machine is away. The part tells each change at once, and opens nothing:
+  it asks for one of a list with `choose`, and for all that leads elsewhere with an
+  errand, which `machineErrands()` (`src/app/brew/sheets/`) runs.
 - A shot that a machine has recorded comes into an entry with `withImport`
   (`src/stores/brews/brew-entry-import-rules.ts`), whichever machine it is from:
   what was noted there goes into the draft, what was measured into the brew
@@ -811,6 +825,26 @@ new code ◀─signal── CollectionStore      entries
   so a profile that is gone is gone in the same turn in which the machine answers.
   The page of a new brew and that of a stored one provide the same classes
   (`provideBrewForm`) and differ in one record, `BrewFormMode`.
+- From the tap on "Save" the new form cannot be used (`inert`), but nothing covers
+  the app; where the log of a machine or the storage takes longer, the line below its
+  title says so. A save that fails gives the form back, and the focus to the key. The photos
+  of an entry are an object of their own (`entry.photos`), which goes with a stored
+  brew to the step that deletes the files of those that were taken off (`photos` of
+  `SavedBrew`). `BrewFormSave` hands over the brew, and `AutomaticSave` counts down
+  to one that saves itself. Whatever somebody does in the form ends the countdown,
+  and it does not begin while a field has the focus. A tap or a key anywhere in the
+  form is enough for that, so a part that tells nothing, such as the photos, ends it
+  as well.
+- A brew that leaves at most five grams in a bag asks whether its bean goes to the
+  archive: for each bean of the brew, by its own share, after it was saved by hand and
+  after the quick repeat (`askAboutEmptiedBags()`), but not where it saved itself, as
+  nobody may be there. `BeanArchiveFlow.archiveEmptied()` asks one after the other,
+  about the same bag again only once its weight has changed. However a question is
+  closed, the next one comes, and with the new form a rating or a note that somebody
+  has given stays with the bean. The next brew waits for the answers
+  (`OpenQuestions`), as the last bean can go to the archive with one of them; where a
+  form is open that is said at once. `asksToKeep` in `brew-screens.ts` says whether the
+  question ends in "Keep", as with the new form.
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.
@@ -822,6 +856,21 @@ new code ◀─signal── CollectionStore      entries
   a field that is still typed in. A sheet is a file in `src/app/brew/sheets/` that
   opens it and brings its answer into the brew; `BrewFormSheets` names them all
   and loads each with its first tap.
+- Whoever chooses another bean, method, grinder or source for a brew, or takes a
+  bean out of several, sees at once what that has changed, and nothing opens where
+  nobody would see a difference. `seenChange()`
+  (`src/stores/brews/changed-value-rules.ts`) puts the form as it was before the
+  choice (`momentWith()`) beside the form as it is now, both through `fieldView()`:
+  so no row can say what the form did not, and none is missing. The weight that
+  stops the shot, which is no field, is one of them. `changeOrigins()`
+  (`change-origin-rules.ts`) says where the new values come from, value by value,
+  or why there are none. `toldChange()` (`src/app/brew/sheets/change-view-rules.ts`)
+  puts both into words for the sheet and for the line that stays in the form
+  (`BrewFormChange`). A choice stays untold (`isUntold()`) until its sheet has
+  closed, and only then the values that it has brought are marked as new.
+  `BrewFormSheets` opens it after whatever sheet the choice was made in, so a
+  chooser only tells `BrewEntryEditor`. Drawn brews hold all of that against the
+  stored ones (`drawn-choices.spec.ts`): rows, offers, sources, reasons and undo.
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session
@@ -885,6 +934,26 @@ new code ◀─signal── CollectionStore      entries
   the water belong to the brew that the form holds (`form-clocks.ts`) and not to
   their boxes. While one runs its time is laid over the entry, so it counts at
   any moment in which the brew is saved, put aside or asked for.
+- A value that comes from elsewhere than the keyboard goes into the new form
+  through `ValueTakes` (`src/app/brew/brew-form/`): a weight from the scale, the
+  beverage less its vessel, what the refractometer reads and what a calculator
+  has worked out in its sheet. What has come of it belongs to the field and not
+  to the brew. `FieldAnswers` holds it, and `withAnswers()` lays it over the
+  `FieldView`, so the plate and the cards show the same: a number that flashes,
+  "0 g" where nothing lay on the scale, "Vessel 238 g subtracted". Such a note
+  stands only as long as the field has the number that it was said of, and only
+  in that brew. `RefractometerReader` hears the device for as long as the form is
+  open, so a reading taken with its own key comes in as well; one that the form
+  has asked for is given up after five seconds, and nothing covers the form
+  meanwhile. Units and calculators are sheets (`src/app/brew/sheets/`), which get
+  data and answer with a number.
+- A rating of -1 is one that somebody has left out on purpose, 0 says that nobody
+  was asked (`cards/rating-rules.ts`). The card shows stars where these can show
+  the rating as it is, else a stepper, which then stays for that brew. The photos
+  of a brew are one object from its opening to its end (`entry.photos`), which
+  `photo-add` changes in place and by which `UIImage` knows which files to delete.
+  That part is drawn anew with another brew, so a message with "Undo" ends with
+  the photos that it belongs to.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -1505,6 +1574,16 @@ Only the connected device tells whether it measures the pressure
 (`canAlsoBe()`). `SensorPairs` (`src/stores/devices/sensor-pairs.ts`) then offers
 to set it up as the other kind too, or sets one without a pressure sensor up as a
 thermometer instead.
+
+Where nothing can be searched, `SearchAccess` (`src/services/search-access.service.ts`)
+finds out why and `searchBlocked()` (`src/stores/settings/search-blocked-rules.ts`) puts it
+into words with the button that helps; the page of the scale, the search and the machine
+wizard all take both from there. Only a press asks for a permission; without it no scan is
+started, as the native one would ask by itself. Once Android shows no
+question any more (`askable`), the button opens the settings of the app. Back from there the
+permission is read again, and the search goes on by itself if it is there: `returned` tells
+of it, not the end of `openSettings()`, which on Android comes at the same moment. iOS does
+not tell Bluetooth off from not allowed, so both read the same there.
 
 In the background the app lets go of its devices and connects them again when it is
 back, unless the setting of a device keeps it (`bluetooth_scale_stay_connected`,
@@ -2521,6 +2600,22 @@ flowchart LR
   there in such a brew (`longestText()`), worked out with `figureWidth()` and not measured
   in the page. The number ends in it at its unit, and one that is longer all the same is
   drawn smaller. What says that the scale is gone lies over the bar and moves nothing either.
+- The live view of that form is a layer of its page and no modal (`LiveViewComponent`,
+  `src/app/brew/live/`): the bar of the form is that of the live view as well, stays where it
+  is as the brew begins, and keeps the focus. It is built once the form is quiet, its chart in
+  a task of its own, and lies ready below it, laid out and drawn, so the start has only to show
+  it; no reading waits for a view. The form goes out of reach a frame after that.
+  `LiveLayer` (`src/app/brew/brew-form/`) alone says whether it is open. What opens it with a
+  start that is still under way is worked out from the state of the session, as nothing tells
+  of a start that is taken back. While it is open the parts of the form get nothing new, and a
+  spec holds that not one node of the form changes in a shot; closed in a brew it rests itself.
+  Back and Escape come to it through `BrewLeaving`, before anybody is asked about the brew.
+  `BrewFormLive` gives it what does not come from the session, and finds from it how many
+  values have room; what has none stands in the sheet "View". That is the sheet of the older
+  live view (`LiveViewSheetComponent`), as is the camera (`LiveCamera`), so there is one of each.
+- A sheet over a brew that runs ends with it: `BrewFormSheets` leaves the field that somebody
+  still types in, so that counts, and closes whatever lies over the form, also what a sheet has
+  opened itself. Nobody who opens a sheet has to think of it.
 
 ### Zoneless change detection
 

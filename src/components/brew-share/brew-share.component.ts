@@ -36,7 +36,7 @@ import {
 import { numberText } from '../../stores/core/number-text';
 import { millFeedText } from '../../stores/core/value-text';
 import { shownBurrName } from '../../stores/mills/burr-rules';
-import { ratingAsStars } from '../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ShareSheetComponent,

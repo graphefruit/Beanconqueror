@@ -16,6 +16,7 @@ import { StorageClass } from '../../../../classes/storageClass';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UIToast } from '../../../../services/uiToast';
@@ -24,10 +25,14 @@ import {
   FakeRefractometer,
   FakeScale,
 } from '../../../../stores/devices/__tests__/fake-devices';
-import { DeviceState } from '../../../../stores/devices/device-state';
+import {
+  DeviceState,
+  ScaleSearch,
+} from '../../../../stores/devices/device-state';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { setupValues } from '../../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { FakeBluetoothAccess } from '../../../../test-utils/fake-bluetooth-access';
 import {
   nameOf,
   SectionHarness,
@@ -911,6 +916,191 @@ describe('devices group', () => {
         state.setScaleSearch({ id: 'S2', state: 'bluetooth-off' });
         await harness.settle();
         expect(statusLine()).toBe('S2 · Bluetooth is off');
+      });
+
+      describe('where the search cannot run', () => {
+        let phone: FakeBluetoothAccess;
+        let openSettings: jasmine.Spy;
+
+        async function showBlocked(
+          platform: 'android' | 'ios',
+          search: Omit<ScaleSearch, 'id'>,
+        ) {
+          await show(ScaleSetupComponent, two, {
+            inputs: { index: 1 },
+            platforms: [platform],
+          });
+          TestBed.inject(DeviceState).setScaleSearch({ id: 'S2', ...search });
+          await harness.settle();
+        }
+
+        /** Beside "Switch device", which stays as it is. */
+        function offered(): string[] {
+          return [...harness.element.querySelectorAll('.device-buttons button')]
+            .map((each) => each.textContent.trim())
+            .filter((text) => text !== 'Switch device');
+        }
+
+        async function press(text: string): Promise<void> {
+          [
+            ...harness.element.querySelectorAll<HTMLElement>(
+              '.device-buttons button',
+            ),
+          ]
+            .find((each) => each.textContent.trim() === text)
+            .click();
+          await harness.settle();
+        }
+
+        const searches = () => harness.bluetooth.connectScale.calls.count();
+
+        beforeEach(() => {
+          phone = new FakeBluetoothAccess();
+          openSettings = jasmine.createSpy('openSettings').and.resolveTo(true);
+          TestBed.overrideProvider(LocalNetworkAccess, {
+            useValue: { openSettings },
+          });
+        });
+
+        it('offers to search again where Bluetooth is off', async () => {
+          await showBlocked('android', { state: 'bluetooth-off' });
+          expect(statusLine()).toBe('S2 · Bluetooth is off');
+          expect(offered()).toEqual(['Search again']);
+
+          await press('Search again');
+          expect(searches()).toBe(1);
+        });
+
+        it('offers the settings too on an iPhone, until they do not open', async () => {
+          await showBlocked('ios', { state: 'bluetooth-off' });
+          expect(statusLine()).toBe('S2 · Bluetooth off or not allowed');
+          expect(offered()).toEqual(['Search again', 'Open settings']);
+
+          openSettings.and.resolveTo(false);
+          await press('Open settings');
+          expect(offered()).toEqual(['Search again']);
+          harness.resume.next();
+          await harness.settle();
+          expect(searches()).toBe(0);
+        });
+
+        it('asks for the access and connects the scale once it is allowed', async () => {
+          await showBlocked('android', { state: 'permission' });
+          Object.assign(harness.bluetooth, phone);
+          phone.nearby = false;
+          expect(statusLine()).toBe('S2 · no access allowed');
+          expect(offered()).toEqual(['Allow access']);
+
+          await press('Allow access');
+          expect(phone.asked).toEqual(['nearby']);
+          expect(searches()).toBe(0);
+
+          phone.answer = () => (phone.nearby = true);
+          await press('Allow access');
+          expect(searches()).toBe(1);
+        });
+
+        it('leads into the settings after a refusal for good, and searches once on the way back', async () => {
+          await showBlocked('android', { state: 'permission' });
+          Object.assign(harness.bluetooth, phone);
+          phone.nearby = false;
+          phone.answer = () => (phone.askable = false);
+
+          await press('Allow access');
+          expect(offered()).toEqual(['Open settings']);
+          // Back without having allowed it: nothing is asked or searched.
+          await press('Open settings');
+          harness.resume.next();
+          await harness.settle();
+          expect(offered()).toEqual(['Open settings']);
+          expect(searches()).toBe(0);
+
+          openSettings.and.callFake(() => {
+            phone.nearby = true;
+            harness.resume.next();
+            return Promise.resolve(true);
+          });
+          await press('Open settings');
+          harness.resume.next();
+          await harness.settle();
+          expect(searches()).toBe(1);
+          expect(phone.asked).toEqual(['nearby']);
+        });
+
+        it('announces why it still cannot search, after a refusal and with Bluetooth off', async () => {
+          await showBlocked('android', { state: 'permission' });
+          Object.assign(harness.bluetooth, phone);
+          phone.nearby = false;
+          announce.calls.reset();
+
+          await press('Allow access');
+          expect(announce.calls.allArgs()).toEqual([
+            [
+              'Access missing. The app needs the permission for Bluetooth and, depending on the Android version, location.',
+            ],
+          ]);
+
+          announce.calls.reset();
+          phone.on = false;
+          phone.answer = () => (phone.nearby = true);
+          await press('Allow access');
+          expect(statusLine()).toBe('S2 · Bluetooth is off');
+          expect(announce.calls.allArgs()).toEqual([
+            ['Bluetooth is off. Turn Bluetooth on, then search again.'],
+          ]);
+        });
+
+        it('announces the reason on the way back from the settings only where it changed', async () => {
+          await showBlocked('android', {
+            state: 'permission',
+            askable: false,
+          });
+          Object.assign(harness.bluetooth, phone);
+          phone.nearby = false;
+          phone.askable = false;
+          announce.calls.reset();
+
+          await press('Open settings');
+          harness.resume.next();
+          await harness.settle();
+          expect(announce).not.toHaveBeenCalled();
+
+          phone.nearby = true;
+          phone.on = false;
+          await press('Open settings');
+          harness.resume.next();
+          await harness.settle();
+          expect(announce.calls.allArgs()).toEqual([
+            ['Bluetooth is off. Turn Bluetooth on, then search again.'],
+          ]);
+        });
+
+        it('connects nothing when the user only comes back to the app', async () => {
+          await showBlocked('android', {
+            state: 'permission',
+            askable: false,
+          });
+          Object.assign(harness.bluetooth, phone);
+
+          harness.resume.next();
+          await harness.settle();
+          expect(searches()).toBe(0);
+        });
+
+        it('leaves a search to a brew that began one meanwhile', async () => {
+          await showBlocked('android', { state: 'permission' });
+          Object.assign(harness.bluetooth, phone);
+          phone.nearby = false;
+          const state = TestBed.inject(DeviceState);
+          phone.answer = () => {
+            phone.nearby = true;
+            state.setScaleSearch({ id: 'S1', state: 'searching' });
+          };
+
+          await press('Allow access');
+          expect(searches()).toBe(0);
+          expect(state.scaleSearch()?.id).toBe('S1');
+        });
       });
 
       it('shows the connection mode for an Acaia on Android and hides the heartbeat in the open protocol mode', async () => {

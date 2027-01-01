@@ -724,7 +724,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private button(action: BrewBarAction): HTMLElement | null {
     const inBar = `app-brew-bar [data-action="${action}"]`;
     return this.element.querySelector<HTMLElement>(
-      action === 'save' ? `${inBar}, .head-save` : inBar,
+      action === 'save' ? `${inBar}, .head-save, app-head-save button` : inBar,
     );
   }
 

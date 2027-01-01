@@ -21,6 +21,7 @@ import { CellComponent } from '../cell.component';
     style="display: flex"
     [dir]="dir()"
     [style.width.px]="width()"
+    [style.min-height.px]="minHeight()"
   >
     <app-cell
       [label]="label()"
@@ -36,6 +37,8 @@ import { CellComponent } from '../cell.component';
       [freshSaid]="freshSaid()"
       [readonly]="readonly()"
       [scaleLabel]="scaleLabel()"
+      [scaleShows]="scaleShows()"
+      [taken]="taken()"
       [suggest]="suggest()"
       [format]="format()"
       [enterKeyHint]="enterKeyHint()"
@@ -48,6 +51,8 @@ import { CellComponent } from '../cell.component';
 })
 class HostComponent {
   public readonly width = signal(163);
+  /** As high as a box beside it makes the row. */
+  public readonly minHeight = signal(0);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly label = signal('Weight');
   public readonly value = signal('');
@@ -62,6 +67,8 @@ class HostComponent {
   public readonly freshSaid = signal('');
   public readonly readonly = signal(false);
   public readonly scaleLabel = signal('');
+  public readonly scaleShows = signal('');
+  public readonly taken = signal<number | undefined>(undefined);
   public readonly suggest = signal<Suggest | undefined>(undefined);
   public readonly format = signal<((typed: string) => string) | null>(null);
   public readonly enterKeyHint = signal<'done' | null>(null);
@@ -240,8 +247,31 @@ describe('CellComponent, as it looks', () => {
     expect([look.fontSize, look.fontWeight]).toEqual(['17px', '400']);
   });
 
-  it('shows the whole of a long name until it is typed in, then the field in its place', async () => {
+  it('wraps a long name also while it is typed, with no line empty below it', async () => {
     host.kind.set('text');
+    host.value.set('Ethiopia Gesha Village Lot 74');
+    await render();
+    const lines = height();
+    expect(lines).toBeCloseTo(6 + 17.55 + 2 * 21.25 + 5, 0);
+
+    field().focus();
+    await render();
+    expect(height()).toBe(lines);
+    expect(field().clientHeight).toBeCloseTo(2 * 21.25, 0);
+    expect(field().scrollHeight).toBeLessThanOrEqual(field().clientHeight);
+    expect(getComputedStyle(field()).fontWeight).toBe('500');
+
+    await type('Ethiopia Gesha Village Lot 74 Anaerobic Natural');
+    expect(height() - lines).toBeGreaterThan(21);
+    expect(field().scrollHeight).toBeLessThanOrEqual(field().clientHeight);
+
+    await type('');
+    expect(height()).toBe(56);
+  });
+
+  it('shows the whole of a long value with suggestions until it is typed in, then the field in its place', async () => {
+    host.kind.set('text');
+    host.suggest.set(() => ({ own: [], known: [] }));
     host.value.set('Ethiopia Gesha Village Lot 74');
     await render();
     const copy = () => getComputedStyle(find('.figure'), '::after');
@@ -260,6 +290,23 @@ describe('CellComponent, as it looks', () => {
     field().blur();
     expect(getComputedStyle(field()).opacity).toBe('1');
     expect(height()).toBe(56);
+  });
+
+  it('keeps a short value right below its name where its neighbour makes the box high, a number at the lower edge', async () => {
+    host.kind.set('text');
+    host.value.set('Äthiopien');
+    await render();
+    const gap = inBox('.value').top;
+
+    host.minHeight.set(92);
+    await render();
+    expect(height()).toBe(92);
+    expect(inBox('.value').top).toBeCloseTo(gap, 1);
+
+    host.kind.set('decimal');
+    host.value.set('18');
+    await render();
+    expect(inBox('.value').bottom).toBeCloseTo(5, 0);
   });
 
   it('says what belongs in an empty field, "–" by default', async () => {
@@ -329,6 +376,70 @@ describe('CellComponent, as it looks', () => {
     expect(getComputedStyle(find('.figure')).backgroundImage).not.toBe('none');
     expect(inBox('.value')).toEqual(before);
     expect(height()).toBe(56);
+  });
+
+  describe('beside the sign of the scale', () => {
+    beforeEach(async () => {
+      host.value.set('1234,5');
+      host.scaleLabel.set('FROM_SCALE');
+      await render();
+    });
+
+    it('flashes with each value that comes, also the same again, and not with the one it is drawn with', async () => {
+      const figure = find('.figure');
+      const comes = async (taken: number) => {
+        host.taken.set(taken);
+        await render();
+      };
+      const movement = (event: 'animationstart' | 'animationend') =>
+        new Promise((resolve) =>
+          figure.addEventListener(event, resolve, { once: true }),
+        );
+      expect(figure.getAnimations()).toEqual([]);
+
+      for (const taken of [3, 4]) {
+        const isThere = movement('animationstart');
+        const isOver = movement('animationend');
+        await comes(taken);
+        await isThere;
+        await isOver;
+        await render();
+        expect(figure.getAnimations()).toEqual([]);
+      }
+
+      // Drawn anew, such as in another card.
+      host.readonly.set(true);
+      await render();
+      host.readonly.set(false);
+      await render();
+      expect(element().querySelector('.taken')).toBeNull();
+    });
+
+    for (const dir of ['ltr', 'rtl'] as const) {
+      it(`says for a moment what that shows, and moves nothing (${dir})`, async () => {
+        host.dir.set(dir);
+        await render();
+        const parts = ['.value', '.unit', '.scale', '.label'];
+        const before = parts.map(inBox);
+
+        host.scaleShows.set('-84\u00a0g');
+        await render();
+
+        const reading = find('.reading');
+        expect(reading.textContent).toBe('-84\u00a0g');
+        expect(reading.ariaHidden).toBe('true');
+        expect(parts.map(inBox)).toEqual(before);
+        // Between the number and the sign, over the unit where there is no more room.
+        const place = inBox('.reading');
+        const [start, end] =
+          dir === 'ltr' ? [place.left, place.right] : [place.right, place.left];
+        expect(start).toBeGreaterThan(11);
+        expect(end).toBeGreaterThan(24);
+        expect(getComputedStyle(reading).backgroundColor).toBe(
+          getComputedStyle(find('app-cell')).backgroundColor,
+        );
+      });
+    }
   });
 
   it('says that a value is new, beside a hint, only while it is', async () => {

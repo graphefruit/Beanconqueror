@@ -1,0 +1,23 @@
+@use '../../sheets/sheet-parts';
+
+h2 {
+  @include sheet-parts.head;
+}
+
+app-segment,
+.bq-pick {
+  margin-inline: var(--bq-gutter);
+}
+
+app-segment {
+  display: block;
+}
+
+.bq-pick {
+  width: calc(100% - 2 * var(--bq-gutter));
+  margin-block-start: calc(2.5 * var(--bq-space-1));
+}
+
+.ways {
+  @include sheet-parts.ways;
+}

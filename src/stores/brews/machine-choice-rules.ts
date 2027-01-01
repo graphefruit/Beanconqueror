@@ -17,6 +17,7 @@ import {
   chosenStop,
   newBrewStop,
   StartStop,
+  SWITCHED_ON_GRAMS,
 } from '../preparations/stop-weight-rules';
 import type { BrewDraft, DraftValues } from './brew-draft';
 import { takenMachine, valuesOfBrew } from './brew-draft-rules';
@@ -218,14 +219,26 @@ function heldBy(entry: BrewEntry): Held[] {
 /** What the weight goes by besides the program. */
 const STOPPED_BY = ['bean', 'method_of_preparation'] as const;
 
+/** Whether a choice means another weight, unless somebody has typed one. */
+export function bringsOtherStop(
+  before: Readonly<DraftValues>,
+  after: Readonly<DraftValues>,
+): boolean {
+  return STOPPED_BY.some((key) => before[key] !== after[key]);
+}
+
+/** Whether a weight is the one that the page of the machine begins a brew with. */
+export function isStopOfPage(from: StopFrom): from is StartStop['from'] {
+  return from !== undefined && from !== 'own' && from !== 'form';
+}
+
 function kept(
   { machine, stopFrom }: Held,
   { from, to }: { readonly from: BrewDraft; readonly to: BrewDraft },
   sources: MachineSources,
 ): Held {
   const now = stillThere(machine, sources);
-  const isOther = STOPPED_BY.some((key) => from.values[key] !== to.values[key]);
-  return isOther && follows(to, stopFrom)
+  return bringsOtherStop(from.values, to.values) && follows(to, stopFrom)
     ? withStart(now, to, sources)
     : { machine: now, stopFrom };
 }
@@ -449,6 +462,30 @@ export function withStartStop(
         stopFrom: from,
       }
     : entry;
+}
+
+/**
+ * The entry with a weight to stop at in the place of 0 g: the one that a new brew begins with,
+ * and with where that comes from, or that of a double espresso where nobody knows one.
+ */
+export function withStopOn(
+  entry: BrewEntry,
+  sources: MachineSources,
+): BrewEntry {
+  const { faces } = sources;
+  const stopped = withStop(entry, SWITCHED_ON_GRAMS, faces);
+  if (stopped === entry) {
+    return entry;
+  }
+  // The default is from nobody, so it gives way to the weight of the next bean or program.
+  const { weight = 0, from } = startOf(stopped, sources) ?? {};
+  return {
+    ...stopped,
+    ...(weight > 0 && {
+      machine: stoppedAt(stopped.machine, { weight }, faces),
+    }),
+    stopFrom: weight > 0 ? from : undefined,
+  };
 }
 
 /**
