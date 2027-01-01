@@ -265,6 +265,7 @@ export class MillScaleComponent {
         }),
       say: (value) => spokenValueText(value, step, ''),
       read: numberReader(this.language),
+      isNumber: true,
     };
   });
   /** What is set side by side, where there is room. */

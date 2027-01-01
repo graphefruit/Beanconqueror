@@ -32,7 +32,7 @@
       #field
       type="text"
       [appSelectOnFocus]="big()"
-      [attr.inputmode]="notation() ? 'text' : 'decimal'"
+      [attr.inputmode]="inputMode()"
       autocomplete="off"
       [attr.id]="fieldId()"
       [value]="textBefore() ?? (isOff() ? offWord : shown())"
