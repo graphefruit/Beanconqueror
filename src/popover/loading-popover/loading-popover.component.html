@@ -3,10 +3,12 @@
     @if (!largeText()) {
       <app-busy-mark look="logo" />
     }
-    @if (warns()) {
-      <ion-icon name="warning-outline" aria-hidden="true" />
-    }
-    <p class="message"><app-sentence [text]="state().message" /></p>
+    <p class="message">
+      @if (warns()) {
+        <ion-icon name="warning-outline" aria-hidden="true" />
+      }
+      <app-sentence [text]="state().message" />
+    </p>
   </div>
   <app-rest-bar [value]="share()" [waiting]="share() === undefined" />
   @if (keysShown()) {

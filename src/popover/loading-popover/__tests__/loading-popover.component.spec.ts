@@ -19,8 +19,11 @@ describe('LoadingPopoverComponent', () => {
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
+    const element = fixture.nativeElement as HTMLElement;
+    // The theme is not loaded here, and without its side the logo grows as its picture comes.
+    element.style.setProperty('--bq-space-12', '48px');
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    return element;
   }
 
   /** What the card is told while it is shown, as UIAlert does it. */
@@ -242,6 +245,14 @@ describe('LoadingPopoverComponent', () => {
 
     await tell({ message: 'Almost done' });
     expect(sign()).not.toBeNull();
+  });
+
+  it('has the warning at the first line of a message that is lower than the logo', () => {
+    const element = create({ message: 'Wait', warns: true });
+    const topOf = (part: string) =>
+      element.querySelector(part).getBoundingClientRect().top;
+    expect(topOf('app-sentence')).toBeGreaterThan(topOf('app-busy-mark'));
+    expect(topOf('ion-icon')).toBeCloseTo(topOf('app-sentence'), 0);
   });
 
   it('has no warning by itself', () => {

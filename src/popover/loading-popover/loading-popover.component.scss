@@ -53,15 +53,17 @@ app-busy-mark {
 
 ion-icon {
   flex: none;
-  align-self: flex-start;
   inline-size: 1.375rem;
   block-size: 1.375rem;
   margin-inline-end: var(--bq-space-2);
   color: var(--bq-warn);
 }
 
+// The sign stands at the first line, also where the logo is higher than the text.
 .message {
   --bq-sentence-figure: var(--bq-type-subhead);
+  display: flex;
+  align-items: flex-start;
   flex: 1;
   min-inline-size: 0;
   margin: 0;
@@ -69,6 +71,11 @@ ion-icon {
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+app-sentence {
+  flex: 1;
+  min-inline-size: 0;
 }
 
 app-rest-bar {
@@ -89,5 +96,11 @@ app-rest-bar {
     --padding-bottom: calc(var(--bq-space-1) * 3);
     flex: 1 1 auto;
     font-size: 0.9375rem;
+  }
+
+  // As high as the one beside it, which has an edge.
+  .bq-text {
+    --padding-top: calc(var(--bq-space-1) * 3 + 1px);
+    --padding-bottom: calc(var(--bq-space-1) * 3 + 1px);
   }
 }

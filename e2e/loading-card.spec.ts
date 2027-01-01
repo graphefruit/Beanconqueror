@@ -1,7 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { setDarkTheme } from './support/axe';
 import { pressHardwareBack } from './support/back-button';
+import { openAddBrew } from './support/brew-form';
+import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import {
   endLoading,
@@ -15,6 +18,22 @@ async function box(card: Locator) {
   const found = await card.boundingBox();
   expect(found).not.toBeNull();
   return found!;
+}
+
+/** How much the screen behind the card is dimmed, as the theme sets it and as it is. */
+function dimming(card: Locator): Promise<{ wanted: number; is: number }> {
+  return card.evaluate((element) => {
+    const modal = element.closest('ion-modal')!;
+    return {
+      wanted: Number(
+        getComputedStyle(modal).getPropertyValue('--ion-backdrop-opacity'),
+      ),
+      is: Number(
+        getComputedStyle(modal.shadowRoot!.querySelector('ion-backdrop')!)
+          .opacity,
+      ),
+    };
+  });
 }
 
 /** Whether every word of the message lies in the card, and the card on the screen. */
@@ -89,6 +108,23 @@ test('its keys come below the message, which stays in its place', async ({
   await expect(card).toHaveCount(0);
 });
 
+test('it dims the form of a brew as it dims a page', async ({ page }) => {
+  await startWithFirstBrew(page);
+  const overPage = await dimming(await openLoadingCard(page, 'PLEASE_WAIT'));
+  expect(overPage.wanted).toBeGreaterThan(0.3);
+  expect(overPage.is).toBeCloseTo(overPage.wanted);
+  await endLoading(page);
+
+  await openAddBrew(page);
+  const card = await openLoadingCard(page, 'PLEASE_WAIT', { closable: true });
+  for (const dark of [false, true]) {
+    await setDarkTheme(page, dark);
+    const overForm = await dimming(card);
+    expect(overForm.wanted).toBeGreaterThan(0.3);
+    expect(overForm.is).toBeCloseTo(overForm.wanted);
+  }
+});
+
 for (const textSize of ['100%', '200%']) {
   test.describe(`on 320 with text at ${textSize}`, () => {
     test.use({ textSize, viewport: { width: 320, height: 568 } });
@@ -113,6 +149,12 @@ for (const textSize of ['100%', '200%']) {
       }
       await page.clock.fastForward(10_000);
       await expect(card.getByRole('button')).toHaveCount(2);
+      const [close, logs] = await Promise.all(
+        ['Close', 'Send logs'].map((name) =>
+          box(card.getByRole('button', { name, exact: true })),
+        ),
+      );
+      expect(logs.height).toBeCloseTo(close.height, 1);
       await expectAllInSight(page, card);
     });
   });
