@@ -1,0 +1,102 @@
+// The ground of the page, so what scrolls below it does not show through: 14 above the
+// chips, also below the head, and 8 below them.
+:host {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+  display: block;
+  background: var(--bq-surface-page);
+}
+
+:host(.large) {
+  position: static;
+}
+
+.line {
+  display: flex;
+  gap: var(--bq-space-2);
+  overflow-x: auto;
+  padding-block: calc(var(--bq-space-3) + var(--bq-space-1) / 2)
+    var(--bq-space-2);
+  padding-inline-start: var(--bq-gutter);
+  scroll-padding-inline: var(--bq-gutter);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  // Fades out at the end, and keeps the last chip off the edge.
+  &::after {
+    content: '';
+    flex: none;
+    position: sticky;
+    inset-inline-end: 0;
+    width: calc(var(--bq-space-6) + var(--bq-space-1));
+    margin-inline-start: calc(-1 * var(--bq-space-2));
+    background: linear-gradient(to right, transparent, var(--bq-surface-page));
+    pointer-events: none;
+  }
+}
+
+:host(:dir(rtl)) .line::after {
+  background: linear-gradient(to left, transparent, var(--bq-surface-page));
+}
+
+:host(.large) .line {
+  flex-wrap: wrap;
+  padding-inline-end: var(--bq-gutter);
+
+  &::after {
+    content: none;
+  }
+}
+
+button {
+  flex: none;
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  padding: calc(var(--bq-space-1) * 1.25)
+    calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  border: 1px solid var(--bq-border-field);
+  border-radius: var(--bq-radius-stack);
+  background: var(--bq-surface-card);
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-group);
+  font-weight: 500;
+  line-height: var(--bq-leading-caption);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &[aria-checked='true'] {
+    border-color: var(--bq-selected-fill);
+    background: var(--bq-selected-fill);
+    color: var(--bq-selected-text);
+    font-weight: 600;
+    forced-color-adjust: none;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+:host(.large) button {
+  flex: 0 1 auto;
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.count {
+  margin-inline-start: var(--bq-space-1);
+  font-size: var(--bq-type-label);
+  color: var(--bq-text-secondary);
+}
+
+[aria-checked='true'] .count {
+  color: inherit;
+}
