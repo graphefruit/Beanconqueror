@@ -198,6 +198,11 @@ app-empty-state {
   padding: 0 var(--bq-section-pad);
 }
 
+// At large text the words take more than one line.
+:host(.bq-large) .toggle {
+  padding-block: var(--bq-space-3);
+}
+
 // Without a photo the main action looks off but stays reachable.
 ion-button.start.off {
   opacity: 0.5;
@@ -209,6 +214,15 @@ ion-footer {
 
 .foot {
   padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+}
+
+// Why it cannot start yet, above the button that was tapped.
+.why {
+  margin: 0 0 var(--bq-space-2);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  text-align: center;
 }
 
 // × while it waits: its room is kept, it is not shown or reached.

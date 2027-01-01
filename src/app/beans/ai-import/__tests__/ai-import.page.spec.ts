@@ -158,7 +158,10 @@ describe('AiImportPage', () => {
     translate.use('en');
   });
 
-  afterEach(() => fixture?.destroy());
+  afterEach(() => {
+    fixture?.destroy();
+    document.documentElement.style.fontSize = '';
+  });
 
   /** Lets the promises queued so far run. */
   async function flush(): Promise<void> {
@@ -256,6 +259,17 @@ describe('AiImportPage', () => {
       expect(
         element().querySelector<HTMLIonToggleElement>('ion-toggle')?.checked,
       ).toBeTrue();
+    });
+
+    it('keeps the switch beside its words at large text', async () => {
+      document.documentElement.style.fontSize = '200%';
+      await open(['a.jpg']);
+
+      expect(element().classList).toContain('bq-large');
+      expect(
+        element().querySelector<HTMLIonToggleElement>('ion-toggle')
+          ?.labelPlacement,
+      ).toBe('start');
     });
 
     it('lists the photos only, "Add photo" after the list', async () => {
@@ -368,6 +382,28 @@ describe('AiImportPage', () => {
         'Take or choose a photo or enter a product page first.',
       );
       expect(cloudExtract).not.toHaveBeenCalled();
+    });
+
+    it('shows above the button what is missing once it was tapped, until it is there', async () => {
+      await open([]);
+      expect(element().querySelector('.why')).toBeNull();
+
+      start();
+      await settle();
+      expect(text('.foot .why')).toBe(
+        'Take or choose a photo or enter a product page first.',
+      );
+
+      click('app-empty-state ion-button');
+      await settle();
+      expect(shots()).toEqual(['new.jpg']);
+      expect(element().querySelector('.why')).toBeNull();
+
+      // Said again only for another tap.
+      click('button.remove');
+      await settle();
+      expect(shots()).toEqual([]);
+      expect(element().querySelector('.why')).toBeNull();
     });
 
     it('takes a photo with the camera', async () => {
@@ -915,6 +951,11 @@ describe('AiImportPage', () => {
 
       expect(signal?.aborted).toBeTrue();
       expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
+      // Ionic draws the button that comes back a frame later.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(document.activeElement).toBe(
+        element().querySelector('.foot ion-button.start'),
+      );
       expect(said()).toContain('Cancelled. Your photos are kept.');
       expect(dismiss).not.toHaveBeenCalled();
       expect(deleted()).toEqual([]);

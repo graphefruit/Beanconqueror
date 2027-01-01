@@ -122,8 +122,8 @@
         <ion-toggle
           class="toggle bq-form-toggle"
           justify="space-between"
-          [labelPlacement]="large() ? 'stacked' : 'start'"
-          [attr.alignment]="large() ? 'start' : 'center'"
+          labelPlacement="start"
+          alignment="center"
           [checked]="attach()"
           (ionChange)="attach.set($event.detail.checked)"
           >{{ 'AI_IMPORT_MULTI_ATTACH_PHOTOS' | translate }}</ion-toggle
@@ -139,6 +139,9 @@
     </div>
   } @else {
     <div class="foot">
+      @if (reasonShown()) {
+        <p class="why">{{ startReason() | translate }}</p>
+      }
       <!-- Only marked off without input: it stays reachable and says why. Ionic reads
            aria-disabled once, so each state has its own button. -->
       @if (!canStart()) {

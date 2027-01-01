@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  linkedSignal,
   signal,
 } from '@angular/core';
 
@@ -173,6 +174,15 @@ export class AiImportPage {
   protected readonly canStart = computed(
     () => !this.empty() || (this.cloud() && this.pageTyped().trim() !== ''),
   );
+  /** What is still missing to start. */
+  protected readonly startReason = computed(() =>
+    this.cloud() ? 'AI_IMPORT_NEED_PHOTO_OR_PAGE' : 'AI_IMPORT_NEED_PHOTO',
+  );
+  /** It was tapped without that; until something is there. */
+  protected readonly reasonShown = linkedSignal({
+    source: this.canStart,
+    computation: () => false,
+  });
   protected readonly leadKey = computed(() =>
     this.cloud() ? 'AI_IMPORT_LEAD_CLOUD' : 'AI_IMPORT_LEAD',
   );
@@ -319,13 +329,8 @@ export class AiImportPage {
     const photos = this.shots();
     if (!this.canStart()) {
       // The button is only marked off, so it can say why.
-      this.announcer.announce(
-        this.text(
-          this.cloud()
-            ? 'AI_IMPORT_NEED_PHOTO_OR_PAGE'
-            : 'AI_IMPORT_NEED_PHOTO',
-        ),
-      );
+      this.reasonShown.set(true);
+      this.announcer.announce(this.text(this.startReason()));
       return;
     }
     if (this.stage()) {
