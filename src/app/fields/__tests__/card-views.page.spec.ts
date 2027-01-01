@@ -171,6 +171,17 @@ describe('CardViewsPage', () => {
     });
   });
 
+  it('calls a method without a name by its type in the line of the template, too', async () => {
+    entries.set([template('u', ' '), template('k', 'Kalita Wave')]);
+    const { rows } = await render();
+    const { state, said } = rows()[0];
+
+    expect([state, said]).toEqual([
+      'Gilt für V60 und Kalita Wave',
+      'Gilt für V60 und Kalita Wave',
+    ]);
+  });
+
   it('says when the template applies to no method', async () => {
     entries.set([own('e', 'Espresso')]);
     const { rows } = await render();

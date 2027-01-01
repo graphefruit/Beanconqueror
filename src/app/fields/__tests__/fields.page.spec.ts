@@ -143,6 +143,17 @@ describe('FieldsPage', () => {
     );
   });
 
+  it('ends the chevron of a row as far from the edge as its words begin', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+    const row = element.querySelector('ion-item');
+    const chevron = () => row.shadowRoot?.querySelector('.item-detail-icon');
+    for (let frame = 0; frame < 60 && !chevron(); frame++) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+
+    expect(getComputedStyle(chevron()).marginInlineEnd).toBe('0px');
+  });
+
   it('has no group without a method: all with own fields, an archived one left out', async () => {
     const archived = storedPreparation('x', { name: 'Old press' });
     archived.finished = true;

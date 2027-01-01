@@ -30,8 +30,8 @@ import {
 import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import {
+  methodName,
   styleOf,
-  typeNameKey,
 } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
@@ -148,7 +148,7 @@ export class BrewFieldsEditorComponent {
     }
     return {
       // One that is being added may have no name yet.
-      name: data.name?.trim() || this.t(typeNameKey(data.type)),
+      name: methodName(data, this.t),
       line: [
         this.t(styleKey(styleOf(data))),
         this.t(this.follows() ? 'CARD_VIEWS_AS_TEMPLATE' : 'CARD_VIEWS_OWN'),
@@ -161,8 +161,8 @@ export class BrewFieldsEditorComponent {
   private readonly templateFor = computed(() => {
     const language = this.language();
     const shown = templateForLine(
-      fieldsOverview(this.preparations(), language).following.map(
-        (method) => method.name,
+      fieldsOverview(this.preparations(), language).following.map((method) =>
+        methodName(method, this.t),
       ),
     );
     switch (shown.kind) {

@@ -37,7 +37,7 @@ import {
   templateForLine,
 } from '../../stores/preparations/fields-overview-rules';
 import { preparationPicture } from '../../stores/preparations/preparation-rules';
-import { typeNameKey } from '../../stores/preparations/preparation-type-rules';
+import { methodName } from '../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 
@@ -120,8 +120,7 @@ export class FieldsOverviewComponent {
         rows: methods.map((preparation) => ({
           preparation,
           uuid: preparation.config.uuid,
-          name:
-            preparation.name.trim() || this.t(typeNameKey(preparation.type)),
+          name: methodName(preparation, this.t),
           picture: preparationPicture(preparation.type),
           line:
             this.mode() === 'fields'
@@ -170,7 +169,9 @@ export class FieldsOverviewComponent {
 
   /** "Applies to 3 methods"; screen readers hear every name. */
   private templateFor(): { line: string; all: string } {
-    const names = this.overview().following.map((method) => method.name);
+    const names = this.overview().following.map((method) =>
+      methodName(method, this.t),
+    );
     const shown = templateForLine(names);
     const all =
       shown.kind === 'none'

@@ -77,6 +77,21 @@ describe('a card of rows and the heading above it', () => {
     expect(box.getPropertyValue('--size').trim()).toBe('22px');
   });
 
+  it('keeps the chevron of a row at 20 at large text', async () => {
+    const host = await show(
+      '<ion-list class="bq-rows"><ion-item button detail="true"><ion-label>Scale</ion-label></ion-item></ion-list>',
+    );
+    const chevron = host
+      .querySelector('ion-item')
+      .shadowRoot.querySelector('.item-detail-icon');
+    const normal = getComputedStyle(chevron).fontSize;
+    document.documentElement.style.fontSize = '200%';
+    const large = getComputedStyle(chevron).fontSize;
+    document.documentElement.style.fontSize = '';
+
+    expect([normal, large]).toEqual(['20px', '20px']);
+  });
+
   it('sets the heading larger and stronger than the names it leads, in full ink', async () => {
     const host = await show(
       '<h2 class="bq-section-title">Devices</h2><ion-list class="bq-rows"><ion-item><ion-label>Scale</ion-label></ion-item></ion-list>',

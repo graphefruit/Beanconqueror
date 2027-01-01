@@ -88,5 +88,18 @@ describe('GroupHeadComponent', () => {
     expect(head.getAttribute('aria-label')).toBeNull();
     expect(head.getAttribute('aria-level')).toBe('3');
     expect(heading().getAttribute('aria-level')).toBeNull();
+
+    const sign = () =>
+      head.querySelector('ion-icon').getBoundingClientRect().width;
+    document.body.append(plain.nativeElement as HTMLElement);
+    try {
+      expect(sign()).toBe(24);
+      // It grows with its word.
+      document.documentElement.style.fontSize = '200%';
+      expect(sign()).toBe(48);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      (plain.nativeElement as HTMLElement).remove();
+    }
   });
 });

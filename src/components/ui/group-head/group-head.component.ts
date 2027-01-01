@@ -10,8 +10,8 @@ import { IonIcon } from '@ionic/angular';
 /**
  * The head of a group of a list as a row of its own, with how many there are: "In the
  * archive 1". A group of cards or tiles (`strong`) has a larger one and a line from it to
- * the edge, and may have a symbol instead of a count. As a row of a list it stands below a card, whose own gap is part of the 26
- * above it; `--bq-group-above` names another one.
+ * the edge, and may have a symbol instead of a count. As a row of a list it stands below a
+ * card, whose own gap is part of the 26 above it; `--bq-group-above` names another one.
  */
 @Component({
   selector: 'app-group-head',
@@ -85,8 +85,8 @@ import { IonIcon } from '@ionic/angular';
 
     ion-icon {
       flex: none;
-      width: var(--bq-space-6);
-      height: var(--bq-space-6);
+      width: 1.5rem;
+      height: 1.5rem;
       color: var(--bq-brass);
       --beanconqueror-icon-color: var(--bq-brass);
     }

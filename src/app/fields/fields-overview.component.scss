@@ -19,6 +19,11 @@ ion-list.bq-rows ion-item {
   --inner-padding-end: calc(var(--bq-section-pad) - 1px);
 }
 
+// Ionic moves the chevron 6 towards the edge; here it ends as far from it as the words.
+ion-list.bq-rows ion-item::part(detail-icon) {
+  margin-inline-end: 0;
+}
+
 ion-list.bq-rows ion-item ion-label {
   margin-block: var(--bq-space-3);
   font-weight: 600;
