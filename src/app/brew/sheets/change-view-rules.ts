@@ -50,6 +50,8 @@ export type ChangeViewSources = TileSources & OriginSources;
 export interface ToldChange {
   readonly view: ChangeView;
   readonly line: ChangedView;
+  /** Its sheet opens by itself. */
+  readonly isNews: boolean;
 }
 
 /** What the names in the sentence of the sources go by. */
@@ -249,7 +251,7 @@ function rowsOf(
   };
 }
 
-/** Undefined where nobody would see a difference: then there is nothing to tell of. */
+/** Undefined where nothing can be told or taken back, see `seenChange()`. */
 export function toldChange(
   facts: ChangeFacts,
   sources: ChangeViewSources,
@@ -282,5 +284,6 @@ export function toldChange(
       kept: seen.kept.map((value) => keptRow(value, t)),
     },
     line: changedView(kind, tiles[0].name, seen, words),
+    isNews: seen.isNews,
   };
 }

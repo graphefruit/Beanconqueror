@@ -15,6 +15,7 @@ import {
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { TypedField } from '../../../../stores/brews/field-text-rules';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { tap } from '../../../../test-utils/tap';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
 import { BrewEntryEditor } from '../../brew-form/brew-entry-editor';
 import { BrewFormActions } from '../../brew-form/brew-form-actions';
@@ -125,7 +126,7 @@ describe('what a choice has changed in the form of a brew', () => {
     expect(document.activeElement).toBe(line());
   });
 
-  it('is no sheet where nothing has moved, and the focus is back at its key', async () => {
+  it('is no sheet where nothing has moved, but a line that takes the choice back', async () => {
     const same = brewAt(5, { ...BREWS[2], bean: 'brazil' });
     await opened({ brews: [BREWS[2], same] });
 
@@ -133,9 +134,14 @@ describe('what a choice has changed in the form of a brew', () => {
 
     expect(values().bean).toBe('brazil');
     expect(sheets.open).toEqual([]);
-    expect(form.all('app-note-line')).toEqual([]);
     expect(form.brew.isUntold()).toBeFalse();
     expect(document.activeElement).toBe(form.find('.choice.bean'));
+    expect(text(line())).toBe('Bean → brazil: changed');
+
+    tap(form.find('app-note-line'), 'Undo');
+    await settled();
+    expect(values().bean).toBe('kenya');
+    expect(form.all('app-note-line')).toEqual([]);
   });
 
   it('is taken back from its sheet as well as in the line', async () => {
@@ -155,9 +161,10 @@ describe('what a choice has changed in the form of a brew', () => {
     sheets.top.tap('Close');
     await settled();
     types('grind_weight', '16,5');
+    // The only value that had come with the bean.
     types('grind_size', '9');
     await form.drawn();
-    form.get(BrewFormActions).run({ do: 'undo' });
+    tap(form.find('app-note-line'), 'Undo');
     await settled();
 
     expect([values().bean, values().grind_size]).toEqual(['kenya', '14']);

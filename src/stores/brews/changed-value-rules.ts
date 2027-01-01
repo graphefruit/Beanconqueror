@@ -6,6 +6,7 @@ import { grindScaleOf } from '../mills/grind-scale';
 import type { StartStop } from '../preparations/stop-weight-rules';
 import { fieldsWith, storedOne, type ChoiceSources } from './brew-choice-rules';
 import type {
+  DraftChange,
   DraftField,
   DraftValues,
   FieldChange,
@@ -102,6 +103,8 @@ export interface SeenChange {
   readonly kept: readonly KeptValue[];
   /** Another grinder, or other burrs, came along with something else that was chosen. */
   readonly bringsMill: boolean;
+  /** Something reads otherwise, or could: whoever has chosen is to see that at once. */
+  readonly isNews: boolean;
 }
 
 /** The grams at which the brew is stopped, see `stopAt()`. */
@@ -121,6 +124,11 @@ export interface ChangeFacts {
   readonly before: BrewMoment;
   readonly now: BrewMoment;
   readonly stops: StopsOfChange;
+  /**
+   * Nothing was put into them or taken out, but what is there is stored no more, or only now, as
+   * their fields have gone or come.
+   */
+  readonly comeOrGone: readonly DraftField[];
   /** The names of what is chosen in a brew with these values. */
   readonly namesOf: (values: DraftValues) => FieldViewFacts['chosen'];
 }
@@ -172,7 +180,7 @@ function readAs({ text, unit, unitSaid }: ReadAs): ReadAs {
 }
 
 function changedField(
-  { field }: FieldChange,
+  { field }: Pick<FieldChange, 'field'>,
   { before, now }: ChangeFacts,
 ): ChangedValue | undefined {
   const then = viewIn(field, before) ?? NOTHING;
@@ -188,6 +196,19 @@ function changedField(
     became: !view ? 'dropped' : isEmptied ? 'emptied' : 'changed',
     now: readAs(view ?? NOTHING),
   };
+}
+
+/** None that the change names itself: those were emptied. */
+function comeOrGoneIn(
+  { comeOrGone }: ChangeFacts,
+  { fields }: DraftChange,
+): readonly Pick<FieldChange, 'field'>[] {
+  return comeOrGone
+    .filter(
+      (field) =>
+        !CHOSEN.has(field) && !fields.some((other) => other.field === field),
+    )
+    .map((field) => ({ field }));
 }
 
 function suggested(
@@ -280,7 +301,18 @@ function keptStop({ stops, now }: ChangeFacts): KeptValue | undefined {
     : undefined;
 }
 
-/** Undefined where nothing reads otherwise and nothing could: then there is nothing to tell of. */
+const CHOICE = {
+  bean_type: 'bean',
+  method_of_preparation: 'method_of_preparation',
+  mill: 'mill',
+} as const;
+
+/** Not the first bean, method or grinder of a brew. */
+function isInsteadOfAnother({ of, before }: DraftChange): boolean {
+  return of === 'source' || before.values[CHOICE[of]] !== '';
+}
+
+/** Undefined where nothing was chosen, or for the first time and without a consequence. */
 export function seenChange(facts: ChangeFacts): SeenChange | undefined {
   const { now, stops } = facts;
   const { change } = now.facts.entry.draft;
@@ -294,9 +326,11 @@ export function seenChange(facts: ChangeFacts): SeenChange | undefined {
   const [kept, moved] = partition(fields, ({ became }) => became === 'kept');
   const isStopSetSince = stops.now !== stops.after;
   const isGrindTold = fields.some(({ field }) => field === 'grind_size');
-  const seen: SeenChange = {
+  const seen = {
     changed: inOrder([
-      ...moved.map((field) => changedField(field, facts)),
+      ...[...moved, ...comeOrGoneIn(facts, change)].map((field) =>
+        changedField(field, facts),
+      ),
       isStopSetSince ? undefined : changedStop(facts),
     ]),
     kept: inOrder([
@@ -306,9 +340,9 @@ export function seenChange(facts: ChangeFacts): SeenChange | undefined {
     ]),
     bringsMill: change.fields.some(({ field }) => field === 'mill'),
   };
-  const isToTell =
+  const isNews =
     seen.changed.length > 0 ||
     seen.bringsMill ||
     seen.kept.some(({ instead }) => instead);
-  return isToTell ? seen : undefined;
+  return isNews || isInsteadOfAnother(change) ? { ...seen, isNews } : undefined;
 }

@@ -26,6 +26,7 @@ import {
 import type { HeldEntry, HeldSources, NextHeld } from './brew-entry-held';
 import { askedFor, clockAfter, isTimeDropped } from './brew-entry-held-rules';
 import { withoutChange } from './brew-entry-rules';
+import { filledFrom } from './brew-entry-source-rules';
 import { undoneChange, withChoice } from './brew-entry-undo-rules';
 import { isUnderWay } from './field-use-rules';
 import { machineChoice } from './machine-choice-rules';
@@ -102,8 +103,15 @@ export function chosenSource(
   brew: object,
   sources: HeldSources,
 ): NextHeld | undefined {
-  const draft = chooseSource(held.entry.draft, brew, sources.choice);
-  return withOther(held, draft, sources);
+  const now = held.entry.draft;
+  const draft = chooseSource(now, brew, sources.choice);
+  // It can have the same values, or only other ones to offer.
+  const isOther = filledFrom(draft)?.brew !== filledFrom(now)?.brew;
+  return withOther(held, draft, sources, isOther || hasOther(draft, now));
+}
+
+function hasOther({ values }: BrewDraft, before: BrewDraft): boolean {
+  return !isEqual(values, before.values);
 }
 
 /**
@@ -115,12 +123,13 @@ function withOther(
   held: HeldEntry,
   draft: BrewDraft,
   sources: HeldSources,
+  isOther = hasOther(draft, held.entry.draft),
 ): NextHeld | undefined {
   const { entry } = held;
   if (isUnderWay(sources.now)) {
     return undefined;
   }
-  if (isEqual(draft.values, entry.draft.values)) {
+  if (!isOther) {
     return { held };
   }
   if (draft.change?.before === entry.draft.change?.before) {

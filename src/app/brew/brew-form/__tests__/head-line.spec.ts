@@ -27,6 +27,7 @@ describe('the line below the title of a brew', () => {
         state: { phase: 'before' },
         fields: ['set_custom_brew_time'],
         isLiveOpen: false,
+        hasEarlier: true,
         ...changes,
       },
       WORDS,
@@ -53,6 +54,17 @@ describe('the line below the title of a brew', () => {
     };
 
     expect(line({ entry: empty })).toEqual({});
+  });
+
+  it('leads nowhere where there is no other brew to choose and nothing to clear', () => {
+    const old: BrewEntry = {
+      ...entry,
+      leftOut: [{ field: 'bean_type', name: 'old' }] as never,
+      draft: { ...entry.draft, origins: {} },
+    };
+
+    expect(line({ entry: old, hasEarlier: false }).leadsTo).toBeUndefined();
+    expect(line({ entry: old }).leadsTo).toBeDefined();
   });
 
   it('says that a draft is one', () => {

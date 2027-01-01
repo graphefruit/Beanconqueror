@@ -1,8 +1,11 @@
+import { xor } from 'lodash';
+
 import type { Measured } from '../../brew-session/brew-session';
 import type { DraftValues } from './brew-draft';
 import type { BrewEntry } from './brew-entry';
 import type { AskedSources, HeldEntry } from './brew-entry-held';
 import { askedFor } from './brew-entry-held-rules';
+import { unseenFields } from './brew-entry-save-rules';
 import { equipmentNames, type EquipmentSources } from './brew-equipment-rules';
 import { stopAt } from './brew-target-rules';
 import {
@@ -57,9 +60,14 @@ export function changeFacts(
   const { before, after, time = measured.time } = changed;
   const stopOf = (one: BrewEntry) => stopAt(one, sources);
   const instead = insteadOfStop(held, sources);
+  const then = momentWith(before, { ...measured, time }, now, sources);
   return {
-    before: momentWith(before, { ...measured, time }, now, sources),
+    before: then,
     now,
+    comeOrGone: xor(
+      unseenFields(entry, measured, now.facts.fields),
+      unseenFields(before, measured, then.facts.fields),
+    ),
     stops: {
       before: stopOf(before),
       after: stopOf(after),

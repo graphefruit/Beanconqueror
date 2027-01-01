@@ -37,6 +37,7 @@ import {
   withTarget,
 } from '../brew-entry-held-value-rules';
 import type { BrewWay } from '../brew-entry-open-rules';
+import { brewOf, type BrewToStore } from '../brew-entry-save-rules';
 import type { EquipmentSources } from '../brew-equipment-rules';
 import { stopAt } from '../brew-target-rules';
 import {
@@ -240,13 +241,22 @@ export class ChoosingBrew {
     };
   }
 
+  /** What saving it now would store. */
+  public get stores(): BrewToStore {
+    const { facts } = this.moment();
+    const shot = this.isDone ? { measured: this.measured } : undefined;
+    return brewOf(this.entry, shot, facts.fields);
+  }
+
   public get facts(): ChangeFacts | undefined {
     const { held, measured, sources } = this;
     return changeFacts(held, measured, this.moment(), sources);
   }
 
+  /** What its sheet tells of; undefined where none opens by itself. */
   public get seen(): SeenChange | undefined {
-    return this.facts && seenChange(this.facts);
+    const seen = this.facts && seenChange(this.facts);
+    return seen?.isNews ? seen : undefined;
   }
 
   /** What its form shows now. */

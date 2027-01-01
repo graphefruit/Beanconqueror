@@ -97,14 +97,14 @@ export class BrewFormSheets {
 
   /**
    * Whoever chooses another bean, method, grinder or source sees at once what that has changed;
-   * where it has changed nothing, no sheet opens. True once the focus was led on from there.
+   * where it has changed nothing, only the line in the form says so. True once the focus was led on from there.
    */
   public async tellOfChoice(): Promise<boolean> {
     if (!this.brew.isUntold()) {
       return false;
     }
     const isSeen =
-      this.change.told() !== undefined && (await this.show('change'));
+      this.change.told()?.isNews === true && (await this.show('change'));
     // Also where it could not load: what is new is marked in the form only then.
     this.editor.choiceTold();
     return isSeen;

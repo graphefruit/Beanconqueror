@@ -10,8 +10,8 @@ import { BrewFormSources } from './brew-form-sources';
 
 /**
  * What the last bean, method, grinder or source has changed in the form of a brew, in words for
- * its sheet and for the line that stays. Undefined where nobody would see a difference, and as
- * long as the brew is under way, when nothing of it can be taken back.
+ * its sheet and for the line that stays. Undefined where nothing was chosen in the place of
+ * another, and as long as the brew is under way, when nothing of it can be taken back.
  */
 @Injectable()
 export class BrewFormChange {

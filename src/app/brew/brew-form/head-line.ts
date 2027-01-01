@@ -32,6 +32,8 @@ export interface HeadLineFacts {
   /** Those that the brew has, see `shownFields()`. */
   readonly fields: readonly BrewFieldKey[];
   readonly isLiveOpen: boolean;
+  /** There is an earlier brew with its method, whose values it could have. */
+  readonly hasEarlier: boolean;
   /** What it waits for as it is saved, once that takes some time. */
   readonly waitsFor?: SaveWait;
   /** When the brew was put aside as a draft, in unix seconds. */
@@ -79,9 +81,13 @@ export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
     return madeAt ? { text: whenText(madeAt, words) } : {};
   }
   const line = sourceLine(entry, words, keptAt);
-  return line.text || line.without
+  if (!line.text && !line.without) {
+    return {};
+  }
+  // Without a text nothing was filled in that could be cleared.
+  return line.text || facts.hasEarlier
     ? { ...line, leadsTo: { do: 'open', sheet: 'sources' } }
-    : {};
+    : line;
 }
 
 function liveLine(

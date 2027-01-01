@@ -3,6 +3,7 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
 import type { BrewWay } from '../brew-entry-open-rules';
+import { filledFrom } from '../brew-entry-source-rules';
 import { seenChange, type SeenChange } from '../changed-value-rules';
 import { ChoosingBrew } from './choosing-brew';
 import {
@@ -206,6 +207,24 @@ describe('what the last choice has changed in the form of a brew', () => {
     expect(after((brew) => brew.source(BREWS[2]))).toEqual([]);
   });
 
+  it('is another source also where only an offer is new, or nothing at all', () => {
+    const at = (made: number, grind_size: string) =>
+      brewAt(made, { ...BREWS[2], grind_size });
+    const [last, finer, same] = [at(30, '14'), at(20, '12'), at(10, '14')];
+    const stored = { brews: [last, finer, same] };
+    const brewing = () => new ChoosingBrew(ESPRESSO, kitchen(stored));
+    const from = ({ entry }: ChoosingBrew) => filledFrom(entry.draft).brew;
+
+    const typed = brewing().types('grind_size', '13').source(finer);
+    expect(from(typed)).toBe('at 20');
+    expect(told(typed.seen)).toEqual(['grind_size: 13 stays, own, 12 instead']);
+
+    const alike = brewing().source(same);
+    expect(from(alike)).toBe('at 10');
+    expect(alike.seen).toBeUndefined();
+    expect(from(alike.undoes())).toBe('at 30');
+  });
+
   it('is nothing where nobody can see a difference', () => {
     const same = [BREWS[2], brewAt(50, { ...BREWS[2], bean: 'brazil' })];
     expect(
@@ -389,6 +408,51 @@ describe('what the last choice has changed in the form of a brew', () => {
         [],
       );
     });
+  });
+
+  it('is what nobody stores any more after the shot, as its field has gone', () => {
+    const shot = { beverage: 36 };
+    const noTemperature = v60({
+      use_custom_parameters: true,
+      manage_parameters: {
+        ...settings(true).manage_parameters,
+        brew_temperature: false,
+      },
+    });
+    const warm = (brew: ChoosingBrew) =>
+      brew.types('brew_temperature', '92').brews(shot).method('v60');
+    expect(
+      after(warm, ESPRESSO, { methods: [espresso(), noTemperature] }),
+    ).toEqual(['brew_temperature: 92 °C → dropped']);
+
+    const mills = [mill('comandante', { has_timer: false }), mill('niche')];
+    const timed = (brew: ChoosingBrew) =>
+      brew.types('mill_timer', '0:09').brews(shot).mill('comandante');
+    expect(after(timed, ESPRESSO, { mills })).toEqual([
+      jasmine.stringMatching(/^mill_timer: .*dropped$/) as never,
+    ]);
+  });
+
+  it('is the dose of the bean that is left of several, where the form has that again', () => {
+    const noDose = v60({
+      use_custom_parameters: true,
+      manage_parameters: {
+        ...settings(true).manage_parameters,
+        grind_weight: false,
+      },
+    });
+    const back = (brew: ChoosingBrew) =>
+      brew
+        .bean('kenya')
+        .adds('brazil')
+        .types('grind_weight', '7', 0)
+        .types('grind_weight', '5', 1)
+        .method('v60')
+        .takesOut(1)
+        .method('espresso');
+
+    const stored = { methods: [espresso(), noDose], brews: [] };
+    expect(after(back, ESPRESSO, stored)).toEqual(['grind_weight: – → 7 g']);
   });
 
   it('is nothing of a clock that counts right now', () => {

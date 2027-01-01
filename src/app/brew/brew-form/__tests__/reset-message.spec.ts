@@ -13,6 +13,7 @@ import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewNewPage } from '../brew-new.page';
 import { formFoot } from '../form-foot';
 import { MACHINE_OF_BREW } from '../form-machine';
+import { KeptDraft } from '../kept-draft';
 import { OpenedForm } from './opened-form';
 
 const UNDO = 'TOAST_UNDO_BUTTON';
@@ -95,6 +96,30 @@ describe('a shot that was thrown away in the form of a brew', () => {
     form.session.start();
     await form.drawn();
 
+    expect(form.messages.texts).toEqual([]);
+  });
+
+  it('is not told of again with a draft that was reset, nor with a brew that comes back', async () => {
+    form.get(BrewEntryEditor).type('grind_weight', '17');
+    await resets();
+    const draft = form.brew.kept(1);
+    await form.messages.timeOut();
+
+    form.get(BrewEntryEditor).beginAnew();
+    await form.drawn();
+    form.get(BrewEntryEditor).takeBack('anew');
+    await form.drawn();
+    expect(form.brew.undos().reset).toBeDefined();
+    expect(form.messages.texts).toEqual([]);
+
+    form.close();
+    TestBed.resetTestingModule();
+    const waiting = new KeptDraft();
+    waiting.keep(draft);
+    TestBed.overrideProvider(KeptDraft, { useValue: waiting });
+    form = new OpenedForm(BrewNewPage, {}, kitchen());
+    await form.filled();
+    expect(form.brew.undos().reset).toBeDefined();
     expect(form.messages.texts).toEqual([]);
   });
 });

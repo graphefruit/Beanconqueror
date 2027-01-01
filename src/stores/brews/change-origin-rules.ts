@@ -60,9 +60,11 @@ function broughtBy(
   };
   const offered = (of: ChangedOf) =>
     change.fields.find(({ field }) => field === of)?.suggestion?.source;
+  // What somebody has entered can come back with its field, and is from no other brew.
+  const isOwn = (of: ChangedOf) => of !== 'stop' && origins[of]?.kind === 'own';
   return [
     ...changed
-      .filter(({ became }) => became !== 'dropped')
+      .filter(({ of, became }) => became !== 'dropped' && !isOwn(of))
       .map(({ of }) => ({ of, source: found(of), isOffered: false })),
     ...kept
       .filter(({ instead }) => instead)

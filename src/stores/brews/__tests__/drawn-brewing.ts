@@ -4,6 +4,7 @@ import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremo
 import type { IBrew } from '../../../interfaces/brew/iBrew';
 import { DRAFT_FIELDS, type DraftValues } from '../brew-draft';
 import type { BrewWay } from '../brew-entry-open-rules';
+import type { BrewToStore } from '../brew-entry-save-rules';
 import type { ChangedOf } from '../changed-value-rules';
 import type { TypedField } from '../field-text-rules';
 import { ChoosingBrew } from './choosing-brew';
@@ -209,12 +210,13 @@ function drawnChoice(draw: Draw, brews: Kitchen['brews']): Step {
     (brew) => brew.mill('df64', at > 0 ? 'ssp' : undefined),
     (brew) => {
       const { bean: first, bean_parts } = brew.entry.draft.values;
-      return bean_parts
-        ? brew.takesOut(at)
-        : brew
-            .adds(other(BEANS, first))
-            .types('grind_weight', '7', 0)
-            .types('grind_weight', '5', 1);
+      if (bean_parts) {
+        return brew.takesOut(at);
+      }
+      const both = brew.adds(other(BEANS, first));
+      return 'grind_weight' in both.reads
+        ? both.types('grind_weight', '7', 0).types('grind_weight', '5', 1)
+        : both;
     },
     (brew) => {
       const same = brews.filter(
@@ -265,14 +267,14 @@ export function drawnBrewing(seed: number): Drawn {
   };
 }
 
-/** What the form shows of a brew, and what lies behind that. */
+/** What the form shows of a brew, and what it would store. */
 export interface Shown {
   readonly texts: Readonly<Record<string, string>>;
-  readonly values: Readonly<DraftValues>;
+  readonly stored: BrewToStore;
 }
 
 export function shownOf(brew: ChoosingBrew): Shown {
-  return { texts: brew.reads, values: brew.entry.draft.values };
+  return { texts: brew.reads, stored: brew.stores };
 }
 
 /** Plays it: the brew up to its last choice, and with that; without what was entered in one field. */

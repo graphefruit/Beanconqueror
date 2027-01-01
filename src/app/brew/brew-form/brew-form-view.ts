@@ -131,7 +131,6 @@ export class BrewFormView {
 
   private readonly recipeFacts = computed<RecipeFacts>(() => {
     const entry = this.brew.entry();
-    const { sources } = this.facts.now();
     return {
       views: this.fields(),
       phase: this.placedFor(),
@@ -139,7 +138,7 @@ export class BrewFormView {
       stop: this.stopOf(entry),
       isStopFresh:
         !this.brew.isUntold() && isStopFresh(entry, (one) => this.stopOf(one)),
-      isWeighed: sources.weight !== null,
+      isWeighed: this.facts.now().sources.weight !== null,
       scaleAnswer: this.takes.scaleAnswer(),
       isFirstBrew: this.stored.choice().index().newest === undefined,
       isTyping: this.typing.isTyping(),
@@ -195,6 +194,7 @@ export class BrewFormView {
         state: this.facts.now().state,
         fields: this.brew.fields(),
         isLiveOpen: this.live.isOpen(),
+        hasEarlier: this.stored.brewsOf(this.brew.method()).length > 0,
         waitsFor: this.saving.waitsFor(),
         keptAt: this.brew.keptAt(),
       },

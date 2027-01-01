@@ -6,6 +6,7 @@ import {
   inject,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
@@ -14,6 +15,7 @@ import { resetText } from '../../../stores/brews/reset-text-rules';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
+import { BREW_SESSION } from './brew-form-session';
 import { formFoot } from './form-foot';
 
 const MESSAGE = { key: 'brew-reset' } as const;
@@ -52,12 +54,22 @@ export function injectResetMessage(): void {
       announcer.announce(text('BREW_RESET.BACK'));
     }
   };
+  // A draft, or a brew that comes back, has a shot that was thrown away some time ago.
+  let isNow = false;
+  inject(BREW_SESSION)
+    .events$.pipe(takeUntilDestroyed())
+    .subscribe((event) => {
+      if (event.kind === 'reset') {
+        isNow = event.shot !== undefined;
+      }
+    });
   effect(() => {
     const shot = thrownAway();
     untracked(() => {
-      if (shot) {
+      if (shot && isNow) {
+        isNow = false;
         void tell();
-      } else {
+      } else if (!shot) {
         toasts.closeToast(MESSAGE.key);
       }
     });

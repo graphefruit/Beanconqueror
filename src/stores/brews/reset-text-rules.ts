@@ -1,5 +1,5 @@
-import type { TranslatedText } from '../../stores/delete-rules';
 import { listText } from '../core/list-text';
+import type { TranslatedText } from '../delete-rules';
 import { GRIND_FIELDS } from './brew-draft-mill-rules';
 import { isEmpty } from './brew-draft-rules';
 import type { BrewEntry } from './brew-entry';

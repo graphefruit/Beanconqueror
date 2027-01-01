@@ -39,14 +39,14 @@ function read({ texts }: Pick<Shown, 'texts'>, of: string): string {
 }
 
 /**
- * What the form writes otherwise since the choice, as another value stands behind it: one that
+ * What the form writes otherwise since the choice, as another value would be stored: one that
  * stays does not move with its field.
  */
 function movedIn(before: Shown, now: Shown): string[] {
   const isSame = (of: string) =>
     of !== 'stop' &&
     DRAFT_KEYS[of as DraftField].every((key) =>
-      isEqual(before.values[key], now.values[key]),
+      isEqual(before.stored[key], now.stored[key]),
     );
   return union(Object.keys(before.texts), Object.keys(now.texts)).filter(
     (of) =>
@@ -237,6 +237,9 @@ function wrongSources(chosen: Played, { stored }: Drawn): string[] {
       'the recipe is only offered',
     );
   }
+  const offered = new Set(
+    seen.kept.filter(({ instead }) => instead).map(({ of }) => of),
+  );
   for (const { of, text } of news(seen)) {
     const isSame = (brew: StoredBrew | undefined) =>
       brew !== undefined &&
@@ -253,7 +256,12 @@ function wrongSources(chosen: Played, { stored }: Drawn): string[] {
         fields.includes(of as GrindField) !== (!!recipe && source === from),
         `${of} is not said right`,
       );
-    } else if (isOfRecipe(of) && entry.draft.change.of !== 'bean_type') {
+    } else if (
+      isOfRecipe(of) &&
+      entry.draft.change.of !== 'bean_type' &&
+      // The dose of one of several beans, whose field is there again.
+      (offered.has(of) || entry.draft.origins[of]?.kind !== 'own')
+    ) {
       says(!!recipe && isSame(from), `${of} is not of the recipe`);
     }
   }
