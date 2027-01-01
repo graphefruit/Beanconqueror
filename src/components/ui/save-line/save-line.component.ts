@@ -62,6 +62,7 @@ import { HeldKeyDirective } from '../../../directive/held-key.directive';
       /* Higher than 48 only where large text needs it. */
       --padding-top: calc(var(--bq-space-1) * 1.5 + 0.23em);
       --padding-bottom: calc(var(--bq-space-1) * 1.5 + 0.23em);
+      height: auto;
       max-width: 30rem;
       min-height: var(--bq-space-12);
       margin: 0;

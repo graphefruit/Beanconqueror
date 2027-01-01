@@ -11,6 +11,7 @@ import { SaveLineComponent } from '../save-line.component';
   styleUrls: [
     '../../../../test-utils/drawn-part.scss',
     '../../../../theme/bq-tokens.scss',
+    '../../../../app/app.scss',
     '../../../../theme/_bq-blocks.scss',
   ],
   template: `<div class="page" [style.width.px]="width()">
