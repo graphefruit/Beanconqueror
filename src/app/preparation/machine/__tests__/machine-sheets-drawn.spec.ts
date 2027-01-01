@@ -59,19 +59,22 @@ const TEXTS: LagTexts = {
     '../../../../theme/_bq-blocks.scss',
   ],
   template: `<div class="page" lang="de" [style.width.px]="width()">
-    <app-machine-stop-sheet
-      title="P3: Barista-Modus"
-      program="P3"
-      mode="Nur im Barista-Modus · Programm 3"
-      language="de"
-      [entry]="entry()"
-      [lagTexts]="texts"
-      [volume]="volume()"
-    />
+    @if (isOpen()) {
+      <app-machine-stop-sheet
+        title="P3: Barista-Modus"
+        program="P3"
+        mode="Nur im Barista-Modus · Programm 3"
+        language="de"
+        [entry]="entry()"
+        [lagTexts]="texts"
+        [volume]="volume()"
+      />
+    }
   </div>`,
 })
 class StopHostComponent {
   public readonly width = signal(320);
+  public readonly isOpen = signal(true);
   public readonly entry = signal(STOP);
   public readonly volume = signal(30);
   public readonly texts = TEXTS;
@@ -100,7 +103,44 @@ describe('MachineStopSheetComponent as it is drawn', () => {
     );
   };
 
-  for (const [width, textSize] of SIZES) {
+  /** The sheet as it opens at this weight, with nothing of what it showed before. */
+  async function reopen(weight: number): Promise<void> {
+    part.host.isOpen.set(false);
+    await part.drawn();
+    part.host.entry.set({ ...STOP, weight });
+    part.host.isOpen.set(true);
+    await part.drawn();
+  }
+  function expectSamePlaces(before: readonly number[]): void {
+    const after = places();
+    expect(after.length).toBe(before.length);
+    for (const [at, place] of after.entries()) {
+      expect(Math.abs(place - before[at]))
+        .withContext(`part ${at}`)
+        .toBeLessThanOrEqual(1);
+    }
+  }
+  const isWarned = () => part.all('.volume [aria-live] .warn').length > 0;
+
+  for (const [width, textSize] of [...SIZES, [600, 200]] as const) {
+    for (const [name, weight] of [
+      ['the weight is switched on', 0],
+      ['the weight is set past the volume', 29.5],
+    ] as const) {
+      it(`has room for the warning of the volume before ${name}, at ${width} and ${textSize} %`, async () => {
+        await resize(width, textSize);
+        await reopen(weight);
+        expect(isWarned()).toBeFalse();
+        const before = places();
+
+        part.find('app-stepper button:last-of-type').click();
+        await part.drawn();
+
+        expect(isWarned()).toBeTrue();
+        expectSamePlaces(before);
+      });
+    }
+
     it(`keeps its height while the weight is taken off, at ${width} and ${textSize} %`, async () => {
       await resize(width, textSize);
       const before = places();
@@ -109,15 +149,21 @@ describe('MachineStopSheetComponent as it is drawn', () => {
       await part.drawn();
 
       expect(part.find('app-stepper').classList).toContain('is-off');
-      const after = places();
-      expect(after.length).toBe(before.length);
-      for (const [at, place] of after.entries()) {
-        expect(Math.abs(place - before[at]))
-          .withContext(`part ${at}`)
-          .toBeLessThanOrEqual(1);
-      }
+      expectSamePlaces(before);
     });
   }
+
+  it('shows "off" as large as the number it takes the place of', async () => {
+    const size = () =>
+      getComputedStyle(part.find('app-stepper input')).fontSize;
+    const before = size();
+
+    part.find('.switch-off').click();
+    await part.drawn();
+
+    expect(part.find('app-stepper').classList).toContain('is-off');
+    expect(size()).toBe(before);
+  });
 
   it('warns no longer of the volume while the weight is off', async () => {
     const shown = () =>

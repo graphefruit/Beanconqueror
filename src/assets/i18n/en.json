@@ -2265,7 +2265,7 @@
     "PREPARATION_MACHINE_STOP_OFF_SCRIPT": "Off means: the script runs as chosen.",
     "PREPARATION_MACHINE_STOP_VOLUME": "Programmed volume",
     "PREPARATION_MACHINE_STOP_VOLUME_HINT": "set at the machine",
-    "PREPARATION_MACHINE_STOP_VOLUME_SMALL": "Smaller than “Stop at weight”: the shot ends after {{ml}} ml already. Raise the volume at the machine.",
+    "PREPARATION_MACHINE_STOP_VOLUME_SMALL": "Smaller than “Stop at weight”: the shot ends after {{ml}}\u00a0ml already. Raise the volume at the machine.",
     "PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT": "volume too small",
     "PREPARATION_MACHINE_STOP_START_SHORT": "Start value",
     "PREPARATION_MACHINE_STOP_START_FIXED": "Fixed value",

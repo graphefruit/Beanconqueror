@@ -2265,7 +2265,7 @@
     "PREPARATION_MACHINE_STOP_OFF_SCRIPT": "Aus heißt: Das Skript läuft wie gewählt.",
     "PREPARATION_MACHINE_STOP_VOLUME": "Programmiertes Volumen",
     "PREPARATION_MACHINE_STOP_VOLUME_HINT": "an der Maschine eingestellt",
-    "PREPARATION_MACHINE_STOP_VOLUME_SMALL": "Kleiner als „Stopp bei Gewicht“: Der Bezug endet schon nach {{ml}} ml. Volumen an der Maschine erhöhen.",
+    "PREPARATION_MACHINE_STOP_VOLUME_SMALL": "Kleiner als „Stopp bei Gewicht“: Der Bezug endet schon nach {{ml}}\u00a0ml. Volumen an der Maschine erhöhen.",
     "PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT": "Volumen zu klein",
     "PREPARATION_MACHINE_STOP_START_SHORT": "Startwert",
     "PREPARATION_MACHINE_STOP_START_FIXED": "Fester Wert",

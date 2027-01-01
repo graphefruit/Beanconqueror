@@ -116,11 +116,10 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
                 {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
               }
             </span>
-            @if (hasWarned()) {
-              <span class="warn room" aria-hidden="true">
-                <ng-container [ngTemplateOutlet]="warning" />
-              </span>
-            }
+            <!-- It may come with the next tap, which must not move the key under the finger. -->
+            <span class="room" aria-hidden="true">
+              <ng-container [ngTemplateOutlet]="warning" />
+            </span>
           </span>
         </div>
       }
@@ -211,11 +210,6 @@ export class MachineStopSheetComponent {
   protected readonly tooSmall = computed(
     () => this.on() && volumeTooSmall(this.volume(), this.weight()),
   );
-  /** The warning keeps its room once it was shown. */
-  protected readonly hasWarned = linkedSignal<boolean, boolean>({
-    source: this.tooSmall,
-    computation: (isShown, before) => isShown || before?.value === true,
-  });
   protected readonly resetSeconds = computed(() =>
     secondsText(this.entry().lag.reset, this.language()),
   );
