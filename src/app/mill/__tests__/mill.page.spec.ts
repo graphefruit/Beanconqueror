@@ -472,6 +472,60 @@ describe('MillPage', () => {
     ).toBeTrue();
   });
 
+  it('leads to the archive from the card of the empty list, in place of the row', async () => {
+    entries.set([mill('Zassenhaus', true)]);
+    const fixture = TestBed.createComponent(MillPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const second = () =>
+      element.querySelector<HTMLElement>('app-empty-state ion-button.second');
+
+    expect(element.querySelector('app-archive-row')).toBeNull();
+    expect(second()?.textContent?.trim()).toBe('GREEN_BEAN_LIST_SHOW_ARCHIVE');
+    second().click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.segment()).toBe('archive');
+    expect(element.querySelector('app-empty-state')).toBeNull();
+
+    // Hidden by the settings, the archive is not mentioned.
+    settings.set({ ...settings(), show_archived_mills: false });
+    await fixture.whenStable();
+    expect(element.querySelector('app-empty-state')).not.toBeNull();
+    expect(second()).toBeNull();
+  });
+
+  it('moves the focus to the button of the empty list once the last card has left', async () => {
+    entries.set([mill('Hand'), mill('Zassenhaus', true)]);
+    runner.archive.and.callFake(() => {
+      entries.set([mill('Hand', true), mill('Zassenhaus', true)]);
+      return Promise.resolve(true);
+    });
+    const fixture = TestBed.createComponent(MillPage);
+    await fixture.whenStable();
+    const focus = spyOn(HTMLElement.prototype, 'focus');
+
+    await fixture.componentInstance.act(mill('Hand'), 'ARCHIVE');
+    await fixture.whenStable();
+
+    const target = focus.calls.first().object as HTMLElement;
+    expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
+  });
+
+  it('names its button by what the list is sorted by and in which order', () => {
+    entries.set([mill('Hand')]);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      LIST_FILTER_SORTED_SCREEN_READER:
+        'sortiert nach {{sortName}}, {{orderName}}',
+      PREPARATION_LIST_SORT_LASTUSED: 'Zuletzt benutzt',
+      PREPARATION_LIST_ORDER_RECENT: 'Neueste zuerst',
+    });
+    translate.use('de');
+    expect(page().filterSay()).toBe(
+      'sortiert nach Zuletzt benutzt, Neueste zuerst',
+    );
+  });
+
   it('takes the search back where nothing is found', async () => {
     entries.set([mill('Hand')]);
     const fixture = TestBed.createComponent(MillPage);

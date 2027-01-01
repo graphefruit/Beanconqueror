@@ -39,9 +39,9 @@ test('the sheet groups details and editing, the actions of the method and archiv
   await startWithPreparations(page);
 
   expect(await preparationMenuEntries(page, PREPARATIONS.v60)).toEqual([
-    'Details',
+    'All details',
     'Edit',
-    'Show brews, 5',
+    'Brews, 5',
     'Brew',
     'Duplicate',
     'Fields',
@@ -51,7 +51,7 @@ test('the sheet groups details and editing, the actions of the method and archiv
   // Without brews there is nothing to show. A method of its own may connect
   // a machine whatever its style, as in the former menu.
   expect(await preparationMenuEntries(page, PREPARATIONS.jebena)).toEqual([
-    'Details',
+    'All details',
     'Edit',
     'Brew',
     'Duplicate',
@@ -66,9 +66,9 @@ test('the sheet groups details and editing, the actions of the method and archiv
   );
   await showPreparationArchive(page);
   expect(await preparationMenuEntries(page, PREPARATIONS.archived)).toEqual([
-    'Details',
+    'All details',
     'Edit',
-    'Show brews, 1',
+    'Brews, 1',
     'Duplicate',
     'Fields',
     'Restore',
@@ -302,7 +302,7 @@ test('a method with brews is archived instead, or deleted with its brews', async
     .toBe(data.BREWS.length - 5);
 });
 
-test('"Show brews" lists the brews of the method, newest first', async ({
+test('"Brews" lists the brews of the method, newest first', async ({
   page,
 }) => {
   await startWithPreparations(page);
@@ -310,7 +310,7 @@ test('"Show brews" lists the brews of the method, newest first', async ({
   await tallScreen(page);
 
   // The hidden comma before the count starts a word of its own.
-  await preparationAction(page, PREPARATIONS.v60, /^Show brews ?, 5$/);
+  await preparationAction(page, PREPARATIONS.v60, /^Brews ?, 5$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // Each brew was made on a day of its own: one head of the day per card.

@@ -7,11 +7,13 @@ import {
   output,
 } from '@angular/core';
 
+import { CardActionsComponent } from '../../../components/ui/card-actions/card-actions.component';
 import {
-  CardAction,
-  CardActionsComponent,
-} from '../../../components/ui/card-actions/card-actions.component';
+  CardValue,
+  CardValuesComponent,
+} from '../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { isArchived } from '../../../stores/core/archive-rules';
@@ -20,33 +22,38 @@ import { PreparationStore } from '../../../stores/preparations/preparation.store
 import { VESSEL_CARD_BAR } from '../../../stores/vessels/vessel-action-rules';
 import {
   preparationCounts,
-  vesselSubline,
+  vesselGrams,
 } from '../../../stores/vessels/vessel-rules';
+import { cardKeys, saidAfterName } from '../../equipment/equipment-wording';
 import { VesselWording } from '../vessel-wording';
 
-/** The buttons of an opened card before "…": edit and details. */
-const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
-  id: entry.role,
-  label: entry.translationKey,
-}));
+/** The key of an opened card before "…": edit. */
+const BAR = cardKeys(VESSEL_CARD_BAR);
 
 /**
- * The row of a vessel, without a tile like a water: the name and
- * below it the empty weight, its brews and the last use ("238 g · 312 brews
- * · today"). Opened, the preparation methods it was used with and how
- * often follow, then Edit · Details · "…" as the last line; a long press
- * opens the sheet of "…" as well. The page carries out the actions.
+ * The card of a vessel: a jug, as it has no photo, the name, below it its
+ * brews and the last use, and its empty weight large at the end. Opened, the
+ * preparation methods it was used with and how often follow, then the row to
+ * all details and Edit · "…" as the last line; a long press opens the sheet
+ * of "…" as well. The page carries out the actions.
  */
 @Component({
   selector: 'app-vessel-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../../equipment/equipment-card.scss',
   host: { class: 'vessel-card', '[attr.data-vessel]': 'vessel().config.uuid' },
-  imports: [ListRowComponent, CardActionsComponent],
-  styles: ':host { display: block; }',
+  imports: [
+    ListRowComponent,
+    CardActionsComponent,
+    CardValuesComponent,
+    ThumbComponent,
+  ],
   template: `
     <app-list-row
+      leadFill
       [title]="title()"
       [subtitle]="subtitle()"
+      [amount]="weight()"
       [said]="said()"
       [expanded]="expanded()"
       [current]="current()"
@@ -54,20 +61,17 @@ const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
+      <app-thumb bqLead size="edge" icon="beanconqueror-nodo-water-jug" />
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
-      @if (preparations(); as line) {
-        <dl bqExtra class="bq-facts">
-          <div>
-            <dt>{{ line.label }}</dt>
-            <dd>{{ line.value }}</dd>
-          </div>
-        </dl>
+      @if (expanded() && preparations().length > 0) {
+        <app-card-values bqExtra [values]="preparations()" />
       }
       @if (expanded()) {
         <app-card-actions
+          details
           [actions]="bar"
-          [name]="title()"
+          [name]="titleSaid()"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
           (more)="more.emit()"
@@ -87,7 +91,7 @@ export class VesselCardComponent {
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
-  /** A place of the bar: VESSEL_ACTION.EDIT or DETAIL. */
+  /** A key of an opened card: VESSEL_ACTION.DETAIL or EDIT. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
@@ -106,56 +110,64 @@ export class VesselCardComponent {
     () => `vessel-${this.vessel().config.uuid}-actions`,
   );
 
-  /** The name, or the weight of a vessel named by it (vesselLabel). */
-  protected readonly title = computed(
-    () => this.words.label(this.vessel()).name,
+  protected readonly title = computed(() => this.words.title(this.vessel()));
+  protected readonly titleSaid = computed(() =>
+    this.words.titleSaid(this.vessel()),
   );
 
-  /** "238 g · 312 brews · today". */
+  private readonly grams = computed(() => vesselGrams(this.vessel()));
+  /** The empty weight; none for a vessel without one. */
+  protected readonly weight = computed(() =>
+    this.grams() > 0
+      ? { number: this.words.weight(this.grams()), unit: 'g' }
+      : undefined,
+  );
+
+  private readonly brewsText = computed(() =>
+    this.brews() > 0 ? this.words.brews(this.brews()) : '',
+  );
+  /** "312 brews · today". */
   protected readonly subtitle = computed(() =>
-    vesselSubline(
-      this.vessel(),
-      this.brews(),
-      this.lastUsed()?.shown,
-      this.words.shownWords(),
+    [this.brewsText(), this.lastUsed()?.shown ?? ''].filter(
+      (part) => part !== '',
     ),
   );
 
   /** What a screen reader says after the name: the line below it in words. */
   protected readonly said = computed(() =>
-    [
-      ...vesselSubline(
-        this.vessel(),
-        this.brews(),
-        this.lastUsed()?.said,
-        this.words.saidWords(),
-      ),
-      isArchived(this.vessel()) ? this.words.t('MILL_CARD_SAY_ARCHIVED') : '',
-    ]
-      .filter((part) => part !== '')
-      .map((part) => `, ${part}`)
-      .join(''),
+    saidAfterName([
+      this.grams() > 0 && this.words.gramsSaid(this.grams()),
+      this.brewsText(),
+      this.lastUsed()?.said,
+      isArchived(this.vessel()) && this.words.t('MILL_CARD_SAY_ARCHIVED'),
+    ]),
   );
 
   /**
    * "Methods: V60 02 (290), Kalita Wave 185 (22)" on an open card with
    * brews; its brews are counted only then.
    */
-  protected readonly preparations = computed(() => {
+  protected readonly preparations = computed((): CardValue[] => {
     if (!this.expanded() || this.brews() === 0) {
-      return undefined;
+      return [];
     }
     const counts = preparationCounts(
       this.usageStore.storedBrewsOf('vessel', this.vessel().config.uuid),
       this.preparationStore.entries(),
     );
     return counts.length === 0
-      ? undefined
-      : {
-          label: this.words.t('VESSEL.PREPARATIONS'),
-          value: counts
-            .map((one) => `${one.name}\u00a0(${this.words.number(one.brews)})`)
-            .join(', '),
-        };
+      ? []
+      : [
+          {
+            key: 'preparations',
+            label: this.words.t('VESSEL.PREPARATIONS'),
+            shown: counts
+              .map(
+                (one) => `${one.name}\u00a0(${this.words.number(one.brews)})`,
+              )
+              .join(', '),
+            wide: true,
+          },
+        ];
   });
 }

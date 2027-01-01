@@ -30,10 +30,10 @@ import { toast } from './support/toast';
 /**
  * The detail of a preparation method: a page of its own with the type, the line of use, the
  * accessories with their brews, the note and the fields, and "Brew" in its foot. The list opens
- * it from "Details" of the sheet "More actions" of a card.
+ * it from "All details" of the sheet "More actions" of a card.
  */
 
-test('"Details" of the sheet of a card shows the detail of the method', async ({
+test('"All details" of the sheet of a card shows the detail of the method', async ({
   page,
 }) => {
   await startWithPreparations(page);

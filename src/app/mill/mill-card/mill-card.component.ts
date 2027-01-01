@@ -7,58 +7,58 @@ import {
   output,
 } from '@angular/core';
 
-import moment from 'moment';
-
+import { CardActionsComponent } from '../../../components/ui/card-actions/card-actions.component';
 import {
-  CardAction,
-  CardActionsComponent,
-} from '../../../components/ui/card-actions/card-actions.component';
+  CardValue,
+  CardValuesComponent,
+} from '../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IMill } from '../../../interfaces/mill/iMill';
-import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { AppClock } from '../../../stores/core/app-clock';
-import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
+import { grindUnitOf } from '../../../stores/brews/field-view-rules';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { field } from '../../../stores/core/stored-entry-fields';
+import { millSpeedText } from '../../../stores/core/value-text';
+import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import { millCardBar } from '../../../stores/mills/mill-action-rules';
 import {
+  isLongGrind,
   millCardFacts,
   millIllustration,
   millLead,
-  millSubline,
 } from '../../../stores/mills/mill-card-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import {
-  preparationLastUsed,
-  spokenFormats,
-} from '../../../stores/preparations/preparation-card-rules';
-
-/** A value of an opened card, as shown and, where it differs, as said. */
-interface Fact {
-  readonly label: string;
-  readonly value: string;
-  readonly heard: string | undefined;
-}
+  cardKeys,
+  EquipmentWording,
+  saidAfterName,
+} from '../../equipment/equipment-wording';
 
 /**
- * The row of a grinder: its photo or drawing, the name and below
- * it what it is and when it was used last. Opened, brews, kind of scale and
- * the last grind size follow, then Edit · Details (Restore when archived)
- * · "…" as the last line; a long press opens the sheet of "…" as well.
- * Screen readers reach the sheet by "…" only: a web view gives an element no
- * named actions. The page carries out
- * the actions.
+ * The card of a grinder: its photo or drawing, the name, below it what it
+ * is, then at their fixed places its brews and the last grind size. Opened,
+ * the kind of scale, the last use with its bean and the speed follow, and a
+ * grind size in so many words that it has no place, then the row to all
+ * details and Edit · (Restore when archived) · "…" as the last line; a long
+ * press opens the sheet of "…" as well. Screen readers reach the sheet by
+ * "…" only: a web view gives an element no named actions. The page carries
+ * out the actions.
  */
 @Component({
   selector: 'app-mill-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './mill-card.component.scss',
+  styleUrl: '../../equipment/equipment-card.scss',
   host: { '[attr.data-mill]': 'mill().config.uuid' },
-  imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
+  imports: [
+    ListRowComponent,
+    CardActionsComponent,
+    CardValuesComponent,
+    ThumbComponent,
+  ],
   template: `
     <app-list-row
       leadFill
@@ -72,29 +72,22 @@ interface Fact {
       (held)="more.emit()"
     >
       <app-thumb bqLead size="edge" [icon]="illustration()" [photo]="photo()" />
+      @if (places(); as values) {
+        <app-card-values
+          bqValues
+          [places]="2"
+          labels="before"
+          [values]="values"
+        />
+      }
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (expanded()) {
-        <dl bqExtra class="bq-facts">
-          @for (fact of facts(); track fact.label) {
-            <div>
-              <dt>{{ fact.label }}</dt>
-              @if (fact.heard) {
-                <dd>
-                  <span aria-hidden="true">{{ fact.value }}</span><span
-                    class="visually-hidden"
-                    >{{ fact.heard }}</span
-                  >
-                </dd>
-              } @else {
-                <dd>{{ fact.value }}</dd>
-              }
-            </div>
-          }
-        </dl>
+        <app-card-values bqExtra [values]="facts()" />
       }
       @if (expanded()) {
         <app-card-actions
+          details
           [actions]="bar()"
           [name]="mill().name"
           [menuOpen]="menuOpen()"
@@ -107,8 +100,9 @@ interface Fact {
 })
 export class MillCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
-  private readonly today = inject(AppClock).today;
   private readonly millStore = inject(MillStore);
+  private readonly beanStore = inject(BeanStore);
+  private readonly words = inject(EquipmentWording);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
   public readonly expanded = input(false);
@@ -116,22 +110,21 @@ export class MillCardComponent {
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
-  /** A place of the bar: MILL_ACTION.EDIT, DETAIL or UNARCHIVE. */
+  /** A key of an opened card: MILL_ACTION.DETAIL, EDIT or UNARCHIVE. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
 
-  private readonly language = appLanguage();
-  private readonly t = appText();
-
+  private readonly usage = computed(() =>
+    this.usageStore.byMill().get(this.mill().config.uuid),
+  );
   private readonly cardFacts = computed(() => {
     const mill = this.mill();
-    const uuid = mill.config.uuid;
     return millCardFacts(
       mill,
-      this.usageStore.byMill().get(uuid),
-      () => this.usageStore.storedBrewsOf('mill', uuid),
-      this.language(),
+      this.usage(),
+      () => this.usageStore.storedBrewsOf('mill', mill.config.uuid),
+      this.words.language(),
     );
   });
 
@@ -145,29 +138,6 @@ export class MillCardComponent {
     millIllustration(this.cardFacts().kind),
   );
 
-  private readonly dateFormats = computed(() => ({
-    date: this.t('PREPARATION_LIST_DATE'),
-    withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
-  }));
-  /** "today", "yesterday" or the date, as in every list of equipment. */
-  private readonly lastUsed = computed(() =>
-    preparationLastUsed(
-      this.cardFacts().lastAt,
-      (key) => this.t(key),
-      this.dateFormats(),
-      moment(this.today()),
-    ),
-  );
-  /** The same with the month written out, for a screen reader. */
-  private readonly lastUsedSaid = computed(() =>
-    preparationLastUsed(
-      this.cardFacts().lastAt,
-      (key) => this.t(key),
-      spokenFormats(this.dateFormats()),
-      moment(this.today()),
-    ),
-  );
-
   /** The grinder an archived one was merged into. */
   private readonly into = computed(() => {
     const mill = this.mill();
@@ -175,72 +145,117 @@ export class MillCardComponent {
       ? mergedInto(this.millStore.entries(), mill.config.uuid)
       : undefined;
   });
-  /** Name of the grinder an archived one was merged into; else empty. */
-  private readonly merged = computed(() => this.into()?.name ?? '');
 
-  /** The buttons before "…": edit, then details or restoring. */
-  protected readonly bar = computed((): CardAction[] =>
-    millCardBar(this.mill(), this.into() !== undefined).map((entry) => ({
-      id: entry.role,
-      label: entry.translationKey,
-    })),
+  /** The keys before "…": edit, then restoring. */
+  protected readonly bar = computed(() =>
+    cardKeys(millCardBar(this.mill(), this.into() !== undefined)),
   );
 
-  /** "Hand grinder · 1,312 brews". */
-  protected readonly subtitle = computed(() =>
-    millSubline(
-      this.cardFacts(),
-      this.merged(),
-      (key, params) => this.t(key, params),
-      (brews) => this.brewsText(brews),
+  /** "Hand grinder", "installed: SSP". */
+  private readonly lead = computed(() =>
+    millLead(this.cardFacts(), this.into()?.name ?? '', (key, params) =>
+      this.words.t(key, params),
     ),
   );
+  protected readonly subtitle = computed(() => {
+    const lead = this.lead();
+    return lead ? [lead] : [];
+  });
 
-  protected readonly facts = computed((): Fact[] => {
-    const facts = this.cardFacts();
-    const heard = facts.lastGrindHeard
-      ? this.t(facts.lastGrindHeard.key, facts.lastGrindHeard.params)
-      : undefined;
-    const lastUsed = this.lastUsed();
-    const lastSaid = this.lastUsedSaid();
+  /** The last grind size, unless it is a text too long for its place. */
+  private readonly shortGrind = computed(() => {
+    const { lastGrind } = this.cardFacts();
+    return lastGrind && !isLongGrind(lastGrind) ? lastGrind : '';
+  });
+
+  /** The brews and the last grind size; nothing for a grinder without both. */
+  protected readonly places = computed((): CardValue[] | undefined => {
+    const { brews, lastGrindHeard } = this.cardFacts();
+    const grind = this.shortGrind();
+    if (brews === 0 && !grind) {
+      return undefined;
+    }
+    const unit =
+      lastGrindHeard &&
+      grindUnitOf(grind, {
+        t: this.words.t,
+        grindScale: grindScaleOf(this.mill()),
+      });
     return [
+      this.words.brewsPlace(brews),
       {
-        label: this.t('MILL_SCALE_KIND'),
-        value: this.t(facts.scaleKey),
-        heard: undefined,
-      },
-      {
-        label: this.t('LAST_USED_GRIND_SIZE_SETTING'),
-        value: facts.lastGrind ?? '–',
-        heard: heard !== facts.lastGrind ? heard : undefined,
-      },
-      {
-        label: this.t('LAST_USE'),
-        value: lastUsed ?? '–',
-        heard: lastSaid !== lastUsed ? lastSaid : undefined,
+        key: 'grind',
+        label: this.words.t('MILL_CARD_GRIND'),
+        shown: grind,
+        figure: { number: grind, unit: unit ?? '' },
       },
     ];
   });
 
-  /** What a screen reader says after the name: the line below it in words. */
-  protected readonly said = computed(() => {
-    const brews = this.cardFacts().brews;
+  /** What only an opened card shows, each where it is known. */
+  protected readonly facts = computed((): CardValue[] => {
+    const { t, language } = this.words;
+    const { scaleKey, lastAt, lastSpeed, lastGrind } = this.cardFacts();
+    const used = this.words.lastUsed(lastAt);
+    const speed = millSpeedText(lastSpeed ?? 0, language(), t);
+    const bean = this.lastBean();
     return [
-      millLead(this.cardFacts(), this.merged(), (key, params) =>
-        this.t(key, params),
-      ),
-      brews > 0 ? this.brewsText(brews) : undefined,
-      this.mill().finished ? this.t('MILL_CARD_SAY_ARCHIVED') : undefined,
-    ]
-      .filter((part): part is string => !!part)
-      .map((part) => `, ${part}`)
-      .join('');
+      { key: 'scale', label: t('MILL_SCALE_KIND'), shown: t(scaleKey) },
+      ...(used
+        ? [
+            {
+              key: 'used',
+              label: t('LAST_USE'),
+              shown: used.shown,
+              spoken: used.said,
+            },
+          ]
+        : []),
+      ...(speed ? [{ key: 'speed', label: t('MILL_SPEED'), ...speed }] : []),
+      ...(bean
+        ? [
+            {
+              key: 'bean',
+              label: t('MILL_CARD_LAST_BEAN'),
+              shown: bean,
+              wide: true,
+            },
+          ]
+        : []),
+      ...(lastGrind && !this.shortGrind()
+        ? [
+            {
+              key: 'grind',
+              label: t('LAST_USED_GRIND_SIZE_SETTING'),
+              shown: lastGrind,
+              wide: true,
+            },
+          ]
+        : []),
+    ];
   });
 
-  private brewsText(brews: number): string {
-    const text = countKey('PREPARATION_LIST_BREWS', brews, this.language());
-    return this.t(text.key, {
-      count: numberText(brews, this.language(), { max: 0 }),
-    });
+  /** The bean of the last brew, also an archived one; undefined for one deleted. */
+  private lastBean(): string | undefined {
+    const brew = this.usage()?.lastBrew;
+    return brew
+      ? this.beanStore.byUuid().get(field(brew, 'bean', '') as string)?.name
+      : undefined;
   }
+
+  /** What a screen reader says after the name: the line below it and the places in words. */
+  protected readonly said = computed(() => {
+    const { brews, lastGrindHeard: heard } = this.cardFacts();
+    const { t } = this.words;
+    const grind = this.shortGrind();
+    return saidAfterName([
+      this.lead(),
+      brews > 0 && this.words.brews(brews),
+      grind &&
+        t('MILL_CARD_LAST_GRIND_SCREEN_READER', {
+          grindSize: heard ? t(heard.key, heard.params) : grind,
+        }),
+      this.mill().finished && t('MILL_CARD_SAY_ARCHIVED'),
+    ]);
+  });
 }

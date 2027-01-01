@@ -42,12 +42,17 @@ describe('VesselCardComponent', () => {
       .querySelector('button.head .title')
       .textContent.replace(/\u00a0/g, ' ');
   const facts = () =>
-    [...element().querySelectorAll('.bq-facts > div')].map((row) =>
-      `${row.querySelector('dt').textContent}: ${row.querySelector('dd').textContent}`.replace(
+    [...element().querySelectorAll('.extra .bq-card-value')].map((cell) =>
+      `${cell.querySelector('dt').textContent}: ${cell.querySelector('dd').textContent.trim()}`.replace(
         /\u00a0/g,
         ' ',
       ),
     );
+  /** The empty weight at the end of the line below the name. */
+  const weight = () =>
+    element()
+      .querySelector('.amount')
+      ?.textContent.replace(/\u00a0/g, ' ');
 
   async function show(vessel: DeepReadonly<IVessel>, expanded = false) {
     fixture = TestBed.createComponent(VesselCardComponent);
@@ -84,25 +89,63 @@ describe('VesselCardComponent', () => {
       PREPARATION_LIST_BREWS_OTHER: '{{count}} Brühungen',
       SETTINGS_STEPPER: { UNIT_GRAMS: 'Gramm' },
       MILL_CARD_SAY_ARCHIVED: 'archiviert',
-      VESSEL: { PREPARATIONS: 'Zubereitungen' },
+      DETAIL_ALL: 'Alle Details',
+      EDIT: 'Bearbeiten',
+      VESSEL: {
+        PREPARATIONS: 'Zubereitungen',
+        UNNAMED: 'Gefäß ohne Namen',
+        UNNAMED_WEIGHT_SCREEN_READER: 'Gefäß ohne Namen, {{weightInGrams}}',
+      },
     });
     translate.use('de');
   });
 
-  it('shows the empty weight below the name, said in words', async () => {
+  it('shows a jug and the empty weight large at the end, said in words', async () => {
     await show(carafe());
 
-    expect(sub()).toBe('238,5 g');
+    expect(sub()).toBe('');
+    expect(weight()).toBe('238,5 g');
+    expect(
+      element().querySelector('app-thumb ion-icon').getAttribute('name'),
+    ).toBe('beanconqueror-nodo-water-jug');
     expect(said()).toContain('Hario-Kanne, 238,5 Gramm');
     expect(facts()).toEqual([]);
   });
 
-  it('shows a vessel named by its weight by the weight, once, in the language', async () => {
-    await show(carafe({ name: '238.5 g' }));
+  it('says that a vessel named by its weight has no name, the weight once', async () => {
+    await show(carafe({ name: '238.5 g' }), true);
 
-    expect(said()).toMatch(/^238,5 g/);
+    expect(said()).toBe('Gefäß ohne Namen, 238,5 Gramm');
+    expect(weight()).toBe('238,5 g');
+    // Several have no name: what stands apart from the weight names it.
+    expect(
+      element()
+        .querySelector('app-card-actions [role=group]')
+        .getAttribute('aria-label'),
+    ).toBe('ACTION_BAR_LABEL');
+    expect(
+      fixture.debugElement
+        .query((node) => node.name === 'app-card-actions')
+        .componentInstance.name(),
+    ).toBe('Gefäß ohne Namen, 238,5 Gramm');
+  });
+
+  it('shows a vessel with neither name nor weight', async () => {
+    await show(carafe({ name: '', weight: 0 }), true);
+
+    expect(said()).toBe('Gefäß ohne Namen');
+    expect(weight()).toBeUndefined();
     expect(sub()).toBe('');
-    expect(said()).not.toContain('Gramm');
+    expect(facts()).toEqual([]);
+  });
+
+  it('leads to all details and Edit, also while archived: restoring is in the sheet', async () => {
+    await show(carafe({ finished: true }), true);
+    expect(
+      [...element().querySelectorAll('app-card-actions button')].map((key) =>
+        key.textContent.trim(),
+      ),
+    ).toEqual(['Alle Details', 'Bearbeiten', '']);
   });
 
   it('adds its brews, and says that it is archived', async () => {
@@ -139,7 +182,7 @@ describe('VesselCardComponent', () => {
     await show(carafe(), true);
 
     const actions = element().querySelector('app-card-actions');
-    const list = element().querySelector('.bq-facts');
+    const list = element().querySelector('.extra dl');
     expect(
       actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();

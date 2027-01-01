@@ -38,6 +38,12 @@ describe('archiveListRows', () => {
     expect(kinds(archiveListRows(lists, 'open', 'zass', false))).toEqual([]);
   });
 
+  it('leaves the way to the archive to the card of a list with nothing else', () => {
+    expect(archiveListRows({ ...lists, open: [] }, 'open', '', true)).toEqual(
+      [],
+    );
+  });
+
   it('finds archived grinders, too, under their own head', () => {
     expect(archiveListRows(lists, 'open', 'coman', true)).toEqual([
       card(lists.open[0]),

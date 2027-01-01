@@ -45,16 +45,16 @@ test('the sheet names the brews and offers duplicating, archiving or restoring, 
   await startWithWaters(page);
 
   expect(await menuEntries(page, WATERS.bottled)).toEqual([
-    'Details',
+    'All details',
     'Edit',
-    'Show brews, 3',
+    'Brews, 3',
     'Duplicate',
     'Archive',
     'Delete',
   ]);
   // Without brews there is nothing to show.
   expect(await menuEntries(page, WATERS.spring)).toEqual([
-    'Details',
+    'All details',
     'Edit',
     'Duplicate',
     'Archive',
@@ -62,9 +62,9 @@ test('the sheet names the brews and offers duplicating, archiving or restoring, 
   ]);
   await waterArchiveRow(page).click();
   expect(await menuEntries(page, WATERS.archived)).toEqual([
-    'Details',
+    'All details',
     'Edit',
-    'Show brews, 1',
+    'Brews, 1',
     'Duplicate',
     'Restore',
     'Delete',
@@ -300,13 +300,11 @@ test('a water with brews is archived instead, or deleted, and its brews stay wit
   expect(brews).toEqual(data.BREWS.map(kept));
 });
 
-test('"Show brews" lists the brews of the water, newest first', async ({
-  page,
-}) => {
+test('"Brews" lists the brews of the water, newest first', async ({ page }) => {
   await startWithWaters(page);
 
   // The hidden comma before the count starts a word of its own.
-  await waterAction(page, WATERS.bottled, /^Show brews ?, 3$/);
+  await waterAction(page, WATERS.bottled, /^Brews ?, 3$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // Each brew was made on a day of its own: one head of the day per card.

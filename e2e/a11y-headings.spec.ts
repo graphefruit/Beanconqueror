@@ -227,7 +227,7 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await show(page, '/home/profile/preparations');
-      // The first card opens; "Details" in its sheet "More actions" shows the
+      // The first card opens; "All details" in its sheet "More actions" shows the
       // method on a page of its own.
       const card = preparationCards(page).first();
       await expect(card).toBeVisible();
@@ -235,7 +235,7 @@ for (const language of ['en', 'de'] as const) {
       await card.getByRole('button').first().click();
       await addBy(page, t('A11Y.OPTIONS_FOR', { name }));
       await page
-        .getByRole('menuitem', { name: t('DETAIL'), exact: true })
+        .getByRole('menuitem', { name: t('DETAIL_ALL'), exact: true })
         .click();
       await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
       // The sheet slides out after its action started.
@@ -356,8 +356,9 @@ for (const language of ['en', 'de'] as const) {
         open: (page, t) =>
           addBy(
             page,
-            t('LIST_FILTER_SAY', {
-              order: t('PREPARATION_LIST_ORDER_RECENT'),
+            t('LIST_FILTER_SORTED_SCREEN_READER', {
+              sortName: t('PREPARATION_LIST_SORT_LASTUSED'),
+              orderName: t('PREPARATION_LIST_ORDER_RECENT'),
             }),
           ),
       },

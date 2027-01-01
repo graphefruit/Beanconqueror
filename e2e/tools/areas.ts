@@ -156,7 +156,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/preparation-add.spec.ts': ['@preparation'],
   'e2e/preparation-detail.spec.ts': ['@preparation', '@brew', '@date'],
   'e2e/preparation-edit.spec.ts': ['@preparation'],
-  'e2e/preparation-list.spec.ts': ['@preparation', '@profile'],
+  'e2e/preparation-list.spec.ts': ['@preparation', '@profile', '@date'],
   'e2e/preparation-select.spec.ts': ['@preparation', '@brew', '@date'],
   'e2e/preparation-tools.spec.ts': ['@preparation', '@brew', '@data'],
   'e2e/profile.spec.ts': ['@profile'],

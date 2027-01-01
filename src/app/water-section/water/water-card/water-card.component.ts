@@ -7,10 +7,11 @@ import {
   output,
 } from '@angular/core';
 
+import { CardActionsComponent } from '../../../../components/ui/card-actions/card-actions.component';
 import {
-  CardAction,
-  CardActionsComponent,
-} from '../../../../components/ui/card-actions/card-actions.component';
+  CardValue,
+  CardValuesComponent,
+} from '../../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import { IWater } from '../../../../interfaces/water/iWater';
@@ -20,35 +21,36 @@ import { DeepReadonly } from '../../../../stores/core/read-only';
 import { waterCardBar } from '../../../../stores/waters/water-action-rules';
 import {
   WATER_FIELD_LABELS,
+  waterAmount,
   waterCardValues,
+  WaterField,
   waterPartText,
   waterSubline,
 } from '../../../../stores/waters/water-card-rules';
 import { waterPicture } from '../../../../stores/waters/water-rules';
+import { cardKeys, saidAfterName } from '../../../equipment/equipment-wording';
 import { WaterWording } from '../water-wording';
 
-/** A value of an opened card, as shown and as said. */
-interface Fact {
-  readonly label: string;
-  readonly value: string;
-  readonly heard: string;
-}
-
 /**
- * The row of a water: its photo or the picture of its type, the name and
- * below it hardness, alkalinity and its brews ("GH 150 · KH 125 ppm · 13
- * brews"). Opened, dissolved solids, calcium, magnesium and the last use
- * follow, then Edit · Details · "…" as the last line (Restore in place of Details
- * when archived); a long press opens the sheet of "…" as well.
- * Screen readers reach the sheet by "…" only: a web view gives an element no
- * named actions. The page carries out the actions.
+ * The card of a water: its photo or the picture of its type, the name, below
+ * it its brews, then at their fixed places hardness and alkalinity. Opened,
+ * dissolved solids, minerals and the last use follow, then the row to all
+ * details and Edit · (Restore when archived) · "…" as the last line; a long
+ * press opens the sheet of "…" as well. Screen readers reach the sheet by
+ * "…" only: a web view gives an element no named actions. The page carries
+ * out the actions.
  */
 @Component({
   selector: 'app-water-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../../../equipment/equipment-card.scss',
   host: { class: 'water-card', '[attr.data-water]': 'water().config.uuid' },
-  imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
-  styles: ':host { display: block; }',
+  imports: [
+    ListRowComponent,
+    CardActionsComponent,
+    CardValuesComponent,
+    ThumbComponent,
+  ],
   template: `
     <app-list-row
       leadFill
@@ -68,25 +70,22 @@ interface Fact {
         [image]="picture().image"
         [photo]="picture().photo"
       />
+      @if (places(); as values) {
+        <app-card-values
+          bqValues
+          [places]="2"
+          labels="brief"
+          [values]="values"
+        />
+      }
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (expanded() && facts().length > 0) {
-        <dl bqExtra class="bq-facts">
-          @for (fact of facts(); track fact.label) {
-            <div>
-              <dt>{{ fact.label }}</dt>
-              <dd>
-                <span aria-hidden="true">{{ fact.value }}</span><span
-                  class="visually-hidden"
-                  >{{ fact.heard }}</span
-                >
-              </dd>
-            </div>
-          }
-        </dl>
+        <app-card-values bqExtra [values]="facts()" />
       }
       @if (expanded()) {
         <app-card-actions
+          details
           [actions]="bar()"
           [name]="water().name"
           [menuOpen]="menuOpen()"
@@ -107,18 +106,13 @@ export class WaterCardComponent {
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
-  /** A place of the bar: WATER_ACTION.EDIT, DETAIL or UNARCHIVE. */
+  /** A key of an opened card: WATER_ACTION.DETAIL, EDIT or UNARCHIVE. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
 
-  /** The buttons before "…": edit and details, or restore when archived. */
-  protected readonly bar = computed((): CardAction[] =>
-    waterCardBar(this.water()).map((entry) => ({
-      id: entry.role,
-      label: entry.translationKey,
-    })),
-  );
+  /** The keys before "…": edit, then restoring. */
+  protected readonly bar = computed(() => cardKeys(waterCardBar(this.water())));
 
   private readonly usage = computed(() =>
     this.usageStore.byWater().get(this.water().config.uuid),
@@ -134,44 +128,65 @@ export class WaterCardComponent {
     () => `water-${this.water().config.uuid}-actions`,
   );
 
-  /** "GH 150 · KH 125 ppm · 13 brews". */
+  /** "13 brews". */
   protected readonly subtitle = computed(() =>
-    waterSubline(this.water(), this.brews(), this.words.shown()),
+    this.brews() > 0 ? [this.words.brews(this.brews())] : [],
   );
 
-  private readonly lastUsed = computed(() =>
-    this.words.lastUsed(this.usage()?.lastBrew),
-  );
+  /** Hardness and alkalinity; nothing for a water without both. */
+  protected readonly places = computed((): CardValue[] | undefined => {
+    const places = [
+      this.place('general_hardness', 'WATER_GH_SHORT'),
+      this.place('total_alkalinity', 'WATER_KH_SHORT'),
+    ];
+    return places.some((place) => place.shown) ? places : undefined;
+  });
 
-  protected readonly facts = computed((): Fact[] => {
+  private place(field: WaterField, label: string): CardValue {
+    const amount = waterAmount(this.water(), field);
+    const number = amount ? this.words.number(amount.value) : '';
+    return {
+      key: field,
+      label: this.words.t(label),
+      shown: number,
+      figure: {
+        number,
+        unit: amount?.unit ? this.words.unit(amount.unit) : '',
+      },
+    };
+  }
+
+  protected readonly facts = computed((): CardValue[] => {
     const facts = waterCardValues(this.water()).map(({ field, amount }) => ({
+      key: field,
       label: this.words.t(WATER_FIELD_LABELS[field]),
-      value: this.words.amount(amount),
-      heard: this.words.amountSaid(amount),
+      shown: this.words.amount(amount),
+      spoken: this.words.amountSaid(amount),
+      figure: {
+        number: this.words.number(amount.value),
+        unit: amount.unit ? this.words.unit(amount.unit) : '',
+      },
     }));
-    const last = this.lastUsed();
+    const last = this.words.lastUsed(this.usage()?.lastBrew);
     return last
       ? [
           ...facts,
           {
+            key: 'used',
             label: this.words.t('LAST_USE'),
-            value: last.shown,
-            heard: last.said,
+            shown: last.shown,
+            spoken: last.said,
           },
         ]
       : facts;
   });
 
-  /** What a screen reader says after the name: the line below it in words. */
+  /** What a screen reader says after the name: the line below it and the places in words. */
   protected readonly said = computed(() =>
-    [
-      ...waterSubline(this.water(), this.brews(), this.words.said()).map(
-        waterPartText,
-      ),
-      this.water().finished ? this.words.t('MILL_CARD_SAY_ARCHIVED') : '',
-    ]
-      .filter((part) => part !== '')
-      .map((part) => `, ${part}`)
-      .join(''),
+    saidAfterName([
+      ...this.subtitle(),
+      ...waterSubline(this.water(), 0, this.words.said()).map(waterPartText),
+      this.water().finished && this.words.t('MILL_CARD_SAY_ARCHIVED'),
+    ]),
   );
 }

@@ -114,6 +114,18 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
   PREPARATION_STYLE_TYPE.PERCOLATION,
 ];
 
+/** The card in place of an empty list. */
+interface EmptyList {
+  readonly text: string;
+  readonly note: string;
+  /** What its button does; none without. */
+  readonly button: 'add' | 'search' | 'filters' | undefined;
+  readonly action: string;
+  /** "Show archive", or ''. */
+  readonly second: string;
+  readonly live: boolean;
+}
+
 /**
  * The methods: a head with title, search and "Sort and filter", the
  * cards, archived hits of a search under their own head and the archive row
@@ -170,6 +182,7 @@ export class PreparationPage {
   private readonly list =
     viewChild<VirtualListComponent<Row>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
+  private readonly listHead = viewChild(ListHeadComponent);
   public readonly rowKey = (row: Row): string => row.key;
 
   /** The search and the filters; the sort is stored in the settings. */
@@ -269,11 +282,12 @@ export class PreparationPage {
       label: this.t(chip.label),
     })),
   );
-  /** "Sort and filter, sorted by used last first, 2 filters set". */
+  /** "Sort and filter, sorted by Last used, Newest first, 2 filters set". */
   public readonly filterSay = computed(() => {
     const state = this.shownState();
-    const order = this.t('LIST_FILTER_SAY', {
-      order: this.t(orderKey(state.sort, state.reversed)),
+    const order = this.t('LIST_FILTER_SORTED_SCREEN_READER', {
+      sortName: this.t(sortKey(state.sort)),
+      orderName: this.t(orderKey(state.sort, state.reversed)),
     });
     return filterSaid(order, this.filters(), this.language(), this.t);
   });
@@ -286,26 +300,42 @@ export class PreparationPage {
   );
 
   /**
-   * What shows without a row: no current method, or nothing found with a
-   * sentence about matching archived methods.
+   * What shows without a row, and what its button does: no current method, with the
+   * way to the archive while there is one; nothing in the archive; or nothing found,
+   * with a sentence about matching archived methods, where the button takes back the
+   * search first and then the filters.
    */
-  public readonly empty = computed(() => {
+  public readonly empty = computed((): EmptyList | undefined => {
     if (this.rows().length > 0) {
       return undefined;
     }
+    const { show, styles } = this.shownState();
+    const query = this.state().query.trim();
     if (this.nothingToReset()) {
       return {
         text: this.t('PREPARATION_LIST_EMPTY'),
         note: '',
+        button: 'add',
         action: this.t('ADD_PREPARATION'),
+        second:
+          this.archive() && this.shown().counts.archive > 0
+            ? this.t('GREEN_BEAN_LIST_SHOW_ARCHIVE')
+            : '',
         live: false,
       };
     }
-    const query = this.state().query.trim();
+    if (!query && styles.length === 0) {
+      return {
+        text: this.t('PREPARATION_LIST_NO_ARCHIVED'),
+        note: '',
+        button: undefined,
+        action: '',
+        second: '',
+        live: false,
+      };
+    }
     const archived =
-      this.archive() && this.shownState().show === 'active'
-        ? this.shown().archived
-        : 0;
+      this.archive() && show === 'active' ? this.shown().archived : 0;
     const note = countKey(
       'PREPARATION_LIST_ARCHIVE_MATCHES',
       archived,
@@ -316,7 +346,9 @@ export class PreparationPage {
         ? this.t('PREPARATION_LIST_NO_HITS', { query })
         : this.t('PREPARATION_LIST_NONE_SHOWN'),
       note: archived > 0 ? this.t(note.key, note.params) : '',
-      action: this.t('LIST_FILTER_RESET_ALL'),
+      button: query ? 'search' : 'filters',
+      action: this.t(query ? 'LIST_SEARCH_RESET' : 'LIST_FILTER_RESET_ALL'),
+      second: '',
       live: true,
     };
   });
@@ -387,11 +419,15 @@ export class PreparationPage {
     this.list()?.scrollToTop();
   }
 
+  /** The archive instead of the current methods; focus on its first one. */
   public showArchive(): void {
     this.state.update((state) => ({ ...state, show: 'archive' }));
     this.open.set(new Set());
     this.list()?.scrollToTop();
-    this.focusAfterRender('app-active-chips .chip');
+    const first = this.rows()[0]?.key ?? '';
+    this.focusAfterRender(
+      `[data-preparation="${CSS.escape(first)}"] button.head`,
+    );
   }
 
   /** The chips move the focus to the next chip; without one it goes to the head. */
@@ -418,12 +454,19 @@ export class PreparationPage {
     );
   }
 
-  /** The button of the empty list: add the first method, or show all again. */
+  /** The button of the empty list. */
   public async emptyAction(): Promise<void> {
-    if (this.nothingToReset()) {
-      await this.add();
-    } else {
-      this.resetFilters();
+    switch (this.empty()?.button) {
+      case 'add':
+        await this.add();
+        break;
+      case 'search':
+        this.search('');
+        this.listHead()?.focusSearch();
+        break;
+      case 'filters':
+        this.resetFilters();
+        break;
     }
   }
 
@@ -491,7 +534,7 @@ export class PreparationPage {
     this.chosen.set(preparation.config.uuid);
   }
 
-  /** A button of an opened card, or an entry of its sheet. */
+  /** A key of an opened card, or an entry of its sheet. */
   public async act(preparation: PreparationEntry, role: string): Promise<void> {
     if (
       role === (PREPARATION_ACTION.CONNECT_DEVICE as string) &&
@@ -538,7 +581,7 @@ export class PreparationPage {
     return {
       sorts: SORTS.map((sort) => ({
         value: sort,
-        label: this.t(`PREPARATION_LIST_SORT_${sort.toUpperCase()}`),
+        label: this.t(sortKey(sort)),
       })),
       orders: (sort) => [
         this.t(orderKey(sort as ListSort, false)),
@@ -581,7 +624,7 @@ export class PreparationPage {
     return (cards[at + 1] ?? cards[at - 1])?.key;
   }
 
-  /** Once a card has left the list: the card `uuid`, else the search. */
+  /** Once a card has left the list: the card `uuid`, else the archive row, else the way to add. */
   private moveFocus(uuid: string | undefined): void {
     afterNextRender(
       () => {
@@ -591,7 +634,7 @@ export class PreparationPage {
             root.querySelector<HTMLElement>(
               `[data-preparation="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>(HEAD_FILTER) ||
+          root.querySelector<HTMLElement>('app-archive-row button') ||
           root.querySelector<HTMLElement>(WAY_TO_ADD);
         focusWhenShown(target);
       },
@@ -604,6 +647,10 @@ export class PreparationPage {
       this.host.nativeElement.querySelector<HTMLElement>(selector),
     );
   }
+}
+
+function sortKey(sort: ListSort): string {
+  return `PREPARATION_LIST_SORT_${sort.toUpperCase()}`;
 }
 
 function toFilterState(state: PreparationListState): FilterState {

@@ -1,0 +1,16 @@
+// The cards of the grinders, methods, waters and vessels: what only an open one shows
+// stands in pairs, each value in bold below its label.
+:host {
+  --bq-values-gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  --bq-values-weight: 600;
+  --bq-values-figure: 1.1875rem;
+  --bq-values-unit: var(--bq-type-label);
+  --bq-values-unit-weight: 500;
+
+  display: block;
+}
+
+// The row to all details has room of its own above its words.
+app-card-values[bqExtra] {
+  margin-block-end: calc(-1 * var(--bq-space-4));
+}

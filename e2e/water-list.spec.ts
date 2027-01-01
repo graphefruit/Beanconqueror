@@ -15,18 +15,21 @@ import {
   waterCards,
   waterFacts,
   waterNames,
+  waterPlaces,
   WATERS,
   waterSubline,
 } from './support/waters';
 
 /**
- * The water page in the list pattern of the equipment: two-line rows without a picture, hardness, alkalinity and brews
- * below the name, the archive as the last row while waters are archived,
+ * The water page in the list pattern of the equipment: cards with the brews below the name,
+ * hardness and alkalinity at fixed places, the archive as the last row while waters are archived,
  * and a card that is one button and shows its values once opened.
  */
 
 const subline = (page: Page, name: string) =>
   waterSubline(waterCard(page, name));
+
+const places = (page: Page, name: string) => waterPlaces(waterCard(page, name));
 
 test('the water page lists the current waters used last first with hardness, alkalinity and brews', async ({
   page,
@@ -39,23 +42,21 @@ test('the water page lists the current waters used last first with hardness, alk
     .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
   await expect(
     page.getByRole('button', {
-      name: 'Sort and filter, sorted by Used last first',
+      name: 'Sort and filter, sorted by Last used, Newest first',
     }),
   ).toBeVisible();
   await expectScreenContract(page, { heading: 'Water' });
 
-  // A unit shared by hardness and alkalinity is named once, at the end, in
-  // one part that does not leave "GH 65" without its unit on a line.
-  expect(await subline(page, WATERS.bottled)).toEqual([
-    'GH 65 · KH 45 mg/L',
-    '3 brews',
+  expect(await subline(page, WATERS.bottled)).toEqual(['3 brews']);
+  expect(await places(page, WATERS.bottled)).toEqual([
+    'GH: 65 mg/L',
+    'KH: 45 mg/L',
   ]);
-  expect(await subline(page, WATERS.tap)).toEqual([
-    'GH 8.5 · KH 5 °dH',
-    '1 brew',
-  ]);
-  // Without values and brews there is no line below the name.
+  expect(await subline(page, WATERS.tap)).toEqual(['1 brew']);
+  expect(await places(page, WATERS.tap)).toEqual(['GH: 8.5 °dH', 'KH: 5 °dH']);
+  // Without values and brews there is nothing below the name.
   expect(await subline(page, WATERS.spring)).toEqual([]);
+  expect(await places(page, WATERS.spring)).toEqual([]);
   // Every water has a tile, hidden from screen readers: the
   // packing of its profile over the drawing of water, the drawing alone for
   // a custom water.
@@ -86,7 +87,7 @@ test('the water page lists the current waters used last first with hardness, alk
   // A card is one button; its name says the line below the name in words,
   // with a no-break space before each value.
   await expect(waterCardButton(page, WATERS.bottled)).toHaveAccessibleName(
-    /^Bottled water ?, General\shardness\s65 milligrams per litre, Total\salkalinity\s45 milligrams per litre, 3 brews$/,
+    /^Bottled water ?, 3 brews, General\shardness\s65 milligrams per litre, Total\salkalinity\s45 milligrams per litre$/,
   );
   await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
     'aria-expanded',
@@ -94,7 +95,7 @@ test('the water page lists the current waters used last first with hardness, alk
   );
 });
 
-test('an opened card shows Edit, Details and "…", then its values, and each card opens on its own', async ({
+test('an opened card shows its values, a row to all details, Edit and "…", and each card opens on its own', async ({
   page,
 }) => {
   await startWithWaters(page);
@@ -107,7 +108,7 @@ test('an opened card shows Edit, Details and "…", then its values, and each ca
     'true',
   );
   const bar = tap.getByRole('group', { name: `Actions for ${WATERS.tap}` });
-  await expect(bar.getByRole('button')).toHaveText(['Edit', 'Details', '']);
+  await expect(bar.getByRole('button')).toHaveText(['All details', 'Edit', '']);
   await expect(
     bar.getByRole('button', { name: `More actions for ${WATERS.tap}` }),
   ).toHaveAttribute('aria-haspopup', 'dialog');
@@ -115,8 +116,13 @@ test('an opened card shows Edit, Details and "…", then its values, and each ca
     'Total dissolved solids: 150 ppm',
     'Calcium: 40 mg/L',
     'Magnesium: 12 mg/L',
+    'Sodium: 6 mg/L',
+    'Potassium: 2 mg/L',
+    'Chloride: 20 mg/L',
+    'Sulfate: 30 mg/L',
     expect.stringMatching(/^Last used: \S/),
   ]);
+  await expectScreenContract(page, { heading: 'Water' });
 
   // A second card opens beside the first; tapping one closes only that one.
   await waterCardButton(page, WATERS.bottled).click();
@@ -177,7 +183,7 @@ test('the archive row counts the archived waters, shows them and Back leaves the
   ).toBeVisible();
   await expect(waterCardButton(page, WATERS.archived)).toBeFocused();
   await expect(waterCardButton(page, WATERS.archived)).toHaveAccessibleName(
-    /, 1 brew, archived$/,
+    /, 1 brew, (.*, )?archived$/,
   );
 
   // Back is named after where it goes: the current waters first.
@@ -203,9 +209,7 @@ test('an archived water is restored from the bar of its card', async ({
   await waterArchiveRow(page).click();
   await openWaterCard(page, WATERS.archived);
 
-  // Edit · Restore · "…": Restore in place of Details.
   const card = waterCard(page, WATERS.archived);
-  await expect(card.getByRole('button', { name: 'Details' })).toHaveCount(0);
   await card.getByRole('button', { name: 'Restore', exact: true }).click();
 
   await expect
