@@ -89,6 +89,18 @@ describe('FieldCellComponent', () => {
     return event;
   }
 
+  it('has words at its lower edge, too, in line with the numbers beside it', async () => {
+    const box = () => page.find('app-cell');
+    const below = () => page.place(box()).bottom - page.place(field()).bottom;
+    await show(COFFEE_TYPE);
+    const gap = below();
+
+    box().style.minHeight = '92px';
+
+    expect(page.place(box()).bottom - page.place(box()).top).toBe(92);
+    expect(below()).toBeCloseTo(gap, 1);
+  });
+
   describe('a number', () => {
     it('stands in a box with its name and its unit, and a dash where there is none', async () => {
       expect(field().value).toBe('900');

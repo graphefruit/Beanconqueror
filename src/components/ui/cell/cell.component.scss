@@ -6,6 +6,11 @@
 // wide as `app-cell-grid` says; everywhere never narrower than its longest word,
 // as far as there is room.
 :host {
+  // What the smallest box leaves its name and its value.
+  --least-parts: calc(
+    var(--bq-field-height) - 2.25 * var(--bq-space-1) - 2 *
+      var(--bq-field-border-width)
+  );
   position: relative;
   flex: 1 1 var(--bq-box-width, auto);
   display: flex;
@@ -220,10 +225,7 @@ textarea.value {
     width: min-content;
     min-width: auto;
     max-width: 100%;
-    min-height: calc(
-      var(--bq-field-height) - 2.25 * var(--bq-space-1) - 2 *
-        var(--bq-field-border-width)
-    );
+    min-height: var(--least-parts);
   }
 
   .label > span:first-child {
@@ -231,7 +233,7 @@ textarea.value {
   }
 }
 
-// Words fill their line, notes grow with their lines.
+// Words fill their line, and a text area grows with its lines.
 :host(.words) {
   .figure {
     flex: 1 1 auto;
@@ -264,7 +266,6 @@ textarea.value {
 
   .figure:has(textarea) {
     align-items: stretch;
-    @include field-box.note;
 
     // The space holds the line that has just begun.
     &[data-text]::after {
@@ -273,6 +274,17 @@ textarea.value {
       overflow-wrap: break-word;
     }
   }
+}
+
+:host(.note-field) .figure:has(textarea) {
+  @include field-box.note;
+}
+
+// Where a neighbour makes the box higher they stay right below their name, as in
+// the smallest box; the new brew form has them in line with its numbers.
+:host(.words) .parts {
+  align-self: var(--bq-words-place, start);
+  min-height: var(--least-parts);
 }
 
 // New since something else was chosen: a line under the value, which moves

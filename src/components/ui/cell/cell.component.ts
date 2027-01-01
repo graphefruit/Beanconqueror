@@ -17,6 +17,7 @@ import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { withoutBreaks } from '../../../directive/one-line.directive';
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
 import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
@@ -61,7 +62,9 @@ const NO_VALUE = '–';
     '[class.error]': 'error() !== ""',
     '[class.readonly]': 'readonly()',
     '[class.words]': 'words()',
+    '[class.note-field]': 'multiline()',
     '[class.beside]': 'beside()',
+    '(keydown.enter)': 'end($event)',
     '(click)': 'focusField($event)',
   },
 })
@@ -78,9 +81,9 @@ export class CellComponent {
   public readonly kind = input<
     'decimal' | 'numeric' | 'figure' | 'text' | 'url'
   >('decimal');
-  /** A text over several lines, e.g. a note; any other field is one line, where Enter breaks nothing. */
+  /** A text with breaks of its own, e.g. a note; any other has none. */
   public readonly multiline = input(false);
-  /** A value typed as it is, e.g. a web address or a code: no capitals, corrections or spelling marks. */
+  /** A value typed as it is, e.g. a web address or a code: on one line, no capitals, corrections or spelling marks. */
   public readonly literal = input(false);
   /** What the empty field shows, where "–" does not say enough. */
   public readonly placeholder = input(NO_VALUE);
@@ -148,17 +151,27 @@ export class CellComponent {
   protected readonly words = computed(
     () => this.kind() === 'text' || this.kind() === 'url',
   );
-  /** A text with suggestions is a line: a combobox cannot be a text area. */
+  /**
+   * Words that wrap as they are typed. A text with suggestions is a line: a
+   * combobox cannot be a text area.
+   */
   protected readonly isArea = computed(
-    () => this.multiline() && !this.suggest(),
+    () =>
+      !this.suggest() &&
+      (this.multiline() || (this.words() && !this.literal())),
+  );
+  /** Such a text without breaks, e.g. a name: Enter ends it, as `appOneLine` does. */
+  private readonly isName = computed(() => this.isArea() && !this.multiline());
+  protected readonly enterKey = computed(
+    () => this.enterKeyHint() ?? (this.isName() ? 'done' : null),
   );
   protected readonly keyboard = computed(() => {
     const kind = this.kind();
     return kind === 'text' || kind === 'figure' ? null : kind;
   });
   /**
-   * A line break stored by an older version shows as a space in a field of
-   * one line, which would drop it; the stored value stays until it is typed in.
+   * A line break stored by an older version shows as a space where there are
+   * none; the stored value stays until it is typed in.
    */
   protected readonly oneLine = computed(() =>
     this.multiline() ? this.value() : this.value().replace(/\s*\n\s*/g, ' '),
@@ -171,7 +184,7 @@ export class CellComponent {
     if (this.words() && !this.isArea()) {
       return this.oneLine() || null;
     }
-    return this.value() || this.placeholder();
+    return this.oneLine() || this.placeholder();
   });
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
@@ -217,6 +230,9 @@ export class CellComponent {
 
   protected typed(event: Event): void {
     const field = event.target as HTMLInputElement;
+    if (this.isName()) {
+      withoutBreaks(field);
+    }
     const format = this.format();
     if (format) {
       const { value: typed, selectionStart: caret } = field;
@@ -233,6 +249,14 @@ export class CellComponent {
     }
     this.typing = true;
     this.value.set(field.value);
+  }
+
+  /** Unless Enter ends a word of another script. */
+  protected end(event: Event): void {
+    if (this.isName() && !(event as KeyboardEvent).isComposing) {
+      event.preventDefault();
+      this.field()?.nativeElement.blur();
+    }
   }
 
   protected leave(): void {

@@ -33,7 +33,10 @@ export class OneLineDirective {
   }
 }
 
-function withoutBreaks(field: HTMLTextAreaElement): void {
+/** Turns breaks that are pasted into `field` into spaces; the caret stays. */
+export function withoutBreaks(
+  field: HTMLInputElement | HTMLTextAreaElement,
+): void {
   if (field.value.includes('\n')) {
     const { selectionStart: caret } = field;
     field.value = field.value.replaceAll('\n', ' ');
