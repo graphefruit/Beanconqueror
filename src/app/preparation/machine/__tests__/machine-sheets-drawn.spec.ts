@@ -1,13 +1,19 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 
+import { Subject } from 'rxjs';
+
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { MachineLink } from '../../../../services/machine-link.service';
+import { MachineReading } from '../../../../services/move2-reading';
 import { lagState } from '../../../../stores/preparations/lag-rules';
-import { StopEntry } from '../../../../stores/preparations/machine-rules';
+import {
+  MachineReport,
+  StopEntry,
+} from '../../../../stores/preparations/machine-rules';
 import { DrawnPart } from '../../../../test-utils/drawn-part';
 import { MachineStopSheetComponent } from '../machine-stop-sheet.component';
 import { MachineTestSheetComponent } from '../machine-test-sheet.component';
@@ -216,7 +222,7 @@ describe('MachineStopSheetComponent as it is drawn', () => {
 })
 class TestHostComponent {
   public readonly width = signal(320);
-  public readonly reading = signal<'values' | 'shot'>('values');
+  public readonly reading = signal<MachineReport>('values');
   /** It reads as soon as it is there. */
   public readonly isOpen = signal(false);
   public readonly preparation: IPreparation;
@@ -233,6 +239,7 @@ describe('MachineTestSheetComponent as it is drawn', () => {
   const part = new DrawnPart<TestHostComponent>();
   let answer: (reachable: string) => void;
   let report: (values: unknown) => void;
+  let bluetooth: Subject<MachineReading>;
 
   beforeEach(() =>
     part.open(TestHostComponent, [
@@ -240,6 +247,7 @@ describe('MachineTestSheetComponent as it is drawn', () => {
       {
         provide: MachineLink,
         useValue: {
+          connectToRead: () => (bluetooth = new Subject()),
           reachable: () => new Promise((resolve) => (answer = resolve)),
           readValues: () => new Promise((resolve) => (report = resolve)),
           lastShotReadable: () => new Promise((resolve) => (report = resolve)),
@@ -257,7 +265,7 @@ describe('MachineTestSheetComponent as it is drawn', () => {
     await part.drawn();
   }
 
-  const ENDS: ['values' | 'shot', string, string, unknown][] = [
+  const ENDS: [MachineReport, string, string, unknown][] = [
     ['values', 'values', 'ok', { pressure: 10.4, temperature: 117 }],
     ['values', 'no values', 'ok', undefined],
     ['values', 'a machine that is off', 'no', undefined],
@@ -308,6 +316,80 @@ describe('MachineTestSheetComponent as it is drawn', () => {
         }
 
         expect(part.find('.done, .failed')).toBeTruthy();
+      });
+    }
+  }
+
+  for (const [width, textSize] of TEST_SIZES) {
+    for (const [name, end] of [
+      ['its link', { state: 'connected' }],
+      ['a temperature', { state: 'connected', temperature: 117 }],
+      ['a machine that is off', { state: 'failed' }],
+    ] as [string, MachineReading][]) {
+      it(`is as high from the start as with ${name} over Bluetooth, at ${width} and ${textSize} %`, async () => {
+        await part.resize(width, textSize);
+        refreshTextScale(document);
+        part.host.reading.set('link');
+        part.host.isOpen.set(true);
+        await settle();
+        const [, before] = places();
+
+        bluetooth.next(end);
+        await settle();
+
+        expect(part.find('.done, .failed')).toBeTruthy();
+        expect(Math.abs(places()[1] - before)).toBeLessThanOrEqual(1);
+      });
+    }
+  }
+
+  /** How many lines a text takes. */
+  const linesOf = (range: Range) =>
+    new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+
+  /** The words of a name that are parted although a whole line has room for them. */
+  function partedWords(step: HTMLElement): string[] {
+    const text = step.querySelector('span').firstChild as Text;
+    const room = step.closest('li').querySelector('.found').clientWidth;
+    const pen = document.createElement('canvas').getContext('2d');
+    const { fontSize, fontFamily } = getComputedStyle(step);
+    pen.font = `650 ${fontSize} ${fontFamily}`;
+    return [...text.data.matchAll(/\S+/g)]
+      .filter(({ 0: word, index }) => {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        return linesOf(range) > 1 && pen.measureText(word).width < room;
+      })
+      .map(([word]) => word);
+  }
+
+  for (const width of [320, 360, 375, 390, 412]) {
+    for (const reading of ['link', 'values', 'profiles', 'shot'] as const) {
+      it(`parts no name of a step for the word beside it, with ${reading} at ${width}`, async () => {
+        for (const textSize of [
+          100, 110, 115, 120, 125, 129, 130, 140, 150, 160, 170, 180, 190, 200,
+        ]) {
+          await part.resize(width, textSize);
+          refreshTextScale(document);
+          part.host.reading.set(reading);
+          part.host.isOpen.set(true);
+          await settle();
+          for (const row of part.all('li')) {
+            const step = row.querySelector<HTMLElement>('.step');
+            const name = document.createRange();
+            name.selectNodeContents(step.querySelector('span'));
+            const at = `"${step.innerText}" at ${textSize} %`;
+            expect(partedWords(step)).withContext(at).toEqual([]);
+            if (linesOf(name) > 1) {
+              expect(part.place(row.querySelector('.state')).top)
+                .withContext(at)
+                .toBeGreaterThanOrEqual(part.place(step).bottom);
+            }
+          }
+          part.host.isOpen.set(false);
+          await part.drawn();
+        }
       });
     }
   }

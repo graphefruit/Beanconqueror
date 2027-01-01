@@ -18,6 +18,11 @@
   padding-block-end: var(--report-hint-end, var(--bq-space-3));
 }
 
+// Without values the line below the heading is the only one.
+.below:not(.entry ~ .below) {
+  border-block-start: 0;
+}
+
 .value {
   color: var(--bq-text-secondary);
   --bq-sentence-figure-color: var(--bq-text-primary);

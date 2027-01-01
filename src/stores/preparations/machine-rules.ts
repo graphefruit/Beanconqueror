@@ -239,11 +239,16 @@ export function chosenMachineSettings(
   };
 }
 
-/** What a machine tells for a check: its values, its profiles or its last shot. */
-export type MachineReport = 'values' | 'profiles' | 'shot';
+/**
+ * What a machine tells for a check: its values, its profiles or its last shot. One over
+ * Bluetooth reports nothing before a shot runs, so it tells by its `link` alone.
+ */
+export type MachineReport = 'link' | 'values' | 'profiles' | 'shot';
 
 export function machineReport(type: PreparationDeviceType): MachineReport {
   switch (type) {
+    case PreparationDeviceType.MOVE2:
+      return 'link';
     case PreparationDeviceType.METICULOUS:
       return 'profiles';
     case PreparationDeviceType.GAGGIMATE:

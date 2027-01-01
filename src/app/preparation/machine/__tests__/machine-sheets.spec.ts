@@ -362,7 +362,7 @@ describe('machine sheets', () => {
 
       const steps = stepTexts(fixture.nativeElement as HTMLElement);
       expect(steps[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
-      expect(steps[1]).toContain('PREPARATION_MACHINE_TEST_VALUES_SHOWN');
+      expect(steps[1]).toContain('MACHINE_CONNECT.TEST_TEMPERATURE');
       expect(announce).toHaveBeenCalledWith('PREPARATION_MACHINE_TEST_PASSED');
     });
 
@@ -379,10 +379,10 @@ describe('machine sheets', () => {
       expect(link.readValues.calls.any()).toBeFalse();
     });
 
-    it('writes the values for an app language with a region, as Traditional Chinese', async () => {
+    it('writes the temperature alone, for an app language with a region, as Traditional Chinese', async () => {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('zh_TW', {
-        PREPARATION_MACHINE_TEST_VALUES_SHOWN: '{{pressure}} / {{temperature}}',
+        MACHINE_CONNECT: { TEST_TEMPERATURE: '溫度 {{temperature}}' },
       });
       translate.use('zh_TW');
       link.reachable.and.resolveTo('ok');
@@ -391,9 +391,9 @@ describe('machine sheets', () => {
       await fixture.componentInstance.run();
       fixture.detectChanges();
 
-      expect(stepTexts(fixture.nativeElement as HTMLElement)[1]).toContain(
-        '9.0 bar / 93 °C',
-      );
+      const [, step] = stepTexts(fixture.nativeElement as HTMLElement);
+      expect(step).toContain('溫度 93 °C');
+      expect(step).not.toContain('bar');
     });
 
     it('stops after the first step when the machine does not answer', async () => {

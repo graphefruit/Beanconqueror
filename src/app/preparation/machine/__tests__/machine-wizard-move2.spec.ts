@@ -105,9 +105,9 @@ describe('MachineWizardComponent with a Move 2', () => {
     await go();
   }
 
-  async function connected(bar = 0): Promise<void> {
+  /** Without a shot it reports nothing. */
+  async function connected(): Promise<void> {
     await pressed();
-    move2.reportPressure(bar);
     await go(250);
   }
 
@@ -129,41 +129,47 @@ describe('MachineWizardComponent with a Move 2', () => {
       one.textContent.replace(/\s+/g, ' ').trim(),
     );
 
-  it('is connected only once it has reported, and shows that as it changes', async () => {
+  it('is connected with the link itself and promises no values', async () => {
+    let link: () => void = () => undefined;
+    const { ble } = window as unknown as {
+      ble: Record<'connect', (...args: never[]) => void>;
+    };
+    const { connect } = ble;
+    spyOn(ble, 'connect').and.callFake((...args: never[]) => {
+      link = () => connect.apply(ble, args) as void;
+    });
     await pressed();
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeFalse();
     expect(shows('Connecting MOVE2-4F1A')).toBeTrue();
     expect(shows('MACHINE_CONNECT.READS_ONLY')).toBeTrue();
 
-    // 0 bar is a value.
-    move2.reportPressure(0);
-    await go(250);
-    expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
-    expect(values()).toEqual(['0.0 bar', '–']);
-
-    move2.reportPressure(2.4);
-    move2.reportTemperature(93);
-    await go(250);
-    expect(values()).toEqual(['2.4 bar', '93 °C']);
-    await go(5000);
-    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeFalse();
+    link();
+    await go();
+    for (const wait of [0, 2000, 60_000]) {
+      await go(wait);
+      expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
+      expect(values()).toEqual([]);
+      expect(shows('MACHINE_CONNECT.TELLS_NOW')).toBeFalse();
+      expect(shows('MACHINE_CONNECT.COMPARE')).toBeFalse();
+      expect(shows('MACHINE_CONNECT.VALUES_WITH_A_SHOT')).toBeTrue();
+    }
     expect(connection).not.toHaveBeenCalled();
+    expect(move2.writes).toBe(0);
   });
 
-  it('says that the temperature is not there yet only after a moment, and then moves nothing as it comes', async () => {
+  it('shows its temperature as it changes once it reports one, and never its pressure', async () => {
     await connected();
-    const height = () =>
-      element.querySelector('app-machine-done').getBoundingClientRect().height;
-    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeFalse();
-    await go(2000);
-    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeTrue();
-
-    const before = height();
-    move2.reportTemperature(93);
+    move2.reportPressure(2.4);
     await go(250);
-    expect(values()[1]).toBe('93 °C');
-    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeFalse();
-    expect(height()).toBe(before);
+    expect(values()).toEqual([]);
+
+    for (const degrees of [93, 94]) {
+      move2.reportTemperature(degrees);
+      await go(250);
+      expect(values()).toEqual([`${degrees} °C`]);
+    }
+    expect(shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();
+    expect(shows('MACHINE_CONNECT.COMPARE')).toBeTrue();
   });
 
   it('lets go of it before it is stored, and has sent it nothing', async () => {
@@ -198,9 +204,8 @@ describe('MachineWizardComponent with a Move 2', () => {
 
     expect(dismiss).not.toHaveBeenCalled();
     expect(move2.connects).toBe(2);
-    move2.reportPressure(1);
     await go(250);
-    expect(values()[0]).toBe('1.0 bar');
+    expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
   });
 
   it('goes back to the machines found on Cancel, also where it connects after that', async () => {
@@ -242,38 +247,32 @@ describe('MachineWizardComponent with a Move 2', () => {
     expect(move2.connects).toBe(connects);
 
     press('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN');
-    await go(500);
-    move2.reportPressure(0);
-    await go(250);
+    await go(750);
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
   });
 
-  it('tells of one that is connected and reports no pressure, and searches for another', async () => {
+  it('searches for another one after it did not connect', async () => {
+    move2.ble.inReach = false;
     await pressed();
-    await go(5000);
-    expect(shows('MACHINE_CONNECT.SILENT_TITLE')).toBeTrue();
-    expect(move2.isFree).toBeTrue();
-
+    await go(20_000);
     press('MACHINE_CONNECT.OTHER');
     await go();
-    expect(shows('MACHINE_CONNECT.SILENT_TITLE')).toBeFalse();
+    expect(shows('MACHINE_CONNECT.FAILED_TITLE')).toBeFalse();
     expect(shows('MOVE2-4F1A')).toBeTrue();
   });
 
   it('keeps one that is lost in the last step, and connects it again on request', async () => {
-    await connected(1);
+    await connected();
     move2.ble.goOutOfReach();
     await go();
     expect(shows('MACHINE_CONNECT.LOST_TITLE')).toBeTrue();
-    expect(values()).toEqual(['–', '–']);
+    expect(values()).toEqual([]);
 
     move2.ble.inReach = true;
     press('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN');
-    await go();
-    move2.reportPressure(3);
     await go(250);
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
-    expect(values()[0]).toBe('3.0 bar');
+    expect(shows('MACHINE_CONNECT.LOST_TITLE')).toBeFalse();
   });
 
   for (const { way, leave } of [
@@ -306,9 +305,6 @@ describe('MachineWizardComponent with a Move 2', () => {
     platform.pause.next();
     await go(60_000);
     platform.resume.next();
-    await go();
-    expect(shows('Connecting MOVE2-4F1A')).toBeTrue();
-    move2.reportPressure(0);
     await go(250);
 
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
@@ -325,7 +321,6 @@ describe('MachineWizardComponent with a Move 2', () => {
 
     fixture.componentInstance.comeBack();
     await go();
-    move2.reportPressure(0);
     await go(250);
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
     expect(move2.connects).toBe(2);

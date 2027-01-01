@@ -53,10 +53,7 @@ import {
   MachineLink,
   MachineValues,
 } from '../../../services/machine-link.service';
-import {
-  BLUETOOTH_CONNECT_MS,
-  BluetoothValues,
-} from '../../../services/move2-reading';
+import { BLUETOOTH_CONNECT_MS } from '../../../services/move2-reading';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -116,7 +113,8 @@ interface ChosenLink {
 
 /** What a machine on the Wi-Fi has told; a number of it can be missing. */
 interface WifiReport {
-  readonly values?: MachineValues;
+  /** Undefined until it has answered, none where that brought no values. */
+  readonly values?: MachineValues | null;
   readonly profiles?: number;
   /** Whether its last shot can be read; undefined until it has answered. */
   readonly hasShot?: boolean;
@@ -356,13 +354,21 @@ export class MachineWizardComponent {
             hint: 'MACHINE_CONNECT.SHOTS_LATER',
           },
         ];
+      case 'link':
+        return this.radio.temperature() === undefined
+          ? []
+          : [this.temperatureRow(this.radio.temperature())];
       default:
-        return this.valueRows(this.bluetooth() ? this.radio.values() : values);
+        return values === null
+          ? undefined
+          : [this.temperatureRow(values?.temperature)];
     }
   });
   protected readonly note = computed(() => {
     if (this.bluetooth()) {
-      return 'MACHINE_CONNECT.COMPARE';
+      return this.radio.temperature() === undefined
+        ? 'MACHINE_CONNECT.VALUES_WITH_A_SHOT'
+        : 'MACHINE_CONNECT.COMPARE';
     }
     return machineReport(this.machine()) === 'values'
       ? 'MACHINE_CONNECT.ONLY_READ'
@@ -510,7 +516,7 @@ export class MachineWizardComponent {
         told = { hasShot: await this.link.lastShotReadable(...at) };
         break;
       default:
-        told = { values: await this.link.readValues(...at) };
+        told = { values: (await this.link.readValues(...at)) ?? null };
     }
     // The user may have gone back and taken another one meanwhile.
     if (this.machine() === machine && this.link$().url === url) {
@@ -573,30 +579,11 @@ export class MachineWizardComponent {
     }
   }
 
-  private valueRows(values: BluetoothValues | undefined): ReportRow[] {
-    return [
-      {
-        key: 'MACHINE_CONNECT.PRESSURE',
-        value: figureOf(values?.pressure, 'bar', this.language(), 1),
-      },
-      {
-        key: 'MACHINE_CONNECT.TEMPERATURE',
-        value: figureOf(values?.temperature, '°C', this.language()),
-        hint: this.temperatureHint(values),
-      },
-    ];
-  }
-
-  /** The line, once shown, keeps its room, so nothing moves as the temperature comes. */
-  private temperatureHint(values?: BluetoothValues): string | undefined {
-    const isLate = !this.bluetooth() || this.radio.isTemperatureLate();
-    if (!values || !isLate) {
-      return undefined;
-    }
-    if (values.temperature === undefined) {
-      return 'MACHINE_CONNECT.NOT_YET';
-    }
-    return this.bluetooth() ? '' : undefined;
+  private temperatureRow(temperature: number | undefined): ReportRow {
+    return {
+      key: 'MACHINE_CONNECT.TEMPERATURE',
+      value: figureOf(temperature, '°C', this.language()),
+    };
   }
 
   protected focusTitle(): void {

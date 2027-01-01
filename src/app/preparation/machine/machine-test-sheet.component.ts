@@ -23,22 +23,18 @@ import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
 import { MachineLink } from '../../../services/machine-link.service';
-import {
-  BluetoothValues,
-  MachineReading,
-  TEMPERATURE_MS,
-} from '../../../services/move2-reading';
+import { MachineReading } from '../../../services/move2-reading';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  machinePageSections,
-  MachineReport,
-} from '../../../stores/preparations/machine-rules';
+import { MachineReport } from '../../../stores/preparations/machine-rules';
 import { closeMachineSheet } from './machine-sheet';
 
 export type TestStepState = Exclude<StepState, 'notRun'>;
 
-const READING_KEYS: Record<MachineReport, string> = {
+/** How long a Bluetooth machine is listened to for a temperature once it is connected. */
+const LISTEN_MS = 2000;
+
+const READING_KEYS: Record<Exclude<MachineReport, 'link'>, string> = {
   values: 'PREPARATION_MACHINE_TEST_VALUES',
   profiles: 'PREPARATION_MACHINE_TEST_PROFILES',
   shot: 'PREPARATION_MACHINE_TEST_LAST_SHOT',
@@ -53,8 +49,9 @@ const STATE_KEYS: Record<TestStepState, string> = {
 
 /**
  * "Test: {machine}": reads whether the machine answers and then what it
- * reports, sends it no command and stores nothing. Runs when it opens and
- * again on "Once more"; a screen reader hears the start and the result only.
+ * reports, sends it no command and stores nothing. One over Bluetooth has
+ * passed once it is connected. Runs when it opens and again on "Once more"; a
+ * screen reader hears the start and the result only.
  */
 @Component({
   selector: 'app-machine-test-sheet',
@@ -119,8 +116,7 @@ export class MachineTestSheetComponent {
 
   /** What to look at first where it does not answer. */
   private readonly questionKey = computed(() =>
-    machinePageSections(this.preparation().connectedPreparationDevice.type)
-      .link === 'bluetooth'
+    this.reading() === 'link'
       ? 'MACHINE_CONNECT.TEST_ON_AND_NEARBY'
       : 'MACHINE_CONNECT.TEST_ON_AND_SAME_WIFI',
   );
@@ -133,26 +129,35 @@ export class MachineTestSheetComponent {
         detail: this.reachDetail(),
         details: [
           this.text(this.questionKey()),
-          this.text('LOCAL_NETWORK_REFUSED_TITLE'),
+          ...(this.reading() === 'link'
+            ? [this.temperatureText(100)]
+            : [this.text('LOCAL_NETWORK_REFUSED_TITLE')]),
         ],
       },
-      {
-        key: READING_KEYS[this.reading()],
-        state: this.read(),
-        detail: this.detail(),
-        details: [
-          this.text('PREPARATION_MACHINE_TEST_NOTHING'),
-          ...(this.reading() === 'values'
-            ? [this.valuesText({ pressure: 10, temperature: 100 })]
-            : []),
-        ],
-      },
+      ...this.readingSteps(),
     ].map((step) => ({
       ...step,
       stateKey: STATE_KEYS[step.state],
       stateKeys: Object.values(STATE_KEYS),
     })),
   );
+
+  private readingSteps() {
+    const reading = this.reading();
+    return reading === 'link'
+      ? []
+      : [
+          {
+            key: READING_KEYS[reading],
+            state: this.read(),
+            detail: this.detail(),
+            details: [
+              this.text('PREPARATION_MACHINE_TEST_NOTHING'),
+              ...(reading === 'values' ? [this.temperatureText(100)] : []),
+            ],
+          },
+        ];
+  }
 
   private bluetooth?: Subscription;
 
@@ -171,9 +176,8 @@ export class MachineTestSheetComponent {
     this.reachDetail.set('');
     this.read.set('waiting');
     this.reach.set('running');
-    const { type } = this.preparation().connectedPreparationDevice;
-    if (machinePageSections(type).link === 'bluetooth') {
-      this.readOverBluetooth();
+    if (this.reading() === 'link') {
+      this.connect();
       return;
     }
     const answer = await this.link.reachable(this.preparation());
@@ -211,40 +215,24 @@ export class MachineTestSheetComponent {
     this.say('PREPARATION_MACHINE_TEST_PASSED');
   }
 
-  /**
-   * One connection for both steps. The temperature comes apart from the
-   * pressure, so it gets a moment more.
-   */
-  private readOverBluetooth(): void {
+  /** It has passed once connected; a temperature that comes by itself is shown as well. */
+  private connect(): void {
+    this.bluetooth?.unsubscribe();
     const reading = new Subscription();
     this.bluetooth = reading;
-    let values: BluetoothValues | undefined;
-    const end = () => {
-      reading.unsubscribe();
-      this.reported(values && this.valuesText(values));
-    };
     const follow = (now: MachineReading) => {
-      switch (now.state) {
-        case 'connecting':
-          return;
-        case 'linked':
+      if (now.state === 'connected') {
+        if (this.reach() === 'running') {
           this.reach.set('done');
-          this.read.set('running');
-          return;
-        case 'failed':
-          this.notReached();
-          return;
-        case 'connected':
-          if (!values) {
-            reading.add(timer(TEMPERATURE_MS).subscribe(end));
-          }
-          values = now.values;
-          if (values.temperature !== undefined) {
-            end();
-          }
-          return;
-        default:
-          end();
+          this.say('PREPARATION_MACHINE_TEST_PASSED');
+          reading.add(timer(LISTEN_MS).subscribe(() => reading.unsubscribe()));
+        }
+        if (now.temperature !== undefined) {
+          this.reachDetail.set(this.temperatureText(now.temperature));
+          reading.unsubscribe();
+        }
+      } else if (now.state !== 'connecting' && this.reach() === 'running') {
+        this.notReached();
       }
     };
     reading.add(this.link.connectToRead(this.preparation()).subscribe(follow));
@@ -256,7 +244,7 @@ export class MachineTestSheetComponent {
     switch (reading) {
       case 'values': {
         const values = await this.link.readValues(preparation);
-        return values && this.valuesText(values);
+        return values && this.temperatureText(values.temperature);
       }
       case 'profiles': {
         const count = await this.link.profileCount(preparation);
@@ -267,14 +255,10 @@ export class MachineTestSheetComponent {
     }
   }
 
-  private valuesText({ pressure, temperature }: BluetoothValues): string {
+  private temperatureText(temperature: number): string {
     const language = this.translate.getCurrentLang() || 'en';
-    return this.text('PREPARATION_MACHINE_TEST_VALUES_SHOWN', {
-      pressure: `${numberText(pressure, language, { min: 1, max: 1 })}\u00a0bar`,
-      temperature:
-        temperature === undefined
-          ? '–'
-          : `${numberText(temperature, language, { max: 0 })}\u00a0°C`,
+    return this.text('MACHINE_CONNECT.TEST_TEMPERATURE', {
+      temperature: `${numberText(temperature, language, { max: 0 })}\u00a0°C`,
     });
   }
 

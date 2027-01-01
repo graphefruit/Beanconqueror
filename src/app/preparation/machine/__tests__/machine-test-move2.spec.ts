@@ -39,7 +39,7 @@ describe('MachineTestSheetComponent with a Move 2', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
-      PREPARATION_MACHINE_TEST_VALUES_SHOWN: '{{pressure}} / {{temperature}}',
+      MACHINE_CONNECT: { TEST_TEMPERATURE: 'Temperature {{temperature}}' },
     });
     translate.use('en');
   });
@@ -56,7 +56,7 @@ describe('MachineTestSheetComponent with a Move 2', () => {
     fixture = TestBed.createComponent(MachineTestSheetComponent);
     fixture.componentRef.setInput('preparation', move2.method());
     fixture.componentRef.setInput('name', 'Move 2');
-    fixture.componentRef.setInput('reading', 'values');
+    fixture.componentRef.setInput('reading', 'link');
     fixture.detectChanges();
     await go(ms);
   }
@@ -71,29 +71,59 @@ describe('MachineTestSheetComponent with a Move 2', () => {
       (item) => item.textContent.replace(/\s+/g, ' ').trim(),
     );
 
-  it('shows what it reports and sends nothing, also as it lets go', async () => {
-    await open(500);
-    move2.reportPressure(0);
-    move2.reportTemperature(93);
-    await go(3000);
+  /** What stands below the step; it has room for more than it shows. */
+  const found = () =>
+    (
+      (fixture.nativeElement as HTMLElement).querySelector('.detail')
+        ?.textContent ?? ''
+    ).replace(/\s+/g, ' ');
 
+  it('has passed once it is connected, waits for no values and sends nothing', async () => {
+    await open(500);
+
+    expect(steps().length).toBe(1);
     expect(steps()[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
-    expect(steps()[1]).toContain('0.0 bar / 93 °C');
+    expect(found()).toBe('');
     expect(announce).toHaveBeenCalledWith('PREPARATION_MACHINE_TEST_PASSED');
+
+    await go(3000);
+    expect(steps()[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
+    expect(announce).toHaveBeenCalledTimes(2);
     expect(move2.isFree).toBeTrue();
     expect(move2.writes).toBe(0);
     expect(move2.connects).toBe(1);
   });
 
+  it('shows a temperature that comes by itself, and no pressure', async () => {
+    await open(500);
+    move2.reportPressure(8.9);
+    move2.reportTemperature(93);
+    await go(500);
+
+    expect(found()).toBe('Temperature 93 °C');
+    expect(move2.isFree).toBeTrue();
+  });
+
+  it('can run again while it still listens, on one connection', async () => {
+    await open(500);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('.again')
+      .click();
+    await go(500);
+
+    expect(steps()[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
+    expect(move2.links).toEqual(['connect', 'disconnect', 'connect']);
+    await go(3000);
+    expect(move2.isFree).toBeTrue();
+  });
+
   it('waits for one that the phone sees late', async () => {
     move2.searchTakes = 5000;
-    await open(5500);
-    expect(steps()[0]).not.toContain('PREPARATION_MACHINE_STEP_FAILED');
-    move2.reportPressure(1.5);
-    await go(3000);
+    await open(4500);
+    expect(steps()[0]).toContain('PREPARATION_MACHINE_STEP_RUNNING');
+    await go(1000);
 
-    expect(steps()[1]).toContain('1.5 bar / –');
-    expect(move2.isFree).toBeTrue();
+    expect(steps()[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
   });
 
   it('ends its tries for good when it does not connect, and sends nothing', async () => {
@@ -101,24 +131,11 @@ describe('MachineTestSheetComponent with a Move 2', () => {
     await open(20_000);
     expect(steps()[0]).toContain('PREPARATION_MACHINE_STEP_FAILED');
     expect(steps()[0]).toContain('MACHINE_CONNECT.TEST_ON_AND_NEARBY');
-    expect(steps()[1]).toContain('PREPARATION_MACHINE_STEP_WAITING');
     const connects = move2.connects;
 
     move2.ble.inReach = true;
     await go(60_000);
     expect(move2.connects).toBe(connects);
-    expect(move2.isFree).toBeTrue();
-    expect(move2.writes).toBe(0);
-  });
-
-  it('tells of one that is connected and reports no pressure', async () => {
-    await open(5500);
-
-    expect(steps()[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
-    expect(steps()[1]).toContain('PREPARATION_MACHINE_TEST_NOTHING');
-    expect(announce).toHaveBeenCalledWith(
-      'PREPARATION_MACHINE_TEST_FAILED_VALUES',
-    );
     expect(move2.isFree).toBeTrue();
     expect(move2.writes).toBe(0);
   });
@@ -132,7 +149,7 @@ describe('MachineTestSheetComponent with a Move 2', () => {
     move2.ble.written.length = 0;
 
     await open(3000);
-    expect(steps()[1]).toContain('8.9 bar / 92 °C');
+    expect(found()).toBe('Temperature 92 °C');
     expect(move2.links).toEqual([]);
     expect(move2.writes).toBe(0);
 

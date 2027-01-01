@@ -8,7 +8,11 @@ import {
 
 import { IonIcon, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { optionsOutline, settingsOutline } from 'ionicons/icons';
+import {
+  bluetoothOutline,
+  optionsOutline,
+  settingsOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -75,6 +79,12 @@ const SETTINGS: readonly {
     @if (report(); as rows) {
       <app-reported-values
         [rows]="rows"
+        [icon]="rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'"
+        [heading]="
+          rows.length
+            ? 'MACHINE_CONNECT.TELLS_NOW'
+            : 'PREPARATION_MACHINE_CONNECTION'
+        "
         [note]="note()"
         [isLost]="isLost()"
         (retried)="retried.emit()"
@@ -142,7 +152,10 @@ const SETTINGS: readonly {
 })
 export class MachineDoneComponent {
   public readonly said = input.required<ConnectedText>();
-  /** What the machine reports; none where it has not answered at all. */
+  /**
+   * What the machine reports; empty where it is connected without that, none
+   * where it has not answered at all.
+   */
   public readonly report = input<readonly ReportRow[]>();
   /** The key of a sentence below what it reports. */
   public readonly note = input('');
@@ -171,6 +184,7 @@ export class MachineDoneComponent {
 
   public constructor() {
     addIcons({
+      bluetoothOutline,
       optionsOutline,
       settingsOutline,
     });

@@ -51,9 +51,10 @@ app-busy-mark {
   hyphens: manual;
 
   // It is strong while the step runs, and may need a line more then: as long as its state may
-  // change, it has that room.
+  // change, it has that room. The longest state takes a line of its own before the name needs two.
   &[data-text] {
     display: grid;
+    inline-size: auto;
 
     &::after {
       content: attr(data-text);
