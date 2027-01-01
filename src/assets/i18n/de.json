@@ -5665,6 +5665,7 @@
         "NOTHING_TITLE": "Keine Mühle gefunden",
         "NOTHING_ON": "Ist die Mühle an?",
         "LOST_TEXT": "Die Mühle war gerade noch da. Speichern kannst du sie trotzdem.",
+        "LOST_BLUETOOTH_OFF": "Schalte Bluetooth ein, dann versuche es erneut.",
         "SILENT_TITLE": "Nicht verbunden",
         "SILENT_TEXT": "Die Mühle ist da, meldet aber keine Werte. Schalte sie aus und wieder ein.",
         "LATER": "Später verbinden",

@@ -5665,6 +5665,7 @@
         "NOTHING_TITLE": "No grinder found",
         "NOTHING_ON": "Is the grinder on?",
         "LOST_TEXT": "The grinder was there just now. You can save it all the same.",
+        "LOST_BLUETOOTH_OFF": "Turn Bluetooth on, then try again.",
         "SILENT_TITLE": "Not connected",
         "SILENT_TEXT": "The grinder is there but reports no values. Switch it off and on again.",
         "LATER": "Connect later",
