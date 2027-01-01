@@ -2,10 +2,13 @@ import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideIonicAngular } from '@ionic/angular';
+import { defineCustomElement as defineList } from '@ionic/core/components/ion-list.js';
 import { defineCustomElement as defineRange } from '@ionic/core/components/ion-range.js';
 import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
 import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
 import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
+
+import { until } from '../../test-utils/settings-section-harness';
 
 /** A page and a sheet of settings with the styles of the app. */
 @Component({
@@ -135,6 +138,22 @@ describe('a card of rows and the heading above it', () => {
         '400',
         '4px',
       ]);
+    });
+
+    it('draws a line below each row but the last of the card, whichever component a row comes from', async () => {
+      defineList();
+      const row = '<ion-item><ion-label>Row</ion-label></ion-item>';
+      const host = await show(
+        `<div class="bq-page"><ion-accordion-group class="bq-fold"><ion-list class="bq-rows" inset>${row}${row}
+        <app-values>${row}${row}</app-values><app-log>${row}</app-log><app-reset>${row}</app-reset></ion-list></ion-accordion-group></div>`,
+      );
+      await until(() => !!host.querySelector('ion-list.list-inset'));
+
+      expect(
+        [...host.querySelectorAll('ion-item')].map((item) =>
+          getComputedStyle(item).getPropertyValue('--border-width').trim(),
+        ),
+      ).toEqual(['0 0 1px', '0 0 1px', '0 0 1px', '0 0 1px', '0 0 1px', '0']);
     });
 
     it('leaves a switch 12 off its name', async () => {

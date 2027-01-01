@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -25,13 +26,14 @@ import {
   marksReached,
   WeightMark,
 } from '../../../stores/settings/device-rules';
+import { sameId } from '../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 const DRIP = 'DEVICES.LIVE.DRIP_REACHED';
 const START = 'DEVICES.LIVE.START_REACHED';
 
 /**
- * The weight of the connected scale with the first drip and timer start
+ * The weight of its scale, while that is connected, with the first drip and timer start
  * thresholds as gaps in a bar. The weight is no live region, it is read on request;
  * only reaching a mark is announced, once, and shown below. It listens to the
  * scale only while its page is in front: a mark reached before that shows, but
@@ -43,7 +45,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
   imports: [TranslatePipe, IonIcon],
   template: `
     @if (connected()) {
-      <div class="top">
+      <div class="top" [class.long]="shown().length > 6">
         <p class="weight">{{ shown() }}<small> g</small></p>
         <p class="reached">
           @if (reachedText(); as text) {
@@ -51,24 +53,24 @@ const START = 'DEVICES.LIVE.START_REACHED';
             <span>{{ text }}</span>
           }
         </p>
-      </div>
-      <div class="keys">
-        @if (canTare()) {
+        <div class="keys">
+          @if (canTare()) {
+            <button
+              type="button"
+              class="bq-outline-pill bq-outline-pill-key"
+              (click)="tare()"
+            >
+              {{ 'A11Y.TARE_SCALE' | translate }}
+            </button>
+          }
           <button
             type="button"
             class="bq-outline-pill bq-outline-pill-key"
-            (click)="tare()"
+            (click)="announce()"
           >
-            {{ 'A11Y.TARE_SCALE' | translate }}
+            {{ 'DEVICES.LIVE.ANNOUNCE_WEIGHT_BUTTON' | translate }}
           </button>
-        }
-        <button
-          type="button"
-          class="bq-outline-pill bq-outline-pill-key"
-          (click)="announce()"
-        >
-          {{ 'DEVICES.LIVE.ANNOUNCE_WEIGHT_BUTTON' | translate }}
-        </button>
+        </div>
       </div>
       <div class="bar" aria-hidden="true">
         <span class="fill" [style.width.%]="fill()"></span>
@@ -95,20 +97,42 @@ const START = 'DEVICES.LIVE.START_REACHED';
   styles: `
     :host {
       display: block;
+      container-type: inline-size;
       padding: calc(var(--bq-space-1) * 4.5) var(--bq-section-pad);
     }
 
-    /* What was reached stands beside the weight, below it where that leaves no room. */
+    /* What was reached stands beside the weight. Where that leaves no room it
+       stands below the buttons, which so keep their place under the finger. */
     .top {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template: 'weight reached' 'keys keys' / auto minmax(0, 1fr);
       align-items: center;
-      gap: var(--bq-space-1) var(--bq-space-3);
+      column-gap: var(--bq-space-3);
+    }
+
+    @container (max-width: 22.5em) {
+      .top.long {
+        grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
+
+        .reached {
+          margin-block-start: var(--bq-space-2);
+        }
+      }
+    }
+
+    @container (max-width: 19.3em) {
+      .top {
+        grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
+
+        .reached {
+          margin-block-start: var(--bq-space-2);
+        }
+      }
     }
 
     /* As large as the weight of a scale, and no larger than its card at large text. */
     .weight {
-      flex: none;
+      grid-area: weight;
       margin: 0;
       font-family: var(--bq-font-family-digits);
       font-size: min(4rem, 72px);
@@ -127,7 +151,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
 
     .reached {
       display: flex;
-      flex: 1 1 8rem;
+      grid-area: reached;
       gap: calc(var(--bq-space-1) * 1.5);
       min-width: 0;
       margin: 0;
@@ -149,6 +173,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
 
     .keys {
       display: flex;
+      grid-area: keys;
       flex-wrap: wrap;
       gap: var(--bq-space-2);
       margin-block-start: var(--bq-space-3);
@@ -202,6 +227,9 @@ const START = 'DEVICES.LIVE.START_REACHED';
   `,
 })
 export class LiveWeightComponent {
+  /** Of the scale, '' while none is set up. */
+  public readonly scaleId = input.required<string>();
+
   private readonly deviceState = inject(DeviceState);
   private readonly settings = inject(SettingsStore).settings;
   private readonly translate = inject(TranslateService);
@@ -209,10 +237,15 @@ export class LiveWeightComponent {
   private readonly uiLog = inject(UILog);
   private readonly uiToast = inject(UIToast);
 
-  protected readonly connected = this.deviceState.scaleConnected;
+  /** Undefined while it is not connected, also while another one is. */
+  private readonly scale = computed(() => {
+    const scale = this.deviceState.scale();
+    return scale && sameId(scale.device_id, this.scaleId()) ? scale : undefined;
+  });
+  protected readonly connected = computed(() => this.scale() !== undefined);
   /** Some scales only send their weight and take no command. */
   protected readonly canTare = computed(
-    () => this.deviceState.scale()?.supportsTaring === true,
+    () => this.scale()?.supportsTaring === true,
   );
 
   private readonly weight = signal(0);
@@ -260,7 +293,7 @@ export class LiveWeightComponent {
 
   public constructor() {
     addIcons({ checkmarkCircleOutline });
-    combineLatest([pageInFront(), toObservable(this.deviceState.scale)])
+    combineLatest([pageInFront(), toObservable(this.scale)])
       .pipe(
         switchMap(([inFront, scale]) =>
           inFront && scale
@@ -306,7 +339,7 @@ export class LiveWeightComponent {
 
   public async tare(): Promise<void> {
     try {
-      await this.deviceState.scale()?.tare();
+      await this.scale()?.tare();
     } catch (error: unknown) {
       this.uiLog.error('Taring the scale failed', error);
       await this.uiToast.showErrorToast('DEVICES.LIVE.TARE_FAILED');

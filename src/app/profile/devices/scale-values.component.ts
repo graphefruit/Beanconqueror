@@ -13,6 +13,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { AppNumberPipe } from '../../../pipes/app-number';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
@@ -39,6 +40,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
   selector: 'app-scale-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AppNumberPipe,
     TranslatePipe,
     ChoiceRowComponent,
     SaveOnReleaseDirective,
@@ -65,7 +67,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
           (released)="change({ command_delay: $event })"
         >
           <span slot="end" class="bq-figure" aria-hidden="true"
-            >{{ commandDelayRange.shown() }}<small> ms</small></span
+            >{{ commandDelayRange.shown() | appNumber }}<small> ms</small></span
           >
         </ion-range>
         <p class="bq-state">
@@ -103,7 +105,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
             (released)="change({ acaia_heartbeat: $event })"
           >
             <span slot="end" class="bq-figure" aria-hidden="true"
-              >{{ heartbeatRange.shown() }}<small> ms</small></span
+              >{{ heartbeatRange.shown() | appNumber }}<small> ms</small></span
             >
           </ion-range>
           <p class="bq-state">

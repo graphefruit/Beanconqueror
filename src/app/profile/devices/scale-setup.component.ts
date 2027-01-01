@@ -78,6 +78,21 @@ const SEARCH_KEYS: Partial<Record<ScaleSearchState, string>> = {
   'not-found': 'PREPARATION_MACHINE_STATE_OFFLINE',
 };
 
+/** What is said of a scale by the word for its state. */
+const SAID_KEYS: Readonly<Record<string, string>> = {
+  [DEVICE_STATE_WORD.connected]:
+    'DEVICES.SCALE_PAGE_NOW_CONNECTED_SCREEN_READER',
+  [DEVICE_STATE_WORD.saved]:
+    'DEVICES.SCALE_PAGE_NOW_DISCONNECTED_SCREEN_READER',
+  PREPARATION_MACHINE_STATE_OFFLINE:
+    'DEVICES.SCALE_PAGE_NOW_UNREACHABLE_SCREEN_READER',
+  'SCALE_SEARCH.BLUETOOTH_OFF':
+    'DEVICES.SCALE_PAGE_NOW_BLUETOOTH_OFF_SCREEN_READER',
+  'SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED':
+    'DEVICES.SCALE_PAGE_NOW_BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER',
+  'SCALE_SEARCH.NO_ACCESS': 'DEVICES.SCALE_PAGE_NOW_NO_ACCESS_SCREEN_READER',
+};
+
 /** The known device of a scale with its name, to rename and forget it. */
 function knownScale(
   settings: ScaleSetupSettings,
@@ -160,7 +175,7 @@ function knownScale(
     @if (scale(); as s) {
       @if (s.connected) {
         <app-section-card>
-          <app-live-weight />
+          <app-live-weight [scaleId]="s.id" />
         </app-section-card>
       }
       <app-section-card
@@ -217,7 +232,7 @@ function knownScale(
       }
     } @else {
       <app-section-card>
-        <app-live-weight />
+        <app-live-weight scaleId="" />
       </app-section-card>
       <app-known-devices [kind]="kind" [quiet]="true" />
     }
@@ -274,6 +289,8 @@ export class ScaleSetupComponent {
       alone: this.setups().length === 1,
       connected,
       search,
+      wordKey:
+        search?.word ?? DEVICE_STATE_WORD[connected ? 'connected' : 'saved'],
       known,
       stayConnected: setupValues(settings, setup.id).stayConnected,
     };
@@ -305,7 +322,7 @@ export class ScaleSetupComponent {
       name: scale.name,
       search,
       second: this.text('BLUETOOTH_SWITCH_DEVICE'),
-      word: this.text(search?.word ?? DEVICE_STATE_WORD[state]),
+      word: this.text(scale.wordKey),
       details: deviceDetails(
         this.text,
         known.short,
@@ -378,7 +395,7 @@ export class ScaleSetupComponent {
             scale.id,
             this.deviceState.scale(),
           );
-          this.announcer.announce(`${name}, ${this.head().word}`);
+          this.say(name, scale.wordKey);
         }
         before = now;
       });
@@ -469,6 +486,12 @@ export class ScaleSetupComponent {
     }
   }
 
+  private say(scaleName: string, wordKey: string): void {
+    this.announcer.announce(
+      this.translate.instant(SAID_KEYS[wordKey], { scaleName }) as string,
+    );
+  }
+
   /** No search ran whose end would be spoken. */
   private announceBlocked(blocked: SearchBlocked | undefined): void {
     if (blocked) {
@@ -488,7 +511,7 @@ export class ScaleSetupComponent {
     await this.devices.disconnectScaleNow(id);
     const scale = this.scale();
     if (scale?.id === id && !scale.connected) {
-      this.announcer.announce(`${scale.name}, ${this.head().word}`);
+      this.say(scale.name, scale.wordKey);
     }
   }
 
@@ -501,8 +524,8 @@ export class ScaleSetupComponent {
 
   /**
    * The sheet of the scale with renaming and forgetting. One of two forgotten,
-   * back to the page of the scale that is left, on a phone with the focus on the
-   * offer of another one. The only one forgotten, this page stays and offers to
+   * back to the page of the scale that is left, with the focus on the offer of
+   * another one. The only one forgotten, this page stays and offers to
    * connect one.
    */
   protected async openSheet(): Promise<void> {
@@ -516,7 +539,9 @@ export class ScaleSetupComponent {
           this.host.querySelector<HTMLElement>('.device-connect'),
         );
       } else if (this.pane) {
-        this.pane.back();
+        // Opened from the search, the list of two did not lie below it.
+        this.pane.close();
+        this.pane.open('waage', 'scale.addSecond');
       } else {
         void this.navCtrl.navigateBack(`${DEVICES_PATH}/waage`, {
           queryParams: { focus: 'scale.addSecond' },

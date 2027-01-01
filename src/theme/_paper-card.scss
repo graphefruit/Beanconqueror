@@ -64,6 +64,13 @@
     --inner-border-width: 0;
   }
 
+  // Ionic takes the line from the last row in each parent, though a row of another
+  // component may follow in the card.
+  > ion-item:has(~ *).item.item:not(.item-lines-none),
+  > :has(~ *) > ion-item:last-child.item.item:not(.item-lines-none) {
+    --border-width: 0 0 1px;
+  }
+
   > ion-item:last-child,
   > :last-child > ion-item:last-child {
     --border-width: 0;

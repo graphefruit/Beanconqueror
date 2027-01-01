@@ -1579,7 +1579,9 @@ describe('devices group', () => {
           inputs: { index: 1 },
           pane: true,
         });
-        const back = spyOn(TestBed.inject(ProfilePane), 'back');
+        const pane = TestBed.inject(ProfilePane);
+        // From the search of the settings, without the list below it.
+        pane.open('waage-2', 'scale.setup.commandDelay');
 
         await choose({ action: 'forget' });
 
@@ -1598,7 +1600,13 @@ describe('devices group', () => {
         expect(harness.stored().scale_setups).toEqual([
           { id: 'S1', role: 'all' },
         ] as never);
-        expect(back).toHaveBeenCalled();
+        expect(pane.target()).toEqual({
+          page: 'waage',
+          focus: 'scale.addSecond',
+        });
+        // Back leads to the devices, not to a page for two.
+        pane.back();
+        expect(pane.target()).toBeUndefined();
         // No scale is connected: the one left connects, as one scale does.
         expect(
           harness.bluetooth.connectScale.calls.allArgs().map((args) => args[0]),
@@ -1615,7 +1623,6 @@ describe('devices group', () => {
           inputs: { index: 0 },
           pane: true,
         });
-        spyOn(TestBed.inject(ProfilePane), 'back');
         undo.and.resolveTo(true);
 
         await choose({ action: 'forget' });
@@ -1866,6 +1873,24 @@ describe('devices group', () => {
       );
     });
 
+    it('writes the milliseconds of its timers in the language of the app', async () => {
+      await show(
+        ScaleDeviceComponent,
+        {
+          bluetooth_scale_acaia_connection_mode: 'V2',
+          bluetooth_command_delay: 1000,
+          acaia_heartbeat_command_delay: 1000,
+        },
+        { platforms: ['ios'], language: 'de' },
+      );
+
+      expect(
+        [
+          ...harness.element.querySelectorAll('app-scale-values .bq-figure'),
+        ].map((value) => value.textContent.trim()),
+      ).toEqual(['1.000 ms', '1.000 ms']);
+    });
+
     it('counts the heartbeat timer in a legacy mode as a fifth', async () => {
       await show(
         ScaleDeviceComponent,
@@ -2023,17 +2048,17 @@ describe('devices group', () => {
       expect(live.querySelector('.weight').textContent).toContain('0.5 g');
       // Only the Announcer speaks: no live region of its own.
       expect(live.querySelector('[role="status"], [aria-live]')).toBeNull();
-      expect(reached()).toBe('First drip detected from 0.2 g');
+      expect(reached()).toBe('First drip detected from 0.2\u00a0g');
       expect(announce.calls.allArgs()).toEqual([
-        ['First drip detected from 0.2 g'],
+        ['First drip detected from 0.2\u00a0g'],
       ]);
 
       await weigh(0.6);
       await weigh(1.2);
-      expect(reached()).toBe('The timer would start now (from 1.0 g)');
+      expect(reached()).toBe('The timer would start now (from 1.0\u00a0g)');
       expect(announce.calls.allArgs()).toEqual([
-        ['First drip detected from 0.2 g'],
-        ['The timer would start now (from 1 g)'],
+        ['First drip detected from 0.2\u00a0g'],
+        ['The timer would start now (from 1\u00a0g)'],
       ]);
       const marks = [...live.querySelectorAll<HTMLElement>('.mark')];
       expect(marks.length).toBe(2);
@@ -2071,9 +2096,11 @@ describe('devices group', () => {
       const live = harness.element.querySelector('app-live-weight');
 
       expect(live.querySelector('.weight').textContent).toContain('0,5 g');
-      expect(live.querySelector('.legend').textContent).toContain('0,2 g');
-      expect(live.querySelector('.reached').textContent).toContain('0,2 g');
-      expect(announce.calls.mostRecent().args[0]).toContain('0.2 g');
+      expect(live.querySelector('.legend').textContent).toContain('0,2\u00a0g');
+      expect(live.querySelector('.reached').textContent).toContain(
+        '0,2\u00a0g',
+      );
+      expect(announce.calls.mostRecent().args[0]).toContain('0.2\u00a0g');
     });
 
     it('tares the scale and reports when that fails', async () => {

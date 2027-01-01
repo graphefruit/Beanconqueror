@@ -115,8 +115,9 @@ svg {
   transform: scaleX(-1);
 }
 
-// A row of the card of a section: 12 above and below its words, 4 between them.
-:host-context(.bq-section-card) {
+// A row of the card of a section or of its folded part: 12 above and below its words, 4 between them.
+:host-context(.bq-section-card),
+:host-context(.bq-fold) {
   .choice {
     gap: var(--bq-space-2);
     min-height: calc(var(--bq-row-height) - 1px);
@@ -139,7 +140,7 @@ svg {
 }
 
 // At large text the value starts below the name, with its arrow behind it.
-:host-context(app-section-card.bq-large) {
+:host-context(.bq-large) {
   .choice:has(> .text) {
     flex-wrap: wrap;
     row-gap: var(--bq-space-1);

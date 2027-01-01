@@ -66,6 +66,19 @@ describe('ChoiceRowComponent', () => {
     );
   });
 
+  for (const card of ['bq-section-card', 'bq-fold']) {
+    it(`leads with its name in a .${card}`, () => {
+      const host = document.createElement('div');
+      host.className = card;
+      host.append(fixture.nativeElement as HTMLElement);
+      document.body.append(host);
+      const { fontWeight } = getComputedStyle(button().querySelector('.label'));
+      host.remove();
+
+      expect(fontWeight).toBe('500');
+    });
+  }
+
   it('sets the value below the name at large text in a card of settings, the arrow behind it', () => {
     const card = document.createElement('app-section-card');
     card.style.cssText = 'display: block; width: 320px';

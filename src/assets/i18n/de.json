@@ -2003,7 +2003,6 @@
         "STATUS": {
             "CONNECTED": "verbunden",
             "IN_RANGE": "in Reichweite",
-            "NOT_FOUND": "nicht gefunden",
             "OTHER_PHONE": "von anderem Gerät",
             "NOT_CONNECTED": "nicht verbunden"
         },
@@ -5045,15 +5044,21 @@
         "RESET_QUESTION": "Die Werte für {{name}}, die vom Standard abweichen ({{count}}), werden zurückgesetzt.",
         "RESET_DONE": "{{name}}: auf Standard zurückgesetzt",
         "RESET_NOTHING": "Alle Werte stehen schon auf Standard.",
+        "SCALE_PAGE_NOW_DISCONNECTED_SCREEN_READER": "{{scaleName}}, nicht verbunden",
+        "SCALE_PAGE_NOW_CONNECTED_SCREEN_READER": "{{scaleName}}, verbunden",
+        "SCALE_PAGE_NOW_UNREACHABLE_SCREEN_READER": "{{scaleName}}, nicht erreichbar",
+        "SCALE_PAGE_NOW_BLUETOOTH_OFF_SCREEN_READER": "{{scaleName}}, Bluetooth ist aus",
+        "SCALE_PAGE_NOW_BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER": "{{scaleName}}, Bluetooth aus oder nicht erlaubt",
+        "SCALE_PAGE_NOW_NO_ACCESS_SCREEN_READER": "{{scaleName}}, kein Zugriff erlaubt",
         "LIVE": {
             "WEIGHT": "{{weight}} g",
             "WEIGHT_SPOKEN": "{{weight}} Gramm",
             "ANNOUNCE_WEIGHT_BUTTON": "Ansagen",
-            "DRIP_MARK": "Erster Tropfen ab {{weight}} g",
-            "START_MARK": "Timer-Start ab {{weight}} g",
+            "DRIP_MARK": "Erster Tropfen ab {{weight}} g",
+            "START_MARK": "Timer-Start ab {{weight}} g",
             "START_OFF": "Timer-Start nach Gewicht: aus",
-            "DRIP_REACHED": "Erster Tropfen erkannt ab {{weight}} g",
-            "START_REACHED": "Der Timer würde jetzt starten (ab {{weight}} g)",
+            "DRIP_REACHED": "Erster Tropfen erkannt ab {{weight}} g",
+            "START_REACHED": "Der Timer würde jetzt starten (ab {{weight}} g)",
             "NOT_CONNECTED": "Ist die Waage verbunden, steht hier das Live-Gewicht mit deinen Schwellen.",
             "TARE_FAILED": "Die Waage konnte nicht tariert werden."
         },
