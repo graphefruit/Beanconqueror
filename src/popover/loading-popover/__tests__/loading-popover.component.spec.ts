@@ -187,6 +187,16 @@ describe('LoadingPopoverComponent', () => {
     expect(bar()).toEqual({ runs: true, share: 0 });
   });
 
+  it('opens with its number where it is told one', () => {
+    const element = create({
+      message: [{ number: '0', unit: '' }, ' of 3'],
+      done: 0,
+      total: 3,
+    });
+    expect(bar()).toEqual({ runs: false, share: 0 });
+    expect(element.querySelector('.bq-figure').textContent.trim()).toBe('0');
+  });
+
   it('fills its bar with what is done, never back and not full at the last one', async () => {
     create({ message: 'Please wait' });
     const shares: number[] = [];

@@ -168,7 +168,7 @@ test('an export announces its loading message once and does not take focus', asy
     .poll(async () => (await recorded(page)).loadingDialogs)
     .toEqual([
       {
-        name: 'Please wait...',
+        name: 'Writing the export\u00a0…',
         focusInside: false,
         signsExposed: 0,
         headers: 0,
@@ -180,7 +180,7 @@ test('an export announces its loading message once and does not take focus', asy
   // after it is passed on, and later still while an overlay closes, so a quick
   // export can close the dialog before its message is written.
   const loadingMessage = [
-    { text: 'Please wait...', politeness: 'polite', echoes: 0 },
+    { text: 'Writing the export …', politeness: 'polite', echoes: 0 },
   ];
   await expect
     .poll(async () => (await recorded(page)).announcements)

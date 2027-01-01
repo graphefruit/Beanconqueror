@@ -1081,6 +1081,7 @@ describe('BeanMenu', () => {
         expect((beans.entries[0] as IBean).weight).toBe(250);
         expect((beans.entries[0] as IBean).attachments).toEqual(['photo.jpg']);
         expect((beans.entries[0] as IBean).frozenId).toBe('F1');
+        expect(alert.showLoadingSpinner).toHaveBeenCalledOnceWith('WAIT.BEAN');
         expect(alert.showMessage).not.toHaveBeenCalled();
       });
 

@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,10 +9,10 @@ import {
 
 /** Grams of miss within which a shot hit its target (lag-rules.ts). */
 const BAND_G = 0.5;
-/** Height of the chart and pixels per gram of miss (concept bqLagCard). */
-const CHART_PX = 48;
-const PX_PER_G = 8;
-const DOT_EDGE_PX = 4;
+/** Height of the chart and pixels per gram of miss. */
+const CHART_PX = 56;
+const PX_PER_G = 14;
+const DOT_EDGE_PX = 5;
 
 /** A shot in the chart: across in percent, down in pixels. */
 export interface LagDot {
@@ -41,15 +42,27 @@ export function lagDots(misses: readonly number[]): LagDot[] {
 /**
  * The lag of a machine: its value and state as the title, where
  * it comes from, how the last ten shots hit their target with the same as a
- * sentence, and what can be done. All texts come translated; a part without
+ * sentence, and what can be done. A `heading` names what value and state are of,
+ * where the title does not. All texts come translated; a part without
  * text is left out.
  */
 @Component({
   selector: 'app-lag-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'region', '[attr.aria-labelledby]': 'titleId()' },
+  host: {
+    role: 'region',
+    '[attr.aria-labelledby]': 'labelledBy()',
+    '[class.plain]': 'plain()',
+  },
   template: `
-    <h3 class="title" [id]="titleId()">{{ title() }}</h3>
+    @if (heading()) {
+      <h3 class="title heading" [id]="titleId() + '-heading'">
+        {{ heading() }}
+      </h3>
+      <p class="title" [id]="titleId()">{{ title() }}</p>
+    } @else {
+      <h3 class="title" [id]="titleId()">{{ title() }}</h3>
+    }
     @if (origin()) {
       <p class="quiet">{{ origin() }}</p>
     }
@@ -73,7 +86,11 @@ export function lagDots(misses: readonly number[]): LagDot[] {
     }
     @if (resetLabel()) {
       <div class="actions">
-        <button type="button" class="text" (click)="resetTapped.emit()">
+        <button
+          type="button"
+          [class]="plain() ? 'bq-outline-pill bq-outline-pill-key' : 'text'"
+          (click)="resetTapped.emit()"
+        >
           {{ resetLabel() }}
         </button>
       </div>
@@ -90,6 +107,31 @@ export function lagDots(misses: readonly number[]): LagDot[] {
       background: var(--bq-surface-card);
       box-shadow: var(--bq-shadow-card);
       color: var(--bq-text-primary);
+    }
+
+    /* Within a sheet, which is the card. */
+    :host(.plain) {
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+
+      .title {
+        font-size: 1.0625rem;
+      }
+
+      .heading + .title {
+        font-weight: 650;
+      }
+
+      .chart {
+        margin-block: var(--bq-space-2);
+      }
+
+      button {
+        width: 100%;
+        margin-block-start: var(--bq-space-3);
+      }
     }
 
     p,
@@ -112,15 +154,16 @@ export function lagDots(misses: readonly number[]): LagDot[] {
 
     .chart {
       position: relative;
-      height: var(--bq-space-12);
+      height: calc(var(--bq-space-1) * 14);
     }
 
     .band {
       position: absolute;
       inset-inline: 0;
-      top: calc(50% - var(--bq-space-1));
-      height: var(--bq-space-2);
-      background: var(--bq-surface-icon);
+      top: calc(50% - var(--bq-space-1) * 1.25);
+      height: calc(var(--bq-space-1) * 2.5);
+      border-radius: var(--bq-radius-pill);
+      background: var(--bq-track);
     }
 
     .middle {
@@ -132,15 +175,16 @@ export function lagDots(misses: readonly number[]): LagDot[] {
 
     .dot {
       position: absolute;
-      width: 7px;
-      height: 7px;
-      border: 1.5px solid currentColor;
+      box-sizing: border-box;
+      width: 9px;
+      height: 9px;
+      border: 1.5px solid var(--bq-brass);
       border-radius: var(--bq-radius-pill);
       transform: translate(-50%, -50%);
     }
 
     .dot.hit {
-      background: currentColor;
+      background: var(--bq-brass);
     }
 
     .actions {
@@ -150,7 +194,7 @@ export function lagDots(misses: readonly number[]): LagDot[] {
       gap: var(--bq-space-2);
     }
 
-    button {
+    .text {
       position: relative;
       min-height: var(--bq-touch-target);
       border: 0;
@@ -177,7 +221,9 @@ export function lagDots(misses: readonly number[]): LagDot[] {
   `,
 })
 export class LagCardComponent {
-  /** Value and state, e.g. "Lag 0.90 s · settled". */
+  /** What the title is the value of, e.g. "Lag, learned". */
+  public readonly heading = input('');
+  /** Value and state, e.g. "Lag 0.90 s · settled", or without "Lag" below a heading. */
   public readonly title = input.required<string>();
   /** Where the value comes from, e.g. "learned from 12 shots". */
   public readonly origin = input('');
@@ -188,11 +234,18 @@ export class LagCardComponent {
   /** A hint, e.g. why the lag is unstable. */
   public readonly hint = input('');
   public readonly resetLabel = input('');
+  /** A part of a sheet, not a card. */
+  public readonly plain = input(false, { transform: booleanAttribute });
   /** Unique within the page, for the name of the region. */
   public readonly cardId = input.required<string>();
   /** "Reset" was tapped. */
   public readonly resetTapped = output();
 
   protected readonly titleId = computed(() => `${this.cardId()}-title`);
+  protected readonly labelledBy = computed(() =>
+    this.heading()
+      ? `${this.titleId()}-heading ${this.titleId()}`
+      : this.titleId(),
+  );
   protected readonly dots = computed(() => lagDots(this.misses()));
 }

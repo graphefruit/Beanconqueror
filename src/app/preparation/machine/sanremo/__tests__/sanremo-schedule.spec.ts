@@ -446,24 +446,16 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       return { fixture, element: fixture.nativeElement as HTMLElement };
     }
 
-    /**
-     * The row "add a window" once ion-item drew itself again for its label:
-     * each drawing sets aria-disabled from its own state.
-     */
-    async function addRow(element: HTMLElement) {
-      defineItem();
-      defineLabel();
-      const add = element.querySelector<HTMLElement>('.sr-add');
-      while (!add.classList.contains('item-label')) {
-        await new Promise(requestAnimationFrame);
-      }
-      return add;
-    }
+    const rows = (element: HTMLElement) => [
+      ...element.querySelectorAll<HTMLButtonElement>(
+        'app-open-row button:not(.adds)',
+      ),
+    ];
+    const addRow = (element: HTMLElement) =>
+      element.querySelector<HTMLButtonElement>('#sanremo-window-add');
 
     function rowTexts(element: HTMLElement): string[] {
-      return [...element.querySelectorAll('ion-item[detail]')].map((row) =>
-        textOf(row),
-      );
+      return rows(element).map((row) => textOf(row.querySelector('.shown')));
     }
 
     /** Opens the window of the row and saves what is given. */
@@ -473,9 +465,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       value: SanremoSchedulerSlot,
     ) {
       bed.modals.results.push({ data: value, role: SR_APPLY });
-      shown.element
-        .querySelectorAll<HTMLElement>('ion-item[detail]')
-        [row].click();
+      rows(shown.element)[row].click();
       await settle(shown.fixture);
       shown.fixture.detectChanges();
     }
@@ -485,10 +475,10 @@ describe('Sanremo YOU machine sheets and schedule', () => {
 
       expect(textOf(element.querySelector('h1'))).toBe('Schedule');
       expect(rowTexts(element)).toEqual([
-        'Mo–Fr · 06:45–09:30then Eco',
-        'Sa, Su · 06:45–09:30then off',
+        'Mo–Fr · 06:45–09:30 then Eco',
+        'Sa, Su · 06:45–09:30 then off',
       ]);
-      expect((await addRow(element)).hasAttribute('aria-disabled')).toBeFalse();
+      expect(addRow(element).hasAttribute('aria-disabled')).toBeFalse();
       expect(textOf(element)).not.toContain('set them on the machine');
     });
 
@@ -560,22 +550,20 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       );
 
       await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
-      const rows = shown.element.querySelectorAll<HTMLIonItemElement>(
-        'ion-item[detail], .sr-add',
-      );
-      expect([...rows].map((row) => row.disabled)).toEqual([true, true, true]);
+      const locked = () =>
+        [...rows(shown.element), addRow(shown.element)].map((row) =>
+          row.getAttribute('aria-disabled'),
+        );
+      expect(locked()).toEqual(['true', 'true', 'true']);
       bed.modals.results.push({ data: SATURDAY, role: SR_APPLY });
-      rows[1].click();
-      shown.element.querySelector<HTMLElement>('.sr-add').click();
+      rows(shown.element)[1].click();
+      addRow(shown.element).click();
       await settle(shown.fixture);
       expect(bed.modals.create).toHaveBeenCalledTimes(1);
 
       finish();
       await settle(shown.fixture);
-      expect(
-        shown.element.querySelector<HTMLIonItemElement>('ion-item[detail]')
-          .disabled,
-      ).toBeFalse();
+      expect(locked()).toEqual([null, null, null]);
       expect(device.setSchedulerSlot).toHaveBeenCalledTimes(1);
     });
 
@@ -596,7 +584,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         'Time window saved in the machine',
         false,
       );
-      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 07:45–09:30then Eco');
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 07:45–09:30 then Eco');
     });
 
     it('says so when the machine holds Standby and Off the other way round, and shows what it holds', async () => {
@@ -617,7 +605,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         'The machine took the time window, but goes to “Off” afterwards. The list shows what it holds.',
         false,
       );
-      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 07:45–09:30then off');
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 07:45–09:30 then off');
     });
 
     it('says so when the machine holds another window than the one sent', async () => {
@@ -633,7 +621,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         'The machine holds another time window than the one sent. The list shows what it holds.',
         false,
       );
-      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 08:45–09:30then Eco');
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 08:45–09:30 then Eco');
     });
 
     it('writes nothing over a window changed on the machine meanwhile', async () => {
@@ -647,7 +635,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         'This time window was changed on the machine meanwhile, so nothing was written. The list shows what it holds now.',
         false,
       );
-      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 06:45–10:30then Eco');
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 06:45–10:30 then Eco');
     });
 
     it('says when the machine refused the window or a shot runs, and shows what it holds', async () => {
@@ -659,7 +647,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       expect(bed.toast.showErrorToast).toHaveBeenCalledOnceWith(
         'PREPARATION_DEVICE.SANREMO_YOU_ERROR.REJECTED',
       );
-      expect(rowTexts(shown.element)[1]).toBe('Sa, Su · 06:45–09:30then off');
+      expect(rowTexts(shown.element)[1]).toBe('Sa, Su · 06:45–09:30 then off');
 
       device.setSchedulerSlot.and.rejectWith(new SanremoApiError('BREWING'));
       await save(shown, 1, { ...SATURDAY, onHour: 8 });
@@ -674,7 +662,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       held[1] = { ...WEEKDAYS, days: 0 };
       bed.modals.results.push({ data: WEEKDAYS, role: SR_APPLY });
 
-      (await addRow(element)).click();
+      addRow(element).click();
       await settle(fixture);
 
       expect(bed.modals.propsOf(SanremoWindowSheetComponent).slot).toBe(2);
@@ -682,7 +670,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
 
       held[3] = SATURDAY;
       bed.modals.results.push({ data: WEEKDAYS, role: SR_APPLY });
-      element.querySelector<HTMLElement>('.sr-add').click();
+      addRow(element).click();
       await settle(fixture);
       expect(bed.modals.propsOf(SanremoWindowSheetComponent).slot).toBe(4);
       expect(device.setSchedulerSlot).toHaveBeenCalledTimes(1);

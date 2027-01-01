@@ -141,6 +141,8 @@ export class SectionHarness<T> {
             showMessage: this.showMessage,
             showConfirm: this.showConfirm,
             showLoadingSpinner: () => Promise.resolve(),
+            showLoadingCount: () => Promise.resolve(),
+            setLoadingCount: () => undefined,
             hideLoadingSpinner: () => Promise.resolve(),
           },
         },

@@ -1,14 +1,17 @@
 <ion-header>
-  <app-fields-bar [previewable]="tab() === 'form'" (previewed)="editor.showPreview()">
-    <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="dismiss()">
-      <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
-    </ion-button>
+  <app-fields-bar [beside]="pane() === 'beside'" [previewable]="tab() === 'form'" (previewed)="editor.showPreview()">
+    @if (pane() !== 'beside') {
+      <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="pane() ? closed.emit() : dismiss()">
+        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+      </ion-button>
+    }
   </app-fields-bar>
 </ion-header>
 <ion-content>
   <app-brew-fields-editor
     #editor
     [data]="data"
+    [titleId]="paneTitle()"
     [(tab)]="tab"
     [follows]="following()"
     [version]="version()"

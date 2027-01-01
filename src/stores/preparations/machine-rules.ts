@@ -29,6 +29,7 @@ import {
   deviceParams,
   MachinePower,
   normalizeDeviceUrl,
+  switchesMachinePower,
 } from './preparation-device-rules';
 import type { MachineLink } from './preparation-type-rules';
 import {
@@ -550,12 +551,11 @@ export function baristaStops(
 export interface StopValues {
   readonly weight: number;
   readonly lag: number;
-  readonly brewByWeight?: boolean;
 }
 
 /**
  * The connection with what changed in the sheet of `stop`: the weight to one
- * decimal, the lag as `withLag` sets it, a Xenia's "Brew by weight". What did
+ * decimal, the lag as `withLag` sets it. What did
  * not change is not written, so a value only read never becomes stored.
  * Undefined when nothing changed.
  */
@@ -570,14 +570,6 @@ export function withStop(
   if (weight !== stop.weight) {
     changed = withParams(device, { [stop.weightParam]: weight });
   }
-  if (
-    values.brewByWeight !== undefined &&
-    values.brewByWeight !== stop.brewByWeight
-  ) {
-    changed = withParams(changed ?? device, {
-      [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,
-    });
-  }
   if (Math.round(values.lag * 100) !== Math.round(stop.lag.seconds * 100)) {
     changed = withLag(changed ?? device, stop.lag.param, values.lag, setAt);
   }
@@ -589,63 +581,116 @@ export function secondsText(seconds: number, language: string): string {
   return `${numberText(seconds, language, { min: 2, max: 2 })}\u00a0s`;
 }
 
-/** What the button at the end of the device row does. */
-export type DeviceRowAction = 'on' | 'off' | 'retry';
+/** What the button in the head of the machine page does. */
+export type StandAction = 'on' | 'off' | 'retry';
 
-export interface DeviceRowView {
-  /** Translation key of the state word. */
+/** How a machine stands now, as the head of its page says it. All texts are keys. */
+export interface MachineStand {
   readonly state: string;
-  readonly warn: boolean;
-  readonly action: DeviceRowAction | undefined;
-  /** Translation key of the button, empty without one. */
-  readonly actionLabel: string;
+  /** The machine answers, or a brew holds it: a full dot, else a ring. */
+  readonly isOn: boolean;
+  /** The button; none for a machine the app cannot switch. */
+  readonly button?: {
+    readonly label: string;
+    /** None while the machine is asked. */
+    readonly action?: StandAction;
+    /** What to do next, in the colour of the app. */
+    readonly isMain: boolean;
+  };
+  /** A sentence in its place. */
+  readonly note?: string;
 }
 
-const ROW_VIEWS: Record<MachinePower, DeviceRowView> = {
+const NO_ACCESS = 'MACHINE_STOP.STATE_NO_ACCESS';
+
+const BY_POWER: Record<MachinePower, MachineStand> = {
   checking: {
     state: 'PREPARATION_MACHINE_STATE_CHECKING',
-    warn: false,
-    action: undefined,
-    actionLabel: '',
+    isOn: false,
+    button: { label: 'SANREMO_MACHINE_READING', isMain: false },
   },
   on: {
     state: 'PREPARATION_MACHINE_STATE_ON',
-    warn: false,
-    action: 'off',
-    actionLabel: 'MACHINE_POWER_STANDBY',
+    isOn: true,
+    button: { label: 'MACHINE_POWER_STANDBY', action: 'off', isMain: false },
   },
   off: {
     state: 'PREPARATION_MACHINE_STATE_STANDBY',
-    warn: false,
-    action: 'on',
-    actionLabel: 'MACHINE_POWER_ON',
+    isOn: false,
+    button: { label: 'MACHINE_POWER_ON', action: 'on', isMain: true },
   },
   offline: {
     state: 'PREPARATION_MACHINE_STATE_OFFLINE',
-    warn: true,
-    action: 'retry',
-    actionLabel: 'PREPARATION_MACHINE_RECONNECT',
+    isOn: false,
+    button: {
+      label: 'PREPARATION_MACHINE_RECONNECT',
+      action: 'retry',
+      isMain: true,
+    },
   },
 };
 
+/** What the page knows of the machine now. */
+export interface KnownOfMachine {
+  readonly power: MachinePower;
+  /** The phone keeps the app from the Wi-Fi. */
+  readonly isBlocked: boolean;
+  /** A Meticulous: whether it has answered; undefined while it is asked. */
+  readonly answers?: boolean;
+  /** A Move 2: an open brew holds the connection. */
+  readonly isHeld?: boolean;
+}
+
+function unswitchedState(
+  type: PreparationDeviceType,
+  { answers, isHeld }: KnownOfMachine,
+): Pick<MachineStand, 'state' | 'isOn'> {
+  if (type === PreparationDeviceType.METICULOUS) {
+    return answers === undefined
+      ? { state: BY_POWER.checking.state, isOn: false }
+      : answers
+        ? { state: 'MACHINE_PAGE.REACHABLE', isOn: true }
+        : { state: BY_POWER.offline.state, isOn: false };
+  }
+  return type === PreparationDeviceType.MOVE2 && isHeld
+    ? { state: 'MACHINE_PAGE.CONNECTED', isOn: true }
+    : { state: 'PREPARATION_MACHINE_STATE_SAVED', isOn: false };
+}
+
+const NOTES: Partial<Record<PreparationDeviceType, string>> = {
+  [PreparationDeviceType.GAGGIMATE]: 'MACHINE_PAGE.IMPORTS_IN_BREW',
+  [PreparationDeviceType.GAGGIUINO]: 'MACHINE_PAGE.IMPORTS_IN_BREW',
+  [PreparationDeviceType.XENIA]: 'MACHINE_PAGE.NEEDS_V2',
+};
+
 /**
- * The device row of a machine: a machine that can be switched shows whether
- * it is on and offers the one switch that changes that ("Turn on" in
- * standby, "Switch to standby" when on), or to ask again when it does not
- * answer. Any other machine is shown as saved, without a button.
+ * How the machine of `device` stands. One that the app can switch says whether it is on and
+ * has the one button that changes that, or that asks again. Of the others the page asks only
+ * a Meticulous; they have a sentence on when the app talks to them. Nothing of it is a fault,
+ * so nothing warns.
  */
-export function deviceRowView(
-  power: MachinePower,
-  switchable: boolean,
-): DeviceRowView {
-  return switchable
-    ? ROW_VIEWS[power]
-    : {
-        state: 'PREPARATION_MACHINE_STATE_SAVED',
-        warn: false,
-        action: undefined,
-        actionLabel: '',
-      };
+export function machineStand(
+  device: Connection,
+  known: KnownOfMachine,
+): MachineStand {
+  if (switchesMachinePower(device)) {
+    return known.isBlocked
+      ? {
+          state: NO_ACCESS,
+          isOn: false,
+          button: { ...BY_POWER.offline.button, isMain: false },
+        }
+      : BY_POWER[known.power];
+  }
+  const { state, isOn } = unswitchedState(device.type, known);
+  return {
+    state: known.isBlocked ? NO_ACCESS : state,
+    isOn: isOn && !known.isBlocked,
+    note:
+      known.isHeld && isOn
+        ? 'MACHINE_PAGE.HELD_BY_BREW'
+        : (NOTES[device.type] ?? 'MACHINE_PAGE.CONNECTS_ITSELF'),
+  };
 }
 
 /**

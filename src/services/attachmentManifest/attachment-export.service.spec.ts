@@ -172,6 +172,44 @@ describe('AttachmentExportService', () => {
     expect((await exported()).length).toBe(61);
   });
 
+  it('tells after each portion how many are through, also past a missing one, and the last before the zip', async () => {
+    paths = Array.from({ length: 60 }, (_, i) => `many/${i}.jpg`);
+    for (const path of paths.slice(1)) {
+      await write(path, path, Directory.Data);
+    }
+    const told: [number, number][] = [];
+    const before: number[] = [];
+
+    const result = await service.writeExport(
+      folder,
+      zip(),
+      undefined,
+      (done, total) => {
+        told.push([done, total]);
+        before.push(copy.calls.count());
+      },
+    );
+
+    expect(result.missing).toBe(1);
+    expect(told).toEqual([
+      [25, 60],
+      [50, 60],
+      [60, 60],
+    ]);
+    expect(before[0]).toBeLessThanOrEqual(25);
+  });
+
+  it('tells the end once where the last portion is a full one', async () => {
+    paths = Array.from({ length: 50 }, (_, i) => `none/${i}.jpg`);
+    const told: number[] = [];
+
+    await service.writeExport(folder, zip(), undefined, (done) =>
+      told.push(done),
+    );
+
+    expect(told).toEqual([25, 50]);
+  });
+
   it('counts the files it cannot find, logs them and goes on', async () => {
     await Filesystem.deleteFile({ path: 'b.jpg', directory: Directory.Data });
 

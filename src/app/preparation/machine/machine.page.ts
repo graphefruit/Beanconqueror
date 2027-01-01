@@ -2,27 +2,29 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
+  Injector,
   input,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
 import {
   IonContent,
   IonHeader,
-  IonIcon,
   IonModalToken,
+  IonSpinner,
   ModalController,
-  NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  bluetoothOutline,
   chevronBackOutline,
-  chevronForwardOutline,
   closeOutline,
+  wifiOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -32,20 +34,32 @@ import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
+import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { NoteCardComponent } from '../../../components/ui/note-card/note-card.component';
+import { OpenRowComponent } from '../../../components/ui/open-row/open-row.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
-  deviceRowView,
+  MachinePageSections,
   machinePageSections,
   machineReport,
+  MachineReport,
+  machineStand,
   powerOutdated,
 } from '../../../stores/preparations/machine-rules';
-import { switchesMachinePower } from '../../../stores/preparations/preparation-device-rules';
+import {
+  shownAddress,
+  switchesMachinePower,
+} from '../../../stores/preparations/preparation-device-rules';
+import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
   preparationDetailLink,
@@ -61,25 +75,48 @@ import { MachineProblemComponent } from './machine-problem.component';
 import { MachineSearchSheetComponent } from './machine-search-sheet.component';
 import { openMachineSheet } from './machine-sheet';
 import { MachineTestSheetComponent } from './machine-test-sheet.component';
+import { machineWay } from './machine-way';
 import { MachineWrites } from './machine-writes';
 import { MachineGaggimateSectionComponent } from './sections/gaggimate-section.component';
 import { MachineMeticulousSectionComponent } from './sections/meticulous-section.component';
-import { MachineSanremoSectionComponent } from './sections/sanremo-section.component';
+import {
+  MachineSanremoSectionComponent,
+  SanremoReport,
+} from './sections/sanremo-section.component';
 import { MachineStopSectionComponent } from './sections/stop-section.component';
 import { MachineXeniaSectionComponent } from './sections/xenia-section.component';
 
 const LINK_KEYS = {
   wifi: 'PREPARATION_MACHINE_LINK_WIFI',
   bluetooth: 'PREPARATION_MACHINE_LINK_BLUETOOTH',
-  import: 'PREPARATION_MACHINE_LINK_IMPORT',
+  import: 'PREPARATION_MACHINE_LINK_WIFI_IMPORT',
 } as const;
 
+const READS_KEYS: Readonly<Record<MachineReport, string>> = {
+  values: 'MACHINE_PAGE.READS_VALUES',
+  profiles: 'MACHINE_PAGE.READS_PROFILES',
+  shot: 'MACHINE_PAGE.READS_SHOT',
+};
+
+/** The title of the page in the right column, which names its region. */
+const PANE_TITLE = 'preparation-pane-title';
+
+/** What stays when the machine is disconnected. */
+function keeps({ address, stop }: MachinePageSections): string {
+  if (!address) {
+    return 'MACHINE_PAGE.KEEPS_DEVICE_AND_LAG';
+  }
+  return stop
+    ? 'MACHINE_PAGE.KEEPS_ADDRESS_AND_LAG'
+    : 'MACHINE_PAGE.KEEPS_ADDRESS';
+}
+
 /**
- * The machine of a method: its connection
- * with the device row, the address, Test and Disconnect, then what belongs
- * to this machine, and that it applies on this device. A page of the
- * profile tab, or a modal over the barista mode and the devices. Each change
- * is stored at once; once the method has no machine, it closes.
+ * The machine of a method. Its head says how it stands and switches it, or when the app talks
+ * to it; below are its connection, what belongs to this machine, and that it applies on this
+ * device. A page of the profile tab, the right column beside the list on a wide tablet, or a
+ * modal over the barista mode and the devices. Opening it only reads. Each change is stored at
+ * once; once the method has no machine, it closes.
  */
 @Component({
   selector: 'app-machine-page',
@@ -87,7 +124,11 @@ const LINK_KEYS = {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    DeviceRowComponent,
+    DetailGroupComponent,
+    DetailHeadComponent,
+    NoteCardComponent,
+    OpenRowComponent,
+    ThumbComponent,
     MachineProblemComponent,
     MachineSanremoSectionComponent,
     MachineStopSectionComponent,
@@ -98,7 +139,7 @@ const LINK_KEYS = {
     HeaderComponent,
     IonHeader,
     IonContent,
-    IonIcon,
+    IonSpinner,
   ],
   styleUrl: './machine.page.scss',
   templateUrl: './machine.page.html',
@@ -112,8 +153,9 @@ export class MachinePage implements OnInit {
   private readonly text = appText();
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
-  private readonly navController = inject(NavController);
-  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly injector = inject(Injector);
+  protected readonly way = machineWay();
+  protected readonly paneTitle = PANE_TITLE;
   private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public static readonly COMPONENT_ID = 'machine-page';
@@ -122,10 +164,8 @@ export class MachinePage implements OnInit {
   public readonly uuid = input<string | undefined>(undefined);
 
   protected readonly inModal = !!this.hostModal;
-  private readonly routeUuid =
-    this.route?.snapshot.paramMap.get('uuid') ?? undefined;
   protected readonly preparation = computed(() => {
-    const uuid = this.uuid() ?? this.routeUuid;
+    const uuid = this.uuid() ?? this.way.uuid;
     return this.store.entries().find((entry) => entry.config.uuid === uuid);
   });
   protected readonly methodName = computed(
@@ -142,50 +182,98 @@ export class MachinePage implements OnInit {
   protected readonly sections = computed(() =>
     machinePageSections(this.type()),
   );
-  protected readonly linkKey = computed(() => LINK_KEYS[this.sections().link]);
-  // Shown as typed: the protocol the app adds is no part of what the user knows.
-  protected readonly address = computed(() =>
-    (this.preparation()?.connectedPreparationDevice.url ?? '').replace(
-      /^https?:\/\//i,
-      '',
-    ),
+  protected readonly readsKey = computed(
+    () => READS_KEYS[machineReport(this.type())],
   );
+  protected readonly keepsKey = computed(() => keeps(this.sections()));
+  protected readonly address = computed(() =>
+    shownAddress(this.preparation()?.connectedPreparationDevice.url),
+  );
+  protected readonly picture = computed(() =>
+    preparationPicture(this.type() as string as PREPARATION_TYPES),
+  );
+  /** The method, unless it is called like its machine, and how the machine is reached. */
+  protected readonly headLines = computed(() => {
+    const name = this.methodName();
+    const device = this.preparation()?.connectedPreparationDevice;
+    const link = [
+      this.text(LINK_KEYS[this.sections().link]),
+      ...(this.sections().link === 'bluetooth' && device?.bluetoothName
+        ? [device.bluetoothName]
+        : []),
+    ];
+    return name === this.text(this.machineName()) ? [link] : [[name], link];
+  });
+  protected readonly head = viewChild(DetailHeadComponent);
+  private readonly content = viewChild.required(IonContent);
 
-  private readonly switchable = computed(() =>
+  private readonly isSwitchable = computed(() =>
     switchesMachinePower(this.preparation()?.connectedPreparationDevice),
   );
   private readonly power = computed(() =>
     this.menu.powerOf(this.preparation()?.config.uuid ?? ''),
-  );
-  protected readonly row = computed(() =>
-    deviceRowView(this.power(), this.switchable()),
   );
   /** The sections talk to the machine as they open, so they wait for the permission. */
   protected readonly access = signal<'asking' | 'allowed' | 'blocked'>(
     this.network.needed ? 'asking' : 'allowed',
   );
   /** A Meticulous has no power control; its section tells whether it answers. */
-  protected readonly silent = signal(false);
+  protected readonly answers = signal<boolean | undefined>(undefined);
+  /** A Move 2: an open brew holds the connection. */
+  private readonly isHeld = signal(false);
+  /** What a Sanremo YOU reports, a fault or a warning. */
+  protected readonly report = signal<SanremoReport | undefined>(undefined);
+  protected readonly stand = computed(() =>
+    machineStand(this.preparation().connectedPreparationDevice, {
+      power: this.power(),
+      isBlocked: this.access() === 'blocked',
+      answers: this.answers(),
+      isHeld: this.isHeld(),
+    }),
+  );
   private readonly meticulous = viewChild(MachineMeticulousSectionComponent);
   // A machine that does not answer may have a new address in the Wi-Fi.
   protected readonly lost = computed(
     () =>
       this.access() === 'allowed' &&
-      (this.power() === 'offline' || this.silent()) &&
+      (this.power() === 'offline' || this.answers() === false) &&
       WIFI_FINDERS[this.type()] !== undefined,
+  );
+  protected readonly sanremoAway = computed(
+    () =>
+      this.type() === PreparationDeviceType.SANREMO_YOU &&
+      this.stand().button?.action === 'retry',
   );
 
   public constructor() {
-    addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
+    addIcons({
+      bluetoothOutline,
+      chevronBackOutline,
+      closeOutline,
+      wifiOutline,
+    });
     // Disconnected or deleted, here or elsewhere: no machine is left to show.
     closeWhenGone(
       () => this.type() !== PreparationDeviceType.NONE,
       () => this.leave(),
     );
+    // Also once a Xenia is set to the API that tells how it stands.
+    effect(() => {
+      this.isSwitchable();
+      untracked(() => void this.readPower());
+    });
   }
 
   public ngOnInit(): void {
-    void this.readPower();
+    void this.askPhone();
+  }
+
+  /** Once: a Move 2 is not connected by its page, and told nothing. */
+  private async askPhone(): Promise<void> {
+    const preparation = this.preparation();
+    if (preparation && this.type() === PreparationDeviceType.MOVE2) {
+      this.isHeld.set(await this.link.isHeld(preparation));
+    }
   }
 
   private async readPower(): Promise<void> {
@@ -211,17 +299,17 @@ export class MachinePage implements OnInit {
     await this.readPower();
   }
 
-  /** The Sanremo part reached the machine, or lost it: the device row follows. */
+  /** The Sanremo part reached the machine, or lost it: the head follows. */
   protected sanremoReached(reached: boolean): void {
     if (powerOutdated(this.power(), reached)) {
       void this.readPower();
     }
   }
 
-  /** The button of the device row: switch, or ask again. */
+  /** The button of the head: switch, or ask again. */
   protected async act(): Promise<void> {
     const preparation = this.preparation();
-    const action = this.row().action;
+    const action = this.stand().button?.action;
     if (!preparation || !action) {
       return;
     }
@@ -275,7 +363,17 @@ export class MachinePage implements OnInit {
     if (url === preparation.connectedPreparationDevice.url) {
       void this.meticulous()?.refresh();
     }
+    // The button that found it goes as the machine answers.
+    focusAfterRender(this.injector, () =>
+      document.activeElement === document.body
+        ? document.getElementById('machine-address')
+        : null,
+    );
     await this.readPower();
+  }
+
+  protected toTop(): void {
+    void this.content().scrollToTop(0);
   }
 
   protected async test(): Promise<void> {
@@ -304,7 +402,11 @@ export class MachinePage implements OnInit {
       this.modalController,
       this.tablet.tablet(),
       MachineDisconnectSheetComponent,
-      { name, link: this.sections().link },
+      {
+        name,
+        link: this.sections().link,
+        hasLag: this.sections().stop,
+      },
       this.text('PREPARATION_MACHINE_DISCONNECT_TITLE', { name }),
     );
     if (answer) {
@@ -326,7 +428,7 @@ export class MachinePage implements OnInit {
       // opens this page with nothing before it. A deleted method has no page
       // left to go up to.
       const uuid = this.preparation()?.config.uuid;
-      await this.navController.navigateBack(
+      await this.way.leave(
         uuid ? preparationDetailLink(uuid) : PREPARATIONS_PATH,
       );
     }

@@ -20,6 +20,7 @@ import { PickedFolder } from '../../native/picked-folder-plugin';
 import {
   AttachmentExportService,
   ExportFolder,
+  ExportProgress,
 } from '../../services/attachmentManifest/attachment-export.service';
 import {
   BackupAttachment,
@@ -217,9 +218,13 @@ export class BackupCommands {
    * Saves all data into a backup file before the order of the brew fields is
    * stored as one list for the first time on this installation; false when
    * that failed. Later lists need none, so sorting a 30,000-brew installation
-   * waits for a full export once.
+   * waits for a full export once. `during` runs only the writing, to show
+   * that it takes its time.
    */
-  public backupBeforeFirstFlatBrewOrder(): Promise<boolean> {
+  public backupBeforeFirstFlatBrewOrder(
+    during: (write: () => Promise<boolean>) => Promise<boolean> = (write) =>
+      write(),
+  ): Promise<boolean> {
     const stored = [
       this.uiSettingsStorage.getSettings().brew_order,
       ...this.uiPreparationStorage
@@ -228,7 +233,7 @@ export class BackupCommands {
     ];
     return flatBrewOrderStored(stored)
       ? Promise.resolve(true)
-      : this.uiExportImportHelper.writeBackupBeforeChange();
+      : during(() => this.uiExportImportHelper.writeBackupBeforeChange());
   }
 
   /** What the device holds, compared with a file before an import. */
@@ -533,6 +538,7 @@ export class BackupCommands {
    */
   public async writeExport(
     folder: ExportFolder,
+    onProgress?: ExportProgress,
     withFiles = this.isAndroid(),
   ): Promise<number> {
     if (!withFiles) {
@@ -543,7 +549,8 @@ export class BackupCommands {
       );
       return 0;
     }
-    return (await this.uiExportImportHelper.writeFullExport(folder)).missing;
+    return (await this.uiExportImportHelper.writeFullExport(folder, onProgress))
+      .missing;
   }
 
   /** Offers the zip of an export to share; rejects when that is cancelled. */
@@ -563,7 +570,10 @@ export class BackupCommands {
    * Exports into the picked folder on Android, but not over a complete
    * export there. Rejects when writing failed.
    */
-  public async exportToFolder(safTreeUri: string): Promise<FolderExport> {
+  public async exportToFolder(
+    safTreeUri: string,
+    onProgress?: ExportProgress,
+  ): Promise<FolderExport> {
     const fileName = AttachmentExportService.ZIP_NAME;
     const [{ exists }, { exists: unfinished }] = await Promise.all(
       [fileName, UNFINISHED_EXPORT_MARKER].map((name) =>
@@ -581,10 +591,10 @@ export class BackupCommands {
       // The export common to Android and iOS writes into a file folder,
       // which the app moves into the picked one.
       await this.inCacheFolder('safExport', async (cacheDir) => {
-        filesNotCopied = await this.writeExport({
-          path: cacheDir.path,
-          directory: cacheDir.directory,
-        });
+        filesNotCopied = await this.writeExport(
+          { path: cacheDir.path, directory: cacheDir.directory },
+          onProgress,
+        );
         await this.androidNativeCalls.moveFileDirectoryToSafDirectory({
           fromDirectoryUri: cacheDir.uri,
           toSafTreeUri: safTreeUri,
@@ -611,12 +621,16 @@ export class BackupCommands {
    * iCloud Drive too, but not over a file of the user there. Rejects when
    * the folder cannot be opened or writing failed.
    */
-  public async exportToPickedFolder(bookmark: string): Promise<FolderExport> {
+  public async exportToPickedFolder(
+    bookmark: string,
+    onProgress?: ExportProgress,
+  ): Promise<FolderExport> {
     const { path: folder } = await this.pickedFolder.startAccess({ bookmark });
     try {
       return await this.inCacheFolder('export', async (cacheDir) => {
         const filesNotCopied = await this.writeExport(
           { path: cacheDir.path, directory: cacheDir.directory },
+          onProgress,
           true,
         );
         const { conflict, markerLeft } =
