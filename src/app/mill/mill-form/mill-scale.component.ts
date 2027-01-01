@@ -33,9 +33,8 @@ import {
   SCALE_STEPS,
   scaleExample,
   scaleForKind,
-  unfitGrindText,
 } from '../../../stores/mills/mill-form-rules';
-import { ScaleFit } from '../../../stores/mills/mill-rules';
+import { ScaleFit, unfitGrindText } from '../../../stores/mills/mill-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { MillGrindPreviewComponent } from './mill-grind-preview.component';
 
