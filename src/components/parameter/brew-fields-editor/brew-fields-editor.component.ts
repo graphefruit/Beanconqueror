@@ -34,7 +34,6 @@ import {
   typeNameKey,
 } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
-import { SettingsStore } from '../../../stores/settings/settings.store';
 import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
 import { EitherTextComponent } from '../../ui/either-text/either-text.component';
 import { NoteCardComponent } from '../../ui/note-card/note-card.component';
@@ -85,7 +84,6 @@ export class BrewFieldsEditorComponent {
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly preparations = inject(PreparationStore).entries;
-  private readonly settings = inject(SettingsStore).settings;
   private readonly takeOverOf = injectTakeOver();
 
   public readonly data = input.required<CustomParameters>();
@@ -163,8 +161,9 @@ export class BrewFieldsEditorComponent {
   private readonly templateFor = computed(() => {
     const language = this.language();
     const shown = templateForLine(
-      fieldsOverview(this.preparations(), this.settings(), language)
-        .templateFor,
+      fieldsOverview(this.preparations(), language).following.map(
+        (method) => method.name,
+      ),
     );
     switch (shown.kind) {
       case 'none':

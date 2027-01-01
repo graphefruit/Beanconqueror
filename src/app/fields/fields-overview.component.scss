@@ -1,0 +1,40 @@
+// 14 from the head of the page to a card, 20 to a heading.
+:host {
+  display: block;
+  padding-block: calc(var(--bq-space-1) * 3.5) var(--bq-space-6);
+}
+
+app-group-head {
+  --bq-group-above: 0px;
+
+  &:first-child {
+    --bq-group-before: calc(var(--bq-space-1) * 1.5);
+  }
+}
+
+// 16 from the edge of the card to the words, its border of 1 included, 12 above and below.
+ion-list.bq-rows ion-item {
+  --min-height: var(--bq-row-height);
+  --padding-start: calc(var(--bq-section-pad) - 1px);
+  --inner-padding-end: calc(var(--bq-section-pad) - 1px);
+}
+
+ion-list.bq-rows ion-item ion-label {
+  margin-block: var(--bq-space-3);
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+}
+
+ion-list.bq-rows .bq-state {
+  margin-block-start: calc(var(--bq-space-1) / 2);
+  font-weight: 400;
+}
+
+app-thumb {
+  --bq-thumb-sign: var(--bq-space-6);
+}
+
+// The words take the width.
+:host(.bq-large) app-thumb {
+  display: none;
+}

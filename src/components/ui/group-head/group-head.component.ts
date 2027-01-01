@@ -5,15 +5,18 @@ import {
   input,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+
 /**
  * The head of a group of a list as a row of its own, with how many there are: "In the
  * archive 1". A group of cards or tiles (`strong`) has a larger one and a line from it to
- * the edge. As a row of a list it stands below a card, whose own gap is part of the 26
+ * the edge, and may have a symbol instead of a count. As a row of a list it stands below a card, whose own gap is part of the 26
  * above it; `--bq-group-above` names another one.
  */
 @Component({
   selector: 'app-group-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonIcon],
   host: { '[class.strong]': 'strong()', '[class.dense]': 'dense()' },
   styles: `
     :host {
@@ -79,19 +82,36 @@ import {
     :host(.strong) .count {
       font-size: var(--bq-type-body);
     }
+
+    ion-icon {
+      flex: none;
+      width: var(--bq-space-6);
+      height: var(--bq-space-6);
+      color: var(--bq-brass);
+      --beanconqueror-icon-color: var(--bq-brass);
+    }
   `,
   template: `
-    <h2 [attr.aria-label]="say()">
+    <h2 [attr.aria-label]="say()" [attr.aria-level]="level()">
+      @if (icon(); as name) {
+        <ion-icon aria-hidden="true" [name]="name" />
+      }
       <span class="label">{{ label() }}</span>&ngsp;
-      <span class="count">{{ count() }}</span>
+      @if (count() !== undefined) {
+        <span class="count">{{ count() }}</span>
+      }
     </h2>
   `,
 })
 export class GroupHeadComponent {
   public readonly label = input.required<string>();
-  public readonly count = input.required<number>();
-  /** The name: "In the archive, 1 method". */
-  public readonly say = input.required<string>();
+  public readonly count = input<number>();
+  /** The name with a count: "In the archive, 1 method". */
+  public readonly say = input<string>();
+  /** A registered symbol before the label. */
+  public readonly icon = input<string>();
+  /** 3 for a group within another one. */
+  public readonly level = input<3>();
   /** Over a group of cards or tiles instead of the entries in one state. */
   public readonly strong = input(false, { transform: booleanAttribute });
   /** Between the cards of the compact view, which are closer together. */
