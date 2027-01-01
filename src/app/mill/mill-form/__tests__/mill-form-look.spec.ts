@@ -136,6 +136,11 @@ describe('The form of a grinder, as it is drawn', () => {
     expect(finest.top).toBe(coarsest.top);
     expect(coarsest.from - finest.to).toBe(12);
 
+    // The width of many iPhones.
+    await page.resize(375);
+    const [left, right] = places();
+    expect(left.top).toBe(right.top);
+
     await page.resize(320);
     const [above, below] = places();
     expect(below.top).toBeGreaterThan(above.bottom);
@@ -162,7 +167,7 @@ describe('The form of a grinder, as it is drawn', () => {
       [{ kind: 'number', step: 0.25, min: 0, max: 1999.75 }, '1999,75'],
     ] as const) {
       await open({ grind_scale });
-      for (const width of [320, 390]) {
+      for (const width of [320, 375, 390]) {
         for (const size of [100, 130, 150, 200]) {
           await page.resize(width, size);
           const field = page.all<HTMLInputElement>('.parts input')[1];
