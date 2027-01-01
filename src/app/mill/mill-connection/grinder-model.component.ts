@@ -44,7 +44,7 @@ import { modelChanges } from './grinder-texts';
               <span class="visually-hidden">{{ change.said }}</span>
               <span aria-hidden="true"
                 >{{ change.before }}
-                <ion-icon name="arrow-forward-outline" [flipRtl]="true" />
+                <ion-icon name="arrow-forward-outline" [flipRtl]="true" />&ngsp;
                 <b>{{ change.after }}</b></span
               >
             </dd>

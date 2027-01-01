@@ -76,6 +76,19 @@ ion-content {
   }
 }
 
+.how {
+  @include what-becomes-of-it;
+}
+
+.entry.below {
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+// Beside the name, whatever follows below it.
+.rename > .arrow {
+  align-self: flex-start;
+}
+
 .title {
   display: block;
   font-weight: 500;
@@ -117,10 +130,15 @@ ion-content {
   }
 }
 
+// What it holds is small beside its heading, whose size it has from here.
 .trouble {
+  padding-block: calc(var(--bq-space-1) * 1.25);
+  font-size: var(--bq-type-body);
+
   app-more-row {
     --more-row-inset: var(--bq-section-pad);
-    font-size: var(--bq-type-body);
+    --bq-type-body: var(--bq-type-caption);
+    font-size: inherit;
     font-weight: 600;
   }
 }

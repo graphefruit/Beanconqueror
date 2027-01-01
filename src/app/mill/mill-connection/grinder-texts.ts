@@ -121,7 +121,8 @@ export function modelChanges(
       speeds.map(({ key, params }) => t(key, params)),
       speeds.map(({ said, params }) => t(said, params)),
     ),
-    change('MILL_FEED', [
+    // It has a place to be broken at in a narrow column.
+    change('BREW_FIELD.MILL_FEED', [
       onOff(hasAdjustableFeed(mill)),
       onOff(hasAdjustableFeed(taken)),
     ]),

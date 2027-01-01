@@ -100,6 +100,16 @@ app-detail-group:not(.rows) .part {
   padding: 0;
 }
 
+// A sentence below the values that a grinder reports, as small as the line below each.
+@mixin what-becomes-of-it {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-section-pad);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  hyphens: manual;
+}
+
 // A sentence at the end of a card, and one on the page between the cards.
 .note,
 .aside {

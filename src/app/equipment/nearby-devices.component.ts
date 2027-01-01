@@ -253,6 +253,10 @@ export class NearbyDevicesComponent<
   /** What kind of device it is, below the name of each. */
   public readonly kindName = input.required<string>();
   public readonly texts = input.required<NearbyTexts>();
+  /** What has to be over before the search begins, which is no part of its time. */
+  public readonly waitsFor = input<() => Promise<void>>(() =>
+    Promise.resolve(),
+  );
   /** Searches once for each subscription. */
   public readonly search = input.required<() => Observable<D>>();
   /** How many seconds connecting takes at most, where that is to be told. */
@@ -387,6 +391,10 @@ export class NearbyDevicesComponent<
     if (problem) {
       this.searching.set(false);
       this.blocked.set(this.access.told(problem));
+      return;
+    }
+    await this.waitsFor()();
+    if (run !== this.searchRun) {
       return;
     }
     this.running = this.search()()

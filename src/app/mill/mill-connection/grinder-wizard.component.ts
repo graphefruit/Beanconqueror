@@ -200,6 +200,7 @@ export class GrinderWizardComponent implements OnInit {
 
   protected readonly nearbyTexts = GRINDER_NEARBY_TEXTS;
   protected readonly search = () => this.link.search();
+  protected readonly waitsFor = () => this.link.ready();
   protected readonly ownerNote = computed(() => {
     const ownerOfDevice = this.ownerOfDevice();
     return (device: NearbyDevice): string => {

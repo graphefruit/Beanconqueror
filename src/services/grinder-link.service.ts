@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable } from '@angular/core';
 
-import { defer, from, Observable, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { BluetoothTypes, GrinderType } from '../classes/devices/types';
 import { DeviceState } from '../stores/devices/device-state';
@@ -55,17 +55,17 @@ export class GrinderLink {
 
   /**
    * The grinders nearby. One that is connected tells nobody of itself any more, so it
-   * is there at once. The scale comes first as the app connects what it knows.
+   * is there at once. The search takes the scan from every other one, see `ready()`.
    */
   public search(): Observable<NearbyGrinder> {
-    return defer(() => from(this.state.startConnectionDone())).pipe(
-      switchMap(
-        () =>
-          this.bluetooth.scanForDevicesAndReport(
-            BluetoothTypes.GRINDER,
-          ) as Observable<NearbyGrinder>,
-      ),
-    );
+    return this.bluetooth.scanForDevicesAndReport(
+      BluetoothTypes.GRINDER,
+    ) as Observable<NearbyGrinder>;
+  }
+
+  /** Once the app has connected what it knows after its start, the scale above all. */
+  public ready(): Promise<void> {
+    return this.state.startConnectionDone();
   }
 
   /** Connects the one the user has picked, which need not be stored yet. */

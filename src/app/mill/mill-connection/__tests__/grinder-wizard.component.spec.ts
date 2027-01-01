@@ -137,6 +137,18 @@ describe('GrinderWizardComponent', () => {
       expect(screen.button(NAME)).toBeDefined();
     });
 
+    it('waits for what the app connects after its start, which is no part of its time', async () => {
+      await screen.start({ [MOTTO]: MODEL });
+      screen.appConnects(true);
+      await screen.show(GrinderWizardComponent, { uuid: MOTTO });
+      await screen.go(SEARCH_MS);
+      expect(screen.radio.scannedAt).toEqual([]);
+      expect(screen.shows('GRINDER.SEARCH_HINT')).toBeTrue();
+      screen.appConnects(false);
+      await screen.go();
+      expect(screen.button(NAME)).toBeDefined();
+    });
+
     it('starts nothing once the wizard is closed', async () => {
       screen.radio.around.clear();
       await open(MOTTO);
@@ -376,7 +388,7 @@ describe('GrinderWizardComponent', () => {
         ['MILL_MODEL', 'GRINDER.MODEL_NONE Bookoo Motto 80'],
         ['MILL_SCALE', 'MILL_SCALE_SUMMARY_TEXT µm 0 to 1000'],
         ['MILL_SPEED', 'MILL_DETAIL_OFF 500–1,500 rpm'],
-        ['MILL_FEED', 'MILL_DETAIL_OFF MILL_DETAIL_ON'],
+        ['BREW_FIELD.MILL_FEED', 'MILL_DETAIL_OFF MILL_DETAIL_ON'],
       ]);
       expect(
         screen.element.querySelector('.keeps').textContent.trim().split(/\s+/),

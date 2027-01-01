@@ -22,6 +22,11 @@ ion-content {
   }
 }
 
+// As small as the line below a value.
+.how {
+  @include what-becomes-of-it;
+}
+
 ion-footer {
   background: var(--bq-surface-page);
 }

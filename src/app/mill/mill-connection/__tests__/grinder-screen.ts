@@ -36,6 +36,7 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { MillActionRunner } from '../../../../stores/mills/mill-action-runner';
 import { MillCommands } from '../../../../stores/mills/mill-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -301,6 +302,11 @@ export class GrinderScreen {
   public async forgetElsewhere(uuid: string): Promise<void> {
     await TestBed.inject(MillCommands).forgetGrinder(uuid);
     await this.go();
+  }
+
+  /** The app connects its saved devices after the start. */
+  public appConnects(isRunning: boolean): void {
+    TestBed.inject(DeviceState).setStartConnectionRunning(isRunning);
   }
 
   public background(): void {
