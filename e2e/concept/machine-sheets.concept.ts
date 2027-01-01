@@ -26,9 +26,9 @@ const SHEETS: Record<string, SheetCheck> = {
     frame: 'machine-address',
     framePage: true,
     app: {
-      field: 'app-machine-address .m-field',
-      intro: 'app-machine-address .m-intro',
-      primary: 'ion-footer .m-primary',
+      field: 'app-machine-address app-cell',
+      intro: 'app-machine-address .hint',
+      primary: 'ion-footer ion-button',
     },
     inFrame: {
       field: '.bq-field',
@@ -41,8 +41,8 @@ const SHEETS: Record<string, SheetCheck> = {
     app: {
       steps: 'ion-content :is(ul, ol)',
       step: 'ion-content :is(ul, ol) li',
-      intro: 'ion-content .m-intro',
-      again: 'ion-content .m-btnrow .m-outline',
+      intro: 'ion-content .aside',
+      again: 'ion-content .again',
     },
     inFrame: {
       steps: `${DIALOG} .tlist`,
@@ -89,11 +89,11 @@ const SHEETS: Record<string, SheetCheck> = {
     frame: 'machine-search',
     framePage: true,
     app: {
-      sectionTitle: 'ion-content h2.bq-section-title',
-      card: 'ion-content .m-card',
-      buttons: 'ion-content .m-btnrow',
-      intro: 'ion-content .m-intro',
-      primary: 'ion-footer .m-primary',
+      sectionTitle: 'ion-content app-detail-group h3',
+      card: 'ion-content app-detail-group',
+      buttons: 'ion-content .keys',
+      intro: 'ion-content .aside',
+      primary: 'ion-footer ion-button',
     },
     inFrame: {
       sectionTitle: '.sc h2.bq-section-title',
