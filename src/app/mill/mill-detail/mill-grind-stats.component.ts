@@ -406,26 +406,6 @@ export class MillGrindStatsComponent {
       installed: this.installed(),
     }).map((section) => {
       const place = `${this.mill().config.uuid}\u0000${section.burr}`;
-      const linesOf = (rows: readonly GrindStatRow[]) =>
-        rows.map((row) => this.texts().row(row, section.name));
-      const folded = (
-        name: string,
-        heading: string,
-        rows: readonly GrindStatRow[],
-      ) => {
-        const key = `${place}\u0000${name}`;
-        return {
-          key,
-          heading: this.t(heading),
-          said: this.texts().counted(
-            `MILL_STATS_${name}_SCREEN_READER`,
-            rows.length,
-          ),
-          isFrozen: name === 'FROZEN',
-          isOpen: folds.get(key) ?? false,
-          lines: linesOf(rows),
-        };
-      };
       const key = `${place}\u0000\u0000${chosen}`;
       const count =
         section.open.length + section.more.length + section.frozen.length;
@@ -451,14 +431,44 @@ export class MillGrindStatsComponent {
           },
         ),
         isOpen: folds.get(key) ?? section.startsOpen,
-        lines: linesOf(section.open),
+        lines: this.linesOf(section, section.open),
         folded: [
-          folded('MORE', 'MILL_STATS_MORE', section.more),
-          folded('FROZEN', 'FROZEN_BEANS', section.frozen),
+          this.folded(section, place, 'MORE', 'MILL_STATS_MORE'),
+          this.folded(section, place, 'FROZEN', 'FROZEN_BEANS'),
         ].filter((part) => part.lines.length > 0),
       };
     });
   });
+
+  private linesOf(
+    section: StatSection,
+    rows: readonly GrindStatRow[],
+  ): StatLine[] {
+    return rows.map((row) => this.texts().row(row, section.name));
+  }
+
+  /** The further or the frozen beans of a section, which stands at `place`. */
+  private folded(
+    section: StatSection,
+    place: string,
+    name: 'MORE' | 'FROZEN',
+    heading: string,
+  ): FoldedLines {
+    const key = `${place}\u0000${name}`;
+    const isFrozen = name === 'FROZEN';
+    const rows = isFrozen ? section.frozen : section.more;
+    return {
+      key,
+      heading: this.t(heading),
+      said: this.texts().counted(
+        `MILL_STATS_${name}_SCREEN_READER`,
+        rows.length,
+      ),
+      isFrozen,
+      isOpen: this.view.folds().get(key) ?? false,
+      lines: this.linesOf(section, rows),
+    };
+  }
 
   protected readonly best = computed((): BestLine[] =>
     this.stats().bestBrews.map((brew) => this.texts().best(brew)),
