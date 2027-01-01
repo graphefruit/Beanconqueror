@@ -2057,7 +2057,7 @@
     "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "QR-Code und NFC",
     "BEAN_CODE_ACTION": {
-        "TITLE": "Bohne QR\/NFC-Code-Aktion",
+        "TITLE": "Beim Scannen",
         "START_BREW": "Brühung starten",
         "START_BREW_CHOOSE_PREPARATION": "Brühung starten und Zubereitung auswählen",
         "DETAIL": "Detailansicht",

@@ -27,6 +27,7 @@ import {
   chevronDownOutline,
   copyOutline,
   downloadOutline,
+  warningOutline,
 } from 'ionicons/icons';
 
 import { Device } from '@capacitor/device';
@@ -123,6 +124,10 @@ export class BeanInternalShareCodeGeneratorComponent {
   public readonly qrData = computed(() =>
     this.code() ? this.linkOfBean() + this.action() : '',
   );
+  /** The shown link in the parts between which it may break. */
+  protected readonly linkParts = computed(
+    () => this.qrData().match(/[^/_]+[/_]*/g) ?? [],
+  );
   public readonly imageSrc = signal('');
   /** "Write NFC tag" shows only where the device reads tags. */
   public readonly nfcState = signal<NfcState>('none');
@@ -133,6 +138,12 @@ export class BeanInternalShareCodeGeneratorComponent {
   >(undefined);
   protected readonly android = this.platform.is('android');
   private readonly outcome = viewChild<ElementRef<HTMLElement>>('outcome');
+  private readonly nfcRow = viewChild<unknown, ElementRef<HTMLElement>>(
+    'nfcRow',
+    {
+      read: ElementRef,
+    },
+  );
   private readonly injector = inject(Injector);
   /** Ends the wait for a tag once the page closes, so no later tag gets this code. */
   private write: AbortController | undefined;
@@ -143,6 +154,7 @@ export class BeanInternalShareCodeGeneratorComponent {
       chevronDownOutline,
       copyOutline,
       downloadOutline,
+      warningOutline,
     });
     inject(DestroyRef).onDestroy(() => this.write?.abort());
     void this.nfc.state().then((state) => this.nfcState.set(state));
@@ -190,7 +202,10 @@ export class BeanInternalShareCodeGeneratorComponent {
         value: this.action(),
       },
     );
-    if (chosen !== undefined) {
+    if (chosen !== undefined && chosen !== this.action()) {
+      // A tag gets the action that the sheet shows, and the outcome was for the old one.
+      this.write?.abort();
+      this.written.set(undefined);
       this.action.set(chosen);
     }
   }
@@ -214,6 +229,8 @@ export class BeanInternalShareCodeGeneratorComponent {
     this.written.set(undefined);
     if (this.android) {
       this.say('NFC_WRITE_HOLD', 'polite');
+      // At large text the hint is below the edge of the sheet.
+      revealAfterRender(this.injector, () => this.nfcRow()?.nativeElement);
     }
     const write = (this.write = new AbortController());
     const result = await this.nfc.writeUri(

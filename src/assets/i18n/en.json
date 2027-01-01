@@ -2057,7 +2057,7 @@
     "BLUETOOTH_SWITCH_DEVICE": "Switch device",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "QR code and NFC",
     "BEAN_CODE_ACTION": {
-        "TITLE": "Bean qr\/nfc code action",
+        "TITLE": "When scanned",
         "START_BREW": "Start brew",
         "START_BREW_CHOOSE_PREPARATION": "Start brew and choose preparation",
         "DETAIL": "Detail view",

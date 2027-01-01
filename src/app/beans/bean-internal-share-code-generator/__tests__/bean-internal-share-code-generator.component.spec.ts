@@ -378,6 +378,65 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     await fixture.whenStable();
 
     expect(outcome()).toBe('The tag is write-protected. Use another tag.');
+    // Red is not the only mark of it.
+    const sign = (fixture.nativeElement as HTMLElement).querySelector(
+      '.nfc-result ion-icon',
+    );
+    expect(sign?.getAttribute('name')).toBe('warning-outline');
+    expect(sign?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  async function choose(action: BEAN_CODE_ACTION): Promise<void> {
+    answer = { data: action, role: 'choose' };
+    actionField().click();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  it('stops waiting for a tag when another action is chosen, which the tag would not get', async () => {
+    const component = await open();
+    void component.writeNFC();
+    await fixture.whenStable();
+
+    await choose(BEAN_CODE_ACTION.DETAIL);
+
+    expect(nfc.present({})).toBeFalse();
+    expect(nfc.written).toEqual([]);
+    expect(component.writing()).toBeFalse();
+    expect(outcome()).toBe('');
+  });
+
+  it('keeps waiting when the same action is chosen again', async () => {
+    const component = await open();
+    void component.writeNFC();
+    await fixture.whenStable();
+
+    await choose(component.action());
+
+    expect(nfc.reading).toBeTrue();
+  });
+
+  it('takes the outcome away once another action is chosen', async () => {
+    const component = await open();
+    const writing = component.writeNFC();
+    nfc.present({});
+    await writing;
+    await fixture.whenStable();
+    expect(outcome()).toContain('NFC tag written');
+
+    await choose(BEAN_CODE_ACTION.DETAIL);
+
+    expect(outcome()).toBe('');
+  });
+
+  it('brings the row with its hint into view while it waits', async () => {
+    const scroll = spyOn(Element.prototype, 'scrollIntoView');
+    const component = await open();
+
+    void component.writeNFC();
+    await fixture.whenStable();
+
+    expect(scroll.calls.all().map(({ object }) => object)).toContain(nfcRow());
   });
 
   it('stays in reach while it waits for a tag and waits only once', async () => {
@@ -438,5 +497,28 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     await fixture.whenStable();
 
     expect(showErrorToast).toHaveBeenCalledOnceWith('BEAN_QR_CODE_NOT_SHARED');
+  });
+
+  it('breaks the shown link between its parts and never with a hyphen', async () => {
+    const component = await open();
+    component.action.set(BEAN_CODE_ACTION.START_BREW_CHOOSE_PREPARATION);
+    await fixture.whenStable();
+
+    const link = rows()[2].querySelector('.link');
+    expect(
+      link.innerHTML.replace(/<!--.*?-->/g, '').split(/<wbr[^>]*>/),
+    ).toEqual([
+      'beanconqueror://',
+      'int/',
+      'bean/',
+      '3E95E1/',
+      'START_',
+      'BREW_',
+      'CHOOSE_',
+      'PREPARATION',
+      '',
+    ]);
+    expect(link.textContent).toBe(component.qrData());
+    expect(getComputedStyle(link).hyphens).toBe('none');
   });
 });

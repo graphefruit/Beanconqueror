@@ -7,8 +7,9 @@ ion-content {
   margin: var(--bq-space-3) var(--bq-gutter) 0;
 }
 
-// As high as the largest of the codes, so the rows below it stay where they are
-// when another action makes it larger, and before it is drawn.
+// As high as the largest of the codes, so it moves nothing when it is drawn or
+// when another action makes it larger. A longer name or link of an action may
+// still take one more line.
 .code {
   display: grid;
   place-items: center;
@@ -44,7 +45,29 @@ ion-label {
   white-space: normal;
 }
 
+// The row with and without its hint in the same place; the higher one counts.
+.nfc-row {
+  // Clear of the home bar when it is scrolled into view.
+  scroll-margin-block-end: var(--bq-sheet-inset);
+
+  ion-label {
+    display: grid;
+    align-items: center;
+  }
+
+  ion-label > div {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .room {
+    visibility: hidden;
+  }
+}
+
+// A hyphen would read as a part of the link: it breaks between its parts.
 .link {
+  hyphens: none;
   overflow-wrap: anywhere;
 }
 
@@ -61,7 +84,18 @@ ion-label {
     line-height: var(--bq-leading-body);
   }
 
+  ion-icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    // In the middle of the first line, also where the text takes two.
+    margin-block: calc((1rem * var(--bq-leading-body) - 1.25rem) / 2);
+    color: inherit;
+  }
+
   &.failed p {
+    display: flex;
+    gap: var(--bq-space-2);
     color: var(--bq-text-accent);
     font-weight: 600;
   }
@@ -70,16 +104,8 @@ ion-label {
 // ✓ "NFC tag written" heads the outcome, as after scanning a pack.
 .nfc-result .nfc-title {
   display: flex;
-  align-items: center;
   gap: var(--bq-space-2);
   font-weight: 700;
-
-  ion-icon {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    color: var(--bq-text-primary);
-  }
 }
 
 .nfc-result .nfc-help {

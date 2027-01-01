@@ -2,7 +2,7 @@ import type { ClipboardPlugin } from '@capacitor/clipboard';
 import { devices, type Locator, type Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { doubleTextSize, expectNoAxeViolations } from './support/axe';
+import { doubleTextSize, expectNoAxeViolations, settle } from './support/axe';
 import { BEANS } from './support/bean-data';
 import { beanAction, startWithBeans, storedBean } from './support/beans';
 import { fakeNfc } from './support/scan';
@@ -49,7 +49,7 @@ test('the code of a bean is made for an action, copied as a link and written to 
   expect(code).toMatch(/^[0-9A-Z]{6}$/);
 
   const action = page.getByRole('button', {
-    name: /^Bean qr\/nfc code action/,
+    name: /^When scanned/,
   });
   await expect(action).toContainText('Start brew');
   await action.click();
@@ -102,6 +102,24 @@ test('without NFC there is no row for it, and every row is one button', async ({
   ).toHaveCount(0);
 });
 
+/** The parts of the open sheet whose text or picture is wider than its place or the screen. */
+function cutOff(page: Page): Promise<string[]> {
+  return page.getByRole('dialog').evaluate((sheet) =>
+    [...sheet.querySelectorAll<HTMLElement>('*')]
+      .filter((part) => part.getClientRects().length > 0)
+      .filter((part) => {
+        const { left, right } = part.getBoundingClientRect();
+        return (
+          left < 0 ||
+          right > window.innerWidth ||
+          (getComputedStyle(part).display !== 'inline' &&
+            part.scrollWidth > part.clientWidth + 1)
+        );
+      })
+      .map((part) => `${part.tagName} ${part.className}`),
+  );
+}
+
 test('on the smallest phone at 200 % nothing of the sheet is cut off', async ({
   page,
   native,
@@ -112,10 +130,41 @@ test('on the smallest phone at 200 % nothing of the sheet is cut off', async ({
   await openCodeSheet(page);
   await doubleTextSize(page);
 
-  for (const name of ['Download QR code', 'Write NFC tag', 'Copy link']) {
-    await row(page, name).scrollIntoViewIfNeeded();
-    const box = (await row(page, name).boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(320);
-  }
+  await page.getByRole('button', { name: /^When scanned/ }).click();
+  await page
+    .getByRole('radio', { name: 'Start brew and choose preparation' })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('img', { name: /^QR code of/ })).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
+
+  await row(page, 'Write NFC tag').click();
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Hold your phone' }),
+  ).toBeInViewport({ ratio: 1 });
+  await native.emit('CapacitorNfc', 'nfcEvent', { type: 'ndef', tag: {} });
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'NFC tag written' }),
+  ).toBeInViewport();
+  expect(await cutOff(page)).toEqual([]);
+});
+
+test('the row to write a tag keeps its place while it waits for one', async ({
+  page,
+  native,
+}) => {
+  await fakeNfc(native, 'NFC_OK');
+  await startWithBeans(page);
+  await openCodeSheet(page);
+  await expect(page.getByRole('img', { name: /^QR code of/ })).toBeVisible();
+  await settle(page);
+  const before = await row(page, 'Write NFC tag').boundingBox();
+
+  await row(page, 'Write NFC tag').click();
+  await expect(
+    row(page, 'Write NFC tag Hold your phone to the tag.'),
+  ).toBeVisible();
+  await settle(page);
+
+  expect(await row(page, 'Write NFC tag').boundingBox()).toEqual(before);
 });

@@ -11,7 +11,12 @@
             {{ 'NFC_WRITTEN' | translate }}
           </p>
         }
-        <p>{{ outcome.text | translate }}</p>
+        <p>
+          @if (!outcome.ok) {
+            <ion-icon name="warning-outline" aria-hidden="true" />
+          }
+          {{ outcome.text | translate }}
+        </p>
         @if (outcome.ok) {
           <p class="nfc-help">{{ 'NFC_WRITTEN_HELP' | translate }}</p>
         }
@@ -38,13 +43,22 @@
       </ion-item>
       @if (nfcState() !== 'none') {
         <!-- Not disabled while it waits for a tag, which would take the focus from it. -->
-        <ion-item button [detail]="false" (click)="writeNFC()">
+        <ion-item #nfcRow class="nfc-row" button [detail]="false" (click)="writeNFC()">
           <!-- There is no sign for NFC but its word. -->
           <span class="sign" slot="start" aria-hidden="true">NFC</span>
           <ion-label>
-            <span class="name">{{ 'NFC.WRITE_NFC_TAG' | translate }}</span>
-            @if (writing() && android) {
-              <p class="bq-state bq-state--value nfc-hold">{{ 'NFC_WRITE_HOLD' | translate }}</p>
+            <div>
+              <span class="name">{{ 'NFC.WRITE_NFC_TAG' | translate }}</span>
+              @if (writing() && android) {
+                <p class="bq-state bq-state--value nfc-hold">{{ 'NFC_WRITE_HOLD' | translate }}</p>
+              }
+            </div>
+            @if (android) {
+              <!-- Keeps the room of the hint, so the row does not grow under the finger. -->
+              <div class="room" aria-hidden="true">
+                <span class="name">{{ 'NFC.WRITE_NFC_TAG' | translate }}</span>
+                <p class="bq-state bq-state--value">{{ 'NFC_WRITE_HOLD' | translate }}</p>
+              </div>
             }
           </ion-label>
         </ion-item>
@@ -54,7 +68,7 @@
         <ion-label>
           <span class="name">{{ 'BEAN_CODE_LINK_COPY' | translate }}</span>
           <!-- Spelled out letter by letter it would only hold up who listens. -->
-          <p class="bq-state bq-state--value link" aria-hidden="true" dir="ltr">{{ linkOfBean() }}<wbr />{{ action() }}</p>
+          <p class="bq-state bq-state--value link" aria-hidden="true" dir="ltr">@for (part of linkParts(); track $index) {{{ part }}<wbr />}</p>
         </ion-label>
       </ion-item>
     </ion-list>
