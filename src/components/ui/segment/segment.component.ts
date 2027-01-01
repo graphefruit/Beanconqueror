@@ -116,6 +116,13 @@ export class SegmentComponent<T> {
     });
   }
 
+  /** Focuses the option Tab reaches, e.g. after a question about it was cancelled. */
+  public focus(): void {
+    this.buttons()
+      .find(({ nativeElement }) => nativeElement.tabIndex === 0)
+      ?.nativeElement.focus();
+  }
+
   protected choose(value: T): void {
     this.value.set(
       this.deselectable() && value === this.value() ? null : value,

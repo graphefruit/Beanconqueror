@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { HeadSaveComponent } from '../head-save.component';
 
 @Component({
@@ -121,6 +123,21 @@ describe('HeadSaveComponent', () => {
 
     expect(key().textContent.trim()).toBe('Next');
     expect(key().getAttribute('aria-label')).toBe('Next: connect');
+  });
+
+  it('has a spoken name that begins with the word on it, as voice control asks', async () => {
+    const translate = TestBed.inject(TranslateService);
+    host.label.set('NEXT');
+    host.say.set('PREPARATION_FORM_SAVE_CONNECT');
+    for (const [language, texts] of Object.entries({ de, en })) {
+      translate.setTranslation(language, texts);
+      translate.use(language);
+      await render();
+
+      const word = key().textContent.trim();
+      expect(word).toBe(texts.NEXT);
+      expect(key().getAttribute('aria-label')).toMatch(`^${word}\\b.+`);
+    }
   });
 
   it('is off while something is missing', async () => {

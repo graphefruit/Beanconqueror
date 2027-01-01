@@ -227,7 +227,7 @@ describe('CellGridComponent', () => {
   it('moves no box for a long text, neither while it is typed nor as the field is left: it wraps', async () => {
     host.names.set(['Type', 'Dose']);
     await render();
-    const field = element().querySelector('input');
+    const field = element().querySelector('textarea');
     const [box] = boxes();
     field.focus();
     field.value = 'Doppelter Ristretto mit viel Milch';
@@ -396,11 +396,39 @@ describe('CellGridComponent', () => {
       expect(inBox(tools, '.bq-pick-value').right).toBeGreaterThanOrEqual(
         inBox(tools, 'ion-icon').right + 20,
       );
-      // The value beside it stands on the same lower edge.
-      for (const box of [tools, water]) {
-        expect(inBox(box, '.bq-pick-line').bottom).toBeCloseTo(5, 0);
-        expect(inBox(box, 'ion-icon').bottom).toBeCloseTo(7, 0);
-      }
+      expect(inBox(tools, '.bq-pick-line').bottom).toBeCloseTo(5, 0);
+      expect(inBox(tools, 'ion-icon').bottom).toBeCloseTo(7, 0);
+      const shortValue = () => [
+        inBox(water, '.bq-pick-line').bottom,
+        inBox(water, 'ion-icon').bottom,
+      ];
+
+      // The form of a brew keeps the value beside it on the same lower edge.
+      element().style.setProperty('--bq-words-place', 'stretch');
+      expect(shortValue()[0]).toBeCloseTo(5, 0);
+      expect(shortValue()[1]).toBeCloseTo(7, 0);
+    });
+
+    it('keeps a short value and its sign right below the name where its neighbour is higher, as a word that is typed', async () => {
+      host.names.set(['Type']);
+      host.picks.set([WATER]);
+      await render();
+      const [cell, pick] = boxes();
+      const middle = (box: HTMLElement, selector: string) => {
+        const { top, height } = box
+          .querySelector(selector)
+          .getBoundingClientRect();
+        return top + height / 2 - box.getBoundingClientRect().top;
+      };
+      const place = middle(pick, '.bq-pick-value');
+      const sign = inBox(pick, 'ion-icon').top;
+      expect(place).toBeCloseTo(middle(cell, '.value'), 0);
+
+      host.type.set('Ethiopia Gesha Village Lot 74 Anaerobic');
+      await render();
+      expect(pick.offsetHeight).toBeGreaterThan(80);
+      expect(middle(pick, '.bq-pick-value')).toBeCloseTo(place, 1);
+      expect(inBox(pick, 'ion-icon').top).toBeCloseTo(sign, 1);
     });
 
     it('shows the focus as a ring around the whole box', () => {
