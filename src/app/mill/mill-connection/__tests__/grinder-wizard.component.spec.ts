@@ -408,11 +408,7 @@ describe('GrinderWizardComponent', () => {
       screen.db.failingWrites.add('MILL');
       await screen.press('PREPARATION_MACHINE_DONE');
       const isSaving = () =>
-        (
-          screen.button('PREPARATION_MACHINE_DONE') as HTMLElement & {
-            disabled: boolean;
-          }
-        ).disabled;
+        screen.button('PREPARATION_MACHINE_DONE').ariaBusy === 'true';
       await screen.until(() => !isSaving());
       expect(screen.dismiss).not.toHaveBeenCalled();
       expect(screen.shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();
