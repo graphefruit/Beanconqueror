@@ -23,7 +23,12 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cameraOutline, closeOutline, trashOutline } from 'ionicons/icons';
+import {
+  cameraOutline,
+  closeOutline,
+  imagesOutline,
+  trashOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -204,7 +209,7 @@ export class AiImportPage {
   );
 
   public constructor() {
-    addIcons({ cameraOutline, closeOutline, trashOutline });
+    addIcons({ cameraOutline, closeOutline, imagesOutline, trashOutline });
     this.destroyRef.onDestroy(() => {
       this.runs++;
       this.abort?.abort();
@@ -262,7 +267,16 @@ export class AiImportPage {
     }
   }
 
-  /** The tile "Add photo": the same choice as the photos of a form. */
+  /** "Clipboard" of the empty page; without an image in it, it says so itself. */
+  protected async paste(): Promise<void> {
+    try {
+      this.added(await this.uiImage.photoFromClipboard());
+    } catch (error) {
+      this.uiImage.reportPhotoNotAdded(error);
+    }
+  }
+
+  /** "Add photo": the same choice as the photos of a form. */
   protected async add(): Promise<void> {
     this.added(await this.uiImage.pickPhotos());
   }

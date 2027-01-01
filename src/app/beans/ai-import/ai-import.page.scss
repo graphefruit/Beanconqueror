@@ -5,56 +5,85 @@
   padding-block-end: var(--bq-space-8);
 }
 
-// Photos in two columns, large enough to read the label (no gallery: the
-// photos are collected here); four on a tablet, one at large text on a
-// narrow phone.
+// While it waits the head goes on below the title: the logo, what goes on and how long
+// that takes; its red line lies in the last 2.
+.progress {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 3.5);
+  padding: calc(var(--bq-space-1) / 2) var(--bq-head-edge)
+    calc(var(--bq-space-1) * 3.5);
+
+  > div {
+    min-width: 0;
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--bq-text-primary);
+    font-size: var(--bq-type-detail-name);
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+  }
+
+  p {
+    margin: calc(var(--bq-space-1) / 2) 0 0;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+  }
+}
+
 .photos {
   container-type: inline-size;
-  margin: 0 var(--bq-gutter);
-}
+  padding: var(--bq-section-before) var(--bq-section-pad)
+    var(--bq-section-after);
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--bq-space-3);
-}
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--bq-space-1) * 2.25);
+    margin: 0 0 var(--bq-space-3);
+    font-size: var(--bq-type-section);
+    font-weight: 700;
+    line-height: 1.2;
 
-// The photos join the grid of the tile "Add photo"; the role keeps the list.
-.grid > ul {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+    ion-icon {
+      flex: none;
+      width: 1.375rem;
+      height: 1.375rem;
+      color: var(--bq-brass);
+    }
+  }
+
+  // In two columns, four on a tablet.
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--bq-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 }
 
 @container (min-width: 40rem) {
-  .grid {
+  .photos ul {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@container (max-width: 17rem) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.grid li {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .tile {
+  min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--bq-card-edge);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
+  border: 1px solid var(--bq-border-field);
+  border-radius: var(--bq-radius-tile);
 }
 
 .picture {
-  display: flex;
-  aspect-ratio: 3 / 4;
+  display: block;
+  aspect-ratio: 4 / 3;
   background: var(--bq-surface-icon);
 }
 
@@ -63,11 +92,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--bq-space-1);
   min-height: var(--bq-touch-target);
   padding-inline-start: var(--bq-space-3);
-  font-size: var(--bq-type-caption);
-  color: var(--bq-text-secondary);
+  font-weight: 700;
 }
 
 .remove {
@@ -77,72 +104,54 @@
   min-height: var(--bq-touch-target);
   border: 0;
   background: transparent;
-  color: var(--bq-text-secondary);
-  font-size: 1.25rem;
-}
-
-// The tile "Add photo" is built as a photo tile: a 3 : 4 field and the room
-// of the bar below it, the same 1 of edge; its outline is drawn inside.
-.add {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--bq-radius-card);
-  box-shadow: inset 0 0 0 1.5px var(--bq-border-strong);
-  background: transparent;
   color: var(--bq-text-primary);
-  font: inherit;
-  font-weight: 600;
+  font-size: var(--bq-space-6);
 }
 
-.face {
-  display: flex;
-  box-sizing: border-box;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--bq-space-2);
-  aspect-ratio: 3 / 4;
-  padding: var(--bq-space-2);
-  text-align: center;
-  overflow-wrap: anywhere;
-
-  // The size of the picture, not of the text: the tile stays small at large text.
-  ion-icon {
-    width: 28px;
-    height: 28px;
-  }
-}
-
-.room {
+ion-button.add.bq-secondary {
+  display: block;
   min-height: var(--bq-touch-target);
-}
+  margin-block-start: var(--bq-space-2);
+  font-size: 0.9375rem;
 
-// At large text the tile stands alone on its line: a low tile, not a page.
-:host(.bq-large) {
-  .face {
-    aspect-ratio: auto;
-    min-height: 96px;
-  }
-
-  .room {
-    display: none;
+  ion-icon {
+    margin-inline: 0 var(--bq-space-2);
+    font-size: calc(var(--bq-space-1) * 5);
   }
 }
 
 .hint {
-  margin: var(--bq-space-2) var(--bq-gutter) 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+  margin: var(--bq-space-2) 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
   color: var(--bq-text-secondary);
 }
 
-// Both buttons of the empty page alike, 20 wide at most, 12 apart, centred;
+// The steps from edge to edge of the card, below them the photos, only to look at.
+.photos.waiting {
+  padding: 0;
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+
+  .tile {
+    border: 0;
+  }
+
+  .picture {
+    width: calc(var(--bq-space-1) * 19);
+    aspect-ratio: 1;
+  }
+}
+
+// The buttons of the empty page alike, 20 wide at most, 12 apart, centred;
 // the empty state keeps no room for an add button here.
 app-empty-state,
-.choose {
+.ways {
   max-width: calc(20rem + 2 * var(--bq-gutter));
   margin-inline: auto;
 }
@@ -151,7 +160,7 @@ app-empty-state {
   padding-block-end: 0;
 }
 
-.choose {
+.ways {
   margin-block-start: var(--bq-space-3);
   padding: 0 var(--bq-gutter);
 
@@ -160,13 +169,8 @@ app-empty-state {
   }
 }
 
-.group {
-  margin-block-start: var(--bq-space-4);
-  padding: 0;
-}
-
-.group.page {
-  padding: var(--bq-space-3) var(--bq-space-4);
+.page {
+  padding: var(--bq-space-3) var(--bq-section-pad);
 }
 
 .page-hint {
@@ -180,44 +184,18 @@ app-empty-state {
   }
 }
 
+.attach {
+  padding: 0;
+}
+
 .toggle {
   // Label and switch in the middle of the row.
   display: grid;
+  box-sizing: border-box;
   align-items: center;
-  min-height: var(--bq-touch-target);
-  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
-}
-
-// Waiting: the logo, the steps and how long it takes.
-.wait {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding-block-start: var(--bq-space-8);
-
-  app-busy-mark {
-    align-self: center;
-  }
-
-  h2 {
-    margin: var(--bq-space-2) var(--bq-gutter);
-    font-size: var(--bq-type-subhead);
-    font-weight: 700;
-    text-align: center;
-  }
-
-  .hint {
-    text-align: center;
-  }
-}
-
-:host(.bq-large) .wait {
-  padding-block-start: var(--bq-space-3);
-}
-
-// Its lines go from edge to edge of the card.
-app-step-list.steps {
-  padding: 0;
+  min-height: var(--bq-row-height);
+  // Ionic keeps its label off the edges above and below.
+  padding: 0 var(--bq-section-pad);
 }
 
 // Without a photo the main action looks off but stays reachable.
@@ -225,8 +203,12 @@ ion-button.start.off {
   opacity: 0.5;
 }
 
+ion-footer {
+  border-block-start: 1px solid var(--bq-border-subtle);
+}
+
 .foot {
-  padding: var(--bq-space-2) var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
 }
 
 // × while it waits: its room is kept, it is not shown or reached.

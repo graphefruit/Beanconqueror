@@ -64,9 +64,12 @@ describe('AiImportPage', () => {
     takePhoto: jasmine.Spy;
     choosePhoto: jasmine.Spy;
     pickPhotos: jasmine.Spy;
+    photoFromClipboard: jasmine.Spy;
     reportPhotoNotAdded: jasmine.Spy;
     deletePhoto: jasmine.Spy;
   };
+  /** Reads a photo from the disk. */
+  let getInternalFileSrc: jasmine.Spy;
   let back: (() => void) | undefined;
   const settings = signal({
     ai_provider: AI_PROVIDER_ENUM.OPENAI,
@@ -96,9 +99,13 @@ describe('AiImportPage', () => {
       takePhoto: jasmine.createSpy('takePhoto').and.resolveTo('new.jpg'),
       choosePhoto: jasmine.createSpy('choosePhoto').and.resolveTo(['lib.jpg']),
       pickPhotos: jasmine.createSpy('pickPhotos').and.resolveTo(['pick.jpg']),
+      photoFromClipboard: jasmine
+        .createSpy('photoFromClipboard')
+        .and.resolveTo(['clip.jpg']),
       reportPhotoNotAdded: jasmine.createSpy('reportPhotoNotAdded'),
       deletePhoto: jasmine.createSpy('deletePhoto').and.resolveTo(),
     };
+    getInternalFileSrc = jasmine.createSpy('src').and.resolveTo('');
     back = undefined;
     ask = spyOn(AiImportProblemSheetComponent, 'ask').and.resolveTo(undefined);
     TestBed.configureTestingModule({
@@ -131,7 +138,7 @@ describe('AiImportPage', () => {
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
         {
           provide: UIFileHelper,
-          useValue: { getInternalFileSrc: () => Promise.resolve('') },
+          useValue: { getInternalFileSrc },
         },
         {
           provide: Platform,
@@ -244,7 +251,7 @@ describe('AiImportPage', () => {
       ).toBe('ai-import-photos');
       expect(labels('async-image[role="img"]')).toEqual(['Photo 1 of 1']);
       expect(labels('button.remove')).toEqual(['Remove photo 1']);
-      expect(text('button.add')).toBe('Add Photo');
+      expect(text('.add')).toBe('Add Photo');
       expect(text('ion-toggle')).toBe('Attach photos to bean');
       expect(
         element().querySelector<HTMLIonToggleElement>('ion-toggle')?.checked,
@@ -255,20 +262,20 @@ describe('AiImportPage', () => {
       await open(['a.jpg', 'b.jpg']);
 
       expect(element().querySelectorAll('ul li').length).toBe(2);
-      expect(element().querySelector('ul button.add')).toBeNull();
-      expect(element().querySelector('.grid > button.add')).not.toBeNull();
+      expect(element().querySelector('ul .add')).toBeNull();
+      expect(element().querySelector('ul + .add')).not.toBeNull();
     });
 
     it('adds photos through the choice of the form, up to four', async () => {
       uiImage.pickPhotos.and.resolveTo(['b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']);
       await open(['a.jpg']);
 
-      click('button.add');
+      click('.add');
       await settle();
 
       expect(uiImage.pickPhotos).toHaveBeenCalledTimes(1);
       expect(text('#ai-import-photos')).toBe('Photos · 4 of 4');
-      expect(element().querySelector('button.add')).toBeNull();
+      expect(element().querySelector('.add')).toBeNull();
       expect(text('.hint.full')).toBe('More than 4 photos are not possible.');
       expect(deleted()).toEqual(['e.jpg']);
       expect(said()).toContain('Photo 4 added');
@@ -343,7 +350,7 @@ describe('AiImportPage', () => {
 
       expect(text('app-empty-state')).toContain('No photo yet.');
       expect(text('app-empty-state ion-button')).toBe('Take photo');
-      expect(text('.choose ion-button')).toBe('Choose from photos');
+      expect(text('.ways ion-button')).toBe('Choose from photos');
       const start = element().querySelector('.foot ion-button.start');
       // Ionic hands aria-disabled on to the button inside.
       expect(
@@ -386,7 +393,7 @@ describe('AiImportPage', () => {
       await open([]);
 
       element()
-        .querySelector('.choose ion-button')
+        .querySelector('.ways ion-button')
         ?.dispatchEvent(new Event('click'));
       await settle();
 
@@ -394,21 +401,52 @@ describe('AiImportPage', () => {
       expect(shots()).toEqual(['lib.jpg']);
     });
 
+    it('takes the first photo from the clipboard', async () => {
+      await open([]);
+      const paste = [
+        ...element().querySelectorAll<HTMLElement>('.ways ion-button'),
+      ].find((key) => key.textContent?.trim() === 'Clipboard');
+      expect(paste).toBeDefined();
+
+      paste?.click();
+      await settle();
+
+      expect(shots()).toEqual(['clip.jpg']);
+      expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
+      expect(said()).toContain('Photo 1 added');
+    });
+
+    it('stays as it is when the clipboard has no image, of which it is told there', async () => {
+      uiImage.photoFromClipboard.and.resolveTo([]);
+      await open([]);
+
+      element()
+        .querySelector<HTMLElement>('.ways ion-button:last-child')
+        ?.click();
+      await settle();
+
+      expect(uiImage.photoFromClipboard).toHaveBeenCalledTimes(1);
+      expect(shots()).toEqual([]);
+      expect(text('app-empty-state')).toContain('No photo yet.');
+    });
+
     it('says why a photo could not be added', async () => {
       const denied = new Error('User denied access to camera');
       uiImage.takePhoto.and.rejectWith(denied);
       uiImage.choosePhoto.and.rejectWith(denied);
+      uiImage.photoFromClipboard.and.rejectWith(denied);
       await open([]);
 
       element()
         .querySelector('app-empty-state ion-button')
         ?.dispatchEvent(new Event('click'));
-      element()
-        .querySelector('.choose ion-button')
-        ?.dispatchEvent(new Event('click'));
+      for (const key of element().querySelectorAll('.ways ion-button')) {
+        key.dispatchEvent(new Event('click'));
+      }
       await settle();
 
       expect(uiImage.reportPhotoNotAdded.calls.allArgs()).toEqual([
+        [denied],
         [denied],
         [denied],
       ]);
@@ -416,6 +454,78 @@ describe('AiImportPage', () => {
   });
 
   describe('"Start analysis"', () => {
+    const FOUR = ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'];
+
+    function pictures(): Element[] {
+      return [...element().querySelectorAll('async-image')];
+    }
+
+    it('keeps the photos in sight, only to look at, and reads none of them again', async () => {
+      cloudExtract.and.returnValue(new Promise(() => undefined));
+      await open(FOUR);
+      const before = pictures();
+      expect(before.length).toBe(4);
+      expect(getInternalFileSrc).toHaveBeenCalledTimes(4);
+
+      start();
+      await settle();
+
+      expect(text('#ai-import-wait')).toBe('Analysing');
+      expect(pictures()).toEqual(before);
+      expect(
+        element().querySelector('app-step-list')?.closest('.bq-card'),
+      ).toBe(before[0].closest('.bq-card'));
+      expect(element().querySelector('button.remove')).toBeNull();
+      expect(element().querySelector('.add')).toBeNull();
+      expect(element().querySelector('ion-toggle')).toBeNull();
+
+      click('.foot ion-button');
+      await settle();
+
+      expect(pictures()).toEqual(before);
+      expect(labels('button.remove').length).toBe(4);
+      expect(getInternalFileSrc).toHaveBeenCalledTimes(4);
+    });
+
+    it('shows its problem over the photos, which are the same', async () => {
+      cloudExtract.and.rejectWith(new Error('Failed to fetch'));
+      const answered = later<undefined>();
+      ask.and.returnValue(answered.promise);
+      await open(FOUR);
+      const before = pictures();
+
+      start();
+      await settle();
+
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(element().querySelector('#ai-import-wait')).toBeNull();
+      expect(pictures()).toEqual(before);
+      answered.resolve(undefined);
+      await settle();
+    });
+
+    it('with an address alone has two steps and no room for photos', async () => {
+      cloudExtract.and.returnValue(new Promise(() => undefined));
+      await open([]);
+      element()
+        .querySelector('#ai-import-page')
+        ?.dispatchEvent(
+          new CustomEvent('ionInput', {
+            detail: { value: 'https://roaster.example/kiambu' },
+          }),
+        );
+
+      start();
+      await settle();
+
+      expect(texts('.steps li')).toEqual([
+        'Reading website Running …',
+        'Analysing',
+      ]);
+      expect(element().querySelector('ul')).toBeNull();
+      expect(element().querySelector('app-empty-state')).toBeNull();
+    });
+
     it('waits on the page with its steps, in the cloud', async () => {
       const answer = later<Bean>();
       cloudExtract.and.callFake((_paths, progress) => {
@@ -432,7 +542,7 @@ describe('AiImportPage', () => {
         'Reading text Running …',
         'Analysing',
       ]);
-      expect(text('.wait .hint')).toBe('Usually under 30 seconds.');
+      expect(text('.progress p')).toBe('Usually under 30 seconds.');
       // × keeps its room, so the title stays centred, but it is not shown.
       const hold = element().querySelector('ion-buttons ion-button.hold');
       expect(hold).not.toBeNull();
@@ -461,7 +571,7 @@ describe('AiImportPage', () => {
         'Detecting language Running …',
         'Analysing',
       ]);
-      expect(text('.wait .hint')).toBe('Runs on this device.');
+      expect(text('.progress p')).toBe('Runs on this device.');
       answer.resolve(bean);
       await settle();
       expect(trackEvent).toHaveBeenCalledWith('BEAN', 'AI_IMPORT_SUCCESS');
@@ -779,6 +889,9 @@ describe('AiImportPage', () => {
         await open(['a.jpg']);
 
         expect(field()).toBeNull();
+        // What to photograph is said once then, with the photos.
+        expect(element().querySelector('.bq-lead')).toBeNull();
+        expect(text('.photos .tip')).toBe(en.AI_IMPORT_LEAD);
       });
     });
 
