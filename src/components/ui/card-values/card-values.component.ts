@@ -341,6 +341,27 @@ export class CardValuesComponent {
         this.apply(result.cut);
       },
     });
+    this.keepPlacesFitted();
+    this.observeGrid();
+  }
+
+  /** One shared ResizeObserver watches all card grids after layout. */
+  private observeGrid(): void {
+    effect((onCleanup) => {
+      const grid = this.grid().nativeElement;
+      onCleanup(
+        observeCardValuesGrid(grid, {
+          listed: () => this.listed(),
+          values: () => this.values(),
+          onWidth: (width) => (this.observedWidth = width),
+          apply: (cut) => this.apply(cut),
+        }),
+      );
+    });
+  }
+
+  /** Called by the constructor: fits the places anew with their values and their width. */
+  private keepPlacesFitted(): void {
     const fitPlaces = () => this.fitPlaces();
     afterRenderEffect(() => {
       this.values();
@@ -354,18 +375,6 @@ export class CardValuesComponent {
     );
     afterNextRender(() => {
       void document.fonts?.ready.then(fitPlaces);
-    });
-    // One shared ResizeObserver watches all card grids after layout.
-    effect((onCleanup) => {
-      const grid = this.grid().nativeElement;
-      onCleanup(
-        observeCardValuesGrid(grid, {
-          listed: () => this.listed(),
-          values: () => this.values(),
-          onWidth: (width) => (this.observedWidth = width),
-          apply: (cut) => this.apply(cut),
-        }),
-      );
     });
   }
 

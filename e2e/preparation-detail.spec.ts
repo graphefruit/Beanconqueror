@@ -21,6 +21,7 @@ import {
   preparationDetailPage,
   PREPARATIONS,
   seededPreparation,
+  showPreparationArchive,
   startAppWith,
   startWithPreparations,
   TOOLS,
@@ -146,6 +147,7 @@ test('an archived method has no foot and keeps the tab bar', async ({
   page,
 }) => {
   await startWithPreparations(page);
+  await showPreparationArchive(page);
   await openPreparationDetail(page, PREPARATIONS.archived);
 
   await expect(
