@@ -56,6 +56,28 @@ describe('focusSetting', () => {
     expect(root.querySelector('div').classList).toContain(JUMP_TARGET_CLASS);
   });
 
+  it('starts the page with the row of a control higher than the page, else shows it in the middle', async () => {
+    root.innerHTML = `<ion-content style="display: block; height: 200px">
+      <ion-item style="display: block; padding: 12px"><button id="a" style="height: 190px"></button></ion-item>
+      <ion-item style="display: block; padding: 12px"><button id="b" style="height: 210px"></button></ion-item>
+    </ion-content>`;
+    const scrolled: [string, unknown][] = [];
+    spyOn(Element.prototype, 'scrollIntoView').and.callFake(function (
+      this: Element,
+      how?: boolean | ScrollIntoViewOptions,
+    ) {
+      scrolled.push([this.localName, how]);
+    });
+
+    await focusSetting(root, 'a');
+    await focusSetting(root, 'b');
+
+    expect(scrolled).toEqual([
+      ['button', { block: 'center' }],
+      ['ion-item', { block: 'start' }],
+    ]);
+  });
+
   it('waits for an Ionic control to render, then uses its focus method', async () => {
     root.innerHTML = '<span id="general.language"></span>';
     const control = root.querySelector('span') as HTMLElement & {

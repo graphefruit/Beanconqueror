@@ -41,6 +41,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
+import { headBelowBar } from '../../components/header/rolling-heads';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
@@ -95,10 +96,8 @@ import {
 import { saveInputOnPause } from '../settings/group/save-input-on-pause';
 import { scrollLock } from '../settings/group/scroll-lock';
 import { SettingsGroupComponent } from '../settings/group/settings-group.component';
-import {
-  DEVICE_PAGE_TITLES,
-  DeviceContentComponent,
-} from './devices/device-content.component';
+import { DeviceContentComponent } from './devices/device-content.component';
+import { DeviceHeadComponent } from './devices/device-head.component';
 import {
   devicePageTitle,
   DEVICES_PATH,
@@ -232,6 +231,8 @@ export class ProfilePage {
     const page = this.panePage();
     return page === 'logs' ? undefined : page;
   });
+  /** The head of a device in the pane, whose dark ground takes the title in, too. */
+  protected readonly deviceHead = headBelowBar(DeviceHeadComponent);
   public readonly paneTitle = computed(() => {
     const page = this.panePage();
     if (page === undefined) {
@@ -239,7 +240,7 @@ export class ProfilePage {
     }
     return page === 'logs'
       ? 'NAV_LOGS'
-      : devicePageTitle(page, this.settings(), DEVICE_PAGE_TITLES);
+      : devicePageTitle(page, this.settings());
   });
 
   public readonly query = signal('');

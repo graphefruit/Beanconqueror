@@ -42,9 +42,9 @@ export const SCALE_FOR_KEYS: Readonly<Record<ScaleRole, string>> = {
 const STATE_KEYS = {
   connected: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
   searching: 'PREPARATION_MACHINE_STATE_CHECKING',
-  'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
-  'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
-  permission: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
+  'not-found': 'PREPARATION_MACHINE_STATE_OFFLINE',
+  'bluetooth-off': 'PREPARATION_MACHINE_STATE_OFFLINE',
+  permission: 'PREPARATION_MACHINE_STATE_OFFLINE',
 } as const;
 
 /** What can take focus after the row; Ionic hosts keep their control in a shadow root. */
@@ -91,8 +91,8 @@ const SEARCH_PROBLEM_KEYS = {
 /**
  * The scale of the brew in the devices of the form, once two scales are set
  * up by brewing style, as a field only while it needs something: its
- * state above its name ("searching …", "⚠ not found", below the name why
- * when Bluetooth is off or not allowed), and with "not found" the buttons
+ * state above its name ("searching …", "⚠ unreachable", below the name why
+ * when Bluetooth is off or not allowed), and with "unreachable" the buttons
  * "Try again" and "Use {{other}}" (for this brew only). A connected scale
  * has no row of its own; the end of its search is still announced.
  * Once the brew started both buttons go; the brew runs without a scale then.

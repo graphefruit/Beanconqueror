@@ -6,10 +6,14 @@
 // The name keeps to one line (bq-oneline) in the weight of a row; the short
 // id is a line of its own below.
 .known-name {
+  font-weight: 600;
   color: var(--bq-text-primary);
 }
 
 .known-line {
+  margin-block: calc(var(--bq-space-1) / 2) 0;
+  font-weight: 400;
+  line-height: 1.35;
   color: var(--bq-text-secondary);
   font-variant-numeric: tabular-nums;
 }

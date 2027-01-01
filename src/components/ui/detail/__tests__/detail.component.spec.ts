@@ -20,7 +20,13 @@ import { DetailHeadComponent } from '../detail-head.component';
       (edit)="edits = edits + 1"
     />
     <div [style.width.px]="width()">
-      <app-detail-head [name]="name()" [typing]="typing()" [lines]="lines">
+      <app-detail-head
+        [name]="name()"
+        [typing]="typing()"
+        [quiet]="quiet()"
+        [ofForm]="ofForm()"
+        [lines]="lines"
+      >
         <span bqLead class="tile" style="display: block; width: 40px"></span>
         <span bqRating class="stars">★ 4</span>
         <button bqMarks type="button" class="heart">Favourite</button>
@@ -34,6 +40,8 @@ class HostComponent {
   public readonly width = signal(360);
   public readonly name = signal('Kiambu AA');
   public readonly typing = signal(false);
+  public readonly quiet = signal(false);
+  public readonly ofForm = signal(false);
   public readonly lines = [
     ['The Barn', { text: 'Frozen', sign: 'frozen' as const }],
   ];
@@ -68,19 +76,23 @@ class PhotoHostComponent {}
 })
 class PageHostComponent {}
 
-describe('detail building blocks', () => {
-  let offset: number;
+@Component({
+  imports: [DetailHeadComponent],
+  providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
+  template: `<app-detail-head name="Kiambu AA" /><app-detail-head
+      name="Acaia Lunar"
+      [level]="3"
+    />`,
+})
+class PaneHostComponent {}
 
+describe('detail building blocks', () => {
   beforeEach(() => {
-    offset = 0;
     document.documentElement.style.fontSize = '';
     refreshTextScale(document);
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [
-        provideTranslateService(),
-        { provide: HEADING_OFFSET, useFactory: () => offset },
-      ],
+      providers: [provideTranslateService()],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', { BREW_DETAIL_EDIT: 'Edit brew' });
@@ -113,18 +125,6 @@ describe('detail building blocks', () => {
     await fixture.whenStable();
     expect(bar.querySelector('h1').getAttribute('aria-level')).toBe('2');
     expect(bar.querySelector('.back')).toBeNull();
-  });
-
-  it('puts the name a level lower where the page stands below another title', async () => {
-    offset = 1;
-    const fixture = TestBed.createComponent(DetailHeadComponent);
-    fixture.componentRef.setInput('name', 'Kiambu AA');
-    await fixture.whenStable();
-
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('h3.name')
-        .textContent,
-    ).toBe('Kiambu AA');
   });
 
   it('puts the name in the place of the title once the head has rolled away, and leads back up from it', async () => {
@@ -180,6 +180,41 @@ describe('detail building blocks', () => {
     expect(head.querySelector('h2 button')).toBeNull();
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
     expect(head.classList).not.toContain('bare');
+  });
+
+  it('heads the detail beside a list with its name, and only a page with a title above it one level lower', async () => {
+    const fixture = TestBed.createComponent(PaneHostComponent);
+    await fixture.whenStable();
+    const names = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'app-detail-head .name',
+    );
+
+    expect(
+      [...names].map((name) => [name.tagName, name.textContent.trim()]),
+    ).toEqual([
+      ['H2', 'Kiambu AA'],
+      ['H3', 'Acaia Lunar'],
+    ]);
+  });
+
+  it('has no heading in a form, and a name that stands in for one is quiet', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+    const name = (fixture.nativeElement as HTMLElement).querySelector('h2');
+    const head = name.closest<HTMLElement>('app-detail-head');
+    head.style.setProperty('--bq-text-primary', 'rgb(1, 2, 3)');
+    head.style.setProperty('--bq-text-secondary', 'rgb(4, 5, 6)');
+    const look = () => {
+      const { color, fontWeight } = getComputedStyle(name);
+      return [name.getAttribute('role'), color, fontWeight];
+    };
+    expect(look()).toEqual([null, 'rgb(1, 2, 3)', '600']);
+
+    fixture.componentInstance.ofForm.set(true);
+    fixture.componentInstance.quiet.set(true);
+    await fixture.whenStable();
+
+    expect(look()).toEqual(['presentation', 'rgb(4, 5, 6)', '500']);
   });
 
   it('keeps no place for marks that there are none of', async () => {
@@ -244,6 +279,34 @@ describe('detail building blocks', () => {
     expect(await height(long)).toBe(await height('K'));
     host.typing.set(false);
     expect(await height(long)).toBeGreaterThan(await height('K'));
+  });
+
+  it('makes a long name smaller in a form only, where its line is as high while typed', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const host = fixture.componentInstance;
+    await fixture.whenStable();
+    const name = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('app-detail-head .name');
+    const look = async (text: string, inForm: boolean, typing = false) => {
+      host.name.set(text);
+      host.ofForm.set(inForm);
+      host.typing.set(typing);
+      await fixture.whenStable();
+      return {
+        size: getComputedStyle(name).fontSize,
+        height: name.offsetHeight,
+      };
+    };
+    const long = 'Ethiopia Gesha Village Lot 74';
+    name.style.setProperty('--bq-type-detail-name', '22px');
+
+    expect((await look(long.slice(0, 28), true)).size).toBe('22px');
+    expect((await look(long, false)).size).toBe('22px');
+    expect((await look(long, true)).size).toBe('18px');
+    expect((await look(long, true, true)).height).toBe(
+      (await look('K', true, true)).height,
+    );
   });
 
   it('lets the picture go where a word of the name does not fit beside it', async () => {

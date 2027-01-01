@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { expectNoAxeViolations } from './support/axe';
+import { expectNoAxeViolations, settle } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { showScreen } from './support/navigation';
 import {
@@ -306,6 +306,39 @@ test('a known type is added with its name, style, accessories and the fields of 
   expect(parameters.manage_parameters.brew_quantity).toBe(true);
   expect(parameters.manage_parameters.brew_temperature).toBe(true);
   expect(parameters.manage_parameters.mill_speed).toBe(false);
+});
+
+test('the first accessory leaves what is below it in its place, also near the start of the form', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+  await chooseType(page, 'V60');
+  const below = preparationForm(page).getByRole('heading', {
+    name: 'What do you record?',
+  });
+  const sentence = preparationForm(page).getByText(
+    text('en', 'PREPARATION_TOOLS_INFORMATION'),
+  );
+  const top = async () => (await below.boundingBox())!.y;
+  const tap = async (name: string) => {
+    const chip = preparationForm(page).getByRole('button', { name });
+    // In view first, so that the tap itself does not scroll.
+    await chip.hover();
+    await settle(page);
+    const before = await top();
+    await chip.click();
+    return before;
+  };
+
+  let before = await tap('Add Paper filter');
+  await expect(sentence).toHaveCount(0);
+  await settle(page);
+  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+
+  before = await tap('Paper filter');
+  await expect(sentence).toBeVisible();
+  await settle(page);
+  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
 });
 
 test('an espresso method records the beverage instead of the water; "As template" follows the template', async ({

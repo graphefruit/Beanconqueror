@@ -63,8 +63,7 @@ async function settingsRowBackgrounds(page: Page): Promise<string[]> {
     ...new Set(
       items.map(
         (item) =>
-          getComputedStyle(item.shadowRoot!.querySelector('.item-native')!)
-            .backgroundColor,
+          getComputedStyle(item.closest('.bq-section-card')!).backgroundColor,
       ),
     ),
   ]);
@@ -77,7 +76,7 @@ async function expectBarMatchesHead(page: Page, colour: string): Promise<void> {
 
 const LIGHT_HEAD = '#211914';
 const DARK_HEAD = '#0b0807';
-// The card surface the settings rows sit on.
+// The surface of the card the settings rows lie on.
 const WHITE_ROW = 'rgb(255, 255, 255)';
 const DARK_ROW = 'rgb(42, 33, 26)';
 

@@ -110,6 +110,37 @@ h1,
   hyphens: auto;
 }
 
+/* A long name is cut before the word behind it; at large text that has a line of its own. */
+.in-bar {
+  display: flex;
+  max-width: 100%;
+  font-size: var(--bq-type-head-title);
+  font-weight: 600;
+
+  .who {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .state {
+    flex: none;
+  }
+
+  &:not(.large) .state::before {
+    content: '\00a0· ';
+  }
+
+  &.large {
+    flex-direction: column;
+    align-items: center;
+
+    .who {
+      max-width: 100%;
+    }
+  }
+}
+
 /* One of the two is seen. With the keyboard on a key below the title that is the title, so
    nobody loses where they are. */
 .titles:not(.rolled) .running,

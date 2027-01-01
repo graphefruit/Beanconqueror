@@ -27,9 +27,9 @@ let nextId = 0;
  * the heading, so a screen reader can jump from group to group. What it holds as `rows`
  * goes from edge to edge below a line and brings its own padding; without the line (`lined`)
  * where words that belong to the heading, a strip of chips or a folded part come first. A
- * short word at the end of the heading (`[bqTag]`) says what the group is for. A
  * `single` value stands at the end of the line of the heading; where both do not fit it is a
- * group as any other. The heading goes a level down where the page stands below another title.
+ * group as any other. A short word at the end of the heading (`[bqTag]`) says what the group
+ * is for. The heading goes a level down where the page stands below another title.
  */
 @Component({
   selector: 'app-detail-group',
@@ -67,6 +67,11 @@ let nextId = 0;
       }
     }
 
+    /* A word at its end goes below the heading rather than break it. */
+    :host(.bq-large) .bq-section-head {
+      flex-wrap: wrap;
+    }
+
     :host(.single) section {
       display: flex;
       flex-wrap: wrap;
@@ -84,11 +89,6 @@ let nextId = 0;
       .bq-section-body {
         padding: 0;
       }
-    }
-
-    /* A word at its end goes below the heading rather than break it. */
-    :host(.bq-large) .bq-section-head {
-      flex-wrap: wrap;
     }
 
     /* A sheet is no ground for cards: its parts follow each other on it. */
@@ -144,11 +144,11 @@ export class DetailGroupComponent {
   /** The sign before the heading, an icon name; none without. */
   public readonly icon = input('');
   public readonly rows = input(false, { transform: booleanAttribute });
-  public readonly single = input(false, { transform: booleanAttribute });
   /** A line sets its rows apart from the heading. */
   public readonly lined = input(true);
   /** The level of its heading where its page stands on its own; 2 right below its bar. */
   public readonly headingLevel = input<2 | 3>(3);
+  public readonly single = input(false, { transform: booleanAttribute });
 
   protected readonly large = largeTextOfApp();
 

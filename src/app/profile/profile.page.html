@@ -13,7 +13,7 @@
         <ng-container [ngTemplateOutlet]="hub" />
       </div>
       <div bqDetail class="pane group-pane">
-        <div class="pane-head">
+        <div class="pane-head" [class.bq-on-head]="deviceHead()">
           @if (panePage()) {
             <ion-button fill="clear" class="pane-action" [attr.aria-label]="'BACK' | translate" (click)="closePage()">
               <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />

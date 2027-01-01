@@ -115,6 +115,52 @@ svg {
   transform: scaleX(-1);
 }
 
+// A row of the card of a section or under a head: 12 above and below its words, 4
+// between them.
+:host-context(:is(.bq-section-card, .bq-fold)) {
+  .choice {
+    gap: var(--bq-space-2);
+    min-height: calc(var(--bq-row-height) - 1px);
+    padding-block: var(--bq-space-3);
+    line-height: var(--bq-leading-subhead);
+  }
+
+  .label {
+    font-weight: 500;
+  }
+
+  .choice:has(~ .description) {
+    min-height: var(--bq-touch-target);
+  }
+
+  .description {
+    margin-top: calc(var(--bq-space-1) - var(--bq-space-3));
+    padding-bottom: var(--bq-space-3);
+  }
+}
+
+// At large text the value starts below the name, with its arrow behind it.
+:host-context(:is(app-section-card, .bq-fold).bq-large) {
+  .choice:has(> .text) {
+    flex-wrap: wrap;
+    row-gap: var(--bq-space-1);
+  }
+
+  .text {
+    display: contents;
+
+    .label {
+      flex-basis: 100%;
+    }
+
+    .value {
+      max-width: calc(100% - 1.25em - var(--bq-space-2));
+      margin-inline-start: 0;
+      text-align: start;
+    }
+  }
+}
+
 // Led by its name: what it is about in two lines, how it stands small at the end. State
 // and arrow stay together and move below where they leave the lines too little room.
 :host(.strong) {
@@ -256,4 +302,52 @@ svg {
   min-height: calc(var(--bq-space-12) + var(--bq-space-1));
   margin-inline: calc(-1 * var(--bq-space-2));
   padding-inline: var(--bq-space-2);
+}
+
+// In a section of a form it has the measures of the rows there, its words at the edge of
+// the fields; one with a sign is a section by itself, so it is led as by a heading. Named
+// twice to count for more than the rules of a narrow card.
+:host-context(.bq-form-section.bq-form-section) {
+  .choice {
+    min-height: var(--bq-row-height);
+    padding: var(--bq-space-3) var(--bq-section-pad);
+
+    &:has(> .sign) {
+      column-gap: calc(var(--bq-space-1) * 2.25);
+    }
+  }
+
+  .words {
+    gap: calc(var(--bq-space-1) / 2);
+    font-size: var(--bq-type-body);
+  }
+
+  .label {
+    line-height: var(--bq-leading-heading);
+  }
+
+  .description,
+  .value {
+    font-size: var(--bq-type-caption);
+  }
+
+  svg {
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    stroke-width: 2;
+  }
+
+  .sign {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--bq-brass);
+
+    + .words {
+      font-size: 1.125rem;
+    }
+
+    + .words .label {
+      font-weight: 650;
+    }
+  }
 }

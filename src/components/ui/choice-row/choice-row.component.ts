@@ -26,7 +26,8 @@ import { SentenceComponent } from '../sentence/sentence.component';
  * With `strong` its name leads, with its quiet line right below and a sign
  * before both, and the value is a small word at the end that says how it
  * stands: "Control · P1, the app stops at 36 g · connected". It is heard as
- * shown, line and all. Such a row fills a card, or stands `flush` below a title.
+ * shown, line and all. Such a row fills a card, or stands `flush` below a title; in a
+ * section of a form (`.bq-form-section > .bq-rows`) it has the measures of its rows.
  */
 @Component({
   selector: 'app-choice-row',

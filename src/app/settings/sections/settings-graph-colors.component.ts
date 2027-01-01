@@ -18,10 +18,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { IGraphColors } from '../../../interfaces/settings/iGraphColors';
 import { UIAlert } from '../../../services/uiAlert';
 import { graphColorReset } from '../../../stores/settings/settings-rules';
-import {
-  SectionHeadingsDirective,
-  SectionTitleComponent,
-} from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
+import { SectionHeadingsDirective } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 type Use = 'active' | 'reference';
@@ -85,7 +83,7 @@ const COLORS: readonly { use: Use; theme: Theme; title: string }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    SectionTitleComponent,
+    SectionCardComponent,
     SectionHeadingsDirective,
     IonList,
     IonAccordionGroup,

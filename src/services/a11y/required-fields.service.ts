@@ -4,7 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { Announcer } from './announcer.service';
 
-/** A required ion-input or ion-textarea, as far as it is used here. */
+/** A required ion-input or ion-textarea or the field of an `app-cell`, as far as it is used here. */
 type RequiredField = HTMLElement & {
   value?: unknown;
   errorText?: string;
@@ -24,7 +24,7 @@ export function isBlank(value: unknown): boolean {
  * calls `report` when saving failed: every required field left blank shows
  * its error text, which Ionic then links to the field and marks it invalid,
  * the first of them takes the focus, and the error is announced once per
- * attempt.
+ * attempt. An `app-cell` shows its `error` itself, which its form sets.
  */
 @Service()
 export class RequiredFields {
@@ -51,7 +51,7 @@ export class RequiredFields {
     }
     const fields = [
       ...form.querySelectorAll<RequiredField>(
-        'ion-input[required], ion-textarea[required]',
+        'ion-input[required], ion-textarea[required], app-cell [aria-required]',
       ),
     ];
     // A field shown just now has no error text and nothing to focus before.
@@ -65,7 +65,11 @@ export class RequiredFields {
       field.classList.add('ion-touched', 'ion-invalid');
     }
     const [first] = blank;
-    void first?.setFocus?.();
+    if (first?.setFocus) {
+      void first.setFocus();
+    } else {
+      first?.focus();
+    }
     this.announcer.announce(
       first?.errorText || String(this.translate.instant('NAME_REQUIRED')),
     );

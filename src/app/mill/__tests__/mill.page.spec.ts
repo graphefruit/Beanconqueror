@@ -533,7 +533,11 @@ describe('MillPage', () => {
     await fixture.componentInstance.act(mill('Hand'), 'ARCHIVE');
     await fixture.whenStable();
 
-    const target = focus.calls.first().object as HTMLElement;
+    // A test before may still look for its own focus.
+    const target = focus.calls
+      .all()
+      .map(({ object }) => object as HTMLElement)
+      .find((part) => (fixture.nativeElement as HTMLElement).contains(part));
     expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
   });
 
@@ -729,7 +733,11 @@ describe('MillPage', () => {
       await fixture.whenStable();
 
       // None is left: the way to add the first.
-      const target = focus.calls.first().object as HTMLElement;
+      // A test before may still look for its own focus.
+      const target = focus.calls
+        .all()
+        .map(({ object }) => object as HTMLElement)
+        .find((part) => (fixture.nativeElement as HTMLElement).contains(part));
       expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
     });
 

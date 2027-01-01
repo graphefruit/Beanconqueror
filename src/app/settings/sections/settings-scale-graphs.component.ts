@@ -21,7 +21,7 @@ import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { hasTwoWeights } from '../../../stores/settings/second-weight-rules';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** Which graphs of the scale are shown and the ranges of their axes. */
@@ -42,7 +42,7 @@ import { SettingsEditor } from '../settings-editor';
     ToFixedPipe,
     ControlDescriptionDirective,
     RangeNameDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonList,
     IonItem,
     IonLabel,

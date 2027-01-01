@@ -11,7 +11,7 @@
   />
 </ion-header>
 <ion-content>
-    <app-detail-head [titleId]="titleId()" [name]="shown().name" [lines]="lines()">
+    <app-detail-head [titleId]="titleId()" [level]="inPane() ? 3 : 2" [name]="shown().name" [lines]="lines()">
       @if (photo()) {
         <button bqLead type="button" class="photo" [attr.aria-label]="photosSaid()" (click)="showPhotos($event)">
           <app-thumb size="head" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" />

@@ -13,6 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { RowLinkDirective } from '../../directive/row-link.directive';
+import { SectionCardComponent } from '../settings/group/section-card.component';
 
 /**
  * The calculations of the profile: a row for each calculator, which
@@ -26,6 +27,7 @@ import { RowLinkDirective } from '../../directive/row-link.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SectionCardComponent,
     TranslatePipe,
     HeaderComponent,
     RowLinkDirective,

@@ -1,4 +1,4 @@
-<app-section-title>{{ "PAGE_SETTINGS_VISUALIZER_SECTION" | translate }}</app-section-title>
+<app-section-card icon="cloud-upload-outline" [heading]="'PAGE_SETTINGS_VISUALIZER_SECTION' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="visualizer.active" justify="space-between" [checked]="settings().visualizer_active"
@@ -36,7 +36,7 @@
       name="visualizer_password" [placeholder]="'VISUALIZER.PASSWORD' | translate" spellcheck="false" type="password" />
   </ion-item>
   <ion-item>
-    <ion-toggle id="visualizer.uploadAutomatic" justify="space-between" [checked]="settings().visualizer_upload_automatic"
+    <ion-toggle id="visualizer.uploadAutomatic" justify="space-between" alignment="start" [checked]="settings().visualizer_upload_automatic"
       (ionChange)="editor.change({ visualizer_upload_automatic: $event.detail.checked })">
       <span class="field-label">{{ "VISUALIZER.UPLOAD_AUTOMATIC" | translate }}</span>
       <p class="bq-state">{{ "VISUALIZER.UPLOAD_AUTOMATIC_TOOLTIP" | translate }}</p>
@@ -51,3 +51,4 @@
   }
   }
 </ion-list>
+</app-section-card>

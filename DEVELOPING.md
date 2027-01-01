@@ -1029,7 +1029,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
   `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
   both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
-  no name; `RequiredFields.report` still marks and announces the fields.
+  no name; `RequiredFields.report` still marks and announces the fields. A box (`app-cell`) takes
+  `[formField]` too; its form sets `error`, and `report` puts the cursor in it.
 - New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
   `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
   updating the draft, and a screen that saves at once binds them the same way. The existing
@@ -1351,8 +1352,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | An amount at the end of the line below the title; the state of a device  | `app-list-row` (`amount`, `SublineGroup.lamp`); mixin `lamp`                            | `src/components/ui/list-row/`, `src/theme/_lamp.scss`         |
 | A card whose lines flow beside its picture, nothing cut (a bean)         | `app-list-row flow`, `[bqBeside]`, `[bqBelow]`, `[bqValues]`                            | `src/components/ui/list-row/`                                 |
 | The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed; `[bqBare]` without its picture)    | `src/components/ui/detail/`                                   |
+| The dark head of a detail or form below its bar                          | `app-detail-head` (a form: `ofForm`, `typing`, `quiet`)                                 | `src/components/ui/detail/`                                   |
 | Up to three values large over their labels in that head                  | `app-value-row inHead` in its place `[bqBelow]`                                         | `src/components/ui/value-row/`                                |
 | A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group` (`rows` to its edges)          | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
+| The same with rows of settings: title with sign, large text              | `app-section-card` (`heading`, `icon`, `level`, `headingId`)                            | `src/app/settings/group/section-card.component.ts`            |
 | The head of the entries in a state, or of a group of cards               | `app-group-head` (`strong`, `dense`, `icon`)                                            | `src/components/ui/group-head/`                               |
 | A list without entries, nothing found, nothing chosen                    | `app-empty-state` (`live`, `quiet`, `unheaded`), `WAY_TO_ADD`                           | `src/components/ui/empty-state/`, `add-button/`               |
 | Name key of a method type or style (unknown type included)               | `typeNameKey()`, `styleKey()`                                                           | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
@@ -1456,7 +1459,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A number, a strong name or dots in a sentence, in every language         | `app-sentence` with a `Sentence`, made by `sentenceOf()`                                | `src/components/ui/sentence/`, `src/interfaces/i18n/`         |
 | The dark head: each header but those of sheets, what goes on below it    | of itself (`_on-head.scss`); `.bq-on-head`                                              | `src/theme/bq-tokens.scss`                                    |
 | The bar at the top of a page: title, a line below it that leads on       | `app-header` with `start`, `rolled`; `app-head-line`                                    | `src/components/header/`                                      |
-| Whether what the head has below its bar has rolled away under it         | `rollsAwayUnderBar()` there, `headBelowBar()` in the bar                                | `src/components/header/rolling-heads.ts`                      |
+| Whether what the head has below its bar has rolled away under it         | `rollsAwayUnderBar()` there, `headBelowBar()` in the bar or page                        | `src/components/header/rolling-heads.ts`                      |
 | Sentences within one another or behind each other, an arrow unheard      | `sentenceOf()`, `joinedSentence()`; a part `{ sign }`                                   | `src/interfaces/i18n/sentence.ts`                             |
 | The screen stays on as long as a page is open and wants it               | `injectScreenOn()`                                                                      | `src/app/brew/screen-on.ts`                                   |
 | The bar at the foot of the new brew form and its live view               | `barOf()`, `sessionActionOf()`; `app-brew-bar` with `round`                             | `src/stores/brews/brew-bar-rules.ts`                          |
@@ -1470,8 +1473,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What the camera of a phone on its side takes at either end of a line     | `--bq-edge-start`, `--bq-edge-end`                                                      | `src/theme/bq-tokens.scss`                                    |
 | Choose one or several values in a sheet                                  | `choice-sheet`, `choice-multi-sheet`                                                    | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")       | `app-choice-row` (`action`, `actionName`, `act`)                                        | `src/components/ui/choice-row/`                               |
-| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`; `icon`, `warn`                          | `src/components/ui/choice-row/`                               |
+| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`, in a form `.bq-rows`; `icon`            | `src/components/ui/choice-row/`                               |
 | A device as a row: name, state, one button; in a sheet its value, too    | `app-device-row`, in the list of a sheet `flush` with `[bqValue]`                       | `src/components/ui/device-row/`                               |
+| How a device stands: a full dot or a ring, and a word                    | `app-standing`: `on`, `word`                                                            | `src/components/ui/standing/`                                 |
+| The red one of outlined buttons, the thing to do now                     | class `bq-outline-pill-main` beside `bq-outline-pill`                                   | `src/theme/_outline-pill.scss`                                |
 | Something to know in a line of a card, or a message, up to two keys      | `app-note-line` (`actions`, `acted`; `opens`; `inverted`, a message)                    | `src/components/brews/note-line/`                             |
 | The same in fewer words where its line has less room                     | `app-note-line` with `shorter`                                                          | `src/components/brews/note-line/`                             |
 | Pick a bean, grinder, preparation, vessel … in the form of a brew        | `EntityChooser.choose()`                                                                | `src/services/entity-chooser.ts`                              |

@@ -29,7 +29,7 @@ import {
   ROLE_NAME_KEYS,
 } from '../../../stores/settings/scale-role-rules';
 import { DEVICE_KIND_TITLE } from '../../profile/devices/devices';
-import { HEADING_OFFSET } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { KnownDeviceActions } from '../known-device-actions';
 import { SettingsEditor } from '../settings-editor';
 
@@ -51,21 +51,21 @@ export const KNOWN_ROW_WORD_KEYS: Readonly<Record<KnownRowWord, string>> = {
   templateUrl: './known-devices.component.html',
   styleUrl: './known-devices.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonItem, IonLabel, IonList],
+  imports: [TranslatePipe, SectionCardComponent, IonItem, IonLabel, IonList],
 })
 export class KnownDevicesComponent {
   public readonly kind = input.required<KnownDeviceKind>();
   /** The heading of the list; the page of all kinds names the kind. */
   public readonly heading = input('BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES');
-  /** On the page of the kind: its status card names the state of the device in use. */
+  /** The sign before the heading; the page of all kinds gives that of the kind. */
+  public readonly icon = input('albums-outline');
+  /** On the page of the kind: its head names the device in use. */
   public readonly quiet = input(false);
 
   private readonly translate = inject(TranslateService);
   private readonly deviceState = inject(DeviceState);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  protected readonly belowTitle =
-    (inject(HEADING_OFFSET, { optional: true }) ?? 0) > 0;
   private readonly platform = phonePlatform(inject(Platform));
 
   private readonly editor = new SettingsEditor();
@@ -150,7 +150,9 @@ export class KnownDevicesComponent {
       const host = this.host.nativeElement;
       const rows = host.querySelectorAll<HTMLElement>('.known-row');
       // The page of the device, or the page of all known devices.
-      const page = host.closest('app-device-connection, app-known-devices-all');
+      const page = host.closest(
+        'app-device-connection, app-scale-setup, app-known-devices-all',
+      );
       return (
         rows[Math.min(index, rows.length - 1)] ??
         page?.querySelector<HTMLElement>(

@@ -1,4 +1,3 @@
-<app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
 <app-device-connection [kind]="kind">
   <ion-item>
     <ion-toggle id="refractometer.stayConnected" justify="space-between" [checked]="settings().refractometer_stay_connected"
@@ -8,13 +7,13 @@
   </ion-item>
 </app-device-connection>
 
-<app-section-title>{{ "DEVICES.SECTION.MEASURING" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-pipette" [heading]="'DEVICES.SECTION.MEASURING' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="refractometer.autoTest" justify="space-between" [checked]="settings().refractometer_auto_test"
-      [helperText]="'REFRACTOMETER.AUTO_TEST_DESCRIPTION' | translate"
+    <ion-toggle id="refractometer.autoTest" justify="space-between" alignment="start" [checked]="settings().refractometer_auto_test"
       (ionChange)="changeConnected({ refractometer_auto_test: $event.detail.checked })">
-      {{ "REFRACTOMETER.AUTO_TEST" | translate }}
+      <span class="field-label">{{ "REFRACTOMETER.AUTO_TEST" | translate }}</span>
+      <p class="bq-state">{{ 'REFRACTOMETER.AUTO_TEST_DESCRIPTION' | translate }}</p>
     </ion-toggle>
   </ion-item>
   <ion-item>
@@ -28,11 +27,12 @@
       min="1" max="10" step="1" snaps="true"
       #testNumberRange="bqRange" [appSaveOnRelease]="settings().refractometer_test_number"
       (released)="changeConnected({ refractometer_test_number: $event })">
-      <span slot="end" aria-hidden="true">{{ testNumberRange.shown() }}</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ testNumberRange.shown() }}</span>
     </ion-range>
   </ion-item>
   }
 </ion-list>
+</app-section-card>
 
 <ion-accordion-group class="bq-fold" appSectionHeadings>
   <ion-accordion value="expert">

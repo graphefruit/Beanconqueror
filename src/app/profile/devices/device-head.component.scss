@@ -1,0 +1,86 @@
+:host {
+  display: block;
+  // The first card brings the rest of its 14.
+  padding-block-end: calc(var(--bq-space-1) / 2);
+}
+
+// The sign on a ground of its own; its edge says how the device stands, too.
+.tile {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 76px;
+  height: 76px;
+  border: 2px solid var(--bq-text-secondary);
+  border-radius: var(--bq-radius-tile);
+  --beanconqueror-icon-color: var(--bq-text-secondary);
+
+  &[data-state='connected'] {
+    border-color: transparent;
+    background: var(--bq-tile);
+    --beanconqueror-icon-color: var(--bq-head);
+  }
+
+  &[data-state='none'] {
+    border-style: dashed;
+  }
+}
+
+// It keeps its measure, as its ground does; at large text both go.
+ion-icon {
+  width: 48px;
+  height: 48px;
+}
+
+app-standing {
+  --standing-lamp: calc(var(--bq-space-1) * 3.75);
+  line-height: 1.3;
+}
+
+// Two buttons share the line in halves whatever they say, so they stay where they are when
+// one of them changes; a long word wraps.
+.keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bq-space-2);
+  margin-block-start: var(--bq-space-3);
+
+  &.large {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-2);
+  padding-inline: calc(var(--bq-space-1) * 2.5);
+
+  &:not(.bq-outline-pill-main, .quiet) {
+    border-color: var(--bq-text-secondary);
+  }
+
+  &[aria-disabled] {
+    cursor: default;
+  }
+}
+
+button:only-of-type,
+.quiet,
+p,
+app-button-hint {
+  grid-column: 1 / -1;
+}
+
+.quiet {
+  border-color: transparent;
+}
+
+p,
+app-button-hint {
+  margin: 0;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}

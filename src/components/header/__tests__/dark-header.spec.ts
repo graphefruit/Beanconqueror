@@ -3,7 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { IonHeader, provideIonicAngular } from '@ionic/angular';
 
+import { provideTranslateService } from '@ngx-translate/core';
+
 import { refreshTextScale } from '../../../classes/angular/text-scale';
+import { HeadSaveComponent } from '../../ui/head-save/head-save.component';
 import { HeadLineComponent } from '../head-line.component';
 import { HeaderButtonComponent } from '../header-button.component';
 import { HeaderComponent } from '../header.component';
@@ -14,6 +17,7 @@ import { HeaderComponent } from '../header.component';
     HeaderComponent,
     HeadLineComponent,
     HeaderButtonComponent,
+    HeadSaveComponent,
     IonHeader,
   ],
   encapsulation: ViewEncapsulation.None,
@@ -57,6 +61,9 @@ import { HeaderComponent } from '../header.component';
           ariaLabel="More actions"
         />
       }
+      @if (saves()) {
+        <app-head-save header-slot="end" />
+      }
     </app-header>
   </ion-header>`,
 })
@@ -73,6 +80,7 @@ class HostComponent {
   public readonly figures = signal('');
   public readonly rolled = signal<boolean | undefined>(undefined);
   public readonly more = signal(true);
+  public readonly saves = signal(false);
   public readonly told: string[] = [];
 }
 
@@ -136,7 +144,10 @@ describe('HeaderComponent on the dark head of a screen', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideIonicAngular({ mode: 'md' })],
+      providers: [
+        provideTranslateService(),
+        provideIonicAngular({ mode: 'md' }),
+      ],
     });
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
@@ -372,6 +383,24 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(place(running).from).toBe(place(shown).from);
     running.click();
     expect(host.told).toEqual(['up']);
+  });
+
+  it('takes no room for that name from the title beside Save', async () => {
+    host.title.set('Edit the method');
+    host.more.set(false);
+    host.saves.set(true);
+    await render();
+    const alone = place(heading());
+
+    host.runningName.set('Daterra Sweet Collection, natural and washed');
+    host.rolled.set(false);
+    await render();
+
+    expect(place(heading())).toEqual(alone);
+    const { left, right } = find('.running .name').getBoundingClientRect();
+    const titles = find('.titles').getBoundingClientRect();
+    expect(left).toBeGreaterThanOrEqual(titles.left);
+    expect(right).toBeLessThanOrEqual(titles.right);
   });
 
   it('leaves the title to a screen reader and to Tab when the name stands there', async () => {

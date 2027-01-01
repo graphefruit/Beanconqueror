@@ -27,7 +27,7 @@ import {
 } from '../../../stores/settings/ai-provider-rules';
 import { aiProviderChange } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../group/open-choice';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 import { AiPromptSheetComponent } from './ai-prompt-sheet.component';
 
@@ -40,7 +40,7 @@ import { AiPromptSheetComponent } from './ai-prompt-sheet.component';
     FormsModule,
     TranslatePipe,
     ChoiceRowComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonList,
     IonItem,
     IonInput,
