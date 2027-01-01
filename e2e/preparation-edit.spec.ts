@@ -211,13 +211,16 @@ test('the page of accessories stores a new accessory, and the form keeps it', as
   await expect
     .poll(() => pageTools(page))
     .toEqual([`${TOOLS.paper}, 2 brews`, `${TOOLS.metal}, 1 brew`]);
-  await expect(tools.getByText('Archive · 1 accessory')).toBeVisible();
+  await expect(
+    tools.getByRole('button', { name: 'Archive, 1 accessory' }),
+  ).toBeVisible();
   await tools.getByText('Add accessory').click();
-  await page.getByRole('alertdialog').getByRole('textbox').fill('Kettle');
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Save' })
-    .click();
+  const sheet = dialogTitled(page, 'New accessory');
+  await sheet
+    .getByRole('textbox', { name: 'Name', disabled: false })
+    .fill('Kettle');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
   await expect.poll(() => pageTools(page)).toContain('Kettle, 0 brews');
   await tools.getByRole('button', { name: 'Back to Edit preparation' }).click();
 

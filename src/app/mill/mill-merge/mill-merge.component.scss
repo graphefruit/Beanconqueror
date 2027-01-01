@@ -71,7 +71,7 @@
 }
 
 .lead.failure {
-  color: var(--ion-color-danger);
+  color: var(--bq-text-accent);
 }
 
 .label,
@@ -89,7 +89,8 @@
 // beats the padding of card rows (_bq-blocks.scss).
 ion-list ion-item.burr-name {
   --padding-start: calc(var(--bq-space-4) + var(--bq-space-8));
-  --padding-bottom: var(--bq-space-3);
+  // Above the line of the row, not below it.
+  --inner-padding-bottom: var(--bq-space-3);
 }
 
 ion-checkbox::part(label),

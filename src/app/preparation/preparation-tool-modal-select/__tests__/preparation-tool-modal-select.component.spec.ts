@@ -57,12 +57,28 @@ describe('PreparationToolModalSelectComponent', () => {
       [...element.querySelectorAll('.choice-label')].map((label) =>
         label.textContent?.trim(),
       );
-    return { fixture, element, labels, chooser: fixture.componentInstance };
+    const archive = () =>
+      element.querySelector<HTMLElement>('app-fold-section button');
+    const search = async (text: string) => {
+      element
+        .querySelector('ion-searchbar')
+        ?.dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value: text } }),
+        );
+      await fixture.whenStable();
+    };
+    return {
+      fixture,
+      element,
+      labels,
+      archive,
+      search,
+      chooser: fixture.componentInstance,
+    };
   }
 
-  it('offers the current tools of the method, the archived ones in a tab', async () => {
-    const { fixture, element, labels, chooser } = await render({
-      multiple: true,
+  it('offers the current tools of the method, the archived ones folded below', async () => {
+    const { fixture, element, labels, archive, chooser } = await render({
       showFinished: true,
       preparationId: 'v60',
       selectedValues: ['metal'],
@@ -71,47 +87,73 @@ describe('PreparationToolModalSelectComponent', () => {
     expect(element.querySelector('h1')?.textContent?.trim()).toBe(
       en.BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL,
     );
-    expect(element.querySelectorAll('ion-segment-button').length).toBe(2);
     expect(labels()).toEqual(['Paper filter', 'Metal filter']);
+    expect(
+      [...element.querySelectorAll('ion-checkbox')].map((box) => box.checked),
+    ).toEqual([false, true]);
     expect(chooser.multipleSelection()).toEqual({ metal: true });
+    expect(archive()?.querySelector('.visually-hidden')?.textContent).toBe(
+      'Archive, 1 accessory',
+    );
 
-    chooser.segment.set('archive');
+    archive()?.click();
     await fixture.whenStable();
-    expect(labels()).toEqual(['Cloth filter']);
+    expect(labels()).toEqual(['Paper filter', 'Metal filter', 'Cloth filter']);
   });
 
-  it('leaves the archive tab out unless asked for', async () => {
-    const { element } = await render({
-      multiple: true,
+  it('shows an archived tool that is chosen at once', async () => {
+    const { labels } = await render({
+      showFinished: true,
       preparationId: 'v60',
+      selectedValues: ['cloth'],
     });
 
-    expect(element.querySelectorAll('ion-segment-button').length).toBe(1);
+    expect(labels()).toContain('Cloth filter');
   });
 
-  it('narrows each tab by its own search', async () => {
-    const { fixture, labels, chooser } = await render({
-      multiple: true,
+  it('leaves the archive out unless asked for, and keeps what is chosen of it', async () => {
+    const { archive, labels, search, chooser } = await render({
+      preparationId: 'v60',
+      selectedValues: ['cloth'],
+    });
+
+    expect(archive()).toBeNull();
+    await search('cloth');
+    expect(labels()).toEqual([]);
+    chooser.choose();
+    expect(dismiss.calls.mostRecent().args[0].selected_values).toEqual([
+      'cloth',
+    ]);
+  });
+
+  it('looks for a tool among the current and the archived ones, and can be reset', async () => {
+    const { fixture, element, labels, archive, search } = await render({
       showFinished: true,
       preparationId: 'v60',
     });
 
-    chooser.openSearch.set('METAL');
-    await fixture.whenStable();
+    await search('METAL ');
     expect(labels()).toEqual(['Metal filter']);
+    expect(archive()).toBeNull();
 
-    chooser.segment.set('archive');
-    await fixture.whenStable();
+    await search('cloth');
     expect(labels()).toEqual(['Cloth filter']);
-    chooser.archiveSearch.set('paper');
-    await fixture.whenStable();
+
+    await search('grinder');
     expect(labels()).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain(en.NO_ENTRIES_FOUND);
+    const none = element.querySelector('app-empty-state');
+    expect(none?.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'No accessory matches “grinder”.',
+    );
+
+    none?.querySelector('button')?.click();
+    await fixture.whenStable();
+    expect(labels()).toEqual(['Paper filter', 'Metal filter']);
+    expect(archive()?.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('returns the ticked tools in the order of the tools, not of the taps', async () => {
-    const { chooser } = await render({
-      multiple: true,
+    const { chooser, element, fixture } = await render({
       showFinished: true,
       preparationId: 'v60',
       selectedValues: ['gone'],
@@ -121,7 +163,8 @@ describe('PreparationToolModalSelectComponent', () => {
     chooser.tick('paper', true);
     chooser.tick('cloth', true);
     chooser.tick('paper', false);
-    chooser.choose();
+    await fixture.whenStable();
+    element.querySelector<HTMLElement>('app-sheet-keys button')?.click();
 
     expect(dismiss).toHaveBeenCalledOnceWith(
       {
@@ -135,7 +178,6 @@ describe('PreparationToolModalSelectComponent', () => {
 
   it('offers the tools of several methods, in the order asked for', async () => {
     const { labels, chooser } = await render({
-      multiple: true,
       preparationIds: ['jebena', 'gone', 'v60'],
       selectedValues: ['pot', 'paper'],
     });
@@ -148,34 +190,17 @@ describe('PreparationToolModalSelectComponent', () => {
     });
   });
 
-  it('chooses one tool, and stays open while none is chosen', async () => {
-    const { element, chooser } = await render({
-      multiple: false,
-      preparationId: 'v60',
-    });
-
-    expect(element.querySelectorAll('ion-radio').length).toBe(2);
-    chooser.choose();
-    expect(dismiss).not.toHaveBeenCalled();
-
-    chooser.radioSelection.set('paper');
-    chooser.choose();
-    expect(dismiss.calls.mostRecent().args[0]).toEqual({
-      selected_values: ['paper'],
-      selected_text: 'Paper filter',
-    });
-  });
-
   it('shows no tools for a method that is no longer stored, and follows the store', async () => {
     const { fixture, element, labels } = await render({
-      multiple: true,
       preparationId: 'v60',
     });
     entries.set([JEBENA]);
     await fixture.whenStable();
 
-    expect(element.querySelector('ion-content')).toBeNull();
     expect(labels()).toEqual([]);
+    expect(element.querySelector('app-empty-state')?.textContent?.trim()).toBe(
+      en.NO_ENTRIES_FOUND,
+    );
   });
 
   it('closes without a choice', async () => {

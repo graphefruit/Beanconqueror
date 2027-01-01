@@ -7,10 +7,10 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
-  AlertController,
   IonButton,
   IonContent,
   IonHeader,
@@ -41,6 +41,9 @@ import {
   sheetGroupsOf,
 } from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
+import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
+import { foldForSearch } from '../../../components/ui/fold-section/fold-for-search';
+import { FoldSectionComponent } from '../../../components/ui/fold-section/fold-section.component';
 import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
@@ -49,7 +52,6 @@ import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { pluralKey } from '../../../stores/core/plural-key';
@@ -64,10 +66,8 @@ import {
   toolsMatching,
   toolUses,
 } from '../../../stores/preparations/preparation-rules';
-import {
-  PreparationStore,
-  toLegacyPreparation,
-} from '../../../stores/preparations/preparation.store';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { PreparationEditToolComponent } from '../preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationSortToolsComponent } from '../preparation-sort-tools/preparation-sort-tools.component';
 
 type Tool = DeepReadonly<IPreparationTool>;
@@ -86,6 +86,8 @@ type Tool = DeepReadonly<IPreparationTool>;
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
+    EmptyStateComponent,
+    FoldSectionComponent,
     HeaderComponent,
     PluralKeyPipe,
     SearchbarNameDirective,
@@ -103,12 +105,10 @@ type Tool = DeepReadonly<IPreparationTool>;
 export class PreparationToolsComponent {
   private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly modalController = inject(ModalController);
-  private readonly alertController = inject(AlertController);
   private readonly translate = inject(TranslateService);
   private readonly preparations = inject(PreparationStore);
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly usage = inject(BrewUsageStore);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly runner = inject(PreparationActionRunner);
@@ -120,7 +120,7 @@ export class PreparationToolsComponent {
   /** The stored method whose accessories are shown. */
   public readonly uuid = input.required<string>();
 
-  protected readonly archiveOpen = signal(false);
+  private readonly searchField = viewChild(IonSearchbar);
   protected readonly query = signal('');
   private readonly preparation = computed(() =>
     this.preparations
@@ -173,8 +173,8 @@ export class PreparationToolsComponent {
   protected readonly found = computed(() =>
     toolsMatching(this.rows(), this.searchText()),
   );
-  protected readonly archiveShown = computed(
-    () => this.archiveOpen() || this.searchText() !== '',
+  protected readonly archive = foldForSearch(
+    computed(() => this.searchText() !== ''),
   );
   protected readonly current = computed(() =>
     this.found().filter((row) => !row.tool.archived),
@@ -196,16 +196,11 @@ export class PreparationToolsComponent {
     announceHits(
       () => this.query(),
       () => {
-        const query = this.searchText();
-        if (query === '') {
-          return undefined;
-        }
         const count = this.found().length;
-        return count === 0
-          ? (this.translate.instant('PREPARATION_FORM_TOOLS_SEARCH_NONE', {
-              query,
-            }) as string)
-          : hitsText(this.translate, count);
+        // That nothing is found is said by the state that shows then.
+        return this.searchText() && count > 0
+          ? hitsText(this.translate, count)
+          : undefined;
       },
     );
   }
@@ -225,7 +220,7 @@ export class PreparationToolsComponent {
     const uuid = this.uuid();
     switch (role as PreparationRole | undefined) {
       case PREPARATION_ACTION.EDIT:
-        await this.edit(tool);
+        await this.openTool(tool);
         break;
       case PREPARATION_ACTION.ARCHIVE:
       case 'UNARCHIVE':
@@ -268,16 +263,6 @@ export class PreparationToolsComponent {
     this.host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
   }
 
-  protected async edit(tool: Tool): Promise<void> {
-    const preparation = this.preparation();
-    if (preparation) {
-      await this.uiPreparationHelper.editPreparationTool(
-        toLegacyPreparation(preparation),
-        structuredClone(tool),
-      );
-    }
-  }
-
   /** The order of all accessories, stored when its dialog closes. */
   protected async sort(): Promise<void> {
     const preparation = this.preparation();
@@ -303,41 +288,18 @@ export class PreparationToolsComponent {
     }
   }
 
-  protected async addTool(): Promise<void> {
-    const alert = await this.alertController.create({
-      header: this.translate.instant('PREPARATION_FORM_TOOLS_NEW') as string,
-      inputs: [
-        {
-          name: 'name',
-          type: 'text',
-          attributes: {
-            'aria-label': this.translate.instant('NAME') as string,
-            autocapitalize: 'sentences',
-          },
-        },
-      ],
-      buttons: [
-        { text: this.translate.instant('CANCEL') as string, role: 'cancel' },
-        { text: this.translate.instant('SAVE') as string, role: 'confirm' },
-      ],
-    });
-    await alert.present();
-    const { data, role } = await alert.onWillDismiss<{
-      values: { name: string };
-    }>();
-    const name = data?.values.name.trim() ?? '';
-    if (role !== 'confirm' || name === '') {
-      return;
-    }
-    await storedOrReported(this.uiAlert, () =>
-      this.preparationCommands.saveTool(this.uuid(), {
-        name,
-        archived: false,
-        config: {
-          uuid: crypto.randomUUID(),
-          unix_timestamp: Math.floor(Date.now() / 1000),
-        },
-      }),
+  /** The sheet with the name of an accessory, or of a new one, which stores it. */
+  protected openTool(tool?: Tool): Promise<void> {
+    return PreparationEditToolComponent.open(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      { config: { uuid: this.uuid() } },
+      tool,
     );
+  }
+
+  protected resetSearch(): void {
+    this.query.set('');
+    void this.searchField()?.setFocus();
   }
 }
