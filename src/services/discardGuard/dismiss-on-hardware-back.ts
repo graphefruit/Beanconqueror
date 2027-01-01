@@ -5,13 +5,13 @@ import { Platform } from '@ionic/angular';
 import { OVERLAYS } from '../a11y/page-focus.service';
 
 /** Above every other back handler, so that back closes this view first. */
-const DISMISS_BACK_PRIORITY = 9999;
+export const DISMISS_BACK_PRIORITY = 9999;
 
 /**
  * Whether no open overlay lies above the view at `host`. Ionic adds its
  * overlays to the document in the order they open.
  */
-function isTopLayer(host: HTMLElement): boolean {
+export function isTopLayer(host: HTMLElement): boolean {
   const open = host.ownerDocument.querySelectorAll(
     `:is(${OVERLAYS}):not(.overlay-hidden)`,
   );

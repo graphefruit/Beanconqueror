@@ -104,8 +104,8 @@ export interface BCAndroidNativeCalls {
   ): Promise<void>;
 
   /**
-   * Paint the area behind the WebView, visible beside a display cutout, in
-   * the given #rrggbb colour.
+   * Paint the area behind the WebView, visible beside a display cutout, and
+   * the navigation bar of the window in the given #rrggbb colour.
    */
   setBackgroundColor(options: { color: string }): Promise<void>;
 

@@ -493,7 +493,7 @@ describe('statistic views', () => {
           '',
           '31.',
           '',
-          '',
+          '2.\u00a0Nov.',
         ]);
         const later = { ...days, points: days.points.slice(3) };
         expect(
@@ -572,6 +572,73 @@ describe('statistic views', () => {
       // An empty month has no column, the smallest one at least 2.
       expect(view.columns?.[10].height).toBe(0);
       expect(view.columns?.[3].height).toBe(2);
+    });
+
+    it('names the last month up to the end where a label there would run past it', () => {
+      const monthly = (count: number) =>
+        chartView(
+          'brews.total',
+          {
+            ...months,
+            points: Array.from({ length: count }, (_, month) => ({
+              at: moment('2022-01-05T10:00:00').add(month, 'months').unix(),
+              value: 1,
+            })),
+            total: count,
+          },
+          context(),
+        ).axis?.flatMap((label, index) =>
+          label.text === '' ? [] : [{ index, ...label }],
+        );
+
+      expect(monthly(59)).toEqual([
+        { index: 0, text: 'Jan 2022', spare: false },
+        { index: 21, text: 'Oct 2023', spare: true },
+        { index: 58, text: 'Nov 2026', spare: true, isEnd: true },
+      ]);
+      // No label reaches into the next one or past the end, however long the series is.
+      for (let count = 2; count <= 180; count++) {
+        const width = (text: string) => (text.length * count) / 28;
+        let taken = 0;
+        for (const { index, text, isEnd } of monthly(count) ?? []) {
+          const from = isEnd ? count - width(text) : index;
+          expect(from)
+            .withContext(`${text} of ${count}`)
+            .toBeGreaterThanOrEqual(taken - 1);
+          taken = from + width(text);
+        }
+        expect(taken)
+          .withContext(`${count}`)
+          .toBeLessThanOrEqual(count + 0.001);
+        expect(taken)
+          .withContext(`${count}`)
+          .toBeGreaterThan(count * 0.6);
+      }
+    });
+
+    it('spreads the other days evenly before a short label at the end', () => {
+      const before = moment.locale();
+      moment.locale('de');
+      try {
+        const axis = chartView(
+          'brews.perDay',
+          {
+            ...months,
+            unit: 'day',
+            points: Array.from({ length: 30 }, (_, day) => ({
+              at: moment('2026-11-01T10:00:00').add(day, 'days').unix(),
+              value: 1,
+            })),
+            total: 30,
+          },
+          context({ texts: german }),
+        ).axis;
+        expect(
+          axis?.flatMap((label, index) => (label.text === '' ? [] : [index])),
+        ).toEqual([0, 9, 18, 29]);
+      } finally {
+        moment.locale(before);
+      }
     });
 
     it('writes litres and grams out for screen readers', () => {
