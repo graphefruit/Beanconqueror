@@ -14,6 +14,8 @@ type StoredBean = DeepReadonly<IBean>;
 export interface FreezeSize {
   readonly count: number;
   readonly grams: number;
+  /** What these portions are frozen in; that of `FreezeFields` by default. */
+  readonly storage?: BEAN_FREEZING_STORAGE_ENUM;
 }
 
 export type FreezeMode = 'portions' | 'whole';
@@ -25,6 +27,7 @@ export type PortionsBlock = 'noWeight' | 'empty';
 export interface FreezeFields {
   /** ISO time of freezing. */
   readonly date: string;
+  /** What the bag, or a portion of a size without one of its own, is frozen in. */
   readonly storage: BEAN_FREEZING_STORAGE_ENUM;
   readonly note: string;
 }
@@ -112,7 +115,7 @@ export function nextSize(
 ): FreezeSize {
   const last = sizes.at(-1)?.grams ?? START_GRAMS;
   const { left } = freezeTotals(sizes, rest);
-  return { count: 1, grams: left >= 1 ? Math.min(last, left) : last };
+  return { count: 1, grams: left > 0 ? Math.min(last, left) : last };
 }
 
 /**
@@ -204,10 +207,21 @@ export function portionsFreezePlan(
   const split = splitBean(
     { weight: amount(bean.weight), cost: amount(bean.cost), greenWeight },
     input.sizes.flatMap((size) => Array<number>(size.count).fill(size.grams)),
+    totals.left === 0
+      ? amount(bean.weight) - amount(input.brewedGrams)
+      : undefined,
   );
   const group = bean.frozenGroupId || ids.group();
+  const storages = input.sizes.flatMap((size) =>
+    Array<BEAN_FREEZING_STORAGE_ENUM>(size.count).fill(
+      size.storage ?? input.fields.storage,
+    ),
+  );
   const add = split.bags.map((share, index) => {
-    const portion = frozenWith(copyOf(bean), input.fields);
+    const portion = frozenWith(copyOf(bean), {
+      ...input.fields,
+      storage: storages[index],
+    });
     portion.config = { uuid: '', unix_timestamp: 0 };
     portion.frozenId = ids.id();
     portion.frozenGroupId = group;

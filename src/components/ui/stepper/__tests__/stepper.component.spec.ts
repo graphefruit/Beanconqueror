@@ -14,8 +14,9 @@ import { StepperComponent } from '../stepper.component';
     language="de"
     controlId="scale.startAtWeight"
     [min]="0.1"
-    [max]="1"
-    [step]="0.1"
+    [max]="max()"
+    [step]="step()"
+    [decimals]="decimals()"
     [value]="weight() ?? 0.1"
     [unset]="weight() === null"
     [off]="off()"
@@ -31,6 +32,9 @@ import { StepperComponent } from '../stepper.component';
 })
 class HostComponent {
   public readonly weight = signal<number | null>(0.5);
+  public readonly max = signal(1);
+  public readonly step = signal(0.1);
+  public readonly decimals = signal<number | null>(null);
   public readonly off = signal<boolean | null>(null);
   public readonly start = signal<number | null>(null);
   public readonly clears = signal(false);
@@ -125,6 +129,66 @@ describe('StepperComponent', () => {
     buttons()[1].click();
     await settle();
     expect(host().heard).toEqual(['Timer-Start ab 0.6 Gramm']);
+  });
+
+  describe('with decimals finer than its step', () => {
+    beforeEach(async () => {
+      host().max.set(200);
+      host().step.set(1);
+      host().decimals.set(1);
+      host().stepMin.set(1);
+      host().weight.set(20);
+      await settle();
+    });
+
+    it('keeps a typed half in value, field and words, and steps on from it', async () => {
+      await type('18,5');
+      expect(host().weight()).toBe(18.5);
+      expect(field().value).toBe('18,5');
+      expect(buttons()[1].getAttribute('aria-label')).toBe(
+        'Timer-Start ab 18,5 Gramm, erhöhen',
+      );
+
+      buttons()[1].click();
+      await settle();
+      expect(host().weight()).toBe(19.5);
+      for (let step = 0; step < 2; step++) {
+        buttons()[0].click();
+        await settle();
+      }
+      expect(host().weight()).toBe(17.5);
+      expect(host().heard).toEqual([
+        'Timer-Start ab 18,5 Gramm',
+        'Timer-Start ab 19,5 Gramm',
+        'Timer-Start ab 18,5 Gramm',
+        'Timer-Start ab 17,5 Gramm',
+      ]);
+    });
+
+    it('rounds what is typed finer than them', async () => {
+      await type('18,46');
+      expect(host().weight()).toBe(18.5);
+    });
+
+    it('steps to the end of an uneven range and back', async () => {
+      host().max.set(20.5);
+      await settle();
+      buttons()[1].click();
+      await settle();
+      expect(host().weight()).toBe(20.5);
+      buttons()[0].click();
+      await settle();
+      expect(host().weight()).toBe(19.5);
+    });
+  });
+
+  it('keeps to the decimals of its step without them', async () => {
+    host().max.set(200);
+    host().step.set(1);
+    await settle();
+    await type('18,5');
+    expect(host().weight()).toBe(19);
+    expect(field().value).toBe('19');
   });
 
   it('names the buttons with the value instead of minus and plus', () => {
