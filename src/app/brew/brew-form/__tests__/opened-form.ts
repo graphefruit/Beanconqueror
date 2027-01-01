@@ -31,6 +31,7 @@ import {
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { BrewSaveRunner } from '../../../../stores/brews/brew-save-runner';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { MillCommands } from '../../../../stores/mills/mill-commands';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { AskedQuestions } from '../../../../test-utils/asked-questions';
@@ -133,6 +134,10 @@ export class OpenedForm<P> {
         },
         { provide: ReducedMotion, useValue: { on: this.movesLess } },
         // The axes of the live view begin at the weights of the last brews.
+        {
+          provide: MillCommands,
+          useValue: { installBurr: () => Promise.resolve(false) },
+        },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: IonModalToken,

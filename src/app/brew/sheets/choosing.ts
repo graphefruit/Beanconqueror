@@ -15,6 +15,7 @@ import {
 import type { ChangedOf } from '../../../stores/brews/changed-value-rules';
 import { BrewEntryState } from '../brew-form/brew-entry-state';
 import { BrewFormChange } from '../brew-form/brew-form-change';
+import { BurrInstalling } from '../brew-form/burr-installing';
 import { FormFocus } from '../brew-form/form-focus';
 import { APPLY_ROLE, ChangeSheetComponent } from './change-sheet.component';
 
@@ -45,6 +46,7 @@ function ruleOf(choice: Choice, taken: readonly ChangedOf[]): HeldRule {
 export function injectChoose(above?: HTMLElement): Choose {
   const brew = inject(BrewEntryState);
   const change = inject(BrewFormChange);
+  const burrs = inject(BurrInstalling);
   const announcer = inject(Announcer);
   const focus = inject(FormFocus);
   const modals = inject(ModalController);
@@ -77,7 +79,11 @@ export function injectChoose(above?: HTMLElement): Choose {
       }
     }
     // Without a sheet somebody is still at what was tapped.
-    const isToldOf = brew.change(rule()) && asks && change.told() !== undefined;
+    const isDone = brew.change(rule());
+    if (isDone && choice.of === 'mill') {
+      void burrs.tell();
+    }
+    const isToldOf = isDone && asks && change.told() !== undefined;
     if (isToldOf) {
       focus.leadTo(
         () =>

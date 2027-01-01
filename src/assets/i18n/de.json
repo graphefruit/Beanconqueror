@@ -1677,6 +1677,11 @@
         "LOCKED": "Während der Brühung gesperrt",
         "MADE_WITH": "Womit"
     },
+    "BREW_BURR": {
+        "ONLY_THIS": "{{burr}} gilt nur für diese Brühung",
+        "INSTALL": "Einbauen",
+        "INSTALL_NAMED": "{{burr}} einbauen"
+    },
     "BREW_PICK": {
         "NEW_METHOD": "Neue Zubereitung",
         "SEARCH_METHODS": "Zubereitungen durchsuchen",
@@ -1779,6 +1784,7 @@
         "ANEW": "Neu beginnen"
     },
     "BREW_CHANGE": {
+        "INSTALLED": "{{burr}} eingebaut",
         "TO": "zu",
         "PROGRAM": "Programm",
         "CHANGES": "Das ändert sich",

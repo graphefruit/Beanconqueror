@@ -19,7 +19,10 @@ export function changedView(
   title: string,
   { now, before }: ChosenNames,
   rows: readonly ChangedRow[],
-  { machines: { goes } = {} }: Pick<ChangeAsked, 'machines'>,
+  {
+    machines: { goes } = {},
+    installed,
+  }: Pick<ChangeAsked, 'machines' | 'installed'>,
   { t, language }: { readonly t: AppText; readonly language: string },
 ): ChangedView {
   const named = rows.slice(0, NAMED).map(({ name }) => name);
@@ -35,6 +38,7 @@ export function changedView(
       // A bean that was taken out has nothing before it but itself.
       before ? t('BREW_CHANGE.BEFORE', { name: before }) : now,
       ...(goes ? [t('BREW_CHANGE.LET_GO', { machine: goes })] : []),
+      ...(installed ? [t('BREW_CHANGE.INSTALLED', { burr: installed })] : []),
       ...(names ? [t('BREW_CHANGE.ALSO', { names })] : []),
     ].join(' · '),
   };

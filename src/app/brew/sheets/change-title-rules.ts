@@ -11,6 +11,8 @@ export interface ChangeAsked {
   readonly isOver: boolean;
   /** Their names; '' for none. */
   readonly machines?: { readonly goes?: string; readonly comes?: string };
+  /** The burrs that were installed with it; '' for none. */
+  readonly installed?: string;
   /** What is chosen at them, "P1"; '' for nothing. */
   readonly programs?: { readonly before: string; readonly now: string };
 }

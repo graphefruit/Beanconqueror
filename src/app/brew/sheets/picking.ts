@@ -19,6 +19,8 @@ export interface Picking {
   readonly stored: () => readonly string[];
   /** The key of one that was added. */
   readonly keyOf: (uuid: string) => string;
+  /** Does what the view offers with what is chosen. */
+  readonly act?: () => Promise<void>;
   /** The bar of a brew that runs, which stays in use. */
   readonly above?: HTMLElement;
 }
@@ -33,6 +35,7 @@ export async function pick({
   step,
   stored,
   keyOf,
+  act,
   above,
 }: Picking): Promise<string | undefined> {
   const setup = inject(BrewSetup);
@@ -45,7 +48,7 @@ export async function pick({
   };
   const { data, role } = await openSheet<string>(inject(ModalController), {
     component: PickSheetComponent,
-    props: { view, picked, add },
+    props: { view, picked, add, act },
     tablet: inject(TabletLayoutService).tablet(),
     focus: 'title',
     end,

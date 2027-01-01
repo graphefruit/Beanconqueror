@@ -28,6 +28,8 @@ export interface MillPickFacts {
   /** Their names; '' where none is chosen. */
   readonly bean: string;
   readonly method: string;
+  /** The burrs of the brew where others are in the grinder. */
+  readonly installs?: string;
   readonly t: AppText;
 }
 
@@ -67,7 +69,7 @@ function burrRowsOf(mill: Mill, kept: string | undefined) {
 
 /** The grinders to choose from, with what was ground with last; several burrs have a row each. */
 export function millPicks(facts: MillPickFacts): PickView {
-  const { open, archive, bean, method, t } = facts;
+  const { open, archive, bean, method, installs, t } = facts;
   const [blocks, archived] = [open, archive].map((mills) =>
     mills.map((mill) => blockOf(mill, facts)),
   );
@@ -81,6 +83,7 @@ export function millPicks(facts: MillPickFacts): PickView {
     blocks,
     archive: archived,
     ...(foot && { foot }),
+    ...(installs && { act: t('BREW_BURR.INSTALL_NAMED', { burr: installs }) }),
     add: t('MILL_FORM_NEW'),
     search: t('MILL_SEARCH'),
   };

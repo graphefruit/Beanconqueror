@@ -25,6 +25,7 @@ import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewEntryState } from '../brew-entry-state';
 import { BrewFormChange } from '../brew-form-change';
 import { BrewFormSources, FormSources } from '../brew-form-sources';
+import { BurrInstalling } from '../burr-installing';
 import { FormFocus } from '../form-focus';
 
 type Settings = ReturnType<FormSources['settings']>;
@@ -33,6 +34,7 @@ type Settings = ReturnType<FormSources['settings']>;
 export function provideQuietChoices(): Provider[] {
   return [
     { provide: ElementRef, useValue: new ElementRef(document.body) },
+    { provide: BurrInstalling, useValue: { tell: () => undefined } },
     { provide: FormFocus, useValue: { leadTo: () => undefined } },
     { provide: ModalController, useValue: {} },
     {

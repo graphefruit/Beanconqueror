@@ -15,6 +15,7 @@ import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
+import { BurrInstalling } from './burr-installing';
 import { machineNameOf } from './machine-name';
 import { shownMachine } from './shown-machine';
 
@@ -31,6 +32,7 @@ export class BrewFormChange {
   private readonly facts = inject(BrewFormFacts);
   private readonly stored = inject(BrewFormSources);
   private readonly beanNames = inject(BrewBeanNames);
+  private readonly burrs = inject(BurrInstalling);
   private readonly devices = inject(BrewFormDevices);
   private readonly machine = shownMachine();
 
@@ -86,6 +88,7 @@ export class BrewFormChange {
       {
         isAsked,
         isOver: this.isOver(),
+        installed: isAsked ? '' : this.burrs.installed(),
         machines: this.machinesOf(before, now),
         programs: {
           before: this.programOf(before),

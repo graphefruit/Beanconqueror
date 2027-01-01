@@ -115,7 +115,7 @@ function found(
       }
       <span #end class="bq-sheet-end"></span>
     </ion-content>
-    <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="addNew()" />
+    <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="press($event)" />
   `,
   styles: `
     ion-searchbar {
@@ -140,6 +140,9 @@ export class PickSheetComponent {
   /** Opens the form for a new one; resolves to its key, undefined where none was saved. */
   public readonly add = input.required<() => Promise<string | undefined>>();
 
+  /** Does what the view offers with what is chosen; the list stays. */
+  public readonly act = input<() => Promise<void>>();
+
   protected readonly query = signal('');
   protected readonly isUnfolded = signal(false);
   protected readonly isSearchable = computed(() => {
@@ -152,9 +155,13 @@ export class PickSheetComponent {
   protected readonly archive = computed(() =>
     found(this.view()().archive, this.query()),
   );
-  protected readonly keys = computed<readonly SheetKey<'add'>[]>(() => [
-    { press: 'add', text: this.view()().add, icon: 'add-outline' },
-  ]);
+  protected readonly keys = computed<readonly SheetKey<'act' | 'add'>[]>(() => {
+    const { act, add } = this.view()();
+    return [
+      ...(act ? [{ press: 'act' as const, text: act }] : []),
+      { press: 'add', text: add, icon: 'add-outline' },
+    ];
+  });
 
   public constructor() {
     addIcons({ addOutline, archiveOutline });
@@ -165,7 +172,16 @@ export class PickSheetComponent {
     );
   }
 
-  protected async addNew(): Promise<void> {
+  protected async press(key: 'act' | 'add'): Promise<void> {
+    if (key === 'add') {
+      return this.addNew();
+    }
+    await this.act()?.();
+    // Its key has gone.
+    this.host.querySelector<HTMLElement>('.row[aria-checked="true"]')?.focus();
+  }
+
+  private async addNew(): Promise<void> {
     const added = await this.add()();
     if (added !== undefined) {
       this.take(added);

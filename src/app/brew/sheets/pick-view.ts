@@ -33,6 +33,8 @@ export interface PickView {
   readonly archive: readonly PickBlock[];
   /** A sentence below all of them. */
   readonly foot?: string;
+  /** Something that can be done with what is chosen: "Install Nitro Blade". */
+  readonly act?: string;
   /** "New grinder". */
   readonly add: string;
   /** What its search is called. */

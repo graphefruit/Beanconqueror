@@ -6,6 +6,7 @@ import { millsInUse } from '../../../stores/mills/mill-rules';
 import { BrewEntryState } from '../brew-form/brew-entry-state';
 import { BrewFormFacts } from '../brew-form/brew-form-facts';
 import { BrewFormSources } from '../brew-form/brew-form-sources';
+import { BurrInstalling } from '../brew-form/burr-installing';
 import { injectChoose } from './choosing';
 import { setUpFirst } from './first-one';
 import {
@@ -28,6 +29,7 @@ export const open: SheetOpener = async ({ above }) => {
   const choose = injectChoose(above);
   const { choice, brewsOf, millUsage } = inject(BrewFormSources);
   const facts = inject(BrewFormFacts);
+  const burrs = inject(BurrInstalling);
   const { draft, stored } = inject(BrewEntryState).entry();
   const { bean, mill, mill_burr, method_of_preparation } = draft.values;
 
@@ -49,12 +51,14 @@ export const open: SheetOpener = async ({ above }) => {
       lastGrind: (one, burr) => facts.lastGrindOn(one, burr),
       bean: storedOne(beans, bean)?.name ?? '',
       method: facts.method()?.name ?? '',
+      installs: burrs.offer()?.name,
       t: facts.words().t,
     };
   });
   const key = await pick({
     view: computed(() => millPicks(picks())),
     picked: pickedMill(picks()),
+    act: () => burrs.install(),
     step: 'mill',
     stored: () => choice().mills.map(({ config }) => config.uuid),
     keyOf: (added) => millKeyOf(added),

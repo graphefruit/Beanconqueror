@@ -1677,6 +1677,11 @@
         "LOCKED": "Locked during the brew",
         "MADE_WITH": "Made with"
     },
+    "BREW_BURR": {
+        "ONLY_THIS": "{{burr}} count for this brew only",
+        "INSTALL": "Install",
+        "INSTALL_NAMED": "Install {{burr}}"
+    },
     "BREW_PICK": {
         "NEW_METHOD": "New preparation",
         "SEARCH_METHODS": "Search preparations",
@@ -1779,6 +1784,7 @@
         "ANEW": "Start anew"
     },
     "BREW_CHANGE": {
+        "INSTALLED": "{{burr}} installed",
         "TO": "to",
         "PROGRAM": "Program",
         "CHANGES": "This changes",
