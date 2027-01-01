@@ -716,6 +716,20 @@ describe('UIImage picking photos', () => {
     expect(reportPhotoNotAdded).toHaveBeenCalledOnceWith(cause);
   });
 
+  it('tells the same when the clipboard is empty, for which its plugin has an error', async () => {
+    spyOn(navigator.clipboard, 'read').and.rejectWith(new Error('no item'));
+    spyOn(navigator.clipboard, 'readText').and.rejectWith(
+      new Error('There is no data on the clipboard'),
+    );
+
+    await expectAsync(uiImage.photoFromClipboard()).toBeResolvedTo([]);
+
+    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+      'NO_IMAGE_IN_CLIPBOARD',
+    );
+    expect(reportPhotoNotAdded).not.toHaveBeenCalled();
+  });
+
   it('tells when the clipboard holds no image', async () => {
     clipboardHolds('some text');
     chooser.and.resolveTo('CLIPBOARD');

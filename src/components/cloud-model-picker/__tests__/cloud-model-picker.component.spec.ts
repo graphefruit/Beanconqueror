@@ -104,6 +104,9 @@ describe('CloudModelPickerComponent', () => {
     expect(element.querySelector('[role="status"]').textContent).toContain(
       'CLOUD_AI_MODELS_LOADING',
     );
+    expect(
+      element.querySelector('[role="status"] app-busy-mark[data-size="row"]'),
+    ).not.toBeNull();
 
     respond(new Response(JSON.stringify({ data: [] })));
     await fixture.whenStable();
