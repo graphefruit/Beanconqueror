@@ -22,7 +22,7 @@ import type { BrewFlow } from '../classes/brew/brewFlow';
 import type { IBrew } from '../interfaces/brew/iBrew';
 import { ThemeService } from '../services/theme/theme.service';
 import { UIToast } from '../services/uiToast';
-import type { BarTap, BrewFormPage } from './brew-form-page';
+import type { BarTap, BrewFormPage, SavedFacts } from './brew-form-page';
 import { BrewingSession } from './brewing-session';
 
 type Page = BrewNewPage | BrewStoredPage;
@@ -65,6 +65,15 @@ export class NewBrewForm implements BrewFormPage {
   public static readonly dialogs: readonly Type<unknown>[] = [];
   public static readonly leaves = 'Close';
 
+  /** The question says enough. */
+  public static told({ isNew, isUploaded, isAsked }: SavedFacts): string[] {
+    if (!isNew) {
+      return ['BREW_AFTER.CHANGES_SAVED'];
+    }
+    const text = isUploaded ? 'BREW_AFTER.SAVED_UPLOADS' : 'BREW_AFTER.SAVED';
+    return isAsked ? [] : [text];
+  }
+
   public readonly element: HTMLElement;
 
   public readonly madeAt = notBuilt;
@@ -101,7 +110,10 @@ export class NewBrewForm implements BrewFormPage {
       },
       {
         provide: UIToast,
-        useValue: Object.assign(new ShownMessages(), { showInfoToast: told }),
+        useValue: Object.assign(new ShownMessages(), {
+          showInfoToast: told,
+          showActionToast: (message: string) => told(message).then(() => false),
+        }),
       },
       {
         provide: ThemeService,

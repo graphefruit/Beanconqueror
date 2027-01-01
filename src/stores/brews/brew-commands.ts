@@ -42,19 +42,32 @@ export class BrewCommands {
 
   /**
    * Stores a new brew, or the copy of one to repeat. The entry resolved is the
-   * stored brew, or only what would have been stored when it was not saved.
+   * stored brew, or only what would have been stored when it was not saved. With
+   * the same save the others of its bean lose the mark of the best brew to it.
    */
   public add(
     brew: Brew,
     options: StorageAddOptions = {},
   ): Promise<{ entry: Brew; saved: boolean }> {
-    return this.inTurn(() => this.brews.addAndConfirm(brew, options));
+    return this.inTurn(async () => {
+      const formers = this.losingTo(brew, options.uuid ?? '');
+      if (formers.length === 0) {
+        return this.brews.addAndConfirm(brew, options);
+      }
+      const { saved, added } = await this.brews.applyChanges<Brew>(
+        { add: [brew], update: formers },
+        { ...options, aboutFirst: true },
+      );
+      return { entry: added[0] ?? brew, saved };
+    });
   }
 
   /**
    * Stores the brew of the edit form in place of the stored one. The upload of
    * a new brew goes on after its form has closed: an id that the stored one got
    * from Visualizer meanwhile stays, and `brew` gets it for the next upload.
+   * Only a brew that was not the best one before takes the mark from another:
+   * nobody has said that of one that moves to another bean.
    */
   public update(
     brew: Brew,
@@ -67,7 +80,17 @@ export class BrewCommands {
       if (visualizerId) {
         brew.customInformation.visualizer_id = visualizerId;
       }
-      return this.brews.update(brew, options);
+      const formers = stored?.best_brew
+        ? []
+        : this.losingTo(brew, brew.config.uuid);
+      return formers.length === 0
+        ? this.brews.update(brew, options)
+        : this.brews
+            .applyChanges(
+              { update: [brew, ...formers] },
+              { failedMessage: options.failedMessage, aboutFirst: true },
+            )
+            .then(({ saved }) => saved);
     });
   }
 
@@ -87,17 +110,19 @@ export class BrewCommands {
       (brew) => {
         brew.best_brew = best;
       },
-      (brew) =>
-        best
-          ? formerBestBrews(this.brews.getRawEntries(), brew.bean, uuid).map(
-              (other) => {
-                const former = this.copyOf(other);
-                former.best_brew = false;
-                return former;
-              },
-            )
-          : [],
+      (brew) => this.losingTo(brew, uuid),
     );
+  }
+
+  /** The other brews of its bean without the mark of the best one, where it has that. */
+  private losingTo({ bean, best_brew }: Brew, uuid: string): Brew[] {
+    return best_brew
+      ? formerBestBrews(this.brews.getRawEntries(), bean, uuid).map((other) => {
+          const former = this.copyOf(other);
+          former.best_brew = false;
+          return former;
+        })
+      : [];
   }
 
   /** The rating and note the user gave in the rating dialog. */

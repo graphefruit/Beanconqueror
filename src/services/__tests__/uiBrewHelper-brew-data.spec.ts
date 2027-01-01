@@ -435,6 +435,7 @@ describe('UIBrewHelper brew data', () => {
         'mill',
         'set_custom_brew_time',
         'set_last_coffee_brew',
+        'target_weight',
       ]);
       expect(stored(brew)).toEqual(stored(recordedBrew()));
     });
@@ -629,6 +630,32 @@ describe('UIBrewHelper brew data', () => {
       expect(repeat.config.uuid).toBe('');
       expect(repeat.attachments).toEqual([]);
       expect(repeat.coordinates).not.toBe(source.coordinates);
+    });
+
+    it('takes over target and reminders, and nothing that the shot has taught of the lag', async () => {
+      const source = link(recordedBrew());
+      settings.manage_parameters.target_weight = true;
+      const reminders = {
+        target: { on: false, before: 3, sound: true, vibration: false },
+        own: [],
+      };
+      Object.assign(source, {
+        target_weight: 36,
+        target_ratio: 2,
+        reminders,
+        preparationDeviceBrew: {
+          type: PreparationDeviceType.MOVE2,
+          params: { stopAtWeight: 36, lag: { brew: 'x', used: 0.9 } },
+        },
+      });
+
+      const repeat = await helper.copyBrewToRepeat(source);
+
+      expect([repeat.target_weight, repeat.target_ratio]).toEqual([36, 2]);
+      expect(repeat.reminders).toEqual(reminders);
+      expect(repeat.preparationDeviceBrew.params as object).toEqual({
+        stopAtWeight: 36,
+      });
     });
 
     it('leaves the source brew as it was', async () => {

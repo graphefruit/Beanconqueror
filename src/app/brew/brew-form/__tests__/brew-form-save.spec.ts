@@ -14,6 +14,7 @@ import {
   espresso,
   kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { marksOf } from '../../../../stores/brews/brew-entry-rules';
 import {
   BrewSaveHarness,
   recordedFlow,
@@ -545,7 +546,64 @@ describe('A brew of the new form that is stored', () => {
     await settle(saving);
 
     expect(world.formClosed()).toBeTrue();
-    expect(world.followUps().toasts).toEqual(['TOAST_BREW_ADDED_SUCCESSFULLY']);
+    // The package of one of its beans is empty now, and the question about that says enough.
+    expect(world.followUps().asked).toEqual(['Kenya']);
+    expect(world.followUps().toasts).toEqual([]);
+  });
+
+  describe('with its marks', () => {
+    const mark = (as: 'favourite' | 'best', isOn = true) =>
+      world.get(BrewEntryEditor).mark(as, isOn);
+    const marks = () => marksOf(world.get(BrewEntryState).entry());
+
+    it('takes that of the best brew from the one before of its bean, with one write', async () => {
+      world.settings.best_brew = true;
+      world.lastBrewHas({ best_brew: true });
+      await world.start();
+      await world.openNew();
+      mark('best');
+      mark('favourite');
+      const writes = world.db.writes('BREWS');
+
+      await world.save();
+
+      expect(world.db.writes('BREWS')).toBe(writes + 1);
+      expect(
+        world.brews().map(({ best_brew, favourite }) => [best_brew, favourite]),
+      ).toEqual([
+        [false, false],
+        [true, true],
+      ]);
+    });
+
+    it('keeps them as long as it could not be stored, and the one before keeps its own', async () => {
+      world.settings.best_brew = true;
+      world.lastBrewHas({ best_brew: true });
+      await world.start();
+      await world.openNew();
+      mark('best');
+      mark('favourite');
+      world.db.failingWrites.add('BREWS');
+
+      await world.save();
+
+      expect(marks()).toEqual({ favourite: true, best: true });
+      expect(world.brews().map(({ best_brew }) => best_brew)).toEqual([true]);
+    });
+
+    it('shows and changes those of a stored brew', async () => {
+      world.settings.best_brew = true;
+      world.lastBrewHas({ best_brew: true, favourite: true });
+      await world.start();
+      await world.openEdit();
+      expect(marks()).toEqual({ favourite: true, best: true });
+
+      mark('favourite', false);
+      await world.save();
+
+      const [brew] = world.brews();
+      expect([brew.best_brew, brew.favourite]).toEqual([true, false]);
+    });
   });
 
   it('says that its curve could not be kept, over the list as well', async () => {

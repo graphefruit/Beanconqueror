@@ -252,6 +252,8 @@ export interface ISettings {
   bluetooth_scale_acaia_connection_mode: string;
 
   maximize_hide_value_cards_on_maximize_screen: boolean;
+  /** See keptLiveParts(); missing until somebody has chosen it. */
+  live_view_parts?: 'both' | 'numbers' | 'graph';
 
   pressure_id: string;
   pressure_type: PressureType;

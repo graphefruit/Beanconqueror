@@ -7,6 +7,7 @@ export interface IManageBrewParameter {
   mill: boolean;
   mill_speed: boolean;
   mill_feed: boolean;
+  target_weight: boolean;
   mill_timer: boolean;
   pressure_profile: boolean;
   method_of_preparation: boolean;

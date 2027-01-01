@@ -39,6 +39,7 @@ export interface FormSources {
   readonly curveOf: OpenSources['curveOf'];
   /** The stored brews of a method. */
   readonly brewsOf: (method: string) => readonly unknown[];
+  readonly brewsWithBean: (bean: string) => readonly unknown[];
   readonly brewOf: (uuid: string) => unknown;
   readonly equipment: Signal<Pick<EquipmentSources, 'waters' | 'vessels'>>;
   readonly beanUsageOf: (uuid: string) => BeanUsage | undefined;
@@ -96,6 +97,8 @@ export class BrewFormSources implements FormSources {
 
   public readonly brewsOf = (method: string) =>
     this.usage.storedBrewsOf('method_of_preparation', method);
+  public readonly brewsWithBean = (bean: string) =>
+    this.usage.storedBrewsOf('bean', bean);
   public readonly brewOf = (uuid: string) => this.usage.storedBrew(uuid);
 
   public readonly equipment = computed(() => ({

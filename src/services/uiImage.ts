@@ -413,7 +413,10 @@ export class UIImage {
       },
     });
     await modal.present();
-    modal.querySelector<HTMLElement>('h1')?.focus();
+    // Who was quicker than the opening keeps the focus on the button pressed.
+    if (!modal.querySelector(':focus')) {
+      modal.querySelector<HTMLElement>('h1')?.focus();
+    }
     return modal;
   }
 }

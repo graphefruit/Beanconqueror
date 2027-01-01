@@ -1,4 +1,4 @@
-<app-detail-head class="bq-on-head" [name]="head().name" [lines]="[head().line]">
+<app-detail-head [name]="head().name" [lines]="[head().line]">
   <app-thumb bqLead size="head" [icon]="head().picture.icon" [image]="head().picture.image" />
   <div bqBelow>
     <app-either-text class="takes" [text]="sentences().takes" [other]="sentences().none" [second]="takes().fresh.length === 0" />
