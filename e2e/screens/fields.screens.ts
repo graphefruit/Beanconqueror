@@ -70,10 +70,11 @@ test('fields pages', async ({ page }) => {
   await expect(page).toHaveURL(/\/home\/profile\/fields\/template$/);
   const template = pageContent(page, 'app-fields-template-page');
   for (const [tab, name] of [
-    ['Fields', 'template-fields'],
-    ['Preview', 'template-preview'],
+    ['Form', 'template-form'],
+    ['Prefill', 'template-prefill'],
+    ['Card', 'template-card'],
   ]) {
-    await showTab(page.getByRole('tab', { name: tab, exact: true }));
+    await page.getByRole('radio', { name: tab, exact: true }).click();
     await shotsWhileScrolling(page, template, name);
   }
   await back(page);
@@ -98,20 +99,20 @@ test('fields pages', async ({ page }) => {
   await back(page);
 });
 
-// The fields of a method open from its detail: one list and its preview.
+// The fields of a method open from its detail, in the same three tabs.
 test('fields of a method', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithPreparations(page);
   // As the template: the template's fields, until the first change.
   await openPreparationDetailRow(page, PREPARATIONS.espresso, /^Fields/);
   // Ionic slots the dialog's content in; the page behind it is hidden.
-  await expect(page.getByRole('tab')).toHaveCount(2);
   const content = pageContent(page, 'app-preparation-custom-parameters');
   for (const [tab, name] of [
-    ['Fields', 'fields'],
-    ['Preview', 'preview'],
+    ['Form', 'form'],
+    ['Prefill', 'prefill'],
+    ['Card', 'card'],
   ]) {
-    await showTab(page.getByRole('tab', { name: tab, exact: true }));
+    await page.getByRole('radio', { name: tab, exact: true }).click();
     await shotsWhileScrolling(page, content, `method-${name}`);
   }
   await page.keyboard.press('Escape');

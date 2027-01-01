@@ -246,7 +246,7 @@ test('the preview shows a bean of the list in the chosen view', async ({
   await page.keyboard.press('Enter');
   await expect(preview).toHaveAttribute('aria-selected', 'true');
   await expect(
-    page.getByRole('heading', { name: 'Preview · only to look at' }),
+    page.getByRole('heading', { name: 'What does the card show?' }),
   ).toBeVisible();
   const levels = page.getByRole('radiogroup', { name: 'Level of the preview' });
   await expect(levels.getByRole('radio', { name: 'Standard' })).toBeChecked();

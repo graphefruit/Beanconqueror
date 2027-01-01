@@ -308,6 +308,31 @@ describe('Sharing a backup file from the list', () => {
     ]);
   });
 
+  it('waits for the list before it says that there is no backup', async () => {
+    let listed: (files: FileInfo[]) => void = () => undefined;
+    const files = TestBed.inject(UIFileHelper);
+    spyOn(files, 'statInternalFile').and.resolveTo(undefined);
+    spyOn(files, 'listAutomaticBackupFiles').and.returnValue(
+      new Promise((resolve) => (listed = resolve)),
+    );
+    spyOn(TestBed.inject(PreImportBackupService), 'list').and.resolveTo([]);
+    const fixture = TestBed.createComponent(
+      SettingsChooseAutomaticBackupToImportComponent,
+    );
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const status = element.querySelector('[role="status"]');
+    expect(status?.textContent?.trim()).toBe('PLEASE_WAIT');
+    expect(status?.querySelector('app-busy-mark')).not.toBeNull();
+    expect(element.textContent).not.toContain('NO_AUTOMATIC_BACKUPS_FOUND');
+
+    listed([]);
+    await fixture.whenStable();
+    expect(element.querySelector('[role="status"]')).toBeNull();
+    expect(element.textContent).toContain('NO_AUTOMATIC_BACKUPS_FOUND');
+  });
+
   it('shares the file of the backup and says nothing more when it was shared or the dialog closed', async () => {
     const element = await render();
 

@@ -15,6 +15,7 @@ import {
   newInstallBrewOrder,
 } from '../../../../stores/brews/brew-field-order-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { injectTakeOver } from '../../custom-parameter-editor';
 import { BrewFieldPreviewComponent } from '../brew-field-preview.component';
 
 describe('BrewFieldPreviewComponent', () => {
@@ -60,8 +61,20 @@ describe('BrewFieldPreviewComponent', () => {
   ): Promise<ComponentFixture<BrewFieldPreviewComponent>> {
     const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
     fixture.componentRef.setInput('data', data);
+    tell(fixture, data);
     await fixture.whenStable();
     return fixture;
+  }
+
+  /** What a new brew takes over, worked out anew after a change of `data`. */
+  function tell(
+    fixture: ComponentFixture<BrewFieldPreviewComponent>,
+    data: Preparation | Settings,
+  ): void {
+    fixture.componentRef.setInput(
+      'takes',
+      TestBed.runInInjectionContext(injectTakeOver)(data),
+    );
   }
 
   /** An old method that was stored before it had a style. */
@@ -90,8 +103,6 @@ describe('BrewFieldPreviewComponent', () => {
   it('shows the fields of the form in its order, the blocks before the first measured one', async () => {
     const fixture = await render(method());
 
-    expect(texts(fixture, 'h2')).toEqual(['Vorschau · V60 02']);
-    expect(texts(fixture, '.cap')).toEqual([`So sieht „${de.ADD_BREW}“ aus.`]);
     expect(texts(fixture, '.field .label')).toEqual([
       de.BREW_DATA_BEAN_TYPE,
       de.BREW_DATA_GRIND_SIZE,
@@ -121,7 +132,6 @@ describe('BrewFieldPreviewComponent', () => {
     }
     const fixture = await render(template);
 
-    expect(texts(fixture, 'h2')).toEqual([`Vorschau · ${de.FIELDS_TEMPLATE}`]);
     expect(texts(fixture, '.field .label')).toEqual([
       de.BREW_DATA_BEAN_TYPE,
       de.BREW_DATA_PREPARATION_METHOD,
@@ -273,8 +283,8 @@ describe('BrewFieldPreviewComponent', () => {
         string,
         boolean
       >
-    )['brew_quantity'] = false;
-    fixture.componentRef.setInput('version', 1);
+    ).brew_quantity = false;
+    tell(fixture, preparation);
     await fixture.whenStable();
     expect(texts(fixture, '.card.grid .field .value')[2]).toBe('–');
   });
@@ -323,7 +333,7 @@ describe('BrewFieldPreviewComponent', () => {
     const fixture = await render(preparation);
 
     preparation.manage_parameters.note = true;
-    fixture.componentRef.setInput('version', 1);
+    tell(fixture, preparation);
     await fixture.whenStable();
 
     expect(texts(fixture, '.field .label')).toContain(de.BREW_DATA_NOTES);

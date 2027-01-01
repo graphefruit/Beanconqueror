@@ -69,7 +69,7 @@ export function describeCursor(
 
 /**
  * What a screen reader hears of the marks the canvas draws, e.g. "Marked:
- * First drip time at 0:07, Stop at weight 36 grams, dashed line.", or ''
+ * First drip at 0:07, Stop at weight 36 grams, dashed line.", or ''
  * without marks.
  */
 export function describeMarks(

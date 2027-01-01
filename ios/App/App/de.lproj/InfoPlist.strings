@@ -7,3 +7,6 @@
 "NSHealthUpdateUsageDescription" = "BeanConqueror speichert das Koffein deiner Brühungen in Apple Health.";
 /* Shown when the app first searches the Wi-Fi for a machine. */
 "NSLocalNetworkUsageDescription" = "BeanConqueror spricht in deinem WLAN mit Geräten, die du einrichtest, etwa deiner Espressomaschine oder einem smarten Stecker. Nichts davon verlässt dein Netzwerk.";
+/* Shown when the app first uses Bluetooth; both keys, as iOS reads one or the other. */
+"NSBluetoothAlwaysUsageDescription" = "BeanConqueror braucht Bluetooth, um sich mit Waagen, Mühlen, Drucksensoren, Thermometern und Refraktometern zu verbinden und ihre Daten zu deinen Brühungen aufzuzeichnen.";
+"NSBluetoothPeripheralUsageDescription" = "BeanConqueror braucht Bluetooth, um sich mit Waagen, Mühlen, Drucksensoren, Thermometern und Refraktometern zu verbinden und ihre Daten zu deinen Brühungen aufzuzeichnen.";

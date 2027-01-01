@@ -31,11 +31,15 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { sanremoErrorKey } from '../../classes/preparationDevice/sanremo/sanremo-api';
+import { RestBarComponent } from '../../components/ui/rest-bar/rest-bar.component';
+import { SentenceComponent } from '../../components/ui/sentence/sentence.component';
 import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
+import { sentenceOf, sentenceText } from '../../interfaces/i18n/sentence';
 import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UILog } from '../../services/uiLog';
+import { numberText } from '../../stores/core/number-text';
 import { SanremoProfile } from '../../stores/sanremo/profile-codec';
 import { loadProblems } from '../../stores/sanremo/profile-rules';
 import {
@@ -83,6 +87,8 @@ type Phase =
   imports: [
     SheetEdgeComponent,
     SheetHeadComponent,
+    RestBarComponent,
+    SentenceComponent,
     TranslatePipe,
     IonButton,
     IonContent,
@@ -190,11 +196,17 @@ export class SrUploadSheetComponent {
     const phase = this.phase();
     const sent = phase.kind === 'run' ? phase.sent : 0;
     const total = phase.kind === 'run' ? phase.total : 0;
+    const language = this.translate.getCurrentLang() ?? 'en';
+    const text = sentenceOf(this.t, 'SANREMO_PROFILE_PROGRESS', {
+      sent: { number: numberText(sent, language, { max: 0 }), unit: '' },
+      total: { strong: numberText(total, language, { max: 0 }) },
+    });
     return {
       sent,
       total,
-      percent: total > 0 ? (sent / total) * 100 : 0,
-      said: this.t('SANREMO_PROFILE_PROGRESS', { sent, total }),
+      share: total > 0 ? sent / total : 0,
+      text,
+      said: sentenceText(text),
     };
   });
   protected readonly doneText = computed(() =>

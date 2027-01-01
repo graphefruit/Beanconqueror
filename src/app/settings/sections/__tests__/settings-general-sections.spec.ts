@@ -275,6 +275,35 @@ describe('settings sections of the general tab', () => {
       expect(harness.db.writes('SETTINGS')).toBe(writes);
     });
 
+    it('shows a ring in the button until the server answers, and asks once', async () => {
+      let answer: (reached: boolean) => void = () => undefined;
+      visualizer.checkConnection.calls.reset();
+      visualizer.checkConnection.and.returnValue(
+        new Promise((resolve) => (answer = resolve)),
+      );
+      const key = harness.element.querySelector<HTMLIonButtonElement>(
+        'ion-button[slot="end"]',
+      );
+
+      const checked = harness.call('checkConnection');
+      await harness.settle();
+      expect(key.querySelector('ion-spinner')).not.toBeNull();
+      expect(key.querySelector('ion-icon')).toBeNull();
+      expect(key.getAttribute('aria-busy')).toBe('true');
+      const unavailable = () =>
+        key.shadowRoot.querySelector('button').getAttribute('aria-disabled');
+      expect(unavailable()).toBe('true');
+      await harness.call('checkConnection');
+      expect(visualizer.checkConnection.calls.count()).toBe(1);
+
+      answer(true);
+      await checked;
+      await harness.settle();
+      expect(key.querySelector('ion-spinner')).toBeNull();
+      expect(key.hasAttribute('aria-busy')).toBeFalse();
+      expect(unavailable()).toBeNull();
+    });
+
     it('tells whether the server answers', async () => {
       visualizer.checkConnection.and.resolveTo(true);
       await harness.call('checkConnection');

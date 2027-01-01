@@ -7,3 +7,6 @@
 "NSHealthUpdateUsageDescription" = "BeanConqueror saves the caffeine of your brews in Apple Health.";
 /* Shown when the app first searches the Wi-Fi for a machine. */
 "NSLocalNetworkUsageDescription" = "BeanConqueror talks to devices you set up in your Wi-Fi, such as your espresso machine or a smart plug. None of this leaves your network.";
+/* Shown when the app first uses Bluetooth; both keys, as iOS reads one or the other. */
+"NSBluetoothAlwaysUsageDescription" = "BeanConqueror needs Bluetooth to connect scales, grinders, pressure sensors, thermometers and refractometers and to record their data with your brews.";
+"NSBluetoothPeripheralUsageDescription" = "BeanConqueror needs Bluetooth to connect scales, grinders, pressure sensors, thermometers and refractometers and to record their data with your brews.";

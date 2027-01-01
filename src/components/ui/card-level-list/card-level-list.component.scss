@@ -1,5 +1,5 @@
 // The heading with its count and "All one level down" on one line, the button
-// below it where both do not fit, the note below them, then the card of rows.
+// below it where both do not fit, then the card of rows.
 :host {
   display: block;
 }
@@ -67,15 +67,6 @@
   outline-offset: var(--bq-focus-ring-offset);
 }
 
-.note {
-  margin: 0;
-  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-group-after);
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-// Without a note the rows keep the same distance to their heading.
 .head + :is(.empty, ion-list) {
   margin-top: var(--bq-group-after);
 }
@@ -85,6 +76,8 @@
 .empty {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--bq-gutter));
   min-height: var(--bq-row-height);
   margin: 0 var(--bq-gutter);
   padding: var(--bq-space-3) var(--bq-section-pad);
@@ -92,9 +85,20 @@
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
   box-shadow: var(--bq-shadow-card);
+  font: inherit;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
+  text-align: start;
+}
+
+button.empty {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
 }
 
 // The rows as those of the switches (toggle-list): the name in the body size

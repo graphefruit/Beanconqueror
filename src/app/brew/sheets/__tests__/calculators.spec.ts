@@ -171,9 +171,7 @@ describe('what works something out for a brew', () => {
       expect(form.tracked).toContain('BRIX_CALCULATION');
 
       await type('Degrees Brix', '1,8');
-      expect(read('Total dissolved solids (TDS)')).toBe(
-        'Total dissolved solids (TDS): 1.43 percent',
-      );
+      expect(read('TDS')).toBe('TDS: 1.43 percent');
       expect(key('Take over').ariaLabel).toBe('Take over TDS');
       key('Take over').click();
       await settled();
@@ -181,16 +179,14 @@ describe('what works something out for a brew', () => {
       expect(sheets.open).toEqual([]);
       expect(values().tds).toBe(1.43);
       expect(form.brew.shown().from.tds).toBe('own');
-      expect(said.calls.allArgs()).toEqual([
-        ['Total dissolved solids (TDS): 1,43 percent'],
-      ]);
+      expect(said.calls.allArgs()).toEqual([['TDS: 1,43 percent']]);
     });
 
     it('is nothing as long as it is 0', async () => {
       await open(openBrix);
       await type('Degrees Brix', '0');
 
-      expect(read('Total dissolved solids (TDS)')).toContain('empty');
+      expect(read('TDS')).toContain('empty');
       expect(key('Take over').ariaDisabled).toBe('true');
     });
   });

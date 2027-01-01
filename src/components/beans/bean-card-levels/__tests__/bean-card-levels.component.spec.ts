@@ -186,9 +186,6 @@ describe('BeanCardLevelsComponent', () => {
       jasmine.stringMatching(/^Ausführlich \d+ Werte$/),
       jasmine.stringMatching(/^Nicht auf der Karte \d+ Werte?$/),
     ]);
-    expect(words(element.querySelector('section .note'))).toBe(
-      de.BEAN_CARD_LEVELS_COMPACT_NOTE,
-    );
     expect(element.querySelectorAll('button.down').length).toBe(4);
   });
 

@@ -51,6 +51,12 @@ export class BluetoothPreparationDevice extends PreparationDevice {
    */
   private static readonly _scannedDeviceIds: Set<string> = new Set<string>();
 
+  /**
+   * The driver that has asked for each machine and has not let go of it yet. A
+   * phone has one connection to a machine, and only that driver gets its values.
+   */
+  private static readonly inUse = new Map<string, BluetoothPreparationDevice>();
+
   private readonly bleLogger: Logger;
 
   private bleManager: CoffeeBluetoothDevicesService;
@@ -83,6 +89,16 @@ export class BluetoothPreparationDevice extends PreparationDevice {
 
   public getBluetoothName(): string {
     return this.bluetoothName;
+  }
+
+  /** The driver that has the machine with this id now, e.g. that of an open brew. */
+  public static holderOf(id: string): BluetoothPreparationDevice | undefined {
+    return BluetoothPreparationDevice.inUse.get(id);
+  }
+
+  /** The phone has just seen it, so connecting needs no search before. */
+  public static markSeen(id: string): void {
+    BluetoothPreparationDevice._scannedDeviceIds.add(id);
   }
 
   // ---------------------------------------------------------------------------
@@ -147,6 +163,9 @@ export class BluetoothPreparationDevice extends PreparationDevice {
       this.bleLogger.log('No deviceId set – calling errorCallback');
       errorCallback();
       return;
+    }
+    if (_retryCount === 0 && !this._intentionalDisconnect) {
+      BluetoothPreparationDevice.inUse.set(this.deviceId, this);
     }
 
     if (this._intentionalDisconnect) {
@@ -322,7 +341,10 @@ export class BluetoothPreparationDevice extends PreparationDevice {
       };
 
       const onConnectSuccess = (data: PeripheralData) => {
-        if (localConnectId !== this.activeConnectId) return;
+        if (localConnectId !== this.activeConnectId) {
+          this.leaveLateConnection();
+          return;
+        }
         if (Capacitor.getPlatform() === 'android') {
           if (this.connectionSettled) return;
           this.connectionSettled = true;
@@ -372,8 +394,25 @@ export class BluetoothPreparationDevice extends PreparationDevice {
     }
   }
 
+  /** It was given up while the phone still connected, and nobody else wants it. */
+  private leaveLateConnection(): void {
+    if (
+      this._intentionalDisconnect &&
+      !BluetoothPreparationDevice.inUse.has(this.deviceId)
+    ) {
+      const left = () => undefined;
+      ble.disconnect(this.deviceId, left, left);
+    }
+  }
+
+  /** Another driver has taken over the machine: the connection is its own now. */
+  private isTakenOver(): boolean {
+    const holder = BluetoothPreparationDevice.inUse.get(this.deviceId);
+    return !!holder && holder !== this;
+  }
+
   /**
-   * Intentionally disconnects from the BLE device.
+   * Intentionally disconnects from the BLE device, unless another driver has it now.
    */
   public async disconnect(): Promise<void> {
     return new Promise((resolve) => {
@@ -381,10 +420,17 @@ export class BluetoothPreparationDevice extends PreparationDevice {
         resolve();
         return;
       }
+      if (BluetoothPreparationDevice.inUse.get(this.deviceId) === this) {
+        BluetoothPreparationDevice.inUse.delete(this.deviceId);
+      }
       this._intentionalDisconnect = true;
       this.isConnected = false;
       this.connectionSettled = false;
       this.activeConnectId++;
+      if (this.isTakenOver()) {
+        resolve();
+        return;
+      }
       ble.disconnect(
         this.deviceId,
         () => {
@@ -428,7 +474,10 @@ export class BluetoothPreparationDevice extends PreparationDevice {
     this.connectionSettled = false;
     this.activeConnectId++;
     this.bleLogger.log('destroy() called');
-    this.onDestroy();
+    // It would also end what the other one listens to.
+    if (!this.isTakenOver()) {
+      this.onDestroy();
+    }
     this.disconnect();
   }
 }

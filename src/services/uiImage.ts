@@ -331,8 +331,18 @@ export class UIImage {
     }
   }
 
-  private async photoFromClipboard(): Promise<string[]> {
-    const { value } = await Clipboard.read();
+  /**
+   * Stores the image in the clipboard; its path, or none where there is no image, which
+   * it tells the user.
+   */
+  public async photoFromClipboard(): Promise<string[]> {
+    const { value } = await Clipboard.read().catch((error: unknown) => {
+      // So the plugin calls an empty clipboard.
+      if (/no data/i.test(String((error as Error | undefined)?.message))) {
+        return { value: '' };
+      }
+      throw error;
+    });
     if (typeof value !== 'string' || !value.includes('data:image/')) {
       void this.uiAlert.showMessage(
         this.translate.instant('NO_IMAGE_IN_CLIPBOARD'),

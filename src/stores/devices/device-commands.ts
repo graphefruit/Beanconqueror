@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
 import { storedOrReported } from '../../classes/storedOrReported';
+import { openSheet } from '../../components/ui/sheet/open-sheet';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -12,7 +13,6 @@ import {
   AddedScale,
   BluetoothDeviceChooserPopoverComponent,
 } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
-import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { SearchAccess } from '../../services/search-access.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -20,6 +20,11 @@ import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
 import { undoUnchanged } from '../settings/device-rules';
+import {
+  drinkScaleAgain,
+  drinkScalePatch,
+  withoutDrinkScale,
+} from '../settings/drink-scale-rules';
 import {
   activeId,
   inUseFields,
@@ -45,6 +50,7 @@ import {
 import { forgottenDevice, SettingsPatch } from '../settings/settings-rules';
 import { SettingsStore } from '../settings/settings.store';
 import { blockedSearch, DeviceState } from './device-state';
+import { leaveTriedScale } from './tried-scale';
 
 type DeviceType =
   | BluetoothTypes.SCALE
@@ -107,23 +113,20 @@ export class DeviceCommands {
   }
 
   /**
-   * Opens the chooser: the whole screen of a phone, a dialog on a tablet,
-   * with the focus on its title. Resolves what it closed with.
+   * Opens the chooser: from the bottom of a narrow screen, a centred dialog on
+   * a wide one. Resolves what it closed with; closed by a swipe, Back or a tap
+   * beside it, its search ends as with "Close".
    */
   private async openChooser<T>(
     props: Record<string, unknown>,
   ): Promise<T | undefined> {
-    const modal = await this.modalCtrl.create({
+    const { data } = await openSheet<T>(this.modalCtrl, {
       component: BluetoothDeviceChooserPopoverComponent,
       id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: props,
-      ...(this.tabletLayout.tablet()
-        ? { cssClass: ['bq-sheet', 'bq-device-chooser'] }
-        : {}),
+      props,
+      tablet: this.tabletLayout.split(),
+      focus: 'title',
     });
-    await modal.present();
-    focusWhenShown(modal.querySelector<HTMLElement>('app-sheet-head h1'));
-    const { data } = await modal.onWillDismiss<T>();
     return data;
   }
 
@@ -179,15 +182,7 @@ export class DeviceCommands {
       this.bluetooth.useScale(added.id);
       return true;
     }
-    this.bluetooth.endScaleTrial();
-    await this.bluetooth.leaveScale(added.id);
-    const first = settings.scale_id;
-    if (first) {
-      void this.bluetooth.connectScale(
-        first,
-        scaleTypeOf(settings, first) ?? settings.scale_type,
-      );
-    }
+    await leaveTriedScale(this.bluetooth, settings, added.id);
     return false;
   }
 
@@ -255,7 +250,7 @@ export class DeviceCommands {
     }
   }
 
-  /** What a scale role change or forgetting may change, to undo it. */
+  /** What a scale role change may change, to undo it. */
   public inUseState(type: DeviceType): SettingsPatch {
     const settings = this.settings();
     return {
@@ -263,6 +258,58 @@ export class DeviceCommands {
       ...(type === BluetoothTypes.SCALE ? globalValuesPatch(settings) : {}),
       ...inUseFields(settings, type),
     };
+  }
+
+  /** What forgetting may change, to undo it; a role change leaves the second scale for the drink alone. */
+  public forgetState(type: DeviceType): SettingsPatch {
+    const drinkScale = this.settings().drink_scale;
+    return {
+      ...this.inUseState(type),
+      ...(type === BluetoothTypes.SCALE && drinkScale
+        ? drinkScaleAgain(drinkScale)
+        : {}),
+    };
+  }
+
+  /**
+   * Stores the known scale `id` as the user's own second one for the drink
+   * of a filter brew, undefined for none; it is not connected. Resolves what
+   * takes that back unless another was chosen since; undefined when nothing was
+   * stored, as it weighs filter itself, is not known or saving failed.
+   */
+  public async setDrinkScale(
+    id: string | undefined,
+  ): Promise<(() => Promise<boolean>) | undefined> {
+    const before = this.settings();
+    if (
+      !drinkScalePatch(before, id) ||
+      !(await this.change((current) => drinkScalePatch(current, id) ?? {}))
+    ) {
+      return undefined;
+    }
+    const after: SettingsPatch = { drink_scale: this.settings().drink_scale };
+    return () =>
+      this.change((current) =>
+        undoUnchanged(drinkScaleAgain(before.drink_scale), after, current),
+      );
+  }
+
+  /**
+   * Looks for a scale for the drink: the chooser tries it, then the scale
+   * connected before is connected again, also when none was chosen. Resolves
+   * as `setDrinkScale`.
+   */
+  public async searchDrinkScale(): Promise<
+    (() => Promise<boolean>) | undefined
+  > {
+    const before = this.bluetooth.getScale()?.device_id;
+    const added = await this.chooseSecondScale();
+    if (!added) {
+      return undefined;
+    }
+    const undo = await this.setDrinkScale(added.id);
+    await leaveTriedScale(this.bluetooth, this.settings(), added.id, before);
+    return undo;
   }
 
   /**
@@ -278,6 +325,7 @@ export class DeviceCommands {
         current.known_bluetooth_devices ?? [],
         device,
       ) as IKnownBluetoothDevice[],
+      ...(type === BluetoothTypes.SCALE ? withoutDrinkScale(current, id) : {}),
     });
     const active = activeId(settings, type);
     const inUse =
@@ -299,7 +347,7 @@ export class DeviceCommands {
 
   /**
    * Lists a forgotten device again, as it was stored, with the device in use
-   * and the scale roles and values of `before` (`inUseState`). A field is only
+   * and the scale roles and values of `before` (`forgetState`). A field is only
    * written back while it still holds what forgetting left (`after`): a device
    * connected or a value changed in the meantime stays.
    */

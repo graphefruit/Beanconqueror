@@ -9,7 +9,12 @@ import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import type { ScaleSearch } from '../devices/device-state';
-import { connectedTitle, storedKnownDevices } from './known-device-rules';
+import {
+  connectedTitle,
+  connectsHere,
+  storedKnownDevices,
+} from './known-device-rules';
+import { storedValues, valuesOrGlobal } from './scale-value-rules';
 
 type Setup = DeepReadonly<IScaleSetup>;
 type Setups = readonly Setup[];
@@ -28,6 +33,7 @@ export type ScaleSetupSettings = DeepReadonly<
 > & {
   readonly known_bluetooth_devices?: readonly DeepReadonly<IKnownBluetoothDevice>[];
   readonly scale_setups?: unknown;
+  readonly drink_scale?: unknown;
 };
 
 export const SCALE_ROLES: readonly ScaleRole[] = ['all', 'espresso', 'filter'];
@@ -42,22 +48,16 @@ export const ROLE_NAME_KEYS: Readonly<Record<ScaleRole, string>> = {
 /** At most one scale per role and at most two with a role. */
 export const MAX_SCALES_WITH_ROLE = 2;
 
-function sameId(a: string, b: string): boolean {
+export function sameId(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isRole(value: unknown): value is ScaleRole {
   return SCALE_ROLES.includes(value as ScaleRole);
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
-    ? value
-    : undefined;
 }
 
 /** The entries that can be used, each built anew from its known fields. */
@@ -76,22 +76,7 @@ function sanitize(raw: unknown): IScaleSetup[] {
     ) {
       continue;
     }
-    const setup: IScaleSetup = { id: entry.id, role: entry.role };
-    if (typeof entry.stay_connected === 'boolean') {
-      setup.stay_connected = entry.stay_connected;
-    }
-    const commandDelay = finiteNumber(entry.command_delay);
-    if (commandDelay !== undefined) {
-      setup.command_delay = commandDelay;
-    }
-    if (typeof entry.acaia_mode === 'string' && entry.acaia_mode !== '') {
-      setup.acaia_mode = entry.acaia_mode;
-    }
-    const heartbeat = finiteNumber(entry.acaia_heartbeat);
-    if (heartbeat !== undefined) {
-      setup.acaia_heartbeat = heartbeat;
-    }
-    setups.push(setup);
+    setups.push({ id: entry.id, role: entry.role, ...storedValues(entry) });
   }
   return setups;
 }
@@ -297,16 +282,7 @@ export function setupValues(
   id: string,
 ): ScaleSetupValues {
   const own = setupOf(readSetups(settings), id);
-  const setup = own?.role === 'all' ? undefined : own;
-  return {
-    stayConnected:
-      setup?.stay_connected ?? settings.bluetooth_scale_stay_connected,
-    commandDelay: setup?.command_delay ?? settings.bluetooth_command_delay,
-    acaiaMode:
-      setup?.acaia_mode ?? settings.bluetooth_scale_acaia_connection_mode,
-    acaiaHeartbeat:
-      setup?.acaia_heartbeat ?? settings.acaia_heartbeat_command_delay,
-  };
+  return valuesOrGlobal(settings, own?.role === 'all' ? {} : (own ?? {}));
 }
 
 /**
@@ -669,11 +645,7 @@ export function withDeviceScaleSetups<T>(
       !holderOf(merged, setup.role) &&
       !setupOf(merged, setup.id) &&
       known.some(
-        (entry) =>
-          sameId(entry.id, setup.id) &&
-          (platform === '' ||
-            entry.platform === '' ||
-            entry.platform === platform),
+        (entry) => sameId(entry.id, setup.id) && connectsHere(entry, platform),
       )
     ) {
       merged.push(setup);

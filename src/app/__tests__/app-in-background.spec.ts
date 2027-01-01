@@ -18,6 +18,7 @@ describe('AppComponent in the background', () => {
   const brew = {};
   let recordings: BrewRecordings;
   let bleManager: Record<string, jasmine.Spy>;
+  let grinder: Record<'pause' | 'resume', jasmine.Spy>;
   let readStorage: jasmine.Spy;
   /** What the Bluetooth service is told: while the app counts as active, it looks for a device that is lost. */
   let isActive: boolean;
@@ -56,6 +57,10 @@ describe('AppComponent in the background', () => {
       ]),
       scaleTarget: jasmine.createSpy('scaleTarget').and.returnValue('scale'),
     };
+    grinder = jasmine.createSpyObj<typeof grinder>('GrinderConnection', [
+      'pause',
+      'resume',
+    ]);
     isActive = true;
     wasActive = undefined;
     bleManager['disconnect'].and.callFake(() => (wasActive = isActive));
@@ -66,6 +71,7 @@ describe('AppComponent in the background', () => {
     });
     const app = Object.assign(Object.create(AppComponent.prototype), {
       bleManager,
+      grinder,
       recordings,
       platform: { is: (name: string) => name === platform },
       uiHelper: {
@@ -113,6 +119,15 @@ describe('AppComponent in the background', () => {
     expect(wasActive).withContext('they go on purpose').toBeFalse();
     show(true);
     expect(askedFor()).toEqual([1, 1, 1]);
+  });
+
+  it('tells the connection of the grinder at once, also while a brew runs', () => {
+    recordings.note(brew, true);
+    show(false);
+    expect(grinder.pause).toHaveBeenCalledTimes(1);
+    expect(grinder.resume).not.toHaveBeenCalled();
+    show(true);
+    expect(grinder.resume).toHaveBeenCalledTimes(1);
   });
 
   it('keeps those of a brew that is over only when the app is back', async () => {

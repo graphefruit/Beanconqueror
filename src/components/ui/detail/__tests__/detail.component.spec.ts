@@ -154,6 +154,18 @@ describe('detail building blocks', () => {
     expect(head.classList).not.toContain('bare');
   });
 
+  it('keeps no place for marks that there are none of', async () => {
+    const fixture = TestBed.createComponent(PageHostComponent);
+    await fixture.whenStable();
+    const marks = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head .marks',
+    );
+
+    expect(getComputedStyle(marks).display).toBe('none');
+    marks.append('5');
+    expect(getComputedStyle(marks).display).toBe('flex');
+  });
+
   it('breaks a long word of a head without a picture with a hyphen, and keeps a state with its sign together', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     const host = fixture.nativeElement as HTMLElement;
@@ -230,5 +242,52 @@ describe('detail building blocks', () => {
     const heading = section.querySelector('h3');
     expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(heading.textContent.trim()).toBe('Recipe');
+  });
+
+  it('keeps the lines below the name in their order, and tells once it has rolled away', async () => {
+    const fixture = TestBed.createComponent(DetailHeadComponent);
+    fixture.componentRef.setInput('name', 'Move 2');
+    fixture.componentRef.setInput('lines', [['Office'], ['Bluetooth']]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const tops = [...element.querySelectorAll('h2, p')].map(
+      (line) => line.getBoundingClientRect().top,
+    );
+    expect(tops.length).toBe(3);
+    expect([...tops].sort((one, other) => one - other)).toEqual(tops);
+    expect(fixture.componentInstance.rolled()).toBeDefined();
+  });
+
+  it('wraps a part of a line below the name that is longer than the line', async () => {
+    const fixture = TestBed.createComponent(DetailHeadComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    element.style.width = '320px';
+    fixture.componentRef.setInput('name', 'Meticulous');
+    fixture.componentRef.setInput('lines', [
+      ['for the espresso machine in the holiday home by the sea, upstairs'],
+    ]);
+    await fixture.whenStable();
+    const part = element.querySelector('.part');
+
+    expect(element.classList).not.toContain('bare');
+    expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
+      element.getBoundingClientRect().right,
+    );
+    expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+  });
+
+  it('puts a sign before the heading of a group, which still is its name', async () => {
+    const fixture = TestBed.createComponent(DetailGroupComponent);
+    fixture.componentRef.setInput('heading', 'Nearby');
+    fixture.componentRef.setInput('icon', 'bluetooth-outline');
+    fixture.componentRef.setInput('rows', true);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('h3').textContent.trim()).toBe('Nearby');
+    expect(
+      element.querySelector('h3 ion-icon').getAttribute('aria-hidden'),
+    ).toBe('true');
   });
 });

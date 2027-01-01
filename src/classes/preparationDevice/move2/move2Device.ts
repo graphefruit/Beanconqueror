@@ -27,6 +27,8 @@ export class Move2Device extends BluetoothPreparationDevice {
   }
 
   private notificationAttached: boolean = false;
+  /** Set before it connects: it only listens, and sends nothing to the machine. */
+  public readOnly = false;
 
   constructor(
     protected httpClient: HttpClient,
@@ -322,7 +324,9 @@ export class Move2Device extends BluetoothPreparationDevice {
       return;
     }
 
-    this.overWriteShotTime(true);
+    if (!this.readOnly) {
+      this.overWriteShotTime(true);
+    }
     ble.startNotification(
       this.deviceId,
       Move2Device.SERVICE_UUID,
@@ -373,7 +377,9 @@ export class Move2Device extends BluetoothPreparationDevice {
       if (!this.deviceId) {
         return resolve();
       }
-      this.overWriteShotTime(false);
+      if (!this.readOnly) {
+        this.overWriteShotTime(false);
+      }
       ble.stopNotification(
         this.deviceId,
         Move2Device.SERVICE_UUID,

@@ -1554,7 +1554,7 @@ connects, reconnects and holds at most one device per type:
 | `PRESSURE`              | 6 sensors (`PressureType`)                                      | `makePressureDevice()`      |
 | `TEMPERATURE`           | 13 thermometers (`TemperatureType`)                             | `makeTemperatureDevice()`   |
 | `TDS`                   | DiFluid R2 refractometer (`RefractometerType`)                  | `makeRefractometerDevice()` |
-| `GRINDER`               | Bookoo Motto 80 (`GrinderType`); nothing connects it yet        | `makeGrinderDevice()`       |
+| `GRINDER`               | Bookoo Motto 80 (`GrinderType`), see `GrinderConnection` below  | `makeGrinderDevice()`       |
 
 Types and factories: `src/classes/devices/types.ts`, `src/classes/devices/index.ts`;
 one driver class per device in `src/classes/devices/`. `index.ts` lists each type with
@@ -1563,6 +1563,14 @@ its type, its class and one line there. The ids of the paired
 devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
+
+A filter brew can have a second scale for the drink, while the scale for filter weighs
+the water. The rules are there (`src/stores/settings/drink-scale-rules.ts`), but nothing
+shows or connects it yet. `drinkScaleWays()` tells which scales can do it: the one set up
+for other brews, borrowed, and the user's own one, the setting `drink_scale`. That is no
+role, and only the own one is stored: which one a brew takes stays with the brew. It stays
+on this phone like the roles, as iOS gives a scale another id on each phone: an import keeps
+it, and takes the one of the backup only where this phone has none.
 
 A Geisinger thermometer can be a pressure sensor too (`isSensorPair()`). Both kinds then
 share its one connection (`SensorConnections`, beside the service), which ends
@@ -1590,6 +1598,27 @@ back, unless the setting of a device keeps it (`bluetooth_scale_stay_connected`,
 `pressure_stay_connected`, …). Scale, pressure sensor and thermometer stay as long
 as a brew is recorded (`BrewRecordings`), as without them nothing is measured and no
 weight stops the machine, and then until the scale has stopped its timer.
+
+A Bluetooth grinder is no setting but belongs to its mill (`connectedMillDevice`), and
+`GrinderConnection` (`grinder-connection.ts` beside the service) connects it only when
+something needs it, never at the start of the app; no screen uses it yet. Whoever needs it
+says so with `hold()`, until `release()`:
+
+- A brew `before` its start has the grinder of its mill connected without being asked, and
+  lets go of it when it closes or takes another mill. At most one is connected.
+- While the brew is `running`, the grinder stays connected, but nothing looks for it. A lost
+  one is looked for three times before the start only.
+- An open `page` about the connection connects nothing. Like a brew before its start it keeps
+  the grinder in the background, unless `stayConnected` at the mill is off. Without such a
+  need the app always lets go of it there.
+- What the user has disconnected rests until he connects it again or the app is started anew.
+- It is known by its id or by its advertised name, as each iPhone has an id of its own for
+  it. The other id is not stored.
+
+Its search is `searchBehindOthers()` of the service: it begins when nobody else searches, no
+other search waits for it, and a new one displaces it. `DeviceState` has the grinder
+(`grinder`, once it has told its values) and the search (`grinderSearch`);
+`grinderStanding()` makes one word of both for a mill.
 
 ### Scale of a brew
 
@@ -2660,7 +2689,7 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | Source                                                                                        | What runs                                                                                    | Template fields it sets                                                        |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `QuickAction` `quickAction` (`AppComponent`, iOS)                                             | `QuickActionService.open`: opens a form as a modal and navigates                             | none; the new modal view and the navigation schedule change detection          |
-| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                    | none; the app state is read only by `CoffeeBluetoothDevicesService`            |
+| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                    | none; the app state is read only by the Bluetooth services                     |
 | `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                     | none here; device events: see the brew form below                              |
 | `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                      | none; navigates only                                                           |
 | `platform.backButton`, priority 101 (`DiscardGuard.askToDiscard`)                             | answers "no" to the question of the older brew form: dismisses the alert                     | none; closes the alert only, the form keeps its values                         |

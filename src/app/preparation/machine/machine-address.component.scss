@@ -1,9 +1,22 @@
-@use 'machine' as *;
+@use 'connect' as *;
 
 :host {
   display: block;
 }
 
-p.m-intro:empty {
-  display: none;
+p.hint {
+  margin-block: calc(var(--bq-space-1) * 1.5) 0;
+}
+
+// At the end of the card of the field, from edge to edge.
+app-detail-group .busy {
+  margin: var(--bq-section-after) calc(-1 * var(--bq-section-pad))
+    calc(-1 * var(--bq-section-after));
+}
+
+// On a sheet, which is the card.
+:host > :is(.busy, app-machine-problem) {
+  margin-block-start: calc(var(--bq-space-1) * 3.5);
+  padding-inline: 0;
+  border: 0;
 }

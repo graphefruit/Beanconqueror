@@ -59,8 +59,8 @@ export const TIME_FIELDS = {
   mill_timer: 'Grind Time',
   brew_temperature_time: 'Temperature Time',
   brew_time: 'Brew time',
-  coffee_blooming_time: 'Bloom Time / Pre-infusion',
-  coffee_first_drip_time: 'First drip time',
+  coffee_blooming_time: 'Bloom / pre-infusion',
+  coffee_first_drip_time: 'First drip',
 } as const satisfies Partial<Record<TypedField, string>>;
 
 /** And those that are chosen; an entry has its name as its uuid. */
@@ -211,7 +211,7 @@ export class SavedByBoth {
   }
 
   public async dates(at: Date): Promise<void> {
-    await this.form.fields.pickDate('Creation Date', at);
+    await this.form.fields.pickDate('Brew time of day', at);
     this.brew.entry = {
       ...this.brew.entry,
       at: Math.floor(at.getTime() / 1000),

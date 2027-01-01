@@ -157,8 +157,8 @@ describe('NewBrewFields', () => {
     expect(await fields.locked('Coffee per litre')).toBeTrue();
     expect(await fields.shown('Coffee per litre')).toBe('61,5');
 
-    expect(() => fields.shown('First drip time')).toThrowError(
-      /^The form has no "First drip time", only .*Brew time/,
+    expect(() => fields.shown('First drip')).toThrowError(
+      /^The form has no "First drip", only .*Brew time/,
     );
     await expectAsync(
       fields.type('Coffee per litre', '60'),

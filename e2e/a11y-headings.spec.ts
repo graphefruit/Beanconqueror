@@ -338,8 +338,11 @@ for (const language of ['en', 'de'] as const) {
             .nth(1)
             .click();
           await expect(
-            page.getByRole('tab', { name: t('FIELDS_TAB_CARD'), exact: true }),
-          ).toHaveAttribute('aria-selected', 'true');
+            page.getByRole('radio', {
+              name: t('FIELDS_TAB_CARD'),
+              exact: true,
+            }),
+          ).toBeChecked();
         },
       },
       {

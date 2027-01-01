@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  input,
+} from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
 
@@ -9,13 +14,14 @@ let nextId = 0;
 /**
  * A group of the values of a detail as a card of its own (`.bq-section-card`) under its
  * heading, "Rezept" or "Mahlen", with a sign before the words if given: a region named by
- * the heading, so a screen reader can jump from group to group.
+ * the heading, so a screen reader can jump from group to group. What it holds as `rows`
+ * goes from edge to edge below a line and brings its own padding.
  */
 @Component({
   selector: 'app-detail-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
-  host: { '[class.bq-large]': 'large()' },
+  host: { '[class.bq-large]': 'large()', '[class.rows]': 'rows()' },
   styles: `
     /* The values it holds stand 14 below each other, a text 16/600, a number 19/600 and
        its unit 13/500, so none reads as its label. */
@@ -28,6 +34,30 @@ let nextId = 0;
 
       display: block;
     }
+
+    :host(.rows) {
+      section {
+        overflow: hidden;
+      }
+
+      h3 {
+        padding-block-end: var(--bq-space-3);
+        border-block-end: 1px solid var(--bq-card-line);
+      }
+    }
+
+    /* A sheet is no ground for cards: its parts follow each other on it. */
+    :host-context(ion-modal.bq-sheet) {
+      section {
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+      }
+
+      h3 {
+        font-size: 1.0625rem;
+      }
+    }
   `,
   template: `
     <section class="bq-section-card" [attr.aria-labelledby]="headingId">
@@ -37,7 +67,7 @@ let nextId = 0;
         }
         <span>{{ heading() }}</span>
       </h3>
-      <div class="bq-section-body"><ng-content /></div>
+      <div [class.bq-section-body]="!rows()"><ng-content /></div>
     </section>
   `,
 })
@@ -45,6 +75,7 @@ export class DetailGroupComponent {
   public readonly heading = input.required<string>();
   /** The sign before the heading, an icon name; none without. */
   public readonly icon = input('');
+  public readonly rows = input(false, { transform: booleanAttribute });
 
   protected readonly large = largeTextOfApp();
 

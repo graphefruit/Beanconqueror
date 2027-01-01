@@ -93,10 +93,16 @@ ion-button {
 }
 
 .loading {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  flex: none;
+  place-content: center;
+  place-items: center;
+  gap: calc(var(--bq-space-1) * 2.5);
+  min-height: calc(var(--bq-space-1) * 50);
+  margin-block-start: calc(var(--bq-space-1) * 3.5);
+  // It lies on the ground of the graph, which is that of a card.
+  border-color: var(--bq-border-card);
+  color: var(--bq-text-secondary);
 }
 
 .hint {
