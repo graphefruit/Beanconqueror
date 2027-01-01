@@ -16,6 +16,7 @@ import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { StoreHub } from '../../core/store-hub';
 import { ChangeBackup } from '../../settings/change-backup';
 import { SettingsCommands } from '../../settings/settings-commands';
+import { installedBurr } from '../burr-rules';
 import { MillActionRunner } from '../mill-action-runner';
 import { MillCommands } from '../mill-commands';
 import { millDraft, savedMill } from '../mill-form-rules';
@@ -376,6 +377,33 @@ describe('MillCommands', () => {
         config: 0 as never,
       });
       expect('model' in storedOne('a')).toBeFalse();
+    });
+
+    it('takes new burrs with the scale of the model, and gives them back as well', async () => {
+      await commands.edit('a', { grind_scale: CLICKS });
+      const before = structuredClone(storedOne('a'));
+      const writes = db.writes('MILL');
+      const rebuilt = {
+        uuid: 'new-burrs',
+        name: 'Flat',
+        baseName: 'Original',
+        now: 1_800_000_000,
+      };
+
+      await commands.connectGrinder('a', FOUND, 'bookoo-motto-80', rebuilt);
+
+      expect(db.writes('MILL')).toBe(writes + 1);
+      const taken = storedOne('a');
+      expect(taken.burrs.at(-1).name).toBe('Flat');
+      expect(installedBurr(taken).config.uuid).toBe('new-burrs');
+
+      await commands.takeModelBack('a', before, 'bookoo-motto-80', rebuilt);
+
+      expect({ ...storedOne('a'), config: 0 }).toEqual({
+        ...before,
+        connectedMillDevice: NEW,
+        config: 0 as never,
+      });
     });
 
     it('is forgotten without a trace, and "Undo" brings it back', async () => {
