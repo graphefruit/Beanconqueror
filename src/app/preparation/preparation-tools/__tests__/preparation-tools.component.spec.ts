@@ -189,6 +189,7 @@ describe('PreparationToolsComponent', () => {
     fixture.detectChanges();
     await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
     expect(announce).toHaveBeenCalledWith('1 result');
+    announce.calls.reset();
 
     search.dispatchEvent(
       new CustomEvent('ionInput', { detail: { value: 'grinder' } }),
@@ -196,10 +197,13 @@ describe('PreparationToolsComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(
-      element().querySelector('app-empty-state p')?.textContent?.trim(),
+      element()
+        .querySelector('app-empty-state [role="status"]')
+        ?.textContent?.trim(),
     ).toBe('No accessory matches “grinder”.');
     await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
-    expect(announce).toHaveBeenCalledWith('No accessory matches “grinder”.');
+    // The state says it already, so it is not said a second time.
+    expect(announce.calls.allArgs()).toEqual([]);
 
     const reset = element().querySelector<HTMLElement>(
       'app-empty-state button',

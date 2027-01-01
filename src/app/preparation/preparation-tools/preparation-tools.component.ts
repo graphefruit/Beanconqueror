@@ -196,16 +196,11 @@ export class PreparationToolsComponent {
     announceHits(
       () => this.query(),
       () => {
-        const query = this.searchText();
-        if (query === '') {
-          return undefined;
-        }
         const count = this.found().length;
-        return count === 0
-          ? (this.translate.instant('PREPARATION_FORM_TOOLS_SEARCH_NONE', {
-              query,
-            }) as string)
-          : hitsText(this.translate, count);
+        // That nothing is found is said by the state that shows then.
+        return this.searchText() && count > 0
+          ? hitsText(this.translate, count)
+          : undefined;
       },
     );
   }
