@@ -37,6 +37,7 @@ import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
 import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
+import { offerFilterUndo } from '../../components/list-head/offer-filter-undo';
 import {
   ActiveChip,
   ActiveChipsComponent,
@@ -489,17 +490,14 @@ export class BeansPage {
     this.chosenStates.set(START_STATES);
     this.query.set('');
     this.focusOn(HEAD_FILTER);
-    void this.toast
-      .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
-        until: this.destroyRef,
-      })
-      .then(async (undone) => {
-        if (undone && (await this.store(before.filter, this.sort()))) {
-          this.chosenStates.set(before.states);
-          this.query.set(before.query);
-          this.toast.announceUndone();
-        }
-      });
+    void offerFilterUndo(this.toast, this.destroyRef, async () => {
+      if (!(await this.store(before.filter, this.sort()))) {
+        return false;
+      }
+      this.chosenStates.set(before.states);
+      this.query.set(before.query);
+      return true;
+    });
   }
 
   /** The × of a chip: only its value goes; with none left the focus goes to the head. */

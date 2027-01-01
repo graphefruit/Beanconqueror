@@ -2138,7 +2138,7 @@
     "PREPARATION_MACHINE_TEST_VALUES_SHOWN": "Druck {{pressure}} · {{temperature}}",
     "PREPARATION_MACHINE_TEST_PROFILES": "Profile lesbar",
     "PREPARATION_MACHINE_TEST_LAST_SHOT": "Letzter Shot lesbar",
-    "PREPARATION_MACHINE_TEST_NOTHING": "nichts nach 5 s",
+    "PREPARATION_MACHINE_TEST_NOTHING": "nichts nach 5 s",
     "PREPARATION_MACHINE_STEP_DONE": "erledigt",
     "PREPARATION_MACHINE_STEP_RUNNING": "läuft",
     "PREPARATION_MACHINE_STEP_FAILED": "fehlgeschlagen",

@@ -5,8 +5,12 @@
     --padding-end: var(--bq-gutter);
   }
 
-  // Three equal columns that never grow past the sheet, also at large text
-  // sizes: both states must be seen before anything is replaced.
+  .compare {
+    container-type: inline-size;
+  }
+
+  // Three equal columns that never grow past the sheet: both states must be
+  // seen before anything is replaced.
   table {
     width: 100%;
     table-layout: fixed;
@@ -45,6 +49,58 @@
 
   td {
     font-weight: 600;
+  }
+
+  // Too narrow for three columns, as on the smallest phone or with large text:
+  // the name of a row stands above its two values, and the two dates below each
+  // other. The roles in the template keep it a table for screen readers.
+  @container (width < 20rem) {
+    table,
+    thead,
+    tbody {
+      display: block;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    th[scope='row'],
+    td:empty,
+    .change > td {
+      grid-column: 1 / -1;
+    }
+
+    // The empty corner, kept so that the columns count alike for a screen reader.
+    td:empty {
+      padding: 0;
+    }
+
+    th[scope='row'],
+    .change > td {
+      padding-bottom: 0;
+    }
+
+    // The name of its column, which a screen reader says itself.
+    .change > td::before {
+      content: attr(data-column);
+      content: attr(data-column) / '';
+      display: block;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      font-weight: normal;
+      color: var(--bq-text-secondary);
+    }
+
+    .change .date {
+      display: inline-block;
+    }
+
+    // The space between date and time, which an inline block drops at its end.
+    .change .date:first-child {
+      margin-inline-end: 0.25em;
+    }
   }
 
   .warning {
