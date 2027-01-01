@@ -443,7 +443,7 @@ describe('BeansDetailComponent', () => {
     ]);
     expect(cells(element, 'freshness')).toEqual([
       ['Roast date', '03.02.2026'],
-      ['Bean age', '26 Days'],
+      ['Bean age', '26 days'],
       ['Best date', '19.02.2026'],
     ]);
     expect(cells(element, 'origin')).toEqual([

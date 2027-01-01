@@ -64,17 +64,11 @@ import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { changedFields } from '../../../stores/core/changed-fields';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  burrUses,
-  NewBurr,
-  scaleChangeQuestion,
-} from '../../../stores/mills/burr-rules';
-import { grindScaleOf } from '../../../stores/mills/grind-scale';
+import { burrUses } from '../../../stores/mills/burr-rules';
 import { MillCommands } from '../../../stores/mills/mill-commands';
 import {
   millDraft,
   savedMill,
-  scaleSummary,
   withModel,
 } from '../../../stores/mills/mill-form-rules';
 import { modelPreset } from '../../../stores/mills/mill-models';
@@ -85,16 +79,12 @@ import {
 } from '../../equipment/equipment-form';
 import { focusSetting, whenShown } from '../../settings/group/focus-setting';
 import { announceStep } from '../../settings/group/open-choice';
+import { askRebuilt } from './ask-rebuilt';
 import { MillBurrsComponent } from './mill-burrs.component';
 import {
   MillModelSheetComponent,
   OTHER_MODEL,
 } from './mill-model-sheet.component';
-import {
-  ANSWERED_ROLE,
-  MillRebuiltSheetComponent,
-  RebuiltChoice,
-} from './mill-rebuilt-sheet.component';
 import { MillScaleComponent } from './mill-scale.component';
 
 const MODEL_ROW_ID = 'mill-form-model';
@@ -471,49 +461,20 @@ export class MillFormComponent implements OnInit {
     await this.equipment.leave(true);
   }
 
-  /**
-   * "Rebuilt?" when the scale changed with brews made in it: the new burrs,
-   * or null for none; undefined when it was cancelled, and nothing is saved.
-   */
-  private async askRebuilt(
-    stored: DeepReadonly<IMill>,
-  ): Promise<NewBurr | null | undefined> {
-    const question = scaleChangeQuestion(
-      this.millBrews(),
-      stored,
-      this.draft().grind_scale,
-    );
-    if (!question.ask) {
-      return null;
-    }
-    const old = scaleSummary(
-      grindScaleOf(stored),
-      this.translate.getCurrentLang() ?? 'en',
-    );
-    const sheet = await this.modalController.create({
-      component: MillRebuiltSheetComponent,
-      cssClass: 'bq-sheet',
-      ...sheetFrame(this.tabletLayout.tablet()),
-      componentProps: {
-        brews: question.brews,
-        unfitting: question.unfitting,
-        oldScale: this.translate.instant(old.key, old.params) as string,
-        askBaseName: this.draft().burrs.length === 0,
+  private askRebuilt(stored: DeepReadonly<IMill>) {
+    return askRebuilt(
+      this.modalController,
+      {
+        tablet: this.tabletLayout.tablet(),
+        language: this.translate.getCurrentLang() ?? 'en',
+        text: (key, params) => this.translate.instant(key, params) as string,
       },
-    });
-    await sheet.present();
-    // After Ionic has given the focus back, so the scale can take it.
-    const { data, role } = await sheet.onDidDismiss<RebuiltChoice>();
-    if (role !== ANSWERED_ROLE || !data) {
-      return undefined;
-    }
-    return data.rebuilt
-      ? {
-          uuid: crypto.randomUUID(),
-          name: data.name,
-          baseName: data.baseName,
-          now: Math.floor(Date.now() / 1000),
-        }
-      : null;
+      {
+        mill: stored,
+        brews: this.millBrews(),
+        scale: this.draft().grind_scale,
+        hasBurrs: this.draft().burrs.length > 0,
+      },
+    );
   }
 }

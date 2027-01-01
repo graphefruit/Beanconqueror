@@ -443,4 +443,40 @@ describe('Settings', () => {
       });
     }
   });
+
+  describe('black and white', () => {
+    function read(fields: Record<string, unknown>): Settings {
+      const saved = JSON.parse(JSON.stringify(new Settings())) as Record<
+        string,
+        unknown
+      >;
+      delete saved.black_and_white;
+      const settings = new Settings();
+      settings.initializeByObject({
+        ...saved,
+        ...fields,
+      } as unknown as Settings);
+      return settings;
+    }
+
+    it('is off for a new installation', () => {
+      expect(new Settings().black_and_white).toBeFalse();
+    });
+
+    for (const [label, fields] of [
+      ['nothing, as in an old backup', {}],
+      ['null', { black_and_white: null }],
+      ['a text', { black_and_white: 'true' }],
+      ['a number', { black_and_white: 1 }],
+    ] as const) {
+      it(`stays off when the settings hold ${label}`, () => {
+        expect(read(fields).black_and_white).toBeFalse();
+      });
+    }
+
+    it('keeps a stored choice', () => {
+      expect(read({ black_and_white: true }).black_and_white).toBeTrue();
+      expect(read({ black_and_white: false }).black_and_white).toBeFalse();
+    });
+  });
 });

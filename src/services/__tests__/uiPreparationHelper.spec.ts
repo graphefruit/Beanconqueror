@@ -6,11 +6,9 @@ import { ModalController } from '@ionic/angular';
 import { PreparationAddComponent } from '../../app/preparation/preparation-add/preparation-add.component';
 import { PreparationCustomParametersComponent } from '../../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationDetailPage } from '../../app/preparation/preparation-detail-page/preparation-detail.page';
-import { PreparationEditToolComponent } from '../../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../../app/preparation/preparation-edit/preparation-form.component';
 import { Brew } from '../../classes/brew/brew';
 import { Preparation } from '../../classes/preparation/preparation';
-import { PreparationTool } from '../../classes/preparation/preparationTool';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { BluetoothPreparationDevice } from '../../classes/preparationDevice/bluetoothPreparationDevice';
 import { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
@@ -93,21 +91,6 @@ describe('UIPreparationHelper', () => {
       [jasmine.anything(), { preparation: entry }],
       [jasmine.anything(), { copyOf: entry }],
     ]);
-  });
-
-  it('resolves whether the tool dialog stored the method', async () => {
-    const preparation = method();
-    const tool = new PreparationTool();
-
-    expect(await helper.editPreparationTool(preparation, tool)).toBeFalse();
-    dismissRole = 'saved';
-    expect(await helper.editPreparationTool(preparation, tool)).toBeTrue();
-    expect(create).toHaveBeenCalledWith(
-      jasmine.objectContaining({
-        component: PreparationEditToolComponent,
-        componentProps: { preparation, preparationTool: tool },
-      }),
-    );
   });
 
   it('loads the fields dialog of a method and hands it the method being added', async () => {

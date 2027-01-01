@@ -6,13 +6,13 @@ import {
   output,
 } from '@angular/core';
 
-import { IonIcon } from '@ionic/angular';
-
 import { GroupHeadComponent } from '../group-head/group-head.component';
+import { ThumbComponent } from '../thumb/thumb.component';
 
 /** A type as a tile: its picture over its name, a machine with how it is reached. */
 export interface TypeTile {
   readonly value: string;
+  /** May hold soft hyphens where a long word is to break. */
   readonly name: string;
   /** e.g. "Machine · Wi-Fi". */
   readonly sub?: string;
@@ -31,14 +31,15 @@ export interface TypeGridGroup {
 
 /**
  * The types of something as tiles with their pictures, in groups under
- * headings: two columns, one with large text. A tile is a button named by
+ * headings: two or three columns, six on a tablet; one with large text, the picture
+ * beside the name. A tile is a button named by
  * its type (and how a machine is reached); with `selected` set each tile
  * says whether it is the chosen one (Change type).
  */
 @Component({
   selector: 'app-type-grid',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, GroupHeadComponent],
+  imports: [GroupHeadComponent, ThumbComponent],
   template: `
     @for (group of shown(); track group.title) {
       <app-group-head
@@ -56,13 +57,13 @@ export interface TypeGridGroup {
             [attr.aria-pressed]="tile.pressed"
             (click)="chosen.emit(tile.value)"
           >
-            <span class="bq-illu bq-illu--76" aria-hidden="true">
-              @if (tile.image) {
-                <img alt="" [src]="tile.image" />
-              } @else {
-                <ion-icon [name]="tile.icon" />
-              }
-            </span>
+            <app-thumb
+              class="picture"
+              fill
+              lazy
+              [icon]="tile.icon"
+              [image]="tile.image"
+            />
             <span class="text" aria-hidden="true">
               <span class="name">{{ tile.name }}</span>
               @if (tile.sub) {
@@ -97,9 +98,10 @@ export class TypeGridComponent {
       said: group.said,
       tiles: group.tiles.map((tile) => ({
         ...tile,
-        say: tile.sub
-          ? `${tile.name}, ${tile.sub.replace(/ · /g, ', ')}`
-          : tile.name,
+        say: [
+          tile.name.replace(/\u00ad/g, ''),
+          ...(tile.sub?.split(' · ') ?? []),
+        ].join(', '),
         pressed:
           selected === undefined ? null : String(tile.value === selected),
       })),

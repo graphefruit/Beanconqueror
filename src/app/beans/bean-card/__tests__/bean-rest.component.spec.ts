@@ -141,6 +141,43 @@ describe('BeanRestComponent', () => {
     expect(box('.age').left).toBe(box('app-bean-rest').left);
   });
 
+  it('keeps the rest at the end of the compact line with large text', async () => {
+    fixture.componentInstance.small.set(true);
+    fixture.componentInstance.width.set(264);
+    fixture.componentInstance.age.set({
+      shown: '9 Tage',
+      spoken: '9 Tage',
+      figure: { number: '9', unit: 'Tage' },
+    });
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    await show({
+      strong: '620\u00a0g',
+      figure: { number: '620', unit: 'g' },
+      quiet: '',
+    });
+
+    expect(box('.text').right).toBeCloseTo(box('app-bean-rest').right, 0);
+  });
+
+  it('has the word that wraps behind the days right below them with large text', async () => {
+    fixture.componentInstance.width.set(264);
+    fixture.componentInstance.age.set({
+      shown: '14 Tage alt · pausiert',
+      spoken: '14 Tage alt, pausiert',
+      figure: { number: '14', unit: 'Tage alt · pausiert' },
+    });
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    await show();
+    const lines = document.createRange();
+    lines.selectNodeContents(find('.age small'));
+    const [first, second] = lines.getClientRects();
+
+    // A line of the words that it stands among, 14 in 1.4 at 200 %.
+    expect(second.top - first.top).toBeLessThanOrEqual(40);
+  });
+
   it('puts the word for a low rest behind it in strong letters, the one for empty quiet', async () => {
     const note = () =>
       getComputedStyle(find('.quiet:last-of-type > span')).fontWeight;

@@ -1,0 +1,29 @@
+@use 'connect' as *;
+
+:host {
+  display: block;
+}
+
+.entry > .words {
+  font-weight: 500;
+}
+
+.entry > .hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+// Below a sentence there is as much room as its page asks for.
+.entry:has(> .hint) {
+  padding-block-end: var(--report-hint-end, var(--bq-space-3));
+}
+
+.value {
+  color: var(--bq-text-secondary);
+  --bq-sentence-figure-color: var(--bq-text-primary);
+  --bq-sentence-figure: 1.125rem;
+}
+
+:host(.large-text) .value {
+  flex-basis: 100%;
+}

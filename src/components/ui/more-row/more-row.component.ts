@@ -77,9 +77,9 @@ import { TranslatePipe } from '@ngx-translate/core';
       overflow-wrap: break-word;
     }
 
-    /* Text, but never larger than the heading, which stops growing. */
+    /* Text, but never larger than the heading, which stops growing by itself. */
     .count {
-      font-size: min(var(--bq-type-body), 24px);
+      font-size: min(var(--bq-type-body), var(--more-row-summary-max, 24px));
       color: var(--bq-text-secondary);
       font-weight: 400;
     }

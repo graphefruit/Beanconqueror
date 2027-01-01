@@ -37,6 +37,8 @@ export class FakeGrinderRadio {
   public takesWrites = true;
   public refusesDisconnect = false;
   public failsToConnect = false;
+  /** The preset that is chosen on it; -1 for none, which it calls N. */
+  public preset = PERIOD.selectPreset;
   private seen: ((device: object) => void) | undefined;
   private readonly links = new Map<string, Link>();
   private waiting: (() => void) | undefined;
@@ -78,7 +80,9 @@ export class FakeGrinderRadio {
   }
 
   private tell(link: Link | undefined): void {
-    const text = JSON.stringify({ broadcast: { periodInfo: PERIOD } });
+    const text = JSON.stringify({
+      broadcast: { periodInfo: { ...PERIOD, selectPreset: this.preset } },
+    });
     framesOf(new TextEncoder().encode(text), 1).forEach((frame) =>
       link?.heard?.(frame.slice().buffer),
     );

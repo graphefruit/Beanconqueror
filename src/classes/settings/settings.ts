@@ -79,6 +79,8 @@ function newWebhook(): BrewByWeightWebhookConfig {
 export class Settings implements ISettings {
   public graph_colors: IGraphColors;
   public theme_mode: THEME_MODE_ENUM;
+  /** Everything in black and white only, in light and dark mode. */
+  public black_and_white: boolean;
   /** Less motion in addition to the system's "reduce motion". */
   public reduce_motion: boolean;
   public brew_view: BREW_VIEW_ENUM;
@@ -693,6 +695,7 @@ export class Settings implements ISettings {
 
     this.brew_display_image_type = BREW_DISPLAY_IMAGE_TYPE.PREPARATION;
     this.theme_mode = THEME_MODE_ENUM.LIGHT;
+    this.black_and_white = false;
     this.reduce_motion = false;
 
     this.graph_colors = JSON.parse(JSON.stringify(DEFAULT_GRAPH_COLORS));
@@ -702,6 +705,7 @@ export class Settings implements ISettings {
     Object.assign(this, settingsObj);
     this.known_bluetooth_devices = storedKnownDevices(settingsObj);
     this.bluetooth_log = storedBluetoothLog(settingsObj);
+    this.black_and_white = settingsObj.black_and_white === true;
     this.bean_pack_suggestions_declined = storedTexts(
       settingsObj.bean_pack_suggestions_declined,
     );
