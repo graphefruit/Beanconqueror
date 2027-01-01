@@ -316,6 +316,14 @@ describe('the overview of the fields on a tablet', () => {
     expect(page.name()).toBe('V60');
   });
 
+  it('shows the card of a bean by "Fields · Preview" in the column, which is as narrow as a phone', async () => {
+    const page = await render(FieldsPage);
+    await page.choose(de.FIELDS_BEANS_CARD);
+
+    expect(page.region().querySelector('ion-segment')).not.toBeNull();
+    expect(page.region().querySelector('.side-by-side')).toBeNull();
+  });
+
   it('asks to choose again once the method shown has left the list', async () => {
     const page = await render(FieldsPage);
     await page.choose('V60');

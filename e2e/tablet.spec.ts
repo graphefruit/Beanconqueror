@@ -367,9 +367,17 @@ test('fields: the overview beside what a row opens, which stays with its tab whe
   await expect(row).toBeFocused();
   // One way back: that of the overview.
   await expect(back).toHaveCount(1);
+  const split = await measureSplit(pane);
+  expect([split.hub.sideways, split.group.sideways, split.outside]).toEqual([
+    false,
+    false,
+    0,
+  ]);
+  // The cards keep their gutter only, as those of the list.
+  expect(
+    Math.abs(split.group.right - split.groupCardRight - split.gutter),
+  ).toBeLessThan(2);
   await showFieldsTab(page, 'Prefill');
-  const { hub, group, outside } = await measureSplit(pane);
-  expect([hub.sideways, group.sideways, outside]).toEqual([false, false, 0]);
 
   // Upright it stands alone with a Back of its own, to the row it was opened from.
   await page.setViewportSize(upright);

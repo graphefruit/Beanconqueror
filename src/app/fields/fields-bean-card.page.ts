@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   output,
@@ -93,7 +94,11 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
   `,
 })
 export class FieldsBeanCardPage {
-  protected readonly split = inject(TabletLayoutService).split;
+  private readonly tabletSplit = inject(TabletLayoutService).split;
+  /** The fields beside the preview; a column of the overview has no room for both. */
+  protected readonly split = computed(
+    () => this.tabletSplit() && this.pane() === undefined,
+  );
   /** In a column of the overview; not set on its own page. */
   public readonly pane = input<FieldsPane>();
   /** Back of what stands alone in the place of the overview. */
