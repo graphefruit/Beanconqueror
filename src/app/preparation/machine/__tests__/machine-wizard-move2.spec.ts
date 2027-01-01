@@ -136,7 +136,7 @@ describe('MachineWizardComponent with a Move 2', () => {
     };
     const { connect } = ble;
     spyOn(ble, 'connect').and.callFake((...args: never[]) => {
-      link = () => connect.apply(ble, args) as void;
+      link = () => connect.apply(ble, args);
     });
     await pressed();
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeFalse();
