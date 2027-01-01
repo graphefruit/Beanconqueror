@@ -5,3 +5,8 @@ export const MILLS_PATH = '/home/profile/mills';
 export function millDetailLink(uuid: string): string[] {
   return [MILLS_PATH, uuid];
 }
+
+/** The page of its Bluetooth grinder. */
+export function grinderPageLink(uuid: string): string[] {
+  return [MILLS_PATH, uuid, 'connection'];
+}

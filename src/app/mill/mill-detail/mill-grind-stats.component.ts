@@ -28,6 +28,7 @@ import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { burrsOf, installedBurr } from '../../../stores/mills/burr-rules';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
@@ -42,6 +43,7 @@ import {
   statSections,
   visibleRows,
 } from '../../../stores/mills/mill-detail-rules';
+import { scaleFit } from '../../../stores/mills/mill-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillFormFocus } from '../mill-form/mill-form.component';
@@ -142,6 +144,9 @@ const UNNAMED = 'unnamed';
           </ion-item>
         </ion-list>
       } @else {
+        @if (oldGrinds(); as text) {
+          <p class="text">{{ text }}</p>
+        }
         @if (strip().length > 1) {
           <app-filter-strip
             [label]="'MILL_STATS_PREPARATION' | translate"
@@ -323,6 +328,22 @@ export class MillGrindStatsComponent {
     millGrindStats(this.brews(), this.mill()),
   );
   protected readonly hasBrews = computed(() => this.stats().rows.length > 0);
+  /** That not one grind size fits the scale, as after it was set anew; '' while any does. */
+  protected readonly oldGrinds = computed(() => {
+    const { fitting, unfitting } = scaleFit(
+      this.brews(),
+      grindScaleOf(this.mill()),
+    );
+    if (fitting > 0 || unfitting === 0) {
+      return '';
+    }
+    const text = countKey(
+      'GRINDER.OLD_GRINDS_TEXT',
+      unfitting,
+      this.language(),
+    );
+    return this.t(text.key, { count: this.texts().number(unfitting) });
+  });
   protected readonly brewCount = computed(() =>
     this.texts().number(this.brews().length),
   );

@@ -9,22 +9,29 @@ import {
 
 import { IonItem, IonLabel, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { documentTextOutline } from 'ionicons/icons';
+import { bluetoothOutline, documentTextOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { GrinderType } from '../../../classes/devices/types';
 import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
 import { DetailPhotoComponent } from '../../../components/ui/detail/detail-photo.component';
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
+import { StandingComponent } from '../../../components/ui/standing/standing.component';
 import {
   ValuePair,
   ValueRowComponent,
 } from '../../../components/ui/value-row/value-row.component';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { sentenceOf, sentenceText } from '../../../interfaces/i18n/sentence';
 import { IMill } from '../../../interfaces/mill/iMill';
+import {
+  GrinderStandings,
+  ToldStanding,
+} from '../../../services/grinder-standings';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIImage } from '../../../services/uiImage';
 import { kilograms } from '../../../stores/brews/brew-usage-rules';
@@ -42,6 +49,14 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
+import {
+  grinderName,
+  storedGrinder,
+} from '../../../stores/mills/grinder-link-rules';
+import {
+  GrinderAction,
+  MODEL_OF_GRINDER,
+} from '../../../stores/mills/grinder-view-rules';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import {
   grindPart,
@@ -56,6 +71,8 @@ import {
   scaleSummary,
   speedSummary,
 } from '../../../stores/mills/mill-form-rules';
+import { modelPreset } from '../../../stores/mills/mill-models';
+import { hasAdjustableFeed } from '../../../stores/mills/mill-rules';
 import { MillStore, toLegacyMill } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillFormFocus } from '../mill-form/mill-form.component';
@@ -69,11 +86,25 @@ interface FieldRow {
   readonly said: string;
 }
 
+/** The row that leads to its Bluetooth grinder. */
+interface ConnectionRow {
+  readonly name: string;
+  /** Below the name, unless it is how the grinder stands. */
+  readonly hint: string;
+  readonly standing?: ToldStanding;
+  readonly action: GrinderAction;
+}
+
+/** What a mill without a model may be. */
+const GRINDER_NAME =
+  modelPreset(MODEL_OF_GRINDER[GrinderType.BOOKOO_MOTTO])?.name ?? '';
+
 /**
  * What the grinder detail shows below its bar: the dark head with the first photo, which
  * opens all, or the drawing of the grinder, its name, what it is and what its brews add up
  * to; then a card each for the burrs from the second one on, the grind statistics, the rows
- * Scale, Speed and Grind timer, which open the form at their field (`edit`), and the note. A
+ * Scale, Speed, Bean feed and Grind timer, which open the form at their field (`edit`), its
+ * Bluetooth grinder, which it also tells of in the head, and the note. A
  * page on a phone, the right column on a wide tablet and a modal over a brew give it its bar.
  */
 @Component({
@@ -86,6 +117,7 @@ interface FieldRow {
     DetailPhotoComponent,
     MillGrindStatsComponent,
     SentenceComponent,
+    StandingComponent,
     ValueRowComponent,
     IonItem,
     IonLabel,
@@ -111,6 +143,29 @@ interface FieldRow {
         [label]="photoSaid()"
         (opened)="showPhotos()"
       />
+      @if (standing(); as now) {
+        <app-standing
+          bqRating
+          class="standing"
+          [on]="now.standing === 'connected'"
+          [word]="now.word | translate"
+        />
+      }
+      @if (grinderKey(); as key) {
+        <div bqBelow class="connect">
+          <button
+            type="button"
+            class="bq-outline-pill bq-outline-pill-key"
+            [class.bq-outline-pill-main]="key.isMain"
+            (click)="grinder.emit(key.action)"
+          >
+            {{ key.label | translate }}
+          </button>
+          @if (!key.isMain) {
+            <p>{{ 'MACHINE_PAGE.CONNECTS_ITSELF' | translate }}</p>
+          }
+        </div>
+      }
       @if (values().length > 0) {
         <app-value-row bqBelow class="values" inHead [values]="values()" />
       }
@@ -231,6 +286,34 @@ interface FieldRow {
         </ion-list>
       </app-detail-group>
 
+      @if (connection(); as row) {
+        <app-detail-group
+          rows
+          icon="bluetooth-outline"
+          data-group="connection"
+          [headingLevel]="2"
+          [heading]="'PREPARATION_MACHINE_CONNECTION' | translate"
+        >
+          <ion-list class="bq-rows" lines="full">
+            <ion-item button detail="true" (click)="grinder.emit(row.action)">
+              <ion-label>
+                <span class="name">{{ row.name }}</span>
+                <span class="visually-hidden">, </span>
+                @if (row.standing; as now) {
+                  <span class="hint"
+                    ><app-standing
+                      [on]="now.standing === 'connected'"
+                      [word]="now.word | translate"
+                  /></span>
+                } @else {
+                  <span class="hint">{{ row.hint }}</span>
+                }
+              </ion-label>
+            </ion-item>
+          </ion-list>
+        </app-detail-group>
+      }
+
       @if (mill().note) {
         <app-detail-group
           icon="document-text-outline"
@@ -257,8 +340,49 @@ export class MillDetailComponent {
   public readonly titleId = input('');
   /** A value asks to open the form at its field. */
   public readonly edit = output<MillFormFocus>();
+  /** Asks for the wizard or the page of its Bluetooth grinder. */
+  public readonly grinder = output<GrinderAction>();
   /** Asks to install other burrs. */
   public readonly changeBurrs = output<void>();
+
+  private readonly grinders = inject(GrinderStandings);
+  private readonly offer = computed(() => this.grinders.offerOf(this.mill()));
+  private readonly told = computed(() => this.grinders.of(this.mill()));
+  /** How its Bluetooth grinder stands, where it has one or its model is one. */
+  protected readonly standing = computed(() =>
+    this.offer().isTold ? this.told() : undefined,
+  );
+  /** Red only where there is no grinder yet: outside of a brew one is hardly ever connected. */
+  protected readonly grinderKey = computed(() => {
+    const action = this.offer().key;
+    const isMain = action === MILL_ACTION.CONNECT_GRINDER;
+    return (
+      action && {
+        action,
+        isMain,
+        label: isMain ? 'GRINDER.CONNECT' : 'CONNECT',
+      }
+    );
+  });
+  protected readonly connection = computed((): ConnectionRow | undefined => {
+    const { row } = this.offer();
+    if (!row) {
+      return undefined;
+    }
+    if (row === 'connect') {
+      return {
+        name: this.t('GRINDER.CONNECT'),
+        hint: GRINDER_NAME,
+        action: MILL_ACTION.CONNECT_GRINDER,
+      };
+    }
+    return {
+      name: grinderName(storedGrinder(this.mill())),
+      hint: this.t('GRINDER.ARCHIVED'),
+      standing: row === 'device' ? this.told() : undefined,
+      action: MILL_ACTION.GRINDER_SETTINGS,
+    };
+  });
 
   private readonly language = appLanguage();
   protected readonly large = largeTextOfApp();
@@ -467,12 +591,15 @@ export class MillDetailComponent {
         this.t(speed.key, speed.params),
         this.t(speed.said, speed.params),
       ),
+      ...(hasAdjustableFeed(mill)
+        ? [row('feed', 'MILL_FEED', this.t('MILL_DETAIL_ON'))]
+        : []),
       row('timer', 'MILL_TIMER', timer),
     ];
   });
 
   public constructor() {
-    addIcons({ documentTextOutline });
+    addIcons({ bluetoothOutline, documentTextOutline });
   }
 
   protected async showPhotos(): Promise<void> {

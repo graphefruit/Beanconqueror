@@ -3,7 +3,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
+  signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -11,6 +14,7 @@ import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { leadUpWithHardwareBack } from '../../classes/angular/lead-one-level-up';
 import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
@@ -25,10 +29,18 @@ import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
+import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { GrinderStandings } from '../../services/grinder-standings';
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
+import {
+  GrinderAction,
+  hasGrinderModel,
+  isGrinderAction,
+} from '../../stores/mills/grinder-view-rules';
 import { withoutMerged } from '../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { millLists } from '../../stores/mills/mill-rules';
@@ -41,6 +53,9 @@ import {
 } from '../equipment/equipment-list-page';
 import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
 import { MillCardComponent } from './mill-card/mill-card.component';
+import { GrinderWay } from './mill-connection/grinder-way';
+import { GrinderWizardComponent } from './mill-connection/grinder-wizard.component';
+import { GrinderPage } from './mill-connection/grinder.page';
 import { MillDetailComponent } from './mill-detail/mill-detail.component';
 import { MillStatsView } from './mill-detail/mill-stats-view';
 import {
@@ -51,8 +66,19 @@ import { MillMenu } from './mill-menu';
 
 type MillEntry = DeepReadonly<IMill>;
 
+/** What of the Bluetooth grinder of a mill stands in the right column. */
+interface AtGrinder {
+  readonly uuid: string;
+  /** The wizard, else the page of the grinder. */
+  readonly isWizard: boolean;
+  /** The mill was added just now. */
+  readonly isNew: boolean;
+}
+
 /**
- * The grinders in the list pattern of the equipment (`EquipmentListPage`); merging starts in a grinder's menu.
+ * The grinders in the list pattern of the equipment (`EquipmentListPage`); merging starts
+ * in a grinder's menu. On a wide tablet the wizard and the page of a Bluetooth grinder
+ * take the place of the detail.
  */
 @Component({
   selector: 'mill',
@@ -70,6 +96,8 @@ type MillEntry = DeepReadonly<IMill>;
     MillCardComponent,
     MillDetailComponent,
     MillFormComponent,
+    GrinderPage,
+    GrinderWizardComponent,
     SplitViewComponent,
     SubordinateHeadingsDirective,
     TranslatePipe,
@@ -92,6 +120,11 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   private readonly uiMillHelper = inject(UIMillHelper);
   protected readonly menu = inject(MillMenu);
   private readonly millStore = inject(MillStore);
+  private readonly way = inject(GrinderWay);
+  private readonly grinders = inject(GrinderStandings);
+  private readonly toShow = signal<AtGrinder | undefined>(undefined);
+  /** Another tab or a page above it can lie over the list. */
+  private isInSight = true;
 
   protected readonly kind: EquipmentKind<MillEntry> = {
     entries: computed(() => withoutMerged(this.millStore.entries())),
@@ -111,6 +144,122 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   protected readonly noneAtAll = computed(
     () => !this.searching() && this.segment() === 'open',
   );
+
+  private readonly wizard = viewChild(GrinderWizardComponent);
+  private readonly grinderPage = viewChild(GrinderPage);
+  /** That of the mill that stands in the column. */
+  protected readonly atGrinder = computed(() => {
+    const shown = this.toShow();
+    return this.split() && shown?.uuid === this.selected()?.config.uuid
+      ? shown
+      : undefined;
+  });
+
+  public constructor() {
+    super();
+    // Without its column, or with another mill in it, the wizard has ended.
+    effect(() => {
+      const shown = this.toShow();
+      if (!shown || this.atGrinder() || this.paneForming()) {
+        return;
+      }
+      const isTurned =
+        !this.split() && shown.uuid === this.selected()?.config.uuid;
+      untracked(() => {
+        this.toShow.set(undefined);
+        // A tablet that is turned has no column: the page goes on alone.
+        if (isTurned && !shown.isWizard && this.isInSight) {
+          void this.way.openPage(shown.uuid, { from: 'mills' });
+        }
+      });
+    });
+    // They are no routes here, so Android back would leave the whole list.
+    leadUpWithHardwareBack(
+      () => !!this.atGrinder(),
+      () => this.grinderClosed(),
+    );
+  }
+
+  public ionViewWillLeave(): void {
+    this.isInSight = false;
+    this.wizard()?.rest();
+    this.grinderPage()?.rest();
+  }
+
+  public ionViewWillEnter(): void {
+    this.isInSight = true;
+    this.wizard()?.comeBack();
+    this.grinderPage()?.comeBack();
+  }
+
+  /** To the wizard or the page of the Bluetooth grinder: beside the list where there is a column. */
+  protected async toGrinder(
+    mill: MillEntry,
+    action: GrinderAction,
+  ): Promise<void> {
+    const { uuid } = mill.config;
+    if (!this.split()) {
+      await this.way.go(uuid, action, { from: 'mills' });
+      return;
+    }
+    this.chosenEntry.set(uuid);
+    this.toShow.set({
+      uuid,
+      isWizard: action === MILL_ACTION.CONNECT_GRINDER,
+      isNew: false,
+    });
+    if (action === MILL_ACTION.RECONNECT_GRINDER) {
+      await this.grinders.connect(uuid);
+    }
+  }
+
+  /** The wizard or the page has ended: the mill again, which is read from its name on. */
+  protected grinderClosed(): void {
+    this.toShow.set(undefined);
+    focusAfterRender(this.injector, () =>
+      document.getElementById('mill-pane-title'),
+    );
+  }
+
+  /** A value on the page leads to its field of the form, and that back to the page. */
+  protected editFromGrinder(focus: MillFormFocus): void {
+    const mill = this.selected();
+    if (mill) {
+      super.edit(mill, focus);
+    }
+  }
+
+  public override edit(mill: MillEntry, focus?: MillFormFocus): void {
+    this.toShow.set(undefined);
+    super.edit(mill, focus);
+  }
+
+  public override async choose(mill: MillEntry): Promise<void> {
+    await super.choose(mill);
+    // Unless the changes in the form are to be kept.
+    if (!this.paneForming()) {
+      this.toShow.set(undefined);
+    }
+  }
+
+  public override formClosed(saved: boolean): void {
+    const isNew = saved && this.pane().kind === 'new';
+    super.formClosed(saved);
+    const mill = this.selected();
+    if (isNew && mill && hasGrinderModel(mill)) {
+      this.toShow.set({ uuid: mill.config.uuid, isWizard: true, isNew });
+    }
+  }
+
+  protected override afterForm(root: HTMLElement): HTMLElement | null {
+    const shown = this.atGrinder();
+    if (!shown) {
+      return super.afterForm(root);
+    }
+    return shown.isWizard
+      ? null
+      : root.querySelector<HTMLElement>('#grinder-page-title');
+  }
 
   protected async openForm(mill?: MillEntry): Promise<void> {
     if (mill) {
@@ -132,6 +281,9 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     role: string | undefined,
     gone: () => void,
   ): Promise<void> {
+    if (isGrinderAction(role)) {
+      return this.toGrinder(mill, role);
+    }
     return this.menu.run(
       mill,
       role,

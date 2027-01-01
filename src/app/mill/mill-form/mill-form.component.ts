@@ -73,6 +73,7 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { changedFields } from '../../../stores/core/changed-fields';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { burrUses } from '../../../stores/mills/burr-rules';
+import { hasGrinderModel } from '../../../stores/mills/grinder-view-rules';
 import {
   millFormFacts,
   millFormLine,
@@ -86,7 +87,7 @@ import {
   withModel,
 } from '../../../stores/mills/mill-form-rules';
 import { modelPreset } from '../../../stores/mills/mill-models';
-import { scaleFit } from '../../../stores/mills/mill-rules';
+import { hasAdjustableFeed, scaleFit } from '../../../stores/mills/mill-rules';
 import {
   injectEquipmentForm,
   openFormModal,
@@ -107,9 +108,10 @@ const MAX_SPEED = 5000;
 
 /**
  * The field a value of the grinder detail opens the form at: the scale, the
- * speed or timer switch, or the row of burrs `burr:<uuid>`.
+ * speed, bean feed or timer switch, or the row of burrs `burr:<uuid>`.
  */
-export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
+export type MillFormFocus =
+  'scale' | 'speed' | 'feed' | 'timer' | `burr:${string}`;
 
 /**
  * New grinder and edit grinder in one form, the pilot of Signal
@@ -179,7 +181,7 @@ export class MillFormComponent implements OnInit {
 
   /**
    * The form as a full screen modal; it guards its own closing. Resolves
-   * once it closes.
+   * once it closes, with the uuid of a grinder that was added.
    */
   public static async open(
     modalController: ModalController,
@@ -188,8 +190,13 @@ export class MillFormComponent implements OnInit {
       focus?: MillFormFocus;
       hideToastMessage?: boolean;
     },
-  ): Promise<void> {
-    await openFormModal(modalController, MillFormComponent, props);
+  ): Promise<string | undefined> {
+    const { data } = await openFormModal<string>(
+      modalController,
+      MillFormComponent,
+      props,
+    );
+    return data;
   }
 
   /** The grinder to edit; none for a new one. */
@@ -223,6 +230,12 @@ export class MillFormComponent implements OnInit {
     return entry;
   });
   protected readonly modelTaken = signal(false);
+  /** What came from the model; only some have a bean feed. */
+  protected readonly takenText = computed(() =>
+    hasAdjustableFeed(modelPreset(this.draft().model))
+      ? 'MILL_MODEL_TAKEN_FEED'
+      : 'MILL_MODEL_TAKEN',
+  );
 
   protected readonly large = largeTextOfApp();
   protected readonly head = viewChild.required(DetailHeadComponent);
@@ -442,7 +455,7 @@ export class MillFormComponent implements OnInit {
       this.modelTaken.set(data !== OTHER_MODEL);
       if (data !== OTHER_MODEL) {
         this.announcer.announce(
-          this.translate.instant('MILL_MODEL_TAKEN') as string,
+          this.translate.instant(this.takenText()) as string,
         );
       }
     }
@@ -472,17 +485,20 @@ export class MillFormComponent implements OnInit {
     }
     const fields = savedMill(this.draft(), stored, rebuilt ?? undefined);
     const attachments = [...this.photos().attachments];
-    const saved = await storedOrReported(this.uiAlert, () =>
-      stored
-        ? this.millCommands.edit(
-            stored.config.uuid,
-            changedFields<Partial<IMill>>(stored as IMill, {
-              ...fields,
-              attachments,
-            }),
-          )
-        : this.millCommands.add({ ...fields, attachments }),
-    );
+    let added: string | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      if (stored) {
+        return this.millCommands.edit(
+          stored.config.uuid,
+          changedFields<Partial<IMill>>(stored as IMill, {
+            ...fields,
+            attachments,
+          }),
+        );
+      }
+      added = await this.millCommands.add({ ...fields, attachments });
+      return added !== undefined;
+    });
     if (!saved) {
       return;
     }
@@ -503,11 +519,12 @@ export class MillFormComponent implements OnInit {
         MILL_TRACKING.ACTIONS.ADD_FINISH,
         fields.name,
       );
-      if (!this.hideToastMessage()) {
+      // The wizard for its Bluetooth grinder follows, and ends with a message of its own.
+      if (!this.hideToastMessage() && !hasGrinderModel(fields)) {
         void this.uiToast.showInfoToast('TOAST_MILL_ADDED_SUCCESSFULLY');
       }
     }
-    await this.equipment.leave(true);
+    await this.equipment.leave(true, added);
   }
 
   private askRebuilt(stored: DeepReadonly<IMill>) {

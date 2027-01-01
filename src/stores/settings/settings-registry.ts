@@ -19,6 +19,9 @@ export type SettingsGroup =
   | 'datenschutz'
   | 'info';
 
+/** Where the search finds something: a group of the settings, or the equipment beside them. */
+export type SearchGroup = SettingsGroup | 'ausruestung';
+
 /**
  * What a row needs of the device or platform to be shown at all: speech
  * output (iOS and Android), Apple Health, iOS, folder access (Android, iOS
@@ -27,8 +30,9 @@ export type SettingsGroup =
 export type SettingCapability =
   'speech' | 'health' | 'ios' | 'folders' | 'secondWeight';
 
+/** A `link` leads to a page outside of the settings. */
 export type SettingKind =
-  'toggle' | 'select' | 'number' | 'text' | 'color' | 'action';
+  'toggle' | 'select' | 'number' | 'text' | 'color' | 'action' | 'link';
 
 /** A stored settings field, nested ones as a dotted path. */
 export type SettingsField = keyof ISettings | `${keyof ISettings}.${string}`;
@@ -43,7 +47,7 @@ type SettingsView = DeepReadonly<ISettings>;
  */
 export interface SettingEntry {
   readonly id: string;
-  readonly group: SettingsGroup;
+  readonly group: SearchGroup;
   readonly section: string;
   readonly kind: SettingKind;
   readonly labelKey: string;
@@ -65,7 +69,8 @@ export interface SettingEntry {
 
 type Row = Omit<SettingEntry, 'group' | 'section'>;
 
-export const GROUP_LABEL_KEYS: Readonly<Record<SettingsGroup, string>> = {
+export const GROUP_LABEL_KEYS: Readonly<Record<SearchGroup, string>> = {
+  ausruestung: 'PROFILE_GROUP_EQUIPMENT',
   geraete: 'SETTINGS_GROUP.DEVICES',
   bruehen: 'SETTINGS_GROUP.BREWING',
   bohnen: 'SETTINGS_GROUP.BEANS',
@@ -77,7 +82,7 @@ export const GROUP_LABEL_KEYS: Readonly<Record<SettingsGroup, string>> = {
 };
 
 function rows(
-  group: SettingsGroup,
+  group: SearchGroup,
   section: string,
   list: readonly Row[],
 ): SettingEntry[] {
@@ -95,6 +100,7 @@ const webhookAuth =
 const cloudAi = (s: SettingsView): boolean => isCloudAiProvider(s.ai_provider);
 
 const DEVICES = 'PAGE_SETTINGS_TAB_BLUETOOTH_';
+const MILLS_TITLE = 'NAV_MILL';
 const AXES = 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_';
 const WEBHOOK = 'BREW_BY_WEIGHT_WEBHOOK.';
 const STEPPER = 'SETTINGS_STEPPER.';
@@ -1153,6 +1159,15 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       descKey: 'SETTINGS_ROW.BLUETOOTH_LOG_HINT',
     },
   ]),
+  // A Bluetooth grinder is connected at its mill, not under the devices.
+  ...rows('ausruestung', 'mills', [
+    {
+      id: 'mills.connect',
+      kind: 'link',
+      labelKey: MILLS_TITLE,
+      searchKey: 'GRINDER.SEARCH_WORDS',
+    },
+  ]),
 ];
 
 const BY_ID = new Map(SETTINGS_REGISTRY.map((entry) => [entry.id, entry]));
@@ -1183,6 +1198,7 @@ const SECTION_PAGES: Readonly<Record<string, string>> = {
   colors: `${SETTINGS_PATH}/geraete/live-graph`,
   logs: LOGS_PATH,
   webhook: WEBHOOK_PATH,
+  mills: '/home/profile/mills',
 };
 
 const LIVE_GRAPH_TITLE = 'DEVICES.LIVE_GRAPH';
@@ -1207,6 +1223,7 @@ const SECTION_PATH_KEYS: Readonly<Record<string, readonly string[]>> = {
   colors: [LIVE_GRAPH_TITLE, 'GRAPH_COLORS'],
   logs: ['NAV_LOGS'],
   webhook: ['PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION'],
+  mills: [MILLS_TITLE],
 };
 
 /**

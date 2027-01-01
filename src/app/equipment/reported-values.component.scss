@@ -1,4 +1,5 @@
 @use 'connect' as *;
+@use '../../theme/row-key';
 
 :host {
   display: block;
@@ -16,6 +17,28 @@
 // Below a sentence there is as much room as its page asks for.
 .entry:has(> .hint) {
   padding-block-end: var(--report-hint-end, var(--bq-space-3));
+}
+
+// A row that leads on: the same row, and the arrow beside it.
+.leads {
+  @include row-key.look;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  padding-inline-end: var(--bq-section-pad);
+
+  > .entry {
+    flex: 1;
+    min-width: 0;
+    padding-inline-end: var(--bq-space-3);
+  }
+}
+
+.entry + .leads,
+.leads + .leads,
+.leads + .entry {
+  border-block-start: 1px solid var(--bq-card-line);
 }
 
 .value {

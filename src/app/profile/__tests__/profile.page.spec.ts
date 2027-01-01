@@ -885,6 +885,15 @@ describe('ProfilePage', () => {
     return [...hits].map((hit) => hit.parentElement?.textContent.trim());
   }
 
+  it('leads from the search for a grinder to the list of the grinders', async () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+    const fixture = open();
+    await fixture.componentInstance.openSetting('mills.connect');
+    expect(navigate).toHaveBeenCalledOnceWith(['/home/profile/mills']);
+  });
+
   it('finds the pitch of the voice in a store build where the app speaks', async () => {
     const { production } = environment;
     environment.production = true;

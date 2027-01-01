@@ -60,12 +60,12 @@ export class MillCommands {
 
   /**
    * A new grinder from the fields of the form; the storage gives it its
-   * uuid and time.
+   * uuid, which is resolved, and its time. Undefined where it was not saved.
    */
-  public async add(fields: Partial<Omit<IMill, 'config'>>): Promise<boolean> {
-    return (
-      (await this.mills.add(Object.assign(new Mill(), fields))) !== undefined
-    );
+  public add(
+    fields: Partial<Omit<IMill, 'config'>>,
+  ): Promise<string | undefined> {
+    return this.mills.add(Object.assign(new Mill(), fields));
   }
 
   /**

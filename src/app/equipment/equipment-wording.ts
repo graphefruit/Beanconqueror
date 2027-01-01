@@ -22,14 +22,15 @@ export interface SaidText {
   readonly said: string;
 }
 
-/** The keys of an opened card before its "…": Edit, then the main action in red. */
+/** The keys of an opened card before its "…": Edit, then the main action in red, but not `quiet`. */
 export function cardKeys(
   bar: readonly Pick<ActionEntry<string>, 'role' | 'translationKey'>[],
+  quiet?: string,
 ): CardAction[] {
   return bar.map(({ role, translationKey }) => ({
     id: role,
     label: translationKey,
-    primary: role !== 'EDIT',
+    primary: role !== 'EDIT' && role !== quiet,
   }));
 }
 

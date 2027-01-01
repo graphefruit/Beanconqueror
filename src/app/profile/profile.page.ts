@@ -70,6 +70,7 @@ import {
   HUB_GROUPS,
   infoState,
   insightEntries,
+  isSettingsGroup,
   privacyState,
   StateLine,
 } from '../../stores/profile-hub-rules';
@@ -404,6 +405,10 @@ export class ProfilePage {
   public async openSetting(id: string): Promise<void> {
     const entry = settingEntry(id);
     if (entry === undefined) {
+      return;
+    }
+    if (entry.kind === 'link' || !isSettingsGroup(entry.group)) {
+      await this.router.navigate([settingPath(entry)]);
       return;
     }
     const scale = scaleSettingTarget(id, this.settings());

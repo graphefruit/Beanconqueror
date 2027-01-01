@@ -13,8 +13,11 @@ import {
   CardValuesComponent,
 } from '../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
+import { StandingComponent } from '../../../components/ui/standing/standing.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { IMill } from '../../../interfaces/mill/iMill';
+import { GrinderStandings } from '../../../services/grinder-standings';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -54,13 +57,33 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../equipment/equipment-card.scss',
   // A grind size in words, such as "sehr fein", stays behind its label.
-  styles: ':host { --bq-values-words: var(--bq-type-caption); }',
+  styles: `
+    :host {
+      --bq-values-words: var(--bq-type-caption);
+    }
+
+    app-standing {
+      --standing-lamp: calc(var(--bq-space-1) * 3.25);
+      font-size: var(--bq-type-caption);
+      font-weight: 400;
+      line-height: 1.35;
+      color: var(--bq-text-secondary);
+    }
+
+    .itself {
+      margin: var(--bq-space-2) 0 0;
+      color: var(--bq-text-secondary);
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+    }
+  `,
   host: { '[attr.data-mill]': 'mill().config.uuid' },
   imports: [
     ListRowComponent,
     CardActionsComponent,
     CardValuesComponent,
     ThumbComponent,
+    StandingComponent,
   ],
   template: `
     <app-list-row
@@ -75,6 +98,14 @@ import {
       (held)="more.emit()"
     >
       <app-thumb bqLead size="edge" [icon]="illustration()" [photo]="photo()" />
+      @if (standing(); as now) {
+        <app-standing
+          bqLine
+          aria-hidden="true"
+          [on]="now.standing === 'connected'"
+          [word]="words.t(now.word)"
+        />
+      }
       @if (places(); as values) {
         <app-card-values
           bqValues
@@ -97,6 +128,11 @@ import {
           (action)="action.emit($event)"
           (more)="more.emit()"
         />
+        @if (connectsItself()) {
+          <p class="itself">
+            {{ words.t('MACHINE_PAGE.CONNECTS_ITSELF') }}
+          </p>
+        }
       }
     </app-list-row>
   `,
@@ -105,7 +141,8 @@ export class MillCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
   private readonly millStore = inject(MillStore);
   private readonly beanStore = inject(BeanStore);
-  private readonly words = inject(EquipmentWording);
+  private readonly grinders = inject(GrinderStandings);
+  protected readonly words = inject(EquipmentWording);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
   public readonly expanded = input(false);
@@ -113,7 +150,7 @@ export class MillCardComponent {
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
-  /** A key of an opened card: MILL_ACTION.DETAIL, EDIT or UNARCHIVE. */
+  /** A key of an opened card: MILL_ACTION.DETAIL, EDIT, UNARCHIVE or one of its Bluetooth grinder. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
@@ -149,9 +186,22 @@ export class MillCardComponent {
       : undefined;
   });
 
-  /** The keys before "…": edit, then restoring. */
+  private readonly offer = computed(() => this.grinders.offerOf(this.mill()));
+  /** How its Bluetooth grinder stands, where it has one or its model is one. */
+  protected readonly standing = computed(() =>
+    this.offer().isTold ? this.grinders.of(this.mill()) : undefined,
+  );
+  /** Outside of a brew it hardly ever is connected, so nothing is missing then. */
+  protected readonly connectsItself = computed(
+    () => this.offer().key === MILL_ACTION.RECONNECT_GRINDER,
+  );
+
+  /** The keys before "…": edit, then connecting or restoring. */
   protected readonly bar = computed(() =>
-    cardKeys(millCardBar(this.mill(), this.into() !== undefined)),
+    cardKeys(
+      millCardBar(this.mill(), this.into() !== undefined, this.offer().key),
+      MILL_ACTION.RECONNECT_GRINDER,
+    ),
   );
 
   /** "Hand grinder", "installed: SSP". */
@@ -254,7 +304,9 @@ export class MillCardComponent {
     const { brews, lastGrindHeard: heard } = this.cardFacts();
     const { t } = this.words;
     const grind = this.shortGrind();
+    const standing = this.standing();
     return saidAfterName([
+      standing && t(standing.word),
       this.lead(),
       brews > 0 && this.words.brews(brews),
       grind &&

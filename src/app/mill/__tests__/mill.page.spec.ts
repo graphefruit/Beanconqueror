@@ -1,5 +1,6 @@
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { ModalController, NavController } from '@ionic/angular';
 
@@ -11,10 +12,12 @@ import {
   ActionSheetComponent,
   ActionSheetOptions,
 } from '../../../components/ui/action-sheet/action-sheet.component';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { FOCUS_LOST_EVENT } from '../../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
+import { GrinderStandings } from '../../../services/grinder-standings';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
@@ -24,6 +27,9 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { GrinderWay } from '../mill-connection/grinder-way';
+import { GrinderWizardComponent } from '../mill-connection/grinder-wizard.component';
+import { GrinderPage } from '../mill-connection/grinder.page';
 import { MillDetailComponent } from '../mill-detail/mill-detail.component';
 import { MillStatsView } from '../mill-detail/mill-stats-view';
 import { MillFormComponent } from '../mill-form/mill-form.component';
@@ -357,6 +363,144 @@ describe('MillPage', () => {
       expect(shown.selected()?.name).toBe('C');
     });
 
+    describe('with a Bluetooth grinder', () => {
+      const MOTTO = { ...mill('B'), model: 'bookoo-motto-80' };
+      let connect: jasmine.Spy;
+      let openPage: jasmine.Spy;
+      let fixture: ComponentFixture<MillPage>;
+      let shown: MillPage;
+
+      beforeEach(async () => {
+        // The form, the detail, the wizard and the page have their own specs.
+        TestBed.overrideComponent(MillPage, {
+          remove: {
+            imports: [
+              MillDetailComponent,
+              MillFormComponent,
+              GrinderPage,
+              GrinderWizardComponent,
+            ],
+          },
+          add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+        });
+        entries.set([mill('A'), MOTTO]);
+        fixture = TestBed.createComponent(MillPage);
+        shown = withForm(fixture.componentInstance);
+        connect = spyOn(
+          TestBed.inject(GrinderStandings),
+          'connect',
+        ).and.resolveTo();
+        openPage = spyOn(TestBed.inject(GrinderWay), 'openPage').and.resolveTo(
+          true,
+        );
+        await fixture.whenStable();
+      });
+
+      /** What stands in the right column. */
+      const column = async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        return element
+          .querySelector(
+            'app-grinder-wizard, app-grinder-page, app-mill-form, app-mill-detail',
+          )
+          ?.localName.slice(4);
+      };
+      const pick = async (role: string, entry = MOTTO) => {
+        spyOn(
+          shown as unknown as { pick: () => Promise<string> },
+          'pick',
+        ).and.resolveTo(role);
+        await shown.more(entry);
+      };
+      const part = (selector: string) =>
+        fixture.debugElement.query(By.css(selector));
+
+      it('connects it in the column, and then shows the mill', async () => {
+        await pick('CONNECT_GRINDER');
+        expect(await column()).toBe('grinder-wizard');
+        expect(shown.selected()?.name).toBe('B');
+        expect(connect).not.toHaveBeenCalled();
+
+        part('app-grinder-wizard').triggerEventHandler('closed', true);
+        expect(await column()).toBe('mill-detail');
+        expect(shown.selected()?.name).toBe('B');
+      });
+
+      it('opens its page in the column and looks for it at once', async () => {
+        await pick('RECONNECT_GRINDER');
+        expect(await column()).toBe('grinder-page');
+        expect(connect).toHaveBeenCalledOnceWith('B');
+        expect(navigateForward).not.toHaveBeenCalled();
+      });
+
+      it('leads from its page to a field of the form and back to the page', async () => {
+        await pick('GRINDER_SETTINGS');
+        await column();
+        part('app-grinder-page').triggerEventHandler('edit', 'feed');
+        expect(await column()).toBe('mill-form');
+        expect([shown.editing()?.name, shown.editFocus()]).toEqual([
+          'B',
+          'feed',
+        ]);
+
+        // Another mill is tapped, and the user goes on with the form.
+        confirmLeave.and.resolveTo(false);
+        await shown.choose(mill('A'));
+        expect(await column()).toBe('mill-form');
+
+        shown.formClosed(true);
+        expect(await column()).toBe('grinder-page');
+
+        await shown.choose(mill('A'));
+        expect(await column()).toBe('mill-detail');
+      });
+
+      it('goes on to connect one that was just added, and no other', async () => {
+        await shown.add();
+        entries.set([
+          ...entries(),
+          { ...mill('New'), model: 'bookoo-motto-80' },
+        ]);
+        shown.formClosed(true);
+        expect(await column()).toBe('grinder-wizard');
+        expect(part('app-grinder-wizard').properties).toEqual(
+          jasmine.objectContaining({ uuid: 'New', isNew: true }),
+        );
+        part('app-grinder-wizard').triggerEventHandler('closed', false);
+        expect(shown.selected()?.name).toBe('New');
+
+        await shown.add();
+        entries.set([...entries(), mill('Plain')]);
+        shown.formClosed(true);
+        expect(await column()).toBe('mill-detail');
+
+        shown.edit({ ...mill('New'), model: 'bookoo-motto-80' });
+        shown.formClosed(true);
+        expect(await column()).toBe('mill-detail');
+      });
+
+      it('goes on with the page alone once the tablet is turned', async () => {
+        await pick('GRINDER_SETTINGS');
+        await column();
+        split.set(false);
+        await column();
+        expect(openPage).toHaveBeenCalledOnceWith('B', { from: 'mills' });
+        split.set(true);
+        expect(await column()).toBe('mill-detail');
+      });
+    });
+
+    it('opens the wizard and the page over the list on a phone', async () => {
+      split.set(false);
+      const go = spyOn(TestBed.inject(GrinderWay), 'go').and.resolveTo();
+      await page().act(mill('B'), 'RECONNECT_GRINDER');
+      expect(go).toHaveBeenCalledOnceWith('B', MILL_ACTION.RECONNECT_GRINDER, {
+        from: 'mills',
+      });
+    });
+
     it('offers no "+" while a form is open beside the list', async () => {
       // Detail and form have their own specs; here only the "+" counts.
       TestBed.overrideComponent(MillPage, {
@@ -652,7 +796,13 @@ describe('MillPage', () => {
       const items = (pick.calls.mostRecent().args[1] as ActionSheetOptions)
         .groups()
         .flatMap((group) => group.actions.map((entry) => entry.role));
-      expect(items).toEqual(['DETAIL', 'EDIT', 'ARCHIVE', 'DELETE']);
+      expect(items).toEqual([
+        'DETAIL',
+        'EDIT',
+        'CONNECT_GRINDER',
+        'ARCHIVE',
+        'DELETE',
+      ]);
       expect(shown.menuFor()).toBeNull();
     });
 

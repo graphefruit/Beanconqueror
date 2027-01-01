@@ -1,9 +1,11 @@
 import { GrinderType } from '../../classes/devices/types';
+import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { switchedOn } from '../brews/brew-field-summary-rules';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 import { grindScaleOf } from './grind-scale';
-import { GrinderStanding } from './grinder-link-rules';
+import { GrinderStanding, storedGrinder } from './grinder-link-rules';
 import { hasAdjustableFeed } from './mill-rules';
 
 /**
@@ -34,6 +36,67 @@ export function grinderWizardSteps(
     : ['connect', 'done'];
 }
 
+export type GrinderAction =
+  | MILL_ACTION.CONNECT_GRINDER
+  | MILL_ACTION.RECONNECT_GRINDER
+  | MILL_ACTION.GRINDER_SETTINGS;
+
+const GRINDER_ACTIONS: readonly unknown[] = [
+  MILL_ACTION.CONNECT_GRINDER,
+  MILL_ACTION.RECONNECT_GRINDER,
+  MILL_ACTION.GRINDER_SETTINGS,
+] satisfies readonly GrinderAction[];
+
+export function isGrinderAction(role: unknown): role is GrinderAction {
+  return GRINDER_ACTIONS.includes(role);
+}
+
+/** What a mill shows of its Bluetooth grinder, and where it leads from there. */
+export interface GrinderOffer {
+  /** Head and card say how it stands. */
+  readonly isTold: boolean;
+  /** The key in the head and on the open card. */
+  readonly key?: Exclude<GrinderAction, MILL_ACTION.GRINDER_SETTINGS>;
+  /** The entries of the sheet "More actions". */
+  readonly menu: readonly GrinderAction[];
+  /** The row in the section "Connection" of the detail. */
+  readonly row?: 'device' | 'archived' | 'connect';
+}
+
+/**
+ * A mill whose model cannot be connected offers nothing, unless a grinder is stored
+ * with it. One without a model may be such a grinder, which only its quiet row and its
+ * sheet say. An archived one is not connected, its settings stay within reach.
+ */
+export function grinderOffer(
+  mill: Pick<Mill, 'model' | 'connectedMillDevice' | 'finished'>,
+  standing: GrinderStanding,
+): GrinderOffer {
+  const { CONNECT_GRINDER, RECONNECT_GRINDER, GRINDER_SETTINGS } = MILL_ACTION;
+  if (storedGrinder(mill)) {
+    if (isArchived(mill)) {
+      return { isTold: false, menu: [GRINDER_SETTINGS], row: 'archived' };
+    }
+    return standing === 'connected'
+      ? { isTold: true, menu: [GRINDER_SETTINGS], row: 'device' }
+      : {
+          isTold: true,
+          key: RECONNECT_GRINDER,
+          menu: [RECONNECT_GRINDER, GRINDER_SETTINGS],
+          row: 'device',
+        };
+  }
+  if (isArchived(mill)) {
+    return { isTold: false, menu: [] };
+  }
+  if (hasGrinderModel(mill)) {
+    return { isTold: true, key: CONNECT_GRINDER, menu: [CONNECT_GRINDER] };
+  }
+  return mill.model
+    ? { isTold: false, menu: [] }
+    : { isTold: false, menu: [CONNECT_GRINDER], row: 'connect' };
+}
+
 /** The fields of the template for new brews, as they are stored. */
 type Template = Readonly<
   Partial<Record<'grind_size' | 'mill_speed' | 'mill_feed', unknown>>
@@ -45,8 +108,26 @@ export interface SyncNotes {
   readonly feed: string;
 }
 
+const SCALE_NOT_MICRON = 'GRINDER.SCALE_NOT_MICRON';
 const OFF_AT_MILL = 'GRINDER.OFF_AT_MILL';
 const OFF_IN_TEMPLATE = 'GRINDER.OFF_IN_TEMPLATE';
+
+/** Where a value that takes no part can be made to: a field of the form, or the template. */
+export type NoteTarget = 'scale' | 'speed' | 'feed' | 'template';
+
+/** Undefined for a note that leaves nothing to do. */
+export function noteTarget(
+  field: keyof SyncNotes,
+  note: string,
+): NoteTarget | undefined {
+  if (note === OFF_IN_TEMPLATE) {
+    return 'template';
+  }
+  if (note !== OFF_AT_MILL && note !== SCALE_NOT_MICRON) {
+    return undefined;
+  }
+  return field === 'grind' ? 'scale' : field;
+}
 
 /** What becomes of each value between the brews and the grinder of `mill`. */
 export function syncNotes(mill: Mill, template: Template): SyncNotes {
@@ -58,7 +139,7 @@ export function syncNotes(mill: Mill, template: Template): SyncNotes {
   };
   return {
     grind: !hasMicronScale(mill)
-      ? 'GRINDER.SCALE_NOT_MICRON'
+      ? SCALE_NOT_MICRON
       : switchedOn(template, 'grind_size')
         ? 'GRINDER.GRIND_BY_HAND'
         : OFF_IN_TEMPLATE,

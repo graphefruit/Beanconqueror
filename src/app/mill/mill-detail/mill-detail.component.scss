@@ -53,3 +53,29 @@
     vertical-align: -1px;
   }
 }
+
+// The one button for its Bluetooth grinder, as on the page about that.
+.connect {
+  margin-block-start: var(--bq-space-3);
+
+  > button {
+    width: 100%;
+
+    &:not(.bq-outline-pill-main) {
+      border-color: var(--bq-text-secondary);
+    }
+  }
+
+  > p {
+    margin: var(--bq-space-2) 0 0;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+  }
+}
+
+// As quiet as the line below any name of a row, whose size it has.
+.hint app-standing {
+  font-size: inherit;
+  line-height: inherit;
+}

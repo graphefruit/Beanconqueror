@@ -1,9 +1,13 @@
+import { GrinderType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { IMill } from '../../../interfaces/mill/iMill';
 import {
+  grinderOffer,
   grinderWizardSteps,
   MODEL_OF_GRINDER,
   neutralNote,
+  noteTarget,
   syncNotes,
 } from '../grinder-view-rules';
 import { modelPreset } from '../mill-models';
@@ -33,6 +37,52 @@ describe('grinder-view-rules', () => {
         'done',
       ]);
     }
+  });
+
+  it('offers the settings of a grinder stored with a mill of any model', () => {
+    const connectedMillDevice = {
+      type: GrinderType.BOOKOO_MOTTO,
+      bluetoothId: 'AA',
+      bluetoothName: '',
+      label: '',
+      stayConnected: true,
+    };
+    for (const model of [undefined, 'comandante-c40', 'bookoo-motto-80']) {
+      for (const standing of ['away', 'searching', 'unreachable'] as const) {
+        expect(
+          grinderOffer(mill({ model, connectedMillDevice }), standing),
+        ).toEqual({
+          isTold: true,
+          key: MILL_ACTION.RECONNECT_GRINDER,
+          menu: [MILL_ACTION.RECONNECT_GRINDER, MILL_ACTION.GRINDER_SETTINGS],
+          row: 'device',
+        });
+      }
+    }
+  });
+
+  it('offers nothing for an archived mill without a grinder, also where its entry is damaged', () => {
+    for (const fields of [
+      {},
+      { model: 'bookoo-motto-80' },
+      { connectedMillDevice: 'AA' } as unknown as Partial<IMill>,
+    ]) {
+      expect(
+        grinderOffer(mill({ ...fields, finished: true }), 'never'),
+      ).toEqual({ isTold: false, menu: [] });
+    }
+  });
+
+  it('leads from a value that takes no part to where it can be made to', () => {
+    const { grind, speed, feed } = syncNotes(mill(), {});
+    expect([
+      noteTarget('grind', grind),
+      noteTarget('speed', speed),
+      noteTarget('feed', feed),
+      noteTarget('feed', 'GRINDER.OFF_IN_TEMPLATE'),
+      noteTarget('speed', 'GRINDER.GOES_THERE'),
+      noteTarget('grind', 'GRINDER.GRIND_BY_HAND'),
+    ]).toEqual(['scale', 'speed', 'feed', 'template', undefined, undefined]);
   });
 
   it('takes the first reason why a value is not synced', () => {

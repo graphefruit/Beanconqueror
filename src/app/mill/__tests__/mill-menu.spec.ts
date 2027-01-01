@@ -5,6 +5,8 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { GrinderDevice } from '../../../classes/devices/grinderBluetoothDevice';
+import { GrinderType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
 import { SheetGroup } from '../../../components/ui/action-sheet/action-sheet.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
@@ -17,6 +19,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { MillMenu } from '../mill-menu';
@@ -149,6 +152,40 @@ describe('MillMenu', () => {
     ).toEqual([MILL_ACTION.DETAIL, MILL_ACTION.EDIT]);
   });
 
+  it('offers the Bluetooth grinder of a mill in the list and in the detail', async () => {
+    const connectedMillDevice = {
+      type: GrinderType.BOOKOO_MOTTO,
+      bluetoothId: 'AA:BB',
+      bluetoothName: 'BOOKOO MT80 1',
+      label: '',
+      stayConnected: true,
+    };
+    const ways = async (fields: Partial<IMill>, inDetail: boolean) => {
+      const roles = await shown(mill('motto', fields), inDetail);
+      return roles.filter((role) => role.includes('GRINDER'));
+    };
+    for (const inDetail of [false, true]) {
+      expect(await ways({ model: 'bookoo-motto-80' }, inDetail)).toEqual([
+        'CONNECT_GRINDER',
+      ]);
+      expect(await ways({ connectedMillDevice }, inDetail)).toEqual([
+        'RECONNECT_GRINDER',
+        'GRINDER_SETTINGS',
+      ]);
+      expect(
+        await ways({ connectedMillDevice, finished: true }, inDetail),
+      ).toEqual(['GRINDER_SETTINGS']);
+      expect(await ways({ model: 'comandante-c40' }, inDetail)).toEqual([]);
+    }
+    TestBed.inject(DeviceState).setGrinder({
+      device_id: 'aa:bb',
+      device_name: '',
+    } as GrinderDevice);
+    expect(await ways({ connectedMillDevice }, true)).toEqual([
+      'GRINDER_SETTINGS',
+    ]);
+  });
+
   it('leaves out the details in the detail', async () => {
     await menu.pick(NICHE, true);
     const groups = created.at(-1).componentProps.groups as Signal<
@@ -181,11 +218,13 @@ describe('MillMenu', () => {
       MILL_ACTION.CHANGE_BURRS,
       MILL_ACTION.SPLIT,
       MILL_ACTION.MERGE,
+      MILL_ACTION.CONNECT_GRINDER,
       MILL_ACTION.ARCHIVE,
       MILL_ACTION.DELETE,
     ]);
     expect(await shown(NICHE)).toEqual([
       MILL_ACTION.MERGE,
+      MILL_ACTION.CONNECT_GRINDER,
       MILL_ACTION.ARCHIVE,
       MILL_ACTION.DELETE,
     ]);

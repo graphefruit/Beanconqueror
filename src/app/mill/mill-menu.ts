@@ -5,11 +5,13 @@ import { addIcons } from 'ionicons';
 import {
   archiveOutline,
   arrowUndoOutline,
+  bluetoothOutline,
   createOutline,
   gitBranchOutline,
   gitMergeOutline,
   listOutline,
   reorderThreeOutline,
+  settingsOutline,
   swapHorizontalOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -25,6 +27,7 @@ import { QuestionSheetComponent } from '../../components/ui/question-sheet/quest
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
+import { GrinderStandings } from '../../services/grinder-standings';
 import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -69,6 +72,7 @@ export class MillMenu {
   private readonly translate = inject(TranslateService);
   private readonly t = appText();
   private readonly millStore = inject(MillStore);
+  private readonly grinders = inject(GrinderStandings);
   private readonly toast = inject(UIToast);
   private readonly chooseBurrs = openChoice();
 
@@ -77,11 +81,13 @@ export class MillMenu {
     addIcons({
       archiveOutline,
       arrowUndoOutline,
+      bluetoothOutline,
       gitBranchOutline,
       gitMergeOutline,
       listOutline,
       createOutline,
       reorderThreeOutline,
+      settingsOutline,
       swapHorizontalOutline,
       trashOutline,
     });
@@ -140,6 +146,7 @@ export class MillMenu {
       merge: canMerge(mills, this.runner.hidden(), millLists),
       merged,
       split: splitSource(mill, mills).candidates.length > 0,
+      grinder: this.grinders.offerOf(mill).menu,
       inDetail,
     });
     return ActionSheetComponent.pick(this.modalController, {

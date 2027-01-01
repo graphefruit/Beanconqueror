@@ -2,13 +2,13 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import {
   GROUP_LABEL_KEYS,
+  SearchGroup,
   SettingCapability,
   SettingEntry,
   settingEntry,
   settingPathKeys,
   SETTINGS_REGISTRY,
   SettingsField,
-  SettingsGroup,
 } from './settings-registry';
 import { SettingsPatch } from './settings-rules';
 
@@ -300,7 +300,7 @@ export interface HitRow {
 
 /** The hits of one group, in the order of the hits. */
 export interface HitGroup {
-  readonly group: SettingsGroup;
+  readonly group: SearchGroup;
   readonly labelKey: string;
   readonly rows: readonly HitRow[];
 }
@@ -361,7 +361,7 @@ export function hitGroups(
   enDict: Translations,
   settings: DeepReadonly<ISettings>,
 ): HitGroup[] {
-  const groups = new Map<SettingsGroup, HitRow[]>();
+  const groups = new Map<SearchGroup, HitRow[]>();
   for (const hit of hits) {
     const entry = settingEntry(hit.id);
     if (entry === undefined) {
