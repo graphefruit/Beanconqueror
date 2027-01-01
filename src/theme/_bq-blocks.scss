@@ -1131,6 +1131,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       &::part(label) {
         padding-block-end: calc(var(--name-line) + var(--bq-space-1));
         padding-inline-end: 0;
+        // Also where the browser has no dictionary for the language.
+        overflow-wrap: anywhere;
       }
 
       > [slot='end'] {

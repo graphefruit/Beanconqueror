@@ -167,8 +167,8 @@ describe('a card of rows and the heading above it', () => {
     });
 
     /** A card as wide as on the smallest phone, in a row of 256 at large text. */
-    const card = (rows: string, page = '') =>
-      `<div lang="de" class="bq-page ${page}" style="width: 288px; --bq-section-pad: 12px"><section class="bq-section-card"><ion-list class="bq-rows">${rows}</ion-list></section></div>`;
+    const card = (rows: string, page = '', lang = 'de') =>
+      `<div lang="${lang}" class="bq-page ${page}" style="width: 288px; --bq-section-pad: 12px"><section class="bq-section-card"><ion-list class="bq-rows">${rows}</ion-list></section></div>`;
     const slider = (label: string, value: string) =>
       `<ion-item><ion-range class="in-item" label-placement="stacked" label="${label}"><span slot="end" class="bq-figure">${value}</span></ion-range></ion-item>`;
     const box = (part: Element) => part.getBoundingClientRect();
@@ -259,6 +259,17 @@ describe('a card of rows and the heading above it', () => {
         expect([bar.left - 13, bar.right + 13]).toEqual([left, right]);
       });
     }
+
+    it('breaks the name of a slider that is wider than its row at large text where no dictionary can hyphenate it', async () => {
+      defineRange();
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(
+        card(slider('Sprechgeschwindigkeit', '1'), 'bq-large', 'zxx'),
+      );
+      const { name, bar, right } = drawn(host);
+      expect(name.right).toBeLessThanOrEqual(right);
+      expect(bar.right + 13).toBe(right);
+    });
 
     it('draws the arrows of a card in one size, which grows with the text', async () => {
       const rows = card(
