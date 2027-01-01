@@ -51,6 +51,7 @@ describe('PreparationFormComponent', () => {
   let trackEvent: jasmine.Spy;
   let storedBrewsOf: jasmine.Spy;
   let showNoteToast: jasmine.Spy;
+  let closeToast: jasmine.Spy;
   let entries: ReturnType<typeof signal<IPreparation[]>>;
   let settings: Settings;
   let helper: Record<string, unknown>;
@@ -140,6 +141,7 @@ describe('PreparationFormComponent', () => {
     modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
     showNoteToast = jasmine.createSpy('showNoteToast').and.resolveTo();
+    closeToast = jasmine.createSpy('closeToast');
     settings = new Settings();
     helper = {};
     inPane = false;
@@ -193,7 +195,7 @@ describe('PreparationFormComponent', () => {
           provide: UIImage,
           useValue: { deleteAddedPhotos: () => Promise.resolve() },
         },
-        { provide: UIToast, useValue: { showNoteToast } },
+        { provide: UIToast, useValue: { showNoteToast, closeToast } },
         { provide: UIAlert, useValue: {} },
         { provide: RequiredFields, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent } },
@@ -383,6 +385,24 @@ describe('PreparationFormComponent', () => {
       expect(form().draft().preset).toBe('template');
     });
 
+    it('keeps the section of accessories as high where the page cannot scroll by what goes', async () => {
+      show({ type: PREPARATION_TYPES.ORIGAMI });
+      const section = element().querySelector<HTMLElement>(
+        '[aria-labelledby=preparation-form-tools-title]',
+      );
+      // Ionic shows the content some frames later.
+      for (let frame = 0; frame < 60 && !section.offsetHeight; frame++) {
+        await new Promise(requestAnimationFrame);
+      }
+      const before = section.offsetHeight;
+      expect(before).toBeGreaterThan(0);
+
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+
+      expect(element().querySelector('.quiet')).toBeNull();
+      expect(getComputedStyle(section).minHeight).toBe(`${before}px`);
+    });
+
     it('names up to three prefilled fields and counts more', async () => {
       const prefill = (...names: string[]) => {
         helper.editCustomParameters = (
@@ -459,25 +479,22 @@ describe('PreparationFormComponent', () => {
         adding.manage_parameters.tds = true;
         return Promise.resolve();
       };
-      const ask = jasmine
-        .createSpy('showConfirmWithYesNoTranslation')
-        .and.resolveTo('NO');
-      (
-        TestBed.inject(UIAlert) as unknown as {
-          showConfirmWithYesNoTranslation: jasmine.Spy;
-        }
-      ).showConfirmWithYesNoTranslation = ask;
+      const ask = spyOn(QuestionSheetComponent, 'ask').and.resolveTo(undefined);
       show({ type: PREPARATION_TYPES.V60 });
       await click('#preparation-form-overview');
       await setPreset('all');
 
-      expect(ask).toHaveBeenCalledOnceWith(
-        'PREPARATION_FORM_PRESET_REPLACE_FIELDS',
-        undefined,
-        'PREPARATION_FORM_PRESET_REPLACE',
-        'CANCEL',
-        true,
+      expect(ask).toHaveBeenCalledTimes(1);
+      const [, question] = ask.calls.mostRecent().args;
+      expect(question.title).toBe('Replace fields?');
+      expect(question.text).toBe(
+        'Your changes to the fields will be lost. Use this preset instead?',
       );
+      // The first one has the focus and loses nothing.
+      expect(question.answers.map((answer) => answer.text)).toEqual([
+        'Cancel',
+        'Replace',
+      ]);
       expect(form().draft().preset).toBe('minimal');
       expect(form().draft().fields?.manage_parameters.tds).toBeTrue();
       expect(
@@ -485,7 +502,11 @@ describe('PreparationFormComponent', () => {
           ?.value,
       ).toBe('minimal');
 
-      ask.and.resolveTo('YES');
+      ask.and.resolveTo('keep');
+      await setPreset('all');
+      expect(form().draft().preset).toBe('minimal');
+
+      ask.and.resolveTo('replace');
       await setPreset('all');
 
       expect(form().draft().preset).toBe('all');
@@ -885,7 +906,7 @@ describe('PreparationFormComponent', () => {
         element()
           .querySelector('#preparation-form-tools')
           ?.getAttribute('aria-label'),
-      ).toBe('7 of 8, A, B, C …');
+      ).toBe('7 of 8, A, B, C …, choose accessories');
       expect(text('#preparation-form-tools .label')).toBe('7 of 8');
       expect(text('#preparation-form-tools .description')).toBe('A, B, C …');
       await click('#preparation-form-tools-manage');
@@ -987,6 +1008,7 @@ describe('PreparationFormComponent', () => {
         true,
       );
       expect(create).not.toHaveBeenCalled();
+      expect(closeToast).not.toHaveBeenCalled();
       expect(
         form()
           .draft()
@@ -1050,6 +1072,8 @@ describe('PreparationFormComponent', () => {
       expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
       expect(saveTool).toHaveBeenCalledTimes(1);
       expect(showNoteToast).toHaveBeenCalledTimes(1);
+      // It is archived by then, not only on saving.
+      expect(closeToast).toHaveBeenCalledWith('preparation-form-archived');
     });
 
     describe('saying what is archived on saving', () => {
@@ -1305,6 +1329,43 @@ describe('PreparationFormComponent', () => {
         (t) => t.name,
       ),
     ).toEqual(['Cloth']);
+  });
+
+  describe('with a name of several lines in its head', () => {
+    const typing = () =>
+      element().querySelector('app-detail-head').classList.contains('typing');
+    const send = (event: Event, to: EventTarget) => {
+      to.dispatchEvent(event);
+      fixture.detectChanges();
+    };
+    const bubbling = { bubbles: true };
+    let field: HTMLElement;
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      show({ preparation: entries()[0] });
+      field = element().querySelector('#preparation-form-name textarea');
+      send(new FocusEvent('focusin', bubbling), field);
+    });
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('unfolds it once the key that was pressed has had its click', () => {
+      send(new PointerEvent('pointerdown', bubbling), field);
+      send(new FocusEvent('focusout', bubbling), field);
+      expect(typing()).toBeTrue();
+
+      send(new PointerEvent('pointerup', bubbling), field);
+      expect(typing()).toBeTrue();
+      jasmine.clock().tick(1);
+      fixture.detectChanges();
+      expect(typing()).toBeFalse();
+    });
+
+    it('unfolds it at once where the field is left without a finger', () => {
+      expect(typing()).toBeTrue();
+      send(new FocusEvent('focusout', bubbling), field);
+      expect(typing()).toBeFalse();
+    });
   });
 
   describe('of a copy', () => {

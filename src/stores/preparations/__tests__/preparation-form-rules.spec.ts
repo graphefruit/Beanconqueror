@@ -374,6 +374,7 @@ describe('toolSummaryTexts', () => {
     expect(toolSummaryTexts(tools, ['Dosing cup'], t)).toEqual({
       count: 'PREPARATION_FORM_TOOLS_COUNT {"chosen":2,"offered":4}',
       names: 'Basket, WDT',
+      said: 'PREPARATION_FORM_TOOLS_SCREEN_READER {"chosenCount":2,"offeredCount":4,"toolNames":"Basket, WDT"}',
     });
   });
 
@@ -387,6 +388,7 @@ describe('toolSummaryTexts', () => {
     expect(toolSummaryTexts([tool('WDT', 'a', true)], [], t)).toEqual({
       count: 'PREPARATION_FORM_TOOLS_COUNT {"chosen":0,"offered":1}',
       names: '',
+      said: 'PREPARATION_FORM_TOOLS_NONE_SCREEN_READER {"chosenCount":0,"offeredCount":1,"toolNames":""}',
     });
   });
 });

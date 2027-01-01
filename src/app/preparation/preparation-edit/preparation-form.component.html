@@ -24,7 +24,7 @@
     />
   </app-header>
 </ion-header>
-<ion-content (focusin)="followTyping($event)" (focusout)="typing.set(false)">
+<ion-content (focusin)="followTyping($event)" (focusout)="inWords.set(false)" (pointerdown)="pressed.set(true)">
   <app-detail-head ofForm [name]="name() || typeName()" [quiet]="!name()" [lines]="headLines()" [typing]="typing()">
     <!-- A new picture is a new element, so that it fades in. -->
     @for (picture of [picture()]; track picture.photo ?? picture.image ?? picture.icon) {
@@ -63,7 +63,7 @@
       </section>
     }
 
-    <section class="bq-form-section" aria-labelledby="preparation-form-tools-title">
+    <section class="bq-form-section" aria-labelledby="preparation-form-tools-title" [style.min-height.px]="toolsFloor()">
       <div class="bq-form-section-head">
         <h2 id="preparation-form-tools-title" [attr.aria-level]="sectionLevel">
           <ion-icon name="basket-outline" aria-hidden="true" />{{ 'PREPARATION_FORM_TOOLS' | translate }}
@@ -72,7 +72,7 @@
           <button
             type="button"
             id="preparation-form-tools-manage"
-            [attr.aria-label]="'PREPARATION_FORM_TOOLS_MANAGE_SAY' | translate"
+            [attr.aria-label]="'PREPARATION_FORM_TOOLS_MANAGE_SCREEN_READER' | translate"
             (click)="manageTools()"
             >{{ 'PREPARATION_FORM_TOOLS_MANAGE' | translate }}</button
           >
@@ -88,6 +88,7 @@
             controlId="preparation-form-tools"
             [label]="toolTexts().count"
             [description]="toolTexts().names"
+            [said]="toolTexts().said"
             valueLabel=""
             (opened)="chooseTools()"
           />
@@ -214,7 +215,7 @@
       class="bq-pick"
       id="preparation-form-type"
       aria-haspopup="dialog"
-      [attr.aria-label]="('PREPARATION_FORM_TYPE' | translate) + ', ' + typeName()"
+      [attr.aria-label]="'PREPARATION_FORM_TYPE_SCREEN_READER' | translate: { typeName: typeName() }"
       (click)="changeType()"
     >
       <span class="bq-pick-label" aria-hidden="true">{{ 'PREPARATION_FORM_TYPE' | translate }}</span>&ngsp;

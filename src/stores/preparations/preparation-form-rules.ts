@@ -595,13 +595,21 @@ export function toolSummaryTexts(
   tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[],
   suggestions: readonly string[],
   t: AppText,
-): { count: string; names: string } {
-  const { chosen, offered, names } = toolSummary(tools, suggestions);
+): { count: string; names: string; said: string } {
+  const summary = toolSummary(tools, suggestions);
+  const { chosen, offered } = summary;
+  const names =
+    summary.names.slice(0, SUMMARY_NAMES).join(', ') +
+    (chosen > SUMMARY_NAMES ? ' …' : '');
   return {
     count: t('PREPARATION_FORM_TOOLS_COUNT', { chosen, offered }),
-    names:
-      names.slice(0, SUMMARY_NAMES).join(', ') +
-      (chosen > SUMMARY_NAMES ? ' …' : ''),
+    names,
+    said: t(
+      chosen === 0
+        ? 'PREPARATION_FORM_TOOLS_NONE_SCREEN_READER'
+        : 'PREPARATION_FORM_TOOLS_SCREEN_READER',
+      { chosenCount: chosen, offeredCount: offered, toolNames: names },
+    ),
   };
 }
 

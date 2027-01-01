@@ -13,6 +13,7 @@ import {
   OnInit,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import {
@@ -69,13 +70,17 @@ import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.c
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
 import { NoteCardComponent } from '../../../components/ui/note-card/note-card.component';
+import { QuestionSheetComponent } from '../../../components/ui/question-sheet/question-sheet.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import {
+  focusWhenShown,
+  keepInPlace,
+} from '../../../services/a11y/focus-when-shown';
 import {
   isBlank,
   RequiredFields,
@@ -159,6 +164,9 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
 /** Id of the title of the form, which names its column beside the list. */
 export const PREPARATION_FORM_TITLE = 'preparation-form-title';
 
+/** Key of the message that an accessory is archived on "Save". */
+const ARCHIVE_HINT = 'preparation-form-archived';
+
 /** The names of the fields, as the brew form shows them. */
 const FIELD_LABELS = new OrderBrewParameter();
 
@@ -174,7 +182,12 @@ const FIELD_LABELS = new OrderBrewParameter();
 @Component({
   selector: 'app-preparation-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
+  host: {
+    class: 'bq-page',
+    '[class.bq-large]': 'large()',
+    '(window:pointerup)': 'released()',
+    '(window:pointercancel)': 'released()',
+  },
   providers: [
     provideSignalFormsConfig({
       classes: {
@@ -356,6 +369,8 @@ export class PreparationFormComponent implements OnInit {
   protected readonly noTools = computed(
     () => !this.chips().some((chip) => chip.pressed),
   );
+  /** How high the section of accessories stays at least, in px. */
+  protected readonly toolsFloor = signal(0);
   /** By tool of the stored method, the brews made with it. */
   private readonly storedUses = computed(() => {
     const stored = this.stored();
@@ -371,7 +386,17 @@ export class PreparationFormComponent implements OnInit {
   protected readonly head = viewChild.required(DetailHeadComponent);
   private readonly content = viewChild.required(IonContent);
   /** A field of words has the focus: the name in the head keeps to one line. */
-  protected readonly typing = signal(false);
+  protected readonly inWords = signal(false);
+  protected readonly pressed = signal(false);
+  /**
+   * The name unfolds once the finger that has left the field is up again, as it moves the
+   * key below it.
+   */
+  protected readonly typing = linkedSignal<boolean, boolean>({
+    source: () => this.inWords() || this.pressed(),
+    computation: (held, before) =>
+      held && (untracked(this.inWords) || !!before?.value),
+  });
   protected readonly name = computed(() => this.draft().name.trim());
   /** The first photo, which the photo field tells of as it changes. */
   protected readonly cover = linkedSignal<string | undefined>(
@@ -412,17 +437,13 @@ export class PreparationFormComponent implements OnInit {
   });
   /** "Preparation style, Espresso, Scale Bookoo Themis". */
   protected readonly styleLabel = computed(() => {
-    const scale = this.styleScale();
-    const parts = [
-      this.translate.instant('PREPARATION_TYPE_STYLE') as string,
-      this.styleName(),
-    ];
-    if (scale !== '') {
-      parts.push(
-        this.translate.instant('SCALE_ROLE.PREP_SCALE_SAY', { name: scale }),
-      );
-    }
-    return parts.join(', ');
+    const scaleName = this.styleScale();
+    return this.t(
+      scaleName === ''
+        ? 'PREPARATION_FORM_STYLE_SCREEN_READER'
+        : 'PREPARATION_FORM_STYLE_SCALE_SCREEN_READER',
+      { styleName: this.styleName(), scaleName },
+    );
   });
   protected readonly title = computed(() =>
     this.mode() === 'new' ? 'ADD_PREPARATION' : 'PREPARATION_FORM_EDIT_TITLE',
@@ -572,8 +593,9 @@ export class PreparationFormComponent implements OnInit {
       const field = this.host.nativeElement.querySelector<HTMLTextAreaElement>(
         '#preparation-form-name textarea',
       );
-      field?.focus();
       field?.select();
+      // Beside the list it is still hidden until Ionic has drawn it.
+      focusWhenShown(field);
       return;
     }
     // In place of the type grid it is still hidden until Ionic has drawn its head.
@@ -599,12 +621,37 @@ export class PreparationFormComponent implements OnInit {
   }
 
   protected followTyping({ target }: FocusEvent): void {
-    this.typing.set((target as Element).matches('textarea'));
+    this.inWords.set((target as Element).matches('textarea'));
+  }
+
+  /** After the click, whose target would move before it. */
+  protected released(): void {
+    setTimeout(() => this.pressed.set(false));
   }
 
   protected toggleTool(name: string): void {
+    this.holdBelowTools();
     this.changeTools((draft) =>
       toggledTool(draft, name, this.storedIds(), newConfig),
+    );
+  }
+
+  /**
+   * The sentence about accessories goes with the first one and comes back with none. What
+   * is below stays where it is: the page scrolls by that, and near its start, where it
+   * cannot scroll as far, the section stays as high as it takes.
+   */
+  private holdBelowTools(): void {
+    const find = (selector: string) =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector);
+    const top = (selector: string) =>
+      find(selector)?.getBoundingClientRect().top ?? 0;
+    const scrolled = top('ion-content') - top('app-detail-head');
+    const height =
+      find('[aria-labelledby=preparation-form-tools-title]')?.offsetHeight ?? 0;
+    this.toolsFloor.set(Math.max(0, height - scrolled));
+    keepInPlace(
+      find('#preparation-form-presets-title, #preparation-form-fields'),
     );
   }
 
@@ -630,7 +677,7 @@ export class PreparationFormComponent implements OnInit {
     );
     if (hint) {
       void this.uiToast.showNoteToast(hint, false, {
-        key: 'preparation-form-archived',
+        key: ARCHIVE_HINT,
         until: this.destroyRef,
       });
     }
@@ -655,14 +702,22 @@ export class PreparationFormComponent implements OnInit {
   /** Fields changed on their page are replaced only on "Replace". */
   protected async setPreset(preset: CapturePreset): Promise<void> {
     if (this.draft().fields) {
-      const answer = await this.uiAlert.showConfirmWithYesNoTranslation(
-        'PREPARATION_FORM_PRESET_REPLACE_FIELDS',
-        undefined,
-        'PREPARATION_FORM_PRESET_REPLACE',
-        'CANCEL',
-        true,
+      const answer = await QuestionSheetComponent.ask(
+        this.modalController,
+        {
+          title: this.t('PREPARATION_FORM_PRESET_REPLACE_TITLE'),
+          text: this.t('PREPARATION_FORM_PRESET_REPLACE_FIELDS'),
+          answers: [
+            { answer: 'keep', text: this.t('CANCEL') },
+            {
+              answer: 'replace',
+              text: this.t('PREPARATION_FORM_PRESET_REPLACE'),
+            },
+          ],
+        },
+        { tablet: this.tabletLayout.tablet() },
       );
-      if (answer !== 'YES') {
+      if (answer !== 'replace') {
         // The radio the user tapped is checked already.
         const group =
           this.host.nativeElement.querySelector<HTMLIonRadioGroupElement>(
@@ -747,6 +802,8 @@ export class PreparationFormComponent implements OnInit {
     this.managing.set(true);
     try {
       if (await this.storeChangedTools(uuid)) {
+        // They are archived now, no longer "when you save".
+        this.uiToast.closeToast(ARCHIVE_HINT);
         await this.openToolsPage(uuid);
       }
     } finally {

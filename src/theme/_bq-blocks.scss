@@ -2118,6 +2118,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   :is(ion-input, ion-textarea).bq-field {
+    --placeholder-color: var(--bq-text-secondary);
     --background: var(--bq-surface-card);
     --highlight-height: 0;
     --padding-top: 0;

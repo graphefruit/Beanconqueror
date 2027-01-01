@@ -265,6 +265,10 @@ svg {
   .choice {
     min-height: var(--bq-row-height);
     padding: var(--bq-space-3) var(--bq-section-pad);
+
+    &:has(> .sign) {
+      column-gap: calc(var(--bq-space-1) * 2.25);
+    }
   }
 
   .words {
@@ -284,7 +288,6 @@ svg {
   svg {
     width: calc(var(--bq-space-4) + var(--bq-space-1));
     height: calc(var(--bq-space-4) + var(--bq-space-1));
-    stroke: var(--bq-text-primary);
     stroke-width: 2;
   }
 

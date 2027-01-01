@@ -255,6 +255,34 @@ describe('detail building blocks', () => {
     expect(await height(long)).toBeGreaterThan(await height('K'));
   });
 
+  it('makes a long name smaller in a form only, where its line is as high while typed', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const host = fixture.componentInstance;
+    await fixture.whenStable();
+    const name = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('app-detail-head .name');
+    const look = async (text: string, inForm: boolean, typing = false) => {
+      host.name.set(text);
+      host.ofForm.set(inForm);
+      host.typing.set(typing);
+      await fixture.whenStable();
+      return {
+        size: getComputedStyle(name).fontSize,
+        height: name.offsetHeight,
+      };
+    };
+    const long = 'Ethiopia Gesha Village Lot 74';
+    name.style.setProperty('--bq-type-detail-name', '22px');
+
+    expect((await look(long.slice(0, 28), true)).size).toBe('22px');
+    expect((await look(long, false)).size).toBe('22px');
+    expect((await look(long, true)).size).toBe('18px');
+    expect((await look(long, true, true)).height).toBe(
+      (await look('K', true, true)).height,
+    );
+  });
+
   it('lets the picture go where a word of the name does not fit beside it', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.width.set(120);

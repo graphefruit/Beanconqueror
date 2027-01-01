@@ -95,7 +95,13 @@ p {
   }
 }
 
+:host(.long) h2 {
+  font-size: calc(var(--bq-type-detail-name) * 9 / 11);
+}
+
+// As high for a long name, which is smaller: it gets long while it is typed.
 :host(.typing) h2 {
+  line-height: calc(1.2 * var(--bq-type-detail-name));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

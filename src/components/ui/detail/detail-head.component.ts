@@ -22,6 +22,9 @@ import {
 } from '../card-marks/card-marks.component';
 import { largeTextOfApp } from '../cell-grid/large-text';
 
+/** A name of more letters than this is smaller in the head of a form. */
+const LONG_NAME = 28;
+
 /** A part of a line below the name; a state of a bean with its sign. */
 export interface DetailHeadPart {
   readonly text: string;
@@ -48,6 +51,7 @@ export interface DetailHeadPart {
     '[class.bare]': 'bare()',
     '[class.typing]': 'typing()',
     '[class.quiet]': 'quiet()',
+    '[class.long]': 'long()',
   },
   template: `
     <div #head class="head">
@@ -111,6 +115,10 @@ export class DetailHeadComponent {
     this.name()
       .split(/\s+/)
       .filter((word) => word !== ''),
+  );
+  /** In a form, which has little room below its head. */
+  protected readonly long = computed(
+    () => this.ofForm() && this.name().length > LONG_NAME,
   );
   /** A word did not fit beside the picture when last measured. */
   private readonly tooLong = signal(false);
