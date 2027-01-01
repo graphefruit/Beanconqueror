@@ -53,7 +53,10 @@
 }
 
 button {
+  display: grid;
   flex: none;
+  align-content: center;
+  justify-items: center;
   min-width: var(--bq-touch-target);
   min-height: var(--bq-touch-target);
   padding: calc(var(--bq-space-1) * 1.25)
@@ -81,6 +84,29 @@ button {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: var(--bq-focus-ring-offset);
   }
+
+  > span {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+}
+
+.chosen {
+  visibility: hidden;
+  font-weight: 600;
+
+  &::before {
+    content: attr(data-text) ' ';
+  }
+
+  .count::before {
+    content: attr(data-text);
+  }
+}
+
+// Its words can wrap where those shown do not, and leave half of the chip empty.
+:host(.large) .chosen {
+  display: none;
 }
 
 :host(.large) button {

@@ -264,6 +264,10 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
 
   // The first grinder by name is shown and marked in the list.
   await expect(card(MILLS.electric)).toHaveAttribute('aria-current', 'true');
+  // Its sections stand one level below its name.
+  await expect(
+    detail.getByRole('heading', { level: 3, name: 'Grind size per bean' }),
+  ).toBeVisible();
   await expect(
     detail.getByRole('heading', { level: 2, name: MILLS.electric }),
   ).toBeVisible();
