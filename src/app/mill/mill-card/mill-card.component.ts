@@ -26,6 +26,7 @@ import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import { millCardBar } from '../../../stores/mills/mill-action-rules';
 import {
+  isGrindInWords,
   isLongGrind,
   millCardFacts,
   millIllustration,
@@ -52,6 +53,8 @@ import {
   selector: 'app-mill-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../equipment/equipment-card.scss',
+  // A grind size in words, such as "sehr fein", stays behind its label.
+  styles: ':host { --bq-values-words: var(--bq-type-caption); }',
   host: { '[attr.data-mill]': 'mill().config.uuid' },
   imports: [
     ListRowComponent,
@@ -187,7 +190,10 @@ export class MillCardComponent {
         key: 'grind',
         label: this.words.t('MILL_CARD_GRIND'),
         shown: grind,
-        figure: { number: grind, unit: unit ?? '' },
+        figure:
+          unit || !isGrindInWords(grind)
+            ? { number: grind, unit: unit ?? '' }
+            : undefined,
       },
     ];
   });
@@ -211,7 +217,6 @@ export class MillCardComponent {
             },
           ]
         : []),
-      ...(speed ? [{ key: 'speed', label: t('MILL_SPEED'), ...speed }] : []),
       ...(bean
         ? [
             {
@@ -222,6 +227,7 @@ export class MillCardComponent {
             },
           ]
         : []),
+      ...(speed ? [{ key: 'speed', label: t('MILL_SPEED'), ...speed }] : []),
       ...(lastGrind && !this.shortGrind()
         ? [
             {

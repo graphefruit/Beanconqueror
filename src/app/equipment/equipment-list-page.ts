@@ -747,27 +747,28 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   }
 
   /**
-   * Back from the archive: the current ones, with the focus
-   * on the archive row that leads back (V4 2.1).
+   * Back from the archive: the current ones, with the focus on what leads
+   * back: the archive row, or without a current entry its button on the card
+   * of the empty list.
    */
   private backToOpen(): void {
     this.chosen.set('open');
     this.open.set(new Set());
     this.list()?.scrollToKey(ARCHIVE_ROW_KEY);
-    afterNextRender(() => void this.focusArchiveRow(), {
+    afterNextRender(() => void this.focusWayToArchive(), {
       injector: this.injector,
     });
   }
 
   /** The list draws the archive row once it has scrolled there. */
-  private async focusArchiveRow(): Promise<void> {
+  private async focusWayToArchive(): Promise<void> {
     for (let frame = 0; frame < ROW_WITHIN_FRAMES; frame++) {
       const row = this.host.nativeElement.querySelector<HTMLElement>(
-        'app-archive-row button',
+        'app-archive-row button, app-empty-state ion-button.second',
       );
       if (row) {
         await whenShown(row);
-        row.focus();
+        focusWhenShown(row);
         return;
       }
       await new Promise((resolve) => requestAnimationFrame(resolve));

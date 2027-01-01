@@ -118,6 +118,11 @@ export function isLongGrind(grind: string): boolean {
   return grind.length > 9;
 }
 
+/** A grind size such as "medium", set as a text; "2.4.7" and "3B" are numbers. */
+export function isGrindInWords(grind: string): boolean {
+  return /\p{L}{2}/u.test(grind);
+}
+
 /** A grind size within a sentence: in the digits of values, or as words where it is long. */
 export function grindPart(grind: string): SentencePart {
   return isLongGrind(grind) ? { strong: grind } : { number: grind, unit: '' };

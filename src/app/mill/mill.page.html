@@ -26,7 +26,7 @@
         <!-- The first one is added right here; nothing found is said. -->
         @if (shownEntries().length === 0) {
           <app-empty-state
-            icon="beanconqueror-mill"
+            icon="beanconqueror-mill-hand"
             [text]="(searching() ? 'MILL_SEARCH_NONE' : segment() === 'open' ? 'MILL_LIST_EMPTY' : 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING') | translate: { query: query() }"
             [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ADD_MILL' | translate) : ''"
             [live]="searching()"

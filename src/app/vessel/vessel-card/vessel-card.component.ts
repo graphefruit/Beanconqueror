@@ -12,6 +12,7 @@ import {
   CardValue,
   CardValuesComponent,
 } from '../../../components/ui/card-values/card-values.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
@@ -97,6 +98,7 @@ export class VesselCardComponent {
   public readonly more = output<void>();
 
   protected readonly bar = BAR;
+  private readonly isLarge = largeTextOfApp();
 
   private readonly usage = computed(() =>
     this.usageStore.byVessel().get(this.vessel().config.uuid),
@@ -151,6 +153,8 @@ export class VesselCardComponent {
     if (!this.expanded() || this.brews() === 0) {
       return [];
     }
+    // At large text the count may go to the next line, or it would break inside.
+    const space = this.isLarge() ? ' ' : '\u00a0';
     const counts = preparationCounts(
       this.usageStore.storedBrewsOf('vessel', this.vessel().config.uuid),
       this.preparationStore.entries(),
@@ -163,7 +167,7 @@ export class VesselCardComponent {
             label: this.words.t('VESSEL.PREPARATIONS'),
             shown: counts
               .map(
-                (one) => `${one.name}\u00a0(${this.words.number(one.brews)})`,
+                (one) => `${one.name}${space}(${this.words.number(one.brews)})`,
               )
               .join(', '),
             wide: true,

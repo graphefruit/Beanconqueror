@@ -244,7 +244,7 @@ describe('MillCardComponent', () => {
     expect(valuesIn('.extra')).toContain('Drehzahl: 900 U/min');
   });
 
-  it('opens to kind of scale, last use, speed and the last bean, its actions last', async () => {
+  it('opens to kind of scale, last use, the last bean and speed, its actions last', async () => {
     beans.set(new Map([['b1', { name: 'Kiambu AA', finished: true }]]));
     used(1234, { grind_size: '12.5', mill_speed: 900, bean: 'b1' });
     await show(niche(NUMBERS), true);
@@ -253,8 +253,8 @@ describe('MillCardComponent', () => {
     expect(valuesIn('.extra')).toEqual([
       'Art der Skala: Zahl',
       'Zuletzt verwendet: heute',
-      'Drehzahl: 900 U/min',
       'Zuletzt mit: Kiambu AA',
+      'Drehzahl: 900 U/min',
     ]);
     const actions = element().querySelector('app-card-actions');
     const list = element().querySelector('.extra dl');
@@ -272,6 +272,22 @@ describe('MillCardComponent', () => {
       'Art der Skala: Zahl',
       'Zuletzt verwendet: heute',
     ]);
+  });
+
+  it('sets a grind size in a word as a text, one of digits as a number', async () => {
+    for (const [grind, isNumber] of [
+      ['sehr fein', false],
+      ['2.4.7', true],
+      ['3B', true],
+    ] as const) {
+      used(7, { grind_size: grind });
+      await show(niche());
+      const value = element().querySelector('[data-key=grind] dd');
+      expect(value.textContent.trim()).toBe(grind);
+      expect(value.classList.contains('figure'))
+        .withContext(grind)
+        .toBe(isNumber);
+    }
   });
 
   it('gives a grind size in many words the width of the opened card only', async () => {

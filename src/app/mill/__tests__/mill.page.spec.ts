@@ -493,6 +493,26 @@ describe('MillPage', () => {
     expect(fixture.componentInstance.segment()).toBe('archive');
     expect(element.querySelector('app-empty-state')).toBeNull();
 
+    // Back from there the focus is on the button that leads there again.
+    document.body.append(element);
+    try {
+      expect(
+        await fixture.componentInstance.mayLeave('/home/profile'),
+      ).toBeFalse();
+      await fixture.whenStable();
+      for (
+        let frame = 0;
+        frame < 60 && document.activeElement !== second();
+        frame++
+      ) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      expect(second()).not.toBeNull();
+      expect(document.activeElement).toBe(second());
+    } finally {
+      element.remove();
+    }
+
     // Hidden by the settings, the archive is not mentioned.
     settings.set({ ...settings(), show_archived_mills: false });
     await fixture.whenStable();
@@ -552,14 +572,14 @@ describe('MillPage', () => {
     expect(fixture.componentInstance.shownEntries().length).toBe(1);
   });
 
-  it('shows the neutral grinder drawing when no grinder was added', () => {
+  it('shows the hand grinder when no grinder was added', () => {
     const fixture = TestBed.createComponent(MillPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const icon = element.querySelector<HTMLElement & { name?: string }>(
       'app-empty-state ion-icon',
     );
-    expect(icon?.name).toBe('beanconqueror-mill');
+    expect(icon?.name).toBe('beanconqueror-mill-hand');
   });
 
   it('offers adding once beside an empty right column, which only says so', async () => {

@@ -76,6 +76,7 @@ import {
   activeChips,
   afterBack,
   DEFAULT_LIST_STATE,
+  EmptyList,
   filterCount,
   ListRow,
   listRows,
@@ -88,6 +89,7 @@ import {
   showKey,
   showsListStatus,
   storedSortOf,
+  STYLE_ORDER,
   styleKey,
   withoutChip,
 } from '../../stores/preparations/preparation-list-rules';
@@ -108,24 +110,6 @@ type PreparationEntry = DeepReadonly<IPreparation>;
 type Row = ListRow<PreparationEntry>;
 
 const SORTS: readonly ListSort[] = ['lastUsed', 'name', 'style', 'brews'];
-const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
-  PREPARATION_STYLE_TYPE.POUR_OVER,
-  PREPARATION_STYLE_TYPE.ESPRESSO,
-  PREPARATION_STYLE_TYPE.FULL_IMMERSION,
-  PREPARATION_STYLE_TYPE.PERCOLATION,
-];
-
-/** The card in place of an empty list. */
-interface EmptyList {
-  readonly text: string;
-  readonly note: string;
-  /** What its button does; none without. */
-  readonly button: 'add' | 'search' | 'filters' | undefined;
-  readonly action: string;
-  /** "Show archive", or ''. */
-  readonly second: string;
-  readonly live: boolean;
-}
 
 /**
  * The methods: a head with title, search and "Sort and filter", the
@@ -638,7 +622,7 @@ export class PreparationPage {
       groups: [
         {
           title: this.t('PREPARATION_LIST_STYLES'),
-          options: STYLES.map((style) => ({
+          options: STYLE_ORDER.map((style) => ({
             value: style,
             label: this.t(styleKey(style)),
           })),

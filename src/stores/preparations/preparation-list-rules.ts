@@ -57,7 +57,8 @@ export interface PreparationList<P> {
   readonly total: number;
 }
 
-const STYLE_ORDER: readonly PREPARATION_STYLE_TYPE[] = [
+/** The styles in the order of the list and of its filter. */
+export const STYLE_ORDER: readonly PREPARATION_STYLE_TYPE[] = [
   PREPARATION_STYLE_TYPE.POUR_OVER,
   PREPARATION_STYLE_TYPE.FULL_IMMERSION,
   PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -177,6 +178,18 @@ export function afterBack(
   state: PreparationListState,
 ): PreparationListState | undefined {
   return state.show === 'active' ? undefined : { ...state, show: 'active' };
+}
+
+/** The card in place of an empty list. */
+export interface EmptyList {
+  readonly text: string;
+  readonly note: string;
+  /** What its button does; none without. */
+  readonly button: 'add' | 'search' | 'filters' | undefined;
+  readonly action: string;
+  /** "Show archive", or ''. */
+  readonly second: string;
+  readonly live: boolean;
 }
 
 /** A row of the list: a card, the head of the archived hits, the archive row. */

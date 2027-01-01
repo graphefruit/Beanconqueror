@@ -138,6 +138,8 @@
 
     &.text .bq-card-value-text {
       padding: 0;
+      // A card whose texts are longer sets them smaller.
+      font-size: var(--bq-values-words, var(--bq-type-group));
       font-weight: 600;
     }
 
@@ -157,20 +159,39 @@
     font-size: var(--bq-type-subhead);
     line-height: 1;
   }
+}
 
-  // A long count of brews a step smaller, or it goes below its label.
-  .bq-card-value.thousands .figure.bq-card-value-text {
-    font-size: var(--bq-type-lead);
-  }
+// Side by side, a long count of brews stands smaller and closer to its label, or it
+// goes below that; it keeps 6 before the line of the second place.
+@container (width >= 15em) {
+  :host(.before) {
+    .bq-card-value.thousands {
+      column-gap: calc(var(--bq-space-1) * 0.75);
 
-  .bq-card-value.ten-thousands .figure.bq-card-value-text {
-    font-size: var(--bq-type-body);
+      .figure.bq-card-value-text {
+        font-size: var(--bq-type-lead);
+      }
+    }
+
+    .bq-card-value.ten-thousands {
+      .bq-card-value-label {
+        font-size: 0.75rem;
+      }
+
+      .figure.bq-card-value-text {
+        font-size: var(--bq-type-body);
+      }
+    }
   }
 }
 
-@container (width < 15.75em) {
+@container (15em <= width < 15.75em) {
   :host(.before) .bq-card-value.thousands .figure.bq-card-value-text {
-    font-size: var(--bq-type-body);
+    font-size: var(--bq-type-group);
+  }
+
+  :host(.before) .bq-card-value.ten-thousands .figure.bq-card-value-text {
+    font-size: var(--bq-type-caption);
   }
 }
 
@@ -207,6 +228,11 @@
 
 :host(.brief.list) .bq-card-values {
   gap: calc(var(--bq-space-1) / 2);
+}
+
+// Each value right behind its label, or the longer ones would not fit their line.
+:host(.before.list) .bq-card-value-label.bq-card-value-label {
+  min-width: 0;
 }
 
 :host(.list) .bq-card-value.hide-list {

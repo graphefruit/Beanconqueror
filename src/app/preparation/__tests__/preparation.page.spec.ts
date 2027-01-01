@@ -909,12 +909,12 @@ describe('PreparationPage', () => {
                 label: 'PREPARATION_STYLE_POUR_OVER',
               },
               {
-                value: PREPARATION_STYLE_TYPE.ESPRESSO,
-                label: 'PREPARATION_STYLE_ESPRESSO',
-              },
-              {
                 value: PREPARATION_STYLE_TYPE.FULL_IMMERSION,
                 label: 'PREPARATION_STYLE_FULL_IMMERSION',
+              },
+              {
+                value: PREPARATION_STYLE_TYPE.ESPRESSO,
+                label: 'PREPARATION_STYLE_ESPRESSO',
               },
               {
                 value: PREPARATION_STYLE_TYPE.PERCOLATION,

@@ -88,6 +88,27 @@ describe('ListRowComponent with its picture at the edge', () => {
     expect(box('app-thumb').width).toBe(60);
   });
 
+  it('has an arrow towards the detail beside it, at the place of the one that opens', async () => {
+    const opens = box('.chevron');
+    const sign = () => find('.chevron') as HTMLIonIconElement;
+    expect(sign().name).toBe('chevron-down-outline');
+
+    host.current.set(false);
+    await draw();
+    expect(sign().name).toBe('chevron-forward-outline');
+    expect(box('.chevron').right).toBe(opens.right);
+    expect(box('.chevron').top).toBe(opens.top);
+
+    host.dir.set('rtl');
+    await draw();
+    sign()
+      .getAnimations()
+      .forEach((turning) => turning.finish());
+    expect(getComputedStyle(sign()).transform).toBe(
+      'matrix(-1, 0, 0, 1, 0, 0)',
+    );
+  });
+
   it('leaves the name the room up to the arrow, which stands 6 off the edge, in lines of 1.3', () => {
     const [card, name] = [box('app-list-row'), box('.text')];
 
@@ -118,7 +139,8 @@ describe('ListRowComponent with its picture at the edge', () => {
     expect(box('.amount').right).toBe(box('.chevron').right - 4);
     host.current.set(false);
     await draw();
-    expect(box('.amount').right).toBe(box('.text').right);
+    // Beside a detail an arrow towards it stands there.
+    expect(box('.amount').right).toBe(box('.chevron').right - 4);
     host.current.set(undefined);
     host.subtitle.set(['92 brews', 'today']);
     document.documentElement.style.fontSize = '200%';
@@ -146,13 +168,18 @@ describe('ListRowComponent with its picture at the edge', () => {
     host.subtitle.set(['Sanremo YOU', state(false)]);
     await draw();
     const ground = () => getComputedStyle(find('.lamp')).backgroundColor;
-    expect([box('.lamp').width, box('.lamp').height]).toEqual([9, 9]);
+    expect([box('.lamp').width, box('.lamp').height]).toEqual([13, 13]);
+    expect(getComputedStyle(find('.lamp')).borderTopWidth).toBe('2px');
     expect(ground()).toBe('rgba(0, 0, 0, 0)');
 
     host.subtitle.set(['Sanremo YOU', state(true)]);
     await draw();
     expect(ground()).toBe(getComputedStyle(find('.lit')).color);
     expect(getComputedStyle(find('.lit')).fontWeight).toBe('600');
+
+    document.documentElement.style.fontSize = '200%';
+    await draw();
+    expect(box('.lamp').width).toBe(26);
   });
 
   it('sets what an open card adds apart by a line from edge to edge, right below the picture', async () => {
@@ -215,5 +242,13 @@ describe('ListRowComponent with its picture at the edge', () => {
 
     expect(find('app-thumb')).toBeNull();
     expect(box('.title').left).toBe(box('app-list-row').left + 12);
+
+    // The name keeps its size, the line its way from edge to edge.
+    host.open.set(true);
+    await draw();
+    const [card, line] = [box('app-list-row'), box('.rule')];
+    expect(getComputedStyle(find('.title')).fontSize).toBe('32px');
+    expect(getComputedStyle(find('.title')).lineHeight).toBe('41.6px');
+    expect([line.left, line.right]).toEqual([card.left, card.right]);
   });
 });

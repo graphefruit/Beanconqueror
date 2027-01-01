@@ -16,7 +16,11 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmark, chevronDownOutline } from 'ionicons/icons';
+import {
+  checkmark,
+  chevronDownOutline,
+  chevronForwardOutline,
+} from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
@@ -72,8 +76,8 @@ export interface SublineGroup {
  * the values a list of their own. A line in the head below the title
  * (`[bqLine]`) belongs to the name of the button, as does one below the
  * whole head (`[bqBelow]`, the rest of a bag). Beside a detail on a wide
- * tablet (`current` set), the button chooses the entry instead and marks the
- * chosen one (aria-current). In a chooser of several (`checked` set), the
+ * tablet (`current` set), the button chooses the entry instead, with an arrow
+ * towards the detail, and marks the chosen one (aria-current). In a chooser of several (`checked` set), the
  * button is a box to tick, with a box in place of the arrow.
  */
 @Component({
@@ -93,6 +97,7 @@ export interface SublineGroup {
     '[class.one-line]': 'titleLines() === 1',
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
+    '[class.edge-card]': 'leadFill()',
     '[class.lead-fill]': 'leadFills()',
     '[class.beside]': 'current() !== undefined',
     '[class.flow]': 'flow()',
@@ -162,16 +167,19 @@ export interface SublineGroup {
           }
           @if (amount(); as amount) {
             <!-- prettier-ignore -->
-            <span class="amount bq-figure" aria-hidden="true" [class.to-edge]="current() === undefined && checked() === undefined">{{ amount.number }}<small>&nbsp;{{ amount.unit }}</small></span>
+            <span class="amount bq-figure" aria-hidden="true" [class.to-edge]="checked() === undefined">{{ amount.number }}<small>&nbsp;{{ amount.unit }}</small></span>
           }
           <ng-content select="[bqLine]" />
         </span>
-        @if (
-          current() === undefined && checked() === undefined && !objectCard()
-        ) {
+        @if (checked() === undefined && !objectCard()) {
           <ion-icon
             class="chevron"
-            name="chevron-down-outline"
+            [class.forward]="current() !== undefined"
+            [name]="
+              current() === undefined
+                ? 'chevron-down-outline'
+                : 'chevron-forward-outline'
+            "
             aria-hidden="true"
           />
         }
@@ -315,7 +323,7 @@ export class ListRowComponent {
   });
 
   public constructor() {
-    addIcons({ checkmark, chevronDownOutline });
+    addIcons({ checkmark, chevronDownOutline, chevronForwardOutline });
     afterRenderEffect({
       earlyRead: () => {
         this.parts();

@@ -136,6 +136,22 @@ describe('CardActionsComponent with a main action and symbols', () => {
     });
   }
 
+  it('gives a word too long beside "…" the whole line at 200 %, "…" below it', async () => {
+    part.host.actions.set([
+      { id: 'edit', label: 'EDIT' },
+      { ...BREW, label: 'NAV_BARISTA_MODE' },
+    ]);
+    await part.resize(264, 200);
+
+    const [, barista, more] = keys().map((key) => part.place(key));
+    expect([barista.from, barista.to]).toEqual([0, 264]);
+    const words = document.createRange();
+    words.selectNodeContents(part.find('.bq-primary'));
+    expect(words.getClientRects().length).toBe(1);
+    expect(more.top).toBeGreaterThanOrEqual(barista.bottom);
+    expect(more.to).toBe(264);
+  });
+
   it('has a row to all details above the keys, first in the order of Tab, that reports DETAIL', async () => {
     expect(keys().length).toBe(4);
     part.host.details.set(true);

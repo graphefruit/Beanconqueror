@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
@@ -167,6 +168,23 @@ describe('VesselCardComponent', () => {
 
     expect(facts()).toEqual(['Zubereitungen: V60 02 (2), Kalita Wave (1)']);
     expect(storedBrewsOf).toHaveBeenCalledWith('vessel', 'v1');
+  });
+
+  it('keeps a count beside its method, at large text whole in the next line', async () => {
+    usage.set(new Map([['v1', { brews: 4, lastBrew: BREWS[3] }]]));
+    const shown = () => element().querySelector('.extra dd').textContent;
+    await show(carafe(), true);
+    expect(shown()).toContain('V60 02\u00a0(2)');
+
+    try {
+      document.documentElement.style.fontSize = '400%';
+      refreshTextScale(document);
+      await fixture.whenStable();
+      expect(shown()).toContain('V60 02 (2)');
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('shows no methods for brews whose methods are gone', async () => {
