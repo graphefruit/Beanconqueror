@@ -103,7 +103,7 @@ async function openMethod(page: Page, name: string): Promise<void> {
   ).toBeChecked();
 }
 
-test('the views list the template and every method with its fields', async ({
+test('the views list the template and every method with how full its card is', async ({
   page,
 }) => {
   await openViews(page);
@@ -114,11 +114,19 @@ test('the views list the template and every method with its fields', async ({
     `Template Applies to ${ESPRESSO} and ${PREPARATIONS.v60}`,
   );
   await expect(method(page, ESPRESSO)).toHaveAccessibleName(
-    `${ESPRESSO} As the template`,
+    `${ESPRESSO} Standard 3 of 6`,
   );
   await expect(method(page, PREPARATIONS.jebena)).toHaveAccessibleName(
-    `${PREPARATIONS.jebena} Own fields · no brew yet`,
+    `${PREPARATIONS.jebena} Standard: 9 values, room for 6 · no brew yet`,
   );
+  for (const [group, count] of [
+    ['As the template', '2 methods'],
+    ['Own fields', '1 method'],
+  ]) {
+    await expect(
+      page.getByRole('heading', { name: `${group}: ${count}`, level: 2 }),
+    ).toBeVisible();
+  }
 });
 
 test('a method at its card by keyboard: a view per value, own fields with the first change, one level down with "Undo", stored', async ({
@@ -203,9 +211,9 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
 
   // Stored: opened again, the method has its own fields and its views.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(method(page, ESPRESSO)).toHaveAccessibleName(
-    `${ESPRESSO} Own fields`,
-  );
+  await expect(
+    page.getByRole('heading', { name: 'Own fields: 2 methods', level: 2 }),
+  ).toBeVisible();
   await openMethod(page, ESPRESSO);
   await expect(row(page, 'Detailed', 'Brew time')).toBeVisible();
   await expect(row(page, 'Standard', 'Rating')).toBeVisible();
@@ -317,7 +325,7 @@ async function openTemplate(page: Page): Promise<void> {
   await openCardViews(page);
   await page.getByRole('button', { name: /^Template / }).click();
   await expect(
-    page.getByRole('heading', { name: 'Template', level: 2 }),
+    page.getByRole('heading', { name: 'Template', exact: true, level: 2 }),
   ).toBeVisible();
 }
 
