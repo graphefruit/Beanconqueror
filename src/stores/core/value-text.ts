@@ -324,6 +324,19 @@ export function millSpeedText(
   };
 }
 
+/** "Zufuhr 60": the bean feed beside other values; the grinder names no unit. Undefined for none. */
+export function millFeedText(
+  feed: number,
+  language: string,
+  t: AppText,
+): ValueText | undefined {
+  return recorded(feed)
+    ? asShown(
+        t('MILL_FEED_SHORT', { value: numberText(feed, language, { max: 0 }) }),
+      )
+    : undefined;
+}
+
 /**
  * A rating as `ratingDisplay` shows it, "★ 4" on stars, else "8/10"; said
  * with the same digits, "4 von 5". "Nicht bewertet" for none.

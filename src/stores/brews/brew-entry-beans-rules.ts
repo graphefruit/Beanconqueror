@@ -13,19 +13,16 @@ import {
   type BrewBeanPart,
   type BrewBeans,
 } from './brew-bean-rules';
-import type { DraftValues } from './brew-draft';
-import { BrewDraft } from './brew-draft';
-import { enterValue } from './brew-draft-change-rules';
+import type { BrewDraft } from './brew-draft';
+import { enterValue, type ChosenBeans } from './brew-draft-change-rules';
 
 /**
  * The beans of a brew in its form, as pure functions of its draft: one more, another one in a
  * place, one less, and the weights of one. The first bean leads, as the grind size goes by it.
  */
 
-/** Another first bean with what follows it, see `chooseBean()`. */
-export type ChooseFirst = (
-  beans: Pick<DraftValues, 'bean' | 'bean_parts'>,
-) => BrewDraft;
+/** Other beans as a choice, with what follows it, see `chooseBean()`. */
+export type ChooseBeans = (beans: ChosenBeans) => BrewDraft;
 
 /** One bean more, which has no dose yet; the dose so far is that of the bean before. */
 export function withAnotherBean(
@@ -34,42 +31,40 @@ export function withAnotherBean(
   showsBeanWeight: boolean,
 ): BrewDraft {
   const { values } = draft;
-  return withParts(
-    draft,
-    hasBeanParts(values)
-      ? withAddedPart(beanPartsOfBrew(values), bean)
-      : startBeanParts(values, bean, showsBeanWeight),
-  );
+  const parts = hasBeanParts(values)
+    ? withAddedPart(beanPartsOfBrew(values), bean)
+    : startBeanParts(values, bean, showsBeanWeight);
+  return withBeans(draft, eachOnce(parts));
 }
 
-/** Another bean in the place of one, with the weights of that. */
+/** Another bean in the place of one, with the weights of that: only the first one is a choice. */
 export function withBeanAt(
   draft: BrewDraft,
   at: number,
   bean: string,
-  chooseFirst: ChooseFirst,
+  choose: ChooseBeans,
 ): BrewDraft {
-  return hasBeanParts(draft.values)
-    ? withParts(
-        draft,
-        withPartBean(beanPartsOfBrew(draft.values), at, bean),
-        chooseFirst,
-      )
-    : chooseFirst({ bean });
+  if (!hasBeanParts(draft.values)) {
+    return choose({ bean });
+  }
+  const parts = withPartBean(beanPartsOfBrew(draft.values), at, bean);
+  const beans = eachOnce(parts);
+  return beans.bean === draft.values.bean
+    ? withBeans(draft, beans)
+    : choose(beans);
 }
 
-/** One bean less; the last but one leaves a single bean with its own dose. */
+/**
+ * One bean less; the last but one leaves a single bean with its own dose. Whichever it is, its
+ * dose goes, so there is something to tell of and to take back.
+ */
 export function withoutBean(
   draft: BrewDraft,
   at: number,
-  chooseFirst: ChooseFirst,
+  choose: ChooseBeans,
 ): BrewDraft {
   return hasBeanParts(draft.values)
-    ? withParts(
-        draft,
-        withoutPart(beanPartsOfBrew(draft.values), at),
-        chooseFirst,
-      )
+    ? choose(eachOnce(withoutPart(beanPartsOfBrew(draft.values), at)))
     : draft;
 }
 
@@ -79,10 +74,8 @@ export function withBeanWeight(
   key: BeanPartWeight,
   grams: number,
 ): BrewDraft {
-  return withParts(
-    draft,
-    withPartWeight(beanPartsOfBrew(draft.values), at, key, grams),
-  );
+  const parts = withPartWeight(beanPartsOfBrew(draft.values), at, key, grams);
+  return withBeans(draft, eachOnce(parts));
 }
 
 /** A bean that is there twice is one with both weights, as everybody reads a brew so. */
@@ -92,20 +85,14 @@ function eachOnce(parts: readonly BrewBeanPart[]): BrewBeans {
   return isTwice ? formBeansOfParts(beanPartsOfBrew(beans)) : beans;
 }
 
-function withParts(
+/** Entered like anything else, as nothing follows them. */
+function withBeans(
   draft: BrewDraft,
-  parts: readonly BrewBeanPart[],
-  chooseFirst?: ChooseFirst,
+  { bean, bean_parts, grind_weight, bean_weight_in }: BrewBeans,
 ): BrewDraft {
-  const { bean, bean_parts, grind_weight, bean_weight_in } = eachOnce(parts);
-  const beans = { bean, bean_parts };
-  const next =
-    chooseFirst && bean !== draft.values.bean
-      ? chooseFirst(beans)
-      : enterValue(draft, 'bean_type', beans, 'own');
   return Object.entries({ grind_weight, bean_weight_in }).reduce(
     (weighed, [key, grams]) =>
       enterValue(weighed, key as BeanPartWeight, { [key]: grams }, 'own'),
-    next,
+    enterValue(draft, 'bean_type', { bean, bean_parts }, 'own'),
   );
 }

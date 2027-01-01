@@ -3,6 +3,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injectable,
   untracked,
 } from '@angular/core';
 
@@ -14,14 +15,17 @@ import { AppClock } from '../../../stores/core/app-clock';
 import { BrewDrafts } from './brew-drafts';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
+import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
+import { formFoot } from './form-foot';
 import { KeptDraft } from './kept-draft';
 
 /**
  * Gives the brew of a form up for a new one, without leaving the form. It can be had back as long
  * as its message stands, which goes on over the list where the form closes meanwhile, and which is
- * over with the tap on "Start". Made in the injection context of the page.
+ * over with the tap on "Start".
  */
+@Injectable()
 export class BrewAnew {
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -29,6 +33,7 @@ export class BrewAnew {
   private readonly clock = inject(AppClock);
   private readonly brew = inject(BrewEntryState);
   private readonly editor = inject(BrewEntryEditor);
+  private readonly saving = inject(BrewFormSave);
   private readonly draft = inject(KeptDraft);
   private readonly drafts = inject(BrewDrafts);
   private readonly images = inject(UIImage);
@@ -51,12 +56,13 @@ export class BrewAnew {
     this.draft.drop(brew.entry.uuid);
     const isWanted = await this.drafts.tellDiscarded({
       until: this.destroyRef,
-      above: this.foot(),
+      above: formFoot(this.page),
     });
     if (isWanted) {
       if (!this.takeBack(draft)) {
-        // A scale has begun the new one in this very moment, so it waits for the next "+".
+        // The new one has begun, is being saved or closes in this very moment.
         this.drafts.keep(brew);
+        this.drafts.tellBack();
       }
     } else if (this.destroyRef.destroyed) {
       void this.drafts.discard(brew);
@@ -71,6 +77,9 @@ export class BrewAnew {
 
   /** With the photos that the new brew has got; `draft` is what waited for "+" before. */
   private takeBack(draft: KeptEntry | undefined): boolean {
+    if (this.saving.holdsItsBrew()) {
+      return false;
+    }
     const { anew } = this.brew.undos();
     const added = anew ? photosSince(this.brew.entry(), anew) : [];
     if (!this.editor.takeBack('anew')) {
@@ -83,11 +92,7 @@ export class BrewAnew {
     if (draft && this.isOpen(draft)) {
       this.draft.keep(draft);
     }
-    this.drafts.tellBack({ above: this.foot() });
+    this.drafts.tellBack({ above: formFoot(this.page) });
     return true;
-  }
-
-  private foot(): HTMLElement | undefined {
-    return this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined;
   }
 }

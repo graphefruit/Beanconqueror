@@ -120,8 +120,10 @@ export function brewOf(
   const { stored, photos, place, at } = entry;
   const { measured = {} } = shot ?? {};
   const shown = shownValues(entry, measured).values;
-  const unseen = stored ? {} : unseenIn(shown, entry, measured, fields);
-  const values: DraftValues = { ...shown, ...unseen };
+  const values: DraftValues = Object.assign(
+    { ...shown },
+    ...unseenFields(entry, measured, fields).map(emptied),
+  );
   writeBeansToSave(values);
   return omitBy(
     {
@@ -140,19 +142,22 @@ export function brewOf(
   );
 }
 
-/** Nothing in place of the values that are not in the form and that nobody has measured. */
-function unseenIn(
-  shown: Readonly<DraftValues>,
+/**
+ * Fields whose values a new brew does not store, as they are not in the form and nobody has
+ * measured them. A stored brew keeps what it has.
+ */
+export function unseenFields(
   entry: BrewEntry,
   measured: Measured,
   fields: readonly BrewFieldKey[],
-): Partial<DraftValues> {
-  const unseen = hiddenFields(
-    shown,
-    (field) => fields.includes(field),
-    (field) => wasMeasured(field, entry, measured),
-  );
-  return Object.assign({}, ...unseen.map(emptied)) as Partial<DraftValues>;
+): readonly DraftField[] {
+  return entry.stored
+    ? []
+    : hiddenFields(
+        shownValues(entry, measured).values,
+        (field) => fields.includes(field),
+        (field) => wasMeasured(field, entry, measured),
+      );
 }
 
 /**

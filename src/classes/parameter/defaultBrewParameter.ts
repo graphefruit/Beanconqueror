@@ -7,6 +7,7 @@ export class DefaultBrewParameter implements IBrewParameter {
   public grind_weight: boolean;
   public mill: boolean;
   public mill_speed: boolean;
+  public mill_feed: boolean;
   public mill_timer: boolean;
   public pressure_profile: boolean;
   public method_of_preparation: boolean;
@@ -44,6 +45,7 @@ export class DefaultBrewParameter implements IBrewParameter {
     this.coffee_blooming_time = true;
     this.rating = false;
     this.mill_speed = false;
+    this.mill_feed = false;
     this.pressure_profile = false;
     this.tds = false;
     this.brew_beverage_quantity = true;

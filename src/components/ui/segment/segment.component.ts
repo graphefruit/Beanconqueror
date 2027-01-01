@@ -37,7 +37,7 @@ let nextId = 0;
       #track
       class="track"
       role="radiogroup"
-      [attr.aria-label]="label() | translate"
+      [attr.aria-label]="label() | translate: labelParams()"
     >
       @for (option of options(); track option.value) {
         <button
@@ -64,6 +64,8 @@ let nextId = 0;
 export class SegmentComponent<T> {
   /** Translation key of the name of the group, e.g. "Roast category". */
   public readonly label = input.required<string>();
+  /** What that text asks for, e.g. the field whose unit is chosen. */
+  public readonly labelParams = input<Readonly<Record<string, string>>>({});
   /** Labels and hints are translation keys. */
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** null for no choice. */
@@ -112,6 +114,13 @@ export class SegmentComponent<T> {
       this.options();
       this.fit(this.track().nativeElement);
     });
+  }
+
+  /** Focuses the option Tab reaches, e.g. after a question about it was cancelled. */
+  public focus(): void {
+    this.buttons()
+      .find(({ nativeElement }) => nativeElement.tabIndex === 0)
+      ?.nativeElement.focus();
   }
 
   protected choose(value: T): void {

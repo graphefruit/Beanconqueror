@@ -4,11 +4,12 @@ import type { Preparation } from '../classes/preparation/preparation';
 import type { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
 import type { IPreparation } from '../interfaces/preparation/iPreparation';
+import type { AskForAccess } from '../services/local-network-access.service';
 import type { DeepReadonly } from '../stores/core/read-only';
 import { sanremoLag } from '../stores/preparations/machine-rules';
 import type { MachineConnection, MachineOfMethod } from './brew-session';
 import { HeldMachine, type MachineSearch } from './held-machine';
-import type { SharedMachines } from './machines/machine-access';
+import type { SharedMachines, WantedMachine } from './machines/machine-access';
 
 type StoredMethod = DeepReadonly<IPreparation>;
 
@@ -23,6 +24,17 @@ export interface MethodMachineOptions {
   /** The method as the drivers know it. */
   readonly toLegacy: (method: StoredMethod) => Preparation;
   readonly shared: SharedMachines;
+  /**
+   * Whether the app may talk to it. That can take a question to the user, which nobody needs any
+   * more once it is not `wanted`.
+   *
+   * @param ask `always` where the user has just asked for the connection
+   */
+  readonly mayConnect: (
+    wanted: WantedMachine,
+    ask: AskForAccess,
+    isWanted: () => boolean,
+  ) => Promise<boolean>;
   readonly log: (message: string, error: unknown) => void;
 }
 
@@ -139,13 +151,19 @@ export class MethodMachine implements MachineOfMethod {
     this.followed.set(stored);
     const method = stored && this.options.toLegacy(stored);
     const driver = method && this.options.driverOf(method);
-    const search = driver && this.held[how]({ method, driver });
+    const wanted = driver && { method, driver };
+    const search = wanted && this.held[how](wanted);
     if (!search) {
       this.held.giveBack();
       return;
     }
     try {
-      await this.run(search);
+      const isAllowed = await this.options.mayConnect(
+        wanted,
+        how === 'look' ? 'unasked' : 'always',
+        () => !search.isGivenBack,
+      );
+      await this.run(search, isAllowed);
     } catch (error) {
       this.options.log('The machine could not be connected', error);
       search.drop();
@@ -154,8 +172,8 @@ export class MethodMachine implements MachineOfMethod {
   }
 
   /** What a brew needs of the machine is there before it counts as connected. */
-  private async run(search: MachineSearch): Promise<void> {
-    const isThere = await search.findInTime();
+  private async run(search: MachineSearch, isAllowed: boolean): Promise<void> {
+    const isThere = isAllowed && (await search.findInTime());
     if (search.isGivenBack) {
       return;
     }

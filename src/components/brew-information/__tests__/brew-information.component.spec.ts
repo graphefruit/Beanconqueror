@@ -120,7 +120,7 @@ describe('BrewInformationComponent', () => {
             'cupBrew',
             'copyBrewToRepeat',
             'repeatBeansState',
-            'checkIfBeanPackageIsConsumedTriggerMessageAndArchive',
+            'askAboutEmptiedBags',
           ]),
         },
         {
@@ -521,6 +521,11 @@ describe('BrewInformationComponent', () => {
 
     expect(column('BREW_DATA_PREPARATION_METHOD')).toBe('Pour over');
     expect(column('BREW_DATA_GRIND_SIZE')).toBe('12 @ 800');
+
+    const fed = makeBrew();
+    Object.assign(fed, { grind_size: '12', mill_speed: 800, mill_feed: 60 });
+    render(fed);
+    expect(column('BREW_DATA_GRIND_SIZE')).toBe('12 @ 800 · MILL_FEED_SHORT');
   });
 
   it('applies best-brew and favourite-brew classes on the card for brew layout', () => {
@@ -1383,9 +1388,7 @@ describe('BrewInformationComponent', () => {
       expect(
         spyOf(UIHealthKit, 'trackCaffeineConsumption'),
       ).toHaveBeenCalledOnceWith(120, jasmine.any(Date));
-      expect(
-        helper().checkIfBeanPackageIsConsumedTriggerMessageAndArchive,
-      ).toHaveBeenCalledTimes(1);
+      expect(helper().askAboutEmptiedBags).toHaveBeenCalledTimes(1);
     });
   });
 

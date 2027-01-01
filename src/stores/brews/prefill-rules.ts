@@ -27,6 +27,7 @@ export interface Prefilled<T> {
 export interface GrindPrefill {
   readonly grind_size: Prefilled<string>;
   readonly mill_speed: Prefilled<number>;
+  readonly mill_feed: Prefilled<number>;
   readonly mill_timer: Prefilled<MillTimer>;
 }
 
@@ -56,7 +57,7 @@ export function grindsOfBean(
 }
 
 /**
- * Grind size, speed and timer for a brew with `choice`: the newest value of
+ * Grind size, speed, feed and timer for a brew with `choice`: the newest value of
  * the same group, grinder, burrs and preparation, else of the same grinder,
  * burrs and preparation, else empty. Never from another preparation (filter
  * and espresso are ground far apart), another grinder or other burrs (the
@@ -85,6 +86,7 @@ export function grindChain(
   return {
     grind_size: pick('grind_size'),
     mill_speed: pick('mill_speed'),
+    mill_feed: pick('mill_feed'),
     mill_timer: pick('mill_timer'),
   };
 }

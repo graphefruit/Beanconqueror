@@ -115,6 +115,7 @@ export class Brew implements IBrew {
   // Only set when stored, so brews of grinders without burrs keep none.
   declare public mill_burr?: string;
   public mill_speed: number;
+  public mill_feed: number;
   public mill_timer: number;
   public mill_timer_milliseconds: number;
   public pressure_profile: string;
@@ -180,6 +181,7 @@ export class Brew implements IBrew {
     this.method_of_preparation = '';
     this.mill = '';
     this.mill_speed = 0;
+    this.mill_feed = 0;
     this.mill_timer = 0;
     this.pressure_profile = '';
     this.bean = '';
@@ -649,6 +651,11 @@ export class Brew implements IBrew {
 
     if (Number(this.mill_speed) !== this.mill_speed) {
       this.mill_speed = Number(this.mill_speed);
+      fixNeeded = true;
+    }
+
+    if (Number(this.mill_feed) !== this.mill_feed) {
+      this.mill_feed = Number(this.mill_feed);
       fixNeeded = true;
     }
 

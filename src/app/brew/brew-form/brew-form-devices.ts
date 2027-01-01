@@ -1,14 +1,21 @@
 import { computed, inject, Injectable } from '@angular/core';
 
+import { Platform } from '@ionic/angular';
+
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import type {
   DeviceFacts,
   KnownMachine,
 } from '../../../stores/brews/device-standing-rules';
-import type { DeviceWords } from '../../../stores/brews/device-text';
+import {
+  DEVICE_ROLES,
+  type DeviceWords,
+} from '../../../stores/brews/device-text';
 import { devicesOfBrew } from '../../../stores/brews/devices-of-brew-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
+import { faceOf } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
@@ -24,7 +31,8 @@ export class BrewFormDevices {
   private readonly brew = inject(BrewEntryState);
   private readonly settings = inject(BrewFormSources).settings;
   private readonly connected = inject(DeviceState);
-  private readonly connection = inject(MACHINE_OF_BREW)?.connection;
+  private readonly atHand = inject(MACHINE_OF_BREW);
+  private readonly hasBluetooth = inject(Platform).is('capacitor');
   private readonly text = appText();
   private readonly language = appLanguage();
 
@@ -57,13 +65,39 @@ export class BrewFormDevices {
     });
   });
 
+  /** A browser has no Bluetooth: its session makes these three up, and they count as connected. */
+  private readonly madeUp = computed<DeviceFacts['devices']>(() =>
+    this.hasBluetooth
+      ? {}
+      : Object.fromEntries(
+          (['scale', 'pressureSensor', 'thermometer'] as const).map(
+            (device) => [
+              device,
+              { name: this.text(DEVICE_ROLES[device]), connected: true },
+            ],
+          ),
+        ),
+  );
+
+  /** It was there, and sends nothing any more: its connection only says how the last search went. */
+  private readonly isMachineSilent = computed(() => {
+    const { machineMissing, away } = this.session.sources();
+    return machineMissing || away.includes('machine');
+  });
+
   private readonly machine = computed<KnownMachine | undefined>(() => {
-    const atHand = this.connection?.();
+    const connection = this.atHand.connection();
+    const isOff = faceOf(connection?.type)?.tellsPower
+      ? this.atHand.isOff?.()
+      : undefined;
     return (
-      atHand && {
-        type: atHand.type,
-        name: this.text(MACHINE_TYPE_KEYS[atHand.type]),
-        connected: atHand.connected,
+      connection && {
+        type: connection.type,
+        name: this.text(MACHINE_TYPE_KEYS[connection.type]),
+        connected: this.atHand.isLookedFor?.()
+          ? undefined
+          : connection.connected && !this.isMachineSilent(),
+        ...(isOff !== undefined && { isOff }),
       }
     );
   });
@@ -78,12 +112,17 @@ export class BrewFormDevices {
       silent: this.session.silent(),
       stopsAt: this.session.stopsAt(),
       ...(machine && { machine }),
-      devices,
+      devices: { ...this.madeUp(), ...devices },
       ...(scaleSearch && { scaleSearch }),
       ...(otherScale && { otherScale }),
       readsTds: this.brew.fields().includes('tds'),
     };
   });
+
+  /** The machine sends nothing in a shot, its curve is taken over afterwards. */
+  public readonly importsCurve = computed(
+    () => MACHINE_CAPABILITIES[this.machine()?.type]?.importOnly === true,
+  );
 
   /** The scale of the brew can be set to zero, also while it is away. */
   public readonly canTare = computed(() => this.beside().canTare);

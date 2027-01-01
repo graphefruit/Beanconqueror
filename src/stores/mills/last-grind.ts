@@ -30,6 +30,8 @@ export interface LastGrind {
   readonly at: number;
   /** Speed of the grinder in the same brew, where it has one. */
   readonly speed?: number;
+  /** Bean feed of the grinder in the same brew, where it has one. */
+  readonly feed?: number;
 }
 
 /**
@@ -49,7 +51,15 @@ export function laterGrind(
     return kept;
   }
   const speed = numberField(brew, 'mill_speed');
-  return speed > 0 ? { text, at, speed } : { text, at };
+  const feed = numberField(brew, 'mill_feed');
+  return speed > 0 || feed > 0
+    ? {
+        text,
+        at,
+        ...(speed > 0 ? { speed } : {}),
+        ...(feed > 0 ? { feed } : {}),
+      }
+    : { text, at };
 }
 
 /** The grind size of the latest of `storedBrews` that has one. */

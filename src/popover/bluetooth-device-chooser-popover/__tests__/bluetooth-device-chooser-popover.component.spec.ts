@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform, provideIonicAngular } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { of, Subject } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 
 import { refreshTextScale } from '../../../classes/angular/text-scale';
 import { BluetoothTypes, ScaleType } from '../../../classes/devices';
@@ -12,6 +12,7 @@ import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
@@ -19,8 +20,10 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { searchBlocked } from '../../../stores/settings/search-blocked-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { FakeBluetoothAccess } from '../../../test-utils/fake-bluetooth-access';
 import {
   advance,
   drainMicrotasks,
@@ -64,7 +67,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ModalController, useValue: { dismiss } },
-        { provide: Platform, useValue: { is: () => false } },
+        { provide: Platform, useValue: { is: () => false, resume: NEVER } },
         {
           provide: UIAlert,
           useValue: {
@@ -209,11 +212,10 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
   );
 
   describe('hint why no device is found', () => {
-    const NO_LOCATION =
-      'text of BLUETOOTH_DEVICE_CHOOSER_HINT.NO_LOCATION text of BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW';
-    const NO_NEARBY =
-      'text of BLUETOOTH_DEVICE_CHOOSER_HINT.NO_NEARBY_DEVICES text of BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW';
-    const OFF = 'text of BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF';
+    const NO_ACCESS =
+      'text of BLUETOOTH_DEVICE_CHOOSER_HINT.NO_ACCESS_SCREEN_READER';
+    const OFF =
+      'text of BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_SCREEN_READER';
 
     const cases: {
       name: string;
@@ -241,21 +243,21 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
         location: [false, false],
         bluetooth: [true],
         enabled: true,
-        said: NO_LOCATION,
+        said: NO_ACCESS,
       },
       {
         name: 'no access to nearby devices when Bluetooth is denied (Android from 12)',
         location: [true],
         bluetooth: [false, false],
         enabled: true,
-        said: NO_NEARBY,
+        said: NO_ACCESS,
       },
       {
         name: 'the permission before Bluetooth being off',
         location: [true],
         bluetooth: [false, false],
         enabled: false,
-        said: NO_NEARBY,
+        said: NO_ACCESS,
       },
       {
         name: 'Bluetooth being off, without a message of its own',
@@ -293,6 +295,14 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           // Neither "Searching …" nor "nothing found" beside the finding.
           expect(chooser.searching()).toBe(said === undefined);
           expect(chooser.offersSearch()).toBe(said !== undefined);
+          // A scan without the access makes the phone ask once more.
+          expect(
+            (
+              window as unknown as {
+                ble: { startScanWithOptions: jasmine.Spy };
+              }
+            ).ble.startScanWithOptions,
+          ).toHaveBeenCalledTimes(said === NO_ACCESS ? 0 : 1);
           expect(
             showMessage.calls
               .allArgs()
@@ -313,11 +323,12 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
 
         const chooser = await openChooser();
 
-        expect(chooser.searchHint()).toEqual({
-          reason: 'bluetooth-off',
-          title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_OR_NOT_ALLOWED',
-          text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON_OR_ALLOW',
-        });
+        expect(chooser.searchHint()).toEqual(
+          searchBlocked('bluetooth-off', 'ios'),
+        );
+        expect(announce).toHaveBeenCalledOnceWith(
+          'text of BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER',
+        );
         chooser.ngOnDestroy();
         await drainMicrotasks();
       }),
@@ -329,9 +340,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
         (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(false);
         spyOn(bleManager, 'requestLocationPermissions').and.resolveTo(false);
         const chooser = await openChooser();
-        expect(chooser.searchHint()?.title).toBe(
-          'BLUETOOTH_DEVICE_CHOOSER_HINT.NO_LOCATION',
-        );
+        expect(chooser.searchHint()?.reason).toBe('permission');
 
         (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(true);
         chooser.research();
@@ -644,6 +653,8 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
   let scan: Subject<{ id: string; type: string; name?: string }>;
   let dismiss: jasmine.Spy;
   let stopScanning: jasmine.Spy;
+  let phone: FakeBluetoothAccess;
+  let openSettings: jasmine.Spy;
   let zonelessSettings: ReturnType<typeof signal<DeepReadonly<ISettings>>>;
 
   beforeEach(() => {
@@ -654,21 +665,25 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     });
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     stopScanning = jasmine.createSpy('stopScanning').and.resolveTo();
+    phone = new FakeBluetoothAccess();
+    openSettings = jasmine.createSpy('openSettings').and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideIonicAngular(),
         provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
-        { provide: Platform, useValue: { is: () => false } },
+        { provide: Platform, useValue: { is: () => false, resume: NEVER } },
         {
           provide: UIAlert,
           useValue: {
             showMessage: () => Promise.resolve(),
             showLoadingSpinner: () => Promise.resolve(),
             hideLoadingSpinner: () => Promise.resolve(),
+            withLoadingSpinner: <T>(action: () => Promise<T>) => action(),
           },
         },
+        { provide: LocalNetworkAccess, useValue: { openSettings } },
         { provide: Announcer, useValue: { announce: () => undefined } },
         { provide: UIAnalytics, useValue: {} },
         { provide: PreparationCommands, useValue: {} },
@@ -682,11 +697,10 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
-            hasLocationPermission: () => Promise.resolve(true),
-            hasBluetoothPermission: () => Promise.resolve(true),
-            isBleEnabled: () => Promise.resolve(true),
+            ...phone,
             stopScanning,
             scanForDevicesAndReport: () => scan,
+            connectedAsOther: () => undefined,
           },
         },
       ],
@@ -698,8 +712,8 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       BluetoothDeviceChooserPopoverComponent,
     );
     fixture.componentRef.setInput('bluetoothTypeSearch', _type);
-    // The search starts after the permission checks resolve.
-    while (!scan.observed) {
+    // The search starts after the permission checks resolve, or does not without the access.
+    while (!scan.observed && !fixture.componentInstance.searchHint()) {
       await new Promise((_resolve) => setTimeout(_resolve));
     }
     await fixture.whenStable();
@@ -767,6 +781,133 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     const foot = element.querySelectorAll('.chooser-foot ion-button');
     expect(foot[1].textContent?.trim()).toBe(
       'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
+    );
+    fixture.destroy();
+  });
+
+  /** The reason with its sign, and what stands beside and below it. */
+  function reasonIn(element: HTMLElement) {
+    const texts = (selector: string) =>
+      [...element.querySelectorAll(selector)].map((each) =>
+        each.textContent.trim(),
+      );
+    return {
+      sign: !!element.querySelector('.chooser-hint ion-icon'),
+      told: texts('.chooser-hint :is(strong, p)'),
+      beside: texts('.chooser-hint button'),
+      foot: texts('.chooser-foot ion-button'),
+    };
+  }
+
+  it('says on an iPhone that Bluetooth is off or not allowed, with the settings quiet beside it', async () => {
+    TestBed.inject(Platform).is = (name: string) => name === 'ios';
+    phone.on = false;
+    const fixture = await render(BluetoothTypes.SCALE);
+    const element = fixture.nativeElement as HTMLElement;
+    const shown = {
+      sign: true,
+      told: [
+        'SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED',
+        'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON_OR_ALLOW',
+      ],
+      beside: ['SCAN_OPEN_SETTINGS'],
+      foot: ['CLOSE', 'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN'],
+    };
+    expect(reasonIn(element)).toEqual(shown);
+
+    openSettings.and.resolveTo(false);
+    element.querySelector<HTMLElement>('.chooser-hint button').click();
+    await drainMicrotasks();
+    await fixture.whenStable();
+    expect(reasonIn(element)).toEqual({ ...shown, beside: [] });
+    fixture.destroy();
+  });
+
+  it('tells the reason once: in the card of a picked device, among the new devices again once that is cancelled', async () => {
+    phone.on = false;
+    const fixture = await render(BluetoothTypes.SCALE);
+    const element = fixture.nativeElement as HTMLElement;
+    const chooser = fixture.componentInstance;
+    scan.next({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
+    scan.complete();
+    const reasons = () =>
+      [...element.querySelectorAll('.chooser-why')].map(
+        (each) => each.parentElement.className,
+      );
+    await fixture.whenStable();
+    expect(reasons()).toEqual(['chooser-hint']);
+
+    chooser.problem.set({
+      reason: 'bluetooth-off',
+      device: {
+        id: 'bb',
+        type: 'LUNAR',
+        name: '',
+        title: 'Kitchen',
+        short: '',
+        found: false,
+      },
+      blocked: chooser.searchHint(),
+    });
+    await fixture.whenStable();
+    expect(reasons().length).toBe(1);
+    expect(
+      element.querySelector('.chooser-problem .chooser-why'),
+    ).not.toBeNull();
+    expect(shownDevices(element)).toEqual(['LUNAR-2 AA']);
+
+    // Without a device the card of the new ones is left out, not told as "nothing found".
+    chooser.foundDevices.set([]);
+    await fixture.whenStable();
+    expect(element.querySelector('.chooser-nothing')).toBeNull();
+    expect(element.textContent).not.toContain(
+      'BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES',
+    );
+
+    chooser.cancel();
+    await fixture.whenStable();
+    expect(reasons()).toEqual(['chooser-hint']);
+    fixture.destroy();
+  });
+
+  it('offers on Android to allow the access in the foot, and the settings once it asks no more', async () => {
+    phone.nearby = false;
+    phone.answer = () => (phone.askable = false);
+    const fixture = await render(BluetoothTypes.SCALE);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(reasonIn(element)).toEqual({
+      sign: true,
+      told: [
+        'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE',
+        'PREPARATION_MACHINE_ERROR_PERMISSION_TEXT',
+      ],
+      beside: [],
+      foot: ['CLOSE', 'SCAN_OPEN_SETTINGS'],
+    });
+    element.querySelector<HTMLElement>('.chooser-research').click();
+    expect(openSettings).toHaveBeenCalledTimes(1);
+
+    // The same for a device that was picked: reason and button in its card.
+    fixture.componentInstance.problem.set({
+      reason: 'permission',
+      device: {
+        id: 'aa',
+        type: 'LUNAR',
+        name: '',
+        title: 'Kitchen',
+        short: '',
+        found: false,
+      },
+      blocked: fixture.componentInstance.searchHint(),
+    });
+    await fixture.whenStable();
+    const card = element.querySelector('.chooser-problem');
+    expect(card.querySelector('strong').textContent).toBe(
+      'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE',
+    );
+    expect(card.querySelector('ion-button').textContent.trim()).toBe(
+      'SCAN_OPEN_SETTINGS',
     );
     fixture.destroy();
   });

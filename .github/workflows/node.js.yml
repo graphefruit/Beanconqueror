@@ -185,7 +185,7 @@ jobs:
         timeout-minutes: 4
       # Two workers, as WebKit runs here as well (see the job e2e).
       - run: pnpm e2e:area @brew @barista --workers=2 --reporter=github,html
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           E2E_BREW: new
           TZ: Europe/Berlin

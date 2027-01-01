@@ -613,6 +613,16 @@ export class BrewDetailComponent {
         'MILL_SPEED',
         millSpeedText(this.data().mill_speed, this.language(), this.t),
       ),
+    mill_feed: () =>
+      this.cell(
+        'mill_feed',
+        'MILL_FEED',
+        this.data().mill_feed > 0
+          ? figureText(
+              numberText(this.data().mill_feed, this.language(), { max: 0 }),
+            )
+          : undefined,
+      ),
     mill_timer: this.cardOf('mill_timer', 'mill_timer'),
     calculated_extraction_yield: () =>
       this.cardCell('calculated_extraction_yield', 'ey', { link: true }),

@@ -588,6 +588,7 @@ describe('the keyboard that a field of a brew is typed on', () => {
       'brew_temperature',
       'bean_weight_in',
       'mill_speed',
+      'mill_feed',
       'brew_beverage_quantity',
       'tds',
       'rating',

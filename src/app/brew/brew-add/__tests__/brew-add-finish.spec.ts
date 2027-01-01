@@ -10,6 +10,7 @@ import type { Suppliers } from '../../../../brew-session/rules/measure-sources';
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { sleep } from '../../../../classes/devices';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
@@ -107,7 +108,7 @@ describe('BrewAddComponent finish', () => {
     uiBrewHelper = jasmine.createSpyObj('UIBrewHelper', {
       cleanInvisibleBrewData: undefined,
       logUsedBrewParameters: undefined,
-      checkIfBeanPackageIsConsumedTriggerMessageAndArchive: Promise.resolve(),
+      askAboutEmptiedBags: Promise.resolve(),
     });
     TestBed.configureTestingModule({
       providers: [
@@ -253,7 +254,7 @@ describe('BrewAddComponent finish', () => {
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
-  it('asks about the package of each bean of the brew', async () => {
+  it('asks about the packages of all beans of the brew', async () => {
     const kenya = { name: 'Kenya' };
     const brazil = { name: 'Brazil' };
     spyOn(Brew.prototype, 'getBeans').and.returnValue([kenya, brazil] as any);
@@ -261,9 +262,10 @@ describe('BrewAddComponent finish', () => {
 
     await component.finish();
 
-    expect(
-      uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.calls.allArgs(),
-    ).toEqual([[kenya], [brazil]]);
+    expect(uiBrewHelper.askAboutEmptiedBags).toHaveBeenCalledOnceWith([
+      kenya,
+      brazil,
+    ]);
   });
 
   it('counts the devices that have measured the brew', async () => {
@@ -503,6 +505,28 @@ describe('BrewAddComponent finish', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('is stored once where the card is closed while it is still being stored, and Save is tapped again', async () => {
+    component = createComponent(false);
+    let stored: (done: boolean) => void;
+    mockUIStorage.set.and.returnValue(
+      new Promise<boolean>((resolve) => (stored = resolve)),
+    );
+    const saving = component.finish();
+    await sleep(11_000);
+    expect(mockUIStorage.set.calls.count()).toBe(1);
+
+    // The card is gone, and so is what kept the form from being tapped.
+    const again = component.finish();
+    await sleep(1_000);
+    expect(dismiss).not.toHaveBeenCalled();
+    stored(true);
+    await Promise.all([saving, again]);
+
+    expect(brewStorage.getAllEntries().length).toBe(1);
+    expect(mockUIStorage.set.calls.count()).toBe(1);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('closes after the save whatever happens', async () => {
     component = createComponent(false);
     service(UIAlert).hideLoadingSpinner.and.rejectWith(new Error('gone'));
@@ -585,9 +609,7 @@ describe('BrewAddComponent finish', () => {
       },
       {
         name: 'the question about the empty package',
-        fails: () =>
-          service(UIBrewHelper)
-            .checkIfBeanPackageIsConsumedTriggerMessageAndArchive,
+        fails: () => service(UIBrewHelper).askAboutEmptiedBags,
       },
       {
         name: 'the statistics of the fields used',

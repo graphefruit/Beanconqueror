@@ -95,6 +95,7 @@ const BEFORE: Readonly<
   grind_size: { grind_size: '14' },
   grind_weight: { grind_weight: 18 },
   mill_speed: { mill_speed: 900 },
+  mill_feed: { mill_feed: 60 },
   mill_timer: { mill_timer: 12, mill_timer_milliseconds: 340 },
   bean_weight_in: { bean_weight_in: 18.5 },
   pressure_profile: { pressure_profile: '9 bar' },
@@ -133,6 +134,7 @@ const PARAMETERS = Object.keys(BEFORE) as (keyof typeof BEFORE)[];
 const OF_THE_GRINDER: readonly Parameter[] = [
   'grind_size',
   'mill_speed',
+  'mill_feed',
   'mill_timer',
 ];
 const TAKEN_KEYS = Object.values(BEFORE).flatMap(

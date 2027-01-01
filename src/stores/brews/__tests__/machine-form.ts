@@ -3,7 +3,7 @@ import type {
   MachineTold,
 } from '../../../app/brew/machines/machine-face';
 import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
-import { withSanremoMode } from '../../../app/brew/machines/sanremo/sanremo-face';
+import { withSanremoMode } from '../../../app/brew/machines/sanremo/sanremo-mode';
 import type { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
@@ -34,6 +34,7 @@ import {
   withMachineParams,
   withStartStop,
   withStop,
+  withStopOn,
 } from '../machine-choice-rules';
 import { draftWith, entryWith, shotWith } from './played-brew';
 
@@ -168,6 +169,11 @@ export class MachineForm {
   /** On the plate. */
   public types(weight: number): this {
     return this.takes(withStop(this.entry, weight, MACHINE_FACES));
+  }
+
+  /** The switch in the sheet of the machine, after it was off. */
+  public stopsAgain(): this {
+    return this.takes(withStopOn(this.entry, this.sources()));
   }
 
   public starts(): this {

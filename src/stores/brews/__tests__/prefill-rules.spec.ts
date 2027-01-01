@@ -17,6 +17,7 @@ function brew(fields: {
   prep?: string;
   grind?: unknown;
   speed?: unknown;
+  feed?: unknown;
   timer?: number;
   timerMs?: number;
 }): Record<string, unknown> {
@@ -29,6 +30,7 @@ function brew(fields: {
     method_of_preparation: fields.prep ?? 'espresso',
     grind_size: fields.grind ?? '',
     mill_speed: fields.speed ?? 0,
+    mill_feed: fields.feed ?? 0,
     mill_timer: fields.timer ?? 0,
     mill_timer_milliseconds: fields.timerMs ?? 0,
   };
@@ -70,6 +72,25 @@ describe('grindChain', () => {
       mill_timer: 12,
       mill_timer_milliseconds: 300,
     });
+  });
+
+  it('takes the bean feed of the same grinder and burrs, also of a brew with nothing else', () => {
+    const feedOf = (choice: Partial<GrindChoice>, ...brews: object[]) =>
+      chain(brews, { ...ESPRESSO_ON_NICHE, ...choice }).mill_feed.value;
+    const fed = brew({ at: 2, feed: 60 });
+
+    expect(feedOf({}, fed, brew({ at: 1, grind: '14', feed: 40 }))).toBe(60);
+    expect(feedOf({ mill: 'c40' }, fed)).toBeUndefined();
+    expect(feedOf({ burr: 'ssp' }, fed)).toBeUndefined();
+    expect(
+      feedOf({ burr: 'ssp' }, brew({ at: 1, burr: 'ssp', feed: 80 })),
+    ).toBe(80);
+    // No feed is no value, however new the brew is.
+    for (const none of [0, null, 'fast', Number.NaN]) {
+      expect(feedOf({}, fed, brew({ at: 9, grind: '14', feed: none })))
+        .withContext(String(none))
+        .toBe(60);
+    }
   });
 
   it('falls back to the newest setting of this grinder and preparation', () => {

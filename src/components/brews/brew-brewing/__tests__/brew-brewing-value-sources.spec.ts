@@ -59,7 +59,8 @@ const named = (machine: string) => `PREPARATION_DEVICE.TYPE.${machine}`;
 const DELIVERED: readonly [
   name: string,
   make: () => MachineStub | undefined,
-  by: readonly [weight: string, pressure: string, temperature: string],
+  by: readonly [weight: string, pressure: string, temperature?: string],
+  noThermometer?: string,
 ][] = [
   ['no machine', () => undefined, [SCALE, SENSOR, THERMOMETER]],
   [
@@ -70,10 +71,16 @@ const DELIVERED: readonly [
   [
     'a Meticulous',
     () => aMeticulous(),
-    [named('METICULOUS'), named('METICULOUS'), THERMOMETER],
+    [named('METICULOUS'), named('METICULOUS')],
+    'BREW_DEVICE_UNUSED.NO_THERMOMETER',
   ],
   ['a Xenia', () => new XeniaStub(), [SCALE, named('XENIA'), named('XENIA')]],
-  ['a Move 2', () => new Move2Stub(), [SCALE, named('MOVE2'), THERMOMETER]],
+  [
+    'a Move 2',
+    () => new Move2Stub(),
+    [SCALE, named('MOVE2'), named('MOVE2')],
+    'BREW_DEVICE_UNUSED.READ_AT_START',
+  ],
   [
     'a GaggiMate, whose shots are only imported',
     () => importedMachineStub('GAGGIMATE'),
@@ -142,7 +149,7 @@ describe('BrewBrewingComponent and where its values come from', () => {
         [
           `BREW_FLOW_WEIGHT: ${weight}`,
           `${PRESSURE}: ${pressure}`,
-          `${TEMPERATURE}: ${temperature}`,
+          ...(temperature ? [`${TEMPERATURE}: ${temperature}`] : []),
         ].join(' · '),
       );
     });
@@ -186,11 +193,16 @@ describe('BrewBrewingComponent and where its values come from', () => {
     });
   }
 
-  for (const [name, make, by] of DELIVERED) {
+  for (const [name, make, by, noThermometer = FROM_MACHINE] of DELIVERED) {
     const left = [SCALE, SENSOR, THERMOMETER].filter((it) => !by.includes(it));
-    it(`says of ${left.length || 'no'} connected devices that the machine measures in their place, beside ${name}`, async () => {
+    it(`says of ${left.length || 'no'} connected devices why nothing is taken from them, beside ${name}`, async () => {
       await openWithAll({ machine: make() });
-      expect(unused()).toEqual(left.map((device) => [device, FROM_MACHINE]));
+      expect(unused()).toEqual(
+        left.map((device) => [
+          device,
+          device === THERMOMETER ? noThermometer : FROM_MACHINE,
+        ]),
+      );
     });
   }
 

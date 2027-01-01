@@ -28,6 +28,7 @@ import { BarTitleComponent } from '../../components/list-head/bar-title.componen
 import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { HeadSuggestion } from '../../components/list-head/list-search.component';
+import { offerFilterUndo } from '../../components/list-head/offer-filter-undo';
 import {
   ActiveChip,
   ActiveChipsComponent,
@@ -561,16 +562,14 @@ export class BrewPage {
     this.chosenStates.set(BREW_START);
     this.search('');
     this.focusOn(HEAD_FILTER);
-    const undone = await this.toast.showUndoToast(
-      'LIST_FILTER_RESET_UNDO',
-      undefined,
-      { until: this.destroyRef },
-    );
-    if (undone && (await this.storeFilter(before.filter))) {
+    await offerFilterUndo(this.toast, this.destroyRef, async () => {
+      if (!(await this.storeFilter(before.filter))) {
+        return false;
+      }
       this.chosenStates.set(before.states);
       this.search(before.query);
-      this.toast.announceUndone();
-    }
+      return true;
+    });
   }
 
   /** The × of a chip: only its value goes; with none left the focus goes to the head. */

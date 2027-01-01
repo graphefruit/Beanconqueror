@@ -7,6 +7,7 @@ export class ListViewBrewParameter implements IListViewBrewParameter {
   public grind_weight: boolean;
   public mill: boolean;
   public mill_speed: boolean;
+  public mill_feed: boolean;
   public mill_timer: boolean;
   public pressure_profile: boolean;
   public method_of_preparation: boolean;
@@ -38,6 +39,7 @@ export class ListViewBrewParameter implements IListViewBrewParameter {
     this.brew_quantity = true;
     this.bean_type = true;
     this.mill_speed = true;
+    this.mill_feed = true;
     this.mill_timer = false;
     this.brew_beverage_quantity = true;
     this.tds = true;

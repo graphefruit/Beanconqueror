@@ -26,6 +26,7 @@ import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
 import { HEAD_FILTER } from '../../components/list-head/head-filter';
 import { ListHeadComponent } from '../../components/list-head/list-head.component';
+import { offerFilterUndo } from '../../components/list-head/offer-filter-undo';
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import {
   AddButtonComponent,
@@ -382,16 +383,9 @@ export class PreparationPage {
     const before = this.state();
     this.state.set(DEFAULT_LIST_STATE);
     this.focusAfterRender(HEAD_FILTER);
-    void this.toast
-      .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
-        until: this.destroyRef,
-      })
-      .then((undone) => {
-        if (undone) {
-          this.state.set(before);
-          this.toast.announceUndone();
-        }
-      });
+    void offerFilterUndo(this.toast, this.destroyRef, () =>
+      this.state.set(before),
+    );
   }
 
   /** The button of the empty list: add the first method, or show all again. */

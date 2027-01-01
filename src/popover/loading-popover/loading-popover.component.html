@@ -1,16 +1,24 @@
-<ion-content>
-  <div class='loading-popover-center'>
-    <div class='loading-popover-center' style='max-width:90%;'>
-      <ion-spinner name="crescent" aria-hidden="true" /><span>&nbsp; {{ shownMessage() }}</span>
-    </div>
+<div #card class="card">
+  <div class="said">
+    @if (!largeText()) {
+      <app-busy-mark look="logo" />
+    }
+    <p class="message">
+      @if (warns()) {
+        <ion-icon name="warning-outline" aria-hidden="true" />
+      }
+      <app-sentence [text]="state().message" />
+    </p>
   </div>
-</ion-content>
-@if (dismissButtonShown()) {
-  <ion-footer class="ion-no-border">
-    <ion-button (click)="ok()" color="accent" expand="block"
-    type="submit">{{"CANCEL" | translate}}</ion-button>
-
-    <ion-button (click)="sendLogs()" color="accent" expand="block" type="submit">{{"SEND_LOGS" | translate}}</ion-button>
-
-  </ion-footer>
-}
+  <app-rest-bar [value]="share()" [waiting]="share() === undefined" />
+  @if (keysShown()) {
+    <div class="keys">
+      <ion-button class="bq-secondary" fill="outline" (click)="close()">{{
+        'CLOSE' | translate
+      }}</ion-button>
+      <ion-button class="bq-text" fill="clear" (click)="sendLogs()">{{
+        'SEND_LOGS' | translate
+      }}</ion-button>
+    </div>
+  }
+</div>

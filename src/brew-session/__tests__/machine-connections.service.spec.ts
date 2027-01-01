@@ -17,6 +17,7 @@ import {
   SanremoYOUParams,
 } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import type { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
+import { LocalNetworkAccess } from '../../services/local-network-access.service';
 import { loadSanremoLibrary } from '../../stores/sanremo/profile-library';
 import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import { advance } from '../../test-utils/fake-clock';
@@ -259,6 +260,74 @@ describe('The machine of the method of a screen', () => {
     await advance(1000);
     expect(screen.sent()).toEqual([]);
     expect(screen.machine.connection().driver).toBeUndefined();
+  });
+
+  describe('where the phone wants the user to allow the network first', () => {
+    /** The questions, and the answer to the one that is open. */
+    let asked: (readonly [url: string, ask: string])[];
+    let answer: (isAllowed: boolean) => void;
+    let isWanted: () => boolean;
+
+    beforeEach(() => {
+      asked = [];
+      TestBed.overrideProvider(LocalNetworkAccess, {
+        useValue: {
+          allowedOrTold: (url: string, ask: string, wanted: () => boolean) => {
+            asked.push([url, ask]);
+            isWanted = wanted;
+            return new Promise<boolean>((resolve) => (answer = resolve));
+          },
+        },
+      });
+    });
+
+    it('is asked for nothing before that, and looked for after it', async () => {
+      await screen.open(new XeniaStub());
+      await advance(SEARCHED_MS);
+      expect(asked).toEqual([[jasmine.stringMatching(/./), 'unasked']]);
+      expect(screen.sent()).toEqual([]);
+      expect(screen.stands()).toBe('XENIA looked for without driver');
+
+      answer(true);
+      await advance(1000);
+      expect(screen.stands()).toBe('XENIA there with driver');
+    });
+
+    it('is away after a refusal, and asked for again with "Connect again"', async () => {
+      await screen.open(new XeniaStub());
+      await advance();
+      answer(false);
+      await advance(1000);
+      expect(screen.stands()).toBe('XENIA away without driver');
+      expect(screen.sent()).toEqual([]);
+
+      screen.machine.connectAgain();
+      expect(asked.map(([, ask]) => ask)).toEqual(['unasked', 'always']);
+      answer(true);
+      await advance(1000);
+      expect(screen.stands()).toBe('XENIA there with driver');
+    });
+
+    it('is not looked for where another method was chosen by then', async () => {
+      await screen.open(new XeniaStub());
+      await advance();
+      expect(isWanted()).toBeTrue();
+      screen.chooseOther();
+      await advance();
+      expect(isWanted()).toBeFalse();
+
+      answer(true);
+      await advance(1000);
+      expect(screen.sent()).toEqual([]);
+      expect(screen.stands()).toBe('none');
+    });
+
+    it('is looked for without a question over Bluetooth', async () => {
+      await screen.open(new Move2Stub());
+      await advance(SEARCHED_MS);
+      expect(asked).toEqual([]);
+      expect(screen.stands()).toBe('MOVE2 there with driver');
+    });
   });
 
   it('is looked for in the same turn in which the method of another machine is chosen', async () => {

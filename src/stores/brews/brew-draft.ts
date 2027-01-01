@@ -19,6 +19,7 @@ const KEYS = {
   grind_size: ['grind_size'],
   grind_weight: ['grind_weight'],
   mill_speed: ['mill_speed'],
+  mill_feed: ['mill_feed'],
   mill_timer: ['mill_timer', 'mill_timer_milliseconds'],
   bean_weight_in: ['bean_weight_in'],
   pressure_profile: ['pressure_profile'],
@@ -73,6 +74,7 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
   grind_size: '',
   grind_weight: 0,
   mill_speed: 0,
+  mill_feed: 0,
   mill_timer: 0,
   mill_timer_milliseconds: 0,
   bean_weight_in: 0,
@@ -172,6 +174,11 @@ export interface DraftChange {
    * earlier brew that the values are taken from.
    */
   readonly of: 'bean_type' | 'method_of_preparation' | 'mill' | 'source';
+  /**
+   * The earlier brew that the recipe was looked up in: what is empty there was emptied. Left out
+   * where there is none, or nothing is filled in.
+   */
+  readonly from?: BrewSource;
   /** Empty when nothing followed the choice. */
   readonly fields: readonly FieldChange[];
   /** What was entered since then. */

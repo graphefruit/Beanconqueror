@@ -21,12 +21,14 @@ import {
   rangeValueText,
   spokenValueText,
 } from '../../../directive/range-name.directive';
+import type { Sentence } from '../../../interfaces/i18n/sentence';
 import {
   DigitRollComponent,
   DigitStep,
 } from '../digit-roll/digit-roll.component';
 import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
 import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
+import { SentenceComponent } from '../sentence/sentence.component';
 import {
   numberReader,
   parseStepperValue,
@@ -74,6 +76,7 @@ function documentLanguage(): string {
     HoldRepeatDirective,
     IonIcon,
     SelectOnFocusDirective,
+    SentenceComponent,
     TranslatePipe,
   ],
   templateUrl: './stepper.component.html',
@@ -89,12 +92,14 @@ function documentLanguage(): string {
 export class StepperComponent {
   /** Name of the value as shown next to the stepper, e.g. "Timer start from". */
   public readonly label = input.required<string>();
+  /** What a screen reader calls it, where the shown name goes on from the title above it. */
+  public readonly said = input<string>();
   /** The stored value; kept while switched off. */
   public readonly value = input.required<number>();
   /** Large, with its name below, see above. */
   public readonly big = input(false, { transform: booleanAttribute });
   /** Where the value comes from, e.g. "Per bean · P1"; shown below the name of a big one. */
-  public readonly source = input('');
+  public readonly source = input<Sentence>('');
   /** For a value that is no plain number, e.g. a time; null for a number. */
   public readonly notation = input<StepperNotation | null>(null);
   /** The value is not set yet (with `start`): it shows "–". */
@@ -115,6 +120,10 @@ export class StepperComponent {
   public readonly enterKeyHint = input<'next' | 'done' | null>(null);
   /** Where − and + take a value that is not set; null if it is always set. */
   public readonly start = input<number | null>(null);
+  /** With `start`: − on the smallest value takes it back to not set, and stops there. */
+  public readonly clears = input(false, { transform: booleanAttribute });
+  /** − and + go on while they are held down, as those of a big one do: for a long scale. */
+  public readonly holds = input(false, { transform: booleanAttribute });
   /** Unit shown after the value, e.g. "g". */
   public readonly unit = input('');
   /** Unit as a screen reader says it, e.g. "grams"; the shown unit by default. */
@@ -161,12 +170,14 @@ export class StepperComponent {
   protected readonly canUnset = computed(() => this.start() !== null);
   protected readonly isOff = computed(() => this.off() === true);
   protected readonly isUnset = computed(() => this.canUnset() && this.unset());
-  protected readonly atMin = computed(
-    () =>
-      this.isOff() ||
-      (!this.isUnset() &&
-        !this.canSwitchOff() &&
-        this.value() <= (this.stepMin() ?? this.min())),
+  /** Below the smallest value there is something else, "Off" or "–". */
+  private readonly goesBelow = computed(
+    () => this.canSwitchOff() || (this.canUnset() && this.clears()),
+  );
+  protected readonly atMin = computed(() =>
+    this.isOff() || this.isUnset()
+      ? this.isOff() || this.clears()
+      : !this.goesBelow() && this.value() <= (this.stepMin() ?? this.min()),
   );
   protected readonly atMax = computed(
     () => !this.isOff() && !this.isUnset() && this.value() >= this.max(),
@@ -208,8 +219,9 @@ export class StepperComponent {
   protected readonly spoken = computed(() =>
     this.isUnset() ? undefined : this.say(this.value()),
   );
+  protected readonly name = computed(() => this.said() ?? this.label());
   protected readonly fieldName = computed(() =>
-    this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),
+    this.spokenUnit() ? `${this.name()}, ${this.spokenUnit()}` : this.name(),
   );
 
   public constructor() {
@@ -250,7 +262,7 @@ export class StepperComponent {
           typed === undefined ? this.isOff() : typed === null,
           direction,
           { ...this.bounds(), min: this.stepMin() ?? this.min() },
-          this.canSwitchOff(),
+          this.goesBelow(),
         );
     if (this.textBefore() !== null) {
       this.endTyping();
@@ -350,9 +362,9 @@ export class StepperComponent {
     this.announce.emit(
       next === null
         ? this.canUnset()
-          ? `${this.label()} ${unsetWord}`
+          ? `${this.name()} ${unsetWord}`
           : offSaid
-        : `${this.label()} ${this.say(next)}`,
+        : `${this.name()} ${this.say(next)}`,
     );
   }
 

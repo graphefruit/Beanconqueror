@@ -64,6 +64,7 @@ export class BrewRun implements FormerFormSession {
   private readonly times: TakenTimes;
   /** Somebody has entered the time that stands there. */
   private isTimeEntered = false;
+  private wasMachineGone = false;
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
   private form: Partial<FormerForm> = {};
@@ -236,8 +237,13 @@ export class BrewRun implements FormerFormSession {
   public followSources(): void {
     this.parts.sources();
     this.parts.triggers();
+    const isMachineGone = this.parts.sources().machineMissing;
     const isMachineKnown = !isLookedFor(this.options.machine?.connection());
     untracked(() => {
+      if (isMachineGone && !this.wasMachineGone) {
+        this.parts.sensorLinks.machineHasGone();
+      }
+      this.wasMachineGone = isMachineGone;
       if (!this.parts.triggers().scaleWeight) {
         // A machine was chosen or connected whose shot begins another way, or the scale went.
         this.beginning.endWait();

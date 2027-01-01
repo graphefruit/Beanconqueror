@@ -34,6 +34,7 @@ import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
+import { appText } from '../../../services/i18n/app-language';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { byName } from '../../../stores/core/archive-rules';
@@ -97,6 +98,7 @@ interface TabbableRadio extends HTMLElement {
 export class MillModalSelectComponent {
   private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly millStore = inject(MillStore);
   private readonly brewUsageStore = inject(BrewUsageStore);
   private readonly uiMillHelper = inject(UIMillHelper);
@@ -134,6 +136,7 @@ export class MillModalSelectComponent {
     millChoices(
       withoutMerged(this.millStore.entries()),
       this.brewUsageStore.byMill(),
+      this.t,
     ),
   );
   /** The grinders of the brews of the method, with their last use there. */

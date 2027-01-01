@@ -490,6 +490,19 @@ describe('savedPreparation', () => {
     expect(saved.manage_parameters.tds).toBeTrue();
   });
 
+  it('switches the bean feed of the template off for "Measure everything"', () => {
+    template.manage_parameters.mill_feed = true;
+
+    const saved = savedPreparation(
+      { ...newPreparationDraft(T.V60, 'V60'), preset: 'all' },
+      storedPreparation(''),
+      template,
+    );
+
+    expect(saved.manage_parameters.mill_feed).toBeFalse();
+    expect(saved.manage_parameters.mill_speed).toBeTrue();
+  });
+
   it('lets a new method follow the template for "As template"', () => {
     const base = storedPreparation('');
 
