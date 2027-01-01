@@ -6,7 +6,7 @@ import { brewQuantityTypeName } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { AppText } from '../../interfaces/i18n/appText';
 import { vesselText } from '../vessels/vessel-rules';
-import { brewSource } from './brew-source-rules';
+import { brewSource, shownForeignText } from './brew-source-rules';
 
 /** Texts the brew only knows with the settings and the other stores. */
 export interface BrewShareTexts {
@@ -91,6 +91,9 @@ export interface BrewShareCard {
 }
 
 export const SHARE_CARD_MAX_STARS = 5;
+
+/** So much of the name of another app stands on the picture. */
+const LONGEST_SOURCE = 40;
 
 /** Whole or half stars out of 5, or a custom rating as "8.5/10". */
 export interface ShareCardRating {
@@ -243,7 +246,6 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   );
   add('BREW_DATA_FLAVOR', true, texts.flavors.join(', '), true);
 
-  const imported = brewSource(brew.customInformation?.imported);
   return {
     best: !!brew.best_brew,
     favourite: !!brew.favourite,
@@ -262,9 +264,13 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
       source.customRatingMax,
       source.formatNumber,
     ),
-    // The device name often carries part of a serial number; the brew card
-    // still shows it, the picture others see does not.
-    imported: imported?.app,
+    // The device name often carries part of a serial number; the
+    // details show it, the picture others see does not.
+    imported:
+      shownForeignText(
+        brewSource(brew.customInformation?.imported)?.app,
+        LONGEST_SOURCE,
+      ) || undefined,
     rows,
     note: brew.note ?? '',
     noteShown: visible('note'),
@@ -353,7 +359,11 @@ export function describeBrewShareCard(
   ];
   parts.push(describeShareCardRating(card.rating, t));
   if (card.imported) {
-    parts.push(`${t('BREW_IMPORTED_FROM')} ${card.imported}`);
+    parts.push(
+      t('TAKEOVER.SHARE_IMAGE_SOURCE_SCREEN_READER', {
+        appName: card.imported,
+      }),
+    );
   }
   for (const row of card.rows) {
     parts.push(`${t(row.labelKey)}: ${row.value}`);

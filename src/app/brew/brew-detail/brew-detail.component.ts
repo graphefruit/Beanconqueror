@@ -27,6 +27,7 @@ import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { BrewSourceRowComponent } from '../../../components/brews/brew-source/brew-source-row.component';
 import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
 import { GraphButtonComponent } from '../../../components/brews/graph/graph-button/graph-button.component';
@@ -77,6 +78,7 @@ import {
 import { shownFields } from '../../../stores/brews/brew-field-rules';
 import { BrewListStore } from '../../../stores/brews/brew-list.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
+import { brewSource } from '../../../stores/brews/brew-source-rules';
 import { managedBrewParameters } from '../../../stores/brews/brew-visibility-rules';
 import {
   applyFlowCut,
@@ -172,7 +174,8 @@ type ShownText = Partial<ValueText> & { readonly shown: string };
  * heart), then its values in topical groups (`brewDetailGroups`): recipe,
  * the machine of a Sanremo brew, the graph, grinding, result, equipment,
  * note and photos. Bean, grinder, method, extraction yield and cupping are
- * buttons that open what they name. The bar edits and opens the sheet with
+ * buttons that open what they name; so is the app that handed the brew over,
+ * with a link. The bar edits and opens the sheet with
  * the actions of the graph; Repeat is the main button. It follows the stored
  * brew, and closes once the brew is deleted.
  */
@@ -183,6 +186,7 @@ type ShownText = Partial<ValueText> & { readonly shown: string };
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    BrewSourceRowComponent,
     GraphButtonComponent,
     PhotoViewComponent,
     CardValuesComponent,
@@ -432,6 +436,11 @@ export class BrewDetailComponent {
     String(this.data().note ?? '').trim(),
   );
 
+  /** The app that handed the brew over. */
+  protected readonly source = computed(() =>
+    brewSource(this.data().customInformation?.imported),
+  );
+
   /** The groups with their values; a group without one is gone. */
   protected readonly groups = computed((): ShownGroup[] => {
     const brew = this.data();
@@ -447,6 +456,8 @@ export class BrewDetailComponent {
             return this.note() !== '';
           case 'attachments':
             return (brew.attachments?.length ?? 0) > 0;
+          case 'source':
+            return this.source() !== undefined;
           default:
             return this.valuesOf(key).length > 0;
         }
@@ -835,6 +846,10 @@ export class BrewDetailComponent {
       default:
         return;
     }
+  }
+
+  protected openSource(url: string): void {
+    this.uiHelper.openExternalWebpage(url);
   }
 
   public async copyNotesToClipboard(): Promise<void> {
