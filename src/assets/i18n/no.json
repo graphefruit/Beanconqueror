@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "Legg til graf",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "Navn på grafen",
             "NOTES": "Merknader"
         },
         "UPLOAD": "Last opp graf",

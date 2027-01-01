@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "Grafik ekle",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "Grafik İsmi",
             "NOTES": "Notlar"
         },
         "UPLOAD": "Grafiği yükle",

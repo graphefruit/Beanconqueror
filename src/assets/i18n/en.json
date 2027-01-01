@@ -952,7 +952,6 @@
             "SODIUM": "Sodium",
             "TDS": "Total dissolved solids",
             "PLACE_HOLDER": {
-                "NAME": "Add water name",
                 "NOTES": "Add some notes for your water"
             },
             "WATER_UNIT": {

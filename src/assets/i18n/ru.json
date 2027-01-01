@@ -1133,7 +1133,6 @@
     "ADD_GRAPH": "Добавить график",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "",
             "NOTES": ""
         },
         "UPLOAD": "",

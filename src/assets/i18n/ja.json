@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "グラフを追加",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "グラフ名",
             "NOTES": "メモ"
         },
         "UPLOAD": "グラフをアップロード",

@@ -35,37 +35,28 @@ import { addIcons } from 'ionicons';
 import {
   beakerOutline,
   chevronDownOutline,
-  chevronForwardOutline,
   closeOutline,
   documentTextOutline,
   informationCircleOutline,
 } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { Water } from '../../../../classes/water/water';
 import { HeaderComponent } from '../../../../components/header/header.component';
-import { BarTitleComponent } from '../../../../components/list-head/bar-title.component';
-import { ListHeadComponent } from '../../../../components/list-head/list-head.component';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
 import { CellGridComponent } from '../../../../components/ui/cell-grid/cell-grid.component';
 import { largeTextOfApp } from '../../../../components/ui/cell-grid/large-text';
 import { CellComponent } from '../../../../components/ui/cell/cell.component';
 import { DetailHeadComponent } from '../../../../components/ui/detail/detail-head.component';
 import { HeadTypingDirective } from '../../../../components/ui/detail/head-typing.directive';
-import { EmptyStateComponent } from '../../../../components/ui/empty-state/empty-state.component';
-import { GroupHeadComponent } from '../../../../components/ui/group-head/group-head.component';
 import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import TrackContentImpression from '../../../../data/tracking/trackContentImpression/trackContentImpression';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
 import { WATER_TYPES } from '../../../../enums/water/waterTypes';
 import { IWater } from '../../../../interfaces/water/iWater';
-import {
-  announceHits,
-  hitsText,
-} from '../../../../services/a11y/announce-hits';
 import { revealAfterRender } from '../../../../services/a11y/focus-when-shown';
 import {
   isBlank,
@@ -78,15 +69,12 @@ import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { changedFields } from '../../../../stores/core/changed-fields';
 import { listPicture } from '../../../../stores/core/list-picture';
-import { nameMatches } from '../../../../stores/core/name-match';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import {
   parseAmount,
   WATER_FIELD_LABELS,
   WATER_UNIT_KEYS,
   WaterField,
-  waterPartText,
-  waterSubline,
 } from '../../../../stores/waters/water-card-rules';
 import { WaterCommands } from '../../../../stores/waters/water-commands';
 import {
@@ -117,19 +105,7 @@ import { focusControl, whenShown } from '../../../settings/group/focus-setting';
 import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
 import { AmountRow, GROUPS, UnitGroup } from './water-form-groups';
-
-/** A profile to start a new water from. */
-interface PresetRow {
-  readonly type: WATER_TYPES;
-  readonly group: 'tww' | 'more';
-  /** Within its group, without the maker. */
-  readonly name: string;
-  readonly lines: readonly string[];
-  /** Name and values in words, without "·" (Plan 2.19). */
-  readonly said: string;
-  readonly icon: string;
-  readonly image?: string;
-}
+import { WaterProfilesComponent } from './water-profiles.component';
 
 /** Id of the title of the form, which names its column beside the list. */
 export const WATER_FORM_TITLE = 'water-form-title';
@@ -159,19 +135,16 @@ export const WATER_FORM_TITLE = 'water-form-title';
   ],
   imports: [
     TranslatePipe,
-    BarTitleComponent,
     CellComponent,
     CellGridComponent,
     DetailHeadComponent,
-    EmptyStateComponent,
     FormField,
-    GroupHeadComponent,
     HeaderComponent,
     HeadSaveComponent,
     HeadTypingDirective,
-    ListHeadComponent,
     PhotoAddComponent,
     ThumbComponent,
+    WaterProfilesComponent,
     IonButton,
     IonContent,
     IonHeader,
@@ -193,7 +166,6 @@ export class WaterFormComponent implements OnInit {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly usage = inject(BrewUsageStore);
-  private readonly translate = inject(TranslateService);
   private readonly chooseUnitOf = openChoice();
 
   public static readonly COMPONENT_ID = 'water-form';
@@ -307,7 +279,6 @@ export class WaterFormComponent implements OnInit {
 
   protected readonly large = largeTextOfApp();
   protected readonly head = viewChild(DetailHeadComponent);
-  private readonly listHead = viewChild(ListHeadComponent);
   private readonly content = viewChild.required(IonContent);
   protected readonly name = computed(() => this.draft().name.trim());
   /** The first photo, which the photo field tells of as it changes. */
@@ -332,67 +303,6 @@ export class WaterFormComponent implements OnInit {
   protected readonly nameMissing = computed(() => {
     const name = this.waterForm.name();
     return name.touched() && name.invalid();
-  });
-
-  /** The search of the profiles. */
-  protected readonly query = signal('');
-  protected readonly presetCount = WATER_PRESETS.length;
-  private readonly presetRows = computed((): PresetRow[] =>
-    WATER_PRESETS.map((preset) => {
-      const fields = Object.assign(new Water(), presetFields(preset));
-      const tds = { value: preset.tds, unit: 'TDS' };
-      const name = this.words.t(
-        preset.group === 'tww'
-          ? `WATER_TYPE_SHORT_${preset.type}`
-          : `WATER_TYPE_${preset.type}`,
-      );
-      return {
-        type: preset.type,
-        group: preset.group,
-        name,
-        lines: [
-          waterSubline(fields, 0, this.words.shown())
-            .map(waterPartText)
-            .join(' · '),
-          `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amount(tds)}`,
-        ],
-        said: [
-          name,
-          ...waterSubline(fields, 0, this.words.said()).map(waterPartText),
-          `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amountSaid(tds)}`,
-        ].join(', '),
-        ...waterPicture(preset.type),
-      };
-    }),
-  );
-  /**
-   * Third Wave Water, then the others, each with the profiles whose name
-   * has a word starting with the search, and their number.
-   */
-  protected readonly presetGroups = computed(() => {
-    const query = this.query();
-    const found = this.presetRows().filter((row) =>
-      nameMatches(this.words.t(`WATER_TYPE_${row.type}`), query),
-    );
-    return (['tww', 'more'] as const)
-      .map((group) => {
-        const rows = found.filter((row) => row.group === group);
-        const title = this.words.t(
-          group === 'tww'
-            ? 'WATER_FORM_PROFILES_TWW'
-            : 'WATER_FORM_PROFILES_MORE',
-        );
-        return {
-          key: group,
-          title,
-          said: this.words.t('WATER_FORM_PROFILES_SAY', {
-            group: title,
-            count: rows.length,
-          }),
-          rows,
-        };
-      })
-      .filter((group) => group.rows.length > 0);
   });
 
   /** The unit of `key` as shown: nothing while it is unknown. */
@@ -487,20 +397,9 @@ export class WaterFormComponent implements OnInit {
     addIcons({
       beakerOutline,
       chevronDownOutline,
-      chevronForwardOutline,
       closeOutline,
       documentTextOutline,
       informationCircleOutline,
-    });
-    // That nothing is found is said by the empty state.
-    announceHits(this.query, () => {
-      const found = this.presetGroups().reduce(
-        (sum, group) => sum + group.rows.length,
-        0,
-      );
-      return this.picking() && this.query().trim() !== '' && found > 0
-        ? hitsText(this.translate, found)
-        : undefined;
     });
     // In a modal, Ionic moves the focus to the modal once it is presented;
     // beside the list nothing does, so the form that took the place of the
@@ -541,11 +440,6 @@ export class WaterFormComponent implements OnInit {
 
   protected toTop(): void {
     void this.content().scrollToTop(300);
-  }
-
-  protected resetSearch(): void {
-    this.query.set('');
-    this.listHead()?.focusSearch();
   }
 
   /** A profile, or custom water (null): the form with its values. */

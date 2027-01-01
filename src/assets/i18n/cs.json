@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "Přidat graf",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "Název grafu",
             "NOTES": "Poznámky"
         },
         "UPLOAD": "Nahrát graf",

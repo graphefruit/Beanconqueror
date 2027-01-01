@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "Tambahkan grafik",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "Nama grafik",
             "NOTES": "Catatan"
         },
         "UPLOAD": "Unggah grafik",

@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "Dodaj wykres",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "Nazwa wykresu",
             "NOTES": "Notatki"
         },
         "UPLOAD": "Prześlij wykres",

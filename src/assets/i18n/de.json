@@ -952,7 +952,6 @@
             "SODIUM": "Natrium",
             "TDS": "Gelöste Stoffe",
             "PLACE_HOLDER": {
-                "NAME": "Wassernamen eingeben",
                 "NOTES": "Füge Notizen zu deinem Wasser"
             },
             "WATER_UNIT": {

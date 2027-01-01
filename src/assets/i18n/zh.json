@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "添加图表",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "图表名称",
             "NOTES": "注释"
         },
         "UPLOAD": "上传图表",

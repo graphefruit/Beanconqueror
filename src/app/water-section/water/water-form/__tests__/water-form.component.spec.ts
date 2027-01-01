@@ -109,6 +109,11 @@ describe('WaterFormComponent', () => {
       .map((id) => element().querySelector(`[id="${id}"]`).textContent.trim())
       .join(' ');
 
+  function search(query: string): void {
+    const profiles = fixture.debugElement.query(By.css('app-list-head'));
+    profiles.triggerEventHandler('searched', query);
+  }
+
   function form(): FormView {
     return fixture.componentInstance as unknown as FormView;
   }
@@ -283,14 +288,10 @@ describe('WaterFormComponent', () => {
         /^Cold Brew, /,
       );
 
-      (form() as unknown as { query: { set(q: string): void } }).query.set(
-        'glac',
-      );
+      search('glac');
       fixture.detectChanges();
       expect(element().querySelectorAll('button.preset').length).toBe(2);
-      (form() as unknown as { query: { set(q: string): void } }).query.set(
-        'xyz',
-      );
+      search('xyz');
       fixture.detectChanges();
       // Custom water stays, and the search can be taken out again.
       expect(element().querySelectorAll('button.preset').length).toBe(1);

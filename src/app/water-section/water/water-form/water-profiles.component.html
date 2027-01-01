@@ -1,0 +1,58 @@
+<ion-header>
+  <app-header>
+    <ion-button header-slot="start" [attr.aria-label]="'CLOSE' | translate" (click)="closed.emit()">
+      <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+    </ion-button>
+    <app-bar-title header-title [title]="'ADD_WATER' | translate" [titleId]="titleId()" [inPane]="inPane()" />
+  </app-header>
+</ion-header>
+<ion-content>
+  <app-list-head
+    [searchName]="'WATER_FORM_PROFILES_SEARCH_COUNT' | translate: { count: presetCount }"
+    [query]="query()"
+    (searched)="query.set($event)"
+  />
+  <div class="presets">
+    <button type="button" class="preset" (click)="picked.emit(null)">
+      @if (!large()) {
+        <app-thumb size="row" icon="beanconqueror-nodo-droplet" />
+      }
+      <span class="preset-text">
+        <span class="preset-name">{{ 'WATER_TYPE_ADD_CUSTOM' | translate }}</span>
+        <span class="visually-hidden">, </span>
+        <span class="preset-line">{{ 'WATER_FORM_CUSTOM_HINT' | translate }}</span>
+      </span>
+      <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+    </button>
+  </div>
+  @for (group of presetGroups(); track group.key) {
+    <app-group-head [label]="group.title" [count]="group.rows.length" [say]="group.said" [level]="inPane() ? 3 : undefined" />
+    <div class="presets">
+      @for (row of group.rows; track row.type) {
+        <button type="button" class="preset" (click)="picked.emit(row.type)">
+          <!-- The drop shows until the picture loads, and where it cannot. -->
+          @if (!large()) {
+            <app-thumb size="row" [icon]="row.icon" [image]="row.image" />
+          }
+          <span class="preset-text">
+            <!-- In its content: the name of a button has to hold the words that it shows. -->
+            <span class="visually-hidden">{{ row.said }}</span>
+            <span class="preset-name" aria-hidden="true">{{ row.name }}</span>
+            @for (line of row.lines; track $index) {
+              <span class="preset-line" aria-hidden="true">{{ line }}</span>
+            }
+          </span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+      }
+    </div>
+  } @empty {
+    <app-empty-state
+      [live]="true"
+      [text]="'WATER_FORM_PROFILES_NONE' | translate: { query: query() }"
+      [action]="'LIST_SEARCH_RESET' | translate"
+      (acted)="resetSearch()"
+    />
+  }
+  <div class="end"></div>
+</ion-content>

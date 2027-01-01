@@ -1148,7 +1148,6 @@
     "ADD_GRAPH": "Añadir gráfico",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "Nombre del gráfico",
             "NOTES": "Notas"
         },
         "UPLOAD": "Subir gráfico",
