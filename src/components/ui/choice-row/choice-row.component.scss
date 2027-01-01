@@ -139,24 +139,24 @@ svg {
 }
 
 // At large text the value starts below the name, with its arrow behind it.
-:host-context(app-section-card.bq-large):host(:not(.strong)) {
-  .choice {
+:host-context(app-section-card.bq-large) {
+  .choice:has(> .text) {
     flex-wrap: wrap;
     row-gap: var(--bq-space-1);
   }
 
   .text {
     display: contents;
-  }
 
-  .label {
-    flex-basis: 100%;
-  }
+    .label {
+      flex-basis: 100%;
+    }
 
-  .value {
-    max-width: calc(100% - 1.25em - var(--bq-space-2));
-    margin-inline-start: 0;
-    text-align: start;
+    .value {
+      max-width: calc(100% - 1.25em - var(--bq-space-2));
+      margin-inline-start: 0;
+      text-align: start;
+    }
   }
 }
 

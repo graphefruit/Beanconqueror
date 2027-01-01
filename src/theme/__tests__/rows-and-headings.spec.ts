@@ -194,6 +194,20 @@ describe('a card of rows and the heading above it', () => {
       );
     });
 
+    it('keeps the value 12 off the bar of a slider at large text, up to the edge of the words', async () => {
+      defineRange();
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(card(slider('Tonhöhe', '1'), 'bq-large'));
+      const value = box(host.querySelector('ion-range > span'));
+      const { shadowRoot } = host.querySelector('ion-range');
+      const barEnd = box(shadowRoot.querySelector('.range-bar')).right + 13;
+      expect(value.left - barEnd).toBeCloseTo(12, 0);
+      expect(value.right).toBeCloseTo(
+        box(host.querySelector('section')).right - 12,
+        0,
+      );
+    });
+
     it('sets a switch beside the first line of its name at large text, in a card only', async () => {
       defineToggle();
       document.documentElement.style.fontSize = '200%';
@@ -258,6 +272,13 @@ describe('a card of rows and the heading above it', () => {
         );
       };
       expect(middleOff(await show(card(row)))).toBeLessThanOrEqual(1);
+
+      // The state of a device is no explanation: the arrow stands in the middle of both.
+      expect(
+        middleOff(
+          await show(card(row.replace('bq-state', 'bq-state bq-state--value'))),
+        ),
+      ).toBeGreaterThan(5);
 
       document.documentElement.style.fontSize = '200%';
       const host = await show(card(row, 'bq-large'));

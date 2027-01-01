@@ -939,14 +939,18 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     ion-item > ion-icon[slot='end'] {
-      --row-sign: 1.25rem;
       margin: 0;
       font-size: var(--row-sign);
       color: var(--bq-text-secondary);
     }
 
-    // Over an explanation the arrow or the sign stands beside the name.
-    ion-item:has(> ion-label > .bq-state) {
+    ion-item:has(> ion-icon[slot='end']) {
+      --row-sign: 1.25rem;
+    }
+
+    // Over an explanation the arrow or the sign stands beside the name, over the state of a
+    // device in the middle of both.
+    ion-item:has(> ion-label > .bq-state):not(:has(.bq-state--value)) {
       &::part(detail-icon),
       > ion-icon[slot='end'] {
         align-self: flex-start;
@@ -1134,7 +1138,8 @@ $bq-page: ':where(.bq-page):is(html *)';
 
       > [slot='end'] {
         position: static;
-        margin-inline-start: var(--bq-space-4);
+        margin-inline: calc(var(--knob-half) + var(--bq-space-3))
+          calc(-1 * var(--knob-half));
       }
     }
   }
@@ -1160,7 +1165,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
-    ion-item:has(> ion-label > .bq-state) {
+    ion-item:has(> ion-label > .bq-state):not(:has(.bq-state--value)) {
       &::part(detail-icon),
       > ion-icon[slot='end'] {
         position: absolute;
@@ -1171,7 +1176,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       &:is([detail='true'], :has(> ion-icon[slot='end'])) > ion-label::before {
         content: '';
         float: inline-end;
-        width: calc(1.25rem + var(--bq-space-3));
+        width: calc(var(--row-sign) + var(--bq-space-3));
         height: var(--name-line);
       }
     }

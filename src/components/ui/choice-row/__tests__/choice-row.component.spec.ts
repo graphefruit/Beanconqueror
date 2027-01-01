@@ -66,6 +66,23 @@ describe('ChoiceRowComponent', () => {
     );
   });
 
+  it('sets the value below the name at large text in a card of settings, the arrow behind it', () => {
+    const card = document.createElement('app-section-card');
+    card.style.cssText = 'display: block; width: 320px';
+    card.append(fixture.nativeElement as HTMLElement);
+    document.body.append(card);
+    const box = (part: string) =>
+      button().querySelector(part).getBoundingClientRect();
+    expect(box('.value').top).toBeLessThan(box('.label').bottom);
+
+    card.classList.add('bq-large');
+
+    expect(box('.value').top).toBeGreaterThanOrEqual(box('.label').bottom);
+    expect(box('.value').left).toBe(box('.label').left);
+    expect(box('svg').left - box('.value').right).toBeLessThan(13);
+    card.remove();
+  });
+
   it('follows the chosen value', async () => {
     fixture.componentInstance.value.set('DD.MM.YYYY');
     fixture.detectChanges();

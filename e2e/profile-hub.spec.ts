@@ -152,7 +152,7 @@ test('a setting higher than the page is jumped to with its name below the head',
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  const name = 'Numeric keyboard for grind setting?';
+  const name = 'Reduce motion';
   await searchField(page).fill(name);
   await hub(page)
     .getByRole('button', { name: `Open ${name} in the settings` })
@@ -161,10 +161,15 @@ test('a setting higher than the page is jumped to with its name below the head',
   await expect(control).toBeFocused();
   const head = await page
     .getByRole('banner')
-    .filter({ hasText: 'Brewing' })
+    .filter({ hasText: 'Appearance' })
     .boundingBox();
   await expect
-    .poll(async () => (await page.getByText(name).boundingBox())!.y)
+    .poll(
+      async () =>
+        (await settingsPage(page)
+          .getByText(name, { exact: true })
+          .boundingBox())!.y,
+    )
     .toBeGreaterThanOrEqual(head!.y + head!.height);
 });
 
