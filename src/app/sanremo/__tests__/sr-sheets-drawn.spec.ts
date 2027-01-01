@@ -88,6 +88,13 @@ describe('Sanremo profile sheets as they are drawn', () => {
       for (const label of labels) {
         expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
         expect(getComputedStyle(label).whiteSpace).toBe('normal');
+        const row = part.place(
+          (label.getRootNode() as ShadowRoot).host.closest('ion-item'),
+        );
+        const { top, bottom } = part.place(label);
+        for (const room of [top - row.top, row.bottom - bottom]) {
+          expect(room).toBeGreaterThanOrEqual(12);
+        }
       }
     });
   }

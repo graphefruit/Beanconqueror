@@ -67,7 +67,7 @@ ion-radio-group ion-item {
 }
 
 ion-radio::part(label) {
-  margin-block: var(--bq-space-2);
+  margin-block: calc(var(--bq-space-1) * 3.25);
   margin-inline-start: var(--bq-space-3);
   white-space: normal;
 }
@@ -97,13 +97,13 @@ ion-footer .sr-foot {
   }
 }
 
-// Something is lost with it: as wide as the main button beside it.
+// The words of both on one line each at 320.
 ion-footer .sr-foot :is(.danger, .danger + .main) {
-  // Their words on one line each at 320.
   --padding-start: var(--bq-space-3);
   --padding-end: var(--bq-space-3);
 }
 
+// Something is lost with it: as wide as the main button beside it.
 ion-footer .sr-foot .danger {
   --color: var(--bq-text-accent);
   --border-color: var(--bq-text-accent);
