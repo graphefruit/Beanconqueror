@@ -1,4 +1,5 @@
 :host {
+  container-type: inline-size;
   display: block;
 }
 
@@ -22,14 +23,6 @@ li {
   + li {
     border-block-start: 1px solid var(--bq-card-line);
   }
-}
-
-:host(.roomy) li {
-  align-content: start;
-  min-block-size: calc(
-    2 * var(--bq-space-3) + 1.3em + var(--bq-leading-caption) * 1em +
-      var(--bq-space-1)
-  );
 }
 
 ion-icon {
@@ -68,7 +61,7 @@ app-busy-mark {
 }
 
 .count,
-.detail {
+.found {
   grid-column: 2;
   margin-block-start: calc(var(--bq-space-1) / 2);
 }
@@ -88,10 +81,20 @@ app-busy-mark {
   }
 }
 
-.detail {
+.found {
+  display: grid;
   font-weight: 600;
   line-height: var(--bq-leading-caption);
   overflow-wrap: break-word;
+
+  > span {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+}
+
+.room {
+  visibility: hidden;
 }
 
 .running,
@@ -124,16 +127,19 @@ app-busy-mark {
   }
 }
 
-// The sign stays beside the name, the state takes the next line.
-// There the word for the state has a line of its own, too.
-:host(.roomy.large-text) li {
-  min-block-size: calc(
-    2 * var(--bq-space-3) + 1.3em + var(--bq-leading-caption) *
-      (1em + var(--bq-type-caption)) + var(--bq-space-1)
-  );
+// On a narrow screen the longest state still fits beside the name, so its row keeps its height.
+@container (max-width: 330px) {
+  .failed .state {
+    font-size: var(--bq-type-label);
+  }
 }
 
+// The sign stays beside the name, the state takes the next line.
 :host(.large-text) {
+  .state {
+    min-block-size: calc(var(--bq-leading-caption) * var(--bq-type-caption));
+  }
+
   .words {
     display: contents;
   }

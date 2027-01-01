@@ -1,5 +1,4 @@
 import {
-  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -33,6 +32,8 @@ export interface StepRow {
   readonly stateKey: string;
   /** A value the step found, below its name. */
   readonly detail?: string;
+  /** What it may find: the highest of them has its room from the start, so nothing moves. */
+  readonly details?: readonly string[];
   /** How far the step is; shown while it runs. */
   readonly count?: { readonly done: number; readonly total: number };
 }
@@ -61,7 +62,6 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
   ],
   host: {
     '[class.large-text]': 'largeText()',
-    '[class.roomy]': 'roomForDetails()',
   },
   styleUrl: './step-list.component.scss',
   template: `
@@ -90,11 +90,18 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
               <app-rest-bar [value]="count.done / count.total" />
             </div>
           }
-          @if (step.detail) {
-            <!-- "0.0 bar" is not turned round in a line from right to left. -->
-            <span class="detail"
-              ><bdi>{{ step.detail }}</bdi></span
-            >
+          @if (step.detail || step.details) {
+            <span class="found">
+              @if (step.detail) {
+                <!-- "0.0 bar" is not turned round in a line from right to left. -->
+                <span class="detail"
+                  ><bdi>{{ step.detail }}</bdi></span
+                >
+              }
+              @for (text of step.details; track text) {
+                <span class="room" aria-hidden="true">{{ text }}</span>
+              }
+            </span>
           }
         </li>
       }
@@ -105,10 +112,6 @@ export class StepListComponent {
   public readonly steps = input.required<readonly StepRow[]>();
   /** The name of the list, where no heading names it. */
   public readonly label = input<string | null>(null);
-  /** Each step has room for its detail from the start, so nothing moves as one comes. */
-  public readonly roomForDetails = input(false, {
-    transform: booleanAttribute,
-  });
 
   protected readonly largeText = largeTextOfApp();
   protected readonly rows = computed(() =>

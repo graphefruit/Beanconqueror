@@ -1,10 +1,16 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { MachineLink } from '../../../../services/machine-link.service';
 import { lagState } from '../../../../stores/preparations/lag-rules';
 import { StopEntry } from '../../../../stores/preparations/machine-rules';
 import { DrawnPart } from '../../../../test-utils/drawn-part';
 import { MachineStopSheetComponent } from '../machine-stop-sheet.component';
+import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { LagTexts } from '../machine-texts';
 
 const SIZES = [
@@ -141,5 +147,95 @@ describe('MachineStopSheetComponent as it is drawn', () => {
         pill.top,
       );
     });
+  }
+});
+
+@Component({
+  imports: [MachineTestSheetComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: `<div class="page" lang="de" [style.width.px]="width()">
+    @if (isOpen()) {
+      <app-machine-test-sheet
+        name="Sanremo YOU"
+        reading="values"
+        [preparation]="preparation"
+      />
+    }
+  </div>`,
+})
+class TestHostComponent {
+  public readonly width = signal(320);
+  /** It reads as soon as it is there. */
+  public readonly isOpen = signal(false);
+  public readonly preparation: IPreparation;
+
+  public constructor() {
+    const preparation = new Preparation();
+    preparation.connectedPreparationDevice.type =
+      PreparationDeviceType.SANREMO_YOU;
+    this.preparation = JSON.parse(JSON.stringify(preparation)) as IPreparation;
+  }
+}
+
+describe('MachineTestSheetComponent as it is drawn', () => {
+  const part = new DrawnPart<TestHostComponent>();
+  let answer: (reachable: string) => void;
+  let report: (values: unknown) => void;
+
+  beforeEach(() =>
+    part.open(TestHostComponent, [
+      { provide: Announcer, useValue: { announce: () => undefined } },
+      {
+        provide: MachineLink,
+        useValue: {
+          reachable: () => new Promise((resolve) => (answer = resolve)),
+          readValues: () => new Promise((resolve) => (report = resolve)),
+        },
+      },
+    ]),
+  );
+  afterEach(() => {
+    part.close();
+    refreshTextScale(document);
+  });
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await part.drawn();
+  }
+
+  const ENDS: [string, string, unknown][] = [
+    ['values', 'ok', { pressure: 10.4, temperature: 117 }],
+    ['no values', 'ok', undefined],
+    ['a machine that is off', 'no', undefined],
+    ['no access to the Wi-Fi', 'blocked', undefined],
+  ];
+  for (const [width, textSize] of SIZES) {
+    for (const [name, reachable, values] of ENDS) {
+      it(`is as high from the start as with ${name}, at ${width} and ${textSize} %`, async () => {
+        await part.resize(width, textSize);
+        refreshTextScale(document);
+        part.host.isOpen.set(true);
+        await settle();
+        const before = part.place('.again').top;
+
+        answer(reachable);
+        await settle();
+        if (reachable === 'ok') {
+          report(values);
+          await settle();
+        }
+
+        expect(part.find('.detail')).toBeTruthy();
+        expect(Math.abs(part.place('.again').top - before)).toBeLessThanOrEqual(
+          1,
+        );
+      });
+    }
   }
 });

@@ -76,7 +76,6 @@ const STATE_KEYS: Record<TestStepState, string> = {
     <ion-content>
       <app-sheet-edge />
       <app-step-list
-        roomForDetails
         [label]="'PREPARATION_MACHINE_TEST_STEPS' | translate"
         [steps]="steps()"
       />
@@ -118,17 +117,35 @@ export class MachineTestSheetComponent {
     () => this.reach() === 'running' || this.read() === 'running',
   );
 
+  /** What to look at first where it does not answer. */
+  private readonly questionKey = computed(() =>
+    machinePageSections(this.preparation().connectedPreparationDevice.type)
+      .link === 'bluetooth'
+      ? 'MACHINE_CONNECT.TEST_ON_AND_NEARBY'
+      : 'MACHINE_CONNECT.TEST_ON_AND_SAME_WIFI',
+  );
+
   protected readonly steps = computed(() =>
     [
       {
         key: 'PREPARATION_MACHINE_TEST_REACHABLE',
         state: this.reach(),
         detail: this.reachDetail(),
+        details: [
+          this.text(this.questionKey()),
+          this.text('LOCAL_NETWORK_REFUSED_TITLE'),
+        ],
       },
       {
         key: READING_KEYS[this.reading()],
         state: this.read(),
         detail: this.detail(),
+        details: [
+          this.text('PREPARATION_MACHINE_TEST_NOTHING'),
+          ...(this.reading() === 'values'
+            ? [this.valuesText({ pressure: 10, temperature: 100 })]
+            : []),
+        ],
       },
     ].map((step) => ({ ...step, stateKey: STATE_KEYS[step.state] })),
   );
@@ -172,15 +189,8 @@ export class MachineTestSheetComponent {
   }
 
   private notReached(): void {
-    const { type } = this.preparation().connectedPreparationDevice;
     this.reach.set('failed');
-    this.reachDetail.set(
-      this.text(
-        machinePageSections(type).link === 'bluetooth'
-          ? 'MACHINE_CONNECT.TEST_ON_AND_NEARBY'
-          : 'MACHINE_CONNECT.TEST_ON_AND_SAME_WIFI',
-      ),
-    );
+    this.reachDetail.set(this.text(this.questionKey()));
     this.say('PREPARATION_MACHINE_TEST_FAILED_REACH');
   }
 
