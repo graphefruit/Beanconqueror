@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { setDarkTheme, settle } from './support/axe';
+import { pressHardwareBack } from './support/back-button';
 import { openBeanChooser } from './support/beans';
 import { showFieldsTab } from './support/brew-form';
 import { answerDiscardQuestion } from './support/discard';
@@ -35,6 +36,13 @@ import { fakeCamera, fakeNfc, openScan } from './support/scan';
  * --bq-button-max-width, sheets are a centred panel no wider than --bq-sheet-max-width,
  * and nothing scrolls sideways. The phone counterpart is phone-landscape.spec.ts.
  */
+
+async function openFields(page: Page): Promise<void> {
+  await showProfileHub(page);
+  await profileHub(page)
+    .getByRole('button', { name: /^Fields / })
+    .click();
+}
 
 async function expectTabletLayout(page: Page): Promise<void> {
   await waitForAnimations(page);
@@ -333,6 +341,95 @@ test('methods: the list beside the detail, a card chooses the method shown', asy
   await expect(page.getByRole('region', { name: second })).toBeVisible();
 });
 
+test('fields: the overview beside what a row opens, which stays with its tab when the tablet is turned', async ({
+  page,
+}) => {
+  const { width, height } = page.viewportSize()!;
+  const across = { width: Math.max(width, height), height: 768 };
+  const upright = { width: 768, height: across.width };
+  await page.setViewportSize(across);
+  await startWithPreparations(page);
+  await openFields(page);
+
+  const list = page.getByRole('button', { name: /^Template / });
+  const row = page.getByRole('button', {
+    name: new RegExp(`^${PREPARATIONS.v60} `),
+  });
+  const pane = page.getByRole('region', { name: PREPARATIONS.v60 });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await expect(
+    page.getByRole('region', { name: 'Choose template, method or bean' }),
+  ).toBeVisible();
+
+  await row.click();
+  await expect(pane).toBeVisible();
+  await expect(row).toHaveAccessibleName(/Shown beside the list\.$/);
+  await expect(row).toBeFocused();
+  // One way back: that of the overview.
+  await expect(back).toHaveCount(1);
+  await showFieldsTab(page, 'Prefill');
+  const { hub, group, outside } = await measureSplit(pane);
+  expect([hub.sideways, group.sideways, outside]).toEqual([false, false, 0]);
+
+  // Upright it stands alone with a Back of its own, to the row it was opened from.
+  await page.setViewportSize(upright);
+  await expect(list).toBeHidden();
+  const tab = (name: string) => pane.getByRole('radio', { name, exact: true });
+  await expect(tab('Prefill')).toBeChecked();
+  await back.click();
+  await expect(row).toBeFocused();
+  await expect(pane).toBeHidden();
+
+  // Opened upright and turned: beside the overview, at the tab it was left at.
+  await row.click();
+  await expect(
+    pane.getByRole('heading', { name: 'Fields', exact: true }),
+  ).toBeFocused();
+  await expect(tab('Form')).toBeChecked();
+  await showFieldsTab(page, 'Card');
+  await page.setViewportSize(across);
+  await expect(list).toBeVisible();
+  await expect(tab('Card')).toBeChecked();
+
+  // The key of Android leaves the overview, not the column first.
+  await pressHardwareBack(page);
+  await expect(page).toHaveURL(/\/home\/profile$/);
+});
+
+test('fields: alone in the place of the overview, the key of Android leads to it first', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await startWithPreparations(page);
+  await openFields(page);
+  const list = page.getByRole('button', { name: /^Template / });
+  await list.click();
+  await expect(list).toBeHidden();
+
+  await pressHardwareBack(page);
+  await expect(list).toBeFocused();
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  await pressHardwareBack(page);
+  await expect(page).toHaveURL(/\/home\/profile$/);
+});
+
+test('fields: opened from the form of a method they stand alone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await startWithPreparations(page);
+  await preparationCardHead(page, PREPARATIONS.v60).click();
+  await page
+    .getByRole('region', { name: PREPARATIONS.v60 })
+    .getByRole('button', { name: 'Edit preparation' })
+    .click();
+  await page.getByRole('button', { name: /^Fields, / }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.v60 }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Template / })).toHaveCount(0);
+});
+
 test('the keys of a warning stand beside each other from the edge of its text', async ({
   page,
 }) => {
@@ -345,7 +442,7 @@ test('the keys of a warning stand beside each other from the edge of its text', 
   // It has fields of its own, in which nothing is prefilled.
   if (wide) {
     await preparationCardHead(page, PREPARATIONS.jebena).click();
-    await page.getByRole('button', { name: /^Fields/ }).click();
+    await page.getByRole('button', { name: /^Fields, / }).click();
   } else {
     await openPreparationDetailRow(page, PREPARATIONS.jebena, /^Fields/);
   }

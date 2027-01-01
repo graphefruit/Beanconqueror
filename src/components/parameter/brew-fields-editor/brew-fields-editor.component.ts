@@ -92,6 +92,8 @@ export class BrewFieldsEditorComponent {
   public readonly follows = input(false);
   /** Changes with every change of a method made beside the tabs. */
   public readonly version = input(0);
+  /** Id of the name, where it names the column of these fields. */
+  public readonly titleId = input<string | null>(null);
   /** Something was changed in a tab; a method changes in place. */
   public readonly changed = output<void>();
   /** Asks for the template, at the tab shown now. */

@@ -1,11 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
+  output,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
 
 import { IonItem, IonLabel, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -18,7 +19,6 @@ import { GroupHeadComponent } from '../../components/ui/group-head/group-head.co
 import { ThumbComponent } from '../../components/ui/thumb/thumb.component';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { appLanguage, appText } from '../../services/i18n/app-language';
-import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import {
   BEAN_FIELD_PAGES,
   beanCardSource,
@@ -44,14 +44,15 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 /**
  * The template first, then the methods that follow it and those with own fields, each with
  * what its form has and what a new brew takes over (`fields`, where the fields of a bean
- * follow), or with how full its card is (`views`). A row opens the fields at the tab of what
- * it says: a method in its dialog, the other pages in the stack of the tab the page is in.
+ * follow), or with how full its card is (`views`). The page opens what a row says and tells
+ * which one it shows beside the list.
  */
 @Component({
   selector: 'app-fields-overview',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.bq-large]': 'large()' },
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     GroupHeadComponent,
     ThumbComponent,
@@ -68,13 +69,14 @@ export class FieldsOverviewComponent {
   private readonly preparations = inject(PreparationStore).entries;
   private readonly settings = inject(SettingsStore).settings;
   private readonly usage = inject(BrewUsageStore);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   protected readonly large = largeTextOfApp();
 
   public readonly mode = input.required<'fields' | 'views'>();
+  /** The row whose fields stand beside the list. */
+  public readonly shown = input<string>();
+  /** A row was pressed: the template, a page of a bean, or the uuid of a method. */
+  public readonly opened = output<string>();
 
   private readonly overview = computed(() =>
     fieldsOverview(this.preparations(), this.language()),
@@ -118,7 +120,6 @@ export class FieldsOverviewComponent {
         label: this.t(label),
         say: this.counted(say, methods.length),
         rows: methods.map((preparation) => ({
-          preparation,
           uuid: preparation.config.uuid,
           name: methodName(preparation, this.t),
           picture: preparationPicture(preparation.type),
@@ -153,18 +154,6 @@ export class FieldsOverviewComponent {
 
   public constructor() {
     addIcons({ listOutline });
-  }
-
-  protected go(page: string): void {
-    void this.router.navigate([page], { relativeTo: this.route });
-  }
-
-  protected open(preparation: DeepReadonly<IPreparation>): void {
-    void this.uiPreparationHelper.editCustomParameters(
-      preparation,
-      undefined,
-      this.mode() === 'views' ? 'card' : 'form',
-    );
   }
 
   /** "Applies to 3 methods"; screen readers hear every name. */

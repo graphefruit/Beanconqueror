@@ -35,6 +35,7 @@ import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
     <app-header
       class="bq-head-goes-on"
       [title]="'FIELDS_TITLE' | translate"
+      [inPane]="beside()"
       [runningName]="head()?.block.name() ?? ''"
       [rolled]="rolled()"
       (runningPressed)="toTop()"
@@ -61,6 +62,8 @@ export class FieldsBarComponent {
   /** The form is being set, so it can be looked at. */
   public readonly previewable = input(false);
   public readonly previewed = output<void>();
+  /** In the column beside the overview, which has the heading of the page. */
+  public readonly beside = input(false);
 
   protected readonly head = headBelowBar(DetailHeadComponent);
   protected readonly rolled = computed(() => this.head()?.rolled());

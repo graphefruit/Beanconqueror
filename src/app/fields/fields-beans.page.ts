@@ -6,11 +6,14 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
+  output,
   signal,
 } from '@angular/core';
 
 import {
   IonBackButton,
+  IonButton,
   IonContent,
   IonHeader,
   IonIcon,
@@ -27,6 +30,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { provideSettingsEditor } from '../../components/parameter/custom-parameter-editor';
+import {
+  FIELDS_PANE_TITLE,
+  FieldsPane,
+} from '../../components/parameter/fields-bar/fields-pane';
 import { ItemButtonDirective } from '../../directive/item-button.directive';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { Announcer } from '../../services/a11y/announcer.service';
@@ -60,6 +67,7 @@ import { SettingsEditor } from '../settings/settings-editor';
     HeaderComponent,
     IonHeader,
     IonBackButton,
+    IonButton,
     IonContent,
     IonIcon,
     IonList,
@@ -78,6 +86,12 @@ export class FieldsBeansPage {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly setting = 'bean_manage_parameters';
+
+  /** In a column of the overview; not set on its own page. */
+  public readonly pane = input<FieldsPane>();
+  /** Back of what stands alone in the place of the overview. */
+  public readonly closed = output<void>();
+  protected readonly paneTitle = FIELDS_PANE_TITLE;
 
   protected readonly page = BEAN_FIELD_PAGES[this.setting];
   protected readonly open = signal(false);

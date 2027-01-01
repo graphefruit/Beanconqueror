@@ -1,6 +1,12 @@
 <ion-header>
-  <app-header [title]="page.title | translate">
-    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/fields" />
+  <app-header [title]="page.title | translate" [titleId]="pane() && paneTitle" [inPane]="pane() === 'beside'">
+    @if (pane() === 'alone') {
+      <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="closed.emit()">
+        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+      </ion-button>
+    } @else if (!pane()) {
+      <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/fields" />
+    }
   </app-header>
 </ion-header>
 <ion-content>

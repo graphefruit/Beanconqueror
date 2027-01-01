@@ -10,6 +10,7 @@ import {
   input,
   model,
   OnInit,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -38,6 +39,10 @@ import {
   MethodFieldsDialog,
 } from '../../../components/parameter/custom-parameter-editor';
 import { FieldsBarComponent } from '../../../components/parameter/fields-bar/fields-bar.component';
+import {
+  FIELDS_PANE_TITLE,
+  FieldsPane,
+} from '../../../components/parameter/fields-bar/fields-pane';
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
@@ -120,6 +125,13 @@ export class PreparationCustomParametersComponent
   public readonly adding = input<Preparation>();
   /** The tab shown, at first "Card" from the page of the views. */
   public readonly tab = model<FieldsTab>('form');
+  /** In a column of the overview; not set in its dialog. */
+  public readonly pane = input<FieldsPane>();
+  /** Back of what stands alone in the place of the overview. */
+  public readonly closed = output<void>();
+  /** Asks for the template in the same column, at the tab shown now. */
+  public readonly templateAsked = output<FieldsTab>();
+  protected readonly paneTitle = FIELDS_PANE_TITLE;
   /**
    * A copy of the dialog's own, which the list changes and stores field by
    * field; it needs the model for its labels.
@@ -181,9 +193,14 @@ export class PreparationCustomParametersComponent
 
   /**
    * The template over the fields of the method, at the same tab. Back from it, the method is
-   * as it was left: same tab, same place, also one that is still being added.
+   * as it was left: same tab, same place, also one that is still being added. Beside the
+   * overview the template takes its column instead.
    */
   protected async openTemplate(): Promise<void> {
+    if (this.pane() === 'beside') {
+      this.templateAsked.emit(this.tab());
+      return;
+    }
     const modal = await this.modalController.create({
       component: FieldsTemplatePage,
       componentProps: { tabInDialog: this.tab() },

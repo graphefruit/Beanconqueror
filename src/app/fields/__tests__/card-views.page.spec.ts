@@ -8,6 +8,7 @@ import de from '../../../assets/i18n/de.json';
 import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { storedPreparation } from '../../../stores/preparations/__tests__/preparation-fixtures';
@@ -51,6 +52,7 @@ describe('CardViewsPage', () => {
           useValue: { settings: signal(settings) },
         },
         { provide: UIPreparationHelper, useValue: { editCustomParameters } },
+        { provide: UIAnalytics, useValue: {} },
       ],
     });
     const translate = TestBed.inject(TranslateService);
