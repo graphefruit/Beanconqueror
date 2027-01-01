@@ -1,5 +1,37 @@
 import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
 
+/** The name of each field. */
+const LABELS: Readonly<Record<string, string>> = {
+  brew_temperature_time: 'BREW_DATA_TEMPERATURE_TIME',
+  brew_time: 'BREW_DATA_TIME',
+  grind_size: 'BREW_DATA_GRIND_SIZE',
+  grind_weight: 'BREW_DATA_GRIND_WEIGHT',
+  note: 'BREW_DATA_NOTES',
+  method_of_preparation: 'BREW_DATA_PREPARATION_METHOD',
+  method_of_preparation_tool: 'BREW_DATA_PREPARATION_METHOD_TOOL',
+  mill: 'BREW_DATA_MILL',
+  mill_speed: 'BREW_DATA_MILL_SPEED',
+  mill_feed: 'BREW_DATA_MILL_FEED',
+  mill_timer: 'BREW_DATA_MILL_TIMER',
+  brew_quantity: 'BREW_DATA_BREW_QUANTITY',
+  target_weight: 'BREW_DATA_TARGET_WEIGHT',
+  bean_type: 'BREW_DATA_BEAN_TYPE',
+  brew_temperature: 'BREW_DATA_BREW_TEMPERATURE',
+  pressure_profile: 'BREW_DATA_PRESSURE_PROFILE',
+  coffee_type: 'BREW_DATA_COFFEE_TYPE',
+  coffee_concentration: 'BREW_DATA_COFFEE_CONCENTRATION',
+  coffee_first_drip_time: 'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
+  coffee_blooming_time: 'BREW_DATA_COFFEE_BLOOMING_TIME',
+  attachments: 'BREW_DATA_ATTACHMENTS',
+  rating: 'BREW_DATA_RATING',
+  set_custom_brew_time: 'BREW_DATA_CUSTOM_BREW_TIME',
+  tds: 'BREW_DATA_TDS',
+  brew_beverage_quantity: 'BREW_DATA_BREW_BEVERAGE_QUANTITY',
+  water: 'BREW_DATA_WATER',
+  bean_weight_in: 'BREW_DATA_BEAN_WEIGHT_IN',
+  vessel: 'BREW_DATA_VESSEL',
+};
+
 export class OrderBrewParameter implements IOrderBrewParameter {
   public before: {
     bean_type: number;
@@ -29,6 +61,7 @@ export class OrderBrewParameter implements IOrderBrewParameter {
     coffee_type: number;
     coffee_concentration: number;
     brew_quantity: number;
+    target_weight: number;
     brew_beverage_quantity: number;
     tds: number;
     rating: number;
@@ -73,12 +106,13 @@ export class OrderBrewParameter implements IOrderBrewParameter {
       coffee_type: 1,
       coffee_concentration: 2,
       brew_quantity: 3,
-      brew_beverage_quantity: 4,
-      tds: 5,
-      rating: 6,
-      note: 7,
-      set_custom_brew_time: 8,
-      attachments: 9,
+      target_weight: 4,
+      brew_beverage_quantity: 5,
+      tds: 6,
+      rating: 7,
+      note: 8,
+      set_custom_brew_time: 9,
+      attachments: 10,
     };
   }
 
@@ -88,63 +122,6 @@ export class OrderBrewParameter implements IOrderBrewParameter {
    * @return The translation label
    */
   public getLabel(_key: string): string {
-    switch (_key) {
-      case 'brew_temperature_time':
-        return 'BREW_DATA_TEMPERATURE_TIME';
-      case 'brew_time':
-        return 'BREW_DATA_TIME';
-      case 'grind_size':
-        return 'BREW_DATA_GRIND_SIZE';
-      case 'grind_weight':
-        return 'BREW_DATA_GRIND_WEIGHT';
-      case 'note':
-        return 'BREW_DATA_NOTES';
-      case 'method_of_preparation':
-        return 'BREW_DATA_PREPARATION_METHOD';
-      case 'method_of_preparation_tool':
-        return 'BREW_DATA_PREPARATION_METHOD_TOOL';
-      case 'mill':
-        return 'BREW_DATA_MILL';
-      case 'mill_speed':
-        return 'BREW_DATA_MILL_SPEED';
-      case 'mill_feed':
-        return 'BREW_DATA_MILL_FEED';
-      case 'mill_timer':
-        return 'BREW_DATA_MILL_TIMER';
-      case 'brew_quantity':
-        return 'BREW_DATA_BREW_QUANTITY';
-      case 'bean_type':
-        return 'BREW_DATA_BEAN_TYPE';
-      case 'brew_temperature':
-        return 'BREW_DATA_BREW_TEMPERATURE';
-      case 'pressure_profile':
-        return 'BREW_DATA_PRESSURE_PROFILE';
-      case 'coffee_type':
-        return 'BREW_DATA_COFFEE_TYPE';
-      case 'coffee_concentration':
-        return 'BREW_DATA_COFFEE_CONCENTRATION';
-      case 'coffee_first_drip_time':
-        return 'BREW_DATA_COFFEE_FIRST_DRIP_TIME';
-      case 'coffee_blooming_time':
-        return 'BREW_DATA_COFFEE_BLOOMING_TIME';
-      case 'attachments':
-        return 'BREW_DATA_ATTACHMENTS';
-      case 'rating':
-        return 'BREW_DATA_RATING';
-      case 'set_custom_brew_time':
-        return 'BREW_DATA_CUSTOM_BREW_TIME';
-      case 'tds':
-        return 'BREW_DATA_TDS';
-      case 'brew_beverage_quantity':
-        return 'BREW_DATA_BREW_BEVERAGE_QUANTITY';
-      case 'water':
-        return 'BREW_DATA_WATER';
-      case 'bean_weight_in':
-        return 'BREW_DATA_BEAN_WEIGHT_IN';
-      case 'vessel':
-        return 'BREW_DATA_VESSEL';
-      default:
-        return _key;
-    }
+    return LABELS[_key] ?? _key;
   }
 }

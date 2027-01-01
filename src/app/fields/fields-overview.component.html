@@ -1,0 +1,49 @@
+@if (mode() === 'fields') {
+  <app-group-head strong icon="beanconqueror-nodo-coffee" [label]="'BREW_DETAIL_TITLE' | translate" />
+}
+<ion-list class="bq-rows" inset>
+  <ion-item button detail="true" lines="none" (click)="go('template')">
+    <app-thumb slot="start" size="small" icon="list-outline" />
+    <ion-label class="ion-text-wrap">
+      {{ 'FIELDS_TEMPLATE' | translate }}
+      @if (template(); as template) {
+        <p class="bq-state bq-state--value">
+          @if (template.all) {
+            <span aria-hidden="true">{{ template.line }}</span
+            ><span class="visually-hidden">{{ template.all }}</span>
+          } @else {
+            {{ template.line }}
+          }
+        </p>
+      }
+    </ion-label>
+  </ion-item>
+</ion-list>
+@for (group of groups(); track group.label) {
+  <app-group-head [label]="group.label" [count]="group.rows.length" [say]="group.say" [level]="mode() === 'fields' ? 3 : undefined" />
+  <ion-list class="bq-rows" inset>
+    @for (row of group.rows; track row.uuid; let last = $last) {
+      <ion-item button detail="true" [lines]="last ? 'none' : 'full'" (click)="open(row.preparation)">
+        <app-thumb slot="start" size="small" [icon]="row.picture.icon" [image]="row.picture.image" />
+        <ion-label class="ion-text-wrap">
+          {{ row.name }}
+          <p class="bq-state bq-state--value">{{ row.line }}</p>
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
+}
+@if (mode() === 'fields') {
+  <app-group-head strong icon="beanconqueror-nodo-coffee-bean" [label]="'BEAN_DETAIL_TITLE' | translate" />
+  <ion-list class="bq-rows" inset>
+    @for (row of beans(); track row.page; let first = $first, last = $last) {
+      <!-- A way from the beans opens the page here (?focus=fields.beans). -->
+      <ion-item button detail="true" [id]="first ? 'fields.beans' : null" [lines]="last ? 'none' : 'full'" (click)="go(row.page)">
+        <ion-label class="ion-text-wrap">
+          {{ row.title | translate }}
+          <p class="bq-state bq-state--value">{{ row.line }}</p>
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
+}

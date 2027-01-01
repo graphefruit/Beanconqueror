@@ -33,7 +33,6 @@ import {
   numberReader,
   parseStepperValue,
   steppedValue,
-  StepperBounds,
   StepperNotation,
 } from './stepper-rules';
 
@@ -114,6 +113,11 @@ export class StepperComponent {
    */
   public readonly longest = input<number | null>(null);
   public readonly step = input(1);
+  /**
+   * Decimals that can be typed, where − and + take coarser steps: at least as
+   * many as `step` has, which is the default.
+   */
+  public readonly decimals = input<number | null>(null);
   /** Where − stops; `min` by default. A typed value may go down to `min`. */
   public readonly stepMin = input<number | null>(null);
   /** The key "Enter" shows on the keyboard: "next" or "done". */
@@ -147,10 +151,16 @@ export class StepperComponent {
   /** What to announce after a change, for the live region of the page. */
   public readonly announce = output<string>();
 
-  private readonly bounds = computed<StepperBounds>(() => ({
+  /** The step a value is rounded to and shown with. */
+  private readonly finest = computed(() => {
+    const decimals = this.decimals();
+    return decimals === null ? this.step() : 10 ** -decimals;
+  });
+  private readonly bounds = computed(() => ({
     min: this.min(),
     max: this.max(),
     step: this.step(),
+    finest: this.finest(),
   }));
   private readonly field =
     viewChild.required<ElementRef<HTMLInputElement>>('field');
@@ -202,15 +212,15 @@ export class StepperComponent {
   /** The last step of a key in a big one, where its digits roll. */
   protected readonly stepped = signal<DigitStep | null>(null);
   /**
-   * Characters of the longest value within the bounds, with the decimals of a
-   * step beside each end: neither a step nor "off" changes the width.
+   * Characters of the longest value within the bounds, with the decimals it can
+   * have beside each end: neither a step, typing nor "off" changes the width.
    */
   protected readonly room = computed(() => {
-    const { min, max, step } = this.bounds();
+    const { min, max, step, finest } = this.bounds();
     const end = Math.max(max, this.longest() ?? max);
     return Math.max(
       this.shown().length,
-      ...[min, min + step, end - step, end].map(
+      ...[min, min + step, min + finest, end - finest, end - step, end].map(
         (value) => this.show(value).length,
       ),
     );
@@ -385,7 +395,7 @@ export class StepperComponent {
       this.notation()?.show(value) ??
       rangeValueText(
         value,
-        this.step(),
+        this.finest(),
         '',
         this.language(),
         this.fixedDecimals(),
@@ -397,7 +407,7 @@ export class StepperComponent {
   private say(value: number): string {
     return (
       this.notation()?.say(value) ??
-      spokenValueText(value, this.step(), this.spokenUnit())
+      spokenValueText(value, this.finest(), this.spokenUnit())
     );
   }
 }

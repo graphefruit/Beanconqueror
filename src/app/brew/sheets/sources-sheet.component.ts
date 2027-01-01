@@ -104,7 +104,7 @@ export const EMPTY_ROLE = 'empty';
           }
         </ion-list>
       </ion-radio-group>
-      <span #end class="end"></span>
+      <span #end class="bq-sheet-end"></span>
     </ion-content>
     @if (keys().length > 0) {
       <app-sheet-keys

@@ -3,6 +3,7 @@
  */
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
+import type { BrewReminders } from '../../stores/brews/reminder-rules';
 import { ICupping } from '../cupping/iCupping';
 import { IFlavor } from '../flavor/iFlavor';
 import { IConfig } from '../objectConfig/iObjectConfig';
@@ -40,6 +41,15 @@ export interface IBrew {
   mill_speed: number;
   /** Bean feed of the grinder, which names no unit; 0 or missing for none. */
   mill_feed?: number;
+  /**
+   * Grams that somebody wants: of the beverage of an espresso, of the water of any other brew.
+   * Missing for none. Nothing stops at them.
+   */
+  target_weight?: number;
+  /** Grams for each gram of the dose, where the target was entered so; never rounded. */
+  target_ratio?: number;
+  /** What the app says in the brew, see remindersOf(); missing where nobody has set any. */
+  reminders?: BrewReminders;
   /**
    * Inherits the used timer settings (), default: 0
    */

@@ -99,6 +99,8 @@ export class CellComponent {
   public readonly scaleLabel = input('');
   /** For a moment beside that button: what the scale shows that is nothing to take, "0 g". */
   public readonly scaleShows = input('');
+  /** Nothing to take from the scale: its button stays where it is, and with the focus, but does nothing. */
+  public readonly scaleDisabled = input(false);
   /** Another count with each value that a device has handed over, for the number to flash. */
   public readonly taken = input<number>();
   /** A short line below the value, e.g. "from the scale". */
@@ -238,6 +240,12 @@ export class CellComponent {
       !(event.target as Element).closest('button, input, textarea, label')
     ) {
       field.focus();
+    }
+  }
+
+  protected pressScale(): void {
+    if (!this.scaleDisabled()) {
+      this.scalePressed.emit();
     }
   }
 

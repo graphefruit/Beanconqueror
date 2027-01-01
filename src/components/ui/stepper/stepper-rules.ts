@@ -7,6 +7,16 @@ export interface StepperBounds {
   min: number;
   max: number;
   step: number;
+  /** The smallest difference a value keeps, where it can be typed finer than `step`. */
+  finest?: number;
+}
+
+/** Steps to, or keeps, a value within the bounds, with the decimals it can have. */
+function bounded(value: number, delta: number, bounds: StepperBounds): number {
+  return steppedRangeValue(value, 'lower', delta, {
+    ...bounds,
+    step: bounds.finest ?? bounds.step,
+  }) as number;
 }
 
 /** How a stepper writes and reads a value that is no plain number, e.g. seconds as "0:06". */
@@ -26,7 +36,7 @@ export function numberReader(language: string): StepperNotation['read'] {
 
 /**
  * The value typed into a stepper, as `read` finds it in the text, kept within
- * its bounds and rounded to the decimals of its step; `null` for "off" (0 or
+ * its bounds and rounded to the decimals it can have; `null` for "off" (0 or
  * the word for off) where the stepper can be switched off; undefined for a text
  * that is no value.
  */
@@ -44,9 +54,7 @@ export function parseStepperValue(
   ) {
     return null;
   }
-  return Number.isFinite(typed)
-    ? (steppedRangeValue(typed, 'lower', 0, bounds) as number)
-    : undefined;
+  return Number.isFinite(typed) ? bounded(typed, 0, bounds) : undefined;
 }
 
 /**
@@ -66,10 +74,5 @@ export function steppedValue(
   if (direction < 0 && canSwitchOff && value <= bounds.min) {
     return null;
   }
-  return steppedRangeValue(
-    value,
-    'lower',
-    direction * bounds.step,
-    bounds,
-  ) as number;
+  return bounded(value, direction * bounds.step, bounds);
 }

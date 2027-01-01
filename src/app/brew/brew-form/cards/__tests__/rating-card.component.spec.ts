@@ -66,6 +66,8 @@ const ownerOf = (uuid: string, ...attachments: string[]): PhotoOwner => ({
       [views]="views()"
       [scale]="scale()"
       [photos]="photos()"
+      [marks]="marks()"
+      [hasBest]="hasBest()"
       [name]="'Kiambu AA'"
       (told)="told.push($event)"
     />
@@ -79,6 +81,8 @@ class HostComponent {
   public readonly views = signal<readonly FieldView[]>(ALL);
   public readonly scale = signal<RatingScale>({ max: 5, step: 1 });
   public readonly photos = signal(ownerOf('one', 'a.jpg'));
+  public readonly marks = signal({ favourite: false, best: false });
+  public readonly hasBest = signal(true);
   public readonly told: Told[] = [];
 }
 
@@ -121,6 +125,41 @@ describe('RatingCardComponent', () => {
     page.host.scale.update((before) => scale ?? before);
     await page.drawn();
   }
+
+  it('marks the brew as a favourite and as the best, and takes that back', async () => {
+    const keys = () => [...page.all<HTMLButtonElement>('.marks button')];
+    const shown = () =>
+      keys().map(
+        (key) =>
+          `${key.textContent.trim()} ${key.ariaPressed} ${key.querySelector<HTMLIonIconElement>('ion-icon').name}`,
+      );
+    expect(shown()).toEqual([
+      'Favorit false heart-outline',
+      'Beste Brühung false trophy-outline',
+    ]);
+
+    keys().forEach((key) => key.click());
+    page.host.marks.set({ favourite: true, best: true });
+    await page.drawn();
+    expect(shown()).toEqual([
+      'Favorit true heart',
+      'Beste Brühung true trophy',
+    ]);
+    keys()[1].click();
+
+    expect(page.host.told).toEqual([
+      { do: 'mark', as: 'favourite', isOn: true },
+      { do: 'mark', as: 'best', isOn: true },
+      { do: 'mark', as: 'best', isOn: false },
+    ]);
+  });
+
+  it('has no key for the best brew where nobody wants to mark that', async () => {
+    page.host.hasBest.set(false);
+    await page.drawn();
+
+    expect(page.all('.marks button').length).toBe(1);
+  });
 
   it('has the stars in the line of its heading, and below that a box for each other field', () => {
     const [heading, last] = [page.find('h2'), stars().at(-1)].map((part) =>
@@ -265,7 +304,8 @@ describe('RatingCardComponent', () => {
 
     expect(page.find('h2').textContent.trim()).toBe('Notizen');
     expect(page.all('app-star-rating, app-stepper')).toEqual([]);
-    expect(page.place('app-cell').top).toBe(page.place('h2').bottom + 6);
+    expect(page.place('.marks').top).toBe(page.place('h2').bottom);
+    expect(page.place('app-cell').top).toBe(page.place('.marks').bottom + 6);
   });
 
   it('tells of a photo that comes or goes, and holds the brew back as one is tapped', async () => {

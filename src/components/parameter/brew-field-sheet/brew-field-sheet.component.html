@@ -26,48 +26,57 @@
         />
       }
       @if (row().inForm) {
-        @if (row().fresh; as fresh) {
-          @if (!list().starts() || fresh.fixed) {
-            <ng-container
-              [ngTemplateOutlet]="fixed"
-              [ngTemplateOutletContext]="{
-                name: 'FIELDS_COLUMN_NEW',
-                value: list().starts() && fresh.on ? 'FIELDS_SHEET_LAST' : 'PREPARATION_FIELDS_PREVIEW_EMPTY',
-                hint: list().starts() ? 'FIELDS_CHOICE_TEMPLATE' : 'FIELDS_SHEET_PREFILL_OFF',
-              }"
-            />
-          } @else {
-            <app-switch-row data-row="fresh" [name]="'FIELDS_SHEET_NEW' | translate" [on]="fresh.on" (switched)="switchTaken('fresh', $event)" />
-          }
-        }
-        @if (row().repeated; as repeated) {
-          @if (repeated.fixed) {
-            <ng-container
-              [ngTemplateOutlet]="fixed"
-              [ngTemplateOutletContext]="{
-                name: 'FIELDS_SHEET_REPEAT',
-                value: repeated.on ? 'FIELDS_SHEET_TAKEN' : 'PREPARATION_FIELDS_PREVIEW_EMPTY',
-                hint: 'FIELDS_CHOICE_TEMPLATE',
-              }"
-            />
-          } @else {
-            <app-switch-row data-row="repeated" [name]="'PREPARATION_FIELD_REPEAT' | translate" [on]="repeated.on" (switched)="switchTaken('repeated', $event)" />
-          }
-        }
-        @if (row().cardLevel; as level) {
-          <button type="button" class="row" data-row="card" aria-haspopup="dialog" (click)="openCard()">
-            <span class="name">{{ 'FIELDS_SHEET_ON_CARD' | translate }}</span>&ngsp;<span class="value">{{ levelNames[level] | translate }}</span>
-            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-          </button>
-        }
-        @if (row().cardNote !== undefined) {
-          <app-switch-row data-row="note" [name]="'FIELDS_SHEET_NOTE_ON_CARD' | translate" [on]="row().cardNote" (switched)="list().switchNoteOnCard($event)" />
-        }
+        <ng-container [ngTemplateOutlet]="chosen" />
       }
     </div>
     <app-move-group [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
+    @if (!row().inForm && !row().formLocked && height() === null) {
+      <!-- The room for what its switch brings, or the sheet would grow and take the switch along. -->
+      <div class="room"><ng-container [ngTemplateOutlet]="chosen" /></div>
+    }
   </div>
 </ion-content>
+
+<!-- What can be chosen for a field of the form. -->
+<ng-template #chosen>
+  @if (row().fresh; as fresh) {
+    @if (!list().starts() || fresh.fixed) {
+      <ng-container
+        [ngTemplateOutlet]="fixed"
+        [ngTemplateOutletContext]="{
+          name: 'FIELDS_COLUMN_NEW',
+          value: list().starts() && fresh.on ? 'FIELDS_SHEET_LAST' : 'PREPARATION_FIELDS_PREVIEW_EMPTY',
+          hint: list().starts() ? 'FIELDS_CHOICE_TEMPLATE' : 'FIELDS_SHEET_PREFILL_OFF',
+        }"
+      />
+    } @else {
+      <app-switch-row data-row="fresh" [name]="'FIELDS_SHEET_NEW' | translate" [on]="fresh.on" (switched)="switchTaken('fresh', $event)" />
+    }
+  }
+  @if (row().repeated; as repeated) {
+    @if (repeated.fixed) {
+      <ng-container
+        [ngTemplateOutlet]="fixed"
+        [ngTemplateOutletContext]="{
+          name: 'FIELDS_SHEET_REPEAT',
+          value: repeated.on ? 'FIELDS_SHEET_TAKEN' : 'PREPARATION_FIELDS_PREVIEW_EMPTY',
+          hint: 'FIELDS_CHOICE_TEMPLATE',
+        }"
+      />
+    } @else {
+      <app-switch-row data-row="repeated" [name]="'PREPARATION_FIELD_REPEAT' | translate" [on]="repeated.on" (switched)="switchTaken('repeated', $event)" />
+    }
+  }
+  @if (row().cardLevel; as level) {
+    <button type="button" class="row" data-row="card" aria-haspopup="dialog" (click)="openCard()">
+      <span class="name">{{ 'FIELDS_SHEET_ON_CARD' | translate }}</span>&ngsp;<span class="value">{{ levelNames[level] | translate }}</span>
+      <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+    </button>
+  }
+  @if (row().cardNote !== undefined) {
+    <app-switch-row data-row="note" [name]="'FIELDS_SHEET_NOTE_ON_CARD' | translate" [on]="row().cardNote" (switched)="list().switchNoteOnCard($event)" />
+  }
+</ng-template>
 
 <!-- &ngsp; keeps the words of a row apart for screen readers. -->
 <ng-template #fixed let-name="name" let-value="value" let-hint="hint">

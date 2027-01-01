@@ -15,9 +15,9 @@
   />
   @if (portions()) {
     @for (size of sizeRows(); track size.id; let index = $index) {
-      <section class="size" role="group" [attr.aria-labelledby]="'bean-freeze-size-' + size.id">
+      <section class="size" role="group" [attr.aria-label]="size.said">
         <div class="size-head">
-          <h2 [id]="'bean-freeze-size-' + size.id" tabindex="-1">{{ size.name }}</h2>
+          <h2 tabindex="-1">{{ size.name }}</h2>
           @if (index > 0) {
             <button type="button" class="remove" [attr.aria-label]="size.remove" (click)="removeSize(index)">
               <ion-icon name="trash-outline" aria-hidden="true" />
@@ -42,8 +42,10 @@
           <app-stepper
             [label]="'BEAN_FREEZE_GRAMS' | translate"
             [value]="size.grams"
-            [min]="1"
-            [max]="gramsMax()"
+            [min]="0.1"
+            [stepMin]="1"
+            [decimals]="1"
+            [max]="rest()"
             unit="g"
             [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
             [language]="language()"
@@ -52,6 +54,12 @@
             (announce)="sayChange($event)"
           />
         </div>
+        @if (storagePerSize()) {
+          <ng-container
+            [ngTemplateOutlet]="storagePick"
+            [ngTemplateOutletContext]="{ id: 'bean-freeze-storage-' + size.id, index, value: size.storageText }"
+          />
+        }
       </section>
     }
     <button type="button" class="more bq-textlink" (click)="addSize()">
@@ -73,19 +81,9 @@
         {{ dateText() }}
       </button>
     </app-field-row>
-    <button type="button" class="bq-pick" aria-haspopup="dialog" id="bean-freeze-storage" (click)="chooseStorage()">
-      <span class="bq-pick-label">{{ 'BEAN_DATA_FROZEN_STORAGE_TYPE' | translate }}</span>
-      <span class="bq-pick-line">
-        <span class="bq-pick-value" [class.empty]="!storageText()">
-          @if (storageText()) {
-            {{ storageText() }}
-          } @else {
-            <span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span>
-          }
-        </span>
-      </span>
-      <ion-icon name="chevron-down-outline" aria-hidden="true" />
-    </button>
+    @if (!storagePerSize()) {
+      <ng-container [ngTemplateOutlet]="storagePick" [ngTemplateOutletContext]="{ id: 'bean-freeze-storage', index: 0, value: storageText() }" />
+    }
     <ion-textarea
       class="bq-field"
       labelPlacement="stacked"
@@ -98,14 +96,12 @@
       (ionInput)="setNote($event)"
     />
     @if (portions() && hasPhotos()) {
-      <ion-toggle
-        class="bq-form-toggle"
-        labelPlacement="start"
-        justify="space-between"
-        [checked]="copyPhotos()"
-        (ionChange)="copyPhotos.set($event.detail.checked)"
-        >{{ 'BEAN_FREEZE_COPY_PHOTOS' | translate }}</ion-toggle
-      >
+      <app-switch-row
+        [name]="'BEAN_FREEZE_COPY_PHOTOS' | translate"
+        [hint]="'BEAN_FREEZE_COPY_PHOTOS_HINT' | translate"
+        [on]="copyPhotos()"
+        (switched)="copyPhotos.set($event)"
+      />
     }
   </div>
   @if (footFlows()) {
@@ -150,4 +146,19 @@
       }
     </div>
   </div>
+</ng-template>
+<ng-template #storagePick let-id="id" let-index="index" let-value="value">
+  <button type="button" class="bq-pick" aria-haspopup="dialog" [id]="id" (click)="chooseStorage(id, index)">
+    <span class="bq-pick-label">{{ 'BEAN_DATA_FROZEN_STORAGE_TYPE' | translate }}</span>
+    <span class="bq-pick-line">
+      <span class="bq-pick-value" [class.empty]="!value">
+        @if (value) {
+          {{ value }}
+        } @else {
+          <span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span>
+        }
+      </span>
+    </span>
+    <ion-icon name="chevron-down-outline" aria-hidden="true" />
+  </button>
 </ng-template>

@@ -73,6 +73,8 @@ const FULL: DraftValues = {
   grind_weight: 18,
   mill_speed: 900,
   mill_feed: 60,
+  target_weight: 250,
+  target_ratio: 13.9,
   mill_timer: 12,
   mill_timer_milliseconds: 340,
   bean_weight_in: 18.2,
@@ -192,8 +194,10 @@ describe('a new brew as it is stored', () => {
       after.types(field, 'emptied');
     }
 
-    expect(valuesOf(before)).toEqual({ ...EMPTY_VALUES, ...UNITS });
-    expect(valuesOf(after)).toEqual({ ...EMPTY_VALUES, ...UNITS });
+    // A brew without a target stores none.
+    const empty = { ...omit(EMPTY_VALUES, DRAFT_KEYS.target_weight), ...UNITS };
+    expect(valuesOf(before)).toEqual(empty);
+    expect(valuesOf(after)).toEqual(empty);
   });
 
   it('has each of several beans once, one that is there first, and what they add up to', () => {
@@ -357,7 +361,15 @@ describe('a new brew, by what nobody could see of it', () => {
     for (const field of DRAFT_FIELDS) {
       expect(valuesOf(full(OWN), without(field)))
         .withContext(field)
-        .toEqual({ ...FULL, ...(!always.includes(field) && emptied(field)) });
+        .toEqual({
+          ...(field === 'target_weight'
+            ? omit(FULL, DRAFT_KEYS.target_weight)
+            : FULL),
+          // A brew without a target stores none.
+          ...(!always.includes(field) &&
+            field !== 'target_weight' &&
+            emptied(field)),
+        });
     }
   });
 

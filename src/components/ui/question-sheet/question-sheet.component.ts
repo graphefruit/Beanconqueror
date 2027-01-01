@@ -20,6 +20,8 @@ export interface QuestionAnswer<T extends string = string> {
   readonly text: string;
   /** What is best done in most cases; it stands above the others in the colour of the app. */
   readonly isMain?: boolean;
+  /** Something is lost with it. */
+  readonly isDanger?: boolean;
 }
 
 /** Its texts are translated. */
@@ -45,7 +47,8 @@ let sheets = 0;
 
 /**
  * Asks something in a sheet of the form of a brew: a title, a sentence below it and two or three
- * answers, side by side as they fit. ✕, back, Escape and a tap beside it are no answer.
+ * answers, one below the other where one of them is the main one, else side by side as they fit.
+ * ✕, back, Escape and a tap beside it are no answer.
  */
 @Component({
   selector: 'app-question-sheet',
@@ -80,14 +83,15 @@ export class QuestionSheetComponent {
   public readonly end = input<AskOptions['end']>();
 
   protected readonly textId = `question-sheet-${++sheets}`;
-  protected readonly answers = computed(() =>
-    this.question().answers.map(({ answer, text, isMain }) => ({
+  protected readonly answers = computed(() => {
+    const { answers } = this.question();
+    const isAlone = answers.some(({ isMain }) => isMain);
+    return answers.map(({ answer, ...look }) => ({
+      ...look,
       press: answer,
-      text,
-      isMain,
-      isAlone: isMain,
-    })),
-  );
+      isAlone,
+    }));
+  });
   private readonly keys = viewChild.required('keys', {
     read: ElementRef<HTMLElement>,
   });

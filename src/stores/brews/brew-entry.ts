@@ -8,6 +8,7 @@ import type { ReferenceOption } from '../graphs/reference-choice-rules';
 import type { PhotoOwner } from '../photo-rules';
 import type { StartStop } from '../preparations/stop-weight-rules';
 import type { BrewDraft, DraftField, FieldContent } from './brew-draft';
+import type { BrewReminders } from './reminder-rules';
 
 /**
  * One brew as a screen holds it, as plain data. What is typed or taken over, what is
@@ -75,6 +76,14 @@ export interface BrewEntry {
   readonly photos: PhotoOwner;
   readonly reference?: ChosenReference;
   readonly place?: IBrewCoordinates;
+  /**
+   * What the app says in the brew. Left out of a stored one as long as nobody changes it: that
+   * keeps what it has, also what this version cannot read.
+   */
+  readonly reminders?: BrewReminders;
+  /** Left out as long as nobody has changed them: a stored brew can have them already. */
+  readonly favourite?: boolean;
+  readonly best?: boolean;
   readonly leftOut: readonly LeftOut[];
   /** The brew that is edited; without the path of its curve once it is recorded anew. */
   readonly stored?: IBrew;
