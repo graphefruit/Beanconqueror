@@ -372,7 +372,9 @@ export class CustomParameterEditor {
   private async backup(): Promise<boolean> {
     this.backedUp = await this.injector
       .get(BackupCommands)
-      .backupBeforeFirstFlatBrewOrder();
+      .backupBeforeFirstFlatBrewOrder((write) =>
+        this.uiAlert.withLoadingSpinner(write, 'MILL_MERGE_BUSY'),
+      );
     if (!this.backedUp) {
       await this.uiAlert.showMessage(
         'BREW_ORDER_BACKUP_FAILED',

@@ -5811,5 +5811,15 @@
         "WAITS_FOR_N_BOTH": "Set the grinder to N, then speed and bean feed go there.",
         "WAITS_FOR_N_SPEED": "Set the grinder to N, then the speed goes there.",
         "WAITS_FOR_N_FEED": "Set the grinder to N, then the bean feed goes there."
+    },
+    "WAIT": {
+        "EXPORT": "Writing the export …",
+        "EXPORT_OF": "Export: {{done}} of {{total}} files",
+        "EXCEL_IMPORT": "Importing the Excel file …",
+        "UPLOAD": "Uploading brews: {{done}} of {{total}}",
+        "UPLOAD_ONE": "Uploading the brew …",
+        "BREW": "Importing the brew …",
+        "BEAN": "Loading the bean …",
+        "PHOTOS": "Adding photos: {{done}} of {{total}}"
     }
 }

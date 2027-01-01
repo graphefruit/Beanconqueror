@@ -5811,5 +5811,15 @@
         "WAITS_FOR_N_BOTH": "Stell die Mühle auf N, dann gehen Drehzahl und Bohnenzufuhr hin.",
         "WAITS_FOR_N_SPEED": "Stell die Mühle auf N, dann geht die Drehzahl hin.",
         "WAITS_FOR_N_FEED": "Stell die Mühle auf N, dann geht die Bohnenzufuhr hin."
+    },
+    "WAIT": {
+        "EXPORT": "Export wird geschrieben …",
+        "EXPORT_OF": "Export: {{done}} von {{total}} Dateien",
+        "EXCEL_IMPORT": "Excel-Datei wird übernommen …",
+        "UPLOAD": "Brühungen hochladen: {{done}} von {{total}}",
+        "UPLOAD_ONE": "Brühung wird hochgeladen …",
+        "BREW": "Brühung wird übernommen …",
+        "BEAN": "Bohne wird geladen …",
+        "PHOTOS": "Fotos übernehmen: {{done}} von {{total}}"
     }
 }

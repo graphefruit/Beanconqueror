@@ -63,6 +63,8 @@ export function createMockUIAlert(): jasmine.SpyObj<any> {
     'hideLoadingSpinner',
     'setLoadingSpinnerMessage',
     'setLoadingProgress',
+    'showLoadingCount',
+    'setLoadingCount',
     'showMessage',
   ]);
 }
