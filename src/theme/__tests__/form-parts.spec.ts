@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  input,
   signal,
   ViewEncapsulation,
 } from '@angular/core';
@@ -24,10 +25,11 @@ import { DrawnPart } from '../../test-utils/drawn-part';
 @Component({
   selector: 'async-image',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  inputs: ['filePath'],
   template: '',
 })
-class PictureComponent {}
+class PictureComponent {
+  public readonly filePath = input('');
+}
 
 /** The parts of a form, as a page of the app draws them. */
 @Component({

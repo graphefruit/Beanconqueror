@@ -271,13 +271,16 @@ textarea.value {
     &[data-text]::after {
       content: attr(data-text) ' ';
       visibility: hidden;
-      overflow-wrap: break-word;
     }
   }
 }
 
 :host(.note-field) .figure:has(textarea) {
   @include field-box.note;
+
+  &[data-text]::after {
+    overflow-wrap: break-word;
+  }
 }
 
 // Where a neighbour makes the box higher they stay right below their name, as in

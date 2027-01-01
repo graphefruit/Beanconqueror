@@ -983,7 +983,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       // Above the word, and beside it where the key has the width.
       ion-icon {
         font-size: 1.5rem;
-        margin-inline: clamp(0px, (7rem - 100%) * 999, (100% - 1.5rem) / 2);
+        margin-inline: clamp(0%, (7rem - 100%) * 999, (100% - 1.5rem) / 2);
       }
     }
 

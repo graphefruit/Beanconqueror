@@ -227,7 +227,7 @@ describe('CellGridComponent', () => {
   it('moves no box for a long text, neither while it is typed nor as the field is left: it wraps', async () => {
     host.names.set(['Type', 'Dose']);
     await render();
-    const field = element().querySelector('input');
+    const field = element().querySelector('textarea');
     const [box] = boxes();
     field.focus();
     field.value = 'Doppelter Ristretto mit viel Milch';
