@@ -117,19 +117,20 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 700 });
     await openForm(page);
     await brewIt(page);
-    // The sheets end exactly on the edge of their keys then.
+    // The sheets end exactly on the edge of their keys then. Asked until they have come to
+    // rest: one that still grows as it is scrolled has something below its keys again.
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '131%';
     });
 
     await key(page, 'Units and calculator').click();
     await expect(title(page)).toHaveText('Units and calculator');
-    expect(await isLinedAtItsEnd(page)).toBe(false);
+    await expect.poll(() => isLinedAtItsEnd(page)).toBe(false);
     await page.keyboard.press('Escape');
 
     await key(page, 'Calculate Brix to TDS').click();
     await expect(title(page)).toHaveText('Calculate Brix to TDS');
-    expect(await isLinedAtItsEnd(page)).toBe(false);
+    await expect.poll(() => isLinedAtItsEnd(page)).toBe(false);
   });
 }
 

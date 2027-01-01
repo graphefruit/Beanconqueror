@@ -10,10 +10,16 @@ import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import { BrewEntryEditor } from '../brew-form/brew-entry-editor';
 import { BrewFormSources } from '../brew-form/brew-form-sources';
 import { beansOfOpenBrew } from './beans-of-brew';
+import { setUpFirst } from './first-one';
 import type { SheetOpener } from './sheet-opener';
 
 /** The bean of a brew, or another one in the place of one of several. */
 export const open: SheetOpener = async ({ bean: at = 0, above }) => {
+  const first = setUpFirst('bean');
+  if (first) {
+    await first;
+    return undefined;
+  }
   const editor = inject(BrewEntryEditor);
   const chooser = inject(EntityChooser);
   const { beans: stored } = inject(BrewFormSources).choice();
@@ -56,10 +62,11 @@ export const open: SheetOpener = async ({ bean: at = 0, above }) => {
     above,
   );
   if (chosen?.pressed === 'another') {
-    await addAnother(above);
+    return addAnother(above);
   } else if (chosen?.pressed === 'remove') {
     editor.removeBean(at);
   } else if (chosen) {
     editor.chooseBean(chosen.uuids[0], at);
   }
+  return undefined;
 };

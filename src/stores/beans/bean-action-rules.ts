@@ -53,6 +53,11 @@ function entry(
 }
 
 const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
+const REBUY = entry(
+  A.REPEAT,
+  'BEAN_ACTION_REBUY',
+  'beanconqueror-nodo-shopping-bag-plus',
+);
 const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'beanconqueror-nodo-coffee');
 const FREEZE = entry(
   A.FREEZE,
@@ -86,15 +91,43 @@ export function mainAction(
   return freezeEnabled && isFrozen(bean) ? UNFREEZE : BREW;
 }
 
+/** A key of an opened card, as `app-card-actions` takes it. */
+export interface BeanKey {
+  readonly id: BeanRole;
+  readonly label: string;
+  readonly icon?: string;
+  readonly iconOnly?: true;
+  readonly primary?: true;
+}
+
 /**
- * The bar of an opened card before its "…": edit and the main action, the
- * same places on every card. Deleting never has a place of its own.
+ * The keys of an opened card before its "…": buying the bean again, in red the main action
+ * of its state, and editing as a symbol. The card of a bag of `portions` only buys it again,
+ * as each portion has its own. Deleting never has a place of its own.
  */
-export function beanBar(
+export function beanKeys(
   bean: MenuBean,
   freezeEnabled: boolean,
-): BeanActionEntry[] {
-  return [EDIT, mainAction(bean, freezeEnabled)];
+  portions = false,
+): BeanKey[] {
+  const main = mainAction(bean, freezeEnabled);
+  const rebuy: BeanKey = {
+    id: REBUY.role,
+    label: REBUY.translationKey,
+    icon: REBUY.icon,
+  };
+  return portions
+    ? [rebuy]
+    : [
+        rebuy,
+        { id: main.role, label: main.translationKey, primary: true },
+        {
+          id: EDIT.role,
+          label: EDIT.translationKey,
+          icon: 'pencil-outline',
+          iconOnly: true,
+        },
+      ];
 }
 
 /** The main action of each state first, the rest by use. */
@@ -135,14 +168,7 @@ export function beanMenu(
     [entry(A.DETAIL, 'DETAIL', 'list-outline'), context.inDetail !== true],
     [EDIT, context.inDetail !== true],
     [BREW, brewable(bean)],
-    [
-      entry(
-        A.REPEAT,
-        'BEAN_ACTION_REBUY',
-        'beanconqueror-nodo-shopping-bag-plus',
-      ),
-      true,
-    ],
+    [REBUY, true],
     [
       entry(A.REPEAT_LAST_OR_BEST_BREW, 'REPEAT_LAST_BREW', 'repeat-outline'),
       context.hasActiveBrews,

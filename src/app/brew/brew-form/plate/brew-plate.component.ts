@@ -8,30 +8,25 @@ import {
   viewChild,
 } from '@angular/core';
 
+import type { BrewChoices } from '../head/bean-amounts';
+import { BrewChoicesComponent } from '../head/brew-choices.component';
 import type { Told } from '../told';
-import { BrewStripComponent } from './brew-strip.component';
-import type { ChosenView } from './chosen-view';
 import { GrindRowComponent } from './grind-row.component';
 import type { GrindView } from './grind-view';
 import { hasBox } from './plate-number-rules';
 import { RecipeRowComponent } from './recipe-row.component';
 import type { RecipeView } from './recipe-view';
-import type { StripBean } from './strip-rules';
 
 /** The dark head of the form until the shot is over: what is brewed, how fine and how much. */
 @Component({
   selector: 'app-brew-plate',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrewStripComponent, GrindRowComponent, RecipeRowComponent],
-  host: { class: 'bq-on-head' },
+  imports: [BrewChoicesComponent, GrindRowComponent, RecipeRowComponent],
   templateUrl: './brew-plate.component.html',
   styleUrl: './brew-plate.component.scss',
 })
 export class BrewPlateComponent {
-  public readonly beans = input.required<readonly StripBean[]>();
-  public readonly method = input.required<ChosenView>();
-  /** Left out where the brew has no such field. */
-  public readonly mill = input<ChosenView>();
+  public readonly choices = input.required<BrewChoices>();
   /** Left out where the brew has no such field, or where it stands somewhere else. */
   public readonly grind = input<GrindView>();
   public readonly recipe = input.required<RecipeView>();

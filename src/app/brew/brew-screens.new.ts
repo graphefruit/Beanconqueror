@@ -17,3 +17,6 @@ export const baristaPage = () =>
   );
 
 export const asksToKeep: boolean = true;
+
+/** Its rows lead to what is missing. */
+export const needsSetup: boolean = false;

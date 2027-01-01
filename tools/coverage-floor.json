@@ -2,7 +2,6 @@
   "src/app/app.component.ts": 173,
   "src/app/baristamode/baristamode.page.ts": 1,
   "src/app/baristamode/baristamode.routes.ts": 2,
-  "src/app/beans/bean-popover-list/bean-popover-list.component.ts": 5,
   "src/app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component.ts": 5,
   "src/classes/brew/baristamodeBrew.ts": 30,
   "src/classes/devices/argosThermometer.ts": 9,

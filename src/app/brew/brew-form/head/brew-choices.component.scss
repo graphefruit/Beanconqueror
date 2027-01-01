@@ -1,0 +1,92 @@
+// One card with hairlines between its rows, on the dark head as well as on the page.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.rows,
+.beans {
+  display: grid;
+  gap: calc(var(--bq-space-1) / 4);
+  min-width: 0;
+}
+
+.rows {
+  overflow: hidden;
+  border-radius: var(--brew-rows-corner, var(--bq-radius-tile));
+  background: var(--brew-rows-line, var(--bq-card-line));
+}
+
+.bean-row,
+.sums {
+  min-width: 0;
+  background: var(--bq-surface-card);
+  color: var(--bq-text-primary);
+}
+
+.amounts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-3);
+}
+
+.sums {
+  padding: calc(var(--bq-space-1) * 2.5) var(--bq-space-3);
+  font-size: var(--bq-type-caption);
+  line-height: 1.4;
+  color: var(--bq-text-secondary);
+
+  p {
+    margin: 0;
+  }
+
+  b {
+    font-size: var(--bq-type-value);
+    font-weight: 600;
+    color: var(--bq-text-primary);
+    white-space: nowrap;
+  }
+}
+
+// Below a single bean it belongs to the two weights.
+.sums.of-one {
+  margin-block-start: calc(var(--bq-space-1) / -4);
+  padding-block-start: 0;
+}
+
+.together {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 calc(var(--bq-space-1) * 3.5);
+}
+
+.first {
+  flex: 1 1 auto;
+}
+
+@container (width < 20em) {
+  .amounts {
+    padding-inline: var(--bq-space-2);
+  }
+
+  .first {
+    flex-basis: 100%;
+  }
+}
+
+@container (width < 15.25em) {
+  .amounts {
+    grid-auto-flow: row;
+    padding-inline: var(--bq-space-3);
+  }
+}
+
+@media (forced-colors: active) {
+  .rows {
+    border: 2px solid CanvasText;
+    background: CanvasText;
+  }
+}
