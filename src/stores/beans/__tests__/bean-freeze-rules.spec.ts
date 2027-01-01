@@ -405,6 +405,38 @@ describe('bean-freeze-rules', () => {
       expect([plan.update?.weight, plan.update?.cost]).toEqual([0, 0]);
     });
 
+    it('keeps no trace of a gram in a used up bag with photos', () => {
+      const plan = portionsFreezePlan(
+        stored({ weight: 18.24, cost: 10, attachments: ['bag.jpg'] }),
+        {
+          sizes: [{ count: 1, grams: 18.2 }],
+          fields: FIELDS,
+          brewedGrams: 0,
+          brews: 0,
+        },
+        IDS(),
+      );
+      expect(plan.end).toBe('emptied');
+      expect([plan.update?.weight, plan.update?.cost]).toEqual([0, 0]);
+      expect(plan.add[0].weight).toBe(18.24);
+    });
+
+    it('freezes no more than the brews left, to the hundredth', () => {
+      const plan = portionsFreezePlan(
+        stored(),
+        {
+          sizes: [{ count: 1, grams: 18.3 }],
+          fields: FIELDS,
+          brewedGrams: 231.75,
+          brews: 12,
+        },
+        IDS(),
+      );
+      expect(plan.end).toBe('archive');
+      expect(plan.add[0].weight).toBe(18.25);
+      expect(plan.update?.weight).toBe(231.75);
+    });
+
     it('freezes nothing that is not in the bag', () => {
       const over = { sizes: [{ count: 9, grams: 25 }], fields: FIELDS };
       expect(

@@ -16,36 +16,51 @@ function rounded(value: number, digits: number): number {
   return Number.isFinite(number) ? +number.toFixed(digits) : 0;
 }
 
+/** Keeps what was weighed and drops only the noise of a floating point sum. */
+const WEIGHT_DIGITS = 6;
+
 /**
  * The bags of the given grams and the rest of the bean. The bags get the
  * cost and green bean weight in proportion to their weight, the rest gets
- * what is left, so the sums stay those of the bean, also when the rest
- * weighs nothing.
+ * what is left, never less than nothing, so the sums stay those of the bean,
+ * also when the rest weighs nothing. `usedUp` are the grams there were for
+ * bags that take all of them: counted to one digit they may differ by a
+ * trace, which the last bag takes or leaves.
  */
 export function splitBean(
   bean: BeanAmount,
   grams: readonly number[],
+  usedUp?: number,
 ): { rest: BeanAmount; bags: BeanAmount[] } {
   const weights = grams.map((gram) => +Number(gram).toFixed(1));
-  const left = () => bean.weight - weights.reduce((a, b) => a + b, 0);
-  // What is left is counted to one digit, which may round a finer weight up:
-  // the last bag takes only what there is.
-  if (left() < 0 && left() > -0.1) {
-    weights[weights.length - 1] += left();
+  const sum = () => weights.reduce((a, b) => a + b, 0);
+  const trace = (usedUp ?? Math.min(bean.weight, sum())) - sum();
+  if (weights.length > 0 && Math.abs(trace) < 0.1) {
+    weights[weights.length - 1] += trace;
   }
-  const bags = weights.map((weight) => ({
-    weight: rounded(weight, 2),
-    cost: rounded((bean.cost * weight) / bean.weight, 2),
-    greenWeight: rounded((bean.greenWeight * weight) / bean.weight, 2),
-  }));
-  const sum = (key: keyof BeanAmount) =>
-    bags.reduce((total, bag) => total + bag[key], 0);
-  const rest: BeanAmount = {
-    weight: rounded(left(), 2),
-    cost: rounded(bean.cost - sum('cost'), 2),
-    greenWeight: rounded(bean.greenWeight - sum('greenWeight'), 2),
+  const shared = (total: number) => {
+    let left = rounded(total, 2);
+    const shares = weights.map((weight) => {
+      const share = Math.min(rounded((total * weight) / bean.weight, 2), left);
+      left = rounded(left - share, 2);
+      return share;
+    });
+    return { shares, left };
   };
-  return { rest, bags };
+  const cost = shared(bean.cost);
+  const greenWeight = shared(bean.greenWeight);
+  return {
+    rest: {
+      weight: rounded(bean.weight - sum(), WEIGHT_DIGITS),
+      cost: cost.left,
+      greenWeight: greenWeight.left,
+    },
+    bags: weights.map((weight, index) => ({
+      weight: rounded(weight, WEIGHT_DIGITS),
+      cost: cost.shares[index],
+      greenWeight: greenWeight.shares[index],
+    })),
+  };
 }
 
 /**

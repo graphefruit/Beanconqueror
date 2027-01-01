@@ -207,6 +207,9 @@ export function portionsFreezePlan(
   const split = splitBean(
     { weight: amount(bean.weight), cost: amount(bean.cost), greenWeight },
     input.sizes.flatMap((size) => Array<number>(size.count).fill(size.grams)),
+    totals.left === 0
+      ? amount(bean.weight) - amount(input.brewedGrams)
+      : undefined,
   );
   const group = bean.frozenGroupId || ids.group();
   const storages = input.sizes.flatMap((size) =>
