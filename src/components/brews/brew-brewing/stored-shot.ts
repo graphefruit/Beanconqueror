@@ -12,7 +12,7 @@ export async function loadStoredShot(
   session: Pick<BrewSession, 'load'>,
   app: {
     readonly flowReader: Pick<FlowProfileReader, 'read'>;
-    readonly uiToast: Pick<UIToast, 'showInfoToast'>;
+    readonly uiToast: Pick<UIToast, 'showErrorToast'>;
   },
 ): Promise<void> {
   const flow =
@@ -22,7 +22,7 @@ export async function loadStoredShot(
           `brews/${brew.config.uuid}_flow_profile.json`,
         );
   if (!flow && brew.flow_profile !== '') {
-    void app.uiToast.showInfoToast('BREW_GRAPH_NOT_READ');
+    void app.uiToast.showErrorToast('BREW_GRAPH_NOT_READ');
   }
   // Somebody can have entered another one by now. The form has all else that is stored of it.
   const { brew_time: seconds, brew_time_milliseconds: milliseconds } = brew;

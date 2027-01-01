@@ -361,7 +361,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private async loadReference(path: string): Promise<boolean> {
     const flow = await this.flowReader.read(path);
     if (!flow) {
-      void this.uiToast.showInfoToast('REFERENCE_GRAPH_NOT_READ');
+      void this.uiToast.showErrorToast('REFERENCE_GRAPH_NOT_READ');
       return false;
     }
     this.reference_profile_raw = flow;

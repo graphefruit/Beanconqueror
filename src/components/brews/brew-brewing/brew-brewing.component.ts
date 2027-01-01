@@ -904,7 +904,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
     const session = this.session();
     this.tellsStart = onStart;
     if (STARTS.includes(action) && session.busy()?.why === 'machine') {
-      void this.uiToast.showInfoToast('BREW_BAR.LOOKING_FOR_MACHINE');
+      void this.uiToast.showNoteToast('BREW_BAR.LOOKING_FOR_MACHINE');
       return;
     }
     session.press(action);
@@ -1497,7 +1497,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit, OnDestroy {
             'Got Refractometer Read - Set new value:' + this.data.tds,
           );
           await this.uiAlert.hideLoadingSpinner();
-          this.uiToast.showInfoToastBottom('REFRACTOMETER.READ_END');
+          this.uiToast.showInfoToast('REFRACTOMETER.READ_END');
           this.checkChanges();
         });
     }

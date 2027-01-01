@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+// Drawn 36 high, touched on 44: 4 more on every side, where the ring of the focus
+// lies, one pixel off the red.
+button {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  margin-inline-start: calc(var(--bq-space-1) * -1);
+  padding: 0 calc(var(--bq-space-1) * 4.25);
+  border-radius: var(--bq-radius-pill);
+  border: 0;
+  background: none;
+  color: var(--ion-color-accent-contrast);
+  font: inherit;
+  font-size: var(--bq-type-head-save);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: var(--bq-space-1);
+    z-index: -1;
+    border-radius: var(--bq-radius-pill);
+    background: var(--ion-color-accent);
+  }
+
+  &:active::before {
+    background: var(--ion-color-accent-shade);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+// The word holds the width, so nothing moves in the head.
+.done .word {
+  opacity: 0;
+}
+
+ion-icon {
+  width: var(--bq-space-6);
+  height: var(--bq-space-6);
+  color: inherit;
+}
+
+// Over the word, which fades behind it once it takes longer than a second.
+.ring {
+  width: calc(var(--bq-space-1) * 4.5);
+  height: calc(var(--bq-space-1) * 4.5);
+  color: inherit;
+  opacity: 0;
+  animation: ring-comes var(--motion-fast) 1s forwards;
+}
+
+button:has(.ring) .word {
+  animation: word-fades var(--motion-fast) 1s forwards;
+}
+
+@keyframes ring-comes {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes word-fades {
+  to {
+    opacity: 0.35;
+  }
+}

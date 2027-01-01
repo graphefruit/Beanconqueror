@@ -23,7 +23,6 @@ import { CellComponent } from '../cell.component';
     [style.width.px]="width()"
   >
     <app-cell
-      box
       [label]="label()"
       [(value)]="value"
       [kind]="kind()"
@@ -69,7 +68,7 @@ class HostComponent {
   public readonly key = signal(false);
 }
 
-describe('CellComponent as a box', () => {
+describe('CellComponent, as it looks', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
 
@@ -230,12 +229,37 @@ describe('CellComponent as a box', () => {
 
     await type('Sweet\nlong\nfinish');
     const lines3 = height();
-    expect(lines3).toBeCloseTo(6 + 17.55 + 3 * 22.4 + 5, 0);
+    expect(lines3).toBeCloseTo(6 + 17.55 + 3 * 24.65 + 5, 0);
     expect(field().scrollHeight).toBeLessThanOrEqual(field().clientHeight);
 
     // A line that is begun has its room before a letter stands in it.
     await type('Sweet\nlong\nfinish\n');
-    expect(height() - lines3).toBeCloseTo(22.4, 0);
+    expect(height() - lines3).toBeCloseTo(24.65, 0);
+
+    const look = getComputedStyle(field());
+    expect([look.fontSize, look.fontWeight]).toEqual(['17px', '400']);
+  });
+
+  it('shows the whole of a long name until it is typed in, then the field in its place', async () => {
+    host.kind.set('text');
+    host.value.set('Ethiopia Gesha Village Lot 74');
+    await render();
+    const copy = () => getComputedStyle(find('.figure'), '::after');
+    const lines = height();
+    expect(lines).toBeGreaterThan(70);
+    expect(copy().visibility).toBe('visible');
+    expect(getComputedStyle(field()).opacity).toBe('0');
+
+    field().focus();
+    expect(copy().visibility).toBe('hidden');
+    expect(getComputedStyle(field()).opacity).toBe('1');
+    expect(height()).toBe(lines);
+
+    // Empty it shows what belongs in it.
+    await type('');
+    field().blur();
+    expect(getComputedStyle(field()).opacity).toBe('1');
+    expect(height()).toBe(56);
   });
 
   it('says what belongs in an empty field, "–" by default', async () => {
@@ -265,6 +289,33 @@ describe('CellComponent as a box', () => {
     await render();
     expect(note().textContent.trim()).toBe('Please enter a name.');
     expect(field().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('says what is wrong below the box, with a sign and a red edge, and moves nothing in it', async () => {
+    const accent = 'rgb(158, 45, 69)';
+    const value = () => find('.value').getBoundingClientRect();
+    const before = value();
+    host.error.set('NAME_MISSING');
+    await render();
+    const box = find('.parts');
+    const note = find('.note');
+
+    expect(value()).toEqual(before);
+    expect(box.getBoundingClientRect().height).toBe(56);
+    expect(getComputedStyle(box).borderTopColor).toBe(accent);
+    expect(note.getBoundingClientRect().top).toBeCloseTo(
+      box.getBoundingClientRect().bottom + 4,
+      0,
+    );
+    expect(getComputedStyle(note).color).toBe(accent);
+    expect(note.querySelector('ion-icon')?.getAttribute('name')).toBe(
+      'warning-outline',
+    );
+
+    field().focus();
+    await render();
+    expect(getComputedStyle(box).outlineWidth).toBe('3px');
+    expect(getComputedStyle(find('app-cell')).outlineStyle).toBe('none');
   });
 
   it('marks a value that is new with a line, which moves nothing', async () => {

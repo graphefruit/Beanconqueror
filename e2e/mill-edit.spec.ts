@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { dialogsClosed } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import {
   createMillDataSet,
   ELECTRIC_NOTE,
@@ -100,12 +101,10 @@ test('closing asks before dropping changes, and closes at once without them', as
   await millBarAction(page, MILLS.hand, 'Edit');
   await millField(page, 'Name').fill('Dropped');
   await pressHardwareBack(page);
-  const question = page.getByRole('alertdialog');
-  await question.getByRole('button', { name: 'No', exact: true }).click();
-  await expect(question).toHaveCount(0);
+  await answerDiscardQuestion(page, 'Keep editing');
   await expect(millField(page, 'Name')).toHaveValue('Dropped');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
   await expect(millCard(page, MILLS.hand)).toBeVisible();
   expect(await storedMills(page)).toEqual(data.MILL);

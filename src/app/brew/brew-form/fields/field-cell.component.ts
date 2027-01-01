@@ -65,7 +65,14 @@ function isInWords({ key, text }: FieldView): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CellComponent, TranslatePipe],
   templateUrl: './field-cell.component.html',
-  styles: ':host { display: contents; }',
+  // A note is as large as the values around it.
+  styles: `
+    :host {
+      display: contents;
+      --bq-type-note: var(--bq-type-input);
+      --bq-leading-note: var(--bq-leading-caption);
+    }
+  `,
 })
 export class FieldCellComponent {
   private readonly injector = inject(Injector);

@@ -87,7 +87,10 @@ describe('MachineSanremoSectionComponent', () => {
   let machineThere: boolean;
   let modals: FakeModals;
   let writes: { param: jasmine.Spy };
-  let toast: { showInfoToast: jasmine.Spy };
+  let toast: Record<
+    'showInfoToast' | 'showNoteToast' | 'showErrorToast',
+    jasmine.Spy
+  >;
   let navigateForward: jasmine.Spy;
   let use: jasmine.Spy;
   let release: jasmine.Spy;
@@ -128,6 +131,8 @@ describe('MachineSanremoSectionComponent', () => {
     };
     toast = {
       showInfoToast: jasmine.createSpy('showInfoToast').and.resolveTo(),
+      showNoteToast: jasmine.createSpy('showNoteToast').and.resolveTo(),
+      showErrorToast: jasmine.createSpy('showErrorToast').and.resolveTo(),
     };
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     release = jasmine.createSpy('release');
@@ -309,7 +314,7 @@ describe('MachineSanremoSectionComponent', () => {
     await settle(fixture);
     expect(modals.created.length).toBe(0);
     expect(device.sendYoumodCommand).not.toHaveBeenCalled();
-    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(toast.showNoteToast).toHaveBeenCalledOnceWith(
       'SANREMO_MACHINE_CARE_NOT_DETECTED',
     );
   });
@@ -340,7 +345,7 @@ describe('MachineSanremoSectionComponent', () => {
       .click();
     await settle(fixture);
 
-    expect(toast.showInfoToast).toHaveBeenCalledWith(
+    expect(toast.showErrorToast).toHaveBeenCalledWith(
       'PREPARATION_DEVICE.SANREMO_YOU_ERROR.UNREACHABLE',
     );
   });
@@ -436,7 +441,7 @@ describe('MachineSanremoSectionComponent', () => {
       kind: 'eco',
       mode: 'coffeeEco',
     });
-    expect(toast.showInfoToast).toHaveBeenCalledWith(
+    expect(toast.showErrorToast).toHaveBeenCalledWith(
       'PREPARATION_DEVICE.SANREMO_YOU_ERROR.BREWING',
     );
   });
@@ -453,7 +458,7 @@ describe('MachineSanremoSectionComponent', () => {
 
     expect(modals.created.length).toBe(0);
     expect(device.sendYoumodCommand).not.toHaveBeenCalled();
-    expect(toast.showInfoToast).toHaveBeenCalledWith(
+    expect(toast.showNoteToast).toHaveBeenCalledWith(
       'SANREMO_MACHINE_CARE_STANDBY',
     );
 
@@ -496,7 +501,7 @@ describe('MachineSanremoSectionComponent', () => {
     await settle(fixture);
     expect(modals.created.length).toBe(0);
     expect(navigateForward).not.toHaveBeenCalled();
-    expect(toast.showInfoToast.calls.allArgs()).toEqual([
+    expect(toast.showNoteToast.calls.allArgs()).toEqual([
       ['SANREMO_MACHINE_AWAY'],
       ['SANREMO_MACHINE_AWAY'],
     ]);
@@ -537,7 +542,7 @@ describe('MachineSanremoSectionComponent', () => {
         .filter(([target]) => target === 'coffeeBoiler').length,
     ).toBe(2);
     expect(modals.created.length).toBe(0);
-    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(toast.showNoteToast).toHaveBeenCalledOnceWith(
       'SANREMO_MACHINE_UNREADABLE',
     );
     expect(announce).not.toHaveBeenCalled();
@@ -625,7 +630,7 @@ describe('MachineSanremoSectionComponent', () => {
     await settle(fixture);
 
     expect(modals.created.length).toBe(0);
-    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(toast.showNoteToast).toHaveBeenCalledOnceWith(
       'SANREMO_MACHINE_AWAY',
     );
     for (const name of ['Coffee boiler', 'Group']) {
@@ -769,7 +774,7 @@ describe('MachineSanremoSectionComponent', () => {
     expect(textOf(element)).not.toContain('Temperatures and schedule work');
     light.click();
     await settle(fixture);
-    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(toast.showNoteToast).toHaveBeenCalledOnceWith(
       'SANREMO_MACHINE_AWAY',
     );
   });

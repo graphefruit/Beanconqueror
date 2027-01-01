@@ -18,6 +18,7 @@ import {
   suggestionField,
 } from './support/beans';
 import { chooseInBrewSelect, openAddBrew } from './support/brew-form';
+import { answerDiscardQuestion } from './support/discard';
 import { tabOrder } from './support/layout';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
@@ -49,10 +50,7 @@ test('a bean cannot be saved without a name', async ({ page }) => {
 
   // The roaster was entered, so leaving asks first.
   await closeBeanPage(page);
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Yes' })
-    .click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
   expect(await storedBeans(page)).toHaveLength(14);
 });
@@ -226,7 +224,7 @@ test('Tab moves through the bean form in screen order', async ({ page }) => {
   ).toEqual([0, 1, 2, 3, 4]);
 });
 
-test('the labels of the bean form share one size and colour, the date choices stand below theirs', async ({
+test('the labels over the choices of the bean form look alike, the date choices stand below theirs', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -265,15 +263,14 @@ test('the labels of the bean form share one size and colour, the date choices st
     };
     return {
       looks: [
-        '#bean-form-decaffeinated',
         '#bean-form-roastingDate .label',
         '#bean-form-rating .amount-label',
+        '#bean-form-roast_range .head',
       ].map(look),
-      name: look('#bean-form-name .label'),
       below: ['roastingDate', 'openDate'].map(below),
     };
   });
-  expect(form.looks).toEqual([form.name, form.name, form.name]);
+  expect(new Set(form.looks).size).toBe(1);
   expect(form.below).toEqual([true, true]);
 
   // A name is one line: Enter adds no line break.

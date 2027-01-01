@@ -2,7 +2,7 @@
   <app-header [title]="'CUPPING_BREW' | translate">
     <app-header-button header-slot="start" icon="close-outline"
                        [ariaLabel]="'CLOSE' | translate" (clicked)="guard.confirmDismiss()" />
-    <ion-button header-slot="end" fill="clear" class="head-save" (click)="save()">{{ 'SAVE' | translate }}</ion-button>
+    <app-head-save header-slot="end" [busy]="saving()" [done]="saved()" (save)="save()" />
   </app-header>
 </ion-header>
 <ion-content>

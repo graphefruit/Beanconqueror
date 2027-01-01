@@ -83,11 +83,9 @@ describe('the keys of a message, as Ionic draws it', () => {
   }
 
   /** "Reset · Undo", and whether that was chosen. */
-  async function reset(inReach: boolean): Promise<Promise<boolean>[]> {
+  async function reset(): Promise<Promise<boolean>[]> {
     const shown = nextToast();
-    const undone = TestBed.inject(UIToast).showUndoToast('Reset', undefined, {
-      inReach,
-    });
+    const undone = TestBed.inject(UIToast).showUndoToast('Reset');
     toast = await shown;
     return [undone];
   }
@@ -118,7 +116,7 @@ describe('the keys of a message, as Ionic draws it', () => {
 
   it('are the next stop behind the form that it lies over, and lead round to that', async () => {
     await openForm();
-    await reset(true);
+    await reset();
 
     expect(leave(key('Start'), 1)).toBe('TOAST_UNDO_BUTTON');
     expect(leave(undoKey(), 2)).toBe('Close');
@@ -127,7 +125,7 @@ describe('the keys of a message, as Ionic draws it', () => {
 
   it('take the focus of a tap and give it back to the form once they were used', async () => {
     await openForm();
-    const [undone] = await reset(true);
+    const [undone] = await reset();
     key('Start').focus();
     undoKey().focus();
     expect(focused()).toBe('TOAST_UNDO_BUTTON');
@@ -139,7 +137,7 @@ describe('the keys of a message, as Ionic draws it', () => {
   });
 
   it('give it back to the page as well', async () => {
-    const [undone] = await reset(true);
+    const [undone] = await reset();
     key('New brew').focus();
     undoKey().focus();
 
@@ -149,27 +147,43 @@ describe('the keys of a message, as Ionic draws it', () => {
     expect(focused()).toBe('New brew');
   });
 
-  it('are as large as any other key, in a message no higher than that', async () => {
-    await reset(true);
-    const keys = [...toast.shadowRoot.querySelectorAll('button')];
-    const sizes = keys.map((one) => one.getBoundingClientRect());
-    const { height } = toast.shadowRoot
+  it('are as large as any other key, 6 off the edges of a message as wide as the screen', async () => {
+    await reset();
+    const [undo] = toast.shadowRoot.querySelectorAll('button');
+    const size = undo.getBoundingClientRect();
+    const message = toast.shadowRoot
       .querySelector('.toast-wrapper')
       .getBoundingClientRect();
 
-    expect(sizes.map((size) => [size.width >= 44, size.height])).toEqual([
-      [true, 44],
-      [true, 44],
-    ]);
-    expect(height).toBe(44);
+    expect(toast.shadowRoot.querySelectorAll('button').length).toBe(1);
+    expect([size.height, size.width >= 44]).toEqual([44, true]);
+    expect(message.height).toBe(56);
+    expect(message.width).toBe(Math.min(480, window.innerWidth - 32));
+    expect(message.right - size.right).toBeCloseTo(6, 0);
+    expect(window.innerHeight - message.bottom).toBeCloseTo(12, 0);
   });
 
-  it('are out of reach of a form where nobody has asked for that, as before', async () => {
-    await openForm();
-    await reset(false);
+  it('have a sign, a word and an edge beside them where something went wrong', async () => {
+    const shown = nextToast();
+    void TestBed.inject(UIToast).showErrorToast('No space left', false);
+    toast = await shown;
+    const part = (name: string) =>
+      toast.shadowRoot.querySelector<HTMLElement>(`[part~="${name}"]`);
+    const message = toast.shadowRoot.querySelector('.toast-wrapper');
+    const accent = 'rgb(255, 122, 136)';
 
-    expect(leave(key('Start'), 1)).toBe('Close');
-    undoKey().focus();
-    expect(focused()).not.toBe('TOAST_UNDO_BUTTON');
+    expect(getComputedStyle(message).borderTopWidth).toBe('2px');
+    expect(getComputedStyle(message).borderTopColor).toBe(accent);
+    expect(getComputedStyle(part('icon')).color).toBe(accent);
+    expect(part('header').textContent).toBe('TOAST_ERROR');
+    expect(part('message').getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      part('header').getBoundingClientRect().bottom,
+    );
+    const [close] = toast.shadowRoot.querySelectorAll('button');
+    expect(close.getBoundingClientRect().height).toBe(44);
+    expect(close.getBoundingClientRect().top).toBeCloseTo(
+      message.getBoundingClientRect().top + 8,
+      0,
+    );
   });
 });

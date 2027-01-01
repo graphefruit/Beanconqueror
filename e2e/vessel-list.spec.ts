@@ -12,7 +12,7 @@ import {
   openCardMenu,
 } from './support/list-cards';
 import { readStoredValue } from './support/stored-values';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 import {
   createVesselDataSet,
   startWithVessels,
@@ -188,7 +188,7 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Delete anyway' }).click();
   await expect(toast(page, `“${VESSELS.carafe}” deleted`)).toBeVisible();
-  await toastButton(page, `“${VESSELS.carafe}” deleted`, 'Close').click();
+  await toastRunsOut(page, `“${VESSELS.carafe}” deleted`);
 
   await expect
     .poll(async () => (await storedVessel(page, VESSELS.carafe)) === undefined)

@@ -1,7 +1,16 @@
-import { inject } from '@angular/core';
+import { DestroyRef, inject } from '@angular/core';
 
-import { AlertController, IonModalToken, Platform } from '@ionic/angular';
+import {
+  AlertController,
+  IonModalToken,
+  ModalController,
+  Platform,
+} from '@ionic/angular';
 
+import { TranslateService } from '@ngx-translate/core';
+
+import { QuestionSheetComponent } from '../../components/ui/question-sheet/question-sheet.component';
+import { TabletLayoutService } from '../tabletLayout/tablet-layout.service';
 import { UIAlert } from '../uiAlert';
 
 /** Above Ionic's overlay handler (100), which ignores the question. */
@@ -16,13 +25,15 @@ export type LeaveAnswer =
   /** It closes, and its input is given up. */
   | 'discard';
 
+/** It has to go with `end`, as nothing is left to ask once the form has closed itself. */
+type Question = (end: AbortSignal) => Promise<LeaveAnswer>;
+
 export interface DiscardGuardOptions {
   /**
-   * Translation key of the question whether to discard the input. Or a question of the form
-   * itself, which can also keep it; that one has to go with `end`, as nothing is left to ask
-   * once the form has closed itself.
+   * Without it the form asks as every form does. Else the translation key of a question of its
+   * own whether to discard the input, or a question that can also keep it.
    */
-  readonly question: string | ((end: AbortSignal) => Promise<LeaveAnswer>);
+  readonly question?: string | Question;
   /** Runs before `changed` is asked, so that a field somebody still types in can tell. */
   readonly beforehand?: () => unknown;
   readonly changed: () => boolean;
@@ -46,20 +57,28 @@ export interface DiscardGuardOptions {
 export class DiscardGuard {
   private busy = false;
   private formClosing = false;
+  /** Ends the question that is open. */
+  private asking: AbortController | undefined;
 
   constructor(
     private readonly uiAlert: UIAlert,
     private readonly platform: Platform,
     private readonly alertController: AlertController,
-    private readonly options: DiscardGuardOptions,
+    private readonly options: DiscardGuardOptions & {
+      readonly question: string | Question;
+    },
     private readonly modal: HTMLIonModalElement | null,
   ) {
     if (modal) {
       modal.canDismiss = (_data, role) => this.canDismiss(role);
-      modal.addEventListener('ionModalWillDismiss', () => {
-        this.formClosing = true;
-      });
+      modal.addEventListener('ionModalWillDismiss', () => this.formGone());
     }
+  }
+
+  /** The form goes away by itself: the question goes with it, and nothing is left to close. */
+  public formGone(): void {
+    this.formClosing = true;
+    this.asking?.abort();
   }
 
   public async canDismiss(role?: string): Promise<boolean> {
@@ -176,27 +195,46 @@ export class DiscardGuard {
     }
   }
 
-  private async askUntilClosed(
-    question: (end: AbortSignal) => Promise<LeaveAnswer>,
-  ): Promise<LeaveAnswer> {
-    const end = new AbortController();
-    const stop = () => end.abort();
-    this.modal?.addEventListener('ionModalWillDismiss', stop);
+  private async askUntilClosed(question: Question): Promise<LeaveAnswer> {
+    this.asking = new AbortController();
     try {
-      return await question(end.signal);
+      return await question(this.asking.signal);
     } finally {
-      this.modal?.removeEventListener('ionModalWillDismiss', stop);
+      this.asking = undefined;
     }
   }
 }
 
+/** What every form asks; ✕, back, Escape and a tap beside it mean "Keep editing". */
+function sharedQuestion(): Question {
+  const modals = inject(ModalController);
+  const { tablet } = inject(TabletLayoutService);
+  const translate = inject(TranslateService);
+  const text = (key: string) => translate.instant(key) as string;
+  return async (end) =>
+    (await QuestionSheetComponent.ask<LeaveAnswer>(
+      modals,
+      {
+        title: text('FORM_DISCARD_TITLE'),
+        text: text('FORM_DISCARD_TEXT'),
+        answers: [
+          { answer: 'stay', text: text('FORM_DISCARD_KEEP') },
+          { answer: 'discard', text: text('FORM_DISCARD_YES') },
+        ],
+      },
+      { tablet: tablet(), end },
+    )) ?? 'stay';
+}
+
 /** Creates the guard of the form being constructed and hooks it into its modal. */
 export function injectDiscardGuard(options: DiscardGuardOptions): DiscardGuard {
-  return new DiscardGuard(
+  const guard = new DiscardGuard(
     inject(UIAlert),
     inject(Platform),
     inject(AlertController),
-    options,
+    { ...options, question: options.question ?? sharedQuestion() },
     inject(IonModalToken, { optional: true }),
   );
+  inject(DestroyRef).onDestroy(() => guard.formGone());
+  return guard;
 }

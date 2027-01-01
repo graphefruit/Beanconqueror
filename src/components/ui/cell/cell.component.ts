@@ -1,12 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   input,
-  linkedSignal,
   model,
   output,
   signal,
@@ -20,7 +18,6 @@ import { warningOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
-import { CELL_TRACKS, CellPlace } from '../cell-grid/cell-grid-layout';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
 import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
 import { TypeaheadComponent } from '../typeahead/typeahead.component';
@@ -32,16 +29,16 @@ let nextId = 0;
 const NO_VALUE = '–';
 
 /**
- * A value of a form: its label over the value, and the cell is the field. An
- * empty field shows "–", a unit only next to a value. Beside the value a
- * button may take the weight from the scale; below it a short line says where
- * the value came from, what to look at, or what is wrong with it. In
- * `app-cell-grid` the grid places it; anywhere else it takes the full width.
+ * A value of a form as a box: its label over the value, and the box is the
+ * field; a value to read is a tint without an edge. An empty field shows "–", a
+ * unit only next to a value. Beside the value a button may take the weight from
+ * the scale; below it a short line says where the value came from or what to
+ * look at. What is wrong with it stands below the box, whose edge turns red.
+ * `app-cell-grid` sets boxes side by side.
  *
- * With `box` it is drawn as a box with an edge, a value to read as a tint
- * without one. A tap selects its number, so what is typed takes its place. Up to
- * two keys of 44 find room at its end, behind name and value:
- * `<button bqEnd …>`, e.g. those of a clock. Such a box takes a row of its own.
+ * A tap selects its number, so what is typed takes its place. Up to two keys of
+ * 44 find room at its end, behind name and value: `<button bqEnd …>`, e.g. those
+ * of a clock. Such a box takes a row of its own; it has no `error`.
  */
 @Component({
   selector: 'app-cell',
@@ -55,18 +52,12 @@ const NO_VALUE = '–';
     TypeaheadComponent,
   ],
   templateUrl: './cell.component.html',
-  styleUrls: ['./cell.component.scss', './cell-box.scss'],
+  styleUrl: './cell.component.scss',
   host: {
-    '[style.grid-column]': 'gridColumn()',
-    '[class.box]': 'box()',
-    '[style.flex-basis]': 'box() && wide() ? "100%" : null',
+    '[style.flex-basis]': 'wide() ? "100%" : null',
     '[style.min-width]': 'heldWidth()',
     '[class.held]': 'heldWidth() !== null',
     '[class.fresh]': 'fresh()',
-    '[class.top]': 'place().top',
-    '[class.start]': 'place().start',
-    '[class.end]': 'place().end',
-    '[class.wide]': 'place().span === tracks',
     '[class.error]': 'error() !== ""',
     '[class.readonly]': 'readonly()',
     '[class.words]': 'words()',
@@ -79,8 +70,6 @@ export class CellComponent {
   public readonly label = input.required<string>();
   /** The value as typed; '' shows "–". */
   public readonly value = model('');
-  /** Drawn as a box, see above. */
-  public readonly box = input(false, { transform: booleanAttribute });
   /**
    * 'decimal', 'numeric' and 'url' choose the keyboard; 'text' and 'url' are
    * words. 'figure' is a number with more in it, e.g. "2.4.7": it looks like
@@ -105,14 +94,14 @@ export class CellComponent {
   public readonly scaleLabel = input('');
   /** A short line below the value, e.g. "from the scale". */
   public readonly source = input('');
-  /** What to look at, e.g. "only 9 g left in the bag"; it holds nothing up. Replaces the source. */
+  /** The text of what to look at, e.g. "only 9 g left in the bag"; it holds nothing up. Replaces the source. */
   public readonly hint = input('');
   /** New since something else was chosen: a line under the value. */
   public readonly fresh = input(false);
   /** The same in words for a screen reader, e.g. "new after the change". */
   public readonly freshSaid = input('');
   public readonly required = input(false);
-  /** Translation key of what is wrong with the value; replaces source and hint. */
+  /** Translation key of what is wrong with the value, which cannot be saved so. */
   public readonly error = input('');
   /** Id of a warning about the value shown outside the cell, e.g. on a row below. */
   public readonly warnedBy = input('');
@@ -120,7 +109,7 @@ export class CellComponent {
   public readonly readonly = input(false);
   /** Takes a row of the grid on its own. */
   public readonly wide = input(false);
-  /** A single value as a row: the label at the start, the value at the end. */
+  /** A single value as a row without a box: the label at the start, the value at the end. */
   public readonly beside = input(false);
   /** Filled in by an import; the label carries a tick, said as "recognised". */
   public readonly recognised = input(false);
@@ -141,15 +130,6 @@ export class CellComponent {
   /** The field lost the focus. */
   public readonly left = output();
 
-  /** Set by the grid. */
-  public readonly place = signal<CellPlace>({
-    span: CELL_TRACKS,
-    top: true,
-    start: true,
-    end: true,
-  });
-  protected readonly tracks = CELL_TRACKS;
-
   protected readonly id = `bq-cell-${nextId++}`;
   protected readonly labelId = `${this.id}-label`;
   protected readonly unitId = `${this.id}-unit`;
@@ -157,23 +137,17 @@ export class CellComponent {
   protected readonly noteId = `${this.id}-note`;
   protected readonly freshId = `${this.id}-fresh`;
 
-  private readonly labelText =
-    viewChild.required<ElementRef<HTMLElement>>('labelText');
   private readonly field =
     viewChild<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('field');
 
-  protected readonly gridColumn = computed(() =>
-    this.box() ? null : `span ${this.place().span}`,
-  );
   protected readonly unitShown = computed(
     () => this.unit() !== '' && this.value() !== '',
   );
   protected readonly shown = computed(() => this.value() || NO_VALUE);
-  /** Words rather than a number: the grid measures them. */
-  public readonly words = computed(
+  /** Words rather than a number. */
+  protected readonly words = computed(
     () => this.kind() === 'text' || this.kind() === 'url',
   );
-  protected readonly inDigits = computed(() => this.box() && !this.words());
   /** A text with suggestions is a line: a combobox cannot be a text area. */
   protected readonly isArea = computed(
     () => this.multiline() && !this.suggest(),
@@ -190,28 +164,15 @@ export class CellComponent {
     this.multiline() ? this.value() : this.value().replace(/\s*\n\s*/g, ' '),
   );
   private typing = false;
-  /**
-   * The value the grid measures: the one the cell was shown with, or left
-   * with. While it is typed the cell keeps its place; a jump to a row of its
-   * own mid-word would move the fields around it.
-   */
-  public readonly settled = linkedSignal<string, string>({
-    source: this.value,
-    computation: (value, previous) =>
-      this.typing && previous ? previous.value : value,
-  });
-  /** The same for a number, which gives its box the width by itself: the one from before its first key. */
+  /** A number gives its box the width by itself; while it is typed the box keeps the one from before its first key. */
   protected readonly heldWidth = signal<string | null>(null);
-  /** A number or a text of several lines: its box grows with it as it is typed. */
-  protected readonly typedText = computed(() =>
-    this.box() && (this.isArea() || !this.words())
-      ? this.value() || this.placeholder()
-      : null,
-  );
-  /** A line of words: one longer than its box takes a row of its own once it settled. */
-  protected readonly longText = computed(() =>
-    this.box() && this.words() && !this.isArea() ? this.settled() : null,
-  );
+  /** What gives the field its size as it is typed: the width of a number, the lines of words. */
+  protected readonly typedText = computed(() => {
+    if (this.words() && !this.isArea()) {
+      return this.oneLine() || null;
+    }
+    return this.value() || this.placeholder();
+  });
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
     const value = this.value();
@@ -243,26 +204,6 @@ export class CellComponent {
     addIcons({ warningOutline });
   }
 
-  /**
-   * Whether the label needs more than two lines, or the label or a text has
-   * a word wider than the cell: then the cell takes a row of its own.
-   */
-  public tooNarrow(): boolean {
-    const label = this.labelText().nativeElement;
-    const lineHeight = parseFloat(getComputedStyle(label).lineHeight);
-    const lines = label.getBoundingClientRect().height / lineHeight;
-    const text = this.words() ? this.field()?.nativeElement : null;
-    if (text) {
-      // Read so that a grid measures a text again once it settled.
-      this.settled();
-    }
-    return (
-      lines > 2.5 ||
-      label.scrollWidth > label.clientWidth + 1 ||
-      (!!text && text.scrollWidth > text.clientWidth + 1)
-    );
-  }
-
   /** A tap anywhere in the cell, not on its buttons, puts the cursor in the field. */
   protected focusField(event: Event): void {
     const field = this.field()?.nativeElement;
@@ -282,12 +223,10 @@ export class CellComponent {
       // Also when the result equals the value before: the binding would
       // not write it back, and the field would keep the typed text.
       field.value = format(typed);
-      if (this.box()) {
-        const at = formattedCaret(typed, caret, field.value);
-        field.setSelectionRange(at, at);
-      }
+      const at = formattedCaret(typed, caret, field.value);
+      field.setSelectionRange(at, at);
     }
-    if (!this.typing && this.inDigits()) {
+    if (!this.typing && !this.words()) {
       const { width } = field.closest('app-cell').getBoundingClientRect();
       // A pixel less, or rounding might break the row.
       this.heldWidth.set(`min(100%, ${width - 1}px)`);
@@ -298,7 +237,6 @@ export class CellComponent {
 
   protected leave(): void {
     this.typing = false;
-    this.settled.set(this.value());
     this.heldWidth.set(null);
     this.left.emit();
   }

@@ -25,10 +25,8 @@ import {
 import {
   IonButton,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
-  IonInput,
   IonItem,
   IonList,
   IonRadio,
@@ -56,9 +54,11 @@ import {
   CHOSEN_ROLE,
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -166,18 +166,18 @@ const FIELD_LABELS = new OrderBrewParameter();
     }),
   ],
   imports: [
+    OneLineDirective,
     NgTemplateOutlet,
     TranslatePipe,
     HeaderComponent,
+    HeadSaveComponent,
     FormField,
     PhotoAddComponent,
     MultiChipGroupComponent,
     IonButton,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
-    IonInput,
     IonItem,
     IonList,
     IonRadio,
@@ -466,7 +466,6 @@ export class PreparationFormComponent implements OnInit {
   private readonly storedTools = linkedSignal(() => this.initialDraft().tools);
   private readonly managing = signal(false);
   private readonly equipment = injectEquipmentForm({
-    question: 'PREPARATION_FORM_DISCARD_CONFIRM',
     initial: () => ({
       draft: { ...this.initialDraft(), tools: this.storedTools() },
       photos: this.preparation()?.attachments ?? [],
@@ -479,6 +478,7 @@ export class PreparationFormComponent implements OnInit {
     photos: () => this.photos(),
   });
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   public constructor() {
     addIcons({ closeOutline, flashOutline });
@@ -506,9 +506,10 @@ export class PreparationFormComponent implements OnInit {
   /** The title; a copy selects its whole name, to be typed over. */
   private async focusStart(): Promise<void> {
     if (this.mode() === 'copy') {
-      const field = this.host.nativeElement.querySelector<HTMLIonInputElement>(
-        '#preparation-form-name',
-      );
+      const field =
+        this.host.nativeElement.querySelector<HTMLIonTextareaElement>(
+          '#preparation-form-name',
+        );
       await field?.setFocus();
       (await field?.getInputElement())?.select();
       return;
@@ -550,7 +551,7 @@ export class PreparationFormComponent implements OnInit {
       this.t,
     );
     if (hint) {
-      void this.uiToast.showInfoToast(hint, false, undefined, {
+      void this.uiToast.showNoteToast(hint, false, {
         key: 'preparation-form-archived',
         until: this.destroyRef,
       });

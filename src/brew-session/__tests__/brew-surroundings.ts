@@ -648,12 +648,15 @@ export class BrewSurroundings {
   }
 
   private toast() {
+    const tell = (message: string) => {
+      this.messages.push(message);
+      this.toasts.push(message);
+      return Promise.resolve();
+    };
     return {
-      showInfoToast: (message: string) => {
-        this.messages.push(message);
-        this.toasts.push(message);
-        return Promise.resolve();
-      },
+      showInfoToast: tell,
+      showNoteToast: tell,
+      showErrorToast: tell,
       showAutomaticSaveTimer: (seconds: number, end?: AbortSignal) => {
         this.messages.push('SAVING_BREW_COUNTDOWN');
         return new Promise<string>((resolve) => {

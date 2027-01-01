@@ -9,35 +9,40 @@
     <div class="bq-form-title centred">
       <span id="mill-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ (mill() ? 'EDIT_MILL' : 'MILL_FORM_NEW') | translate }}</span>
     </div>
+    <ion-buttons slot="end">
+      <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  <!-- Photos, model and name in one card, each field with its name above it. -->
+  <!-- Photos, model and name in one card, each field with its name in it. -->
   <div class="bq-card top">
     <photo-add [(data)]="photos" [name]="millForm.name().value()" />
     <div class="bq-field-group">
-      <span class="bq-field-label" aria-hidden="true">{{ 'MILL_MODEL' | translate }}</span>
       <button
         type="button"
-        class="model"
+        class="bq-pick"
         aria-haspopup="dialog"
         [id]="modelRowId"
         [attr.aria-label]="('MILL_MODEL' | translate) + ', ' + modelName()"
         [attr.aria-describedby]="modelTaken() ? 'mill-form-model-taken' : null"
         (click)="chooseModel()"
       >
-        <span class="model-name">{{ modelName() }}</span>
+        <span class="bq-pick-label" aria-hidden="true">{{ 'MILL_MODEL' | translate }}</span>
+        <span class="bq-pick-line" aria-hidden="true">
+          <span class="bq-pick-value">{{ modelName() }}</span>
+        </span>
         <ion-icon name="chevron-down-outline" aria-hidden="true" />
       </button>
       @if (modelTaken()) {
         <span class="taken" id="mill-form-model-taken">{{ 'MILL_MODEL_TAKEN' | translate }}</span>
       }
     </div>
-    <div class="bq-field-group">
-      <span class="bq-field-label" id="mill-form-name-label">{{ 'NAME' | translate }}</span>
-      <ion-input
+      <ion-textarea
+        appOneLine
+        labelPlacement="stacked"
+        [label]="'NAME' | translate"
         class="bq-field"
-        aria-labelledby="mill-form-name-label"
         [formField]="millForm.name"
         [placeholder]="'MILL.PLACE_HOLDER.NAME' | translate"
         [errorText]="'NAME_REQUIRED' | translate"
@@ -45,7 +50,6 @@
         autocapitalize="sentences"
         required
       />
-    </div>
   </div>
 
   <app-mill-scale
@@ -137,6 +141,3 @@
     />
   </div>
 </ion-content>
-<ion-footer class="ion-no-border">
-  <app-save-line [busy]="saving()" (save)="save()" />
-</ion-footer>

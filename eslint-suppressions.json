@@ -194,11 +194,6 @@
       "count": 2
     }
   },
-  "e2e/mill-actions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/mill-add.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -222,11 +217,6 @@
   "e2e/perf/large-data.perf.ts": {
     "playwright/no-raw-locators": {
       "count": 2
-    }
-  },
-  "e2e/preparation-actions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
     }
   },
   "e2e/preparation-add.spec.ts": {
@@ -418,11 +408,6 @@
       "count": 5
     }
   },
-  "e2e/water-actions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/water-add.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -587,12 +572,12 @@
   },
   "src/app/graph-section/graph/graph-add/graph-add.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/graph-section/graph/graph-edit/graph-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/info/about/about.component.ts": {
@@ -2576,7 +2561,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "no-empty": {
       "count": 1

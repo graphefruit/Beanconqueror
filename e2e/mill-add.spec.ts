@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import {
   createMillDataSet,
   millField,
@@ -128,12 +129,10 @@ test('a grinder without a name is not added, and closing with input asks first',
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  const question = page.getByRole('alertdialog');
-  await question.getByRole('button', { name: 'No', exact: true }).click();
-  await expect(question).toHaveCount(0);
+  await answerDiscardQuestion(page, 'Keep editing');
   await expect(page.getByRole('dialog', { name: 'New grinder' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
   expect(await storedMills(page)).toEqual(data.MILL);
   expect(await millNames(page)).toEqual([

@@ -23,6 +23,7 @@ import {
   storedBrewCupping,
 } from './support/cupping';
 import { detailDefinition, detailGroup, detailValue } from './support/details';
+import { answerDiscardQuestion } from './support/discard';
 import { toast } from './support/toast';
 
 /**
@@ -105,12 +106,12 @@ test('leaving with changes asks first and drops them on yes', async ({
   await openBrewCupping(page);
   await cuppingStep(page, 'Finish', 'increase').click();
   await cuppingPage(page).getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'No' }).click();
+  await answerDiscardQuestion(page, 'Keep editing');
   await expect(cuppingField(page, 'Finish')).toHaveValue('7.5');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   await cuppingPage(page).getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'Yes' }).click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
   expect(await storedBrewCupping(page)).toEqual(before);
 });

@@ -153,7 +153,7 @@ export function graphArchiveRow(page: Page): Locator {
 /** The name field of the add and edit sheets; see `beanField` for the disabled copy. */
 export function graphNameField(page: Page): Locator {
   return page.getByRole('textbox', {
-    name: 'Name*',
+    name: 'Name',
     exact: true,
     disabled: false,
   });

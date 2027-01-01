@@ -9,13 +9,15 @@ describe('BrewFlowComponent', () => {
   it('reports a camera that cannot be started and hides its column', async () => {
     jasmine.clock().install();
     try {
-      const showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+      const showErrorToast = jasmine
+        .createSpy('showErrorToast')
+        .and.resolveTo();
       const error = jasmine.createSpy('error');
       const component: BrewFlowComponent = Object.assign(
         Object.create(BrewFlowComponent.prototype),
         {
           cameraVisible: signal(false),
-          uiToast: { showInfoToast },
+          uiToast: { showErrorToast },
           uiLog: { error },
         },
       );
@@ -27,7 +29,7 @@ describe('BrewFlowComponent', () => {
       await new Promise((resolve) => setTimeout(resolve));
 
       expect(error).toHaveBeenCalled();
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
+      expect(showErrorToast).toHaveBeenCalledOnceWith(
         'CAMERA_COULD_NOT_BE_STARTED',
       );
       expect(component.cameraVisible()).toBeFalse();

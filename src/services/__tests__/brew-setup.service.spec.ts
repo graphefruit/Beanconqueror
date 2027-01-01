@@ -80,7 +80,7 @@ describe('What a new brew still needs', () => {
     opened = jasmine
       .createSpy('create')
       .and.returnValue(new Promise(() => undefined));
-    toast = jasmine.createSpy('showInfoToast');
+    toast = jasmine.createSpy('showNoteToast');
     const stub = (provide: Type<unknown>, useValue: object): Provider => ({
       provide,
       useValue,
@@ -130,7 +130,7 @@ describe('What a new brew still needs', () => {
         stub(UIBeanHelper, { addBean: adds('bean') }),
         stub(UIPreparationHelper, { addPreparation: adds('preparation') }),
         stub(UIMillHelper, { addMill: adds('grinder') }),
-        stub(UIToast, { showInfoToast: toast }),
+        stub(UIToast, { showNoteToast: toast }),
         stub(UIAnalytics, { trackEvent: () => undefined }),
         stub(UILog, { log: () => undefined, error: fail }),
         stub(UIHelper, {}),

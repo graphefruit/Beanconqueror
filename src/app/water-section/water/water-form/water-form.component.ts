@@ -25,7 +25,6 @@ import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonInput,
@@ -46,10 +45,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { Water } from '../../../../classes/water/water';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
-import { SaveLineComponent } from '../../../../components/ui/save-line/save-line.component';
+import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import TrackContentImpression from '../../../../data/tracking/trackContentImpression/trackContentImpression';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
+import { OneLineDirective } from '../../../../directive/one-line.directive';
 import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { WATER_TYPES } from '../../../../enums/water/waterTypes';
 import { IWater } from '../../../../interfaces/water/iWater';
@@ -140,15 +140,15 @@ interface PresetRow {
     }),
   ],
   imports: [
+    OneLineDirective,
     TranslatePipe,
-    SaveLineComponent,
+    HeadSaveComponent,
     FormField,
     PhotoAddComponent,
     ThumbComponent,
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonInput,
@@ -262,7 +262,6 @@ export class WaterFormComponent implements OnInit {
   });
 
   private readonly equipment = injectEquipmentForm({
-    question: 'WATER_FORM_DISCARD_CONFIRM',
     initial: () => ({
       draft: this.initialDraft(),
       photos: this.water()?.attachments ?? [],
@@ -276,6 +275,7 @@ export class WaterFormComponent implements OnInit {
   });
   protected readonly headingLevel = this.equipment.headingLevel;
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   protected readonly title = computed(() =>
     this.mode() === 'edit' ? 'WATER_FORM_EDIT' : 'WATER_FORM_NEW',
@@ -558,7 +558,7 @@ export class WaterFormComponent implements OnInit {
       'WATER_FORM_CONVERTED',
       undefined,
       {
-        ...this.aboveSave(),
+        until: this.destroyRef,
         said: [this.words.t('WATER_FORM_CONVERTED'), ...numbers].join(', '),
       },
     );
@@ -572,16 +572,6 @@ export class WaterFormComponent implements OnInit {
       this.draft.update((draft) => ({ ...draft, ...numbersBefore }));
       this.uiToast.announceUndone();
     }
-  }
-
-  /** A message over the save bar, clear of the values just changed. */
-  private aboveSave() {
-    return {
-      until: this.destroyRef,
-      above:
-        this.host.nativeElement.querySelector<HTMLElement>('ion-footer') ??
-        undefined,
-    };
   }
 
   /**
@@ -617,7 +607,7 @@ export class WaterFormComponent implements OnInit {
       {
         value: this.words.amount(calc),
       },
-      this.aboveSave(),
+      { until: this.destroyRef },
     );
     if (
       undone &&

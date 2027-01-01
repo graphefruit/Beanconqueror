@@ -6,6 +6,14 @@
     >
       <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
     </ion-button>
+    <app-head-save
+      header-slot="end"
+      [label]="link() ? 'NEXT' : 'SAVE'"
+      [say]="link() ? 'PREPARATION_FORM_SAVE_CONNECT' : ''"
+      [busy]="saving()"
+      [done]="saved()"
+      (save)="save()"
+    />
   </app-header>
 </ion-header>
 <ion-content>
@@ -15,12 +23,14 @@
   @if (mode() === 'new') {
     <ng-container *ngTemplateOutlet="typeRows" />
   }
-  <div class="field bq-field-group">
-    <span class="bq-field-label" id="preparation-form-name-label">{{ 'PREPARATION_FORM_NAME' | translate }}</span>
-    <ion-input
+  <div class="field">
+    <ion-textarea
+      appOneLine
+      labelPlacement="stacked"
+      [label]="'PREPARATION_FORM_NAME' | translate"
       id="preparation-form-name"
       class="bq-field"
-      aria-labelledby="preparation-form-name-label"
+      placeholder="–"
       [formField]="prepForm.name"
       [errorText]="'NAME_REQUIRED' | translate"
       spellcheck="false"
@@ -202,13 +212,6 @@
     }
   }
 </ion-content>
-<ion-footer class="ion-no-border">
-  <div class="foot">
-    <ion-button class="bq-primary" color="accent" [disabled]="saving()" (click)="save()">{{
-      (link() ? 'PREPARATION_FORM_SAVE_CONNECT' : 'SAVE') | translate
-    }}</ion-button>
-  </div>
-</ion-footer>
 
 <ng-template #typeRows>
   <ion-list class="bq-rows type-rows" inset>
@@ -271,11 +274,11 @@
 </ng-template>
 
 <ng-template #noteField>
-  <div class="field bq-field-group">
-    <span class="bq-field-label" id="preparation-form-note-label">{{ 'PREPARATION_FORM_NOTE' | translate }}</span>
+  <div class="field">
     <ion-textarea
+      labelPlacement="stacked"
+      [label]="'PREPARATION_FORM_NOTE' | translate"
       class="bq-field note"
-      aria-labelledby="preparation-form-note-label"
       [formField]="prepForm.note"
       [placeholder]="'PREPARATION_FORM_NOTE_PLACEHOLDER' | translate"
       autocapitalize="sentences"

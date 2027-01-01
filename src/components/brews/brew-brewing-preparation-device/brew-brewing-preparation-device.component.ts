@@ -1079,7 +1079,7 @@ export class BrewBrewingPreparationDeviceComponent
     } catch (ex) {
       this.uiLog.warn('Xenia - could not load scripts', ex);
       if (!search.isGivenBack) {
-        void this.uiToast.showInfoToast(
+        void this.uiToast.showErrorToast(
           'PREPARATION_DEVICE.TYPE_XENIA.SCRIPTS_COULD_NOT_BE_LOADED',
         );
       }

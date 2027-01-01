@@ -93,7 +93,14 @@ describe('One device as pressure sensor and thermometer', () => {
           useValue: { getSettings: () => settings },
         },
         { provide: TranslateService, useValue: { instant: (k: string) => k } },
-        { provide: UIToast, useValue: { showInfoToast: toast } },
+        {
+          provide: UIToast,
+          useValue: {
+            showInfoToast: toast,
+            showNoteToast: toast,
+            showErrorToast: toast,
+          },
+        },
         { provide: UIHelper, useValue: { isActualAppStateActive: () => true } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
       ],

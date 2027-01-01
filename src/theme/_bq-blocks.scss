@@ -1,5 +1,4 @@
 @use 'field-box';
-@use 'field-label';
 @use 'bq-mode-colours' as mode;
 @use 'on-head';
 
@@ -290,16 +289,23 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // The title of a form is as large as every title of a page, but wraps
   // instead of ending in an ellipsis: in place of ion-title, which keeps one
-  // line.
+  // line. As with `app-header` the head has room for two lines.
   ion-toolbar.bq-head .bq-form-title {
     flex: 1;
     min-width: 0;
-    padding: var(--bq-space-2);
+    padding-inline: var(--bq-space-2);
     font-size: var(--bq-type-head-title);
     font-weight: 600;
-    line-height: var(--bq-leading-heading);
+    line-height: 1.1;
     overflow-wrap: break-word;
-    hyphens: auto;
+    hyphens: manual;
+
+    > [role='heading'] {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
   }
 
   // ── The dark head of a page (_on-head.scss) ───────────────────────────────
@@ -513,150 +519,25 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-primary);
   }
 
-  // A row of a form that opens a sheet or a page: its label (14) over the
-  // value (17/600), or the value alone, and › at the end.
+  // A field of a form that opens a sheet or a page, a box like the fields around
+  // it (`app-cell`): its label, then a `bq-pick-line` on the lower edge with the
+  // value and, where both fit, a quiet note beside it; the sign on the last line.
+  // A value that is not there is a "–" with the class `empty`.
   .bq-pick {
+    --bq-pick-sign: clamp(var(--bq-space-4) + var(--bq-space-1), 1.25rem, 30px);
+    position: relative;
     display: flex;
-    align-items: center;
-    gap: var(--bq-space-2);
+    flex-direction: column;
+    justify-content: space-between;
     width: 100%;
-    min-height: var(--bq-touch-target);
-    padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
-    border: 0;
-    background: transparent;
+    @include field-box.box;
     color: var(--bq-text-primary);
     font: inherit;
     text-align: start;
     cursor: pointer;
 
-    > ion-icon {
-      flex: none;
-      color: var(--bq-text-secondary);
-    }
-
-    &:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: calc(-1 * var(--bq-focus-ring-width));
-      border-radius: var(--bq-radius-tile);
-    }
-  }
-
-  .bq-pick-text {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    overflow-wrap: break-word;
-  }
-
-  .bq-pick-label,
-  .bq-pick-note {
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-  }
-
-  .bq-pick-value {
-    font-size: var(--bq-type-live-value);
-    font-weight: 600;
-    line-height: var(--bq-leading-subhead);
-  }
-
-  // Nothing chosen: "–" like an empty field.
-  .bq-pick-value.empty {
-    font-weight: 400;
-    color: var(--bq-text-placeholder);
-  }
-
-  // A row of 48 that opens a choice: its name, the value in the text colour
-  // at the end (below the name where both do not fit), and ›.
-  .bq-pick.row {
-    gap: var(--bq-space-3);
-    min-height: var(--bq-space-12);
-  }
-
-  .bq-pick-line {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--bq-space-3);
-    min-width: 0;
-  }
-
-  // In the size of the labels of the cells, as every label of a form.
-  .bq-pick-name {
-    flex: 1 0 auto;
-    max-width: 100%;
-    @include field-label.field-label;
-    hyphens: manual;
-    overflow-wrap: break-word;
-  }
-
-  .bq-pick-shown {
-    margin-inline-start: auto;
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-primary);
-    text-align: end;
-    overflow-wrap: break-word;
-
-    &.empty {
-      color: var(--bq-text-placeholder);
-    }
-  }
-
-  // An action rather than a choice, e.g. "Edit roast ›".
-  .bq-pick-action {
-    font-weight: 600;
-  }
-
-  // The same as a box, like the fields around it (`app-cell` with `box`): its
-  // label, then a `bq-pick-line` on the lower edge with the value and, where
-  // both fit, a quiet note beside it; › on the last line. In a grid of boxes a
-  // name asks for more room than a number.
-  .bq-pick.box {
-    --bq-pick-sign: clamp(var(--bq-space-4) + var(--bq-space-1), 1.25rem, 30px);
-    position: relative;
-    flex: 1 1 max(9.5em, var(--bq-box-width, 0px));
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: space-between;
-    gap: 0;
-    @include field-box.box;
-
-    &.wide {
-      flex-basis: 100%;
-    }
-
     &:focus-visible {
       @include field-box.focus;
-    }
-
-    .bq-pick-label {
-      @include field-box.label-size;
-      @include field-box.label-breaks;
-    }
-
-    .bq-pick-line {
-      flex: none;
-      padding-inline-end: var(--bq-pick-sign);
-    }
-
-    .bq-pick-value {
-      flex: 1 1 auto;
-      min-width: 0;
-      hyphens: manual;
-      overflow-wrap: break-word;
-      @include field-box.words;
-
-      &.empty {
-        @include field-box.no-value;
-      }
-    }
-
-    .bq-pick-note {
-      margin-inline-end: calc(var(--bq-space-1) * 1.5);
-      @include field-box.label-size;
     }
 
     > ion-icon {
@@ -667,12 +548,73 @@ $bq-page: ':where(.bq-page):is(html *)';
       inset-inline-end: calc(var(--bq-space-1) * 2.25);
       width: var(--bq-pick-sign);
       height: var(--bq-pick-sign);
+      color: var(--bq-text-secondary);
     }
   }
 
-  // The keys at the end of a box (`app-cell` with `box`): a sign in a circle of
+  // Without a label, e.g. what takes a file, its words stand in the middle.
+  .bq-pick:not(:has(.bq-pick-label)) {
+    justify-content: center;
+
+    > ion-icon {
+      inset-block: 0;
+      margin-block: auto;
+    }
+  }
+
+  // In a grid of boxes a name asks for more room than a number.
+  app-cell-grid .bq-pick:not(.wide) {
+    flex: 1 1 max(9.5em, var(--bq-box-width));
+    width: auto;
+  }
+
+  .bq-pick.wide {
+    flex-basis: 100%;
+  }
+
+  .bq-pick-label,
+  .bq-pick-note {
+    color: var(--bq-text-secondary);
+    @include field-box.label-size;
+  }
+
+  .bq-pick-label {
+    @include field-box.label-breaks;
+  }
+
+  .bq-pick-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--bq-space-3);
+    min-width: 0;
+    padding-inline-end: var(--bq-pick-sign);
+  }
+
+  .bq-pick-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    hyphens: manual;
+    overflow-wrap: break-word;
+    @include field-box.words;
+
+    &.empty {
+      @include field-box.no-value;
+    }
+  }
+
+  .bq-pick-note {
+    margin-inline-end: calc(var(--bq-space-1) * 1.5);
+  }
+
+  // What is wrong stands below its box; the boxes beside it do not grow with it.
+  app-cell-grid > .grid:has(> app-cell.error) {
+    align-items: flex-start;
+  }
+
+  // The keys at the end of a box (`app-cell`): a sign in a circle of
   // 44 without an edge, e.g. of a clock …
-  app-cell.box button[bqEnd] {
+  app-cell button[bqEnd] {
     display: grid;
     place-items: center;
     flex: none;
@@ -703,7 +645,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // … or a word in a pill of 36, touched on 44, e.g. "Read".
-  app-cell.box button.bq-outline-pill[bqEnd] {
+  app-cell button.bq-outline-pill[bqEnd] {
     display: inline-flex;
     align-items: center;
     gap: calc(var(--bq-space-1) * 1.25);
@@ -735,20 +677,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     .line {
       margin-inline-start: 0;
     }
-
-    .value {
-      text-align: start;
-    }
-  }
-
-  // At large text the value stands below its name, as in the field rows.
-  .bq-large .bq-pick-name {
-    flex-basis: 100%;
-  }
-
-  .bq-large .bq-pick-shown {
-    margin-inline-start: 0;
-    text-align: start;
   }
 
   // The title of a form centred in its head, beside the × at the start: the
@@ -756,13 +684,46 @@ $bq-page: ':where(.bq-page):is(html *)';
   ion-toolbar.bq-head .bq-form-title.centred {
     padding-inline-end: calc(var(--bq-touch-target) + var(--bq-space-2));
     text-align: center;
-    hyphens: manual;
   }
 
-  // The label of a switch as every label of a form; words break between each
-  // other only.
+  // Beside "Save" it moves to the middle as far as it has the room, and else
+  // takes all of it, over two lines: most of what gives way is the room before it.
+  ion-toolbar.bq-head:has(app-head-save) :is(.titles, .bq-form-title.centred) {
+    display: flex;
+    align-items: center;
+    padding-inline: 0 var(--bq-space-1);
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 0 9999 var(--bq-space-4);
+    }
+
+    &::before {
+      flex-basis: calc(
+        var(--bq-touch-target) + var(--bq-space-1) / 2 + var(--bq-space-4)
+      );
+    }
+
+    > :first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+
+  // Nothing stands below the fields then, so the last one keeps off the edge.
+  ion-header:has(app-head-save) ~ ion-content {
+    --padding-bottom: calc(
+      var(--bq-space-6) + var(--ion-safe-area-bottom, 0px)
+    );
+  }
+
+  // Words of the label of a switch break between each other only.
   ion-toggle.bq-form-toggle::part(label) {
-    @include field-label.field-label;
+    font-size: var(--bq-type-body);
+    font-weight: 500;
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-primary);
     hyphens: manual;
     overflow-wrap: normal;
   }
@@ -850,6 +811,27 @@ $bq-page: ':where(.bq-page):is(html *)';
   // A title inside such a card lines up with its content.
   .bq-card .bq-section-title {
     padding: var(--bq-space-3) 0 var(--bq-head-gap);
+  }
+
+  // The card of a form: boxes and rows one below the other, as far off its edges
+  // as off each other. Boxes come in an `app-cell-grid`. Its edge is drawn inside
+  // it, as a border would take 2 from the boxes.
+  .bq-form-card {
+    --more-row-inset: var(--bq-section-pad);
+    margin-block-start: var(--bq-card-gap);
+    padding: calc(var(--bq-section-pad) - var(--bq-field-gap) / 2) 0;
+    border: 0;
+    box-shadow:
+      var(--bq-shadow-card),
+      inset 0 0 0 1px var(--bq-list-card-edge);
+
+    app-cell-grid {
+      padding: calc(var(--bq-field-gap) / 2) var(--bq-section-pad);
+    }
+  }
+
+  .bq-form-group-title + .bq-form-card {
+    margin-block-start: 0;
   }
 
   // A card first on its page, without a title, keeps off the head.
@@ -1808,10 +1790,9 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // ── Field of the redesigned forms (V4 12.8) ───────────────────────────────
-  // Its name above it, the field labelled by it (aria-labelledby); filled and
-  // framed, 44 high. The frame lies inside the box and keeps the field 3:1 off
-  // the page; the focused field gets a 2px coral one.
+  // ── Field of a form in Ionic's input ──────────────────────────────────────
+  // The same box as `app-cell`, its name in it (labelPlacement "stacked"). A
+  // field whose name stands beside or above it is 44 high.
   .bq-field-group {
     display: flex;
     flex-direction: column;
@@ -1819,37 +1800,122 @@ $bq-page: ':where(.bq-page):is(html *)';
     min-width: 0;
   }
 
-  .bq-field-label {
-    margin: 0;
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-  }
-
   :is(ion-input, ion-textarea).bq-field {
-    --background: var(--bq-surface-icon);
-    --border-width: 0;
-    --border-radius: var(--bq-radius-tile);
-    --padding-start: var(--bq-space-3);
-    --padding-end: var(--bq-space-3);
+    --background: var(--bq-surface-card);
     --highlight-height: 0;
-    // Ionic's wrapper takes this height inside the border: 44 with it.
-    min-height: calc(var(--bq-touch-target) - 2 * var(--bq-field-border-width));
-    border-radius: var(--bq-radius-tile);
-    // A border, not an inset shadow: Ionic's filled wrapper paints over that.
-    box-sizing: border-box;
-    border: var(--bq-field-border-width) solid var(--bq-border-strong);
-    font-size: var(--bq-type-input);
+    --padding-top: 0;
+    --padding-bottom: 0;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    outline: none;
     // What the user typed is not hyphenated.
     hyphens: manual;
+
+    > :is(.input-wrapper, .textarea-wrapper) {
+      @include field-box.box;
+      min-height: var(--bq-touch-target);
+      padding: calc(var(--bq-space-1) * 1.25) calc(var(--bq-space-1) * 2.5);
+      align-items: stretch;
+    }
+
+    :is(.native-wrapper, .native-input, textarea),
+    .native-wrapper::after {
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+    }
+
+    // Ionic leaves it at that of the browser, higher than the lines it counts.
+    textarea {
+      line-height: inherit;
+    }
+
+    .native-input {
+      text-overflow: ellipsis;
+      @include field-box.words;
+    }
+
+    // A note grows with its lines.
+    .textarea-control > .native-wrapper {
+      flex: none;
+      height: auto;
+      @include field-box.note;
+    }
+
+    // So does a name (appOneLine).
+    &.one-line .textarea-control > .native-wrapper {
+      @include field-box.words;
+    }
+
+    // And what an empty one says of itself, where the web view can size it so.
+    &.one-line textarea:placeholder-shown {
+      field-sizing: content;
+    }
+
+    :is(input, textarea)::placeholder {
+      font-weight: 400;
+    }
+
+    :is(input, textarea)[placeholder='–']::placeholder {
+      @include field-box.no-value;
+    }
+
+    &.has-focus {
+      outline: none;
+
+      > :is(.input-wrapper, .textarea-wrapper) {
+        @include field-box.focus;
+      }
+    }
   }
 
-  // A text area: 8 above and below its text, without the margin of the older
-  // forms (app.scss).
-  ion-textarea.bq-field {
-    --padding-top: var(--bq-space-2);
-    --padding-bottom: var(--bq-space-2);
-    margin: 0;
+  // Told more closely than Ionic, whose label shrinks and takes the colour of
+  // the state.
+  :is(
+    ion-input.input-label-placement-stacked,
+    ion-textarea.textarea-label-placement-stacked
+  ).bq-field {
+    > :is(.input-wrapper, .textarea-wrapper) {
+      min-height: var(--bq-field-height);
+      padding-block-end: var(--bq-space-1);
+    }
+
+    .label-text-wrapper {
+      margin: 0;
+      transform: none;
+    }
+
+    .label-text {
+      overflow: visible;
+      color: var(--bq-text-secondary);
+      white-space: normal;
+      @include field-box.label-size;
+      @include field-box.label-breaks;
+    }
+
+    // Said as required by the field itself.
+    &[required] .label-text::after {
+      content: ' *' / '';
+      color: var(--bq-text-accent);
+    }
+
+    // Told as closely as Ionic does where the field grows.
+    .textarea-wrapper .textarea-control .native-wrapper {
+      textarea,
+      &::after {
+        margin: 0;
+      }
+    }
+  }
+
+  // A number in the digits of values.
+  ion-input.bq-field[inputmode='decimal'] .native-input {
+    font-family: var(--bq-font-family-digits);
+    font-size: max(var(--bq-type-subhead), var(--bq-type-input));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 1.2;
   }
 
   // A field whose hint is shown above it: Ionic's helper text below it only
@@ -1863,15 +1929,49 @@ $bq-page: ':where(.bq-page):is(html *)';
     white-space: nowrap;
   }
 
-  // The focused field: its frame turns into a 2px coral one.
-  :is(ion-input, ion-textarea).bq-field.has-focus {
-    border-color: var(--bq-text-accent);
-    box-shadow: 0 0 0 var(--bq-field-border-width) var(--bq-text-accent);
+  // Ionic keeps room for the error under a field even while there is none.
+  ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom,
+  ion-textarea.bq-field.one-line:not(.ion-touched.ion-invalid)
+    .textarea-bottom {
+    display: none;
   }
 
-  // Ionic keeps room for the error under a field even while there is none.
-  ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom {
-    display: none;
+  // What is wrong stands below the box, with a sign; the edge is red and as
+  // strong as 2, as with `app-cell`.
+  :is(ion-input, ion-textarea).bq-field.ion-touched.ion-invalid {
+    > :is(.input-wrapper, .textarea-wrapper) {
+      border-color: var(--bq-text-accent);
+      box-shadow: inset 0 0 0 1px var(--bq-text-accent);
+    }
+
+    &.has-focus > :is(.input-wrapper, .textarea-wrapper) {
+      border-color: transparent;
+    }
+
+    :is(.input-bottom, .textarea-bottom) {
+      padding: var(--bq-space-1) 0 0;
+      border: 0;
+      font-size: var(--bq-type-caption);
+      line-height: 1.35;
+    }
+
+    .error-text {
+      position: relative;
+      padding-inline-start: calc(1.25em + var(--bq-space-1));
+      color: var(--bq-text-accent);
+      font-weight: 500;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset-inline-start: 0;
+        width: 1.25em;
+        height: 1.25em;
+        background: currentColor;
+        mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" stroke="black" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"><path d="M85.6 446h340.8a32 32 0 0 0 28.2-47L284 82.6c-12-22.5-44-22.5-56 0L57.4 399a32 32 0 0 0 28.2 47M256 195v122M256 377v.1"/></svg>')
+          center / contain no-repeat;
+      }
+    }
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────
@@ -1964,77 +2064,153 @@ $bq-page: ':where(.bq-page):is(html *)';
   right: unset;
 }
 
-// A toast takes at most 40 % of the screen, with large text too; what does
-// not fit scrolls inside it, reached by Tab (UIToast).
+// ── Short message at the foot of the screen (UIToast) ──────────────────────
+// As wide as the screen less its gutters, at most 480, and half as high as the
+// screen; what does not fit scrolls inside it, reached by Tab. A sign and the
+// words, in the colours of what is chosen, so it stands out from page and card.
 :root ion-toast {
-  --max-height: 40vh;
-}
-:root ion-toast::part(container) {
-  overflow-y: auto;
-}
-// Stacked (UIToast): the buttons below the message, and once the toast
-// reaches its height only the message scrolls; the buttons stay in sight.
-:root ion-toast.bq-toast-stacked::part(container) {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-}
-:root ion-toast.bq-toast-stacked::part(content) {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-// In reach (UIToast): the words stand quietly beside their key, which shows by the line below it
-// that it is one, and each key is as large as any other of the app. Its edge can be told from the
-// dark head of a form as well, which it may lie over with large text; in dark mode it is light.
-:root ion-toast.bq-toast-in-reach {
-  --background: var(--bq-selected-fill);
-  --color: var(--bq-selected-text);
-  --button-color: var(--bq-selected-text);
-  --border-color: var(--bq-head-border);
-  --min-height: 0;
-  --max-width: calc(26.25rem - 2px);
+  --background: var(--bq-toast-surface);
+  --color: var(--bq-toast-text);
+  --button-color: currentColor;
+  --border-width: 0;
+  --border-radius: var(--bq-radius-tile);
+  --box-shadow: var(--bq-shadow-overlay);
+  --min-height: 52px;
+  --max-height: 50vh;
+  --max-width: 480px;
   --start: var(--bq-gutter);
   --end: var(--bq-gutter);
-  font-size: var(--bq-type-group);
+  font-size: 0.9375rem;
   font-weight: 400;
   letter-spacing: normal;
 
-  &::part(content) {
-    padding-block: calc(var(--bq-space-1) * 2.75);
+  &::part(container) {
+    align-items: center;
+    column-gap: var(--bq-space-3);
+    box-sizing: border-box;
+    padding: calc(var(--bq-space-1) * 3.5) var(--bq-space-4);
+    overflow-y: auto;
   }
 
-  // The key keeps the distance to the words itself.
-  &:not(.bq-toast-stacked)::part(content) {
-    padding-inline-end: 0;
+  &::part(icon) {
+    flex: none;
+    margin: 0;
+    font-size: 1.375rem;
+  }
+
+  &::part(content) {
+    min-width: 0;
+    padding: 0;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  &::part(header) {
+    margin: 0;
+    font-weight: 700;
+    line-height: 1.4;
   }
 
   &::part(message) {
-    line-height: 1.35;
+    line-height: 1.4;
   }
 
+  // A key with an edge, as large as any other of the app.
   &::part(button) {
     min-width: var(--bq-touch-target);
     min-height: var(--bq-touch-target);
-    padding: 0 var(--bq-space-2);
-    border-radius: var(--bq-radius-tile);
+    padding: 0 var(--bq-space-3);
+    border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+    border-radius: var(--bq-radius-pill);
     font-size: inherit;
-    font-weight: 600;
-    letter-spacing: inherit;
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.27em;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
-  // So its sign stands as far from the edge as the words do.
   &::part(button cancel) {
-    margin-inline-end: calc(var(--bq-space-2) * -1);
+    border: 0;
     color: inherit;
   }
 
   &::part(button):focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-selected-text);
+    outline: var(--bq-focus-ring-width) solid currentColor;
     outline-offset: calc(var(--bq-focus-ring-width) * -1);
+  }
+}
+
+@media (min-width: 900px) {
+  // Beside the bar of the tabs.
+  :root ion-toast {
+    --start: calc(var(--bq-nav-rail-width) + var(--bq-gutter));
+  }
+}
+
+// A newer message lies over an older one, which waits below it for its turn.
+:root
+  ion-toast:not(.toast-automatic-save-timer):has(
+    ~ ion-toast:not(.toast-automatic-save-timer)
+  ) {
+  visibility: hidden;
+}
+
+:root ion-toast.bq-toast-large {
+  --max-height: 70vh;
+}
+
+:root ion-toast.bq-toast-keys {
+  &::part(container) {
+    padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 1.5)
+      calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+  }
+
+  &::part(content) {
+    padding-block: var(--bq-space-2);
+  }
+}
+
+// Two keys below the words, or one at large text, over the whole width. Only the
+// words scroll then; the keys stay in sight.
+:root ion-toast.bq-toast-stacked {
+  &::part(container) {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: calc(var(--bq-space-1) * 1.5);
+    padding: var(--bq-space-2) calc(var(--bq-space-1) * 2.5)
+      calc(var(--bq-space-1) * 2.5) var(--bq-space-4);
+  }
+
+  &::part(content) {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding-block: var(--bq-space-2) 0;
+    overflow-y: auto;
+  }
+}
+
+// What went wrong: a sign, a word and an edge; it stays until it is closed.
+:root ion-toast.bq-toast-error {
+  --border-width: 2px;
+  --border-style: solid;
+  --border-color: var(--bq-toast-accent);
+
+  &::part(container) {
+    align-items: flex-start;
+    padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 1.5)
+      calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+  }
+
+  &::part(icon) {
+    margin-block-start: calc(var(--bq-space-1) * 2.5);
+    color: var(--bq-toast-accent);
+  }
+
+  &::part(content) {
+    padding-block: calc(var(--bq-space-1) * 2.5);
+  }
+
+  // Its room goes to the words; "Error" and the edge say the same.
+  &.bq-toast-large::part(icon) {
+    display: none;
   }
 }

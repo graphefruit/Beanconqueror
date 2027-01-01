@@ -39,14 +39,14 @@ import { BrewFeedback } from '../brew-feedback';
 describe('BrewFeedback', () => {
   const settings = signal(new Settings());
   let announce: jasmine.Spy;
-  let showInfoToast: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let vibrate: jasmine.Spy;
   let warn: jasmine.Spy;
 
   beforeEach(() => {
     announce = jasmine.createSpy('announce');
-    showInfoToast = jasmine.createSpy('showInfoToast');
+    showNoteToast = jasmine.createSpy('showNoteToast');
     showMessage = jasmine.createSpy('showMessage');
     vibrate = jasmine.createSpy('vibrate');
     warn = jasmine.createSpy('warn');
@@ -65,7 +65,7 @@ describe('BrewFeedback', () => {
           useValue: { instant: (key: string) => key },
         },
         { provide: UIAlert, useValue: { showMessage } },
-        { provide: UIToast, useValue: { showInfoToast } },
+        { provide: UIToast, useValue: { showNoteToast } },
         { provide: UILog, useValue: { warn } },
         { provide: Announcer, useValue: { announce } },
         { provide: HapticService, useValue: { vibrate } },
@@ -156,7 +156,7 @@ describe('BrewFeedback', () => {
       hand.run.progress.waits('machine');
       tell({ kind: 'notice', key: 'in short', tone: 'toast' });
       tell({ kind: 'notice', key: 'at length', tone: 'dialog' });
-      expect(showInfoToast.calls.allArgs()).toEqual([
+      expect(showNoteToast.calls.allArgs()).toEqual([
         ['BREW_BAR.WAITING'],
         ['in short'],
       ]);
@@ -183,12 +183,12 @@ describe('BrewFeedback', () => {
       void hand.run.waitForScale();
       void hand.run.waitForScale();
       TestBed.tick();
-      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showNoteToast).not.toHaveBeenCalled();
 
       await advance(1000);
       TestBed.tick();
       TestBed.tick();
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
+      expect(showNoteToast).toHaveBeenCalledOnceWith(
         'SMART_SCALE_LISTENING_STARTED',
       );
     });
@@ -200,7 +200,7 @@ describe('BrewFeedback', () => {
       hand.run.stopWaiting();
       await advance(1000);
       TestBed.tick();
-      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showNoteToast).not.toHaveBeenCalled();
     });
 
     it('says nothing of a wait that has failed, which is over then', async () => {
@@ -209,7 +209,7 @@ describe('BrewFeedback', () => {
       hand.run.press('waitForScale');
       await advance(1000);
       TestBed.tick();
-      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(showNoteToast).not.toHaveBeenCalled();
       expect(hand.run.state()).toEqual({ phase: 'before' });
       expect(hand.happened).toContain('Brew - Wait for the scale failed');
     });

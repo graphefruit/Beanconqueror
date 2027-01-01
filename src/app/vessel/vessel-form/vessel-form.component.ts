@@ -23,10 +23,10 @@ import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonInput,
+  IonTextarea,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -37,7 +37,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { auditTime, map, of, startWith, switchMap } from 'rxjs';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
@@ -110,16 +111,17 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     }),
   ],
   imports: [
+    OneLineDirective,
     TranslatePipe,
-    SaveLineComponent,
+    HeadSaveComponent,
     FormField,
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonInput,
+    IonTextarea,
     IonToolbar,
   ],
   styleUrl: '../../equipment/equipment-form.scss',
@@ -128,7 +130,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
       display: flex;
       flex-direction: column;
       gap: var(--bq-space-3);
-      margin-top: var(--bq-space-1);
+      margin-top: var(--bq-card-gap);
     }
 
     .weigh {
@@ -203,18 +205,21 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             >{{ title() | translate }}</span
           >
         </div>
+        <ion-buttons slot="end">
+          <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
     <ion-content>
       <div class="bq-card">
         <div class="bq-field-group">
-          <span class="bq-field-label" id="vessel-form-name-label">{{
-            'NAME' | translate
-          }}</span>
-          <ion-input
+          <ion-textarea
+            appOneLine
+            labelPlacement="stacked"
+            [label]="'NAME' | translate"
             class="bq-field"
             id="vessel-form-name"
-            aria-labelledby="vessel-form-name-label"
+            placeholder="–"
             [formField]="vesselForm.name"
             [errorText]="'NAME_REQUIRED' | translate"
             spellcheck="false"
@@ -235,20 +240,17 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             }
           </div>
         </div>
-        <div class="bq-field-group">
-          <span class="bq-field-label" id="vessel-form-weight-label">{{
-            'VESSEL.EMPTY_WEIGHT_GRAMS' | translate
-          }}</span>
-          <ion-input
-            class="bq-field"
-            id="vessel-form-weight"
-            aria-labelledby="vessel-form-weight-label"
-            [formField]="vesselForm.weight"
-            [errorText]="'VESSEL.WEIGHT_INVALID' | translate"
-            inputmode="decimal"
-            type="text"
-          />
-        </div>
+        <ion-input
+          labelPlacement="stacked"
+          [label]="'VESSEL.EMPTY_WEIGHT_GRAMS' | translate"
+          class="bq-field"
+          id="vessel-form-weight"
+          placeholder="–"
+          [formField]="vesselForm.weight"
+          [errorText]="'VESSEL.WEIGHT_INVALID' | translate"
+          inputmode="decimal"
+          type="text"
+        />
         @if (scaleShown()) {
           <div class="weigh">
             <p>{{ scaleText() }}</p>
@@ -272,9 +274,6 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
         <p class="applies">{{ text }}</p>
       }
     </ion-content>
-    <ion-footer class="ion-no-border">
-      <app-save-line [busy]="saving()" (save)="save()" />
-    </ion-footer>
   `,
 })
 export class VesselFormComponent {
@@ -389,13 +388,13 @@ export class VesselFormComponent {
   });
 
   private readonly equipment = injectEquipmentForm({
-    question: 'VESSEL.FORM_DISCARD_CONFIRM',
     initial: () => this.initialDraft(),
     current: () => this.draft(),
     closed: this.closed,
   });
   protected readonly headingLevel = this.equipment.headingLevel;
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   public constructor() {
     addIcons({ closeOutline });

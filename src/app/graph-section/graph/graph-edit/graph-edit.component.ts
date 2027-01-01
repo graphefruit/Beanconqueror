@@ -10,23 +10,15 @@ import {
 import { FormsModule, NgForm } from '@angular/forms';
 
 import {
-  IonButton,
-  IonCard,
-  IonCol,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonRow,
   IonTextarea,
-  ModalController,
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  closeOutline,
   cloudUploadOutline,
   informationCircleOutline,
   trashOutline,
@@ -36,9 +28,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { GraphDisplayCardComponent } from '../../../../components/graph-display-card/graph-display-card.component';
-import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
+import { HeaderButtonComponent } from '../../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
+import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
+import { OneLineDirective } from '../../../../directive/one-line.directive';
 import { IGraph } from '../../../../interfaces/graph/iGraph';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -51,34 +45,28 @@ import {
   graphSavedOrReported,
 } from '../../../../stores/graphs/graph-commands';
 import { toLegacyGraph } from '../../../../stores/graphs/graph.store';
+import { injectEquipmentForm } from '../../../equipment/equipment-form';
 
 @Component({
   selector: 'app-graph-edit',
   templateUrl: './graph-edit.component.html',
-  styleUrls: ['./graph-edit.component.scss'],
+  styleUrl: '../../../equipment/equipment-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OneLineDirective,
     FormsModule,
     GraphDisplayCardComponent,
     TranslatePipe,
     HeaderComponent,
-    HeaderDismissButtonComponent,
+    HeaderButtonComponent,
+    HeadSaveComponent,
     IonHeader,
-    IonButton,
     IonIcon,
     IonContent,
-    IonCard,
-    IonItem,
-    IonInput,
-    IonLabel,
     IonTextarea,
-    IonFooter,
-    IonRow,
-    IonCol,
   ],
 })
 export class GraphEditComponent implements OnInit {
-  private readonly modalController = inject(ModalController);
   private readonly graphCommands = inject(GraphCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -96,10 +84,28 @@ export class GraphEditComponent implements OnInit {
     () => !this.graphName() || this.flowData() === undefined,
   );
 
-  private flowDataHasBeenChanged = false;
+  private readonly flowDataHasBeenChanged = signal(false);
+
+  protected readonly form = injectEquipmentForm({
+    initial: () => ({
+      name: this.graph().name ?? '',
+      note: this.graph().note ?? '',
+      file: false,
+    }),
+    current: () => ({
+      name: this.graphName() ?? '',
+      note: this.graphNote() ?? '',
+      file: this.flowDataHasBeenChanged(),
+    }),
+  });
 
   constructor() {
-    addIcons({ cloudUploadOutline, informationCircleOutline, trashOutline });
+    addIcons({
+      closeOutline,
+      cloudUploadOutline,
+      informationCircleOutline,
+      trashOutline,
+    });
   }
 
   public ngOnInit(): void {
@@ -117,7 +123,7 @@ export class GraphEditComponent implements OnInit {
 
   public async editGraph(form: NgForm): Promise<void> {
     if (form.valid) {
-      await this.__editGraph();
+      await this.form.run(() => this.__editGraph());
     }
   }
 
@@ -126,7 +132,7 @@ export class GraphEditComponent implements OnInit {
     graph.name = this.graphName();
     graph.note = this.graphNote();
     // Only a profile the user replaced is written anew.
-    const flow = this.flowDataHasBeenChanged ? this.flowData() : undefined;
+    const flow = this.flowDataHasBeenChanged() ? this.flowData() : undefined;
     if (
       !(await graphSavedOrReported(this.uiAlert, () =>
         this.graphCommands.edit(graph, flow),
@@ -139,7 +145,7 @@ export class GraphEditComponent implements OnInit {
       GRAPH_TRACKING.TITLE,
       GRAPH_TRACKING.ACTIONS.EDIT_FINISH,
     );
-    this.dismiss();
+    await this.form.leave(true);
   }
 
   public async showGraph(): Promise<void> {
@@ -157,7 +163,11 @@ export class GraphEditComponent implements OnInit {
     const path = this.graph().flow_profile;
     if (path !== '') {
       try {
-        this.flowData.set(await this.flowFiles.read(path));
+        const flow = await this.flowFiles.read(path);
+        // One chosen meanwhile stays.
+        if (!this.flowDataHasBeenChanged()) {
+          this.flowData.set(flow);
+        }
       } catch {
         // Without its profile the graph cannot be saved until one is chosen.
       }
@@ -170,7 +180,7 @@ export class GraphEditComponent implements OnInit {
       return;
     }
     this.flowData.set(file.flow);
-    this.flowDataHasBeenChanged = true;
+    this.flowDataHasBeenChanged.set(true);
     if (file.name) {
       this.graphName.set(file.name);
     }
@@ -181,16 +191,10 @@ export class GraphEditComponent implements OnInit {
 
   public deleteGraph(): void {
     this.flowData.set(undefined);
-    this.flowDataHasBeenChanged = true;
+    this.flowDataHasBeenChanged.set(true);
   }
 
-  public dismiss(): void {
-    this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
-      undefined,
-      GraphEditComponent.COMPONENT_ID,
-    );
+  public close(): Promise<void> {
+    return this.form.guard.confirmDismiss();
   }
 }

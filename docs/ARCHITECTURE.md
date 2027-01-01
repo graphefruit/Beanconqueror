@@ -2308,9 +2308,8 @@ file maps them onto Ionic's variables at the end.
   from the sheet to the bar and round, and neither dialog calls itself modal.
   It is the same with a dialog and a message over it whose keys stay in reach
   (`MessageHost`, `src/interfaces/overlay/message-host.ts`), as "Undo" of what
-  was done in a form; `UIToast` says so of a message shown with `inReach`, and
-  gives the focus back from there. All other messages are out of reach of a
-  dialog, as Ionic throws the focus back into it.
+  was done in a form; `UIToast` says so of every message that has keys, and
+  gives the focus back from there.
   Covered by `e2e/overlay-stack-a11y.spec.ts`. The same service names the
   dialog of a modal after the `ion-title` in its header.
 - Status messages: toasts and loading messages are spoken through `Announcer`
@@ -2318,7 +2317,7 @@ file maps them onto Ionic's variables at the end.
   region of the Angular CDK (`LIVE_REGION` in `src/services/a11y/live-region.ts`),
   never from live regions of their own (`src/services/uiToast.ts`,
   `src/services/uiAlert.ts`). Covered by `e2e/announcements.spec.ts`.
-  Info toasts stay longer while a screen reader is on (`ScreenReaderState` in
+  Toasts stay longer while a screen reader is on (`ScreenReaderState` in
   `src/services/a11y/screen-reader-state.service.ts`). Ionic keeps a page that
   lies in another tab, below another page or under a dialog, and it goes on
   running there, as any page does while the phone is locked and the device stays
@@ -2569,7 +2568,7 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                    | none; the app state is read only by `CoffeeBluetoothDevicesService`            |
 | `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                     | none here; device events: see the brew form below                              |
 | `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                      | none; navigates only                                                           |
-| `platform.backButton`, priority 101 (`DiscardGuard.askToDiscard`)                             | answers "no" to the open discard question: dismisses the top alert                           | none; closes the alert only, the form keeps its values                         |
+| `platform.backButton`, priority 101 (`DiscardGuard.askToDiscard`)                             | answers "no" to the question of the older brew form: dismisses the alert                     | none; closes the alert only, the form keeps its values                         |
 | `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                   | none; released by the popover's own buttons, not when it is destroyed          |
 | `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                               | moved with the brew form                                                       |
 | `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                         | none here; as `resume`                                                         |

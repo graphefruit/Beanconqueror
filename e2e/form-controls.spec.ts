@@ -172,26 +172,58 @@ for (const dark of [false, true]) {
   });
 }
 
+test('a field keeps its place as a long name is left, and what is pressed then reacts', async ({
+  page,
+}) => {
+  await openAddBean(page);
+  await textField(page, /^Name/).fill(
+    'Ethiopia Gesha Village Lot 74 Anaerobic Natural',
+  );
+  const roastType = page.getByRole('button', { name: /^Roast style/ });
+  await roastType.scrollIntoViewIfNeeded();
+  const before = (await roastType.boundingBox())!;
+
+  // Held as long as a finger or a hand holds it: the press takes the focus from the name.
+  await page.mouse.move(before.x + 40, before.y + before.height / 2);
+  await page.mouse.down();
+  await expect(textField(page, /^Name/)).not.toBeFocused();
+  expect(await roastType.boundingBox()).toEqual(before);
+  await page.mouse.up();
+
+  await expect(page.getByRole('radio', { name: /Cinnamon/ })).toBeVisible();
+});
+
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';
 
-  test(`a field shows a line under its value while it has the focus (${theme})`, async ({
+  test(`a field shows its edge, and a ring in its place while it has the focus (${theme})`, async ({
     page,
   }) => {
     await openAddBean(page);
     await setDark(page, dark);
 
-    // A cell has no box; the focus shows the ring around the cell
-    // and a line under the value.
     const name = textField(page, /^Name/);
+    const drawn = () =>
+      name.evaluate((field) => {
+        const box = getComputedStyle(field.closest('app-cell')!);
+        return {
+          edge: box.borderTopColor,
+          ring: box.outlineStyle === 'solid' ? box.outlineColor : '',
+          surface: box.backgroundColor,
+        };
+      });
+    await name.blur();
+    const { edge, ring, surface } = await drawn();
+    const ground = firstColour(surface);
+    expect(ring).toBe('');
+    expect(contrast(firstColour(edge, ground), ground)).toBeGreaterThanOrEqual(
+      3,
+    );
+
     await name.focus();
-    const edge = await name.evaluate((field) => ({
-      line: getComputedStyle(field).borderBottomColor,
-      surface: getComputedStyle(field.closest('.bq-card')!).backgroundColor,
-    }));
-    const surface = firstColour(edge.surface);
+    await expect.poll(async () => (await drawn()).ring).not.toBe('');
     expect(
-      contrast(firstColour(edge.line, surface), surface),
+      contrast(firstColour((await drawn()).ring, ground), ground),
     ).toBeGreaterThanOrEqual(3);
   });
 }

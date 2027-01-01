@@ -197,9 +197,7 @@ export class SettingsWebhookComponent {
     }
     const result = await testBrewByWeightWebhook(webhook, this.uiLog);
     if (result.ok) {
-      void this.uiToast.showInfoToastBottom(
-        'BREW_BY_WEIGHT_WEBHOOK.TEST_SUCCESS',
-      );
+      void this.uiToast.showInfoToast('BREW_BY_WEIGHT_WEBHOOK.TEST_SUCCESS');
     } else if (result.status !== undefined) {
       void this.uiAlert.showMessage(
         this.translate.instant('BREW_BY_WEIGHT_WEBHOOK.TEST_ERROR_STATUS', {

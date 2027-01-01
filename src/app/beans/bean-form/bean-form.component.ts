@@ -16,7 +16,6 @@ import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonToggle,
@@ -25,6 +24,7 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  chevronDownOutline,
   chevronForwardOutline,
   closeOutline,
   documentTextOutline,
@@ -46,10 +46,10 @@ import {
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { StarRatingComponent } from '../../../components/ui/star-rating/star-rating.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
@@ -164,6 +164,8 @@ const MULTILINE_KEYS: ReadonlySet<string> = new Set([
   'frozenNote',
 ]);
 const WIDE_KEYS: ReadonlySet<string> = new Set([
+  'name',
+  'roaster',
   'aromatics',
   'note',
   'frozenNote',
@@ -240,14 +242,13 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
     MoreRowComponent,
     PhotoAddComponent,
     RoastSwatchesComponent,
-    SaveLineComponent,
+    HeadSaveComponent,
     SegmentComponent,
     StarRatingComponent,
     StepperComponent,
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonToggle,
@@ -371,7 +372,6 @@ export class BeanFormComponent {
   });
 
   private readonly equipment = injectEquipmentForm({
-    question: 'PAGE_BEANS_DISCARD_CONFIRM',
     initial: () => ({
       fields: this.start(),
       photos: this.start().attachments ?? [],
@@ -385,6 +385,7 @@ export class BeanFormComponent {
   });
   protected readonly headingLevel = this.equipment.headingLevel;
   protected readonly busy = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   private readonly opened = computed<BeanDraft>(() => {
     if (this.green()) {
@@ -548,7 +549,7 @@ export class BeanFormComponent {
       required: key === 'name',
       error: nameMissing ? 'BEAN.VALIDATION.NAME_REQUIRED' : '',
       recognised: this.recognisedSet().has(key),
-      wide: WIDE_KEYS.has(key) || (key === 'name' && this.green()),
+      wide: WIDE_KEYS.has(key),
       scale: SCALES[key] && this.scaleShown() ? SCALES[key] : '',
       suggest: key === 'roaster' ? this.roasterSuggest() : undefined,
     };
@@ -690,6 +691,7 @@ export class BeanFormComponent {
       closeOutline,
       qrCodeOutline,
       documentTextOutline,
+      chevronDownOutline,
       chevronForwardOutline,
     });
     // With two scales one is connected for weighing beans when none is.

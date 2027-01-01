@@ -34,7 +34,7 @@ const KINDS: Readonly<Record<string, (box: HTMLElement) => Box>> = {
       isLocked: !typed,
     };
   },
-  '.bq-pick.box': (box) => ({
+  '.bq-pick': (box) => ({
     name: nameIn(box, '.bq-pick-label'),
     shown: textIn(box, '.bq-pick-value'),
     key: box as HTMLButtonElement,

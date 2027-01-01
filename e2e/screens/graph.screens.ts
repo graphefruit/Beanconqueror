@@ -48,18 +48,22 @@ test('reference curves and dialogs', async ({ page }) => {
   await dialogsClosed(page);
 
   await graphAction(page, GRAPHS.turbo, 'Edit');
-  await page.getByRole('button', { name: 'Cancel' }).click({ trial: true });
+  await page
+    .getByRole('button', { name: 'Close', exact: true })
+    .click({ trial: true });
   await expect(
     page.locator('app-graph-edit .uplot canvas').first(),
   ).toBeVisible();
   await shot(page, 'edit');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 
   await page.getByRole('button', { name: 'Add reference curve' }).click();
-  await page.getByRole('button', { name: 'Cancel' }).click({ trial: true });
+  await page
+    .getByRole('button', { name: 'Close', exact: true })
+    .click({ trial: true });
   await shot(page, 'add');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 
   await graphArchiveRow(page).click();

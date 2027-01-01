@@ -38,7 +38,7 @@ const APP: Targets = {
   selfRoastedName: '#bean-form-from .bq-pick-value',
   roastEdit: '#bean-form-roast-edit',
   roastType: '#bean-form-roast',
-  roastTypeValue: '#bean-form-roast .bq-pick-shown',
+  roastTypeValue: '#bean-form-roast .bq-pick-value',
   decaf: '#bean-form-decaffeinated',
   rating: '#bean-form-rating',
   stars: 'app-star-rating .stars',

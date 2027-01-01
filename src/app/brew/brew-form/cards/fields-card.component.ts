@@ -25,7 +25,7 @@ import type { Told } from '../told';
         <ion-icon [name]="icon()" aria-hidden="true" />{{ title | translate }}
       </h2>
     }
-    <app-cell-grid box [maxColumns]="2">
+    <app-cell-grid [maxColumns]="2">
       @for (view of views(); track view.key) {
         <app-brew-field [view]="view" (told)="told.emit($event)" />
       }

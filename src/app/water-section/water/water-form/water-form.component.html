@@ -9,6 +9,11 @@
     <div class="bq-form-title centred">
       <span id="water-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
     </div>
+    @if (!picking()) {
+      <ion-buttons slot="end">
+        <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
+      </ion-buttons>
+    }
   </ion-toolbar>
 </ion-header>
 @if (picking()) {
@@ -52,15 +57,15 @@
   </ion-content>
 } @else {
   <ion-content>
-    <!-- Photos and name in one card, each field with its name above it. -->
+    <!-- Photos and name in one card, the field with its name in it. -->
     <div class="bq-card top">
       <photo-add [(data)]="photos" [name]="waterForm.name().value()" />
-      <div class="bq-field-group">
-        <span class="bq-field-label" id="water-form-name-label">{{ 'NAME' | translate }}</span>
-        <ion-input
+        <ion-textarea
+          appOneLine
+          labelPlacement="stacked"
+          [label]="'NAME' | translate"
           class="bq-field"
           id="water-form-name"
-          aria-labelledby="water-form-name-label"
           [formField]="waterForm.name"
           [placeholder]="'WATER_SECTION.WATER.PLACE_HOLDER.NAME' | translate"
           [errorText]="'NAME_REQUIRED' | translate"
@@ -68,7 +73,6 @@
           autocapitalize="sentences"
           required
         />
-      </div>
     </div>
 
     @for (section of sections(); track section.key) {
@@ -142,7 +146,4 @@
       />
     </div>
   </ion-content>
-  <ion-footer class="ion-no-border">
-    <app-save-line [busy]="saving()" (save)="save()" />
-  </ion-footer>
 }

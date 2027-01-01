@@ -175,9 +175,7 @@ for (const language of ['en', 'de'] as const) {
       await expect(page.getByRole('button', { name: 'OK' })).toHaveCount(0);
     });
 
-    test('a toast is closed by a button named in the app language and announced once', async ({
-      page,
-    }) => {
+    test('a toast is announced once and goes by itself', async ({ page }) => {
       await start(page, language);
       await openTab(page, language, 'NAV_BREWS');
       // The heart of the first card, opened by its head.
@@ -203,11 +201,8 @@ for (const language of ['en', 'de'] as const) {
       await expect(page.locator('.cdk-live-announcer-element')).toHaveText(
         message,
       );
-      const close = toast.getByRole('button', { name: t('CLOSE') });
-      // The close symbol, not a letter X.
-      await expect(close).toHaveText('');
-      await close.click();
-      await expect(toast).toHaveCount(0);
+      await expect(toast.getByRole('button')).toHaveCount(0);
+      await expect(toast).toHaveCount(0, { timeout: 10_000 });
     });
 
     test('the calendar of the statistics speaks and shows the app language', async ({

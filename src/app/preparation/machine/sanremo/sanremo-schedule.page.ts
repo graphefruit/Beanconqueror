@@ -361,7 +361,7 @@ export class SanremoSchedulePage implements OnInit {
     } catch (error) {
       // The key names what went wrong; the cause stays in the log.
       const key = sanremoErrorKey(error);
-      void this.toast.showInfoToast(key);
+      void this.toast.showErrorToast(key);
       await this.reload();
       return false;
     } finally {

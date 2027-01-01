@@ -1,6 +1,6 @@
 import type { FootMessage, UIToast } from '../../../../services/uiToast';
 
-interface Message extends Pick<FootMessage, 'above' | 'key' | 'inReach'> {
+interface Message extends Pick<FootMessage, 'above' | 'key'> {
   readonly text: string;
   readonly button?: string;
   readonly close: (isTapped: boolean) => void;
@@ -8,7 +8,7 @@ interface Message extends Pick<FootMessage, 'above' | 'key' | 'inReach'> {
 
 type Messages = Pick<
   UIToast,
-  'showInfoToastBottom' | 'showActionToast' | 'showUndoToast' | 'closeToast'
+  'showInfoToast' | 'showActionToast' | 'showUndoToast' | 'closeToast'
 >;
 
 /**
@@ -30,11 +30,6 @@ export class ShownMessages implements Messages {
     return this.shown.map(({ above }) => above);
   }
 
-  /** Whether Tab comes to all that stand there, also from a dialog. */
-  public get areInReach(): boolean {
-    return this.shown.every(({ inReach }) => inReach);
-  }
-
   public tap(button: string): Promise<void> {
     const message = this.shown.find((one) => one.button === button);
     if (!message) {
@@ -51,7 +46,9 @@ export class ShownMessages implements Messages {
     return this.heard();
   }
 
-  public showInfoToastBottom(text: string, at?: FootMessage): Promise<void> {
+  public showInfoToast(
+    ...[text, , , at]: Parameters<UIToast['showInfoToast']>
+  ): Promise<void> {
     void this.show(text, undefined, at);
     return Promise.resolve();
   }

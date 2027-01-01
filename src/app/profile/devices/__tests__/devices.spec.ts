@@ -114,7 +114,8 @@ describe('devices group', () => {
         provide: UIToast,
         useValue: {
           showUndoToast: undo,
-          showInfoToast: infoToast,
+          showNoteToast: infoToast,
+          showErrorToast: infoToast,
           announceUndone,
         },
       },

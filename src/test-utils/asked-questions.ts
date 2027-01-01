@@ -1,6 +1,6 @@
 import type { ModalController, ModalOptions } from '@ionic/angular';
 
-import type { Question } from '../../../../components/ui/question-sheet/question-sheet.component';
+import type { Question } from '../components/ui/question-sheet/question-sheet.component';
 
 interface Asked {
   readonly question: Question;
@@ -19,6 +19,10 @@ export class AskedQuestions implements Pick<ModalController, 'create'> {
   public readonly sheets: ModalOptions[] = [];
   /** Undefined where somebody closes them without choosing. */
   public chosen: unknown;
+  /** What was asked so far, by the title. */
+  public readonly titles: string[] = [];
+  /** The answer each question gets at once; undefined where the test gives it itself. */
+  public atOnce: string | undefined;
 
   /** What is asked now. */
   public get title(): string | undefined {
@@ -70,6 +74,10 @@ export class AskedQuestions implements Pick<ModalController, 'create'> {
         },
       };
     });
+    this.titles.push(question.title);
+    if (this.atOnce) {
+      this.open.close(this.atOnce);
+    }
     end?.addEventListener('abort', () => this.open?.close());
     return Promise.resolve(modalThat(closed));
   }

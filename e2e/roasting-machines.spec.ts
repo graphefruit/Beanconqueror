@@ -21,7 +21,7 @@ import {
   storedMachines,
   storedRoastedBeans,
 } from './support/roasting';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 
 /**
  * The roasting machines in the profile: the list of the equipment, the detail with the roasts of
@@ -163,7 +163,7 @@ test('a machine is deleted without a question once Undo is gone, the roasted bea
   expect(await machineNames(page)).not.toContain(MACHINES.aillio);
   // Nothing is deleted while Undo is offered.
   expect(await storedMachines(page)).toEqual(data.ROASTING_MACHINES);
-  await toastButton(page, AILLIO_DELETED, 'Close').click();
+  await toastRunsOut(page, AILLIO_DELETED);
 
   await expect
     .poll(async () =>

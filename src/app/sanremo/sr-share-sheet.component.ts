@@ -170,7 +170,7 @@ export class SrShareSheetComponent {
 
   protected async shareLink(): Promise<void> {
     if (!(await this.shareService.shareLink(this.link()))) {
-      await this.uiToast.showInfoToast('SANREMO_PROFILE_SHARE_FAILED');
+      await this.uiToast.showErrorToast('SANREMO_PROFILE_SHARE_FAILED');
     }
   }
 
@@ -190,7 +190,7 @@ export class SrShareSheetComponent {
       'data:application/json;base64,' + btoa(binary),
     );
     if (!written) {
-      await this.uiToast.showInfoToast('SANREMO_PROFILE_SHARE_FAILED');
+      await this.uiToast.showErrorToast('SANREMO_PROFILE_SHARE_FAILED');
     }
   }
 

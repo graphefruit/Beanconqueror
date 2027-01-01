@@ -112,9 +112,9 @@ export class UIHelper {
   public async copyToClipboard(_text: string): Promise<void> {
     try {
       await Clipboard.write({ string: _text });
-      this.uiToast.showInfoToastBottom('COPIED_TO_CLIPBOARD_SUCCESSFULLY');
+      this.uiToast.showInfoToast('COPIED_TO_CLIPBOARD_SUCCESSFULLY');
     } catch (error) {
-      this.uiToast.showInfoToastBottom('COPIED_TO_CLIPBOARD_UNSUCCESSFULLY');
+      this.uiToast.showErrorToast('COPIED_TO_CLIPBOARD_UNSUCCESSFULLY');
     }
   }
 

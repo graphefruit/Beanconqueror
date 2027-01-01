@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, ModalOptions } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -25,7 +25,9 @@ export class BeanPageHarness {
   public readonly db = new MemoryDatabase();
   public readonly form = new BeanFormHarness();
   public readonly announce = jasmine.createSpy('announce');
-  public readonly create = jasmine.createSpy('create');
+  public readonly create = jasmine
+    .createSpy('create')
+    .and.callFake((options: ModalOptions) => this.form.asked.create(options));
   public readonly roastEdit = jasmine.createSpy('edit').and.resolveTo(false);
   public readonly undo = jasmine
     .createSpy('showUndoToast')
