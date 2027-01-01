@@ -450,7 +450,7 @@ test('the keys of a warning stand beside each other from the edge of its text', 
   // It has fields of its own, in which nothing is prefilled.
   if (wide) {
     await preparationCardHead(page, PREPARATIONS.jebena).click();
-    await page.getByRole('button', { name: /^Fields, / }).click();
+    await page.getByRole('button', { name: /^Fields/ }).click();
   } else {
     await openPreparationDetailRow(page, PREPARATIONS.jebena, /^Fields/);
   }
