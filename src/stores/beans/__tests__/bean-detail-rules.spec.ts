@@ -170,7 +170,7 @@ describe('beanDetailHead', () => {
     ]);
   });
 
-  it('names a portion of a roast still frozen by its place and id, a thawed one as thawed', () => {
+  it('names a portion of a bag still frozen by its place and id, a thawed one by its id', () => {
     const portion = {
       ...bean,
       roaster: '',
@@ -185,7 +185,11 @@ describe('beanDetailHead', () => {
     ]);
     expect(
       beanDetailHead({ ...portion, unfrozenDate: '2026-12-10' }, 3).parts,
-    ).toEqual([{ key: 'BEAN_CARD_THAWED' }, { key: 'A11Y.SELF_ROASTED' }]);
+    ).toEqual([
+      { key: 'BEAN_CARD_THAWED' },
+      { text: 'K1-3' },
+      { key: 'A11Y.SELF_ROASTED' },
+    ]);
     // A bag frozen whole stays "Frozen".
     expect(beanDetailHead(portion).parts[0]).toEqual({
       key: 'FROZEN_BEANS',

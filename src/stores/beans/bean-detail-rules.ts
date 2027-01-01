@@ -212,15 +212,19 @@ interface HeadBean {
   readonly bean_roasting_type?: IBean['bean_roasting_type'];
 }
 
-/** "Frozen", or for a portion of a roast its place and id: "Portion 3 · K1-3". */
-function frozenParts(bean: HeadBean, portion?: number): HeadPart[] {
-  if (!portion) {
-    return [{ key: 'FROZEN_BEANS' }];
-  }
-  return [{ portion }, ...(bean.frozenId ? [{ text: bean.frozenId }] : [])];
+/** The id of a portion of a bag, by which it is found in the freezer. */
+function portionId(bean: HeadBean, portion?: number): HeadPart[] {
+  return portion && bean.frozenId ? [{ text: bean.frozenId }] : [];
 }
 
-/** A part of the head: "Portion 3", the place of a frozen portion of a roast. */
+/** "Frozen", or for a portion of a bag its place and id: "Portion 3 · K1-3". */
+function frozenParts(bean: HeadBean, portion?: number): HeadPart[] {
+  return portion
+    ? [{ portion }, ...portionId(bean, portion)]
+    : [{ key: 'FROZEN_BEANS' }];
+}
+
+/** A part of the head: "Portion 3", the place of a frozen portion of a bag. */
 export type HeadPart = Part | { readonly portion: number };
 
 /**
@@ -229,8 +233,9 @@ export type HeadPart = Part | { readonly portion: number };
  * "Self-roasted", and the roast category. Roaster and photo show whenever the bean has them,
  * as the values in the groups do. The frozen id and decaf have values of
  * their own in the groups, so the head does not repeat them – except for a
- * portion of a roast still frozen (`portion`, its place among them), which
- * the head names with its id instead of "Frozen": "Portion 3 · K1-3".
+ * portion of a bag (`portion`, its place among them), which the others look
+ * like: still frozen it is "Portion 3 · K1-3" instead of "Frozen", thawed
+ * "Thawed · K1-3".
  */
 export function beanDetailHead(
   bean: HeadBean,
@@ -251,7 +256,7 @@ export function beanDetailHead(
     parts: [
       ...(bean.finished ? [{ key: 'ARCHIVED' }] : []),
       ...(frozen ? frozenParts(bean, portion) : []),
-      ...(thawed ? [{ key: THAWED_KEY }] : []),
+      ...(thawed ? [{ key: THAWED_KEY }, ...portionId(bean, portion)] : []),
       ...roaster,
       ...(category ? [category] : []),
     ],

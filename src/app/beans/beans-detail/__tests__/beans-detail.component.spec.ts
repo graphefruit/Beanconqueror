@@ -224,6 +224,15 @@ describe('BeansDetailComponent', () => {
       ],
       ['frozen', { frozenDate: frozenOn }, ['Brew', en.BEAN_ACTION_THAW]],
       ['archived', { finished: true }, [en.BEANS_UNARCHIVE]],
+      [
+        'roasted by the user',
+        {
+          bean_roast_information: {
+            bean_uuid: 'green',
+          } as IBean['bean_roast_information'],
+        },
+        ['Buy again', 'Brew'],
+      ],
     ];
     for (const [state, fields, keys] of cases) {
       const fixture = await open({ ...kiambu(), ...fields });
@@ -385,6 +394,14 @@ describe('BeansDetailComponent', () => {
     // A text over the full width keeps the line below.
     expect(await single({}, 'tasting')).toBeFalse();
     expect(await single({}, 'note')).toBeFalse();
+    // A name too long to stand beside it.
+    const from = (country: string) => ({
+      bean_information: [{ country }] as IBean['bean_information'],
+    });
+    expect(await single(from('Kenya'), 'origin')).toBeTrue();
+    expect(
+      await single(from('Democratic Republic of the Congo'), 'origin'),
+    ).toBeFalse();
   });
 
   it('shows the degree of roast with its colour, the scale behind it as a unit', async () => {
@@ -793,6 +810,60 @@ describe('BeansDetailComponent', () => {
     expect(edited).toBeInstanceOf(Bean);
     expect(edited.name).toBe('Gamma Blend');
     expect(edited.bean_information).not.toBe(bean.bean_information);
+  });
+
+  it('tells the portions of a bought bag apart by place and id, a thawed one by its id', async () => {
+    const portions = ['K6', 'K7', 'K8'].map((frozenId, at) => {
+      const bean = { ...kiambu(), frozenId, frozenGroupId: 'bag' };
+      bean.config = { uuid: frozenId, unix_timestamp: at };
+      bean.frozenDate = frozenOn;
+      bean.unfrozenDate = at === 0 ? new Date(NOW - DAY).toISOString() : '';
+      return bean;
+    });
+    stored.set(new Map(portions.map((bean) => [bean.config.uuid, bean])));
+    const line = async (bean: IBean) =>
+      readable(
+        ((await open(bean)).nativeElement as HTMLElement).querySelector(
+          'app-detail-head p.lines',
+        ),
+      );
+
+    expect(await line(portions[0])).toBe('Thawed ·, K6 ·, The Barn ·, Filter');
+    expect(await line(portions[1])).toBe(
+      'Frozen ·, Portion 2 ·, K7 ·, The Barn ·, Filter',
+    );
+    expect(await line(portions[2])).toContain('Portion 3 ·, K8');
+  });
+
+  it('fills five stars to the rating as the card does, also to one stored as text', async () => {
+    const stars = async (rating: unknown) => {
+      const fixture = await open({ ...kiambu(), rating } as IBean);
+      const shown = (fixture.nativeElement as HTMLElement).querySelector(
+        'app-card-rating',
+      );
+      return [
+        shown
+          ?.querySelector<HTMLElement>('.stars')
+          ?.style.getPropertyValue('--share'),
+        readable(shown?.querySelector('[aria-hidden]:not(.stars)') ?? null),
+      ];
+    };
+
+    expect(await stars(4.5)).toEqual(['90%', '4.5']);
+    expect(await stars('4')).toEqual(['80%', '4']);
+    expect(await stars(0)).toEqual([undefined, '']);
+  });
+
+  it('shows the points of the roaster as a figure and a web address without its scheme', async () => {
+    const fixture = await open({ ...kiambu(), cupping_points: '86,5' });
+    const value = (key: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        `.bq-card-value[data-key="${key}"] dd`,
+      );
+
+    expect(value('cupping_points').classList).toContain('figure');
+    expect(readable(value('cupping_points'))).toBe('86,5');
+    expect(readable(value('url'))).toBe('example.com');
   });
 
   it('shows a rating on a custom scale as a number', async () => {

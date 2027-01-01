@@ -16,7 +16,7 @@
     "BREW_DETAIL_GROUP_GRIND": "Mahlen",
     "BREW_DETAIL_GROUP_RESULT": "Ergebnis",
     "BREW_DETAIL_GROUP_EQUIPMENT": "Ausrüstung",
-    "DETAIL_GROUP_NOTE": "Notiz",
+    "DETAIL_GROUP_NOTE": "Notizen",
     "DETAIL_GROUP_PHOTOS": "Fotos",
     "BREW_DETAIL_BEANS_ONE": "{{count}} Bohne",
     "BREW_DETAIL_BEANS_TWO": "{{count}} Bohnen",

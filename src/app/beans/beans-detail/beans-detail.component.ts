@@ -35,6 +35,7 @@ import {
   CardValue,
   CardValuesComponent,
 } from '../../../components/ui/card-values/card-values.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import {
@@ -103,7 +104,6 @@ import {
   dateFormatsOf,
   dayText,
   durationText,
-  ratingText,
   settingsDay,
   temperatureValue,
   ValueText,
@@ -115,7 +115,10 @@ import {
   roastAmountText,
 } from '../../../stores/roasts/roast-history-rules';
 import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
-import { frozenPortions } from '../../../stores/roasts/roast-rules';
+import {
+  frozenPortions,
+  portionNumbers,
+} from '../../../stores/roasts/roast-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
 import {
@@ -124,7 +127,7 @@ import {
   groupedFlavors,
 } from '../../cupping/cupping-texts';
 import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
-import { beanRestLine } from '../bean-card/bean-card-texts';
+import { beanRating, beanRestLine } from '../bean-card/bean-card-texts';
 import { BeanRestComponent } from '../bean-card/bean-rest.component';
 import { BeanMenu } from '../bean-menu';
 import {
@@ -132,6 +135,8 @@ import {
   DetailText,
   originLines,
   originText,
+  scoreText,
+  webAddress,
 } from './bean-detail-texts';
 
 /** The headings of the groups. */
@@ -173,6 +178,9 @@ const LABELS: Partial<Record<BeanDetailKey, string>> = {
   humidity: 'ROASTING_SECTION.BEAN.HUMIDITY',
   decaffeinated: 'BEAN_DATA_DECAFFEINATED',
 };
+
+/** A value shorter than this may stand beside the heading of its group. */
+const SHORT = 20;
 
 /** A group as the details show it. */
 interface ShownGroup {
@@ -241,6 +249,7 @@ export class BeansDetailComponent {
 
   private readonly settingsStore = inject(SettingsStore);
   protected readonly menuOpen = signal(false);
+  protected readonly large = largeTextOfApp();
 
   protected readonly shown = computed(
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),
@@ -291,10 +300,13 @@ export class BeansDetailComponent {
   );
   private readonly head = computed(() => {
     const bean = this.shown();
-    const portion = this.portions().findIndex(
-      (one) => one.config.uuid === bean.config.uuid,
-    );
-    return beanDetailHead(bean, portion < 0 ? undefined : portion + 1);
+    // Its place among the portions of its bag, as its card in the list counts it.
+    const portion = bean.frozenGroupId
+      ? portionNumbers([...this.beanStore.byUuid().values()]).get(
+          bean.config.uuid,
+        )
+      : undefined;
+    return beanDetailHead(bean, portion);
   });
   protected readonly frozen = computed(() => isFrozen(this.shown()));
   /** The degree of roast, which colours the tile without a photo. */
@@ -318,20 +330,17 @@ export class BeansDetailComponent {
     }));
     return parts.length > 0 ? [parts] : [];
   });
-  /** "★ 4" in the head, where the rating is switched on and given. */
+  /** The rating in the head, as its card shows it, where it is switched on and given. */
   protected readonly rating = computed((): CardRating | undefined => {
-    const bean = this.shown();
-    if (!this.parameters().rating || !(bean.rating > 0)) {
-      return undefined;
-    }
-    const text = ratingText(
-      bean.rating,
-      this.ratingMax(),
-      this.ratingSteps(),
-      this.language(),
-      this.t,
-    );
-    return text ? { label: this.t('BREW_DATA_RATING'), ...text } : undefined;
+    const rating = this.parameters().rating
+      ? beanRating(
+          this.shown().rating,
+          { max: this.ratingMax(), steps: this.ratingSteps() },
+          this.language(),
+          this.t,
+        )
+      : undefined;
+    return rating && { label: this.t('BREW_DATA_RATING'), ...rating };
   });
   /** The rest of the bag below the head, as its card shows it. */
   protected readonly rest = computed(() => {
@@ -431,6 +440,7 @@ export class BeansDetailComponent {
           !only.wide &&
           !only.link &&
           !only.flavors &&
+          only.shown.length < SHORT &&
           !(id === 'freshness' && this.roastAhead()),
       };
     });
@@ -506,14 +516,7 @@ export class BeansDetailComponent {
     () =>
       this.cell(key, this.dayOfSettings(this.shown()[key]));
   private readonly textOf =
-    (
-      key:
-        | 'frozenId'
-        | 'ean_article_number'
-        | 'cupping_points'
-        | 'aromatics'
-        | 'frozenNote',
-    ) =>
+    (key: 'frozenId' | 'ean_article_number' | 'aromatics' | 'frozenNote') =>
     () =>
       this.cell(key, { shown: String(this.shown()[key] ?? '').trim() });
   private readonly amountOf =
@@ -543,7 +546,8 @@ export class BeansDetailComponent {
     age: () => this.cell('age', this.age()),
     frozenId: this.textOf('frozenId'),
     ean_article_number: this.textOf('ean_article_number'),
-    cupping_points: this.textOf('cupping_points'),
+    cupping_points: () =>
+      this.cell('cupping_points', scoreText(this.shown().cupping_points)),
     aromatics: this.textOf('aromatics'),
     flavors: () => this.flavorCell(),
     cupping: () => [
@@ -595,8 +599,7 @@ export class BeansDetailComponent {
       );
     },
     weight: this.amountOf('weight', () => this.shown().weight, 'g'),
-    url: () =>
-      this.cell('url', { shown: String(this.shown().url ?? '').trim() }, true),
+    url: () => this.cell('url', { shown: webAddress(this.shown().url) }, true),
     co2e_kg: this.amountOf('co2e_kg', () => this.shown().co2e_kg, 'kg'),
     varieties: () =>
       originLines(this.shown().bean_information ?? [], this.words()),

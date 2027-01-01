@@ -134,7 +134,12 @@ describe('the origin in the details of a bean and of a green bean', () => {
     const whole = [{ country: 'Kenia', percentage: 100 }];
     expect(await ofBean(whole)).toEqual([
       ['Herkunftsland', 'Kenia'],
-      ['Prozentualer Anteil', '100'],
+      ['Prozentualer Anteil', '100 %'],
+    ]);
+    // Written with its unit by hand, a height is still one.
+    expect(await ofBean([{ country: 'Kenia', elevation: '1700 m' }])).toEqual([
+      ['Herkunftsland', 'Kenia'],
+      ['Anbauhöhe', '1.700 m'],
     ]);
     expect(await ofGreenBean(whole)).toEqual([['Herkunftsland', 'Kenia']]);
 

@@ -73,7 +73,7 @@
         }
       </app-detail-group>
     }
-    <div class="bq-section-card ways">
+    <div class="bq-section-card ways" [class.bq-large]="large()">
       @if (brews(); as brews) {
         <button type="button" class="way brews" [attr.aria-label]="brews.said" (click)="run(actions.SHOW_BREWS)">
           <span class="name">
