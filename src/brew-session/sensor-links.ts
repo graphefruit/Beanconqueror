@@ -259,6 +259,14 @@ export class SensorLinks {
     }
   }
 
+  /**
+   * From now on they may start a brew, which until then only a machine did. What is under pressure
+   * or hot by that time begins none.
+   */
+  public machineHasGone(): void {
+    SENSORS.forEach((sensor) => this.mustFall.add(sensor));
+  }
+
   /** The brew is left: nothing goes on, and the pressure sensor saves its battery. */
   public dispose(): void {
     SENSORS.forEach((sensor) => this.detach(sensor));

@@ -29,6 +29,8 @@ const REASON_KEYS: Readonly<Record<UnusedReason, string>> = {
   machineMeasures: 'BREW_DEVICE_UNUSED.FROM_MACHINE',
   espressoOnly: 'BREW_DEVICE_UNUSED.ESPRESSO_ONLY',
   afterStart: 'BREW_DEVICE_UNUSED.FROM_NEXT_BREW',
+  readAtStart: 'BREW_DEVICE_UNUSED.READ_AT_START',
+  notBeside: 'BREW_DEVICE_UNUSED.NO_THERMOMETER',
 };
 
 /**

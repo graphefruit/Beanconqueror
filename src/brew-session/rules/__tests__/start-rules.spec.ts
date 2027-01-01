@@ -117,6 +117,7 @@ describe('start rules', () => {
   describe('startTriggers', () => {
     const ALL: StartInput = {
       machine: undefined,
+      machineAway: false,
       looksForMachine: false,
       barista: false,
       espresso: true,
@@ -159,19 +160,35 @@ describe('start rules', () => {
       });
     });
 
-    it('takes no pressure of a sensor beside a Xenia, which tells its own but not of its shot', () => {
+    it('takes neither pressure nor temperature beside a Xenia, which tells its own but not of its shot', () => {
       const machine = { type: XENIA, choice: { scriptStartId: 0 } };
       expect(startTriggers({ ...ALL, machine })).toEqual({
         machine: false,
         scaleWeight: true,
         pressure: false,
-        temperature: true,
+        temperature: false,
       });
     });
 
-    it('takes it beside a machine whose shots are only imported', () => {
+    it('takes each device in the place of a machine that is away, and its report once it comes', () => {
+      const choice = { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING };
+      const away = { ...ALL, machineAway: true };
+      const all = { scaleWeight: true, pressure: true, temperature: true };
+      expect(
+        startTriggers({ ...away, machine: { type: SANREMO_YOU, choice } }),
+      ).toEqual({ ...all, machine: false });
+      expect(
+        startTriggers({ ...away, machine: { type: XENIA, choice: {} } }),
+      ).toEqual({ ...all, machine: false });
+      expect(
+        startTriggers({ ...away, machine: { type: METICULOUS, choice: {} } }),
+      ).toEqual({ ...all, machine: true });
+    });
+
+    it('takes both beside a machine whose shots are only imported', () => {
       const machine = { type: GAGGIMATE, choice: {} };
-      expect(startTriggers({ ...ALL, machine }).pressure).toBeTrue();
+      const { pressure, temperature } = startTriggers({ ...ALL, machine });
+      expect([pressure, temperature]).toEqual([true, true]);
     });
 
     it('lets no device start a shot of the barista mode', () => {

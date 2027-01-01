@@ -16,7 +16,11 @@ import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormLive } from './brew-form-live';
 import { BREW_FORM_MODE, type BrewFormMode } from './brew-form-mode';
 import { BrewFormSave } from './brew-form-save';
-import { BREW_SESSION, openedSession } from './brew-form-session';
+import {
+  BREW_SESSION,
+  connectedMachine,
+  openedSession,
+} from './brew-form-session';
 import { BrewFormSheets } from './brew-form-sheets';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
@@ -42,7 +46,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
   return [
     { provide: BREW_FORM_MODE, useValue: mode },
     { provide: FlowSeriesBuffer, useFactory: () => new FlowSeriesBuffer() },
-    { provide: MACHINE_OF_BREW, useValue: undefined },
+    { provide: MACHINE_OF_BREW, useFactory: connectedMachine },
     { provide: BREW_SESSION, useFactory: openedSession },
     AutomaticSave,
     BrewAnew,

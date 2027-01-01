@@ -76,7 +76,7 @@ describe('the sheet of the machine in the form of a brew', () => {
     params: object = {},
   ): Promise<void> {
     const connected = { connectedPreparationDevice: { type } };
-    machine.isLookedFor(type);
+    machine.searches(type);
     form = new OpenedForm(
       BrewNewPage,
       { loadSpecificLastPreparation: { config: { uuid: 'espresso' } } },
