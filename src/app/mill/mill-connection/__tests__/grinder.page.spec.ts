@@ -1,3 +1,8 @@
+import { TestBed } from '@angular/core/testing';
+
+import { TranslateService } from '@ngx-translate/core';
+
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { IMill } from '../../../../interfaces/mill/iMill';
 import { GrinderPage } from '../grinder.page';
 import {
@@ -125,11 +130,45 @@ describe('GrinderPage', () => {
   it('keeps in the bar what rolls away: the name, and that it is connected', async () => {
     await open();
     const running = () =>
-      screen.element.querySelector('.running').textContent.trim();
-    expect(running()).toBe('Kitchen');
+      [...screen.element.querySelectorAll('.running > .name, .in-bar > *')].map(
+        (part) => part.textContent.trim(),
+      );
+    expect(running()).toEqual(['Kitchen']);
     await screen.press('CONNECT');
-    expect(running()).toBe('Kitchen · here');
+    expect(running()).toEqual(['Kitchen', 'GRINDER.CONNECTED']);
   });
+
+  for (const size of [100, 200]) {
+    it(`cuts a long name in the bar and never the word behind it, at ${size} %`, async () => {
+      await connected({ name: 'The Bookoo Motto 80 in the kitchen' });
+      TestBed.inject(TranslateService).setTranslation(
+        'en',
+        { GRINDER: { CONNECTED: 'connected' } },
+        true,
+      );
+      document.body.append(screen.element);
+      const titles = screen.element.querySelector<HTMLElement>('.titles');
+      titles.style.cssText = 'width: 208px; line-height: 1.2';
+      document.documentElement.style.fontSize = `${size}%`;
+      refreshTextScale(document);
+      await screen.go();
+      const bar = titles.getBoundingClientRect();
+      const [name, word] = ['.who', '.state'].map((part) =>
+        titles.querySelector<HTMLElement>(part),
+      );
+      const ends = word.getBoundingClientRect();
+      const isCut = name.scrollWidth > name.clientWidth;
+      const wordIsWhole = word.scrollWidth <= Math.ceil(ends.width);
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+      screen.element.remove();
+
+      expect([isCut, wordIsWhole]).toEqual([true, true]);
+      expect(ends.left).toBeGreaterThanOrEqual(bar.left);
+      expect(ends.right).toBeLessThanOrEqual(bar.right + 0.5);
+      expect(ends.bottom).toBeLessThanOrEqual(bar.bottom + 0.5);
+    });
+  }
 
   describe('the line below a value', () => {
     const OFF = 'GRINDER.OFF_AT_MILL';

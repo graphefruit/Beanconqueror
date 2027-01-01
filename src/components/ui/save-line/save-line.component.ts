@@ -10,16 +10,18 @@ import { IonButton, IonIcon } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { HeldKeyDirective } from '../../../directive/held-key.directive';
+
 /**
  * "Save", or the main action of a detail (`label`), across the width of a
- * footer. It stays off while `busy`, so a second tap cannot store the same
- * entry twice. In a detail (`detail`) it is a pill of 48 in 600, at most
- * 480 wide, 10 below the line above it and 14 above the edge.
+ * footer. While `busy` it takes no tap, so a second one cannot store the same
+ * entry twice, but keeps the focus. In a detail (`detail`) it is a pill of 48
+ * in 600, at most 480 wide, 10 below the line above it and 14 above the edge.
  */
 @Component({
   selector: 'app-save-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonButton, IonIcon],
+  imports: [TranslatePipe, HeldKeyDirective, IonButton, IonIcon],
   styles: `
     :host {
       display: flex;
@@ -29,6 +31,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 
     ion-button {
       flex: 1;
+    }
+
+    /* As pale as Ionic shows one that is off. */
+    :host(.busy) ion-button {
+      opacity: 0.5;
+      cursor: default;
     }
 
     :host(.detail) {
@@ -65,13 +73,14 @@ import { TranslatePipe } from '@ngx-translate/core';
       font-size: calc(var(--bq-space-4) + var(--bq-space-1));
     }
   `,
-  host: { '[class.detail]': 'detail()' },
+  host: { '[class.detail]': 'detail()', '[class.busy]': 'busy()' },
   template: `
     <ion-button
       class="bq-primary"
       color="accent"
-      [disabled]="busy()"
-      (click)="save.emit()"
+      [appHeldKey]="busy()"
+      [attr.aria-busy]="busy() || null"
+      (click)="press()"
     >
       @if (icon(); as name) {
         <ion-icon slot="start" [name]="name" aria-hidden="true" />
@@ -89,4 +98,10 @@ export class SaveLineComponent {
   /** A sign before its text. */
   public readonly icon = input<string>();
   public readonly save = output();
+
+  protected press(): void {
+    if (!this.busy()) {
+      this.save.emit();
+    }
+  }
 }

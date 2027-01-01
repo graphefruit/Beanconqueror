@@ -166,7 +166,6 @@ export class GrinderScreen {
       GRINDER: {
         OWNED_BY: 'belongs to {{name}}',
         OWN_NAME: 'from the grinder: {{name}}',
-        NAME_CONNECTED: '{{millName}} · here',
         MODEL_SCALE: 'µm, {{min}} to {{max}}',
       },
       MILL_DETAIL_SPEED_RANGE: '{{min}}–{{max}} rpm',
