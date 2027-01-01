@@ -16,7 +16,7 @@ export type BrewDetailGroupId =
 /**
  * A value of the brew details: a field of the brew, or a part shown with one
  * (the burrs with the grind size) or without a switch of its own (the machine,
- * the aromas, the cupping).
+ * the aromas, the cupping, the app a brew was handed over by).
  */
 export type BrewDetailKey =
   | BrewFieldKey
@@ -25,7 +25,8 @@ export type BrewDetailKey =
   | 'burr'
   | 'flavors'
   | 'cupping'
-  | 'cupping_note';
+  | 'cupping_note'
+  | 'source';
 
 /** What the brew details know of the brew. */
 export interface BrewDetailFacts {
@@ -88,7 +89,13 @@ const GROUPS: readonly (readonly [
   ],
   [
     'equipment',
-    ['method_of_preparation', 'method_of_preparation_tool', 'water', 'vessel'],
+    [
+      'method_of_preparation',
+      'method_of_preparation_tool',
+      'water',
+      'vessel',
+      'source',
+    ],
   ],
   ['note', ['note']],
   ['photos', ['attachments']],
@@ -100,8 +107,8 @@ const GROUPS: readonly (readonly [
  * value at a fixed place; the order the user set applies to the form only.
  * A value is shown when its field is one of `fields` (`shownFields()`: the
  * switches of the settings or of the preparation) and the brew has it. The
- * burrs go by the grind size. Aromas and cupping show whenever the brew has
- * them; the machine shows even without values, as the brew ran on it.
+ * burrs go by the grind size. Aromas, cupping and source show whenever the brew
+ * has them; the machine shows even without values, as the brew ran on it.
  */
 export function brewDetailGroups(
   fields: readonly BrewFieldKey[],
@@ -121,6 +128,7 @@ export function brewDetailGroups(
       case 'flavors':
       case 'cupping':
       case 'cupping_note':
+      case 'source':
         return true;
       default:
         return switchedOn.has(key);

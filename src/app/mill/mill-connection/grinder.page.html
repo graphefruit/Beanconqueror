@@ -30,7 +30,7 @@
     <app-detail-head [name]="millName()" [lines]="[[deviceName()]]">
       <app-thumb bqLead size="head" icon="beanconqueror-mill-electric" />
       <span bqRating class="standing" [class.on]="standing() === 'connected'">
-        <span class="lamp" aria-hidden="true"></span>
+        <span class="lamp" aria-hidden="true" [class.on]="standing() === 'connected'"></span>
         <span>{{ word() | translate }}</span>
       </span>
       <div bqBelow class="keys">

@@ -10,13 +10,13 @@ import type { BrewOrderField } from '../brew-field-order-rules';
 import { shownFields } from '../brew-field-rules';
 import type { BrewFieldKey } from '../brew-fields';
 
-/** A brew with a value in every field, one bean, no machine and no graph. */
+/** A brew of this app with a value in every field, one bean, no machine and no graph. */
 function facts(values: Partial<BrewDetailFacts> = {}): BrewDetailFacts {
   return {
     machine: false,
     graph: false,
     method: true,
-    has: () => true,
+    has: (key) => key !== 'source',
     ...values,
   };
 }
@@ -123,6 +123,15 @@ describe('brewDetailGroups', () => {
       'water',
       'vessel',
     ]);
+  });
+
+  it('ends the equipment with the app a brew came from, without any switch', () => {
+    expect(
+      keysOf([], 'equipment', facts({ method: false, has: () => true })),
+    ).toEqual(['source']);
+    expect(
+      keysOf(allOn(), 'equipment', facts({ has: () => true })).at(-1),
+    ).toBe('source');
   });
 
   it('ignores the order the user set for the form', () => {

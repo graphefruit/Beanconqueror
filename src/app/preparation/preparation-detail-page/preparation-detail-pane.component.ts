@@ -37,8 +37,8 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
 /**
  * The detail of a method in the right column beside the list on a wide
  * tablet: the bar of the details without Back, what the page shows and at the
- * foot its main action; the sheet of "…" has no "Details". Edit and the
- * machine settings open as the list page decides (`edit`, `machine`); `gone`
+ * foot its main action; the sheet of "…" has no "Details". Edit, a copy and the
+ * machine settings open as the list page decides (`edit`, `duplicate`, `machine`); `gone`
  * once the method has left the list.
  */
 @Component({
@@ -98,6 +98,8 @@ export class PreparationDetailPaneComponent {
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** Edit was chosen; the list page opens the form in the column. */
   public readonly edit = output();
+  /** "Duplicate" was chosen; the copy opens there, too. */
+  public readonly duplicate = output();
   /** The machine settings were chosen. */
   public readonly machine = output();
   /** Archived, restored or deleted: the list page clears the selection. */
@@ -141,10 +143,14 @@ export class PreparationDetailPaneComponent {
     await this.uiPreparationHelper.editCustomParameters(this.preparation());
   }
 
-  /** Edit opens in the column; the rest as on the page. */
+  /** Edit and a copy open in the column; the rest as on the page. */
   private async run(role: PreparationRole | undefined): Promise<void> {
     if (role === PREPARATION_ACTION.EDIT) {
       this.edit.emit();
+      return;
+    }
+    if (role === PREPARATION_ACTION.REPEAT) {
+      this.duplicate.emit();
       return;
     }
     const switched = await this.menu.run(this.preparation(), role, () =>

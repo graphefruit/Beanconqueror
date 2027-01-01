@@ -46,16 +46,16 @@ test('the sheet names the brews and offers archiving or restoring, deleting last
   await startWithMills(page);
 
   expect(await menuEntries(page, MILLS.hand)).toEqual([
-    'Details',
+    'All details',
     'Edit',
-    'Show brews, 5',
+    'Brews, 5',
     'Merge grinders',
     'Archive',
     'Delete',
   ]);
   // Without brews there is nothing to show.
   expect(await menuEntries(page, MILLS.unused)).toEqual([
-    'Details',
+    'All details',
     'Edit',
     'Merge grinders',
     'Archive',
@@ -63,9 +63,9 @@ test('the sheet names the brews and offers archiving or restoring, deleting last
   ]);
   await archiveRow(page).click();
   expect(await menuEntries(page, MILLS.archived)).toEqual([
-    'Details',
+    'All details',
     'Edit',
-    'Show brews, 1',
+    'Brews, 1',
     'Restore',
     'Delete',
   ]);
@@ -122,7 +122,7 @@ test('"Details" in the bar opens the page of the grinder, and Back returns', asy
 }) => {
   await startWithMills(page);
 
-  await millBarAction(page, MILLS.electric, 'Details');
+  await millBarAction(page, MILLS.electric, 'All details');
 
   await expect(
     millDetailPage(page).getByRole('heading', {
@@ -293,7 +293,7 @@ test('a grinder with brews is archived instead, or deleted with its brews', asyn
   expect(brews.some((brew) => brew.mill === hand.config.uuid)).toBe(false);
 });
 
-test('"Show brews" lists the brews of the grinder, newest first', async ({
+test('"Brews" lists the brews of the grinder, newest first', async ({
   page,
 }) => {
   await startWithMills(page);
@@ -301,7 +301,7 @@ test('"Show brews" lists the brews of the grinder, newest first', async ({
   await tallScreen(page);
 
   // The hidden comma before the count starts a word of its own.
-  await millAction(page, MILLS.hand, /^Show brews ?, 5$/);
+  await millAction(page, MILLS.hand, /^Brews ?, 5$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // Each brew was made on a day of its own: one head of the day per card.

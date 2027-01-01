@@ -16,23 +16,27 @@ import type { ChangedRow, ChangeView, KeptRow } from '../change-view';
 const figure = (number: string, unit = '') => [{ number, unit }];
 
 function row(
-  of: ChangedOf,
+  of: ChangedRow['of'],
   name: string,
   before: ChangedRow['before'],
   now: ChangedRow['now'],
-  isInWords = false,
 ): ChangedRow {
-  return { of, name, before, now, isInWords, said: `${name} in words` };
+  return {
+    of,
+    name,
+    before,
+    now,
+    isGone: now === 'entfällt',
+    said: `${name} in words`,
+  };
 }
 
 const DOSE: KeptRow = {
   of: 'grind_weight',
   name: 'Dosis',
-  text: ['Dosis ', ...figure('18', 'g'), ' bleibt'],
-  by: 'von dir',
-  isForAnother: false,
+  value: figure('18', 'g'),
   take: {
-    text: [...figure('15', 'g'), ' übernehmen'],
+    text: ['Vorschlag ', ...figure('15', 'g')],
     taken: 'Dosis 15 g übernommen',
   },
 };
@@ -42,28 +46,23 @@ const WATER = row(
   'Wasser',
   'Leitungswasser gefiltert mit Peak Water, Stufe 4',
   'Donaudampfschifffahrtsgesellschaftskapitänswasser',
-  true,
 );
 
 /** From an espresso to a V60, whose last brew had another grinder. */
 const FILTER: ChangeView = {
   title: 'Zubereitung gewechselt',
-  tiles: [
-    { picture: { icon: 'cafe-outline' }, name: 'V60', instead: 'statt YOU' },
-    {
-      picture: { icon: 'cafe-outline' },
-      name: 'Comandante C40 · Red Clix',
-      instead: 'statt Niche Zero',
-    },
-  ],
-  from: ['Ausgefüllt wie heute, ', ...figure('09:15')],
-  grind: row('grind_size', 'Mahlgrad', figure('14,5'), figure('24', 'Klicks')),
+  chosen: { now: 'V60', before: 'Sanremo YOU' },
+  machines: [],
   rows: [
+    row('mill', 'Mühle', 'Niche Zero', 'Comandante C40 · Red Clix'),
+    row('grind_size', 'Mahlgrad', figure('14,5'), figure('24', 'Klicks')),
     row('brew_quantity', 'Wassermenge', '–', figure('250', 'g')),
     row('brew_temperature', 'Brühtemperatur', figure('93'), figure('94', '°C')),
     row('stop', 'Stopp bei Gewicht', figure('36', 'g'), 'entfällt'),
   ],
   kept: [DOSE],
+  from: ['Ausgefüllt wie heute, ', ...figure('09:15')],
+  stays: '',
 };
 
 @Component({
@@ -78,7 +77,7 @@ const FILTER: ChangeView = {
   // Ionic lays its own element out over the whole window once another spec has loaded it.
   template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
     <ion-modal style="display: contents">
-      <app-change-sheet [change]="change" [take]="take" />
+      <app-change-sheet [change]="change" [take]="take" [asks]="asks()" />
     </ion-modal>
   </div>`,
 })
@@ -86,6 +85,7 @@ class HostComponent {
   public readonly width = signal(390);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly change = signal<ChangeView | undefined>(FILTER);
+  public readonly asks = signal(false);
   public readonly taken: ChangedOf[] = [];
   public readonly take = (of: ChangedOf) => {
     this.taken.push(of);
@@ -122,40 +122,29 @@ describe('ChangeSheetComponent', () => {
   const starts = (selector: string) =>
     new Set(page.all(selector).map((part) => page.place(part).from));
 
-  it('has a picture with each name, both as wide as the other', () => {
-    const [v60, comandante] = page.all('.tile').map((tile) => page.place(tile));
-
-    expect(texts('.chosen')).toEqual(['V60', 'Comandante C40 , Red Clix']);
-    expect(texts('.instead')).toEqual(['statt YOU', 'statt Niche Zero']);
-    expect([v60.from, comandante.to]).toEqual([16, 374]);
-    expect(comandante.from - v60.to).toBe(6);
-    expect(v60.top).toBe(comandante.top);
-    const { from, to, top, bottom } = page.place('.tile app-thumb');
-    expect(to - from).toBe(56);
-    expect([top, bottom]).toEqual([v60.top, v60.bottom]);
-  });
-
-  it('leads with the grind size and sets the others in columns below', () => {
-    expect(texts('.grind .values')).toEqual(['14,5 → 24 Klicks']);
+  it('says what gives way to what, and has each value in columns below', () => {
+    expect(texts('.way')[0]).toMatch(/^Sanremo YOU → .*V60$/);
     const seen = page
       .all('.rows li > [aria-hidden]')
       .map(({ innerText }) => innerText.trim());
-    expect(seen.join(' ')).toBe(
-      'Wassermenge – → 250 g Brühtemperatur 93 → 94 °C Stopp bei Gewicht 36 g → entfällt',
+    expect(seen.slice(4).join(' ')).toBe(
+      'Mahlgrad 14,5 → 24 Klicks Wassermenge – → 250 g Brühtemperatur 93 → 94 °C Stopp bei Gewicht 36 g → entfällt',
     );
-    const size = (selector: string) =>
-      parseFloat(getComputedStyle(page.find(selector)).fontSize);
-    expect(size('.grind .now .bq-figure')).toBe(48);
-    expect(size('.grind .before .bq-figure')).toBe(32);
     expect(starts('.rows .to').size).toBe(1);
-    expect(starts('.rows .now').size).toBe(1);
-    expect(page.all('.rows li').map((li) => li.offsetHeight)).toEqual([
-      44, 44, 44,
-    ]);
+    expect(starts('.rows .before').size).toBe(1);
+    const ends = page.all('.rows .now').map((part) => page.place(part).to);
+    expect(new Set(ends)).toEqual(new Set([374]));
+  });
+
+  it('sets a value that is gone back behind those that are new', () => {
+    const weights = page
+      .all('.rows .now')
+      .map((part) => getComputedStyle(part).fontWeight);
+    expect(weights).toEqual(['600', '600', '600', '600', '400']);
   });
 
   it('says each of them in one sentence, and not once more in pieces', () => {
-    for (const part of page.all('.grind, .rows li')) {
+    for (const part of page.all('.rows li')) {
       const [said, ...drawn] = part.children;
       expect(said.classList).toContain('visually-hidden');
       expect(said.textContent).toContain('in words');
@@ -165,7 +154,7 @@ describe('ChangeSheetComponent', () => {
 
   it('takes the other value over and leads on to its own keys', async () => {
     const take = page.find<HTMLButtonElement>('.kept button');
-    expect(accessibleName(take)).toBe('Dosis: 15 g übernehmen');
+    expect(accessibleName(take)).toBe('Dosis: Vorschlag 15 g');
     expect(take.offsetHeight).toBe(44);
 
     take.click();
@@ -182,20 +171,19 @@ describe('ChangeSheetComponent', () => {
 
     const own: KeptRow = {
       ...DOSE,
-      by: 'von dir · für Niche',
-      isForAnother: true,
+      hint: 'von dir · für Niche',
     };
     page.host.change.set({ ...FILTER, kept: [own] });
     await page.drawn();
 
-    const by = page.find('.kept .by');
+    const by = page.find('.kept .hint');
     expect(by.innerText.trim()).toBe('von dir · für Niche');
     expect(getComputedStyle(by).color).toBe('rgb(138, 75, 0)');
     expect(page.find('.kept ion-icon').ariaHidden).toBe('true');
   });
 
   it('is closed by both keys and by ✕, and only the first takes the choice back', () => {
-    expect(texts('app-sheet-keys button')).toEqual(['Rückgängig', 'Schließen']);
+    expect(texts('app-sheet-keys button')).toEqual(['Rückgängig', 'Fertig']);
 
     keys()[0].click();
     keys()[1].click();
@@ -206,13 +194,32 @@ describe('ChangeSheetComponent', () => {
     );
   });
 
+  it('asks before anything is changed, and only its main key says yes', async () => {
+    page.host.asks.set(true);
+    page.host.change.update((view) => ({
+      ...view,
+      machines: ['Die Sanremo YOU wird getrennt.'],
+    }));
+    await page.drawn();
+    expect(texts('.machine')[0]).toBe('Die Sanremo YOU wird getrennt.');
+
+    expect(texts('h2')).toEqual(['Das ändert sich', 'Von dir, bleibt']);
+
+    const [cancel, apply] = keys();
+    expect(apply.classList).toContain('main');
+    cancel.click();
+    page.find('app-sheet-head button').click();
+    apply.click();
+    expect(closed).toEqual(['cancel', 'cancel', 'apply']);
+  });
+
   it('closes by itself once nothing is left to tell of, and leaves as it was', async () => {
     page.host.change.set(undefined);
     await page.drawn();
 
     expect(closed).toEqual(['cancel']);
     expect(page.find('h1').textContent).toContain('Zubereitung gewechselt');
-    expect(page.all('.rows li').length).toBe(3);
+    expect(page.all('.rows li').length).toBe(5);
   });
 
   it('is in reach of the keyboard where there is more of it than room, also at its end', async () => {
@@ -245,18 +252,12 @@ describe('ChangeSheetComponent', () => {
     expect(reached()).toEqual(IN_REACH);
   });
 
-  it('has no place for what there is not', async () => {
-    const { title, tiles } = FILTER;
-    page.host.change.set({
-      title,
-      tiles: tiles.slice(0, 1),
-      from: [],
-      rows: [],
-      kept: [],
-    });
+  it('says that nothing else changes, and has no place for what there is not', async () => {
+    page.host.change.set({ ...FILTER, rows: [], kept: [], from: '' });
     await page.drawn();
 
-    expect(page.all('.from, .grind, .rows, .kept')).toEqual([]);
+    expect(page.all('.rows, .kept')).toEqual([]);
+    expect(texts('.quiet')).toEqual(['Sonst ändert sich nichts.']);
   });
 
   it('points from the old to the new value also from right to left', async () => {
@@ -302,42 +303,32 @@ describe('ChangeSheetComponent', () => {
     });
   }
 
-  for (const width of [320, 390]) {
-    it(`gives words the whole width at ${width}, and leaves the numbers theirs`, async () => {
+  it('keeps long words in their column, and leaves the numbers theirs', async () => {
+    for (const width of [320, 390]) {
+      page.host.change.set(FILTER);
+      await page.resize(width, 100);
       const columns = () =>
         page
-          .all('.rows li:first-child > *')
+          .all('.rows li:nth-child(2) > *')
           .map((part) => Math.round(page.place(part).from));
-      await page.resize(width, 100);
       const alone = columns();
 
       page.host.change.set({ ...FILTER, rows: [...FILTER.rows, WATER] });
       await page.drawn();
 
-      expect(columns()).toEqual(alone);
-      const line = parseFloat(
-        getComputedStyle(page.find('.rows li')).lineHeight,
-      );
-      const [name, now] = ['.name', '.now'].map((part) =>
-        page.place(page.find(`.rows li:last-child ${part}`)),
-      );
-      expect(name.bottom - name.top).toBeLessThan(line * 1.5);
-      expect(now.top).toBeGreaterThan(name.bottom);
+      expect(columns()).withContext(`${width}`).toEqual(alone);
+      const now = page.place('.rows li:last-child .now');
       expect(now.to).toBeLessThanOrEqual(page.place('.rows').to);
-    });
-  }
+    }
+  });
 
-  it('gives the names all of the room at very large text', async () => {
+  it('has each value below its name at very large text', async () => {
     await page.resize(390, 200);
 
-    expect(page.place('.tile app-thumb').to).toBe(
-      page.place('.tile app-thumb').from,
+    const [name, before, now] = ['.name', '.before', '.now'].map((part) =>
+      page.place(`.rows li ${part}`),
     );
-    const [v60, comandante] = page.all('.tile').map((tile) => page.place(tile));
-    expect(comandante.top).toBeGreaterThanOrEqual(v60.bottom);
-    const li = page.find('.rows li');
-    expect(page.place(li.querySelector('.before')).top).toBeGreaterThanOrEqual(
-      page.place(li.querySelector('.name')).bottom,
-    );
+    expect(before.top).toBeGreaterThanOrEqual(name.bottom);
+    expect(now.top).toBeGreaterThanOrEqual(before.bottom);
   });
 });

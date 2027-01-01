@@ -43,9 +43,8 @@
     color: var(--bq-text-secondary);
   }
 
+  // In a column of 24, as the arrow of a card.
   .chevron {
-    --size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
-
     padding-inline: calc((var(--bq-space-6) - var(--size)) / 2);
   }
 }

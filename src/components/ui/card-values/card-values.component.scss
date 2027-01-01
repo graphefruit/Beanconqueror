@@ -133,7 +133,8 @@
 // every card of a list. What does not fit goes down whole, never to "…".
 :host(.before) {
   .bq-card-values {
-    grid-template-columns: 7.75rem minmax(0, 1fr);
+    // The second takes "Mahlgrad 24 Klicks" and "zuletzt Sept. 2025" in one line.
+    grid-template-columns: minmax(0, 7.35rem) minmax(8.5rem, 1fr);
     align-items: baseline;
   }
 
@@ -145,6 +146,8 @@
 
     &.text .bq-card-value-text {
       padding: 0;
+      // A card whose texts are longer sets them smaller.
+      font-size: var(--bq-values-words, var(--bq-type-group));
       font-weight: 600;
     }
 
@@ -166,9 +169,47 @@
   }
 }
 
+// Side by side, a long count of brews stands smaller and closer to its label, or it
+// goes below that; it keeps 6 before the line of the second place.
+@container (width >= 15em) {
+  :host(.before) {
+    .bq-card-value.thousands {
+      column-gap: calc(var(--bq-space-1) * 0.75);
+
+      .figure.bq-card-value-text {
+        font-size: var(--bq-type-lead);
+      }
+    }
+
+    .bq-card-value.ten-thousands {
+      .bq-card-value-label {
+        font-size: 0.75rem;
+      }
+
+      .figure.bq-card-value-text {
+        font-size: var(--bq-type-body);
+      }
+    }
+  }
+}
+
+@container (15em <= width < 15.75em) {
+  :host(.before) .bq-card-value.thousands .figure.bq-card-value-text {
+    font-size: var(--bq-type-group);
+  }
+
+  :host(.before) .bq-card-value.ten-thousands .figure.bq-card-value-text {
+    font-size: var(--bq-type-caption);
+  }
+}
+
+:host(.brief) .bq-card-values {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
 // Too narrow for both: one below the other, without a line.
 @container (width < 15em) {
-  :host(.before) {
+  :host(.before:not(.brief)) {
     .bq-card-values {
       display: flex;
       flex-direction: column;
@@ -191,6 +232,15 @@
 :host(.list) .bq-card-values {
   display: flex;
   flex-direction: column;
+}
+
+:host(.brief.list) .bq-card-values {
+  gap: calc(var(--bq-space-1) / 2);
+}
+
+// Each value right behind its label, or the longer ones would not fit their line.
+:host(.before.list) .bq-card-value-label.bq-card-value-label {
+  min-width: 0;
 }
 
 :host(.list) .bq-card-value.hide-list {
@@ -347,4 +397,25 @@
   vertical-align: -0.15em;
   color: var(--bq-text-secondary);
   cursor: pointer;
+}
+
+// One value as wide as its words, behind its label.
+:host(.inline) {
+  container-type: normal;
+
+  .bq-card-values {
+    display: block;
+  }
+
+  .bq-card-value {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 var(--bq-space-2);
+
+    > * {
+      overflow: visible;
+      white-space: normal;
+    }
+  }
 }

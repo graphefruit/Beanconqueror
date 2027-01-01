@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation } from '@angular/core';
+import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
@@ -18,9 +18,23 @@ import { DetailHeadComponent } from '../detail-head.component';
       ><p>18 g</p>
       <app-card-values [values]="values"
     /></app-detail-group>
+    <div [style.width.px]="width()">
+      <app-detail-group class="alone" single heading="Roast log" icon="star"
+        ><app-card-values inline [values]="alone"
+      /></app-detail-group>
+    </div>
     <app-card-values class="on-card" [values]="values" />`,
 })
 class HostComponent {
+  public readonly width = signal(390);
+  protected readonly alone = [
+    {
+      key: 'after',
+      label: 'Weight after roasting',
+      shown: '95 g',
+      figure: { number: '95', unit: 'g' },
+    },
+  ];
   protected readonly values = [
     { key: 'country', label: 'Country', shown: 'Kenya' },
     {
@@ -52,9 +66,10 @@ class HostComponent {
 class WordedHostComponent {}
 
 describe('DetailGroupComponent with the tokens of the app', () => {
-  async function draw(): Promise<HTMLElement> {
+  async function draw(width = 390): Promise<HTMLElement> {
     refreshTextScale(document);
     const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.width.set(width);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -119,6 +134,24 @@ describe('DetailGroupComponent with the tokens of the app', () => {
 
     document.documentElement.style.fontSize = '200%';
     expect((await sign()).display).toBe('none');
+  });
+
+  it('puts a single value beside the heading, and stands as any other group where it does not fit', async () => {
+    const gaps = async (width: number) => {
+      const page = (await draw(width)).querySelector('.alone');
+      await new Promise((done) => requestAnimationFrame(done));
+      const box = (part: string) =>
+        page.querySelector(part).getBoundingClientRect();
+      const [card, head, value] = ['section', 'h3 > span', 'dl'].map(box);
+      return {
+        above: Math.round(head.top - card.top),
+        between: Math.round(value.top - head.bottom),
+        below: Math.round(card.bottom - value.bottom),
+      };
+    };
+
+    expect((await gaps(600)).between).toBeLessThan(0);
+    expect(await gaps(260)).toEqual({ above: 18, between: 12, below: 18 });
   });
 
   it('gives its words less edge at large text', async () => {

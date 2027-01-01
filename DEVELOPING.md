@@ -1029,7 +1029,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
   `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
   both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
-  no name; `RequiredFields.report` still marks and announces the fields.
+  no name; `RequiredFields.report` still marks and announces the fields. A box (`app-cell`) takes
+  `[formField]` too; its form sets `error`, and `report` puts the cursor in it.
 - New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
   `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
   updating the draft, and a screen that saves at once binds them the same way. The existing
@@ -1251,6 +1252,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Read a typed number (comma or point, grouping of the app)                | `typedDecimal()`, `positiveDecimal()`                                                   | `src/stores/core/number-text.ts`                              |
 | Round a value of a device to decimals; 0 when it is no number            | `roundedNumber()`                                                                       | `src/stores/core/rounded-number.ts`                           |
 | A value of a brew or bean as shown and said (ratio, amount, time …)      | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …                          | `src/stores/core/value-text.ts`                               |
+| The words of the app for a day, for `dayText()`                          | `dateFormatsOf()`                                                                       | `src/stores/core/value-text.ts`                               |
 | Plural translation key                                                   | `pluralKey()`                                                                           | `src/stores/core/plural-key.ts`                               |
 | Names as a list ("V60, Chemex and Kalita")                               | `listText()`                                                                            | `src/stores/core/list-text.ts`                                |
 | Paragraphs of a translated text that breaks them with `<br>`             | `textParagraphs()`                                                                      | `src/stores/core/text-paragraphs.ts`                          |
@@ -1345,8 +1347,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The user's text size as a signal                                         | `appTextScale()`, `measureTextScale()`                                                  | `src/classes/angular/text-scale.ts`                           |
 | Head, heart, arrow, rating and line of a brew or bean card               | `app-list-row objectCard`, `[bqMarks]`, `[bqRating]`, `[bqBelow]`                       | `src/components/ui/list-row/`                                 |
 | A card whose picture fills its edge                                      | `app-list-row leadFill` with `app-thumb size="edge"`                                    | `src/components/ui/list-row/`                                 |
+| An amount at the end of the line below the title; the state of a device  | `app-list-row` (`amount`, `SublineGroup.lamp`); mixin `lamp`                            | `src/components/ui/list-row/`, `src/theme/_lamp.scss`         |
 | A card whose lines flow beside its picture, nothing cut (a bean)         | `app-list-row flow`, `[bqBeside]`, `[bqBelow]`, `[bqValues]`                            | `src/components/ui/list-row/`                                 |
-| The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed)                                    | `src/components/ui/detail/`                                   |
+| The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed; `[bqBare]` without its picture)    | `src/components/ui/detail/`                                   |
+| The dark head of a detail or form below its bar                          | `app-detail-head` (a form: `ofForm`, `typing`, `quiet`)                                 | `src/components/ui/detail/`                                   |
 | Up to three values large over their labels in that head                  | `app-value-row inHead` in its place `[bqBelow]`                                         | `src/components/ui/value-row/`                                |
 | A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group` (`rows` to its edges)          | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
 | The head of the entries in a state, or of a group of cards               | `app-group-head` (`strong`, `dense`, `icon`)                                            | `src/components/ui/group-head/`                               |
@@ -1357,6 +1361,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Whether a name of another app means an entry (exact, longer, several)    | `matchByName()`, `beanMatch()`, `preparationMatch()`, `millMatch()`                     | `src/stores/brews/brew-handoff-rules.ts`                      |
 | Store brews of another app with what is created for them, or nothing     | `BrewImportService.take()`                                                              | `src/services/brewImport/brew-import.service.ts`              |
 | Text of another app on one line, cut at a word; where a brew came from   | `shownForeignText()`, `brewSource()`                                                    | `src/stores/brews/brew-source-rules.ts`                       |
+| "From xBloom" on a brew of another app; the same as a row of a card      | `app-brew-source`, `app-brew-source-row`                                                | `src/components/brews/brew-source/`                           |
 | The characters of a text as one sees them (an emoji is one)              | `graphemes()`                                                                           | `src/stores/core/graphemes.ts`                                |
 | Large title of a list in its bar; scrolled, it leads back to the top     | `app-bar-title` in the place `header-title` of an `app-header`                          | `src/components/list-head/`                                   |
 | Search of a list and the button to sort and filter; both go to the bar   | `app-list-head`: `filterLabel`, `filterCount`, `searchable` …                           | `src/components/list-head/`                                   |
@@ -1416,6 +1421,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A value that is worked out of a brew, as its form writes it              | `computedText()`                                                                        | `src/stores/brews/field-view-rules.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text   | `readField()`, `fieldText()`, `typedTime()`                                             | `src/stores/brews/field-text-rules.ts`                        |
 | Equipment list page (grinders, water …); `groups` filter or divide it    | `EquipmentListPage`                                                                     | `src/app/equipment/equipment-list-page.ts`                    |
+| Brews and last use in the words of every equipment card, its keys        | `EquipmentWording`, `cardKeys()`, `saidAfterName()`, `equipment-card.scss`              | `src/app/equipment/`                                          |
 | Take what is deleted out of a list of the stored brews, all else kept    | `brewsWithoutListed()`, `brewsListing()`                                                | `src/stores/brews/brew-listed-rules.ts`                       |
 | Uuids that several stored entries share, which must not be replaced      | `sharedUuids()`                                                                         | `src/stores/core/stored-entry-fields.ts`                      |
 | Write the fields of a form, or new photos first, onto a stored entry     | `withFields()`, `withPhotosFirst()`                                                     | `collection-store.ts`, `src/stores/photo-rules.ts`            |
@@ -1460,11 +1466,11 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The answers of a sheet side by side while they fit, Cancel first         | `.bq-answers`                                                                           | `src/theme/_bq-blocks.scss`                                   |
 | A question in a sheet: a sentence and its answers side by side           | `QuestionSheetComponent.ask()`                                                          | `src/components/ui/question-sheet/`                           |
 | "Save" in the head of a form, held while it saves                        | `app-head-save`                                                                         | `src/components/ui/head-save/`                                |
-| The action of a detail or a sheet across its footer                      | `app-save-line`, with `detail` and `icon`                                               | `src/components/ui/save-line/`                                |
+| The action of a detail or a sheet across its footer, or two              | `app-save-line`, with `detail`, `icon` and `beside`                                     | `src/components/ui/save-line/`                                |
 | What the camera of a phone on its side takes at either end of a line     | `--bq-edge-start`, `--bq-edge-end`                                                      | `src/theme/bq-tokens.scss`                                    |
 | Choose one or several values in a sheet                                  | `choice-sheet`, `choice-multi-sheet`                                                    | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")       | `app-choice-row` (`action`, `actionName`, `act`)                                        | `src/components/ui/choice-row/`                               |
-| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`; `icon`, `warn`                          | `src/components/ui/choice-row/`                               |
+| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`, in a form `.bq-rows`; `icon`            | `src/components/ui/choice-row/`                               |
 | A device as a row: name, state, one button; in a sheet its value, too    | `app-device-row`, in the list of a sheet `flush` with `[bqValue]`                       | `src/components/ui/device-row/`                               |
 | Something to know in a line of a card, or a message, up to two keys      | `app-note-line` (`actions`, `acted`; `opens`; `inverted`, a message)                    | `src/components/brews/note-line/`                             |
 | The same in fewer words where its line has less room                     | `app-note-line` with `shorter`                                                          | `src/components/brews/note-line/`                             |

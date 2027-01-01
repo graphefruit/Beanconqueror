@@ -1,3 +1,4 @@
+@use '../../../theme/lamp';
 @use '../../equipment/connect' as *;
 
 ion-content {
@@ -63,16 +64,11 @@ app-reported-values {
 }
 
 .lamp {
+  @include lamp.lamp(
+    calc(var(--bq-space-1) * 3.25),
+    calc(var(--bq-space-1) / 2)
+  );
   flex: none;
-  box-sizing: border-box;
-  width: calc(var(--bq-space-1) * 3.25);
-  height: calc(var(--bq-space-1) * 3.25);
-  border: calc(var(--bq-space-1) / 2) solid currentColor;
-  border-radius: 50%;
-
-  .on > & {
-    background: currentColor;
-  }
 }
 
 // On the head, below the picture: the one button for its connection.

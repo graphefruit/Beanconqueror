@@ -176,7 +176,10 @@ function roasterPart(bean: SublineFields): Part | undefined {
   return bean.roaster ? { text: bean.roaster } : undefined;
 }
 
-function categoryPart(bean: SublineFields): Part | undefined {
+/** The roast category in words; none while it is unknown. */
+export function categoryPart(
+  bean: Partial<Pick<SublineFields, 'bean_roasting_type'>>,
+): Part | undefined {
   const type = bean.bean_roasting_type as string | undefined;
   return type && type !== 'UNKNOWN'
     ? { key: `BEAN_ROASTING_TYPE_${type}` }

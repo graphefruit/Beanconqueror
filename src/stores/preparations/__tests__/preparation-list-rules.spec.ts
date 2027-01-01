@@ -236,7 +236,7 @@ describe('the rows of the list', () => {
       listRows(preparationList(PREPS, USAGE, filtered), filtered, true),
     ).toEqual([]);
 
-    // Without a filter it is the way to methods that are all archived.
+    // Where all methods are archived, the card of the empty list leads there.
     const archived = PREPS.filter((item) => item.finished);
     expect(
       kinds(
@@ -246,7 +246,7 @@ describe('the rows of the list', () => {
           true,
         ),
       ),
-    ).toEqual(['archiveRow']);
+    ).toEqual([]);
   });
 
   it('has no rows without methods', () => {

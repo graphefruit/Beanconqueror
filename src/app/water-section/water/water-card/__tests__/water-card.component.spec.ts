@@ -49,10 +49,16 @@ describe('WaterCardComponent', () => {
       .textContent.replace(/\u00a0/g, ' ');
   }
 
-  function facts(): string[] {
-    return [...element().querySelectorAll('.bq-facts > div')].map(
-      (row) =>
-        `${row.querySelector('dt').textContent}: ${row.querySelector('dd [aria-hidden]').textContent}`,
+  /** The values of `part` of the card, each as its label and what is shown. */
+  function valuesIn(part: '.values' | '.extra'): string[] {
+    return [...element().querySelectorAll(`${part} .bq-card-value`)].map(
+      (cell) => {
+        const value = cell.querySelector('dd');
+        const shown = value.querySelector('[aria-hidden=true]') ?? value;
+        return `${cell.querySelector('dt').textContent}: ${shown.textContent}`
+          .replace(/\s+/g, ' ')
+          .trim();
+      },
     );
   }
 
@@ -91,6 +97,7 @@ describe('WaterCardComponent', () => {
           TDS: 'Gelöste Stoffe',
           CALCIUM: 'Calcium',
           MAGNESIUM: 'Magnesium',
+          SODIUM: 'Natrium',
           WATER_UNIT: { MG_L: 'mg/L', DH: '°dH' },
         },
       },
@@ -103,13 +110,13 @@ describe('WaterCardComponent', () => {
       PREPARATION_LIST_DATE_YEAR: 'D. MMM YYYY',
       LAST_USE: 'Zuletzt benutzt',
       EDIT: 'Bearbeiten',
-      DETAIL: 'Details',
+      DETAIL_ALL: 'Alle Details',
       WATER_UNARCHIVE: 'Zurückholen',
     });
     translate.use('de');
   });
 
-  it('names hardness, alkalinity and brews below the name', async () => {
+  it('shows the brews below the name, hardness and alkalinity at their places', async () => {
     usage.set(new Map([['w1', { brews: 1312, lastBrew: {} }]]));
     await show(
       tap({
@@ -120,11 +127,28 @@ describe('WaterCardComponent', () => {
       }),
     );
 
-    expect(sub()).toBe('GH 150 · KH 125 ppm · 1.312 Brühungen');
+    expect(sub()).toBe('1.312 Brühungen');
+    expect(valuesIn('.values')).toEqual(['GH: 150 ppm', 'KH: 125 ppm']);
     expect(said()).toBe(
-      'Leitungswasser, Gesamthärte 150 ppm als Calciumcarbonat, Karbonathärte 125 ppm als Calciumcarbonat, 1.312 Brühungen',
+      'Leitungswasser, 1.312 Brühungen, Gesamthärte 150 ppm als Calciumcarbonat, Karbonathärte 125 ppm als Calciumcarbonat',
     );
     expect(element().getAttribute('data-water')).toBe('w1');
+  });
+
+  it('keeps the place of a hardness that is missing, each in its own unit', async () => {
+    await show(
+      tap({
+        general_hardness: 0,
+        total_alkalinity: '5,5' as unknown as number,
+        total_alkalinity_type: 'DH' as WATER_UNIT,
+      }),
+    );
+
+    expect(valuesIn('.values')).toEqual(['KH: 5,5 °dH']);
+    expect(
+      element().querySelector<HTMLElement>('.values .bq-card-value').style
+        .gridColumn,
+    ).toBe('2');
   });
 
   /** The tile before the name: drawing, picture of the app and photo. */
@@ -178,10 +202,11 @@ describe('WaterCardComponent', () => {
     await show(tap({ finished: true }));
 
     expect(element().querySelector('.sub')).toBeNull();
+    expect(element().querySelector('[bqValues]')).toBeNull();
     expect(said()).toBe('Leitungswasser, archiviert');
   });
 
-  it('opened, offers Edit and Details and shows dissolved solids, minerals and the last use', async () => {
+  it('opened, leads to all details and Edit and shows dissolved solids, minerals and the last use', async () => {
     usage.set(
       new Map([
         [
@@ -195,6 +220,8 @@ describe('WaterCardComponent', () => {
         tds: 150,
         calcium: 40,
         calcium_type: 'MG_L' as WATER_UNIT,
+        sodium: 6,
+        sodium_type: 'MG_L' as WATER_UNIT,
       }),
       true,
     );
@@ -202,15 +229,16 @@ describe('WaterCardComponent', () => {
     const buttons = [
       ...element().querySelectorAll('app-card-actions button'),
     ].map((button) => button.textContent.trim());
-    expect(buttons.slice(0, 2)).toEqual(['Bearbeiten', 'Details']);
-    expect(facts()).toEqual([
-      'Gelöste Stoffe: 150 ppm',
-      'Calcium: 40 mg/L',
+    expect(buttons).toEqual(['Alle Details', 'Bearbeiten', '']);
+    expect(valuesIn('.extra')).toEqual([
+      'Gelöste Stoffe: 150 ppm',
+      'Calcium: 40 mg/L',
+      'Natrium: 6 mg/L',
       'Zuletzt benutzt: gestern',
     ]);
     // Each value is said with its unit in words.
     expect(
-      element().querySelector('.bq-facts dd .visually-hidden').textContent,
+      element().querySelector('.extra dd .visually-hidden').textContent,
     ).toBe('150 ppm');
   });
 
@@ -219,7 +247,7 @@ describe('WaterCardComponent', () => {
     const lastUsed = spyOn(TestBed.inject(WaterWording), 'lastUsed');
     await show(tap({ tds: 150 }));
     expect(element().querySelector('app-card-actions')).toBeNull();
-    expect(element().querySelector('.bq-facts')).toBeNull();
+    expect(element().querySelector('.extra dl')).toBeNull();
     expect(lastUsed).not.toHaveBeenCalled();
   });
 
@@ -236,7 +264,7 @@ describe('WaterCardComponent', () => {
     const buttons = element().querySelectorAll<HTMLButtonElement>(
       'app-card-actions button',
     );
-    buttons[1].click();
+    buttons[0].click();
     buttons[buttons.length - 1].click();
     element().querySelector<HTMLButtonElement>('button.head').click();
 
@@ -245,7 +273,7 @@ describe('WaterCardComponent', () => {
     expect(toggled).toHaveBeenCalledTimes(1);
   });
 
-  it('offers restoring in place of the details on an archived card', async () => {
+  it('offers restoring in red on an archived card', async () => {
     await show(tap({ finished: true }), true);
     const action = jasmine.createSpy('action');
     fixture.componentInstance.action.subscribe(action);
@@ -253,8 +281,9 @@ describe('WaterCardComponent', () => {
     const buttons = element().querySelectorAll<HTMLButtonElement>(
       'app-card-actions button',
     );
-    expect(buttons[1].textContent?.trim()).toBe('Zurückholen');
-    buttons[1].click();
+    expect(buttons[2].textContent?.trim()).toBe('Zurückholen');
+    expect(buttons[2].classList).toContain('bq-primary');
+    buttons[2].click();
     expect(action).toHaveBeenCalledOnceWith('UNARCHIVE');
   });
 
@@ -262,7 +291,7 @@ describe('WaterCardComponent', () => {
     await show(tap({ tds: 150 }), true);
 
     const actions = element().querySelector('app-card-actions');
-    const list = element().querySelector('.bq-facts');
+    const list = element().querySelector('.extra dl');
     expect(
       actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();

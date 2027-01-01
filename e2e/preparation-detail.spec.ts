@@ -31,11 +31,11 @@ import { toast } from './support/toast';
 /**
  * The detail of a preparation method: a page of its own whose head says what the brews add up
  * to, with a card each for the last success, the machine, the accessories and the note, the way
- * to the fields, and "Brew" in its foot. The list opens it from "Details" of the sheet "More
+ * to the fields, and "Brew" in its foot. The list opens it from "All details" of the sheet "More
  * actions" of a card.
  */
 
-test('"Details" of the sheet of a card shows the detail of the method', async ({
+test('"All details" of the sheet of a card shows the detail of the method', async ({
   page,
 }) => {
   await startWithPreparations(page);

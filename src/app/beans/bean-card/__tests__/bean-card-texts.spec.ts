@@ -164,9 +164,13 @@ describe('beanRestLine', () => {
       }),
     );
     expect(rest(250, 240, { brewsLeft: 1 }).side).toBe('reicht für 1 Brühung');
-    expect(rest(250, 245, { brewsLeft: 0 }).side).toBe(
+    expect(rest(30, 18, { brewsLeft: 0 }).side).toBe(
       'reicht für keine ganze Brühung',
     );
+    // "Almost empty" says it already.
+    const low = rest(250, 245, { brewsLeft: 0 });
+    expect([low.note, low.side]).toEqual(['fast leer', undefined]);
+    expect(low.spoken).toBe('Rest 5 von 250 Gramm, fast leer');
     // An empty bag says nothing of it.
     expect(rest(250, 250, { brewsLeft: 0 }).side).toBeUndefined();
     expect(rest(250, 37).side).toBeUndefined();

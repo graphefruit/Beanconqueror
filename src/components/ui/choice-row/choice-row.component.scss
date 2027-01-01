@@ -257,3 +257,51 @@ svg {
   margin-inline: calc(-1 * var(--bq-space-2));
   padding-inline: var(--bq-space-2);
 }
+
+// In a section of a form it has the measures of the rows there, its words at the edge of
+// the fields; one with a sign is a section by itself, so it is led as by a heading. Named
+// twice to count for more than the rules of a narrow card.
+:host-context(.bq-form-section.bq-form-section) {
+  .choice {
+    min-height: var(--bq-row-height);
+    padding: var(--bq-space-3) var(--bq-section-pad);
+
+    &:has(> .sign) {
+      column-gap: calc(var(--bq-space-1) * 2.25);
+    }
+  }
+
+  .words {
+    gap: calc(var(--bq-space-1) / 2);
+    font-size: var(--bq-type-body);
+  }
+
+  .label {
+    line-height: var(--bq-leading-heading);
+  }
+
+  .description,
+  .value {
+    font-size: var(--bq-type-caption);
+  }
+
+  svg {
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    stroke-width: 2;
+  }
+
+  .sign {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--bq-brass);
+
+    + .words {
+      font-size: 1.125rem;
+    }
+
+    + .words .label {
+      font-weight: 650;
+    }
+  }
+}

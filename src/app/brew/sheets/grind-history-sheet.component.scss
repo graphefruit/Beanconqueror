@@ -12,7 +12,7 @@ p {
 }
 
 // While there is none. Only a long word is hyphenated, as in the title above.
-p {
+p:not(.of) {
   margin-block-end: 0;
   padding-block: var(--bq-space-2);
   font-size: inherit;
@@ -23,6 +23,19 @@ p {
 
 ion-content::part(scroll) {
   padding-block-end: calc(var(--bq-space-6) + var(--bq-sheet-inset));
+}
+
+h2 {
+  margin: var(--bq-space-4) var(--bq-gutter) var(--bq-space-1);
+  font-size: var(--bq-type-form-head);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+}
+
+.note {
+  font-size: var(--bq-type-group);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
 }
 
 ul {
@@ -40,7 +53,7 @@ li + li::before {
   background: var(--bq-card-line);
 }
 
-button {
+button:not(.bq-outline-pill) {
   border-radius: var(--bq-radius-tile);
   @include row-key.look;
 }
@@ -118,6 +131,29 @@ button {
     height: 1rem;
     color: var(--bq-best);
   }
+}
+
+// Only to read.
+.other {
+  .grind {
+    font-size: 1.5rem;
+    color: var(--bq-text-secondary);
+  }
+
+  .words {
+    font-size: inherit;
+  }
+
+  .result {
+    font-weight: 400;
+  }
+}
+
+.bq-outline-pill {
+  width: calc(100% - 2 * var(--bq-gutter));
+  min-height: var(--bq-button-height);
+  font-weight: 600;
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
 }
 
 .older {

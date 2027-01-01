@@ -85,7 +85,8 @@ export function styleOf(preparation: {
   readonly style_type?: PREPARATION_STYLE_TYPE;
   readonly type: PREPARATION_TYPES;
 }): PREPARATION_STYLE_TYPE {
-  return preparation.style_type ?? presetStyleOf(preparation.type);
+  // A stored style may be empty.
+  return preparation.style_type || presetStyleOf(preparation.type);
 }
 
 const PRESET_STYLES: Partial<Record<string, PREPARATION_STYLE_TYPE>> = {

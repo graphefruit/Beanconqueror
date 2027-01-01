@@ -27,16 +27,17 @@ import { liveAnnouncer, toast } from './support/toast';
 // The name of a card says the line below the name: the installed burrs and
 // the brews; the last use is a value of the opened card.
 // A browser may put a space before the first comma (list-row).
-const HAND_CARD = /^Hand grinder ?, installed:\sSSP, 5\sbrews$/;
+const HAND_CARD =
+  /^Hand grinder ?, installed:\sSSP, 5\sbrews, Last grind size 40 clicks$/;
 
 async function showDetail(page: Page): Promise<void> {
-  await millBarAction(page, MILLS.hand, 'Details');
+  await millBarAction(page, MILLS.hand, 'All details');
   await expect(
     millDetailPage(page).getByRole('heading', { level: 2, name: MILLS.hand }),
   ).toBeVisible();
 }
 
-test('a card is one button with the line below its name in words, opening its values, a bar and a menu', async ({
+test('a card is one button with the line below its name and its places in words, opening its values, a bar and a menu', async ({
   page,
 }) => {
   await startWithMills(page, createBurrMillDataSet());
@@ -52,15 +53,19 @@ test('a card is one button with the line below its name in words, opening its va
   await card.click();
   await expect(card).toHaveAttribute('aria-expanded', 'true');
   const bar = page.getByRole('group', { name: 'Actions' });
-  for (const name of ['Edit', 'Details', `More actions for ${MILLS.hand}`]) {
+  for (const name of [
+    'All details',
+    'Edit',
+    `More actions for ${MILLS.hand}`,
+  ]) {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  // The values come before the bar as text: the grind size in words.
-  await expect(page.getByText('40 clicks', { exact: true })).toBeAttached();
+  // What only the open card shows comes before the bar as text.
+  await expect(page.getByText('Kind of scale', { exact: true })).toBeVisible();
 
   await openMillMenu(page, MILLS.hand);
   await expect(
-    page.getByRole('menuitem', { name: /^Show brews ?, 5$/ }),
+    page.getByRole('menuitem', { name: /^Brews ?, 5$/ }),
   ).toBeVisible();
 });
 

@@ -14,7 +14,13 @@ import {
 
 import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { warningOutline } from 'ionicons/icons';
+import {
+  arrowUndoOutline,
+  swapHorizontalOutline,
+  warningOutline,
+} from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
@@ -24,18 +30,19 @@ import {
   type SheetKey,
 } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
-import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { appText } from '../../../services/i18n/app-language';
 import type { ChangedOf } from '../../../stores/brews/changed-value-rules';
 import type { ChangeView } from './change-view';
 
 /** The role that the sheet closes with where the choice is to be taken back. */
 export const UNDO_ROLE = 'undo';
+/** And where it is to be made. */
+export const APPLY_ROLE = 'apply';
 
-type Press = 'undo' | 'close';
+type Press = 'undo' | 'close' | 'apply';
 
 /**
- * What the last choice in a brew has changed: old and new of each value, where the new ones come
+ * What another bean, method or grinder changes in a brew, before or after that: old and new of each value, where the new ones come
  * from, and what stays as it was entered, with the other value to be had. It goes on with the
  * brew, so a value that is taken over moves up, and it closes once nothing is left to tell of.
  */
@@ -50,7 +57,7 @@ type Press = 'undo' | 'close';
     SheetEdgeComponent,
     SheetHeadComponent,
     SheetKeysComponent,
-    ThumbComponent,
+    TranslatePipe,
   ],
   templateUrl: './change-sheet.component.html',
   styleUrl: './change-sheet.component.scss',
@@ -58,6 +65,8 @@ type Press = 'undo' | 'close';
 export class ChangeSheetComponent {
   /** As it stands at any moment, so it comes as a signal of its own. */
   public readonly change = input.required<Signal<ChangeView | undefined>>();
+  /** Nothing is changed yet: it asks. */
+  public readonly asks = input(false);
   /** Takes the other value of something that was entered. */
   public readonly take = input.required<(of: ChangedOf) => void>();
 
@@ -79,13 +88,28 @@ export class ChangeSheetComponent {
   protected readonly scrolls = computed(
     () => !this.edge().isAtStart() || !this.foot().isAtEnd(),
   );
-  protected readonly keys = computed<readonly SheetKey<Press>[]>(() => [
-    { press: 'undo', text: this.text('TOAST_UNDO_BUTTON') },
-    { press: 'close', text: this.text('CLOSE') },
-  ]);
+  protected readonly keys = computed<readonly SheetKey<Press>[]>(() =>
+    this.asks()
+      ? [
+          { press: 'close', text: this.text('CANCEL') },
+          {
+            press: 'apply',
+            text: this.text('BREW_CHANGE.APPLY'),
+            isMain: true,
+          },
+        ]
+      : [
+          {
+            press: 'undo',
+            text: this.text('TOAST_UNDO_BUTTON'),
+            icon: 'arrow-undo-outline',
+          },
+          { press: 'close', text: this.text('BREW_CHANGE.DONE'), isMain: true },
+        ],
+  );
 
   public constructor() {
-    addIcons({ warningOutline });
+    addIcons({ arrowUndoOutline, swapHorizontalOutline, warningOutline });
     effect(() => {
       if (!this.change()()) {
         untracked(() => this.close());
@@ -94,7 +118,8 @@ export class ChangeSheetComponent {
   }
 
   protected press(press: Press): void {
-    this.close(press === 'undo' ? UNDO_ROLE : undefined);
+    const roles = { undo: UNDO_ROLE, apply: APPLY_ROLE, close: undefined };
+    this.close(roles[press]);
   }
 
   protected close(role?: string): void {

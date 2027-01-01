@@ -45,7 +45,9 @@
         [text]="(searching() ? 'GRAPH_SEARCH_NONE' : segment() === 'open' ? 'GRAPH_LIST_EMPTY' : 'GRAPH_SECTION.NO_ARCHIVED_ENTRIES') | translate: { query: query() }"
         [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ADD_GRAPH' | translate) : ''"
         [live]="searching()"
+        [second]="offersArchive() ? ('GREEN_BEAN_LIST_SHOW_ARCHIVE' | translate) : ''"
         (acted)="searching() ? resetSearch() : add()"
+        (secondActed)="showArchive()"
       />
     }
     <ng-template [appVirtualRow]="shown" let-row>

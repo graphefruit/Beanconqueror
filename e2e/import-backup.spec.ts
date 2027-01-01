@@ -249,9 +249,9 @@ test('an import points old and moved brews of a backup at one vessel each, also 
   ).toEqual(['Carafe']);
   // The list shows both brews with it.
   await openFromProfile(page, 'Vessels');
-  await expect
-    .poll(async () => (await cardSubline(listCard(page, 'Carafe'))).slice(0, 2))
-    .toEqual(['300 g', '2 brews']);
+  const card = listCard(page, 'Carafe');
+  await expect.poll(async () => (await cardSubline(card))[0]).toBe('2 brews');
+  await expect(card.getByText('300\u00a0g', { exact: true })).toBeVisible();
 });
 
 test('the open settings show the imported settings at once', async ({

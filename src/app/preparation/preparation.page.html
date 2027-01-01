@@ -14,11 +14,11 @@
     (recentCleared)="recent.clear()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
-    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [absent]="empty()?.live === false" [typing]="typing()" (pressed)="add()" />
+    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [absent]="empty()?.button === 'add'" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
 </ng-template>
 
-<app-split-view [show]="split() ? 'both' : 'list'" [labelledBy]="paneTitle">
+<app-split-view [show]="layout()" [labelledBy]="editing() ? formTitle : paneTitle">
   <div bqList class="column">
     <ion-header>
       <app-header>
@@ -38,7 +38,7 @@
     <ion-content>
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
-      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="116">
+      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="106">
         @if (narrowed()) {
           <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
         }
@@ -48,8 +48,10 @@
             [text]="empty.text"
             [note]="empty.note"
             [action]="empty.action"
+            [second]="empty.second"
             [live]="empty.live"
             (acted)="emptyAction()"
+            (secondActed)="showArchive()"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>
@@ -78,7 +80,17 @@
   </div>
   <!-- Projected content is built even where it is not shown: only with the column. -->
   <div bqDetail class="column">
-    @if (split()) {
+    @if (editing(); as edited) {
+      <!-- Another method, or the same one again after its input was given up, gets a form of its own. -->
+      @for (preparation of [edited]; track preparation) {
+        <app-preparation-form
+          class="ion-page"
+          [preparation]="copiedAmong() ? undefined : preparation"
+          [copyOf]="copiedAmong() ? preparation : undefined"
+          (closed)="formClosed($event)"
+        />
+      }
+    } @else if (split()) {
       @if (connecting(); as preparation) {
         <!-- Anew for each method, or the next one would get the machine found for the one before. -->
         @for (method of [preparation]; track method.config.uuid) {
@@ -95,6 +107,7 @@
         <app-preparation-detail-pane
           [preparation]="preparation"
           (edit)="act(preparation, 'EDIT')"
+          (duplicate)="act(preparation, 'REPEAT')"
           (machine)="openMachine(preparation)"
           (gone)="chosen.set(null)"
         />

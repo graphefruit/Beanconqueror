@@ -100,7 +100,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
 
     expect(opened()[0].component).toBe(GrindHistorySheetComponent);
     expect(opened()[0].cssClass).toContain('bq-sheet');
-    expect(shown().of).toEqual(['kenya', 'niche', 'Stock', 'espresso']);
+    expect(shown().of).toEqual(['kenya', 'niche', 'espresso']);
     expect(rows().map(({ stored, isSet }) => [stored, isSet])).toEqual([
       ['14.5', true],
       ['14', false],
@@ -113,12 +113,31 @@ describe('the grind sizes of a bean over the form of a brew', () => {
   it('are those of the burrs that were chosen, whichever were used last', async () => {
     await open();
     form.get(BrewEntryEditor).chooseMill('niche', 'ssp');
-    form.get(BrewEntryEditor).choiceTold();
     await form.drawn();
     await form.get(BrewFormSheets).open('grindHistory');
 
-    expect(shown().of).toEqual(['kenya', 'niche', 'SSP Red', 'espresso']);
+    expect(shown().of).toEqual(['kenya', 'niche', 'espresso']);
     expect(rows().map(({ stored }) => stored)).toEqual(['17']);
+  });
+
+  it('have those of the other burrs below, which can be taken unless the brew runs', async () => {
+    await open();
+    await choose();
+    const [ssp] = shown().others;
+    expect(shown().burrs).toEqual({
+      name: 'Stock',
+      note: 'chosen, installed',
+    });
+    expect([ssp.name, ssp.rows[0].stored, ssp.take]).toEqual([
+      'SSP Red',
+      '17',
+      'Use SSP Red',
+    ]);
+
+    form.session.start();
+    await form.drawn();
+    await form.get(BrewFormSheets).open('grindHistory');
+    expect(shown().others[0].take).toBeUndefined();
   });
 
   it('are in a stored brew that names no burrs those of the ones that the grinder came with', async () => {

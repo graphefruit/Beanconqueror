@@ -8,6 +8,7 @@ import {
 } from 'lodash';
 
 import type { BeanPartWeight } from './brew-bean-form-rules';
+import { beansWithout } from './brew-beans-undo-rules';
 import {
   BrewDraft,
   BrewSource,
@@ -668,8 +669,8 @@ export function takeSuggestion(draft: BrewDraft, field: DraftField): BrewDraft {
 /**
  * The draft before its last change, with the change before that one. What was
  * entered since stays, unless it belongs to the choice that goes: the grind
- * size, the accessories of a preparation and what only its form `shows`; or to
- * the parts of several beans that come back. A choice from before the start
+ * size, the accessories of a preparation and what only its form `shows`. Of
+ * several beans only the one that was chosen goes back, see `beansWithout()`. A choice from before the start
  * stays, one that was put right since can be taken back.
  */
 export function undoChange(
@@ -698,12 +699,13 @@ export function undoChange(
   if (!staysWithBeans) {
     goes.push('bean_type');
   }
-  return difference(change.entered, goes)
+  const restored = difference(change.entered, goes)
     .filter(
       (field) => staysWithBeans || !isOfParts(field, change.before.values),
     )
-    .reduce(
-      (restored, field) => withEntered(restored, field, draft),
-      change.before,
-    );
+    .reduce((next, field) => withEntered(next, field, draft), change.before);
+  const beans = change.of === 'bean_type' && beansWithout(change, draft.values);
+  return beans
+    ? { ...restored, values: { ...restored.values, ...beans } }
+    : restored;
 }
