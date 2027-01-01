@@ -125,13 +125,17 @@ export interface RowCorners {
 
 /**
  * Rows of one card, in order, whose corners do not follow the card: only the first row rounds
- * its top and only the last its bottom.
+ * its top and only the last its bottom. Below the heading of a card none rounds its top.
  */
-export function misrounded(rows: readonly RowCorners[]): string[] {
+export function misrounded(
+  rows: readonly RowCorners[],
+  headed = false,
+): string[] {
   return rows
     .filter(
       (row, index) =>
-        row.top !== (index === 0) || row.bottom !== (index === rows.length - 1),
+        row.top !== (index === 0 && !headed) ||
+        row.bottom !== (index === rows.length - 1),
     )
     .map(
       (row) =>

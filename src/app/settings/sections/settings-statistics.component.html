@@ -1,4 +1,4 @@
-<app-section-title>{{ "PAGE_SETTINGS_MANAGE_STATISTICS" | translate }}</app-section-title>
+<app-section-card icon="stats-chart-outline" [heading]="'PAGE_SETTINGS_MANAGE_STATISTICS' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <app-choice-row controlId="statistics.beanDateField" [label]="'PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD' | translate"
@@ -19,3 +19,4 @@
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>

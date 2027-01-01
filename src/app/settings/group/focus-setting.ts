@@ -46,13 +46,26 @@ export async function whenShown(element: HTMLElement): Promise<void> {
 }
 
 /**
+ * Scrolls `control` to the middle of the page. One higher than the page, e.g. a switch with
+ * its explanation at large text, would reach under the head then: its row starts the page.
+ */
+function reveal(control: HTMLElement): void {
+  const page = control.closest('ion-content');
+  if (page && control.offsetHeight > page.clientHeight) {
+    (control.closest('ion-item') ?? control).scrollIntoView({ block: 'start' });
+  } else {
+    control.scrollIntoView({ block: 'center' });
+  }
+}
+
+/**
  * Scrolls `control` into view and puts focus on it, or on what takes focus
  * inside it, e.g. the button of an `ion-item button`, once it is shown.
  */
 export async function focusControl(control: Focusable): Promise<void> {
   await control.componentOnReady?.();
   await whenShown(control);
-  control.scrollIntoView({ block: 'center' });
+  reveal(control);
   if (typeof control.getInputElement === 'function') {
     // In the Android WebView a text field just rendered did not take the
     // focus from setFocus, so its native field is offered it each frame.

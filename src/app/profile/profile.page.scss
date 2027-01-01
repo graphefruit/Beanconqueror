@@ -35,15 +35,16 @@
     height: 100%;
   }
 
-  .group-pane {
-    padding-bottom: var(--bq-space-6);
-  }
-
-  // The group in a centred reading column, as on the tablet frame.
+  // The group in a centred reading column, as on the tablet frame: its cards are as wide.
   .pane-column,
   .pane-head {
-    max-width: var(--bq-pane-max-width);
+    max-width: calc(var(--bq-pane-max-width) + 2 * var(--bq-gutter));
     margin-inline: auto;
+  }
+
+  // In what scrolls: the pane itself is only as high as the screen.
+  .pane-column {
+    padding-bottom: var(--bq-space-6);
   }
 
   // Head of the group, or of a page below it with Back: the
@@ -56,6 +57,12 @@
     align-items: center;
     min-height: var(--bq-touch-target);
     padding: var(--bq-space-1);
+  }
+
+  // On the ground of the head below it, which goes on up to the edge of the pane.
+  .pane-head.bq-on-head {
+    position: relative;
+    z-index: 1;
   }
 
   .pane-action {

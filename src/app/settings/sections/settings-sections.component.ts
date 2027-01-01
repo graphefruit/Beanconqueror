@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+} from '@angular/core';
 
 import { IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
 
@@ -6,11 +12,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SectionField, sectionSwitch } from '../../../stores/profile-hub-rules';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** A section that can be switched on; title and description are translation keys. */
@@ -55,7 +62,7 @@ const SECTIONS: Section[] = [
   imports: [
     TranslatePipe,
     ControlDescriptionDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonItem,
     IonLabel,
     IonList,
@@ -67,6 +74,8 @@ export class SettingsSectionsComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
   private readonly editor = new SettingsEditor();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   public readonly sections = SECTIONS;
   public readonly settings = this.editor.settings;
@@ -94,6 +103,12 @@ export class SettingsSectionsComponent {
       this.uiLog.error('Could not record the water for all methods', error);
     } finally {
       await this.uiAlert.hideLoadingSpinner();
+      // The spinner took the focus from the switch.
+      focusAfterRender(this.injector, () =>
+        this.host.nativeElement.querySelector<HTMLElement>(
+          '[id="sections.water"]',
+        ),
+      );
     }
   }
 }

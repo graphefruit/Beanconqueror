@@ -42,3 +42,14 @@
     background: var(--bq-surface-fill);
   }
 }
+
+// The one thing to do now.
+.bq-outline-pill-main {
+  border-color: transparent;
+  background: var(--bq-action-primary);
+  color: var(--bq-action-primary-contrast);
+
+  &:active {
+    background: var(--bq-action-primary-shade);
+  }
+}

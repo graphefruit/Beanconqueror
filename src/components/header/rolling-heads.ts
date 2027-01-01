@@ -49,8 +49,8 @@ export function rollsAwayUnderBar<T>(block: T): RollingHead<T> {
 }
 
 /**
- * The block of this kind that rolls away under the bar in which it is called,
- * in an injection context. Ionic keeps earlier pages in the DOM, possibly the
+ * The block of this kind that rolls away under the bar, or in the page, in which
+ * it is called, in an injection context. Ionic keeps earlier pages in the DOM, possibly the
  * same page twice: it is the one on the page, or in the column, whose header
  * holds the bar.
  */
@@ -60,10 +60,10 @@ export function headBelowBar<T>(
   const bar = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const { all } = inject(RollingHeads);
   return computed(() => {
-    const page = bar.closest('ion-header')?.parentElement;
+    const page = bar.closest('ion-header')?.parentElement ?? bar;
     return all().find(
       (head): head is RollingHead<T> =>
-        head.block instanceof kind && !!page?.contains(head.element),
+        head.block instanceof kind && page.contains(head.element),
     );
   });
 }

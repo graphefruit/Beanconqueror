@@ -13,17 +13,17 @@ import {
   IonIcon,
   IonInput,
   IonItem,
-  IonLabel,
   IonList,
   IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { flashOutline, warningOutline } from 'ionicons/icons';
+import { flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { testBrewByWeightWebhook } from '../../../classes/settings/brewByWeightWebhook';
 import { WEBHOOK_LAG } from '../../../classes/settings/webhook-lag';
+import { NoteLineComponent } from '../../../components/brews/note-line/note-line.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
   choiceLabel,
@@ -46,7 +46,7 @@ import {
   webhookUrlWithScheme,
 } from '../../../stores/settings/settings-rules';
 import { announceStep, openChoice } from '../group/open-choice';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** Where the stepper starts when switched on: a double espresso. */
@@ -82,11 +82,11 @@ const AUTH_TYPES: readonly ChoiceOption<WEBHOOK_AUTH_TYPE_ENUM>[] = [
     ControlDescriptionDirective,
     ChoiceRowComponent,
     LagCardComponent,
+    NoteLineComponent,
     StepperComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonList,
     IonItem,
-    IonLabel,
     IonToggle,
     IonInput,
     IonButton,
@@ -175,7 +175,7 @@ export class SettingsWebhookComponent {
   }
 
   public constructor() {
-    addIcons({ flashOutline, warningOutline });
+    addIcons({ flashOutline });
   }
 
   protected normalizeUrl(): void {

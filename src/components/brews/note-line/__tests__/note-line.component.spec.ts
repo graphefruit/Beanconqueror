@@ -159,6 +159,37 @@ describe('NoteLineComponent', () => {
     expect(getComputedStyle(find('.text')).color).toBe('rgb(33, 25, 20)');
   });
 
+  it('sets the sign of a quiet warning at its first line, as large as the text asks for', async () => {
+    const middle = (part: Element | Range) => {
+      const { top, height } = part.getClientRects()[0];
+      return top + height / 2;
+    };
+    const off = () => {
+      const words = document.createRange();
+      words.selectNodeContents(find('.text'));
+      return Math.abs(middle(words) - middle(find('.sign')));
+    };
+    host.tone.set('quiet');
+    host.warn.set(true);
+    await render();
+    // One line stands in the middle of its height.
+    const line = element().querySelector('app-note-line');
+    expect(Math.abs(middle(line) - middle(find('.sign')))).toBeLessThan(1);
+    expect(off()).toBeLessThan(1);
+
+    host.text.set('Ein Passwort über http kann abgefangen werden. '.repeat(3));
+    await render();
+    expect(line.clientHeight).toBeGreaterThan(60);
+    expect(off()).toBeLessThan(1);
+
+    document.documentElement.style.fontSize = '200%';
+    host.width.set(256);
+    await render();
+    expect(find('.sign').clientWidth).toBe(40);
+    expect(off()).toBeLessThan(1);
+    expect(box('.words').left).toBeGreaterThan(box('.sign').right);
+  });
+
   it('puts another sign before what is no warning', async () => {
     host.icon.set('analytics-outline');
     await render();

@@ -119,6 +119,28 @@ describe('SettingsSectionsComponent', () => {
     expect(showMessage).not.toHaveBeenCalled();
   });
 
+  it('puts the focus back on the switch once the spinner is gone', async () => {
+    TestBed.overrideTemplate(
+      SettingsSectionsComponent,
+      '<button id="sections.water"></button>',
+    );
+    const fixture = TestBed.createComponent(SettingsSectionsComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.append(host);
+    fixture.autoDetectChanges();
+    hideLoadingSpinner.and.callFake(() => {
+      (document.activeElement as HTMLElement).blur();
+      return Promise.resolve();
+    });
+    host.querySelector('button').focus();
+
+    await fixture.componentInstance.toggle('show_water_section', true);
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(host.querySelector('button'));
+    host.remove();
+  });
+
   it('leaves the water parameters alone when water is switched off', async () => {
     await open().toggle('show_water_section', false);
 

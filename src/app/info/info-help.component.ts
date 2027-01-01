@@ -18,7 +18,7 @@ import { infoState } from '../../stores/profile-hub-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { shortVersion } from '../../stores/settings/whats-new-rules';
 import { ProfilePane } from '../profile/profile-pane';
-import { SectionTitleComponent } from '../settings/group/section-title.component';
+import { SectionCardComponent } from '../settings/group/section-card.component';
 import { readAppVersion } from './app-version';
 
 const INFO = '/home/profile/info';
@@ -34,7 +34,7 @@ const INFO = '/home/profile/info';
   templateUrl: './info-help.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    SectionTitleComponent,
+    SectionCardComponent,
     RowLinkDirective,
     TranslatePipe,
     IonList,

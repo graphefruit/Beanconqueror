@@ -24,6 +24,7 @@ import {
   choiceLabel,
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { TEST_TYPE_ENUM } from '../../../enums/settings/refractometer';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
@@ -31,10 +32,8 @@ import { DeviceState } from '../../../stores/devices/device-state';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import {
-  SectionHeadingsDirective,
-  SectionTitleComponent,
-} from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
+import { SectionHeadingsDirective } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { CompatibleDevicesLinkComponent } from './compatible-devices-link.component';
 import { DeviceConnectionComponent } from './device-connection.component';
@@ -53,9 +52,10 @@ const TEST_TYPES: readonly ChoiceOption<TEST_TYPE_ENUM>[] = [
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ControlDescriptionDirective,
     CompatibleDevicesLinkComponent,
     SaveOnReleaseDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,

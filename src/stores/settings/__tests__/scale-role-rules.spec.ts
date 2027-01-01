@@ -6,6 +6,7 @@ import { IKnownBluetoothDevice } from '../../../interfaces/settings/iKnownBlueto
 import { IScaleSetup } from '../../../interfaces/settings/iScaleSetup';
 import { styleOf } from '../../preparations/preparation-type-rules';
 import {
+  acaiaControls,
   addedScalePatch,
   afterForget,
   assignRole,
@@ -988,6 +989,55 @@ describe('scale-role-rules', () => {
       expect(hasAcaiaValues(ScaleType.LUNAR, 'ACAIAS-P1A2B')).toBeFalse();
       expect(hasAcaiaValues(null, 'UMBRA-1A2B')).toBeFalse();
       expect(hasAcaiaValues(ScaleType.LUNAR, '')).toBeTrue();
+    });
+  });
+
+  describe('acaiaControls', () => {
+    const shown = (type: ScaleType, name: string, mode: string) =>
+      acaiaControls(
+        settingsWith({
+          scale_id: E,
+          scale_type: type,
+          known_bluetooth_devices: [{ ...known(E), type, name }],
+          bluetooth_scale_acaia_connection_mode: mode,
+        }),
+        E,
+      );
+
+    it('has the mode of an Acaia, and its heartbeat only in an older mode', () => {
+      expect(shown(ScaleType.LUNAR, 'LUNAR-1', 'V3')).toEqual({
+        mode: true,
+        heartbeat: false,
+      });
+      expect(shown(ScaleType.LUNAR, 'LUNAR-1', 'V1')).toEqual({
+        mode: true,
+        heartbeat: true,
+      });
+    });
+
+    it('has neither for a scale that has no such values', () => {
+      for (const [type, name] of [
+        [ScaleType.BOKOOSCALE, 'BOOKOO_SC'],
+        [ScaleType.LUNAR, 'UMBRA-1A2B'],
+      ] as const) {
+        expect(shown(type, name, 'V1'))
+          .withContext(name)
+          .toEqual({ mode: false, heartbeat: false });
+      }
+    });
+
+    it('has both while no scale is set up, whatever the last one was', () => {
+      expect(
+        acaiaControls(
+          settingsWith({
+            scale_id: '',
+            scale_type: ScaleType.BOKOOSCALE,
+            known_bluetooth_devices: [],
+            bluetooth_scale_acaia_connection_mode: 'V2',
+          }),
+          '',
+        ),
+      ).toEqual({ mode: true, heartbeat: true });
     });
   });
 

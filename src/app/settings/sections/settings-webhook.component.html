@@ -1,7 +1,7 @@
-<app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
+<app-section-card icon="globe-outline" [heading]="'DEVICES.SECTION.CONNECTION' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="webhook.active" justify="space-between" [checked]="settings().brew_by_weight_webhook.active"
+    <ion-toggle id="webhook.active" justify="space-between" alignment="start" [checked]="settings().brew_by_weight_webhook.active"
       (ionChange)="editor.change({ brew_by_weight_webhook: { active: $event.detail.checked } })">
       <span class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE" | translate }}</span>
       <!-- What it is for; where it stays out is said under its stop. -->
@@ -21,11 +21,8 @@
       [valueLabel]="authTypeLabel() | translate" (opened)="chooseAuthType()" />
   </ion-item>
   @if (settings().brew_by_weight_webhook.authType !== webhookAuthTypeEnum.NONE && isPlainHttp()) {
-  <ion-item lines="none" color="warning">
-    <ion-icon aria-hidden="true" name="warning-outline" slot="start" />
-    <ion-label class="ion-text-wrap">
-      <p>{{ "BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING" | translate }}</p>
-    </ion-label>
+  <ion-item>
+    <app-note-line tone="quiet" [warn]="true" [text]="'BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING' | translate" />
   </ion-item>
   }
   @if (settings().brew_by_weight_webhook.authType === webhookAuthTypeEnum.BEARER) {
@@ -62,6 +59,7 @@
   }
   }
 </ion-list>
+</app-section-card>
 @if (settings().brew_by_weight_webhook.active) {
 <!-- Below the card, as in the concept. -->
 <div class="webhook-test">
@@ -71,7 +69,7 @@
   </ion-button>
 </div>
 
-<app-section-title>{{ "PREPARATION_MACHINE_STOP_AT_WEIGHT" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-kitchen-scale-pause" [heading]="'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <div class="bq-stepper-row">
@@ -85,13 +83,14 @@
     </div>
   </ion-item>
   <ion-item lines="none">
-    <ion-toggle id="webhook.predictiveMode" justify="space-between" [checked]="settings().brew_by_weight_webhook.predictiveMode"
+    <ion-toggle id="webhook.predictiveMode" justify="space-between" alignment="start" [checked]="settings().brew_by_weight_webhook.predictiveMode"
       (ionChange)="editor.change({ brew_by_weight_webhook: { predictiveMode: $event.detail.checked } })">
       <span class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE" | translate }}</span>
       <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE_TOOLTIP" | translate }}</p>
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>
 <p class="webhook-note">{{ "BREW_BY_WEIGHT_WEBHOOK.NOT_FIRING" | translate }}</p>
 @if (settings().brew_by_weight_webhook.predictiveMode) {
 <!-- What the predictive stop learned so far; the focus comes here after Reset. -->

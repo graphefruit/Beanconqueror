@@ -874,11 +874,13 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   .bq-section-head {
     @include paper-card.section-heading;
+  }
 
-    &:has(+ .bq-rows) {
-      padding-block-end: var(--bq-space-3);
-      border-block-end: 1px solid var(--bq-card-line);
-    }
+  // The heading of `app-section-card` always has rows below it.
+  .bq-section-head:has(+ .bq-rows),
+  app-section-title > .bq-section-head {
+    padding-block-end: var(--bq-space-3);
+    border-block-end: 1px solid var(--bq-card-line);
   }
 
   .bq-large .bq-section-head ion-icon {
@@ -889,17 +891,342 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
   }
 
-  .bq-section-card ion-list.bq-rows {
-    margin: 0;
-    border: 0;
-    border-start-start-radius: 0;
-    border-start-end-radius: 0;
-    background: none;
-    box-shadow: none;
+  // A row is at least 52 high, 12 above and below its words: the name 16/500 and 4 below it
+  // what it does, 14 and quiet, which keeps clear of a switch and an arrow.
+  // The groups of a detail bring rows of their own (`equipment-rows.scss`).
+  :is(.bq-section-card:not(:where(app-detail-group > *)), .bq-fold)
+    ion-list.bq-rows {
+    @include paper-card.rows;
+
+    // The arrow or the sign at the end of a row, as large as that of a choice.
+    --row-sign: 1.25rem;
+    // A line of the name.
+    --name-line: calc(var(--bq-type-body) * var(--bq-leading-subhead));
 
     ion-item {
-      --padding-start: var(--bq-section-pad);
-      --inner-padding-end: var(--bq-section-pad);
+      --min-height: var(--bq-row-height);
+      --detail-icon-font-size: var(--row-sign);
+    }
+
+    ion-item > ion-label,
+    :is(ion-toggle, ion-checkbox)::part(label) {
+      margin-block: var(--bq-space-3);
+      font-size: var(--bq-type-body);
+      font-weight: 500;
+      line-height: var(--bq-leading-subhead);
+      white-space: normal;
+    }
+
+    ion-toggle::part(label) {
+      margin-inline-end: var(--bq-space-3);
+    }
+
+    .field-label {
+      margin: 0;
+      font-weight: 500;
+      line-height: var(--bq-leading-subhead);
+    }
+
+    .bq-state,
+    .bq-stepper-hint {
+      font-size: var(--bq-type-caption);
+      font-weight: 400;
+      line-height: var(--bq-leading-caption);
+    }
+
+    // A word goes to the next line whole while it fits one.
+    &,
+    :is(ion-toggle, ion-checkbox)::part(label) {
+      hyphens: manual;
+    }
+
+    // In line with the arrow of a choice.
+    ion-item::part(detail-icon) {
+      margin-inline-end: 0;
+    }
+
+    ion-item > ion-icon[slot='end'] {
+      margin: 0;
+      font-size: var(--row-sign);
+      color: var(--bq-text-secondary);
+    }
+
+    // Over an explanation the arrow or the sign stands beside the name, over the state of a
+    // device in the middle of both.
+    ion-item:has(> ion-label > .bq-state):not(:has(.bq-state--value)) {
+      &::part(detail-icon),
+      > ion-icon[slot='end'] {
+        align-self: flex-start;
+        margin-inline-start: calc(var(--bq-space-1) * 3.5);
+        margin-block-start: calc(
+          var(--bq-space-3) + (var(--name-line) - var(--row-sign)) / 2
+        );
+      }
+    }
+
+    ion-item:has(ion-input) {
+      --padding-top: var(--bq-space-1);
+      --padding-bottom: var(--bq-space-1);
+    }
+
+    ion-input .label-text {
+      font-weight: 500;
+    }
+
+    // The explanation of a typed value, as that of a switch.
+    ion-input .input-bottom {
+      padding-block: var(--bq-space-1) var(--bq-space-2);
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+
+      .helper-text {
+        color: var(--bq-text-secondary);
+      }
+    }
+
+    // A colour is seen at every size of the text.
+    input[type='color'] {
+      height: var(--bq-touch-target);
+      padding-block: var(--bq-space-1);
+    }
+
+    .bq-state {
+      margin-block-start: var(--bq-space-1);
+    }
+
+    // A row that only says something.
+    .bq-note .bq-state:first-child {
+      margin-block-start: 0;
+    }
+
+    // With an explanation the switch stands beside the name.
+    ion-toggle.toggle-alignment-start {
+      &::part(track) {
+        margin-block-start: var(--bq-space-3);
+      }
+
+      .field-label {
+        display: flex;
+        align-items: center;
+        min-height: var(--bq-toggle-height);
+      }
+    }
+
+    :is(.bq-stepper-row, .bq-range-row),
+    ion-item > ion-range {
+      padding-block: var(--bq-space-3) var(--bq-section-after);
+    }
+
+    .bq-stepper-label {
+      font-weight: 500;
+      line-height: var(--bq-leading-subhead);
+    }
+
+    // A slider with its value at the end of its name, its knob within the edges of the words
+    // and its bar up to them: the knob stops half its size before the end of the bar.
+    ion-range {
+      --bar-height: var(--bq-space-2);
+      --bar-border-radius: var(--bq-radius-pill);
+      --bar-background: var(--bq-track);
+      --bar-background-active: var(--bq-brass);
+      --knob-background: var(--ion-color-accent);
+      --knob-size: 26px;
+      --knob-half: calc(var(--knob-size) / 2);
+      --bar-start: calc(-1 * var(--knob-half));
+      --value-room: 4.5rem;
+      --height: var(--bq-touch-target);
+      min-width: 0;
+      padding-inline: var(--knob-half);
+
+      &[dualKnobs] {
+        --value-room: 7.5rem;
+      }
+
+      &:dir(rtl) {
+        --bar-start: var(--knob-half);
+      }
+
+      // Locked while the page scrolls it keeps its colours, which would only flash.
+      &::part(bar) {
+        background: var(--bar-background);
+        box-shadow:
+          var(--knob-half) 0 var(--bar-background),
+          calc(-1 * var(--knob-half)) 0 var(--bar-background);
+      }
+
+      &::part(bar-active) {
+        background: var(--bar-background-active);
+      }
+
+      &:not([dualKnobs])::part(bar-active) {
+        box-shadow: var(--bar-start) 0 var(--bar-background-active);
+      }
+
+      // Ionic draws it smaller until it is pressed.
+      &::part(knob) {
+        box-sizing: border-box;
+        border: 2px solid var(--bq-surface-card);
+        outline: 0;
+        background: var(--knob-background);
+        transform: none;
+      }
+
+      // The ring of a pointer on it, around the border, too.
+      &::part(knob)::before {
+        margin: calc(var(--bq-space-1) / -2);
+      }
+
+      &::part(label) {
+        max-width: none;
+        margin-block: 0 var(--bq-space-1);
+        margin-inline: calc(-1 * var(--knob-half));
+        padding-inline-end: var(--value-room);
+        white-space: normal;
+        font-weight: 500;
+        line-height: var(--bq-leading-subhead);
+      }
+
+      &::part(tick),
+      &::part(tick-active) {
+        background: none;
+      }
+
+      > [slot='end'] {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: auto calc(-1 * var(--knob-half));
+        margin: 0;
+        font-size: 1.125rem;
+        line-height: var(--name-line);
+        color: var(--bq-text-primary);
+      }
+
+      // Figures run from left to right in every language, and their edges with them.
+      &:dir(rtl) > [slot='end'] {
+        inset-inline: calc(-1 * var(--knob-half)) auto;
+      }
+    }
+
+    // A sign without a ground of its own.
+    .bq-iconcircle {
+      width: auto;
+      background: none;
+
+      ion-icon {
+        font-size: 1.375rem;
+      }
+    }
+
+    .bq-block {
+      padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
+    }
+  }
+
+  // Below a heading no row starts the card.
+  .bq-section-card > app-section-title + ion-list.bq-rows {
+    --rows-start-radius: 0;
+  }
+
+  // Nor does one end it above a key of its own.
+  .bq-section-card ion-list.bq-rows:has(> .bq-block:last-child) {
+    --rows-end-radius: 0;
+  }
+
+  // At large text words are wider than a line, and the value of a slider stands
+  // below its name, above the bar.
+  .bq-large ion-list.bq-rows {
+    &,
+    :is(ion-toggle, ion-checkbox)::part(label) {
+      hyphens: auto;
+    }
+
+    ion-range {
+      &::part(label) {
+        padding-block-end: calc(var(--name-line) + var(--bq-space-1));
+        padding-inline-end: 0;
+        // Also where the browser has no dictionary for the language.
+        overflow-wrap: anywhere;
+      }
+
+      > [slot='end'] {
+        inset-block: auto calc(var(--height) + var(--bq-space-1));
+        inset-inline: calc(-1 * var(--knob-half)) auto;
+      }
+
+      &:dir(rtl) > [slot='end'] {
+        inset-inline: auto calc(-1 * var(--knob-half));
+      }
+    }
+  }
+
+  // At large text the explanation takes the whole row, also below the switch, the arrow or
+  // the sign, which stands beside the first line of the name then.
+  :is(
+      .bq-large
+        :is(.bq-section-card:not(:where(app-detail-group > *)), .bq-fold),
+      .bq-large.bq-fold
+    )
+    ion-list.bq-rows {
+    ion-toggle.toggle-alignment-start {
+      &::part(label) {
+        margin-inline-end: 0;
+      }
+
+      &::part(track) {
+        position: absolute;
+        inset-block-start: calc(
+          (var(--name-line) - var(--bq-toggle-height)) / 2
+        );
+        inset-inline-end: 0;
+      }
+
+      .field-label {
+        padding-inline-end: calc(var(--bq-toggle-width) + var(--bq-space-4));
+      }
+    }
+
+    ion-item:has(> ion-label > .bq-state):not(:has(.bq-state--value)) {
+      &::part(detail-icon),
+      > ion-icon[slot='end'] {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: var(--bq-section-pad);
+      }
+
+      &:is([detail='true'], :has(> ion-icon[slot='end'])) > ion-label::before {
+        content: '';
+        float: inline-end;
+        width: calc(var(--row-sign) + var(--bq-space-3));
+        height: var(--name-line);
+      }
+    }
+  }
+
+  // A slider with its explanation below it.
+  .bq-range-row {
+    width: 100%;
+    min-width: 0;
+  }
+
+  // The first card of a settings page keeps 16 off the head, the last one off the end.
+  ion-content
+    > :is(
+      app-section-card,
+      app-settings-group,
+      app-settings-webhook,
+      app-log-content
+    ) {
+    &:first-child {
+      padding-block-start: var(--bq-space-1);
+
+      // 14, as the pages below it, so its cards stay in place between them.
+      &:has(app-devices-overview) {
+        padding-block-start: calc(var(--bq-space-1) / 2);
+      }
+    }
+
+    &:last-child {
+      padding-block-end: var(--bq-space-6);
     }
   }
 
@@ -966,26 +1293,9 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Rows in a section reach from edge to edge of its card, as do the lines between
   // them and above the first. They lie on the card, whose edge in the dark is inside it.
   .bq-form-section > .bq-rows {
+    @include paper-card.rows;
     margin: 0 calc(-1 * var(--bq-section-pad));
-    border: 0;
     border-block-start: 1px solid var(--bq-card-line);
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-
-    ion-item {
-      --background: transparent;
-      --padding-start: var(--bq-section-pad);
-      --inner-padding-end: var(--bq-section-pad);
-      --border-color: var(--bq-card-line);
-      --border-width: 0 0 1px;
-      --inner-border-width: 0;
-    }
-
-    > ion-item:last-child,
-    > :last-child > ion-item:last-child {
-      --border-width: 0;
-    }
 
     > :not(ion-item, ion-radio-group) + app-choice-row {
       border-block-start: 1px solid var(--bq-card-line);
@@ -1309,8 +1619,14 @@ $bq-page: ':where(.bq-page):is(html *)';
       > ion-item:first-of-type {
       &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-        border-start-start-radius: var(--bq-radius-card);
-        border-start-end-radius: var(--bq-radius-card);
+        border-start-start-radius: var(
+          --rows-start-radius,
+          var(--bq-radius-card)
+        );
+        border-start-end-radius: var(
+          --rows-start-radius,
+          var(--bq-radius-card)
+        );
       }
     }
 
@@ -1318,8 +1634,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     > :not(ion-item):has(> ion-item):last-child > ion-item:last-of-type {
       &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-        border-end-start-radius: var(--bq-radius-card);
-        border-end-end-radius: var(--bq-radius-card);
+        border-end-start-radius: var(--rows-end-radius, var(--bq-radius-card));
+        border-end-end-radius: var(--rows-end-radius, var(--bq-radius-card));
       }
     }
 
@@ -1438,23 +1754,36 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Head and rows are one card that opens as a whole, as in the concept: the
   // head is its first row, the rows of the content belong to it.
   ion-accordion-group.bq-fold {
+    @include paper-card.surface;
     display: block;
-    margin-inline: var(--bq-gutter);
+    margin: var(--bq-card-gap) var(--bq-gutter) 0;
     overflow: hidden;
-    border: 1px solid var(--bq-card-edge);
-    border-radius: var(--bq-radius-card);
-    background: var(--bq-surface-card);
-    box-shadow: var(--bq-shadow-card);
 
     ion-accordion {
       background: none;
     }
 
     ion-item[slot='header'] {
-      --background: var(--bq-surface-card);
-      --min-height: 48px;
-      --padding-start: var(--bq-card-pad);
-      --inner-padding-end: var(--bq-card-pad);
+      --background: transparent;
+      --min-height: var(--bq-row-height);
+      --padding-start: var(--bq-section-pad);
+      --inner-padding-end: var(--bq-section-pad);
+      --border-color: var(--bq-card-line);
+
+      ion-label {
+        margin-block: var(--bq-section-before);
+        font-weight: 600;
+        line-height: var(--bq-leading-subhead);
+        white-space: normal;
+      }
+
+      .bq-state {
+        margin-block: var(--bq-space-1) 0;
+        font-size: var(--bq-type-caption);
+        font-weight: 400;
+        line-height: var(--bq-leading-caption);
+        color: var(--bq-text-secondary);
+      }
     }
 
     // The first head starts the card, a closed last head ends it: they round
@@ -1485,15 +1814,24 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // As large as the arrows of its rows.
     .ion-accordion-toggle-icon {
+      font-size: 1.25rem;
       color: var(--bq-text-secondary);
     }
+  }
 
-    ion-list.bq-rows {
-      margin: 0;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
+  // Several of them in the card of a section are its rows.
+  .bq-section-card ion-accordion-group.bq-fold {
+    margin: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    background: none;
+    box-shadow: none;
+
+    ion-item[slot='header'] ion-label {
+      margin-block: var(--bq-space-3);
+      font-weight: 500;
     }
   }
 
@@ -1581,7 +1919,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  @container bq-stepper-row (max-width: 535px) {
+  @container bq-stepper-row (max-width: 479px) {
     .bq-stepper-row > app-stepper.can-switch-off {
       flex-basis: 100%;
       margin-block: var(--bq-space-1);
@@ -1944,16 +2282,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     vertical-align: bottom;
   }
 
-  // The rows of the device pages, beside the hub too: 8 above and below the
-  // label and the name in 1.3, so a row with a line below its name is 56.
-  :is(app-devices-overview, app-device-content)
-    ion-list.bq-rows
-    ion-item
-    > ion-label {
-    margin-block: var(--bq-space-2);
-    line-height: 1.3;
-  }
-
   // The state in the line of a device ("connected", "from another phone")
   // stands out from its id and role.
   .bq-state-word {
@@ -2308,8 +2636,10 @@ $bq-page: ':where(.bq-page):is(html *)';
 }
 
 // ── The row a jump from the search led to (focus-setting.ts) ──────────────
-// Area and ink stripe, no coral; it pulses only where motion is wanted.
-:root .bq-jump-target {
+// Area and ink stripe, no coral; it pulses only where motion is wanted. The rows of a
+// card have no ground of their own, so it is named as strongly as they are.
+:root .bq-jump-target,
+:root ion-list.bq-rows ion-item.bq-jump-target {
   --background: var(--bq-surface-mid);
   position: relative;
 }

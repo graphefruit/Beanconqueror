@@ -16,7 +16,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { openChoice } from '../group/open-choice';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** The dates a bean can be counted by in the statistics. */
@@ -45,7 +45,7 @@ export const BEAN_DATE_FIELDS: readonly ChoiceOption<STATISTIC_BEAN_DATE_FIELD_E
   imports: [
     TranslatePipe,
     ChoiceRowComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonItem,
     IonList,
     IonToggle,
