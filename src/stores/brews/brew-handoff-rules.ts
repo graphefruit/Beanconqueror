@@ -397,6 +397,33 @@ export function missingChoice(
   );
 }
 
+/** Where the brews of a line go: to an entry, a grinder with its burrs, or to one that is created. */
+export type HandoffTarget =
+  | { readonly uuid: string; readonly burr?: string }
+  | {
+      /** The brew, by its place in the link, that tells what to create. */
+      readonly createFrom: number;
+      /**
+       * The entries there were when this was chosen. One of the same name that
+       * came since is taken instead: another link or an earlier try made it.
+       */
+      readonly known: ReadonlySet<string>;
+    };
+
+/** A line of `takeoverChoices` with what was chosen for it. */
+export interface HandoffChoice extends Pick<
+  TakeoverChoice,
+  'key' | 'of' | 'brews'
+> {
+  /** Missing as long as nothing is chosen; a grinder can stay without. */
+  readonly to?: HandoffTarget;
+}
+
+/** No brew can be stored without a bean and a method. */
+export function waitsForChoice({ of, to }: HandoffChoice): boolean {
+  return of !== 'mill' && to === undefined;
+}
+
 /** A link that holds more than the app takes in at once. */
 export class HandoffTooMuchError extends Error {
   constructor(

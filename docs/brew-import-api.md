@@ -125,16 +125,17 @@ envelope schema. Validation is all-or-nothing: one malformed entry rejects the
 whole link before import starts, while persistence is per-entry and
 best-effort.
 
-During import, Beanconqueror first runs the optional creation steps, once per
-distinct incoming bean name and once per distinct known preparation type. The
-batch creation preflight uses exact name matches, so an incoming
-`Any coffee Natural` is still offered for creation even if the library already
-has `Any coffee`; exact existing names are not offered. It then checks whether
-the library can add brews, shows one loading spinner for the whole batch, and
-imports entries one by one. An entry that fails to persist is logged and does
-not stop the rest of the batch. If at least one entry lands, the user sees how
-many brews were imported out of the batch total, and after that a message when
-graphs of them could not be stored. If every entry fails, the existing
+During import, Beanconqueror first asks what to create, once per distinct
+incoming bean name and once per distinct known preparation type. The batch
+creation preflight uses exact name matches, so an incoming `Any coffee Natural`
+is still offered for creation even if the library already has `Any coffee`;
+exact existing names are not offered. It then checks whether the library can
+add brews, shows one loading spinner for the whole batch, creates what the user
+agreed to, and imports entries one by one. Afterwards it removes each created
+entry that no stored brew uses. An entry that fails to persist is logged and
+does not stop the rest of the batch. If at least one entry lands, the user sees
+how many brews were imported out of the batch total, and after that a message
+when graphs of them could not be stored. If every entry fails, the existing
 shared-brew failure message is shown.
 
 ### Top level
@@ -314,14 +315,14 @@ the type is the stable identity and the name is the user's label. Unknown
 preparation types are ignored at decode time, so a newer sender can still be
 imported by name on older Beanconqueror builds.
 
-Before the readiness check, the importer may create a bean. The bean block must
-have a name and at least one of `roaster`, `roastingDate`, `origin`, `region`,
-`farm`, `farmer`, `elevation`, `process`, `variety`, `aromatics`, `note`,
-`beanMix`, or `decaffeinated`. `imageUrl` alone does not count. If a usable bean already
-matches the name, or the name is ambiguous, no bean is created. If there is no
-match, Beanconqueror asks the user whether to create it. A known missing
-preparation type may be offered the same way. A missing grinder may also be
-offered when the name does not match one existing grinder.
+Before the readiness check, the importer may ask to create a bean. The bean
+block must have a name and at least one of `roaster`, `roastingDate`, `origin`,
+`region`, `farm`, `farmer`, `elevation`, `process`, `variety`, `aromatics`,
+`note`, `beanMix`, or `decaffeinated`. `imageUrl` alone does not count. If a
+usable bean already matches the name, or the name is ambiguous, no bean is
+created. If there is no match, Beanconqueror asks the user whether to create
+it. A known missing preparation type may be offered the same way. A missing
+grinder may also be offered when the name does not match one existing grinder.
 
 Single-brew links use the widened match described below for that creation
 decision. Batch links use an exact match, so a longer batch coffee name is not
@@ -342,7 +343,7 @@ between them falls through rather than guessing. A widened match appends a note
 naming both, for example
 `Grinder linked to "xBloom Studio" from "xBloom".`
 
-Bean and preparation use `findUniqueOrDefault()`:
+Bean and preparation (`defaultTakeover()` in `brew-handoff-default-rules.ts`):
 
 - One match links that stored entry.
 - No name, no match, or multiple matches falls back to the first unfinished
@@ -363,7 +364,7 @@ When a known `preparationType` is present:
 - No unfinished preparation with that type falls back to the same name matching
   rules across all preparations.
 
-Grinder uses `findUniqueByName()`:
+Grinder:
 
 - One match links that grinder.
 - No name leaves `brew.mill` empty.
@@ -548,19 +549,19 @@ before any decompression was attempted.
 The route collects, decodes, and validates the link first. It then may ask the
 user to create the bean from the bean block, and the preparation from a known
 missing `preparationType`. Declining does not block the import: the importer
-falls back to existing matching and defaults. After that it calls
-`canImportBrewIfNotShowMessage()`.
+falls back to existing matching and defaults. Nothing is stored before all
+questions are answered and the check below has passed.
 
 An import needs an active bean and an active preparation method. A bean or
-preparation created from the handoff can satisfy those requirements. A library
-still missing either link cannot take a brew, so Beanconqueror drops the link
-and shows the existing "Something is missing here..." popover. If the route
-created a bean, preparation, or grinder before this check failed, it removes
-them. A grinder is not required: `brew.mill` is left empty when the hint is
-absent or unmatched, or when the user declines creating it. Beanconqueror seeds
-preparation methods on first run but never seeds a bean, so the first handoff
-into a fresh install needs bean metadata and user confirmation. Nothing is
-wrong with the link, and no sender change can avoid it.
+preparation that the user agreed to create satisfies those requirements. A
+library still missing either link cannot take a brew, so Beanconqueror drops
+the link and shows the existing "Something is missing here..." popover. Nothing
+has been created by then. A grinder is not required: `brew.mill` is left empty
+when the hint is absent or unmatched, or when the user declines creating it.
+Beanconqueror seeds preparation methods on first run but never seeds a bean, so
+the first handoff into a fresh install needs bean metadata and user
+confirmation. Nothing is wrong with the link, and no sender change can avoid
+it.
 
 All decoder failures throw an `Error`. The route catches the error, logs
 `Import brew from handoff link failed: <message>`, hides the loading spinner,
