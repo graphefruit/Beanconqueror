@@ -8,9 +8,11 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIToast } from '../../../../services/uiToast';
 import {
   BrewOrderField,
   readBrewFieldOrder,
@@ -77,6 +79,8 @@ describe('BrewFieldListComponent when storing fails', () => {
           },
         },
         { provide: ModalController, useValue: {} },
+        { provide: Announcer, useValue: { announce: () => undefined } },
+        { provide: UIToast, useValue: {} },
         {
           provide: TabletLayoutService,
           useValue: { tablet: signal(false), split: signal(false) },

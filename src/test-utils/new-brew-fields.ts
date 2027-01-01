@@ -47,7 +47,7 @@ const CALLED: Readonly<Record<string, string>> = {
   'Dose (g)': 'Dose',
   'Bean weight (g)': 'Bean weight',
   'Grind Speed (rpm)': 'Grind speed',
-  'Total dissolved solids %': 'Total dissolved solids (TDS)',
+  'Total dissolved solids %': 'TDS',
   'Extraction Yield %': 'Extraction yield',
 };
 

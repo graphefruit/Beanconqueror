@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   input,
+  model,
   OnInit,
   signal,
   viewChild,
@@ -27,19 +28,19 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { HeaderComponent } from '../../../components/header/header.component';
 import {
   BrewFieldsEditorComponent,
   FieldsTab,
 } from '../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
 import {
+  BrewParametersChange,
   METHOD_FIELDS_DIALOG,
   MethodFieldsDialog,
 } from '../../../components/parameter/custom-parameter-editor';
+import { FieldsBarComponent } from '../../../components/parameter/fields-bar/fields-bar.component';
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
-import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { StoredMethodFields } from '../../../stores/brews/brew-takeover-rules';
@@ -56,6 +57,7 @@ import {
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { FieldsTemplatePage } from '../../fields/fields-template.page';
 
 /**
  * The fields of a method. A method without fields of its own shows those of
@@ -66,7 +68,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 @Component({
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
-  host: { class: 'bq-page', '[class.bq-page--wide]': 'split()' },
+  host: { class: 'bq-page' },
   styles: `
     .back-to-template {
       margin-block: var(--bq-section-gap);
@@ -94,7 +96,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     IonContent,
     IonButton,
     IonIcon,
-    HeaderComponent,
+    FieldsBarComponent,
     ButtonHintComponent,
   ],
 })
@@ -110,14 +112,13 @@ export class PreparationCustomParametersComponent
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly backButton = viewChild('backButton', { read: ElementRef });
-  protected readonly split = inject(TabletLayoutService).split;
 
   public static COMPONENT_ID = 'preparation-custom-parameters';
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** A method being added: changed in place, stored by its form on "Save". */
   public readonly adding = input<Preparation>();
-  /** The tab shown first, "Card" from the page of the views. */
-  public readonly tab = input<FieldsTab>('form');
+  /** The tab shown, at first "Card" from the page of the views. */
+  public readonly tab = model<FieldsTab>('form');
   /**
    * A copy of the dialog's own, which the list changes and stores field by
    * field; it needs the model for its labels.
@@ -125,14 +126,6 @@ export class PreparationCustomParametersComponent
   public data: Preparation = new Preparation();
   /** The method follows the template, whose fields the list shows. */
   protected readonly following = signal(false);
-  /** The name of the method; one being added may have none yet. */
-  protected readonly title = computed(
-    () => this.adding()?.name ?? this.preparation().name,
-  );
-  /** The name the sentence "As the template" gives, while it is so. */
-  protected readonly follows = computed(() =>
-    this.following() ? this.data.name : undefined,
-  );
   /** Counts the changes made here beside the list. */
   protected readonly version = signal(0);
   /** The fields of the method while it follows the template, for "Undo". */
@@ -173,6 +166,33 @@ export class PreparationCustomParametersComponent
       this.adopted = false;
       this.showTemplate();
     };
+  }
+
+  public async switchOffStored(): Promise<void> {
+    const change: BrewParametersChange = {
+      manage_parameters: { set_last_coffee_brew: false },
+    };
+    if (this.followed && (await this.store(change))) {
+      Object.assign(this.followed.manage_parameters, change.manage_parameters);
+      this.version.update((version) => version + 1);
+    }
+  }
+
+  /**
+   * The template over the fields of the method, at the same tab. Back from it, the method is
+   * as it was left: same tab, same place, also one that is still being added.
+   */
+  protected async openTemplate(): Promise<void> {
+    const modal = await this.modalController.create({
+      component: FieldsTemplatePage,
+      componentProps: { tabInDialog: this.tab() },
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+    if (this.following()) {
+      this.showTemplate();
+    }
+    this.version.update((version) => version + 1);
   }
 
   protected async changed(): Promise<void> {
@@ -253,7 +273,7 @@ export class PreparationCustomParametersComponent
     this.version.update((version) => version + 1);
   }
 
-  /** The button is gone; the sentence "As the template" takes its place. */
+  /** The button is gone; the note about following the template takes its place. */
   private focusTemplateSentence(): void {
     focusAfterRender(this.injector, () =>
       this.host.nativeElement.querySelector<HTMLElement>('.follows'),

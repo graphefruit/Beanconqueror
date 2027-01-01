@@ -105,7 +105,7 @@ describe('BeanCardPreviewComponent', () => {
     settings.set(settingsWith(['roaster', 'country', 'weight', 'rating']));
     await render();
 
-    expect(words(element.querySelector('h2'))).toBe(de.CARD_PREVIEW_TITLE);
+    expect(words(element.querySelector('h2'))).toBe(de.FIELDS_CARD_QUESTION);
     expect(element.querySelector('.sample')).toBeNull();
     expect(card()?.querySelector('.bq-sample-card')).toBeNull();
     expect(words(card())).toContain('Kiambu AA');

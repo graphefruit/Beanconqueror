@@ -11,7 +11,7 @@ import { useSilentMoves } from '../../../../test-utils/silent-moves';
 import { BrewNewPage } from '../brew-new.page';
 import { OpenedForm } from './opened-form';
 
-const TDS = 'Total dissolved solids (TDS)';
+const TDS = 'TDS';
 
 /** A scale or a machine ends the shot by itself, also while somebody types in its form. */
 describe('a field that is typed in as the shot ends by itself', () => {

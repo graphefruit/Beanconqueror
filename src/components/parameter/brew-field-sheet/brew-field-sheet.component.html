@@ -1,61 +1,77 @@
 <app-sheet-head [title]="row().name" (closed)="close()" />
 <ion-content>
   <app-sheet-edge />
-  @if (row().hints.length > 0) {
-    <div class="hints">
-      @for (hint of row().hints; track hint) {
-        <p>{{ hint | translate }}</p>
+  <!-- As high as it has been, so that no switch moves away when one below it goes. -->
+  <div #body [style.min-height.px]="height()">
+    @for (hint of row().hints; track hint) {
+      <p class="hint">{{ hint | translate }}</p>
+    }
+    <div class="rows">
+      @if (row().always || row().formLocked) {
+        <!-- Said in words, not as a switch that cannot move. -->
+        <ng-container
+          [ngTemplateOutlet]="fixed"
+          [ngTemplateOutletContext]="{
+            name: 'PREPARATION_FIELD_IN_FORM',
+            value: row().always ? 'PREPARATION_FIELDS_ALWAYS' : 'FIELDS_NOT_ESPRESSO',
+          }"
+        />
+      } @else {
+        <app-switch-row
+          data-row="form"
+          [name]="'PREPARATION_FIELD_IN_FORM' | translate"
+          [hint]="row().inForm ? '' : ('FIELDS_SHEET_OFF' | translate)"
+          [on]="row().inForm"
+          (switched)="switchInForm($event)"
+        />
+      }
+      @if (row().inForm) {
+        @if (row().fresh; as fresh) {
+          @if (!list().starts() || fresh.fixed) {
+            <ng-container
+              [ngTemplateOutlet]="fixed"
+              [ngTemplateOutletContext]="{
+                name: 'FIELDS_COLUMN_NEW',
+                value: list().starts() && fresh.on ? 'FIELDS_SHEET_LAST' : 'PREPARATION_FIELDS_PREVIEW_EMPTY',
+                hint: list().starts() ? 'FIELDS_CHOICE_TEMPLATE' : 'FIELDS_SHEET_PREFILL_OFF',
+              }"
+            />
+          } @else {
+            <app-switch-row data-row="fresh" [name]="'FIELDS_SHEET_NEW' | translate" [on]="fresh.on" (switched)="switchTaken('fresh', $event)" />
+          }
+        }
+        @if (row().repeated; as repeated) {
+          @if (repeated.fixed) {
+            <ng-container
+              [ngTemplateOutlet]="fixed"
+              [ngTemplateOutletContext]="{
+                name: 'FIELDS_SHEET_REPEAT',
+                value: repeated.on ? 'FIELDS_SHEET_TAKEN' : 'PREPARATION_FIELDS_PREVIEW_EMPTY',
+                hint: 'FIELDS_CHOICE_TEMPLATE',
+              }"
+            />
+          } @else {
+            <app-switch-row data-row="repeated" [name]="'PREPARATION_FIELD_REPEAT' | translate" [on]="repeated.on" (switched)="switchTaken('repeated', $event)" />
+          }
+        }
+        @if (row().cardLevel; as level) {
+          <button type="button" class="row" data-row="card" aria-haspopup="dialog" (click)="openCard()">
+            <span class="name">{{ 'FIELDS_SHEET_ON_CARD' | translate }}</span>&ngsp;<span class="value">{{ levelNames[level] | translate }}</span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          </button>
+        }
+        @if (row().cardNote !== undefined) {
+          <app-switch-row data-row="note" [name]="'FIELDS_SHEET_NOTE_ON_CARD' | translate" [on]="row().cardNote" (switched)="list().switchNoteOnCard($event)" />
+        }
       }
     </div>
-  }
-  <!-- &ngsp; keeps the words of a row apart for screen readers. -->
-  <ion-list class="bq-rows" inset>
-    <ion-item>
-      @if (row().always) {
-        <!-- Fixed in the form: said in words, not as a switch that cannot move. -->
-        <div class="fixed">
-          <span class="label">{{ 'PREPARATION_FIELD_IN_FORM' | translate }}</span>&ngsp;<span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
-          @if (row().preset || row().repeat) {
-            <!-- Switches below a field that cannot be hidden: says what they still do. -->
-            &ngsp;<span class="sub">{{ 'PREPARATION_FIELD_ALWAYS_HINT' | translate }}</span>
-          }
-        </div>
-      } @else {
-        <ion-toggle
-          justify="space-between"
-          [checked]="row().inForm"
-          [disabled]="row().formLocked"
-          (ionChange)="toggle('manage_parameters', $event.detail.checked)"
-        >
-          <span class="label">{{ 'PREPARATION_FIELD_IN_FORM' | translate }}</span>
-          @if (!row().inForm && !row().formLocked) {
-            &ngsp;<span class="sub">{{ 'PREPARATION_FIELD_IN_FORM_OFF_HINT' | translate }}</span>
-          }
-        </ion-toggle>
-      }
-    </ion-item>
-    @if (row().preset; as preset) {
-      <ion-item>
-        <ion-toggle
-          justify="space-between"
-          [checked]="preset.on"
-          (ionChange)="toggle('default_last_coffee_parameters', $event.detail.checked)"
-        >
-          <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
-        </ion-toggle>
-      </ion-item>
-    }
-    @if (row().repeat; as repeat) {
-      <ion-item>
-        <ion-toggle
-          justify="space-between"
-          [checked]="repeat.on"
-          (ionChange)="toggle('repeat_coffee_parameters', $event.detail.checked)"
-        >
-          <span class="label">{{ 'PREPARATION_FIELD_REPEAT' | translate }}</span>
-        </ion-toggle>
-      </ion-item>
-    }
-  </ion-list>
-  <app-move-group [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
+    <app-move-group [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
+  </div>
 </ion-content>
+
+<!-- &ngsp; keeps the words of a row apart for screen readers. -->
+<ng-template #fixed let-name="name" let-value="value" let-hint="hint">
+  <div class="row">
+    <span class="name">{{ name | translate }}@if (hint) {&ngsp;<span class="sub">{{ hint | translate }}</span>}</span>&ngsp;<span class="value">{{ value | translate }}</span>
+  </div>
+</ng-template>

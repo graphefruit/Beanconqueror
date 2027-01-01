@@ -21,8 +21,8 @@ const LEVELS = CARD_LEVELS.map((level) => ({
 }));
 
 /**
- * The frame of the preview of a list card, only to look at: its title, the
- * view chosen with the segment, a note when it shows
+ * The preview of a list card, only to look at: what it answers as its title,
+ * the view chosen with the segment, a note when it shows
  * examples instead of an entry, and the card (the content) with its own
  * margins. A card of examples carries the class `bq-sample-card`.
  */
@@ -34,7 +34,7 @@ const LEVELS = CARD_LEVELS.map((level) => ({
   template: `
     <section [attr.aria-labelledby]="headId()">
       <h2 class="bq-section-title" [id]="headId()">
-        {{ 'CARD_PREVIEW_TITLE' | translate }}
+        {{ 'FIELDS_CARD_QUESTION' | translate }}
       </h2>
       <app-segment
         class="levels"

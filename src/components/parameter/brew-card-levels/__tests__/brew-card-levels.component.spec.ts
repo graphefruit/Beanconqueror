@@ -12,6 +12,7 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { BrewMenu } from '../../../../app/brew/brew-menu';
 import { SettingsEditor } from '../../../../app/settings/settings-editor';
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -24,6 +25,7 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIToast } from '../../../../services/uiToast';
 import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
@@ -147,6 +149,11 @@ describe('BrewCardLevelsComponent', () => {
         },
         { provide: PreparationStore, useValue: { entries: storedMethods } },
         {
+          provide: BrewUsageStore,
+          useValue: { byPreparation: signal(new Map()) },
+        },
+        { provide: BrewMenu, useValue: {} },
+        {
           provide: UIAlert,
           useValue: {
             showMessage: () => Promise.resolve(),
@@ -187,7 +194,7 @@ describe('BrewCardLevelsComponent', () => {
   }
 
   const keys = (levels: BrewCardLevelsComponent, group: string) =>
-    levels
+    levels.views
       .sections()
       .find((section) => section.group === group)
       ?.rows.map((row) => row.key);
@@ -200,11 +207,11 @@ describe('BrewCardLevelsComponent', () => {
     expect(keys(levels, 'standard')).toEqual(['rating', 'brew_time', 'tds']);
     // As delivered, detailed shows every value of the form.
     expect(keys(levels, 'detailed')).toContain('bean_age_by_brew_date');
-    expect(levels.names().get('bean_age_by_brew_date')).toEqual({
-      name: de.BEAN_AGE_BY_BREW_DATE,
-      hint: de.BREW_CARD_ONLY_BEAN_AGE,
+    expect(levels.views.names().get('bean_age_by_brew_date')).toEqual({
+      name: de.BREW_CARD_BEAN_AGE,
+      hint: de.FIELDS_CARD_ONLY,
     });
-    expect(levels.names().get('grind_weight')?.name).toBe(
+    expect(levels.views.names().get('grind_weight')?.name).toBe(
       de.BREW_CARD_GRIND_WEIGHT,
     );
     expect(element.querySelector('.derived')?.textContent?.trim()).toBe(
@@ -219,7 +226,7 @@ describe('BrewCardLevelsComponent', () => {
     const before = JSON.stringify(method);
     for (const data of [undefined, method]) {
       const { levels } = await render(data);
-      expect(levels.sections()[1].count).toBeGreaterThan(6);
+      expect(levels.views.sections()[1].count).toBeGreaterThan(6);
     }
     expect(change).not.toHaveBeenCalled();
     expect(saveCardView).not.toHaveBeenCalled();
@@ -230,10 +237,10 @@ describe('BrewCardLevelsComponent', () => {
   it('moves nothing of compact into a standard over its limit and says why', async () => {
     settings.set(new Settings());
     const { levels } = await render();
-    const standard = levels.sections()[1];
+    const standard = levels.views.sections()[1];
     expect(standard.count).toBeGreaterThan(6);
 
-    await levels.actions.moveAll('compact');
+    await levels.views.moveAll('compact');
 
     expect(change).not.toHaveBeenCalled();
     expect(showUndoToast).not.toHaveBeenCalled();
@@ -252,7 +259,7 @@ describe('BrewCardLevelsComponent', () => {
       return true;
     });
 
-    await levels.actions.moveAll('standard');
+    await levels.views.moveAll('standard');
 
     expect(patches[0]).toEqual({
       visible_list_view_parameters: {
@@ -285,7 +292,7 @@ describe('BrewCardLevelsComponent', () => {
     const { levels } = await render();
     showConfirm.and.resolveTo('NO');
 
-    await levels.actions.moveAll('detailed');
+    await levels.views.moveAll('detailed');
 
     expect(showConfirm).toHaveBeenCalledOnceWith(
       'CARD_LEVEL_REMOVE_ALL_QUESTION',
@@ -302,7 +309,7 @@ describe('BrewCardLevelsComponent', () => {
   it('takes all values of detailed off the card once confirmed', async () => {
     const { fixture, levels } = await render();
 
-    await levels.actions.moveAll('detailed');
+    await levels.views.moveAll('detailed');
     await fixture.whenStable();
 
     expect(keys(levels, 'detailed')).toEqual([]);
@@ -311,11 +318,11 @@ describe('BrewCardLevelsComponent', () => {
 
   it('moves all values off the card into detailed without asking, and takes back only those', async () => {
     const { fixture, levels } = await render();
-    await levels.actions.moveAll('detailed');
+    await levels.views.moveAll('detailed');
     await fixture.whenStable();
     const off = keys(levels, 'none') ?? [];
     const detailed = keys(levels, 'detailed');
-    const inForm = levels
+    const inForm = levels.views
       .sections()
       .find((section) => section.group === 'none')
       ?.rows.filter((row) => row.inForm).length;
@@ -324,12 +331,12 @@ describe('BrewCardLevelsComponent', () => {
       await fixture.whenStable();
       expect(document.activeElement?.id).toBe('brew-card-level-detailed');
       // Meanwhile the mill goes off the card again.
-      await levels.actions.choose('mill', 'none');
+      await levels.views.choose('mill', 'none');
       await fixture.whenStable();
       return true;
     });
 
-    await levels.actions.moveAll('none');
+    await levels.views.moveAll('none');
     await fixture.whenStable();
 
     expect(showConfirm).not.toHaveBeenCalled();
@@ -346,7 +353,7 @@ describe('BrewCardLevelsComponent', () => {
   it('does not ask before moving the values of standard one level down', async () => {
     const { levels } = await render();
 
-    await levels.actions.moveAll('standard');
+    await levels.views.moveAll('standard');
 
     expect(showConfirm).not.toHaveBeenCalled();
   });
@@ -356,12 +363,12 @@ describe('BrewCardLevelsComponent', () => {
     showUndoToast.and.callFake(async () => {
       await fixture.whenStable();
       // Meanwhile the mill goes off the card.
-      await levels.actions.choose('mill', 'none');
+      await levels.views.choose('mill', 'none');
       await fixture.whenStable();
       return true;
     });
 
-    await levels.actions.moveAll('standard');
+    await levels.views.moveAll('standard');
     await fixture.whenStable();
 
     expect(keys(levels, 'standard')).toEqual(['rating', 'brew_time', 'tds']);
@@ -380,8 +387,8 @@ describe('BrewCardLevelsComponent', () => {
       return Promise.resolve(true);
     });
 
-    void levels.actions.choose('grind_weight', 'standard');
-    await levels.actions.choose('brew_quantity', 'standard');
+    void levels.views.choose('grind_weight', 'standard');
+    await levels.views.choose('brew_quantity', 'standard');
     await fixture.whenStable();
 
     expect(patches[1]).toEqual({
@@ -400,7 +407,7 @@ describe('BrewCardLevelsComponent', () => {
       return Promise.resolve(true);
     });
 
-    await levels.actions.choose('brew_quantity', 'standard');
+    await levels.views.choose('brew_quantity', 'standard');
     await fixture.whenStable();
 
     expect(patches).toEqual([{}]);
@@ -419,8 +426,8 @@ describe('BrewCardLevelsComponent', () => {
       Promise.resolve(true),
     );
 
-    const first = levels.actions.choose('mill', 'standard');
-    const lowered = levels.actions.moveAll('standard');
+    const first = levels.views.choose('mill', 'standard');
+    const lowered = levels.views.moveAll('standard');
     release(true);
     await Promise.all([first, lowered]);
     await fixture.whenStable();
@@ -445,7 +452,7 @@ describe('BrewCardLevelsComponent', () => {
       order: ['zz_newer' as never, 'brew_time', 'grind_weight'],
     };
     const { levels: older } = await render(preparation);
-    await older.actions.move('brew_time', 1);
+    await older.views.move('brew_time', 1);
 
     expect(
       saveCardView.calls.mostRecent().args[1].card_view.order.slice(0, 3),
@@ -459,8 +466,8 @@ describe('BrewCardLevelsComponent', () => {
     const { levels, fixture } = await render(preparation);
 
     // Compact is full with dose and quantity.
-    expect(levels.actions.allowed('rating', 'compact')).toBeFalse();
-    await levels.actions.choose('brew_quantity', 'standard');
+    expect(levels.views.allowed('rating', 'compact')).toBeFalse();
+    await levels.views.choose('brew_quantity', 'standard');
     await fixture.whenStable();
 
     expect(saveCardView).toHaveBeenCalledOnceWith('v60', {
@@ -469,8 +476,8 @@ describe('BrewCardLevelsComponent', () => {
     expect(announce).toHaveBeenCalledOnceWith(
       `${de.BREW_DATA_BREW_QUANTITY}: ${de.CARD_LEVEL_FROM_STANDARD}`,
     );
-    expect(levels.actions.allowed('rating', 'compact')).toBeTrue();
-    await levels.actions.choose('rating', 'compact');
+    expect(levels.views.allowed('rating', 'compact')).toBeTrue();
+    await levels.views.choose('rating', 'compact');
     await fixture.whenStable();
 
     expect(preparation.card_view).toEqual({
@@ -480,7 +487,7 @@ describe('BrewCardLevelsComponent', () => {
       `${de.BREW_DATA_RATING}: ${de.CARD_LEVEL_FROM_COMPACT}`,
     );
     // Compact is full again.
-    expect(levels.actions.allowed('brew_time', 'compact')).toBeFalse();
+    expect(levels.views.allowed('brew_time', 'compact')).toBeFalse();
     expect(fixture.componentInstance.changed).toBe(2);
   });
 
@@ -490,14 +497,14 @@ describe('BrewCardLevelsComponent', () => {
     preparation.config.uuid = 'v60';
     const { levels, fixture } = await render(preparation);
 
-    await levels.actions.move('brew_time', -1);
-    levels.actions.drag({ key: 'tds', by: -2 });
+    await levels.views.move('brew_time', -1);
+    levels.views.drag({ key: 'tds', by: -2 });
     await fixture.whenStable();
 
     expect(saveCardView).toHaveBeenCalledTimes(2);
     expect(keys(levels, 'standard')).toEqual(['tds', 'brew_time', 'rating']);
     // A value that cannot move writes nothing.
-    await levels.actions.move('grind_weight', -1);
+    await levels.views.move('grind_weight', -1);
     expect(saveCardView).toHaveBeenCalledTimes(2);
   });
 
@@ -511,7 +518,7 @@ describe('BrewCardLevelsComponent', () => {
       return true;
     });
 
-    await levels.actions.moveAll('standard');
+    await levels.views.moveAll('standard');
 
     expect(saveCardView).toHaveBeenCalledTimes(2);
     expect(saveCardView.calls.argsFor(1)[1]).toEqual(
@@ -536,8 +543,8 @@ describe('BrewCardLevelsComponent', () => {
       new Promise<boolean>((resolve) => (release = resolve)),
     );
 
-    const first = levels.actions.move('brew_time', -1);
-    const second = levels.actions.move('tds', -1);
+    const first = levels.views.move('brew_time', -1);
+    const second = levels.views.move('tds', -1);
     release(true);
     await Promise.all([first, second]);
     await fixture.whenStable();
@@ -559,7 +566,7 @@ describe('BrewCardLevelsComponent', () => {
     saveCardView.and.resolveTo(false);
     const { fixture, levels } = await render(preparation);
 
-    await levels.actions.choose('brew_quantity', 'standard');
+    await levels.views.choose('brew_quantity', 'standard');
     await fixture.whenStable();
 
     expect(preparation.card_view).toEqual({});
@@ -573,7 +580,7 @@ describe('BrewCardLevelsComponent', () => {
     preparation.use_custom_parameters = false;
     const { levels } = await render(preparation);
 
-    await levels.actions.moveAll('compact');
+    await levels.views.moveAll('compact');
 
     expect(saveCardView).not.toHaveBeenCalled();
     expect(saveCustomParameters).toHaveBeenCalledTimes(1);
@@ -586,10 +593,10 @@ describe('BrewCardLevelsComponent', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
     const { levels } = await render(preparation);
 
-    expect(levels.names().get('brew_beverage_quantity')?.name).toBe(
+    expect(levels.views.names().get('brew_beverage_quantity')?.name).toBe(
       de.BREW_DATA_BREW_BEVERAGE_QUANTITY,
     );
-    expect(levels.names().has('brew_quantity')).toBeFalse();
+    expect(levels.views.names().has('brew_quantity')).toBeFalse();
   });
 
   it('opens the sheet of a value with itself as its host and returns to the row', async () => {
@@ -601,7 +608,12 @@ describe('BrewCardLevelsComponent', () => {
     expect(create).toHaveBeenCalledWith(
       jasmine.objectContaining({
         component: CardLevelSheetComponent,
-        componentProps: { host: levels.actions, key: 'tds' },
+        componentProps: {
+          host: jasmine.objectContaining({
+            sections: levels.views.sections,
+          }),
+          key: 'tds',
+        },
       }),
     );
   });
@@ -610,5 +622,39 @@ describe('BrewCardLevelsComponent', () => {
     const preparation = new Preparation();
     preparation.card_view = { compact: [] };
     expect(brewCardSetsOf(preparation).card_view).toEqual({ compact: [] });
+  });
+
+  it('has the note of the open card on a switch of its own, which takes no place of a view', async () => {
+    const { fixture, element, levels } = await render();
+    const toggle = () =>
+      element.querySelector<HTMLIonToggleElement>(
+        '#card-extra-note ion-toggle',
+      );
+    const counts = () => levels.views.sections().map(({ count }) => count);
+    const before = counts();
+    expect(toggle().checked).toBeFalse();
+    expect(element.querySelector('app-brew-card-preview .extra')).toBeNull();
+
+    toggle().dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: true } }),
+    );
+    await fixture.whenStable();
+
+    expect(patches).toEqual([{ visible_list_view_parameters: { note: true } }]);
+    expect(toggle().checked).toBeTrue();
+    expect(counts()).toEqual(before);
+    expect(
+      element.querySelector('app-brew-card-preview .extra')?.textContent,
+    ).toContain(de.PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE);
+  });
+
+  it('says that a note out of the form does not show', async () => {
+    const method = withCard(pourOver());
+    method.manage_parameters.note = false;
+    const { element } = await render(method);
+
+    expect(
+      element.querySelector('#card-extra-note .hint')?.textContent?.trim(),
+    ).toBe(de.CARD_LEVEL_OFF_FORM);
   });
 });

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -6,26 +7,35 @@ import {
   ElementRef,
   inject,
   input,
+  signal,
+  viewChild,
 } from '@angular/core';
 
-import { IonContent, IonItem, IonList, IonToggle } from '@ionic/angular';
+import { IonContent, IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { CARD_GROUP_CHOICE_NAMES } from '../../../interfaces/parameter/iCardLevel';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
 import { SheetEdgeComponent } from '../../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../ui/sheet-head/sheet-head.component';
+import { closeSheet } from '../../ui/sheet/open-sheet';
+import { SwitchRowComponent } from '../../ui/switch-row/switch-row.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
-import type { BrewParameterSection } from '../custom-parameter-editor';
+
+/** The sheet of a field closes to go on with its value on the card. */
+export const ON_CARD_ROLE = 'on-card';
 
 /**
- * The sheet of a field of the one list: whether it is in the form, and only
- * then whether a new brew takes it over from the last brew and repeats it
- * (the card has a tab of its own); and its place with "Up" and "Down", the way to sort
- * for keyboards and screen readers. It changes the field through the list
- * right away and follows the field to its new place.
+ * The sheet of a field of the one list: whether it is in the form, and only then whether a
+ * new and a repeated brew take it over, by a switch or as the template has it, and from which
+ * view on the card shows it, which leads to the sheet of that value; and its place with "Up"
+ * and "Down", the way to sort for keyboards and screen readers. It changes the field through
+ * the list right away, stays open and follows the field to its new place.
  */
 @Component({
   selector: 'app-brew-field-sheet',
@@ -34,10 +44,10 @@ import type { BrewParameterSection } from '../custom-parameter-editor';
     SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
+    NgTemplateOutlet,
     IonContent,
-    IonList,
-    IonItem,
-    IonToggle,
+    IonIcon,
+    SwitchRowComponent,
     MoveGroupComponent,
   ],
   host: { class: 'bq-page' },
@@ -58,7 +68,12 @@ export class BrewFieldSheetComponent {
   );
   protected readonly row = computed(() => this.list().rows()[this.index()]);
   protected readonly count = computed(() => this.list().rows().length);
+  protected readonly levelNames = CARD_GROUP_CHOICE_NAMES;
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+  protected readonly height = signal<number | null>(null);
+
   public constructor() {
+    addIcons({ chevronForwardOutline });
     // Ionic shows its modal after the content is rendered; a focus before
     // would be lost.
     afterNextRender(() => {
@@ -77,15 +92,26 @@ export class BrewFieldSheetComponent {
     this.host.querySelector('h1').focus();
   }
 
-  protected toggle(section: BrewParameterSection, value: boolean): void {
-    void this.list().toggle(this.key(), section, value);
+  protected switchInForm(on: boolean): void {
+    this.height.set(
+      Math.ceil(this.body().nativeElement.getBoundingClientRect().height),
+    );
+    void this.list().switchInForm(this.key(), on);
+  }
+
+  protected switchTaken(entry: 'fresh' | 'repeated', on: boolean): void {
+    void this.list().switchTaken(entry, this.key(), on);
   }
 
   protected move(move: ReorderMove): void {
     void this.list().move(move);
   }
 
-  protected async close(): Promise<void> {
-    await this.host.closest('ion-modal')?.dismiss(undefined, 'cancel');
+  protected close(): Promise<void> {
+    return closeSheet(this.host);
+  }
+
+  protected openCard(): Promise<void> {
+    return closeSheet(this.host, undefined, ON_CARD_ROLE);
   }
 }

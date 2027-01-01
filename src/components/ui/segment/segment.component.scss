@@ -5,11 +5,12 @@
 
 // One pill as wide as its row, the options alike in width; the chosen one is
 // filled, 3 smaller than the frame. In a head its names stand for the colours
-// of the head.
+// of the head. Where one word is much longer than the others on a narrow screen,
+// its page may share the width by the words (`--bq-segment-columns`).
 .track {
   display: grid;
   flex: 1 1 100%;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: var(--bq-segment-columns, minmax(0, 1fr));
   grid-auto-flow: column;
   box-sizing: border-box;
   width: 100%;

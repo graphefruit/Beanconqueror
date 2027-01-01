@@ -16,9 +16,13 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewCardLevelsComponent } from '../../../../components/parameter/brew-card-levels/brew-card-levels.component';
 import { BrewFieldListComponent } from '../../../../components/parameter/brew-field-list/brew-field-list.component';
-import { BrewFieldPreviewComponent } from '../../../../components/parameter/brew-field-preview/brew-field-preview.component';
-import { BrewFieldsEditorComponent } from '../../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
+import {
+  BrewFieldsEditorComponent,
+  FieldsTab,
+} from '../../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
+import { BrewPreviewSheetComponent } from '../../../../components/parameter/brew-preview-sheet/brew-preview-sheet.component';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -35,6 +39,7 @@ import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { FieldsTemplatePage } from '../../../fields/fields-template.page';
 import { PreparationCustomParametersComponent } from '../preparation-custom-parameters.component';
 
 /** A method whose own fields record no TDS and sort the note first. */
@@ -53,6 +58,7 @@ function storedMethod(
 
 describe('PreparationCustomParametersComponent', () => {
   let dismiss: jasmine.Spy;
+  let create: jasmine.Spy;
   let saveCustomParameters: jasmine.Spy;
   let saveCardView: jasmine.Spy;
   /** The methods as the store holds them. */
@@ -60,7 +66,6 @@ describe('PreparationCustomParametersComponent', () => {
   let showMessage: jasmine.Spy;
   let showUndoToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
-  let split: WritableSignal<boolean>;
   /** The template records the TDS and sorts the time first. */
   const template = Object.assign(new Settings(), {
     brew_order: writtenBrewOrder(['brew_time']),
@@ -69,6 +74,7 @@ describe('PreparationCustomParametersComponent', () => {
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    create = jasmine.createSpy('create');
     saveCustomParameters = jasmine
       .createSpy('saveCustomParameters')
       .and.resolveTo(true);
@@ -77,13 +83,12 @@ describe('PreparationCustomParametersComponent', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     announceUndone = jasmine.createSpy('announceUndone');
-    split = signal(false);
     TestBed.configureTestingModule({
       imports: [PreparationCustomParametersComponent],
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
-        { provide: ModalController, useValue: { dismiss } },
+        { provide: ModalController, useValue: { dismiss, create } },
         {
           provide: PreparationCommands,
           useValue: { saveCustomParameters, saveCardView },
@@ -105,11 +110,11 @@ describe('PreparationCustomParametersComponent', () => {
           },
         },
         { provide: UISettingsStorage, useValue: {} },
-        { provide: SettingsStore, useValue: { settings: () => template } },
+        { provide: SettingsStore, useValue: { settings: signal(template) } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
           provide: TabletLayoutService,
-          useValue: { split, tablet: signal(false) },
+          useValue: { split: signal(false), tablet: signal(false) },
         },
       ],
     });
@@ -121,7 +126,7 @@ describe('PreparationCustomParametersComponent', () => {
   async function render(
     stored: DeepReadonly<IPreparation>,
     adding?: Preparation,
-    tab: 'form' | 'card' = 'form',
+    tab: FieldsTab = 'form',
   ) {
     entries.set([stored]);
     const fixture = TestBed.createComponent(
@@ -133,7 +138,7 @@ describe('PreparationCustomParametersComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const tabs = () =>
-      [...element.querySelectorAll('ion-segment-button')].map((tab) =>
+      [...element.querySelectorAll('[role=radio]')].map((tab) =>
         tab.textContent?.trim(),
       );
     return { fixture, element, tabs, dialog: fixture.componentInstance };
@@ -157,39 +162,41 @@ describe('PreparationCustomParametersComponent', () => {
     element.querySelector<HTMLElement>('.back-to-template ion-button');
 
   const sentence = (element: HTMLElement) =>
-    element.querySelector('.follows')?.textContent?.trim();
+    element.querySelector('.follows span:not(.unseen)')?.textContent?.trim();
 
   it('is named after the method and says that it follows the template, without a switch', async () => {
     const { element, tabs } = await render(storedMethod(false));
 
     expect(element.classList).toContain('bq-page');
-    expect(element.querySelector('h1')?.textContent?.trim()).toBe('V60');
-    expect(element.querySelector('app-header .line')?.textContent?.trim()).toBe(
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      en.FIELDS_TITLE,
+    );
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('V60');
+    expect(element.querySelector('p.lines')?.textContent).toContain(
       en.CARD_VIEWS_AS_TEMPLATE,
     );
-    expect(sentence(element)).toBe(
-      'As the template. A change creates own fields for V60.',
-    );
+    expect(sentence(element)).toBe('A change creates own fields for V60.');
     expect(tabs()).toEqual([
       en.FIELDS_TAB_FORM,
+      en.FIELDS_TAB_PREFILL,
       en.FIELDS_TAB_CARD,
-      en.PREPARATION_FORM_FIELDS,
-      en.PREPARATION_FIELDS_PREVIEW,
     ]);
     expect(element.textContent).not.toContain(en.FIELDS_BACK_TO_TEMPLATE);
   });
 
-  it('says below the name that a method has own fields, and is named "Fields" while one is added without a name', async () => {
+  it('says below the name that a method has own fields, and names one that is added without a name by its type', async () => {
     const own = await render(storedMethod(true));
-    expect(
-      own.element.querySelector('app-header .line')?.textContent?.trim(),
-    ).toBe(en.CARD_VIEWS_OWN);
+    expect(own.element.querySelector('p.lines')?.textContent).toContain(
+      en.CARD_VIEWS_OWN,
+    );
+    expect(own.element.querySelector('app-note-card')).toBeNull();
 
     const adding = new Preparation();
     adding.use_custom_parameters = false;
+    adding.type = PREPARATION_TYPES.CHEMEX;
     const added = await render(storedMethod(false), adding);
-    expect(added.element.querySelector('h1')?.textContent?.trim()).toBe(
-      en.PREPARATION_DETAIL_FIELDS_SECTION,
+    expect(added.element.querySelector('h2')?.textContent?.trim()).toBe(
+      'Chemex',
     );
   });
 
@@ -209,7 +216,7 @@ describe('PreparationCustomParametersComponent', () => {
   it('takes the template as own fields with the first change, and offers to undo it', async () => {
     const { fixture, element, dialog } = await render(storedMethod(false));
 
-    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await list(fixture).switchInForm('rating', false);
     await fixture.whenStable();
 
     expect(saveCustomParameters).toHaveBeenCalledTimes(1);
@@ -228,7 +235,8 @@ describe('PreparationCustomParametersComponent', () => {
       { name: 'V60' },
       jasmine.anything(),
     );
-    expect(sentence(element)).toBeUndefined();
+    // In the same place, so that nothing below it moves.
+    expect(sentence(element)).toBe('V60 now has its own fields.');
     expect(element.textContent).toContain(en.FIELDS_BACK_TO_TEMPLATE);
     expect(dialog.data.use_custom_parameters).toBeTrue();
   });
@@ -247,23 +255,23 @@ describe('PreparationCustomParametersComponent', () => {
       list(fixture)
         .rows()
         .find((row) => row.key === 'grind_size');
-    const count = () => element.querySelector('.list-head')?.textContent;
+    const count = () => element.querySelector('.list-count')?.textContent;
 
     // By the choice of the template, though its own switch is off.
-    expect(grind().prefilled).toBeTrue();
-    expect(grind().preset).toBeUndefined();
+    expect(grind().fresh).toEqual({ on: true, fixed: true });
+    expect(list(fixture).starts()).toBeTrue();
     // Following the template, a filter has no first drip in its form.
     expect(count()).toContain('14 of 25');
 
-    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await list(fixture).switchInForm('rating', false);
     await fixture.whenStable();
-    expect(grind().prefilled).toBeFalse();
+    expect(list(fixture).starts()).toBeFalse();
     expect(count()).toContain('14 of 25');
 
     undo(true);
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
-    expect(grind().prefilled).toBeTrue();
+    expect(list(fixture).starts()).toBeTrue();
     expect(count()).toContain('14 of 25');
   });
 
@@ -277,7 +285,7 @@ describe('PreparationCustomParametersComponent', () => {
     });
     const { fixture, element, dialog } = await render(storedMethod(false));
 
-    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await list(fixture).switchInForm('rating', false);
     await fixture.whenStable();
 
     expect(saveCustomParameters).toHaveBeenCalledTimes(2);
@@ -390,50 +398,172 @@ describe('PreparationCustomParametersComponent', () => {
     expect(list(fixture).rows()[0].key).toBe('note');
   });
 
-  it('shows the one list of fields or its preview', async () => {
-    const { fixture, element, tabs, dialog } = await render(storedMethod(true));
-    const shown = (type: unknown) =>
-      fixture.debugElement.query(By.directive(type as never));
-
+  it('shows the form with its fields in a sheet, from the tab of the form only', async () => {
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+      querySelector: () => null,
+    });
+    const { fixture, element, dialog } = await render(storedMethod(true));
+    const eye = () =>
+      element.querySelector<HTMLElement>('ion-button[header-slot=end]');
     expect(
-      element.querySelector('.segment ion-segment')?.getAttribute('aria-label'),
-    ).toBe(en.VIEW);
-    expect(tabs()).toEqual([
-      en.FIELDS_TAB_FORM,
-      en.FIELDS_TAB_CARD,
-      en.PREPARATION_FORM_FIELDS,
-      en.PREPARATION_FIELDS_PREVIEW,
-    ]);
-    // The list changes the dialog's copy, which it stores.
-    expect(list(fixture).data()).toBe(dialog.data);
-    expect(shown(BrewFieldPreviewComponent)).toBeNull();
+      eye().shadowRoot?.querySelector('button')?.getAttribute('aria-label'),
+    ).toBe(en.FIELDS_PREVIEW_OPEN);
 
-    (
-      shown(BrewFieldsEditorComponent).componentInstance as unknown as {
-        segment: WritableSignal<string>;
-      }
-    ).segment.set('preview');
+    eye().click();
     await fixture.whenStable();
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        component: BrewPreviewSheetComponent,
+        componentProps: jasmine.objectContaining({ data: dialog.data }),
+      }),
+    );
 
-    expect(shown(BrewFieldPreviewComponent)).not.toBeNull();
-    expect(shown(BrewFieldListComponent)).toBeNull();
+    dialog.tab.set('prefill');
+    await fixture.whenStable();
+    expect(eye()).toBeNull();
   });
 
-  it('shows list and preview side by side on a wide tablet', async () => {
-    split.set(true);
-    const { fixture, tabs } = await render(storedMethod(true));
-
-    expect(tabs()).toEqual([en.FIELDS_TAB_FORM, en.FIELDS_TAB_CARD]);
-    // Two columns across the page, each of a readable width.
-    expect((fixture.nativeElement as HTMLElement).classList).toContain(
-      'bq-page--wide',
+  it('opens the template over the method at the same tab and shows what was changed there', async () => {
+    let close: () => void = () => undefined;
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () =>
+        new Promise<object>((resolve) => (close = () => resolve({}))),
+    });
+    const { fixture, element, dialog } = await render(
+      storedMethod(false),
+      undefined,
+      'prefill',
     );
-    expect(
-      fixture.debugElement.query(By.directive(BrewFieldListComponent)),
-    ).not.toBeNull();
-    expect(
-      fixture.debugElement.query(By.directive(BrewFieldPreviewComponent)),
-    ).not.toBeNull();
+    element.querySelector<HTMLElement>('.to-template').click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(create).toHaveBeenCalledOnceWith({
+      component: FieldsTemplatePage,
+      componentProps: { tabInDialog: 'prefill' },
+    });
+
+    template.manage_parameters.tds = false;
+    close();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    template.manage_parameters.tds = true;
+
+    expect(dialog.data.manage_parameters.tds).toBeFalse();
+    expect(dialog.tab()).toBe('prefill');
+    expect(saveCustomParameters).not.toHaveBeenCalled();
+  });
+
+  describe('tab "Prefill"', () => {
+    const warning = (element: HTMLElement) =>
+      element.querySelector('app-note-card.warn p')?.textContent?.trim();
+    const settle = async (fixture: ComponentFixture<unknown>) => {
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    };
+    afterEach(() => {
+      template.manage_parameters.set_last_coffee_brew = false;
+    });
+
+    it('switches prefilling off in the hidden fields of a method and nothing else', async () => {
+      const stored = storedMethod(false) as IPreparation;
+      Object.assign(stored.manage_parameters, { set_last_coffee_brew: true });
+      const { fixture, element, dialog } = await render(
+        stored,
+        undefined,
+        'prefill',
+      );
+      expect(warning(element)).toBe(
+        'Prefilling is still on in the stored own fields of V60. Values are taken as the template selects.',
+      );
+
+      element.querySelector<HTMLElement>('#prefill-stored-off').click();
+      await settle(fixture);
+
+      expect(saveCustomParameters).toHaveBeenCalledOnceWith('v60', {
+        manage_parameters: { set_last_coffee_brew: false },
+      });
+      expect(warning(element)).toBeUndefined();
+      expect(sentence(element)).toBe('A change creates own fields for V60.');
+      expect(dialog.data.use_custom_parameters).toBeFalse();
+      expect(showUndoToast).not.toHaveBeenCalled();
+    });
+
+    it('keeps the warning when that could not be stored', async () => {
+      const stored = storedMethod(false) as IPreparation;
+      Object.assign(stored.manage_parameters, { set_last_coffee_brew: true });
+      saveCustomParameters.and.resolveTo(false);
+      const { fixture, element } = await render(stored, undefined, 'prefill');
+
+      element.querySelector<HTMLElement>('#prefill-stored-off').click();
+      await settle(fixture);
+
+      expect(warning(element)).toBeDefined();
+      expect(showMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a method choose itself where the template prefills it all the same', async () => {
+      template.manage_parameters.set_last_coffee_brew = true;
+      const { fixture, element } = await render(
+        storedMethod(true),
+        undefined,
+        'prefill',
+      );
+      expect(warning(element)).toContain('V60 takes');
+
+      element.querySelector<HTMLElement>('#prefill-choose').click();
+      await settle(fixture);
+
+      expect(saveCustomParameters).toHaveBeenCalledOnceWith('v60', {
+        manage_parameters: { set_last_coffee_brew: true },
+      });
+      expect(warning(element)).toBeUndefined();
+    });
+
+    it('takes own fields with the first choice in the table, which then counts, and "Undo" takes both back', async () => {
+      const copies: Preparation[] = [];
+      saveCustomParameters.and.callFake((_uuid: string, patch: Preparation) => {
+        copies.push(JSON.parse(JSON.stringify(patch)) as Preparation);
+        return Promise.resolve(true);
+      });
+      let undo: (undone: boolean) => void = () => undefined;
+      showUndoToast.and.returnValue(
+        new Promise<boolean>((resolve) => (undo = resolve)),
+      );
+      const stored = storedMethod(false);
+      const { fixture, element, dialog } = await render(
+        stored,
+        undefined,
+        'prefill',
+      );
+      const box = () =>
+        element.querySelector<HTMLElement>('#prefill-repeated-grind_size');
+      expect(box().getAttribute('aria-checked')).toBe('true');
+
+      box().click();
+      await settle(fixture);
+
+      expect(box().getAttribute('aria-checked')).toBe('false');
+      expect(copies[0].use_custom_parameters).toBeTrue();
+      expect(copies[0].repeat_coffee_parameters.grind_size).toBeFalse();
+      expect(
+        copies[0].repeat_coffee_parameters.repeat_coffee_active,
+      ).toBeTrue();
+
+      undo(true);
+      await settle(fixture);
+      expect(copies[1]).toEqual(
+        jasmine.objectContaining({
+          use_custom_parameters: false,
+          repeat_coffee_parameters: jasmine.objectContaining({
+            ...stored.repeat_coffee_parameters,
+          }),
+        }),
+      );
+      expect(dialog.data.use_custom_parameters).toBeFalse();
+      expect(box().getAttribute('aria-checked')).toBe('true');
+    });
   });
 
   it('changes a method being added in place and stores nothing', async () => {
@@ -442,7 +572,7 @@ describe('PreparationCustomParametersComponent', () => {
     const { fixture, dialog } = await render(storedMethod(false), adding);
 
     expect(dialog.data).toBe(adding);
-    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await list(fixture).switchInForm('rating', false);
 
     expect(adding.use_custom_parameters).toBeTrue();
     expect(readBrewFieldOrder(adding.brew_order)[0]).toBe('brew_time');
@@ -466,7 +596,7 @@ describe('PreparationCustomParametersComponent', () => {
     saveCustomParameters.and.resolveTo(false);
     const { fixture } = await render(storedMethod(false));
 
-    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await list(fixture).switchInForm('rating', false);
 
     expect(showMessage).toHaveBeenCalledOnceWith(
       'STORAGE_SAVE_FAILED',
@@ -480,14 +610,12 @@ describe('PreparationCustomParametersComponent', () => {
     saveCustomParameters.and.resolveTo(false);
     const { fixture, element, dialog } = await render(storedMethod(false));
 
-    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await list(fixture).switchInForm('rating', false);
     await fixture.whenStable();
 
     expect(showUndoToast).not.toHaveBeenCalled();
     expect(dialog.data.use_custom_parameters).toBeFalse();
-    expect(sentence(element)).toBe(
-      'As the template. A change creates own fields for V60.',
-    );
+    expect(sentence(element)).toBe('A change creates own fields for V60.');
     expect(
       list(fixture)
         .rows()
@@ -510,8 +638,8 @@ describe('PreparationCustomParametersComponent', () => {
     it('shows every field of the template again, not the hidden own ones', async () => {
       const { fixture, element, dialog } = await render(storedMethod(false));
 
-      const first = list(fixture).toggle('rating', 'manage_parameters', false);
-      const second = list(fixture).toggle('tds', 'manage_parameters', false);
+      const first = list(fixture).switchInForm('rating', false);
+      const second = list(fixture).switchInForm('tds', false);
       writes[0](false);
       await first;
       writes[1](false);
@@ -526,11 +654,11 @@ describe('PreparationCustomParametersComponent', () => {
     it('shows them also when the next change takes own fields meanwhile', async () => {
       const { fixture, dialog } = await render(storedMethod(false));
 
-      const first = list(fixture).toggle('rating', 'manage_parameters', false);
-      const second = list(fixture).toggle('tds', 'manage_parameters', false);
+      const first = list(fixture).switchInForm('rating', false);
+      const second = list(fixture).switchInForm('tds', false);
       writes[0](false);
       await first;
-      const third = list(fixture).toggle('note', 'manage_parameters', false);
+      const third = list(fixture).switchInForm('note', false);
       writes[1](false);
       await second;
       writes[2](true);
@@ -549,13 +677,13 @@ describe('PreparationCustomParametersComponent', () => {
         card_view: { compact: ['tds'] },
       });
 
-      const first = list(fixture).toggle('rating', 'manage_parameters', false);
+      const first = list(fixture).switchInForm('rating', false);
       (
         fixture.debugElement.query(By.directive(BrewFieldsEditorComponent))
-          .componentInstance as unknown as { choosePage(page: string): void }
-      ).choosePage('card');
+          .componentInstance as BrewFieldsEditorComponent
+      ).tab.set('card');
       await fixture.whenStable();
-      const second = cardLevels(fixture).actions.move('tds', -1);
+      const second = cardLevels(fixture).views.move('tds', -1);
       await fixture.whenStable();
       writes[0](false);
       await first;
@@ -611,7 +739,7 @@ describe('PreparationCustomParametersComponent', () => {
       const { fixture } = await render(storedMethod(true), undefined, 'card');
 
       const levels = cardLevels(fixture);
-      expect(levels.sections()[0].rows.map((row) => row.key)).toEqual([
+      expect(levels.views.sections()[0].rows.map((row) => row.key)).toEqual([
         'grind_weight',
         'brew_quantity',
       ]);
@@ -627,7 +755,7 @@ describe('PreparationCustomParametersComponent', () => {
         'card',
       );
 
-      await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
+      await cardLevels(fixture).views.choose('brew_quantity', 'standard');
 
       expect(saveCustomParameters).not.toHaveBeenCalled();
       expect(saveCardView).toHaveBeenCalledOnceWith('v60', {
@@ -648,7 +776,7 @@ describe('PreparationCustomParametersComponent', () => {
         'card',
       );
 
-      await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
+      await cardLevels(fixture).views.choose('brew_quantity', 'standard');
       await fixture.whenStable();
 
       expect(saveCardView).not.toHaveBeenCalled();
@@ -672,14 +800,14 @@ describe('PreparationCustomParametersComponent', () => {
         undefined,
         'card',
       );
-      await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
+      await cardLevels(fixture).views.choose('brew_quantity', 'standard');
       (
         fixture.debugElement.query(By.directive(BrewFieldsEditorComponent))
-          .componentInstance as unknown as { choosePage(page: string): void }
-      ).choosePage('form');
+          .componentInstance as BrewFieldsEditorComponent
+      ).tab.set('form');
       await fixture.whenStable();
 
-      await list(fixture).toggle('tds', 'manage_parameters', true);
+      await list(fixture).switchInForm('tds', true);
 
       expect(saveCardView).toHaveBeenCalledTimes(1);
       expect(saveCustomParameters).toHaveBeenCalledOnceWith('v60', {

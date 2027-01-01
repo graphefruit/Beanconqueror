@@ -636,7 +636,7 @@ describe('A new brew that starts from an earlier one', () => {
         mill: await form.fields.shown('Grind Time'),
         temperature: await form.fields.shown('Temperature Time'),
         brew: await form.fields.shown('Brew time'),
-        bloom: await form.fields.shown('Bloom Time / Pre-infusion'),
+        bloom: await form.fields.shown('Bloom / pre-infusion'),
       }).toEqual({
         mill: '0:12.340',
         temperature: '0:40.100',

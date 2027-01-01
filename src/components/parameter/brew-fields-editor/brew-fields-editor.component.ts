@@ -2,39 +2,65 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
-import { IonSegment, IonSegmentButton } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { listOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { TabPanelDirective } from '../../../directive/tab-panel.directive';
+import { Preparation } from '../../../classes/preparation/preparation';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { listText } from '../../../stores/core/list-text';
+import { pluralKey } from '../../../stores/core/plural-key';
 import {
-  FieldsPreviewSplitComponent,
-  SplitView,
-} from '../../ui/fields-preview-split/fields-preview-split.component';
+  fieldsOverview,
+  templateForLine,
+} from '../../../stores/preparations/fields-overview-rules';
+import { styleKey } from '../../../stores/preparations/preparation-list-rules';
+import { preparationPicture } from '../../../stores/preparations/preparation-rules';
+import {
+  styleOf,
+  typeNameKey,
+} from '../../../stores/preparations/preparation-type-rules';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
+import { EitherTextComponent } from '../../ui/either-text/either-text.component';
+import { NoteCardComponent } from '../../ui/note-card/note-card.component';
+import { SegmentComponent } from '../../ui/segment/segment.component';
+import { openSheet } from '../../ui/sheet/open-sheet';
+import { ThumbComponent } from '../../ui/thumb/thumb.component';
 import { BrewCardLevelsComponent } from '../brew-card-levels/brew-card-levels.component';
-import { BrewCardPreviewComponent } from '../brew-card-preview/brew-card-preview.component';
 import { BrewFieldListComponent } from '../brew-field-list/brew-field-list.component';
-import { CustomParameters } from '../custom-parameter-editor';
-import { FormPreviewComponent } from '../form-preview';
+import { BrewPrefillTableComponent } from '../brew-prefill-table/brew-prefill-table.component';
+import { BrewPreviewSheetComponent } from '../brew-preview-sheet/brew-preview-sheet.component';
+import { CustomParameters, injectTakeOver } from '../custom-parameter-editor';
 
-/** The tabs of the page of the fields: the brew form and the brew card. */
-export type FieldsTab = 'form' | 'card';
+/** The tabs of the page of the fields: the brew form, what fills itself in, and the brew card. */
+export type FieldsTab = 'form' | 'prefill' | 'card';
+
+const TABS: readonly { value: FieldsTab; label: string }[] = [
+  { value: 'form', label: 'FIELDS_TAB_FORM' },
+  { value: 'prefill', label: 'FIELDS_TAB_PREFILL' },
+  { value: 'card', label: 'FIELDS_TAB_CARD' },
+];
 
 /**
- * The fields of a method or of the template in two tabs: "Form", the fields
- * and the form they give, and "Card", the values of the brew card in its
- * views and the card they give. In each, "Fields · Preview" on a phone, side
- * by side on a wide tablet. A method that follows the template says so
- * above. What a host adds goes below the list of either tab.
+ * The fields of a method or of the template: whose they are and how many values a new brew
+ * takes over, and below it what is recorded, what fills itself in and what the card shows, in
+ * three tabs. A method that follows the template says so above them, with the way to the
+ * template. What a host adds goes below each tab.
  */
 @Component({
   selector: 'app-brew-fields-editor',
@@ -42,46 +68,145 @@ export type FieldsTab = 'form' | 'card';
   styleUrl: './brew-fields-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     TranslatePipe,
-    TabPanelDirective,
-    BrewFieldListComponent,
-    FormPreviewComponent,
     BrewCardLevelsComponent,
-    BrewCardPreviewComponent,
-    IonSegment,
-    IonSegmentButton,
-    FieldsPreviewSplitComponent,
+    BrewFieldListComponent,
+    BrewPrefillTableComponent,
+    DetailHeadComponent,
+    EitherTextComponent,
+    NoteCardComponent,
+    SegmentComponent,
+    ThumbComponent,
   ],
 })
 export class BrewFieldsEditorComponent {
-  protected readonly split = inject(TabletLayoutService).split;
+  private readonly t = appText();
+  private readonly language = appLanguage();
+  private readonly modalController = inject(ModalController);
+  private readonly tablet = inject(TabletLayoutService).tablet;
+  private readonly preparations = inject(PreparationStore).entries;
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly takeOverOf = injectTakeOver();
 
   public readonly data = input.required<CustomParameters>();
-  /** The tab shown first. */
-  public readonly tab = input<FieldsTab>('form');
-  /** The name of a method that follows the template. */
-  public readonly follows = input<string>();
-  /** Changes with every change of a method made beside the list. */
+  public readonly tab = model<FieldsTab>('form');
+  /** A method that follows the template. */
+  public readonly follows = input(false);
+  /** Changes with every change of a method made beside the tabs. */
   public readonly version = input(0);
-  /** A field was switched or moved; a method changes in place. */
+  /** Something was changed in a tab; a method changes in place. */
   public readonly changed = output<void>();
+  /** Asks for the template, at the tab shown now. */
+  public readonly toTemplate = output<void>();
 
-  protected readonly page = linkedSignal(() => this.tab());
-  protected readonly segment = signal<SplitView>('list');
-  /** Counts the changes made in the list, for the preview. */
+  protected readonly tabs = TABS;
+  /** Counts the changes made in the tabs, for the head. */
   private readonly changes = signal(0);
-  protected readonly previewVersion = computed(
-    () => this.version() + this.changes(),
-  );
+  /**
+   * The note about following the template. It stays once the method has own fields, until the
+   * page opens anew, so that the first change moves nothing below it.
+   */
+  protected readonly noted = linkedSignal<boolean, boolean>({
+    source: this.follows,
+    computation: (follows, before) => follows || before?.value === true,
+  });
 
-  /** Another tab starts with its fields. */
-  protected choosePage(page: FieldsTab): void {
-    this.page.set(page);
-    this.segment.set('list');
+  protected readonly takes = computed(() => {
+    this.version();
+    this.changes();
+    // Own fields are taken before they are stored.
+    this.follows();
+    return this.takeOverOf(this.data());
+  });
+
+  /** "A new brew takes 9 values from the last one", or that it starts empty. */
+  protected readonly sentences = computed(() => {
+    const isMethod = this.data() instanceof Preparation;
+    const count = this.takes().fresh.length;
+    return {
+      takes: this.t(
+        pluralKey(
+          isMethod ? 'FIELDS_TAKES_METHOD' : 'FIELDS_TAKES_TEMPLATE',
+          count,
+          this.language(),
+        ),
+        { count },
+      ),
+      none: this.t(
+        isMethod ? 'FIELDS_TAKES_NONE_METHOD' : 'FIELDS_TAKES_NONE_TEMPLATE',
+      ),
+    };
+  });
+
+  /** Whose fields these are. */
+  protected readonly head = computed(() => {
+    const data = this.data();
+    if (!(data instanceof Preparation)) {
+      return {
+        name: this.t('FIELDS_TEMPLATE'),
+        line: [this.templateFor()],
+        picture: { icon: 'list-outline', image: undefined },
+      };
+    }
+    return {
+      // One that is being added may have no name yet.
+      name: data.name?.trim() || this.t(typeNameKey(data.type)),
+      line: [
+        this.t(styleKey(styleOf(data))),
+        this.t(this.follows() ? 'CARD_VIEWS_AS_TEMPLATE' : 'CARD_VIEWS_OWN'),
+      ],
+      picture: preparationPicture(data.type),
+    };
+  });
+
+  /** "applies to V60 and AeroPress", "applies to 4 methods". */
+  private readonly templateFor = computed(() => {
+    const language = this.language();
+    const shown = templateForLine(
+      fieldsOverview(this.preparations(), this.settings(), language)
+        .templateFor,
+    );
+    switch (shown.kind) {
+      case 'none':
+        return this.t('FIELDS_TEMPLATE_FOR_NONE');
+      case 'names':
+        return this.t('FIELDS_TEMPLATE_FOR', {
+          names: listText(shown.names, language),
+        });
+      case 'count':
+        return this.t(
+          pluralKey('FIELDS_TEMPLATE_FOR_COUNT', shown.count, language),
+          { count: shown.count },
+        );
+    }
+  });
+
+  public constructor() {
+    addIcons({ listOutline });
+    const announcer = inject(Announcer);
+    let said: string | undefined;
+    effect(() => {
+      const { takes, none } = this.sentences();
+      const sentence = this.takes().fresh.length > 0 ? takes : none;
+      // Opening the page reads it in its place.
+      if (said !== undefined && said !== sentence) {
+        announcer.announce(sentence, 'polite', 'fields-takes');
+      }
+      said = sentence;
+    });
   }
 
-  protected listChanged(): void {
+  /** How the form looks with these fields, in a sheet. */
+  public async showPreview(): Promise<void> {
+    await openSheet(this.modalController, {
+      component: BrewPreviewSheetComponent,
+      props: { data: this.data(), takes: this.takes() },
+      tablet: this.tablet(),
+      focus: 'title',
+    });
+  }
+
+  protected partChanged(): void {
     this.changes.update((changes) => changes + 1);
     this.changed.emit();
   }

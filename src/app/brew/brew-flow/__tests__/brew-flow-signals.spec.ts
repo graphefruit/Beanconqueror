@@ -100,7 +100,7 @@ describe('BrewFlowComponent from signals', () => {
   function values(): string[] {
     return Array.from(
       element().querySelectorAll<HTMLElement>('.measure [data-value]'),
-    ).map((each) => each.dataset['value'] ?? '');
+    ).map((each) => each.dataset.value ?? '');
   }
 
   it('names the method and tells the graph in words', () => {
@@ -116,7 +116,7 @@ describe('BrewFlowComponent from signals', () => {
   it('offers the first drip on its mark, to correct it', () => {
     expect(element().querySelector('app-graph-mark-button')).toBeNull();
 
-    brew.firstDrip.button.set('First drip time 0:08, change');
+    brew.firstDrip.button.set('First drip 0:08, change');
     fixture.detectChanges();
     const mark = element().querySelector('app-graph-mark-button');
     const tap = new CustomEvent('pressed');
@@ -124,7 +124,7 @@ describe('BrewFlowComponent from signals', () => {
 
     expect(mark).toEqual(
       jasmine.objectContaining({
-        name: 'First drip time 0:08, change',
+        name: 'First drip 0:08, change',
         locate: brew.firstDrip.locate,
       }),
     );

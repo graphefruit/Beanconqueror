@@ -1,13 +1,14 @@
-import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
-import { CardSwitch, cardSwitch } from '../core/card-field-rules';
-import { cardLevelSections } from '../core/card-level-rules';
+import { ICardView } from '../../interfaces/parameter/iCardView';
+import { CardGroup, cardGroups } from '../core/card-level-rules';
 import { nameMatches } from '../core/name-match';
+import { DeepReadonly } from '../core/read-only';
 import { brewCardParams, brewCardSource } from './brew-card-rules';
 import {
   BrewOrderField,
   readBrewFieldOrder,
   StoredBrewOrder,
 } from './brew-field-order-rules';
+import { boxLabel } from './brew-field-rules';
 import {
   brewFieldInForm,
   brewFieldListed,
@@ -20,13 +21,11 @@ export interface BrewOrderEntry {
   readonly label: string;
 }
 
-const LABELS = new OrderBrewParameter();
-
-/** All fields in the order of the brew form, with their labels. */
+/** All fields in the order of the brew form, with the names they have in it. */
 export function brewOrderEntries(order: StoredBrewOrder): BrewOrderEntry[] {
   return readBrewFieldOrder(order).map((key) => ({
     key,
-    label: LABELS.getLabel(key),
+    label: boxLabel(key),
   }));
 }
 
@@ -162,114 +161,66 @@ export interface BrewFieldListSets {
   readonly default_last_coffee_parameters: object;
   readonly visible_list_view_parameters: object;
   readonly repeat_coffee_parameters: object;
+  readonly card_view?: DeepReadonly<ICardView>;
   readonly brew_order: StoredBrewOrder;
 }
 
-/** A switch of the sheet of a field. */
-export interface BrewFieldSwitch {
+/** Whether a brew takes a field over. */
+export interface BrewFieldChoice {
   readonly on: boolean;
+  /** Chosen elsewhere, in the template: only to be read here. */
+  readonly fixed: boolean;
 }
 
-/** A field as the one list of the fields of a method shows it. */
+/** A field as the page of the fields of a method shows it. */
 export interface BrewFieldRow {
   readonly key: BrewOrderField;
   readonly label: string;
   readonly alias?: string;
-  /** The hints of the field and of its presetting, each once. */
   readonly hints: readonly string[];
   readonly inForm: boolean;
   /** Always in the form: no switch, "always". */
   readonly always: boolean;
-  /** The switch "in the form" shows its state but cannot change it. */
+  /** Never in the form, as an espresso has no water amount of its own. */
   readonly formLocked: boolean;
-  /** A new brew takes the value over, whoever has switched that on. */
-  readonly prefilled: boolean;
-  readonly onCard: boolean;
-  /** Repeating a brew takes the value over, by whoever's choice. */
-  readonly repeated: boolean;
-  /** "Preset": only while presetting from the last brew is on. */
-  readonly preset?: BrewFieldSwitch;
-  /** "Show on the card": the values the user chooses, at most six in standard. */
-  readonly card?: CardSwitch;
-  /** Taken over when repeating a brew: only while that is on. */
-  readonly repeat?: BrewFieldSwitch;
-}
-
-function presetSwitch(
-  set: object,
-  key: BrewOrderField,
-): BrewFieldSwitch | undefined {
-  return PRESET_ROWS[key] === undefined
-    ? undefined
-    : { on: switchedOn(set, key) };
-}
-
-/** The note has a line of its own on the card, with no place in a view. */
-const OWN_CARD_LINE: readonly BrewOrderField[] = ['note'];
-
-/**
- * How many values standard holds of its own, where a value switched on goes;
- * compact has its own room. A field out of the form keeps its place, as in
- * the editor of the views, so switched on again it never pushes the card
- * over its limit.
- */
-export function brewFieldCardCount(
-  sets: BrewFieldListSets,
-  espresso: boolean,
-): number {
-  return (
-    cardLevelSections(brewCardSource(sets, espresso)).find(
-      (section) => section.group === 'standard',
-    )?.count ?? 0
-  );
-}
-
-function cardFieldSwitch(
-  sets: BrewFieldListSets,
-  key: BrewOrderField,
-  espresso: boolean,
-  count: number,
-): CardSwitch | undefined {
-  const on = switchedOn(sets.visible_list_view_parameters, key);
-  if (OWN_CARD_LINE.includes(key)) {
-    return { on, locked: false };
-  }
-  return (brewCardParams(espresso) as readonly string[]).includes(key)
-    ? cardSwitch(on, count)
-    : undefined;
+  /** Switched on, and yet only an espresso has it while a method has no own fields. */
+  readonly espressoOnly: boolean;
+  /**
+   * Whether a new and a repeated brew take it over, also while it is out of the form, as
+   * the choice is kept; undefined for what is never taken over, or that the form of this
+   * method leaves out although it is switched on.
+   */
+  readonly fresh?: BrewFieldChoice;
+  readonly repeated?: BrewFieldChoice;
+  /** The view that the card shows it from; undefined for what is no value of the card. */
+  readonly cardLevel?: CardGroup;
+  /** The note has a line of its own on the open card, with no place in a view. */
+  readonly cardNote?: boolean;
 }
 
 /**
- * All fields in the order of the brew form, each with what the sets of
- * switches (form, preset, card, repeat) store for it, as one list. A field that
- * is not listed (`brewFieldListed`) is left out. The `template` repeats with
- * its fields whenever a method has none of its own: it has no switch for it.
- * A field out of the form is not preset, shown or repeated, so it offers none
- * of these switches; what they store stays for when it is on again.
- * `takes` says what a brew really takes over: the template can decide that for
+ * All fields in the order of the brew form, each with what is set for it. A field that is
+ * not listed (`brewFieldListed`) is left out. `ownFields` is false for the template and for a
+ * method that follows it. What is stored for a field out of the form stays for when it is on
+ * again. `takes` says whose choice decides what a brew takes over: the template can do so for
  * a method whose own switch is off.
  */
 export function brewFieldRows(
   sets: BrewFieldListSets,
   espresso: boolean,
-  takes: Pick<TakeOver, 'fresh' | 'repeated'>,
-  template = false,
+  takes: Pick<TakeOver, 'inForm' | 'chosen' | 'fixed'>,
+  ownFields = true,
 ): BrewFieldRow[] {
-  const presetting = switchedOn(sets.manage_parameters, 'set_last_coffee_brew');
-  const repeating =
-    template ||
-    switchedOn(sets.repeat_coffee_parameters, 'repeat_coffee_active');
-  const onCard = brewFieldCardCount(sets, espresso);
+  const levels = cardGroups(brewCardSource(sets, espresso));
+  const onCard = brewCardParams(espresso);
   return brewParameterRows(sets.brew_order, FIELD_LIST_ROWS, espresso)
     .filter(({ key }) => brewFieldListed(sets, key))
     .map(({ key, label, alias, disabled }) => {
       const inForm = brewFieldInForm(sets, key, espresso);
-      const card = inForm
-        ? cardFieldSwitch(sets, key, espresso, onCard)
-        : undefined;
-      const repeat =
-        inForm && repeating
-          ? presetSwitch(sets.repeat_coffee_parameters, key)
+      const isLeftOut = inForm && !takes.inForm.includes(key);
+      const taken = (entry: 'fresh' | 'repeated') =>
+        PRESET_ROWS[key] && !isLeftOut
+          ? { on: takes.chosen[entry].has(key), fixed: takes.fixed[entry] }
           : undefined;
       return {
         key,
@@ -285,15 +236,15 @@ export function brewFieldRows(
         inForm,
         always: disabled && inForm,
         formLocked: disabled && !inForm,
-        prefilled: takes.fresh.includes(key),
-        onCard: card?.on ?? false,
-        repeated: takes.repeated.includes(key),
-        preset:
-          inForm && presetting
-            ? presetSwitch(sets.default_last_coffee_parameters, key)
+        espressoOnly:
+          key === 'coffee_first_drip_time' && !espresso && !ownFields,
+        fresh: taken('fresh'),
+        repeated: taken('repeated'),
+        cardLevel: levels.get(onCard.find((param) => param === key)),
+        cardNote:
+          key === 'note'
+            ? switchedOn(sets.visible_list_view_parameters, key)
             : undefined,
-        card,
-        repeat,
       };
     });
 }

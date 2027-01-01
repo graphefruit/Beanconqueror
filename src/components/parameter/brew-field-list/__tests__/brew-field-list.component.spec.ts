@@ -11,14 +11,20 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIToast } from '../../../../services/uiToast';
 import { writtenBrewOrder } from '../../../../stores/brews/brew-field-order-rules';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { BrewFieldSheetComponent } from '../../brew-field-sheet/brew-field-sheet.component';
+import { CardLevelSheetComponent } from '../../../ui/card-level-sheet/card-level-sheet.component';
+import {
+  BrewFieldSheetComponent,
+  ON_CARD_ROLE,
+} from '../../brew-field-sheet/brew-field-sheet.component';
 import { BrewFieldListComponent } from '../brew-field-list.component';
 
 describe('BrewFieldListComponent', () => {
@@ -55,6 +61,8 @@ describe('BrewFieldListComponent', () => {
           },
         },
         { provide: ModalController, useValue: { create } },
+        { provide: Announcer, useValue: { announce: () => undefined } },
+        { provide: UIToast, useValue: {} },
         { provide: SettingsStore, useValue: { settings: signal(template) } },
         {
           provide: TabletLayoutService,
@@ -104,7 +112,7 @@ describe('BrewFieldListComponent', () => {
       const fixture = await render(old);
       const element = fixture.nativeElement as HTMLElement;
       seen.push([
-        element.querySelector('.list-head')?.textContent,
+        element.querySelector('h2')?.textContent,
         items(fixture).map((row) => row.textContent),
         fixture.componentInstance.rows(),
       ]);
@@ -131,11 +139,9 @@ describe('BrewFieldListComponent', () => {
     const inForm = Object.entries(new Preparation().manage_parameters).filter(
       ([key, on]) => on && key !== 'set_last_coffee_brew',
     ).length;
-    const head = element.querySelector('.list-head');
-    expect(head?.getAttribute('role')).toBe('heading');
-    expect(head?.getAttribute('aria-level')).toBe('2');
+    const head = element.querySelector('h2');
     expect(head?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      `Felder ${inForm} von 25 im Formular`,
+      `${de.PREPARATION_FORM_CAPTURE_QUESTION} ${inForm} von 25 im Formular`,
     );
     expect(
       element
@@ -157,9 +163,7 @@ describe('BrewFieldListComponent', () => {
     expect(items(fixture)[1].querySelector('.name')?.textContent).toBe(
       en.BREW_DATA_GRIND_SIZE,
     );
-    expect(element.querySelector('.list-head')?.textContent).toContain(
-      'in the form',
-    );
+    expect(element.querySelector('h2')?.textContent).toContain('in the form');
   });
 
   it('shows "always" for the bean and a named switch for the others, the handle hidden', async () => {
@@ -176,20 +180,45 @@ describe('BrewFieldListComponent', () => {
     ).toBe('true');
   });
 
-  it('tells in the row what is preset, on the card and repeated, and in its name', async () => {
+  /** The hint seen in a row, which keeps the place of the one it shows while switched over. */
+  const hint = (row: HTMLElement) =>
+    row.querySelector('.hint span:not(.unseen)')?.textContent?.trim();
+
+  it('tells in the row what is set for a field, as exceptions, and in its name', async () => {
     const preparation = method();
     preparation.manage_parameters.set_last_coffee_brew = true;
     preparation.repeat_coffee_parameters.repeat_coffee_active = true;
-    const grind = items(await render(preparation))[1];
+    preparation.repeat_coffee_parameters.brew_quantity = false;
+    preparation.manage_parameters.note = true;
+    const rows = items(await render(preparation));
+    const open = (row: HTMLElement) => row.querySelector('button.open');
 
-    expect(grind.querySelector('.hint')?.textContent?.trim()).toBe(
-      'vorbelegt · auf der Karte · beim Wiederholen',
+    expect(hint(rows[1])).toBe('vorbelegt · Karte ab Standard');
+    expect(hint(rows[2])).toBe(
+      'vorbelegt · Karte ab Kompakt · nicht beim Wiederholen',
     );
-    const open = grind.querySelector('button.open');
-    expect(open?.getAttribute('aria-label')).toBe(
-      'Mahlgrad, vorbelegt, auf der Karte, beim Wiederholen',
+    expect(open(rows[2])?.getAttribute('aria-label')).toBe(
+      'Wassermenge, vorbelegt, Karte ab Kompakt, nicht beim Wiederholen',
     );
-    expect(open?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(open(rows[2])?.getAttribute('aria-haspopup')).toBe('dialog');
+    // Nothing of that applies to the time of day; the bean needs no "in the form".
+    const time = rows.find(({ id }) => id.endsWith('set_custom_brew_time'));
+    expect(hint(time)).toBe('im Formular');
+    expect(rows[0].querySelector('.hint')?.textContent?.trim()).toBe(
+      'vorbelegt',
+    );
+  });
+
+  it('names the view that alone shows a value, and says of the first drip who has it', async () => {
+    const settings = new Settings();
+    settings.visible_list_view_parameters.coffee_first_drip_time = false;
+    const drip = items(await render(settings)).find(({ id }) =>
+      id.endsWith('coffee_first_drip_time'),
+    );
+
+    expect(hint(drip)).toBe(
+      'ohne eigene Felder nur bei Espresso · Karte nur in Ausführlich',
+    );
   });
 
   it('tells what the template takes over for a method whose own switch is off', async () => {
@@ -216,11 +245,7 @@ describe('BrewFieldListComponent', () => {
     const preparation = method();
     const fixture = await render(preparation);
 
-    await fixture.componentInstance.toggle(
-      'grind_size',
-      'manage_parameters',
-      false,
-    );
+    await fixture.componentInstance.switchInForm('grind_size', false);
     await fixture.whenStable();
 
     expect(preparation.manage_parameters.grind_size).toBeFalse();
@@ -236,30 +261,69 @@ describe('BrewFieldListComponent', () => {
     ).toBeFalse();
   });
 
-  it('switches presetting, repeating and the bean age for all fields', async () => {
+  it('switches what a new and a repeated brew take over, and the note on the card', async () => {
     const preparation = method();
-    const fixture = await render(preparation);
-    const list = fixture.componentInstance;
+    const list = (await render(preparation)).componentInstance;
 
-    await list.toggle('set_last_coffee_brew', 'manage_parameters', true);
-    await list.toggle('repeat_coffee_active', 'repeat_coffee_parameters', true);
-    await list.toggle(
-      'bean_age_by_brew_date',
-      'visible_list_view_parameters',
-      true,
-    );
+    await list.switchTaken('fresh', 'grind_size', false);
+    await list.switchTaken('repeated', 'grind_size', false);
+    await list.switchNoteOnCard(true);
 
-    expect(preparation.manage_parameters.set_last_coffee_brew).toBeTrue();
+    expect(preparation.default_last_coffee_parameters.grind_size).toBeFalse();
+    expect(preparation.repeat_coffee_parameters.grind_size).toBeFalse();
+    expect(preparation.visible_list_view_parameters.note).toBeTrue();
+    // Its own choice is not what counts when repeating, and that stays so.
     expect(
       preparation.repeat_coffee_parameters.repeat_coffee_active,
-    ).toBeTrue();
-    expect(
-      preparation.visible_list_view_parameters.bean_age_by_brew_date,
-    ).toBeTrue();
-    expect(list.rows()[1].preset).toEqual({ on: true });
+    ).toBeFalse();
   });
 
-  it('greys a field out of the form at its place in the list', async () => {
+  it('tells of the changes made in a sheet once it has closed', async () => {
+    let close: () => void = () => undefined;
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () =>
+        new Promise((resolve) => (close = () => resolve({ role: 'cancel' }))),
+    });
+    const fixture = await render(method());
+    const list = fixture.componentInstance;
+    items(fixture)[1].querySelector<HTMLElement>('button.open').click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    await list.switchInForm('grind_size', false);
+    await list.switchInForm('grind_size', true);
+    expect(changes).toBe(0);
+
+    close();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(changes).toBe(1);
+  });
+
+  it('goes on from the sheet of a field to that of its value on the card', async () => {
+    create.and.returnValues(
+      Promise.resolve({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({ role: ON_CARD_ROLE }),
+      }),
+      Promise.resolve({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({}),
+      }),
+    );
+    const fixture = await render(method());
+    items(fixture)[1].querySelector<HTMLElement>('button.open').click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.calls.mostRecent().args[0]).toEqual(
+      jasmine.objectContaining({
+        component: CardLevelSheetComponent,
+        componentProps: jasmine.objectContaining({ key: 'grind_size' }),
+      }),
+    );
+  });
+
+  it('greys a field out of the form at its place in the list, as high as it was', async () => {
     const preparation = method();
     preparation.manage_parameters.grind_size = false;
     const rows = items(await render(preparation));
@@ -270,37 +334,14 @@ describe('BrewFieldListComponent', () => {
     expect(rows[1].classList).toContain('off');
     expect(rows[0].classList).not.toContain('off');
     expect(rows[2].classList).not.toContain('off');
-  });
-
-  it('leaves the bean age by brew date to the tab of the card', async () => {
-    const fixture = await render(method());
-    const all = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
-        'ion-list.all ion-toggle',
-      ),
-    ].map((toggle) => toggle.textContent?.trim());
-
-    expect(all).toEqual([
-      de.PAGE_SETTINGS_PRESET_LAST_BREW,
-      de.CUSTOM_REPEAT_PARAMETERS_DESCRIPTION,
-    ]);
-  });
-
-  it('leaves out the switch for all to repeat in the template, which repeats whenever a method has no fields', async () => {
-    const settings = new Settings();
-    settings.repeat_coffee_parameters.repeat_coffee_active = false;
-    const fixture = await render(settings);
-    const all = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
-        'ion-list.all ion-toggle',
-      ),
-    ].map((toggle) => toggle.textContent?.trim());
-
-    expect(all).toEqual([de.PAGE_SETTINGS_PRESET_LAST_BREW]);
-    expect(
-      fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
-        ?.repeat,
-    ).toEqual({ on: true });
+    expect(hint(rows[1])).toBe('nicht im Formular');
+    expect(rows[1].querySelector('.open')?.getAttribute('aria-label')).toBe(
+      'Mahlgrad, nicht im Formular',
+    );
+    // What it says once it is on again has its place already.
+    expect(rows[1].querySelector('.hint .unseen')?.textContent?.trim()).toBe(
+      'Karte ab Standard',
+    );
   });
 
   const type = async (

@@ -199,7 +199,7 @@ describe('BrewCardComponent', () => {
       'Mahlgrad: 24',
       'Brühtemperatur: 93 °C',
       'Mühle: Comandante C40',
-      'Erster Kaffeetropfen: –',
+      'Erster Tropfen: –',
     ]);
     expect(line()).toBeUndefined();
     // Opened only: more values, the note and the actions.
@@ -348,7 +348,7 @@ describe('BrewCardComponent', () => {
       'Mahlgrad: –',
       'Brühtemperatur: –',
       'Mühle: Comandante C40',
-      'Erster Kaffeetropfen: –',
+      'Erster Tropfen: –',
     ]);
     expect(
       element().querySelector('[data-key="grind_size"] dd .visually-hidden')

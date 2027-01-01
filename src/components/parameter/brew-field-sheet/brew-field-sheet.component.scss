@@ -1,44 +1,74 @@
-.hints {
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+.hint {
+  margin: 0 var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-group);
+  line-height: var(--bq-leading-body);
   color: var(--bq-text-secondary);
+}
 
-  p {
-    margin: 0 0 var(--bq-space-1);
+// The rows stand on the sheet: their words at the edge of the title, their lines beyond it.
+.rows {
+  --bq-section-pad: calc(var(--bq-space-1) * 2.5);
+  margin-inline: calc(var(--bq-gutter) - var(--bq-section-pad));
+
+  > * + * {
+    border-block-start: 1px solid var(--bq-border-subtle);
   }
 }
 
-.label,
-.sub {
-  display: block;
-  white-space: normal;
-}
-
-.sub {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-.fixed {
+.row {
   display: flex;
-  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  column-gap: var(--bq-space-3);
-  min-width: 0;
-  padding-block: var(--bq-space-2);
+  gap: 0 var(--bq-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--bq-row-height);
+  padding: var(--bq-space-3) var(--bq-section-pad);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-primary);
+}
 
-  // The hint takes a line of its own below "In the form · always".
-  .sub {
-    flex-basis: 100%;
+button.row {
+  flex-wrap: nowrap;
+  border-width: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    border-radius: var(--bq-radius-field);
+  }
+
+  .name {
+    flex: 1;
+  }
+
+  ion-icon {
+    flex: none;
+    width: var(--bq-space-6);
+    height: var(--bq-space-6);
+    color: inherit;
   }
 }
 
-.always {
-  flex: none;
+.name {
+  min-width: 0;
+  font-weight: 500;
+}
+
+.sub {
+  display: block;
+  margin-block-start: calc(var(--bq-space-1) / 2);
+  font-weight: 400;
+}
+
+.sub,
+.value {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

@@ -6,7 +6,7 @@ import {
   inject,
   input,
   output,
-  signal,
+  Signal,
   viewChild,
 } from '@angular/core';
 
@@ -15,7 +15,10 @@ import { ModalController } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
-import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import {
+  focusWhenShown,
+  keepInPlace,
+} from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
@@ -24,46 +27,165 @@ import {
   brewCardSource,
   CardParam,
 } from '../../../stores/brews/brew-card-rules';
+import { boxLabel } from '../../../stores/brews/brew-field-rules';
 import {
+  brewFieldInForm,
+  switchedOn,
+} from '../../../stores/brews/brew-field-summary-rules';
+import {
+  CardLevelActions,
   cardLevelActions,
   CardLevelMake,
 } from '../../../stores/core/card-level-actions';
-import { cardLevelSections } from '../../../stores/core/card-level-rules';
+import {
+  CardGroup,
+  cardLevelSections,
+} from '../../../stores/core/card-level-rules';
 import { jsonCopy } from '../../../stores/core/read-only';
+import { CardExtrasComponent } from '../../ui/card-extras/card-extras.component';
 import {
   CardLevelListComponent,
   CardLevelName,
 } from '../../ui/card-level-list/card-level-list.component';
 import { CardLevelSheetComponent } from '../../ui/card-level-sheet/card-level-sheet.component';
 import { openSheet } from '../../ui/sheet/open-sheet';
+import { BrewCardPreviewComponent } from '../brew-card-preview/brew-card-preview.component';
 import {
   brewCardSetsOf,
   CustomParameterEditor,
   CustomParameters,
-  isBrewQuantityFixed,
 } from '../custom-parameter-editor';
+import { ShownChanges } from '../shown-changes';
+import { isBrewQuantityFixed } from '../shown-style';
+
+/** What changes the views of the brew card on a page of the fields. */
+export interface BrewCardViews extends CardLevelActions<CardParam> {
+  /** The sheet of a value: a sheet on a phone, a centred dialog on a tablet. */
+  open(key: CardParam): Promise<void>;
+}
+
+/** The part of the page that changes them. */
+interface BrewCardPart {
+  readonly data: Signal<CustomParameters>;
+  /** Changes with every change of the method made beside this part of the page. */
+  readonly version: Signal<number>;
+  readonly changes: ShownChanges;
+  readonly editor: CustomParameterEditor;
+  focusHead?(group: CardGroup): void;
+}
+
+/** Stores what `make` changes, worked out from the views as they are stored then. */
+async function store(
+  page: BrewCardPart,
+  espresso: boolean,
+  make: CardLevelMake<CardParam>,
+): Promise<boolean> {
+  const stored = await page.changes.show(
+    page.editor.changeCardView(page.data(), (views) => {
+      // A copy: a method changes its sets in place, and "Undo" keeps the source.
+      const change = make(brewCardSource(jsonCopy(views), espresso));
+      return change ? brewCardPatch(change, espresso) : undefined;
+    }),
+  );
+  if (stored) {
+    page.changes.changed();
+  }
+  return stored;
+}
 
 /**
- * The values of the brew card of a method or of the template in its views
- * (tab "Card"): the list of the views, the sheet of a value and "All one
- * level down" with "Undo". The bean age by brew date is a value of the card
- * only and stands here alone. A method changes in place and reports each
- * change, so its dialog can say that it took own fields.
+ * The values of the brew card of a method or of the template in its views, and what the
+ * list of the views and the sheet of a value do with them. In an injection context.
+ */
+export function brewCardViews(page: BrewCardPart): BrewCardViews {
+  const modalController = inject(ModalController);
+  const { tablet } = inject(TabletLayoutService);
+  const t = appText();
+  const language = appLanguage();
+  const espresso = computed(() => isBrewQuantityFixed(page.data()));
+  // A copy: a method changes its sets in place, and "Undo" needs the views of before.
+  const sets = computed(() => {
+    page.changes.count();
+    page.version();
+    return jsonCopy(brewCardSetsOf(page.data()));
+  });
+  const source = computed(() => brewCardSource(sets(), espresso()));
+  const sections = computed(() => cardLevelSections(source()));
+  const names = computed(() => {
+    language();
+    return new Map<CardParam, CardLevelName>(
+      sections()
+        .flatMap((section) => section.rows)
+        .map(({ key }) => [
+          key,
+          {
+            name: t(brewCardParamLabel(key, espresso())),
+            ...(key === 'bean_age_by_brew_date'
+              ? { hint: t('FIELDS_CARD_ONLY') }
+              : {}),
+          },
+        ]),
+    );
+  });
+  const actions = cardLevelActions<CardParam>({
+    source,
+    sections,
+    names,
+    write: (make) => store(page, espresso(), make),
+    focusHead: (group) => page.focusHead?.(group),
+    takesOwnFields: () => {
+      const data = page.data();
+      return data instanceof Preparation && !data.use_custom_parameters;
+    },
+  });
+  return {
+    ...actions,
+    open: (key) =>
+      page.changes.inSheet(async () => {
+        await openSheet(modalController, {
+          component: CardLevelSheetComponent,
+          props: { host: actions, key },
+          tablet: tablet(),
+          label: names().get(key)?.name,
+        });
+      }),
+  };
+}
+
+/**
+ * What the brew card of a method or of the template shows (tab "Card"): the card in a chosen
+ * view, then its values in the views, with the sheet of a value and "All one level down" with
+ * "Undo", and the note, which has a line of its own on the open card. The bean age by brew
+ * date is a value of the card only and stands here alone. A method changes in place and
+ * reports each change, so its dialog can say that it took own fields.
  */
 @Component({
   selector: 'app-brew-card-levels',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, CardLevelListComponent],
+  imports: [
+    TranslatePipe,
+    BrewCardPreviewComponent,
+    CardExtrasComponent,
+    CardLevelListComponent,
+  ],
   template: `
-    <p class="derived">{{ 'BREW_CARD_LEVELS_DERIVED' | translate }}</p>
+    <app-brew-card-preview
+      [data]="data()"
+      [version]="version() + changes.count()"
+    />
     <app-card-level-list
       idPrefix="brew-card-level-"
-      [sections]="sections()"
-      [names]="names()"
-      [compactNote]="'BREW_CARD_LEVELS_COMPACT_NOTE' | translate"
+      [sections]="views.sections()"
+      [names]="views.names()"
       (opened)="open($event)"
-      (movedAll)="actions.moveAll($event)"
-      (moved)="actions.drag($event)"
+      (movedAll)="views.moveAll($event)"
+      (moved)="views.drag($event)"
+    />
+    <p class="derived">{{ 'BREW_CARD_LEVELS_DERIVED' | translate }}</p>
+    <app-card-extras
+      [heading]="'FIELDS_CARD_BELOW' | translate"
+      [rows]="extras()"
+      (switched)="showNote($event.on)"
     />
   `,
   styles: `
@@ -71,18 +193,15 @@ import {
       margin: 0;
       padding: var(--bq-space-3) var(--bq-gutter) 0;
       font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
+      line-height: var(--bq-leading-body);
       color: var(--bq-text-secondary);
     }
   `,
 })
 export class BrewCardLevelsComponent {
-  private readonly modalController = inject(ModalController);
-  private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly t = appText();
-  private readonly language = appLanguage();
   private readonly editor = new CustomParameterEditor();
   private readonly list = viewChild.required<CardLevelListComponent<CardParam>>(
     CardLevelListComponent,
@@ -94,85 +213,48 @@ export class BrewCardLevelsComponent {
   /** A view was changed; a method changes in place. */
   public readonly changed = output<void>();
 
-  /** Counts the changes of a method, which keeps the same object. */
-  private readonly changes = signal(0);
-  private readonly espresso = computed(() => isBrewQuantityFixed(this.data()));
-  /**
-   * A copy: a method changes its sets in place, and "Undo" needs the views
-   * of before the change.
-   */
-  private readonly sets = computed(() => {
-    this.changes();
-    this.version();
-    return jsonCopy(brewCardSetsOf(this.data()));
-  });
-  private readonly source = computed(() =>
-    brewCardSource(this.sets(), this.espresso()),
-  );
-  public readonly sections = computed(() => cardLevelSections(this.source()));
-  public readonly names = computed(() => {
-    this.language();
-    const espresso = this.espresso();
-    return new Map<CardParam, CardLevelName>(
-      this.sections()
-        .flatMap((section) => section.rows)
-        .map((row) => [
-          row.key,
-          row.key === 'bean_age_by_brew_date'
-            ? {
-                name: this.t('BEAN_AGE_BY_BREW_DATE'),
-                hint: this.t('BREW_CARD_ONLY_BEAN_AGE'),
-              }
-            : { name: this.t(brewCardParamLabel(row.key, espresso)) },
-        ]),
-    );
-  });
-
+  protected readonly changes = new ShownChanges(() => this.changed.emit());
   /** What the list and the sheet do; the sheet takes them as its host. */
-  public readonly actions = cardLevelActions<CardParam>({
-    source: this.source,
-    sections: this.sections,
-    names: this.names,
-    write: (make) => this.write(make),
+  public readonly views = brewCardViews({
+    data: this.data,
+    version: this.version,
+    changes: this.changes,
+    editor: this.editor,
     focusHead: (group) => this.list().focusHead(group),
-    takesOwnFields: () => {
-      const data = this.data();
-      return data instanceof Preparation && !data.use_custom_parameters;
-    },
+  });
+  protected readonly extras = computed(() => {
+    this.changes.count();
+    this.version();
+    const data = this.data();
+    return [
+      {
+        key: 'note' as const,
+        name: this.t(boxLabel('note')),
+        on: switchedOn(data.visible_list_view_parameters, 'note'),
+        offForm: !brewFieldInForm(data, 'note', false),
+      },
+    ];
   });
 
-  /** The sheet of a value: a sheet on a phone, a centred dialog on a tablet. */
   protected async open(key: CardParam): Promise<void> {
-    await openSheet(this.modalController, {
-      component: CardLevelSheetComponent,
-      props: { host: this.actions, key },
-      tablet: this.tablet(),
-      label: this.names().get(key)?.name,
-    });
+    await this.views.open(key);
     // Back on the row of the value, wherever it went, once it is shown.
     focusWhenShown(
       this.host.querySelector<HTMLElement>(`#brew-card-level-${key} .open`),
     );
   }
 
-  /**
-   * A method shows the change in its copy at once; not stored, the copy
-   * shows what is stored again and nothing is reported.
-   */
-  private async write(make: CardLevelMake<CardParam>): Promise<boolean> {
-    const espresso = this.espresso();
-    const writing = this.editor.changeCardView(this.data(), (sets) => {
-      // A copy: a method changes its sets in place, and "Undo" keeps the source.
-      const change = make(brewCardSource(jsonCopy(sets), espresso));
-      return change ? brewCardPatch(change, espresso) : undefined;
-    });
-    this.changes.update((changes) => changes + 1);
-    const stored = await writing;
-    if (stored) {
-      this.changed.emit();
-    } else {
-      this.changes.update((changes) => changes + 1);
-    }
-    return stored;
+  /** The card above, which shows the note too, gets longer or shorter. */
+  protected async showNote(on: boolean): Promise<void> {
+    keepInPlace(this.host.querySelector('#card-extra-note'));
+    await this.changes.show(
+      this.editor.toggle(
+        this.data(),
+        'visible_list_view_parameters',
+        'note',
+        on,
+      ),
+    );
+    this.changes.changed();
   }
 }

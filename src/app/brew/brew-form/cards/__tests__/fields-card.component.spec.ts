@@ -71,7 +71,7 @@ describe('FieldsCardComponent', () => {
       'Bohnenmenge',
       'Brühzeit',
       'Brühverhältnis',
-      'Blooming-Zeit / Preinfusion',
+      'Blooming / Preinfusion',
     ]);
   });
 

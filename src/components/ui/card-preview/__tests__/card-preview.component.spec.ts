@@ -46,7 +46,7 @@ describe('CardPreviewComponent', () => {
       element().querySelector('section')?.getAttribute('aria-labelledby'),
     ).toBe('preview-title');
     expect(element().querySelector('#preview-title')?.textContent?.trim()).toBe(
-      de.CARD_PREVIEW_TITLE,
+      de.FIELDS_CARD_QUESTION,
     );
     expect(
       element().querySelector('[role=radiogroup]')?.getAttribute('aria-label'),

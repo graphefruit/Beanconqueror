@@ -81,15 +81,18 @@ describe('FieldsTemplatePage', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      de.FIELDS_TITLE,
+    );
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe(
       de.FIELDS_TEMPLATE,
     );
     // The template has no own sentence: it is followed, it follows nothing.
-    expect(element.querySelector('.follows')).toBeNull();
+    expect(element.querySelector('app-note-card')).toBeNull();
     const list = fixture.debugElement.query(
       By.directive(BrewFieldListComponent),
     ).componentInstance as BrewFieldListComponent;
 
-    await list.toggle('tds', 'manage_parameters', false);
+    await list.switchInForm('tds', false);
 
     expect(change).toHaveBeenCalledOnceWith({
       manage_parameters: { tds: false },
@@ -107,5 +110,23 @@ describe('FieldsTemplatePage', () => {
     expect(
       fixture.debugElement.query(By.directive(BrewFieldListComponent)),
     ).toBeNull();
+  });
+
+  it('opens as a dialog at the tab of the method it was asked from, and closes it with Back', async () => {
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    Object.assign(modal, { dismiss });
+    const fixture = TestBed.createComponent(FieldsTemplatePage);
+    fixture.componentRef.setInput('tabInDialog', 'prefill');
+    const element = fixture.nativeElement as HTMLElement;
+    modal.append(element);
+    await fixture.whenStable();
+
+    expect(
+      element.querySelector('[role=radio][aria-checked=true]')?.textContent,
+    ).toContain(de.FIELDS_TAB_PREFILL);
+    expect(element.querySelector('ion-back-button')).toBeNull();
+    element.querySelector<HTMLElement>('ion-button[header-slot=start]').click();
+    expect(dismiss).toHaveBeenCalled();
   });
 });

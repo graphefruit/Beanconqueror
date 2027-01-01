@@ -15,172 +15,197 @@ import { BrewMenu } from '../../../../app/brew/brew-menu';
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewCardLevelsComponent } from '../../brew-card-levels/brew-card-levels.component';
-import { BrewCardPreviewComponent } from '../../brew-card-preview/brew-card-preview.component';
 import { BrewFieldListComponent } from '../../brew-field-list/brew-field-list.component';
-import { BrewFieldPreviewComponent } from '../../brew-field-preview/brew-field-preview.component';
+import { BrewPrefillTableComponent } from '../../brew-prefill-table/brew-prefill-table.component';
 import { CustomParameters } from '../../custom-parameter-editor';
-import { BrewFieldsEditorComponent } from '../brew-fields-editor.component';
+import {
+  BrewFieldsEditorComponent,
+  FieldsTab,
+} from '../brew-fields-editor.component';
 
 @Component({
   imports: [BrewFieldsEditorComponent],
-  template: `<app-brew-fields-editor [data]="data()" [follows]="follows()">
+  template: `<app-brew-fields-editor
+    [data]="data()"
+    [(tab)]="tab"
+    [follows]="follows()"
+    (toTemplate)="asked = asked + 1"
+  >
     <p class="added">added</p>
   </app-brew-fields-editor>`,
 })
 class HostComponent {
-  public readonly data = signal<CustomParameters>(new Preparation());
-  public readonly follows = signal<string | undefined>(undefined);
+  public readonly data = signal<CustomParameters>(method());
+  public readonly tab = signal<FieldsTab>('form');
+  public readonly follows = signal(false);
+  public asked = 0;
+}
+
+function method(name = 'V60', own = true): Preparation {
+  const preparation = new Preparation();
+  preparation.name = name;
+  preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
+  preparation.use_custom_parameters = own;
+  return preparation;
 }
 
 describe('BrewFieldsEditorComponent', () => {
-  let split: WritableSignal<boolean>;
+  let entries: WritableSignal<Preparation[]>;
+  let settings: WritableSignal<Settings>;
+  let announce: jasmine.Spy;
+  let fixture: ComponentFixture<HostComponent>;
+  let element: HTMLElement;
 
-  beforeEach(() => {
-    split = signal(false);
+  beforeEach(async () => {
+    entries = signal([]);
+    settings = signal(new Settings());
+    announce = jasmine.createSpy('announce');
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: {} },
-        { provide: PreparationCommands, useValue: {} },
+        {
+          provide: PreparationCommands,
+          useValue: { saveCustomParameters: () => Promise.resolve(true) },
+        },
         { provide: UIAlert, useValue: {} },
+        { provide: UIToast, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
           provide: BrewUsageStore,
           useValue: { byPreparation: signal(new Map()) },
         },
-        { provide: PreparationStore, useValue: { entries: signal([]) } },
+        { provide: PreparationStore, useValue: { entries } },
         { provide: BrewMenu, useValue: {} },
-        {
-          provide: SettingsStore,
-          useValue: { settings: signal(new Settings()) },
-        },
-        { provide: Announcer, useValue: { announce: () => undefined } },
+        { provide: SettingsStore, useValue: { settings } },
+        { provide: Announcer, useValue: { announce } },
         {
           provide: TabletLayoutService,
-          useValue: { split, tablet: signal(false) },
+          useValue: { split: signal(false), tablet: signal(false) },
         },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
     translate.use('de');
+    fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+    element = fixture.nativeElement as HTMLElement;
   });
 
-  async function render(): Promise<ComponentFixture<HostComponent>> {
-    const fixture = TestBed.createComponent(HostComponent);
-    await fixture.whenStable();
-    return fixture;
-  }
-
-  const shown = (fixture: ComponentFixture<unknown>, type: unknown) =>
-    fixture.debugElement.query(By.directive(type as never));
-
-  it('shows "Fields · Preview" on a phone with the list and what the host adds below it', async () => {
-    const fixture = await render();
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(
-      [...element.querySelectorAll('ion-segment-button')].map((tab) =>
-        tab.textContent?.trim(),
-      ),
-    ).toEqual([
-      de.FIELDS_TAB_FORM,
-      de.FIELDS_TAB_CARD,
-      de.PREPARATION_FORM_FIELDS,
-      de.PREPARATION_FIELDS_PREVIEW,
-    ]);
-    expect(
-      element
-        .querySelector('.page-tabs ion-segment')
-        ?.getAttribute('aria-label'),
-    ).toBe(de.FIELDS_TABS);
-    expect(shown(fixture, BrewFieldListComponent)).not.toBeNull();
-    expect(shown(fixture, BrewFieldPreviewComponent)).toBeNull();
-    expect(element.querySelector('[appTabPanel] .added')).not.toBeNull();
-    expect(element.querySelector('.follows')).toBeNull();
-  });
-
-  it('says that a method follows the template, above everything', async () => {
-    const fixture = await render();
-    fixture.componentInstance.follows.set('AeroPress');
-    await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(element.querySelector('.follows')?.textContent?.trim()).toBe(
-      'Wie Vorlage. Eine Änderung legt eigene Felder für AeroPress an.',
+  const shown = (type: unknown) =>
+    fixture.debugElement.query(By.directive(type as never)) !== null;
+  const seen = (selector: string) =>
+    element.querySelector(`${selector} span:not(.unseen)`)?.textContent?.trim();
+  const line = () =>
+    [...element.querySelectorAll('p.lines .part')].map((part) =>
+      part.textContent?.replace(/[\s\u00a0]*·,?$/, '').trim(),
     );
-    expect(
-      element
-        .querySelector('.follows')
-        ?.compareDocumentPosition(element.querySelector('ion-segment')),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('has the form, what fills itself in and the card in three tabs, each with what the host adds', async () => {
+    const tabs = () => [
+      ...element.querySelectorAll<HTMLElement>('app-detail-head [role=radio]'),
+    ];
+    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
+      'Formular',
+      'Vorbelegung',
+      'Karte',
+    ]);
+    for (const [index, part, heading] of [
+      [0, BrewFieldListComponent, 'Was hältst du fest?'],
+      [1, BrewPrefillTableComponent, 'Was füllt sich von selbst?'],
+      [2, BrewCardLevelsComponent, 'Was zeigt die Karte?'],
+    ] as const) {
+      tabs()[index].click();
+      await fixture.whenStable();
+
+      expect(shown(part)).withContext(heading).toBeTrue();
+      expect(element.querySelector('.tab h2')?.textContent?.trim()).toMatch(
+        new RegExp(`^${heading.replace('?', '\\?')}`),
+      );
+      expect(element.querySelector('.tab > .added')).not.toBeNull();
+    }
+    expect(fixture.componentInstance.tab()).toBe('card');
   });
 
-  it('shows list and preview side by side on a wide tablet, for the template too', async () => {
-    split.set(true);
-    const fixture = await render();
+  it('says whose fields these are', async () => {
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('V60');
+    expect(line()).toEqual(['Handfilter', 'Eigene Felder']);
+
+    fixture.componentInstance.follows.set(true);
+    await fixture.whenStable();
+    expect(line()).toEqual(['Handfilter', 'Wie Vorlage']);
+  });
+
+  it('says of the template whom it applies to, by name up to two', async () => {
     fixture.componentInstance.data.set(new Settings());
-    await fixture.whenStable();
-
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector(
-        '.segment ion-segment',
-      ),
-    ).toBeNull();
-    expect(shown(fixture, BrewFieldListComponent)).not.toBeNull();
-    expect(shown(fixture, BrewFieldPreviewComponent)).not.toBeNull();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector(
-        '[appTabPanel] > .added',
-      ),
-    ).not.toBeNull();
+    const names = ['V60', 'AeroPress', 'Chemex'];
+    for (const [count, said] of [
+      [0, 'gilt für keine Zubereitung'],
+      [2, 'gilt für AeroPress und V60'],
+      [3, 'gilt für 3 Zubereitungen'],
+    ] as const) {
+      entries.set([
+        method('Kalita'),
+        ...names.slice(0, count).map((name) => method(name, false)),
+      ]);
+      await fixture.whenStable();
+      expect(line()).toEqual([said]);
+    }
   });
 
-  it('shows the values of the card and the card in the tab "Card", each with "Fields · Preview"', async () => {
-    const fixture = await render();
-    const editor = shown(fixture, BrewFieldsEditorComponent)
-      .componentInstance as unknown as {
-      choosePage(page: string): void;
-      segment: WritableSignal<string>;
-    };
-    editor.segment.set('preview');
-    editor.choosePage('card');
+  it('says how many values a new brew takes over, and announces only a change of that', async () => {
+    expect(seen('.takes')).toBe('Eine neue Brühung beginnt leer.');
+    expect(announce).not.toHaveBeenCalled();
+
+    const starting = new Settings();
+    starting.manage_parameters.set_last_coffee_brew = true;
+    settings.set(starting);
     await fixture.whenStable();
 
-    // Another tab starts with its fields.
-    expect(shown(fixture, BrewCardLevelsComponent)).not.toBeNull();
-    expect(shown(fixture, BrewFieldListComponent)).toBeNull();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector(
-        '[appTabPanel] .added',
-      ),
-    ).not.toBeNull();
+    const sentence = seen('.takes');
+    expect(sentence).toMatch(
+      /^Eine neue Brühung übernimmt \d+ Werte der letzten\.$/,
+    );
+    expect(announce).toHaveBeenCalledOnceWith(
+      sentence,
+      'polite',
+      'fields-takes',
+    );
 
-    editor.segment.set('preview');
+    fixture.componentInstance.tab.set('prefill');
     await fixture.whenStable();
-    expect(shown(fixture, BrewCardPreviewComponent)).not.toBeNull();
-    expect(shown(fixture, BrewFieldPreviewComponent)).toBeNull();
+    expect(announce).toHaveBeenCalledTimes(1);
   });
 
-  it('opens at the tab its host asks for and shows both columns of the card on a wide tablet', async () => {
-    split.set(true);
-    const fixture = TestBed.createComponent(BrewFieldsEditorComponent);
-    fixture.componentRef.setInput('data', new Preparation());
-    fixture.componentRef.setInput('tab', 'card');
+  it('notes that a change takes own fields, in the same place once it has', async () => {
+    expect(element.querySelector('app-note-card')).toBeNull();
+    fixture.componentInstance.follows.set(true);
     await fixture.whenStable();
+    const note = element.querySelector<HTMLElement>('.follows');
+    const height = note.offsetHeight;
+    expect(seen('.follows')).toBe(
+      'Eine Änderung legt eigene Felder für V60 an.',
+    );
+    element.querySelector<HTMLElement>('.to-template').click();
+    expect(fixture.componentInstance.asked).toBe(1);
 
-    expect(shown(fixture, BrewCardLevelsComponent)).not.toBeNull();
-    expect(shown(fixture, BrewCardPreviewComponent)).not.toBeNull();
+    fixture.componentInstance.follows.set(false);
+    await fixture.whenStable();
+    expect(seen('.follows')).toBe('V60 hat jetzt eigene Felder.');
+    expect(note.offsetHeight).toBe(height);
   });
 });

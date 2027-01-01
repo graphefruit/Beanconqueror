@@ -362,18 +362,30 @@ export async function setInForm(
 
 /**
  * Sets a switch of the sheet of the field whose name starts with `field`
- * ("Preset", "Take over when repeating", "Show on the card") and closes it.
+ * and closes it.
  */
 export async function setFieldSwitch(
   page: Page,
   field: string,
-  name: 'Preset' | 'Take over when repeating',
+  name: 'New brew: take the last value' | 'Take over when repeating',
   checked: boolean,
 ): Promise<void> {
   await openFieldSheet(page, field);
   await setParameter(page, name, checked);
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Shows a tab of the page of the fields, chosen by keyboard or not. */
+export async function showFieldsTab(
+  page: Page,
+  name: 'Form' | 'Prefill' | 'Card',
+): Promise<void> {
+  const tab = page
+    .getByRole('radiogroup', { name: 'Edit', exact: true })
+    .getByRole('radio', { name, exact: true });
+  await tab.click();
+  await expect(tab).toBeChecked();
 }
 
 /** Opens the sheet of the field whose name starts with `field`. */

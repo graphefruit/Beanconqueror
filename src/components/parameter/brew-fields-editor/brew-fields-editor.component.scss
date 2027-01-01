@@ -1,24 +1,48 @@
-.follows {
-  margin: 0;
-  padding: var(--bq-space-3) var(--bq-gutter) 0;
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
-  color: var(--bq-text-secondary);
+// The dark head goes on below the bar, from edge to edge, and ends in the red line.
+app-detail-head {
+  padding: calc(var(--bq-space-1) / 2) var(--bq-gutter)
+    calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  border-radius: 0;
+  background: var(--bq-head);
+  box-shadow: inset 0 -2px var(--bq-head-line);
 }
 
-// "Form · Card" above the segment "Fields · Preview" inside each of them.
-.page-tabs {
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
+app-thumb {
+  width: 56px;
+  height: 56px;
+}
 
-  ion-segment {
-    margin-inline: 0;
-  }
+.takes {
+  padding-block: var(--bq-space-2) calc(var(--bq-space-1) * 2.5);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-primary);
+}
 
-  // "Formular" keeps one line at large text.
-  .tab-label {
-    font-size: var(--bq-type-group);
-    line-height: var(--bq-leading-heading);
-    white-space: normal;
-    hyphens: manual;
+// "Vorbelegung" is twice as long as "Karte": on a narrow screen each takes what it needs.
+@media (max-width: 374px) {
+  app-segment {
+    --bq-segment-columns: auto;
   }
+}
+
+// 14 from the head to what comes first.
+.tab {
+  padding-block: calc(var(--bq-space-1) * 3.5) var(--bq-space-6);
+
+  // A heading brings its own room, more than that.
+  &.first {
+    padding-block-start: 0;
+    margin-block-start: calc(var(--bq-space-1) * 3.5 - var(--bq-group-before));
+  }
+}
+
+.follows {
+  outline: none;
+}
+
+.to-template {
+  display: block;
+  margin-block: 0 calc(-1 * var(--bq-space-2));
+  font-size: var(--bq-type-group);
 }

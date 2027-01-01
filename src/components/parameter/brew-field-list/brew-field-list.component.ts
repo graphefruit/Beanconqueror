@@ -11,21 +11,21 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  IonItem,
-  IonList,
-  IonSearchbar,
-  IonToggle,
-  ModalController,
-} from '@ionic/angular';
+import { IonSearchbar, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+import { CARD_GROUP_NAMES } from '../../../interfaces/parameter/iCardLevel';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
+import {
+  focusWhenShown,
+  keepInPlace,
+} from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { CardParam } from '../../../stores/brews/brew-card-rules';
 import {
   BrewOrderField,
   movedBrewFields,
@@ -37,27 +37,36 @@ import {
   brewFieldRows,
   brewFieldsMatching,
 } from '../../../stores/brews/brew-field-rows-rules';
+import { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
-import { sheetFrame } from '../../ui/sheet/open-sheet';
+import { openSheet } from '../../ui/sheet/open-sheet';
 import {
   ToggleListComponent,
   ToggleListRow,
 } from '../../ui/toggle-list/toggle-list.component';
-import { BrewFieldSheetComponent } from '../brew-field-sheet/brew-field-sheet.component';
+import { brewCardViews } from '../brew-card-levels/brew-card-levels.component';
 import {
-  BrewParameterSection,
+  BrewFieldSheetComponent,
+  ON_CARD_ROLE,
+} from '../brew-field-sheet/brew-field-sheet.component';
+import {
+  BrewParametersChange,
   CustomParameterEditor,
   CustomParameters,
   injectTakeOver,
-  isBrewQuantityFixed,
+  takeOverChange,
 } from '../custom-parameter-editor';
+import { ShownChanges } from '../shown-changes';
+import { isBrewQuantityFixed } from '../shown-style';
 
 /** A row as the list shows it. */
 export interface ShownBrewField extends BrewFieldRow {
   /** The translated name, with the second name after a slash. */
   readonly name: string;
-  /** What else is set for the field: "preset · on the card". */
+  /** What else is set for it: "preset · card from standard". */
   readonly hint: string;
+  /** Shown in its place while the field is out of the form. */
+  readonly hintOff?: string;
   /** The name of the row for screen readers: name and hint. */
   readonly say: string;
 }
@@ -65,21 +74,24 @@ export interface ShownBrewField extends BrewFieldRow {
 /** What the sheet of a field reads and changes through the list. */
 export interface BrewFieldSheetHost {
   rows(): readonly ShownBrewField[];
-  toggle(
-    key: string,
-    section: BrewParameterSection,
-    value: boolean,
+  /** A new brew starts from an earlier one. */
+  starts(): boolean;
+  switchInForm(key: string, on: boolean): Promise<void>;
+  switchTaken(
+    entry: 'fresh' | 'repeated',
+    key: BrewOrderField,
+    on: boolean,
   ): Promise<void>;
+  switchNoteOnCard(on: boolean): Promise<void>;
   move(move: ReorderMove): Promise<void>;
 }
 
 /**
  * All fields of a method as one list in the order of the brew form: whether
- * each is in the form, a handle to drag it, and a tap on the row opens its
- * sheet with what else the former tabs set (preset, card, repeat) and the
- * moves without dragging. A search above shows the fields it finds, by their
- * name or another word for them, which cannot be dragged. The switches for
- * all fields follow the list.
+ * each is in the form, a handle to drag it, and what else is set for it. A tap
+ * on the row opens its sheet with all of that and the moves without dragging.
+ * A search above shows the fields it finds, by their name or another word for
+ * them, which cannot be dragged.
  */
 @Component({
   selector: 'app-brew-field-list',
@@ -88,10 +100,7 @@ export interface BrewFieldSheetHost {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    IonList,
-    IonItem,
     IonSearchbar,
-    IonToggle,
     SearchbarNameDirective,
     ToggleListComponent,
   ],
@@ -112,13 +121,13 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
 
   private readonly editor = new CustomParameterEditor();
   private readonly takeOverOf = injectTakeOver();
-  /** Counts the changes of a method, which keeps the same object. */
-  private readonly changes = signal(0);
-  private readonly espresso = computed(() => isBrewQuantityFixed(this.data()));
-  /** The settings: the template of every method without fields of its own. */
-  protected readonly template = computed(
-    () => !(this.data() instanceof Preparation),
-  );
+  private readonly changes = new ShownChanges(() => this.changed.emit());
+  private readonly card = brewCardViews({
+    data: this.data,
+    version: this.version,
+    changes: this.changes,
+    editor: this.editor,
+  });
   /**
    * The order of the last move while moves are still being written, one after
    * the other: a write that is done must not show an older order meanwhile.
@@ -128,20 +137,21 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   );
   private writes = 0;
   /** What a new and a repeated brew take over with these fields. */
-  private readonly takes = computed(() => {
-    this.changes();
+  private readonly takes = computed((): TakeOver => {
+    this.changes.count();
     this.version();
     return this.takeOverOf(this.data());
   });
   /** The shown rows: moved at once, read again once all moves are done. */
   public readonly rows = computed<readonly ShownBrewField[]>(() => {
-    this.changes();
+    this.changes.count();
     this.version();
+    const data = this.data();
     const rows = brewFieldRows(
-      this.data(),
-      this.espresso(),
+      data,
+      isBrewQuantityFixed(data),
       this.takes(),
-      this.template(),
+      data instanceof Preparation && data.use_custom_parameters,
     ).map((row) => this.shown(row));
     const order = this.moving();
     if (!order) {
@@ -153,6 +163,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       return row ? [row] : [];
     });
   });
+  public readonly starts = computed(() => this.takes().starts);
   protected readonly query = signal('');
   protected readonly searched = computed(() => this.query().trim());
   protected readonly found = computed(() =>
@@ -167,6 +178,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       key: row.key,
       name: row.name,
       hint: row.hint,
+      hintOff: row.hintOff,
       say: row.say,
       on: row.inForm,
       state: row.always
@@ -185,18 +197,6 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       total: this.rows().length,
     }),
   );
-  /** The switches for all fields, below the list. */
-  protected readonly all = computed(() => {
-    this.changes();
-    this.version();
-    const data = this.data();
-    // The bean age by brew date is a value of the card only: tab "Card".
-    return {
-      preset: data.manage_parameters.set_last_coffee_brew,
-      repeat: data.repeat_coffee_parameters.repeat_coffee_active,
-    };
-  });
-
   public constructor() {
     const translate = inject(TranslateService);
     announceHits(
@@ -214,34 +214,60 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   private shown(row: BrewFieldRow): ShownBrewField {
     const label = this.t(row.label);
     const name = row.alias ? `${label} / ${this.t(row.alias)}` : label;
-    const parts = [
-      row.formLocked ? this.t('FIELDS_NOT_ESPRESSO') : '',
-      row.prefilled ? this.t('PREPARATION_FIELDS_PREFILLED') : '',
-      row.onCard ? this.t('PREPARATION_FIELDS_ON_CARD') : '',
-      row.repeated ? this.t('PREPARATION_FIELDS_REPEATED') : '',
-    ].filter((part) => part !== '');
+    const set = this.setFor(row);
+    const hintOff = this.t('FIELDS_ROW_OUT');
+    const switched = !row.always && !row.formLocked;
     return {
       ...row,
       name,
-      hint: parts.join(' · '),
-      say: [name, ...parts].join(', '),
+      hint: set.join(' · '),
+      ...(switched ? { hintOff } : {}),
+      say: [name, ...(switched && !row.inForm ? [hintOff] : set)].join(', '),
     };
   }
 
-  /** Switches `key` of `section`, as the former tab of that set did. */
-  public async toggle(
-    key: string,
-    section: BrewParameterSection,
-    value: boolean,
+  /** What is set for a field, as it counts while the field is in the form. */
+  private setFor(row: BrewFieldRow): string[] {
+    if (row.formLocked) {
+      return [this.t('FIELDS_NOT_ESPRESSO')];
+    }
+    const { cardLevel } = row;
+    const parts = [
+      row.espressoOnly && this.t('FIELDS_DRIP_TEMPLATE'),
+      this.starts() && row.fresh?.on && this.t('PREPARATION_FIELDS_PREFILLED'),
+      cardLevel &&
+        cardLevel !== 'none' &&
+        this.t(
+          cardLevel === 'detailed'
+            ? 'FIELDS_CARD_DETAILED'
+            : 'FIELDS_CARD_FROM',
+          { level: this.t(CARD_GROUP_NAMES[cardLevel]) },
+        ),
+      row.repeated?.on === false && this.t('FIELDS_NOT_REPEATED'),
+    ].filter((part): part is string => !!part);
+    return parts.length > 0 || row.always ? parts : [this.t('FIELDS_ROW_IN')];
+  }
+
+  public switchInForm(key: string, on: boolean): Promise<void> {
+    keepInPlace(this.host.querySelector(`#brew-field-${key}`));
+    return this.change({ manage_parameters: { [key]: on } });
+  }
+
+  public switchTaken(
+    entry: 'fresh' | 'repeated',
+    key: BrewOrderField,
+    on: boolean,
   ): Promise<void> {
-    const writing = this.editor.change(this.data(), {
-      [section]: { [key]: value },
-    });
-    // Shown at once, as the switch has turned by itself: only a value that
-    // changes back turns it back when the change was not stored.
-    this.changes.update((changes) => changes + 1);
-    await writing;
-    this.done();
+    return this.change(takeOverChange(this.data(), entry, key, on));
+  }
+
+  public switchNoteOnCard(on: boolean): Promise<void> {
+    return this.change({ visible_list_view_parameters: { note: on } });
+  }
+
+  private async change(change: BrewParametersChange): Promise<void> {
+    await this.changes.show(this.editor.change(this.data(), change));
+    this.changes.changed();
   }
 
   /** The same move as a drag, made with the buttons of the sheet. */
@@ -259,38 +285,38 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     );
     this.moving.set(order);
     this.writes++;
-    try {
-      await this.editor.reorder(data, order);
-    } finally {
-      if (--this.writes === 0) {
-        this.moving.set(undefined);
-      }
-      this.done();
-    }
+    await this.changes.show(
+      this.editor.reorder(data, order).finally(() => {
+        if (--this.writes === 0) {
+          this.moving.set(undefined);
+        }
+      }),
+    );
+    this.changes.changed();
   }
 
-  /** The sheet of a field: a sheet on a phone, a centred dialog on a tablet. */
+  /**
+   * The sheet of a field: a sheet on a phone, a centred dialog on a tablet. It can lead on
+   * to the sheet of its value on the card.
+   */
   protected async open(key: string): Promise<void> {
-    const sheet = await this.modalController.create({
-      component: BrewFieldSheetComponent,
-      cssClass: 'bq-sheet',
-      ...sheetFrame(this.tabletLayout.tablet()),
-      componentProps: { list: this, key },
+    await this.changes.inSheet(async () => {
+      const { role } = await openSheet(this.modalController, {
+        component: BrewFieldSheetComponent,
+        props: { list: this, key },
+        tablet: this.tabletLayout.tablet(),
+      });
+      if (role === ON_CARD_ROLE) {
+        await this.card.open(key as CardParam);
+      }
     });
-    await sheet.present();
-    await sheet.onWillDismiss();
     // Back on the row of the field, wherever it moved to.
     afterNextRender(
       () =>
-        this.host
-          .querySelector<HTMLElement>(`#brew-field-${key} .open`)
-          ?.focus(),
+        focusWhenShown(
+          this.host.querySelector<HTMLElement>(`#brew-field-${key} .open`),
+        ),
       { injector: this.injector },
     );
-  }
-
-  private done(): void {
-    this.changes.update((changes) => changes + 1);
-    this.changed.emit();
   }
 }
