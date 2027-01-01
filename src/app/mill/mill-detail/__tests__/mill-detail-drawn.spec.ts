@@ -70,6 +70,7 @@ class HostComponent {
 
 describe('MillDetailComponent with long names and grind sizes in words', () => {
   const part = new DrawnPart<HostComponent>();
+  const brews = signal(BREWS);
 
   async function resize(width: number, textSize: number): Promise<void> {
     await part.resize(width, textSize);
@@ -77,12 +78,13 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
     await part.drawn();
   }
 
-  beforeEach(() =>
-    part.open(HostComponent, [
+  beforeEach(() => {
+    brews.set(BREWS);
+    return part.open(HostComponent, [
       { provide: MillStore, useValue: { entries: signal([]) } },
       {
         provide: BrewUsageStore,
-        useValue: { byMill: () => new Map(), storedBrewsOf: () => BREWS },
+        useValue: { byMill: () => new Map(), storedBrewsOf: () => brews() },
       },
       {
         provide: BeanStore,
@@ -104,8 +106,8 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
       },
       { provide: UIImage, useValue: {} },
       { provide: UIBrewHelper, useValue: {} },
-    ]),
-  );
+    ]);
+  });
   afterEach(() => {
     part.close();
     refreshTextScale(document);
@@ -143,6 +145,29 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
       );
       // A number stays beside the bean while there is room.
       expect(part.all('.best:not(.wordy)').length).toBe(2);
+    });
+
+    it(`breaks the grind size of a best brew that is one long word with a hyphen, at ${width} and ${textSize} %`, async () => {
+      brews.set([brew(1, { grind_size: ONE_WORD.repeat(2), rating: 5 })]);
+      await resize(width, textSize);
+      const grind = part.find('.best .bq-figure');
+
+      expect(grind.textContent).toBe(ONE_WORD.repeat(2));
+      expect(beyondItsCard(grind)).toBeLessThan(0);
+      expect(grind.scrollWidth).toBeLessThanOrEqual(grind.clientWidth);
+      expect(getComputedStyle(grind).hyphens).toBe('auto');
+    });
+
+    it(`keeps the best brew of a bean within its card, at ${width} and ${textSize} %`, async () => {
+      for (const grind_size of [IN_WORDS, ONE_WORD.repeat(2)]) {
+        brews.set([brew(1, { grind_size, rating: 5 })]);
+        await resize(width, textSize);
+        const best = part.find('.line app-star-text');
+
+        expect(best.textContent).toContain(grind_size);
+        expect(beyondItsCard(best)).withContext(grind_size).toBeLessThan(0);
+        expect(getComputedStyle(best).hyphens).toBe('auto');
+      }
     });
 
     for (const lang of ['de', 'zxx']) {
