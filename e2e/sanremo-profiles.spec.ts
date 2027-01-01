@@ -154,26 +154,30 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
 test.describe('with the largest text', () => {
   test.use({ textSize: '200%', viewport: { width: 320, height: 700 } });
 
-  test('the sort symbol in the head keeps its size, so the title has its room', async ({
+  test('the title, a new profile and the order stay whole within the page', async ({
     page,
   }) => {
     await connectYoumodMachine(page);
     const { data, machine: uuid } = sanremoDataSet();
     await openProfiles(page, data, uuid);
 
-    const sort = page.getByRole('button', { name: /^Sort, sorted by / });
-    await expect(sort).toBeVisible();
-    const sizes = await sort.evaluate((inner) => {
-      const host = (inner.getRootNode() as ShadowRoot).host;
-      const size = (element: Element) => {
-        const { width, height } = element.getBoundingClientRect();
-        return [Math.round(width), Math.round(height)];
-      };
-      return {
-        button: size(host),
-        icon: size(host.querySelector('ion-icon')!),
-      };
-    });
-    expect(sizes).toEqual({ button: [44, 44], icon: [24, 24] });
+    for (const shown of [
+      page.getByRole('heading', { level: 1, name: 'Profiles' }),
+      page.getByRole('button', { name: 'New profile' }),
+      page.getByRole('button', { name: /^Sort: Group/ }),
+    ]) {
+      await expect(shown).toBeVisible();
+      const { left, right, cut } = await shown.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          left: box.left,
+          right: box.right,
+          cut: element.scrollWidth - element.clientWidth,
+        };
+      });
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(320);
+      expect(cut).toBeLessThanOrEqual(1);
+    }
   });
 });

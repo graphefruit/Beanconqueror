@@ -52,8 +52,11 @@ ion-label {
   gap: var(--bq-space-1) var(--bq-space-3);
 
   > .words {
-    flex-basis: min-content;
     min-width: 0;
+  }
+
+  &:not(.wordy) > .words {
+    flex-basis: min-content;
   }
 }
 

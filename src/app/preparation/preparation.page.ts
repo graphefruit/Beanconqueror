@@ -54,7 +54,6 @@ import {
 } from '../../components/virtual-list/virtual-list.component';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import {
   focusAfterRender,
@@ -81,16 +80,13 @@ import {
   filterCount,
   ListRow,
   listRows,
-  ListSort,
   listSortOf,
   orderKey,
   paneChoice,
   preparationList,
   PreparationListState,
-  showKey,
   showsListStatus,
   storedSortOf,
-  styleKey,
   withoutChip,
 } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -98,6 +94,7 @@ import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { KEEPS_FORM } from '../equipment/equipment-list-page';
+import { MachineColumnComponent } from './machine/machine-column.component';
 import { MachineWizardComponent } from './machine/machine-wizard.component';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
 import {
@@ -108,19 +105,15 @@ import {
   PREPARATION_FORM_TITLE,
   PreparationFormComponent,
 } from './preparation-edit/preparation-form.component';
-import { fromFilterState, toFilterState } from './preparation-filter-state';
+import {
+  filterModel,
+  fromFilterState,
+  toFilterState,
+} from './preparation-filter-state';
 import { PreparationMenu } from './preparation-menu';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
 type Row = ListRow<PreparationEntry>;
-
-const SORTS: readonly ListSort[] = ['lastUsed', 'name', 'style', 'brews'];
-const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
-  PREPARATION_STYLE_TYPE.POUR_OVER,
-  PREPARATION_STYLE_TYPE.ESPRESSO,
-  PREPARATION_STYLE_TYPE.FULL_IMMERSION,
-  PREPARATION_STYLE_TYPE.PERCOLATION,
-];
 
 /**
  * The methods: a head with title, search and "Sort and filter", the
@@ -140,6 +133,7 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
     SplitViewComponent,
     PreparationDetailPaneComponent,
     PreparationFormComponent,
+    MachineColumnComponent,
     MachineWizardComponent,
     HeaderComponent,
     BarTitleComponent,
@@ -209,6 +203,10 @@ export class PreparationPage {
   );
   /** The uuid of the method whose machine is being connected in the column. */
   private readonly toConnect = signal<string | null>(null);
+  /** The uuid of the method whose machine pages are in the column. */
+  private readonly toSetUp = signal<string | null>(null);
+  /** Another tab or a page above it can lie over the list. */
+  private isInSight = true;
   private readonly wizard = viewChild(MachineWizardComponent);
   /** The terms searched last, on this device only. */
   public readonly recent = new RecentSearches('preparation');
@@ -260,6 +258,11 @@ export class PreparationPage {
   public readonly connecting = computed(() => {
     const pane = this.pane();
     return pane?.config.uuid === this.toConnect() ? pane : undefined;
+  });
+  /** The same for the pages of its machine. */
+  public readonly settingUp = computed(() => {
+    const pane = this.pane();
+    return pane?.config.uuid === this.toSetUp() ? pane : undefined;
   });
   public readonly query = computed(() => this.state().query);
   /** No search and no sort without a method. */
@@ -368,6 +371,14 @@ export class PreparationPage {
       if (!this.split() || !this.connecting()) {
         this.toConnect.set(null);
       }
+      const machine = this.settingUp();
+      if (!this.split() || !machine) {
+        this.toSetUp.set(null);
+        // A tablet that is turned has no column: the page of the machine goes on alone.
+        if (machine && this.isInSight) {
+          void this.menu.machineSettings(machine);
+        }
+      }
     });
     const destroyRef = this.destroyRef;
     afterNextRender(
@@ -376,10 +387,12 @@ export class PreparationPage {
   }
 
   public ionViewWillLeave(): void {
+    this.isInSight = false;
     this.wizard()?.rest();
   }
 
   public ionViewWillEnter(): void {
+    this.isInSight = true;
     this.wizard()?.comeBack();
   }
 
@@ -476,12 +489,15 @@ export class PreparationPage {
   }
 
   /**
-   * The settings of the machine of a method. One without a machine gets the
-   * wizard, beside the list where there is a column for it.
+   * The settings of the machine of a method, or for one without a machine the
+   * wizard: beside the list where there is a column for it.
    */
   public async openMachine(preparation: PreparationEntry): Promise<void> {
+    if (!this.split()) {
+      await this.menu.machineSettings(preparation);
+      return;
+    }
     if (
-      this.split() &&
       preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
     ) {
       this.uiAnalytics.trackEvent(
@@ -493,7 +509,21 @@ export class PreparationPage {
       }
       return;
     }
-    await this.menu.machineSettings(preparation);
+    if (await this.choose(preparation)) {
+      this.toSetUp.set(preparation.config.uuid);
+    }
+  }
+
+  /** Back from the pages of a machine, or it is disconnected. */
+  public machineClosed(): void {
+    this.toSetUp.set(null);
+    this.focusPane();
+  }
+
+  private focusPane(): void {
+    focusAfterRender(this.injector, () =>
+      document.getElementById(this.paneTitle),
+    );
   }
 
   /** The wizard in the column has ended. */
@@ -504,11 +534,9 @@ export class PreparationPage {
     this.toConnect.set(null);
     const stored = this.entries().find((entry) => entry.config.uuid === uuid);
     if (isConnected && stored) {
-      await this.menu.machineSettings(stored);
+      await this.openMachine(stored);
     } else {
-      focusAfterRender(this.injector, () =>
-        document.getElementById(this.paneTitle),
-      );
+      this.focusPane();
     }
   }
 
@@ -525,6 +553,7 @@ export class PreparationPage {
       this.moveFocus(uuid);
     }
     this.toConnect.set(null);
+    this.toSetUp.set(null);
     this.chosen.set(uuid);
     return true;
   }
@@ -562,8 +591,11 @@ export class PreparationPage {
   /** A button of an opened card, or an entry of its sheet. */
   public async act(preparation: PreparationEntry, role: string): Promise<void> {
     if (
-      role === (PREPARATION_ACTION.CONNECT_DEVICE as string) &&
-      this.split()
+      this.split() &&
+      [
+        PREPARATION_ACTION.CONNECT_DEVICE as string,
+        PREPARATION_ACTION.EDIT_DEVICE_CONNECTION as string,
+      ].includes(role)
     ) {
       await this.openMachine(preparation);
       return;
@@ -620,44 +652,19 @@ export class PreparationPage {
   }
 
   private filterModel(): FilterSheetModel {
-    const counts = this.shown().counts;
-    return {
-      sorts: SORTS.map((sort) => ({
-        value: sort,
-        label: this.t(`PREPARATION_LIST_SORT_${sort.toUpperCase()}`),
-      })),
-      orders: (sort) => [
-        this.t(orderKey(sort as ListSort, false)),
-        this.t(orderKey(sort as ListSort, true)),
-      ],
-      only: this.archive()
-        ? [
-            {
-              value: 'archive',
-              label: this.t(showKey('archive')),
-              count: counts.archive,
-            },
-          ]
-        : [],
-      groups: [
-        {
-          title: this.t('PREPARATION_LIST_STYLES'),
-          options: STYLES.map((style) => ({
-            value: style,
-            label: this.t(styleKey(style)),
-          })),
-        },
-      ],
-      result: (chosen) => {
+    return filterModel(
+      this.t,
+      this.archive() ? this.shown().counts.archive : undefined,
+      (state) => {
         const { shown } = preparationList(
           this.entries(),
           this.usageStore.byPreparation(),
-          { ...fromFilterState(chosen), query: this.state().query },
+          { ...state, query: this.state().query },
         );
         const text = countKey('PREPARATION_LIST_COUNT', shown, this.language());
         return this.t(text.key, text.params);
       },
-    };
+    );
   }
 
   /** The card after `uuid`, or the one before; focus goes there next. */

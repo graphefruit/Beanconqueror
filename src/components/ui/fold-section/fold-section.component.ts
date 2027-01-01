@@ -51,7 +51,7 @@ let nextId = 0;
         <span class="text" aria-hidden="true"
           >{{ heading() }}
           @if (count() > 0) {
-            &ngsp;<span class="count">· {{ count() }}</span>
+            <span class="count">· {{ count() }}</span>
           }
           @if (note()) {
             &ngsp;<span class="note" [class.quiet]="quietNote()">{{

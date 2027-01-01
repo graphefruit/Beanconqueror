@@ -23,7 +23,7 @@ import {
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, trashOutline } from 'ionicons/icons';
+import { addOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -225,7 +225,7 @@ export class SrStageSheetComponent {
   );
 
   public constructor() {
-    addIcons({ addOutline, trashOutline });
+    addIcons({ addOutline });
   }
 
   private stepper(
