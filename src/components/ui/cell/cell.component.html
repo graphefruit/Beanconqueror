@@ -128,6 +128,7 @@
       [attr.aria-invalid]="error() || warnedBy() ? true : null"
       [attr.aria-required]="required() || null"
       (input)="typed($event)"
+      (keydown.enter)="enter($event)"
       (blur)="leave()"
     ></textarea>
   } @else {

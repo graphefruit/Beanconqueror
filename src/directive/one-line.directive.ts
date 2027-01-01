@@ -12,7 +12,7 @@ import { Directive, ElementRef, inject } from '@angular/core';
     rows: '1',
     'auto-grow': 'true',
     enterkeyhint: 'done',
-    '(keydown.enter)': 'end($event)',
+    '(keydown.enter)': 'endLine($event)',
   },
 })
 export class OneLineDirective {
@@ -25,11 +25,14 @@ export class OneLineDirective {
     );
   }
 
-  protected end(event: Event): void {
-    if (!(event as KeyboardEvent).isComposing) {
-      event.preventDefault();
-      (event.target as HTMLElement).blur();
-    }
+  protected readonly endLine = endLine;
+}
+
+/** Ends the entry of a field of one line with Enter, unless that ends a word of another script. */
+export function endLine(event: Event): void {
+  if (!(event as KeyboardEvent).isComposing) {
+    event.preventDefault();
+    (event.target as HTMLElement).blur();
   }
 }
 

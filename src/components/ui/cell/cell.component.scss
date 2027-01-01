@@ -6,17 +6,16 @@
 // wide as `app-cell-grid` says; everywhere never narrower than its longest word,
 // as far as there is room.
 :host {
-  // What the smallest box leaves its name and its value.
-  --least-parts: calc(
-    var(--bq-field-height) - 2.25 * var(--bq-space-1) - 2 *
-      var(--bq-field-border-width)
-  );
   position: relative;
   flex: 1 1 var(--bq-box-width, auto);
   display: flex;
   min-width: auto;
   @include field-box.box;
   cursor: text;
+}
+
+:host(.wide) {
+  flex-basis: 100%;
 }
 
 :host(.readonly) {

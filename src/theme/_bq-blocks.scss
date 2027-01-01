@@ -525,15 +525,15 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // A field of a form that opens a sheet or a page, a box like the fields around
-  // it (`app-cell`): its label, then a `bq-pick-line` on the lower edge with the
-  // value and, where both fit, a quiet note beside it; the sign on the last line.
+  // it (`app-cell`): its label, then a `bq-pick-line` with the value and, where both
+  // fit, a quiet note beside it; the sign on the last line. Where a neighbour makes the
+  // box higher they stay as in the smallest one, as the words of `app-cell` do.
   // A value that is not there is a "–" with the class `empty`.
   .bq-pick {
     --bq-pick-sign: clamp(var(--bq-space-4) + var(--bq-space-1), 1.25rem, 30px);
     position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    display: grid;
+    align-content: var(--bq-words-place, start);
     width: 100%;
     @include field-box.box;
     color: var(--bq-text-primary);
@@ -545,25 +545,38 @@ $bq-page: ':where(.bq-page):is(html *)';
       @include field-box.focus;
     }
 
+    // Holds both lines as high as the smallest box leaves them.
+    &::before {
+      content: '';
+      grid-area: 1 / 1 / 3 / 2;
+      width: 0;
+      min-height: var(--least-parts);
+    }
+
+    // It makes its line no higher.
     > ion-icon {
-      position: absolute;
-      inset-block-end: calc(
-        var(--bq-space-1) + 0.75rem - var(--bq-pick-sign) / 2
-      );
-      inset-inline-end: calc(var(--bq-space-1) * 2.25);
+      grid-area: 2 / 1;
+      place-self: end;
       width: var(--bq-pick-sign);
       height: var(--bq-pick-sign);
+      margin-block: calc(-1 * var(--bq-pick-sign))
+        calc(0.75rem - var(--bq-pick-sign) / 2);
+      margin-inline-end: calc(var(--bq-space-1) / -4);
       color: var(--bq-text-secondary);
     }
   }
 
   // Without a label, e.g. what takes a file, its words stand in the middle.
   .bq-pick:not(:has(.bq-pick-label)) {
-    justify-content: center;
+    align-content: center;
+
+    &::before {
+      display: none;
+    }
 
     > ion-icon {
-      inset-block: 0;
-      margin-block: auto;
+      align-self: center;
+      margin-block: 0;
     }
   }
 
@@ -584,10 +597,14 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   .bq-pick-label {
+    grid-area: 1 / 1;
+    min-width: 0;
     @include field-box.label-breaks;
   }
 
   .bq-pick-line {
+    grid-area: 2 / 1;
+    align-self: end;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -2059,9 +2076,14 @@ $bq-page: ':where(.bq-page):is(html *)';
       padding-block-end: var(--bq-space-1);
     }
 
+    // The value stands on the lower edge, as in `app-cell`.
     .label-text-wrapper {
-      margin: 0;
+      margin: 0 0 auto;
       transform: none;
+    }
+
+    .native-wrapper {
+      flex-grow: 0;
     }
 
     .label-text {

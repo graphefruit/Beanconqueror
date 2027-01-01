@@ -17,7 +17,7 @@ import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { withoutBreaks } from '../../../directive/one-line.directive';
+import { endLine, withoutBreaks } from '../../../directive/one-line.directive';
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
 import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
@@ -55,7 +55,7 @@ const NO_VALUE = '–';
   templateUrl: './cell.component.html',
   styleUrl: './cell.component.scss',
   host: {
-    '[style.flex-basis]': 'wide() ? "100%" : null',
+    '[class.wide]': 'wide()',
     '[style.min-width]': 'heldWidth()',
     '[class.held]': 'heldWidth() !== null',
     '[class.fresh]': 'fresh()',
@@ -64,7 +64,6 @@ const NO_VALUE = '–';
     '[class.words]': 'words()',
     '[class.note-field]': 'multiline()',
     '[class.beside]': 'beside()',
-    '(keydown.enter)': 'end($event)',
     '(click)': 'focusField($event)',
   },
 })
@@ -251,11 +250,9 @@ export class CellComponent {
     this.value.set(field.value);
   }
 
-  /** Unless Enter ends a word of another script. */
-  protected end(event: Event): void {
-    if (this.isName() && !(event as KeyboardEvent).isComposing) {
-      event.preventDefault();
-      this.field()?.nativeElement.blur();
+  protected enter(event: Event): void {
+    if (this.isName()) {
+      endLine(event);
     }
   }
 
