@@ -135,7 +135,10 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
   await expect(mainNavItem(page, 'Profile')).toBeVisible();
   await openPreparationDetail(page, PREPARATIONS.v60);
 
-  await page.getByRole('button', { name: 'Brew', exact: true }).click();
+  await page
+    .getByRole('contentinfo')
+    .getByRole('button', { name: 'Brew', exact: true })
+    .click();
   await expectBrewFormOpen(page);
 });
 
