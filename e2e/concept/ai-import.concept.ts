@@ -41,17 +41,17 @@ const PHOTO_APP: Targets = {
   emptyIcon: 'app-ai-import app-empty-state .picture',
   emptyText: 'app-ai-import app-empty-state h2',
   take: 'app-ai-import app-empty-state ion-button',
-  choose: 'app-ai-import .choose ion-button',
+  choose: 'app-ai-import app-empty-state .second',
   photosTitle: '#ai-import-photos',
-  grid: 'app-ai-import .grid',
+  grid: 'app-ai-import .photos ul',
   tile: 'app-ai-import li.tile',
   picture: 'app-ai-import li.tile .picture',
   bar: 'app-ai-import li.tile .bar',
   number: 'app-ai-import li.tile .bar > span',
   remove: 'app-ai-import button.remove',
-  add: 'app-ai-import button.add',
+  add: 'app-ai-import ion-button.add',
   fullHint: 'app-ai-import .hint.full',
-  attachGroup: 'app-ai-import .bq-card.group',
+  attachGroup: 'app-ai-import .bq-card.attach',
   attach: 'app-ai-import ion-toggle',
   attachLabel: 'app-ai-import ion-toggle .label-text-wrapper',
   attachKnob: 'app-ai-import ion-toggle .toggle-icon',
@@ -89,14 +89,14 @@ const PHOTO_FRAME: Targets = {
 const WAIT_APP: Targets = {
   head: 'app-ai-import ion-header ion-toolbar',
   title: '#ai-import-title',
-  spinner: 'app-ai-import .wait app-busy-mark',
+  spinner: 'app-ai-import .progress app-busy-mark',
   waitTitle: '#ai-import-wait',
   steps: 'app-ai-import app-step-list',
   step: 'app-ai-import app-step-list li',
   stepName: 'app-ai-import app-step-list li .step',
   stateDone: 'app-ai-import app-step-list li:not(.running) .state',
   stateRunning: 'app-ai-import app-step-list li.running .state',
-  hint: 'app-ai-import .wait .hint',
+  hint: 'app-ai-import .progress p',
   foot: 'app-ai-import ion-footer',
   cancel: 'app-ai-import ion-footer ion-button',
 };
@@ -394,7 +394,7 @@ test.describe('AI import against the concept', () => {
     }, testInfo) => {
       await startApp(page, native, 'cloud');
       await openPhotoPage(page, photos);
-      const add = page.locator('app-ai-import button.add');
+      const add = page.locator('app-ai-import ion-button.add');
       const face = add.locator('.face');
       const tile = await page
         .locator('app-ai-import li.tile')

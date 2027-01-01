@@ -33,6 +33,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Settings } from '../../classes/settings/settings';
+import { BusyMarkComponent } from '../../components/ui/busy-mark/busy-mark.component';
 import { ButtonHintComponent } from '../../components/ui/button-hint/button-hint.component';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import {
@@ -106,6 +107,7 @@ export function backupListEntry(
   imports: [
     FormsModule,
     TranslatePipe,
+    BusyMarkComponent,
     ButtonHintComponent,
     IonHeader,
     IonToolbar,
@@ -142,6 +144,8 @@ export class SettingsChooseAutomaticBackupToImportComponent {
   private readonly backupFiles = resource({
     loader: () => this.listBackupFiles(),
   });
+  /** Only once it is over the page can say that there is none. */
+  protected readonly listing = this.backupFiles.isLoading;
   /** None while they are listed. */
   public readonly foundBackupFiles = computed(() =>
     this.backupFiles.hasValue() ? this.backupFiles.value() : [],

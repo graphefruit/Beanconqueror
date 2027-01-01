@@ -111,7 +111,7 @@ const MODEL_APP: Targets = {
   name: 'app-cloud-model-picker ion-radio .label',
   id: 'app-cloud-model-picker ion-radio .hint',
   loading: 'app-cloud-model-picker .loading',
-  spinner: 'app-cloud-model-picker ion-spinner',
+  spinner: 'app-cloud-model-picker app-busy-mark',
   state: 'app-cloud-model-picker p.state:not(.loading)',
   field: 'app-cloud-model-picker ion-input',
   fieldLabel: 'app-cloud-model-picker ion-input .label-text-wrapper',

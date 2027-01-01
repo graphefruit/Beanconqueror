@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { GrinderConnection } from '../../../services/coffeeBluetoothDevices/grinder-connection';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UILog } from '../../../services/uiLog';
@@ -105,6 +106,12 @@ describe('MillActionRunner', () => {
         { provide: UIAlert, useValue: alert },
         { provide: UILog, useValue: log },
         {
+          provide: GrinderConnection,
+          useValue: {
+            leaveMill: (uuid: string) => steps.push(`disconnected ${uuid}`),
+          },
+        },
+        {
           provide: TranslateService,
           useValue: {
             instant: (key: string, params?: { name?: string }) =>
@@ -182,6 +189,7 @@ describe('MillActionRunner', () => {
     expect(steps).toEqual([
       'asked DELETE_NAMED_QUESTION Niche Zero',
       'track DELETE',
+      'disconnected m1',
       'undo offered MILL_DELETED_UNDO, hidden true',
       'delete',
       'filters reset',

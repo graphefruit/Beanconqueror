@@ -1,6 +1,7 @@
 import { computed, Service, signal } from '@angular/core';
 
 import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
+import { GrinderDevice } from '../../classes/devices/grinderBluetoothDevice';
 import { PressureDevice } from '../../classes/devices/pressureBluetoothDevice';
 import { RefractometerDevice } from '../../classes/devices/refractometerBluetoothDevice';
 import { TemperatureDevice } from '../../classes/devices/temperatureBluetoothDevice';
@@ -8,7 +9,7 @@ import { BluetoothTypes } from '../../classes/devices/types';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { SearchProblem } from '../settings/search-blocked-rules';
 
-/** How the search for the scale of the brew went; the last two say why it could not search. */
+/** How the search for the scale or the grinder of the brew went; the last two say why it could not search. */
 export type ScaleSearchState =
   'searching' | 'connected' | 'not-found' | 'bluetooth-off' | 'permission';
 
@@ -48,11 +49,14 @@ export class DeviceState {
   private readonly refractometerSource = signal<RefractometerDevice | null>(
     null,
   );
+  private readonly grinderDevice = signal<GrinderDevice | null>(null);
 
   public readonly scale = this.scaleDevice.asReadonly();
   public readonly pressureDevice = this.pressureSource.asReadonly();
   public readonly temperatureDevice = this.temperatureSource.asReadonly();
   public readonly refractometerDevice = this.refractometerSource.asReadonly();
+  /** Set once the grinder has told its values. */
+  public readonly grinder = this.grinderDevice.asReadonly();
 
   public readonly scaleConnected = computed(() => !!this.scale());
   public readonly pressureConnected = computed(() => !!this.pressureDevice());
@@ -101,6 +105,19 @@ export class DeviceState {
     this.scaleSearchSource.set(search);
   }
 
+  private readonly grinderSearchSource = signal<ScaleSearch | undefined>(
+    undefined,
+  );
+  /**
+   * The grinder the app looks for, by the id stored at it, and how that went;
+   * waiting for other searches counts as searching.
+   */
+  public readonly grinderSearch = this.grinderSearchSource.asReadonly();
+
+  public setGrinderSearch(search: ScaleSearch | undefined): void {
+    this.grinderSearchSource.set(search);
+  }
+
   private readonly startConnectionSource = signal(false);
   /** While the app scans for and connects the saved devices after its start. */
   public readonly startConnectionRunning =
@@ -139,5 +156,9 @@ export class DeviceState {
 
   public setRefractometerDevice(device: RefractometerDevice | null): void {
     this.refractometerSource.set(device);
+  }
+
+  public setGrinder(device: GrinderDevice | null): void {
+    this.grinderDevice.set(device);
   }
 }

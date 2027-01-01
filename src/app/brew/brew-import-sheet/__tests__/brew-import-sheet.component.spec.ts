@@ -168,9 +168,18 @@ describe('BrewImportSheetComponent', () => {
       (current: number, total: number) => void,
       () => boolean,
     ];
+    const bar = () => element().querySelector<HTMLElement>('app-rest-bar');
+    expect(text()).toContain('Loading brews');
+    expect(bar()?.classList).toContain('waiting');
+
     progress(3, 12);
     await settle();
     expect(text()).toContain('Loaded brew 3 of 12');
+    expect(
+      element().querySelector('[role="status"] app-busy-mark'),
+    ).not.toBeNull();
+    expect(bar()?.classList).not.toContain('waiting');
+    expect(bar()?.style.getPropertyValue('--bq-rest')).toBe('0.25');
 
     buttons('ion-button')
       .find((b) => b.textContent.trim() === 'Cancel')
@@ -233,6 +242,58 @@ describe('BrewImportSheetComponent', () => {
 
     expect(older).toHaveBeenCalled();
     expect(buttons('ion-item').length).toBe(2);
+  });
+
+  it('shows a ring in the button while older shots load, and asks once', async () => {
+    let arrive: (page: ShotPage) => void = () => undefined;
+    const older = jasmine
+      .createSpy('more')
+      .and.returnValue(new Promise((resolve) => (arrive = resolve)));
+    await open(Promise.resolve({ entries: [entry(shot(1))], more: older }));
+    // Ionic draws its buttons once they are in the page.
+    document.body.append(element());
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => setTimeout(resolve)),
+    );
+    const key = () =>
+      buttons('ion-button').find(
+        (b) => b.textContent.trim() === 'Load older brews',
+      );
+    expect(key().querySelector('ion-spinner')).toBeNull();
+
+    key().click();
+    await settle();
+    expect(key().querySelector('ion-spinner')).not.toBeNull();
+    expect(key().getAttribute('aria-busy')).toBe('true');
+    const unavailable = () =>
+      key().shadowRoot.querySelector('button').getAttribute('aria-disabled');
+    expect(unavailable()).toBe('true');
+    // It keeps the focus, so it is not switched off.
+    expect((key() as HTMLIonButtonElement).disabled).toBeFalsy();
+    key().click();
+    expect(older).toHaveBeenCalledTimes(1);
+
+    arrive({ entries: [entry(shot(9))], more: older });
+    await settle();
+    expect(key().querySelector('ion-spinner')).toBeNull();
+    expect(key().hasAttribute('aria-busy')).toBeFalse();
+    expect(unavailable()).toBeNull();
+    element().remove();
+  });
+
+  it('shows that a single shot loads', async () => {
+    await open(
+      Promise.resolve({
+        entries: [
+          { ...entry(shot(1)), load: () => new Promise(() => undefined) },
+        ],
+      }),
+    );
+    await chooseRow(0);
+
+    const status = element().querySelector('[role="status"]');
+    expect(status.textContent).toContain('Loading brews');
+    expect(status.querySelector('app-busy-mark')).not.toBeNull();
   });
 
   it('shows what the brew takes over and takes it over', async () => {

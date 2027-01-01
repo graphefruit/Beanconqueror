@@ -219,30 +219,3 @@
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
-
-// A field in a card: label over input, the input on the fill.
-.m-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-1);
-  padding: var(--bq-card-pad);
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-
-  input {
-    min-height: var(--bq-touch-target);
-    padding: 0 var(--bq-space-3);
-    border: 1px solid transparent;
-    border-radius: var(--bq-radius-tile);
-    background: var(--bq-surface-icon);
-    color: var(--bq-text-primary);
-    font: inherit;
-    font-size: var(--bq-type-input);
-  }
-
-  input:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: 0;
-  }
-}

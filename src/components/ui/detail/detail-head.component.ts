@@ -84,6 +84,9 @@ export class DetailHeadComponent {
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
 
+  /** Whether it has rolled away under the bar, which then says its name. */
+  public readonly rolled = rollsAwayUnderBar(this).rolled;
+
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
   protected readonly shownLines = computed(() =>
     this.lines().map((line) =>
@@ -106,8 +109,6 @@ export class DetailHeadComponent {
   protected readonly bare = computed(() => this.tooLong() || this.large());
 
   public constructor() {
-    // The bar says the name once it has rolled away.
-    rollsAwayUnderBar(this);
     afterRenderEffect(() => {
       this.words();
       this.textScale();

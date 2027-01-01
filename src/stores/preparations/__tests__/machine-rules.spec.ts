@@ -265,6 +265,7 @@ describe('machineSettingsOf', () => {
   it('starts the choice from the current settings', () => {
     expect(
       machineSettingsOf({
+        scale_id: 'S1',
         wake_lock: true,
         bluetooth_scale_stay_connected: false,
         bluetooth_scale_espresso_stop_on_no_weight_change: false,
@@ -279,6 +280,7 @@ describe('machineSettingsOf', () => {
 
 describe('chosenMachineSettings', () => {
   const current = {
+    scale_id: 'S1',
     wake_lock: true,
     bluetooth_scale_stay_connected: false,
     bluetooth_scale_espresso_stop_on_no_weight_change: false,

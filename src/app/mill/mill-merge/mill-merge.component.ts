@@ -35,9 +35,12 @@ import moment from 'moment';
 import { map } from 'rxjs';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
+import { revealAfterRender } from '../../../services/a11y/focus-when-shown';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
@@ -87,8 +90,9 @@ interface Row {
 @Component({
   selector: 'app-mill-merge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   imports: [
+    BusyMarkComponent,
     OneLineDirective,
     TranslatePipe,
     HeaderComponent,
@@ -201,20 +205,27 @@ interface Row {
           }
         }
         @case (3) {
-          <ul class="preview">
-            @for (line of preview(); track $index) {
-              <li>{{ line }}</li>
+          <div class="bq-card bq-form-card result">
+            <ul role="list" class="preview">
+              @for (line of preview(); track $index) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+            <p class="lead">{{ 'MILL_MERGE_BACKUP_NOTE' | translate }}</p>
+          </div>
+          <div class="outcome">
+            <div role="status">
+              @if (busy()) {
+                <p class="bq-card bq-form-card bq-busy-line busy">
+                  <app-busy-mark />
+                  {{ 'MILL_MERGE_BUSY' | translate }}
+                </p>
+              }
+            </div>
+            @if (failure(); as key) {
+              <p class="lead failure" role="alert">{{ key | translate }}</p>
             }
-          </ul>
-          <p class="lead">{{ 'MILL_MERGE_BACKUP_NOTE' | translate }}</p>
-          <p class="lead" role="status">
-            @if (busy()) {
-              {{ 'MILL_MERGE_BUSY' | translate }}
-            }
-          </p>
-          @if (failure(); as key) {
-            <p class="lead failure" role="alert">{{ key | translate }}</p>
-          }
+          </div>
         }
       }
     </ion-content>
@@ -253,6 +264,7 @@ export class MillMergeComponent {
   /** The grinder the wizard was opened from: preselected as main grinder. */
   public readonly target = input<string | undefined>(undefined);
 
+  protected readonly large = largeTextOfApp();
   protected readonly step = signal<Step>(1);
   private readonly picked = signal<string | undefined>(undefined);
   /** The ticked grinders, each with the name of its burrs. */
@@ -482,6 +494,9 @@ export class MillMergeComponent {
     const main = this.chosen();
     this.busy.set(true);
     this.failure.set(undefined);
+    revealAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector('.busy'),
+    );
     // Closed mid-way, the merge would go on with nobody told how it ended.
     setSheetDismissible(this.dialog(), false);
     let result: MergeResult;

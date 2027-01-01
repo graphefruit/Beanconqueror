@@ -1334,7 +1334,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Head, heart, arrow, rating and line of a brew or bean card               | `app-list-row objectCard`, `[bqMarks]`, `[bqRating]`, `[bqBelow]`                       | `src/components/ui/list-row/`                                 |
 | A card whose picture fills its edge                                      | `app-list-row leadFill` with `app-thumb size="edge"`                                    | `src/components/ui/list-row/`                                 |
 | The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed)                                    | `src/components/ui/detail/`                                   |
-| A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group`                                | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
+| A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group` (`rows` to its edges)          | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
 | The head of the entries in a state, or of a group of cards               | `app-group-head` (`strong`, `dense`)                                                    | `src/components/ui/group-head/`                               |
 | A list without entries, nothing found, nothing chosen                    | `app-empty-state` (`live`, `quiet`, `unheaded`), `WAY_TO_ADD`                           | `src/components/ui/empty-state/`, `add-button/`               |
 | Name key of a method type or style (unknown type included)               | `typeNameKey()`, `styleKey()`                                                           | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
@@ -1458,6 +1458,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A form value, or a choice, as a box; boxes side by side as they fit      | `app-cell`, `app-cell-grid`, `.bq-pick`; `.bq-field` on Ionic's input                   | `src/components/ui/cell/`, `_bq-blocks.scss`                  |
 | The card of a form with boxes and rows                                   | `.bq-form-card`                                                                         | `src/theme/_bq-blocks.scss`                                   |
 | The sign of something that runs: the turning bean, or the logo           | `app-busy-mark` (`look`, `size`), beside the words for it                               | `src/components/ui/busy-mark/`                                |
+| That bean before the words for what is waited for, in a line             | `.bq-busy-line`, `quiet` among other lines                                              | `src/theme/_bq-blocks.scss`                                   |
+| A key that works: a ring in it, and it keeps the focus                   | `ion-spinner.bq-ring`, `aria-busy` and `appHeldKey` on the key                          | `src/theme/_bq-blocks.scss`                                   |
 | The card over a page that has to wait, with a number where it is known   | `UIAlert.withLoadingSpinner()`, `setLoadingProgress()`                                  | `src/services/uiAlert.ts`                                     |
 | The steps of a process that runs, each with its state in a word          | `app-step-list`, filling a card or a sheet                                              | `src/components/ui/step-list/`                                |
 | A field of names and terms that the phone does not correct               | `app-cell` with `terms`                                                                 | `src/components/ui/cell/`                                     |
@@ -1514,6 +1516,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A line that does without one thing after the other as long as it is cut  | `fitLine()`                                                                             | `src/components/ui/brew-bar/fit-line.ts`                      |
 | A graph with its labels around it or lines open where a device was away  | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                                        | `src/components/brews/graph/`                                 |
 | A reference curve in the colours of the lines that it belongs to         | `matchedToLines()`                                                                      | `src/components/brews/graph/reference-look.ts`                |
+| Connect a machine over Bluetooth only to read it, and let go of it       | `MachineLink.connectToRead()`, `BluetoothPreparationDevice.holderOf()`                  | `src/services/move2-reading.ts`                               |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

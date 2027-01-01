@@ -11,65 +11,84 @@
       <span id="ai-import-title" role="heading" aria-level="1" tabindex="-1">{{ 'BEAN_PAGE_AI_IMPORT' | translate }}</span>
     </div>
   </ion-toolbar>
+  @if (stage()) {
+    <div class="progress">
+      @if (!large()) {
+        <app-busy-mark look="logo" size="head" />
+      }
+      <div>
+        <h2 id="ai-import-wait" tabindex="-1">{{ 'AI_IMPORT_WAIT_TITLE' | translate }}</h2>
+        <p>{{ waitHint() | translate }}</p>
+      </div>
+    </div>
+  }
 </ion-header>
 <ion-content>
   <div class="column">
-    @if (stage()) {
-      <div class="wait">
-        <app-busy-mark look="logo" />
-        <h2 id="ai-import-wait" tabindex="-1">{{ 'AI_IMPORT_WAIT_TITLE' | translate }}</h2>
-        <app-step-list class="bq-card steps" [steps]="steps()" />
-        <p class="hint">{{ waitHint() | translate }}</p>
-      </div>
-    } @else {
-      <p class="bq-lead">{{ leadKey() | translate }}</p>
+    @if (!stage()) {
+      @if (cloud() || empty()) {
+        <p class="bq-lead">{{ leadKey() | translate }}</p>
+      }
       @if (empty()) {
         <app-empty-state
           icon="camera-outline"
           [text]="'AI_IMPORT_NO_PHOTO' | translate"
           [action]="'AI_IMPORT_TAKE_PHOTO' | translate"
+          [second]="'AI_IMPORT_CHOOSE_PHOTOS' | translate"
           (acted)="take()"
+          (secondActed)="choose()"
         />
-        <div class="choose">
-          <ion-button class="bq-secondary" fill="outline" expand="block" (click)="choose()">{{ 'AI_IMPORT_CHOOSE_PHOTOS' | translate }}</ion-button>
+        <div class="paste">
+          <ion-button class="bq-text" fill="clear" expand="block" (click)="paste()">{{ 'CLIPBOARD' | translate }}</ion-button>
         </div>
-      } @else {
-        <h2 id="ai-import-photos" class="bq-section-title" tabindex="-1">{{ 'AI_IMPORT_PHOTOS_COUNT' | translate: counted() }}</h2>
-        <div class="photos">
-          <div class="grid">
-            <!-- The list holds the photos only; "Add photo" follows it in the same grid. -->
-            <ul role="list" aria-labelledby="ai-import-photos">
-              @for (tile of tiles(); track tile.path) {
-                <li class="tile">
-                  <async-image class="picture" role="img" [attr.aria-label]="'AI_IMPORT_PHOTO_OF' | translate: tile.params" [filePath]="tile.path" />
+      }
+    }
+    @if (stage() || !empty()) {
+      <!-- One card before, while and after it waits: so the photos in it are never loaded anew. -->
+      <div class="bq-card bq-form-card photos" [class.waiting]="stage()">
+        @if (stage()) {
+          <app-step-list class="steps" [steps]="steps()" />
+        } @else {
+          <h2 id="ai-import-photos" tabindex="-1">
+            @if (!large()) {
+              <ion-icon name="images-outline" aria-hidden="true" />
+            }
+            {{ 'AI_IMPORT_PHOTOS_COUNT' | translate: counted() }}
+          </h2>
+        }
+        @if (!empty()) {
+          <ul role="list" [attr.aria-labelledby]="stage() ? null : 'ai-import-photos'" [attr.aria-label]="stage() ? ('PHOTOS' | translate) : null">
+            @for (tile of tiles(); track tile.path) {
+              <li class="tile">
+                <async-image class="picture cover" role="img" [attr.aria-label]="'AI_IMPORT_PHOTO_OF' | translate: tile.params" [filePath]="tile.path" />
+                @if (!stage()) {
                   <div class="bar">
                     <span aria-hidden="true">{{ tile.params.n }}</span>
                     <button type="button" class="remove" [attr.aria-label]="'AI_IMPORT_REMOVE_PHOTO_NUMBER' | translate: tile.params" (click)="remove(tile.index)">
                       <ion-icon name="trash-outline" aria-hidden="true" />
                     </button>
                   </div>
-                </li>
-              }
-            </ul>
-            @if (!full()) {
-              <!-- Built like a photo tile, picture and bar, so both are equally high in every
-                   browser without stretching the grid row. -->
-              <button type="button" class="add" aria-haspopup="dialog" (click)="add()">
-                <span class="face">
-                  <ion-icon name="camera-outline" aria-hidden="true" />
-                  <span>{{ 'ADD_PHOTO' | translate }}</span>
-                </span>
-                <span class="room" aria-hidden="true"></span>
-              </button>
+                }
+              </li>
             }
-          </div>
-        </div>
-        @if (full()) {
-          <p class="hint full">{{ 'AI_IMPORT_MAX_PHOTOS' | translate: counted() }}</p>
+          </ul>
         }
-      }
+        @if (!stage()) {
+          @if (full()) {
+            <p class="hint full">{{ 'AI_IMPORT_MAX_PHOTOS' | translate: counted() }}</p>
+          } @else {
+            <ion-button class="bq-secondary add" fill="outline" aria-haspopup="dialog" (click)="add()">
+              <ion-icon slot="start" name="camera-outline" aria-hidden="true" />
+              {{ 'ADD_PHOTO' | translate }}
+            </ion-button>
+          }
+          <p class="hint tip">{{ 'AI_IMPORT_LEAD' | translate }}</p>
+        }
+      </div>
+    }
+    @if (!stage()) {
       @if (cloud()) {
-        <div class="bq-card group page">
+        <div class="bq-card bq-form-card page">
           <div class="bq-field-group">
             <ion-input
               labelPlacement="stacked"
@@ -99,12 +118,12 @@
           </div>
         </div>
       }
-      <div class="bq-card group">
+      <div class="bq-card bq-form-card attach">
         <ion-toggle
           class="toggle bq-form-toggle"
           justify="space-between"
-          [labelPlacement]="large() ? 'stacked' : 'start'"
-          [attr.alignment]="large() ? 'start' : 'center'"
+          labelPlacement="start"
+          alignment="center"
           [checked]="attach()"
           (ionChange)="attach.set($event.detail.checked)"
           >{{ 'AI_IMPORT_MULTI_ATTACH_PHOTOS' | translate }}</ion-toggle
@@ -120,6 +139,9 @@
     </div>
   } @else {
     <div class="foot">
+      @if (reasonShown()) {
+        <p class="why">{{ startReason() | translate }}</p>
+      }
       <!-- Only marked off without input: it stays reachable and says why. Ionic reads
            aria-disabled once, so each state has its own button. -->
       @if (!canStart()) {

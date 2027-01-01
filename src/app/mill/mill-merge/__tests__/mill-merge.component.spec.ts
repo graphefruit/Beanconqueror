@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
@@ -313,6 +314,16 @@ describe('MillMergeComponent', () => {
     nextButton().click();
     fixture.detectChanges();
 
+    const status = element().querySelector('[role="status"]');
+    expect(status?.textContent?.trim()).toBe('MILL_MERGE_BUSY');
+    expect(status?.querySelector('app-busy-mark')).not.toBeNull();
+    expect(
+      [
+        ...element().querySelectorAll(
+          'ion-header ion-button, ion-footer ion-button',
+        ),
+      ].map((key) => (key as HTMLElement & { disabled?: boolean }).disabled),
+    ).toEqual([true, true, true]);
     expect(dialog.canDismiss).toBeFalse();
     expect(dialog.backdropDismiss).toBeFalse();
     element()
@@ -329,6 +340,24 @@ describe('MillMergeComponent', () => {
     expect(
       (nextButton() as HTMLElement & { disabled?: boolean }).disabled,
     ).toBeFalse();
+  });
+
+  it('puts its keys below each other at large text', async () => {
+    const direction = () =>
+      getComputedStyle(element().querySelector('ion-footer .bq-btnline'))
+        .flexDirection;
+    await show('df64');
+    expect(direction()).toBe('row');
+
+    try {
+      document.documentElement.style.fontSize = '200%';
+      refreshTextScale(document);
+      await render();
+      expect(direction()).toBe('column');
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('clears the ticks when another main grinder is chosen', async () => {

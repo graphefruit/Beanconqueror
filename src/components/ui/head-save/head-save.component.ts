@@ -38,7 +38,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       @if (done()) {
         <ion-icon name="checkmark-outline" aria-hidden="true" />
       } @else if (busy()) {
-        <ion-spinner class="ring" name="crescent" aria-hidden="true" />
+        <ion-spinner class="bq-ring ring" name="crescent" aria-hidden="true" />
       }
     </button>
   `,
