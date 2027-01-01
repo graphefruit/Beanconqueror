@@ -1818,6 +1818,7 @@
     "BREW_AFTER": {
         "FAVOURITE": "Favorit",
         "BEST": "Beste Brühung",
+        "FORMER_BEST": "Beste Brühung mit {{bean}}. Die bisherige gibt den Pokal ab.",
         "SAVED": "Brühung gespeichert",
         "SAVED_UPLOADS": "Brühung gespeichert, wird zu Visualizer hochgeladen",
         "CHANGES_SAVED": "Änderungen gespeichert",

@@ -43,7 +43,7 @@
       [attr.aria-pressed]="key.isOn"
       (click)="told.emit({ do: 'mark', as: key.as, isOn: !key.isOn })"
     >
-      <ion-icon [name]="key.icon" aria-hidden="true" />{{ key.text | translate }}
+      <ion-icon [name]="key.icon" [class]="key.icon" aria-hidden="true" />{{ key.text | translate }}
     </button>
   }
 </div>

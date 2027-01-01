@@ -17,9 +17,11 @@ import {
   type LeaveAnswer,
 } from '../../../services/discardGuard/discard-guard';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIToast } from '../../../services/uiToast';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import type { KeptEntry } from '../../../stores/brews/brew-entry-open-rules';
 import { asOpened } from '../../../stores/brews/brew-entry-rules';
+import { BREW_SAVED } from '../../../stores/brews/brew-follow-ups';
 import {
   leavingOf,
   type LeaveQuestion,
@@ -61,6 +63,7 @@ export class BrewLeaving {
   private readonly stored = inject(BrewFormSources);
   private readonly draft = inject(KeptDraft);
   private readonly drafts = inject(BrewDrafts);
+  private readonly toasts = inject(UIToast);
   private readonly live = inject(LiveLayer);
   private readonly barInUse = injectBarInUse();
 
@@ -88,6 +91,7 @@ export class BrewLeaving {
       this.takenUp = { ...brew, entry: asOpened(brew.entry) };
     }
     this.drafts.endMessage();
+    this.toasts.closeToast(BREW_SAVED);
   }
 
   /** ✕; back and Escape come through the modal. */
@@ -173,6 +177,8 @@ export class BrewLeaving {
       },
       { injector: this.injector },
     );
+    // It would lie over what the sheet says.
+    this.toasts.closeHint();
     let answer: BrewLeaveAnswer | undefined;
     try {
       answer = await QuestionSheetComponent.ask(
@@ -196,8 +202,7 @@ export class BrewLeaving {
       return 'stay';
     }
     if (answer === 'save') {
-      // It closes the form as soon as the brew is stored, and keeps it open else.
-      void this.injector.get(BrewFormSave).save();
+      void this.saveAndGoOn();
       return 'stay';
     }
     if (!answer || answer === 'stay') {
@@ -208,6 +213,14 @@ export class BrewLeaving {
       );
     }
     return answer ?? 'stay';
+  }
+
+  /** Saving closes the form as soon as the brew is stored, and keeps it open else. */
+  private async saveAndGoOn(): Promise<void> {
+    const { goesTo } = this;
+    if (await this.injector.get(BrewFormSave).save()) {
+      await goesTo?.();
+    }
   }
 
   /** One that is away may run as well, but nobody knows that. */

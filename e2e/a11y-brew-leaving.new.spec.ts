@@ -134,7 +134,7 @@ test.describe('a brew that was recorded', () => {
       const goOn = answer(page, 'Keep recording');
       await expect(goOn).toBeFocused();
       await expect(goOn).toHaveAccessibleDescription(
-        'The brew is not saved yet.',
+        'Leaving ends the recording, and its curve is lost.',
       );
       await expect(question(page, 'Still recording')).toBeVisible();
       await goOn.click();

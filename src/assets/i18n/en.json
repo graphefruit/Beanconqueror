@@ -1818,6 +1818,7 @@
     "BREW_AFTER": {
         "FAVOURITE": "Favourite",
         "BEST": "Best brew",
+        "FORMER_BEST": "Best brew with {{bean}}. The one before gives up the trophy.",
         "SAVED": "Brew saved",
         "SAVED_UPLOADS": "Brew saved, uploading to Visualizer",
         "CHANGES_SAVED": "Changes saved",

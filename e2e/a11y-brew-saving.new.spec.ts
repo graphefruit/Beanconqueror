@@ -89,6 +89,11 @@ test('is stored once for two taps, and the form gives way to the list', async ({
   await expect(newBrew(page)).toBeFocused();
   await expect(brewCards(page)).toHaveCount(2);
   expect(await readStoredValue<object[]>(page, 'BREWS')).toHaveLength(2);
+
+  // Its message would lie over the bar that starts the next one.
+  await newBrew(page).click();
+  await expectBrewFormOpen(page);
+  await expect(toast(page, 'Brew saved')).toHaveCount(0);
 });
 
 test.describe('a brew that saves itself', () => {

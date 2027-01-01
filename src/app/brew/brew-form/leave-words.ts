@@ -89,7 +89,11 @@ function answersTo(
   stay: string,
   t: LeaveWords['t'],
 ): readonly QuestionAnswer<BrewLeaveAnswer>[] {
-  const discard = { answer: 'discard', text: t('BREW_LEAVE.DISCARD') } as const;
+  const discard = {
+    answer: 'discard',
+    text: t('BREW_LEAVE.DISCARD'),
+    isDanger: true,
+  } as const;
   if (about === 'recording' || about === 'newRecording') {
     return [{ answer: 'stay', text: stay, isMain: true }, discard];
   }

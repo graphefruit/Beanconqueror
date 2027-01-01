@@ -14,7 +14,12 @@ import { VisualizerService } from '../../../services/visualizerService/visualize
 import { drainMicrotasks } from '../../../test-utils/fake-clock';
 import { BeanCommands } from '../../beans/bean-commands';
 import { SettingsStore } from '../../settings/settings.store';
-import { afterSaving, BrewFollowUps, SaveWay } from '../brew-follow-ups';
+import {
+  afterSaving,
+  BREW_SAVED,
+  BrewFollowUps,
+  SaveWay,
+} from '../brew-follow-ups';
 import { OpenQuestions } from '../open-questions';
 
 describe('afterSaving', () => {
@@ -138,6 +143,9 @@ describe('BrewFollowUps', () => {
 
     expect(services.showInfoToast).toHaveBeenCalledOnceWith(
       'BREW_AFTER.CHANGES_SAVED',
+      true,
+      undefined,
+      { key: BREW_SAVED },
     );
   });
 
@@ -165,6 +173,7 @@ describe('BrewFollowUps', () => {
       expect(services.showActionToast).toHaveBeenCalledOnceWith(
         'BREW_AFTER.SAVED',
         'BREW_AFTER.LOOK',
+        { key: BREW_SAVED, icon: 'checkmark-circle-outline' },
       );
       expect(services.detailBrew).toHaveBeenCalledOnceWith(brew);
       expect(services.showInfoToast).not.toHaveBeenCalled();
@@ -178,6 +187,7 @@ describe('BrewFollowUps', () => {
       expect(services.showActionToast).toHaveBeenCalledOnceWith(
         'BREW_AFTER.SAVED_UPLOADS',
         'BREW_AFTER.LOOK',
+        { key: BREW_SAVED, icon: 'checkmark-circle-outline' },
       );
       expect(services.detailBrew).not.toHaveBeenCalled();
     });

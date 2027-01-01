@@ -56,7 +56,7 @@ export class BrewCommands {
       }
       const { saved, added } = await this.brews.applyChanges<Brew>(
         { add: [brew], update: formers },
-        options,
+        { ...options, aboutFirst: true },
       );
       return { entry: added[0] ?? brew, saved };
     });
@@ -66,6 +66,8 @@ export class BrewCommands {
    * Stores the brew of the edit form in place of the stored one. The upload of
    * a new brew goes on after its form has closed: an id that the stored one got
    * from Visualizer meanwhile stays, and `brew` gets it for the next upload.
+   * Only a brew that was not the best one before takes the mark from another:
+   * nobody has said that of one that moves to another bean.
    */
   public update(
     brew: Brew,
@@ -78,13 +80,15 @@ export class BrewCommands {
       if (visualizerId) {
         brew.customInformation.visualizer_id = visualizerId;
       }
-      const formers = this.losingTo(brew, brew.config.uuid);
+      const formers = stored?.best_brew
+        ? []
+        : this.losingTo(brew, brew.config.uuid);
       return formers.length === 0
         ? this.brews.update(brew, options)
         : this.brews
             .applyChanges(
               { update: [brew, ...formers] },
-              { failedMessage: options.failedMessage },
+              { failedMessage: options.failedMessage, aboutFirst: true },
             )
             .then(({ saved }) => saved);
     });

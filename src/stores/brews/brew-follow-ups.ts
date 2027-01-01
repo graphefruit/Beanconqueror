@@ -33,6 +33,9 @@ export interface SavedBrew {
   readonly photos?: PhotoOwner;
 }
 
+/** The key of the message that it was, which is over once the next form is open. */
+export const BREW_SAVED = 'brew-saved';
+
 /** How a brew came to be stored. */
 export type SaveWay = 'byHand' | 'automatic' | 'quickRepeat' | 'edit';
 
@@ -239,11 +242,18 @@ export class BrewFollowUps {
   /** Over the list, once its form is gone. */
   private async tellSaved(saved: SavedBrew, said: string): Promise<void> {
     if (said !== 'BREW_AFTER.SAVED') {
-      void this.uiToast.showInfoToast(said);
+      void this.uiToast.showInfoToast(said, true, undefined, {
+        key: BREW_SAVED,
+      });
       return;
     }
     const message = this.isUploaded(saved) ? 'BREW_AFTER.SAVED_UPLOADS' : said;
-    if (await this.uiToast.showActionToast(message, 'BREW_AFTER.LOOK')) {
+    const isToBeSeen = await this.uiToast.showActionToast(
+      message,
+      'BREW_AFTER.LOOK',
+      { key: BREW_SAVED, icon: 'checkmark-circle-outline' },
+    );
+    if (isToBeSeen) {
       await this.step('opening it', () =>
         this.uiBrewHelper.detailBrew(saved.brew),
       );

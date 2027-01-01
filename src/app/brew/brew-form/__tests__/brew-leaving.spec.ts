@@ -11,6 +11,7 @@ import {
   open,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { KeptEntry } from '../../../../stores/brews/brew-entry-open-rules';
+import { BREW_SAVED } from '../../../../stores/brews/brew-follow-ups';
 import type { TypedField } from '../../../../stores/brews/field-text-rules';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { sourcesWith } from '../../../../test-utils/sources-with';
@@ -80,6 +81,14 @@ describe('leaving the form of a brew', () => {
     form.close();
     TestBed.resetTestingModule();
     await openNew(draft);
+  };
+
+  const until = async (isSo: () => boolean) => {
+    for (let i = 0; i < 100 && !isSo(); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await form.drawn();
+    }
+    expect(isSo()).toBeTrue();
   };
 
   const waiting = () => TestBed.inject(KeptDraft).get();
@@ -621,6 +630,24 @@ describe('leaving the form of a brew', () => {
     });
   });
 
+  it('takes a hint away that would lie over the question', async () => {
+    await openNew();
+    enter('note', 'for guests');
+    void form.messages.showNoteToast('shot started');
+    await leave();
+
+    expect(form.questions.title).toBe(KEEP);
+    expect(form.messages.texts).toEqual([]);
+  });
+
+  it('ends the message of the brew before, which would lie over its bar', async () => {
+    await openNew();
+    void form.messages.showActionToast('saved', 'look', { key: BREW_SAVED });
+    form.get(BrewLeaving).begin();
+
+    expect(form.messages.texts).toEqual([]);
+  });
+
   describe('for a page that would open below it', () => {
     let opened: number;
     /** How often the form had closed when the page opened. */
@@ -726,17 +753,45 @@ describe('leaving the form of a brew', () => {
       }
     });
 
-    it('saves a shot or the changes of a stored brew where somebody wants that, and closes then alone', async () => {
+    it('saves a shot or the changes of a stored brew where somebody wants that, and goes on then', async () => {
+      for (const way of ['byHand', 'edit']) {
+        opened = 0;
+        if (way === 'edit') {
+          form.close();
+          TestBed.resetTestingModule();
+          await openStored();
+          enter('note', 'sweet');
+        } else {
+          await openNew();
+          await form.brews({ beverage: 36.2 });
+        }
+        const leaving = goOn();
+        await heard();
+        await form.questions.answer('Save');
+        await leaving;
+        await until(() => opened > 0);
+
+        expect(form.stores.tried.map((tried) => tried.way as string)).toEqual([
+          way,
+        ]);
+        expect([opened, closedBy, form.closed]).toEqual([1, 1, 1]);
+      }
+    });
+
+    it('stays with a brew that could not be saved, and the focus is on "Save"', async () => {
       await openNew();
       await form.brews({ beverage: 36.2 });
-      const save = spyOn(form.get(BrewFormSave), 'save').and.resolveTo(true);
+      form.stores.writes = () => Promise.resolve(false);
       const leaving = goOn();
       await heard();
       await form.questions.answer('Save');
 
       expect(await leaving).toBeFalse();
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(form.closed).toBe(0);
+      await until(
+        () => document.activeElement?.getAttribute('data-action') === 'save',
+      );
+      expect(form.stores.tried.length).toBe(1);
+      expect([opened, form.closed]).toEqual([0, 0]);
     });
 
     it('does not leave a brew that is under way', async () => {

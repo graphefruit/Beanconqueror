@@ -188,6 +188,36 @@ describe('BrewCommands', () => {
     expect(storedOne('new').best_brew).toBeFalse();
   });
 
+  it('names the brew that is added or edited for the list, also where another loses the mark to it', async () => {
+    const named: (string | undefined)[] = [];
+    const events = storage
+      .attachOnEvent()
+      .subscribe(({ uuid }) => named.push(uuid));
+    const best = Object.assign(new Brew(), {
+      bean: storedOne('a').bean,
+      best_brew: true,
+    });
+
+    await commands.add(best, { uuid: 'new' });
+    const edited = storage.getEntryByUUID('a');
+    edited.best_brew = true;
+    await commands.update(edited);
+    events.unsubscribe();
+
+    expect(named).toEqual(['new', 'a']);
+  });
+
+  it('takes the mark from no brew of the bean that the best one of another moves to', async () => {
+    const moved = storage.getEntryByUUID('former');
+    moved.bean = 'other';
+
+    expect(await commands.update(moved)).toBeTrue();
+
+    expect(storedOne('former').bean).toBe('other');
+    expect(storedOne('former').best_brew).toBeTrue();
+    expect(storedOne('other-bean').best_brew).toBeTrue();
+  });
+
   it('leaves the mark where it was when the best brew could not be added', async () => {
     db.failingWrites.add('BREWS');
     const best = Object.assign(new Brew(), {
