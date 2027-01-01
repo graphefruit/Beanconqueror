@@ -384,6 +384,14 @@ export function dayText(
   };
 }
 
+/** How the app writes a day: "3. Dez.", "3. Dez. 2025". */
+export function dateFormatsOf(t: AppText): DateFormats {
+  return {
+    date: t('PREPARATION_LIST_DATE'),
+    withYear: t('PREPARATION_LIST_DATE_YEAR'),
+  };
+}
+
 /**
  * A cost in the language of the app with the decimals and the symbol of the
  * `currency` chosen in the settings ('EUR'): "186,40 €", "1.500 ¥". A cost

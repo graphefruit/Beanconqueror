@@ -22,6 +22,7 @@ import {
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
@@ -34,6 +35,7 @@ import {
   CardValue,
   CardValuesComponent,
 } from '../../../components/ui/card-values/card-values.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import {
@@ -41,6 +43,7 @@ import {
   DetailHeadPart,
 } from '../../../components/ui/detail/detail-head.component';
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { addShareIcon, SHARE_ICON } from '../../../components/ui/share-icon';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
@@ -51,11 +54,12 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
-import { mainAction } from '../../../stores/beans/bean-action-rules';
+import { BeanRole, detailKeys } from '../../../stores/beans/bean-action-rules';
 import {
   beanBrewsLeft,
   beanCardValue,
   beanRemaining,
+  perKgBasis,
   signOf,
   withStates,
 } from '../../../stores/beans/bean-card-rules';
@@ -75,9 +79,12 @@ import {
   hasPhotos,
   isBlend,
   isFrozen,
+  isScannedBean,
   isSelfRoasted,
+  roastDateAhead,
   roastWeightLoss,
   shownAgeInDays,
+  storedTime,
 } from '../../../stores/beans/bean-rules';
 import {
   BeanUsageStore,
@@ -86,14 +93,17 @@ import {
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
+import { numberText, positiveDecimal } from '../../../stores/core/number-text';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   amountValue,
+  costPerKgText,
   costValue,
   countFigure,
+  dateFormatsOf,
+  dayText,
   durationText,
-  ratingText,
   settingsDay,
   temperatureValue,
   ValueText,
@@ -105,7 +115,10 @@ import {
   roastAmountText,
 } from '../../../stores/roasts/roast-history-rules';
 import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
-import { frozenPortions } from '../../../stores/roasts/roast-rules';
+import {
+  frozenPortions,
+  portionNumbers,
+} from '../../../stores/roasts/roast-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
 import {
@@ -114,7 +127,7 @@ import {
   groupedFlavors,
 } from '../../cupping/cupping-texts';
 import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
-import { beanRestLine } from '../bean-card/bean-card-texts';
+import { beanRating, beanRestLine } from '../bean-card/bean-card-texts';
 import { BeanRestComponent } from '../bean-card/bean-rest.component';
 import { BeanMenu } from '../bean-menu';
 import {
@@ -122,6 +135,8 @@ import {
   DetailText,
   originLines,
   originText,
+  scoreText,
+  webAddress,
 } from './bean-detail-texts';
 
 /** The headings of the groups. */
@@ -164,11 +179,16 @@ const LABELS: Partial<Record<BeanDetailKey, string>> = {
   decaffeinated: 'BEAN_DATA_DECAFFEINATED',
 };
 
+/** A value shorter than this may stand beside the heading of its group. */
+const SHORT = 20;
+
 /** A group as the details show it. */
 interface ShownGroup {
   readonly id: BeanDetailGroupId;
   readonly heading: string;
   readonly values: readonly CardValue[];
+  /** One short value and nothing else: it stands beside the heading. */
+  readonly single: boolean;
 }
 
 /**
@@ -177,9 +197,10 @@ interface ShownGroup {
  * rest of the bag, then its values in topical groups (`beanDetailGroups`):
  * freshness, roast, the roast log of a bean the user roasted, origin (a
  * line per variety of a blend), purchase, tasting, note and photos; at the
- * end the brews of the bean, which open its brew list. The bar edits and
- * opens the sheet "More actions"; the main button brews, thaws or takes an
- * archived bean back. It follows the stored bean and closes once the bean
+ * end its brews, which open their list, and sharing it as a picture. A tap
+ * on the photo opens the gallery. The bar edits and opens the sheet "More
+ * actions"; the foot brews, thaws or takes an archived bean back, with
+ * buying again or brewing beside it (`detailKeys`). It follows the stored bean and closes once the bean
  * leaves its list or is deleted.
  */
 @Component({
@@ -228,6 +249,7 @@ export class BeansDetailComponent {
 
   private readonly settingsStore = inject(SettingsStore);
   protected readonly menuOpen = signal(false);
+  protected readonly large = largeTextOfApp();
 
   protected readonly shown = computed(
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),
@@ -278,16 +300,29 @@ export class BeansDetailComponent {
   );
   private readonly head = computed(() => {
     const bean = this.shown();
-    const portion = this.portions().findIndex(
-      (one) => one.config.uuid === bean.config.uuid,
-    );
-    return beanDetailHead(
-      bean,
-      this.freezing(),
-      portion < 0 ? undefined : portion + 1,
+    // Its place among the portions of its bag, as its card in the list counts it.
+    const portion = bean.frozenGroupId
+      ? portionNumbers([...this.beanStore.byUuid().values()]).get(
+          bean.config.uuid,
+        )
+      : undefined;
+    return beanDetailHead(bean, portion);
+  });
+  protected readonly frozen = computed(() => isFrozen(this.shown()));
+  /** The degree of roast, which colours the tile without a photo. */
+  protected readonly degree = computed(
+    () => positiveDecimal(this.shown().roast_range) || 0,
+  );
+  /** "View photos, 2 photos of Kiambu AA". */
+  protected readonly photosSaid = computed(() => {
+    const bean = this.shown();
+    const count = bean.attachments?.length ?? 0;
+    return this.t(
+      pluralKey('BEAN_DETAIL_PHOTOS_SCREEN_READER', count, this.language()),
+      { count, beanName: bean.name },
     );
   });
-  /** "Archived", frozen or thawed, and the roaster. */
+  /** "Archived", frozen or thawed, the roaster and the roast category. */
   protected readonly lines = computed((): DetailHeadPart[][] => {
     const parts = withStates(this.shown(), this.head().parts).map((part) => ({
       text: this.part(part),
@@ -295,20 +330,17 @@ export class BeansDetailComponent {
     }));
     return parts.length > 0 ? [parts] : [];
   });
-  /** "★ 4" in the head, where the rating is switched on and given. */
+  /** The rating in the head, as its card shows it, where it is switched on and given. */
   protected readonly rating = computed((): CardRating | undefined => {
-    const bean = this.shown();
-    if (!this.parameters().rating || !(bean.rating > 0)) {
-      return undefined;
-    }
-    const text = ratingText(
-      bean.rating,
-      this.ratingMax(),
-      this.ratingSteps(),
-      this.language(),
-      this.t,
-    );
-    return text ? { label: this.t('BREW_DATA_RATING'), ...text } : undefined;
+    const rating = this.parameters().rating
+      ? beanRating(
+          this.shown().rating,
+          { max: this.ratingMax(), steps: this.ratingSteps() },
+          this.language(),
+          this.t,
+        )
+      : undefined;
+    return rating && { label: this.t('BREW_DATA_RATING'), ...rating };
   });
   /** The rest of the bag below the head, as its card shows it. */
   protected readonly rest = computed(() => {
@@ -317,15 +349,52 @@ export class BeansDetailComponent {
       return undefined;
     }
     const remaining = beanRemaining(bean, this.usage());
-    return beanRestLine({
+    const line = beanRestLine({
       weight: bean.weight,
       remaining,
       compact: false,
-      brewsLeft: beanBrewsLeft(remaining.grams, this.usage()),
-      frozen: isFrozen(bean),
+      // A frozen bean says since when instead.
+      brewsLeft: this.frozen()
+        ? undefined
+        : beanBrewsLeft(remaining.grams, this.usage()),
+      frozen: this.frozen(),
       language: this.language(),
       t: this.t,
     });
+    const since = this.frozenSince();
+    return since ? { ...line, side: since.shown } : line;
+  });
+  /** "gefroren seit 20. Aug." beside the rest of a frozen bean. */
+  protected readonly frozenSince = computed(() => {
+    const at = storedTime(this.shown().frozenDate);
+    if (!this.frozen() || at === undefined) {
+      return undefined;
+    }
+    this.language();
+    const date = dayText(
+      at / 1000,
+      dateFormatsOf(this.t),
+      moment(this.today()),
+    );
+    return {
+      shown: this.t('BEAN_PACK_FROZEN_SINCE', { date: date.shown }),
+      said: this.t('BEAN_DETAIL_FROZEN_SINCE_SCREEN_READER', {
+        frozenOn: date.spoken,
+      }),
+    };
+  });
+
+  /** A roast date in the future gives no age; the group says so. */
+  protected readonly roastAhead = computed(() =>
+    roastDateAhead(this.shown().roastingDate, this.today()),
+  );
+  /** How the bean came into the app, where not by hand. */
+  protected readonly sources = computed(() => {
+    const bean = this.shown();
+    return [
+      ...(isScannedBean(bean) ? ['A11Y.SCANNED'] : []),
+      ...(bean.shared === true ? ['BEAN_DETAIL_SHARED'] : []),
+    ];
   });
 
   protected readonly note = computed(() =>
@@ -338,7 +407,6 @@ export class BeansDetailComponent {
     const bean = this.shown();
     const varieties = bean.bean_information ?? [];
     const groups = beanDetailGroups({
-      freezing: this.freezing(),
       selfRoasted: isSelfRoasted(bean),
       varieties:
         varieties.length === 0
@@ -352,16 +420,30 @@ export class BeansDetailComponent {
             return this.note() !== '';
           case 'attachments':
             return hasPhotos(bean);
+          case 'source':
+            return this.sources().length > 0;
           default:
             return this.valuesOf(key).length > 0;
         }
       },
     });
-    return groups.map((group) => ({
-      id: group.id,
-      heading: this.t(HEADINGS[group.id]),
-      values: group.keys.flatMap((key) => this.valuesOf(key)),
-    }));
+    return groups.map(({ id, keys }) => {
+      const values = keys.flatMap((key) => this.valuesOf(key));
+      const [only] = values;
+      return {
+        id,
+        heading: this.t(HEADINGS[id]),
+        values,
+        single:
+          keys.length === 1 &&
+          values.length === 1 &&
+          !only.wide &&
+          !only.link &&
+          !only.flavors &&
+          only.shown.length < SHORT &&
+          !(id === 'freshness' && this.roastAhead()),
+      };
+    });
   });
 
   /** "Brews of this bean · 12 · last 13.12.2026", none without brews. */
@@ -386,12 +468,18 @@ export class BeansDetailComponent {
     };
   });
 
-  /** Brew, thaw or take back: the main action of the bean. */
-  protected readonly main = computed(() =>
-    mainAction(this.shown(), this.freezing()),
-  );
+  /** The keys at the foot; of the one beside the main action only buying again has a sign. */
+  protected readonly keys = computed(() => {
+    const keys = detailKeys(this.shown(), this.freezing());
+    const icon =
+      keys.beside?.role === BEAN_ACTION.REPEAT ? keys.beside.icon : undefined;
+    return { ...keys, icon };
+  });
+  protected readonly shareIcon = SHARE_ICON;
+  protected readonly actions = BEAN_ACTION;
 
   public constructor() {
+    addShareIcon();
     addIcons({
       chevronForwardOutline,
       documentTextOutline,
@@ -428,14 +516,7 @@ export class BeansDetailComponent {
     () =>
       this.cell(key, this.dayOfSettings(this.shown()[key]));
   private readonly textOf =
-    (
-      key:
-        | 'frozenId'
-        | 'ean_article_number'
-        | 'cupping_points'
-        | 'aromatics'
-        | 'frozenNote',
-    ) =>
+    (key: 'frozenId' | 'ean_article_number' | 'aromatics' | 'frozenNote') =>
     () =>
       this.cell(key, { shown: String(this.shown()[key] ?? '').trim() });
   private readonly amountOf =
@@ -465,7 +546,8 @@ export class BeansDetailComponent {
     age: () => this.cell('age', this.age()),
     frozenId: this.textOf('frozenId'),
     ean_article_number: this.textOf('ean_article_number'),
-    cupping_points: this.textOf('cupping_points'),
+    cupping_points: () =>
+      this.cell('cupping_points', scoreText(this.shown().cupping_points)),
     aromatics: this.textOf('aromatics'),
     flavors: () => this.flavorCell(),
     cupping: () => [
@@ -497,14 +579,27 @@ export class BeansDetailComponent {
         ? this.cell('decaffeinated', { shown: this.t('YES') })
         : [],
     cost: () => {
-      const cost = Number(this.shown().cost);
-      return cost > 0
-        ? this.cell('cost', costValue(cost, this.language(), this.currency()))
-        : [];
+      const bean = this.shown();
+      const cost = positiveDecimal(bean.cost);
+      if (!(cost > 0)) {
+        return [];
+      }
+      const basis = perKgBasis([bean]);
+      return this.cell(
+        'cost',
+        basis
+          ? costPerKgText(
+              basis.cost,
+              basis.weight,
+              this.language(),
+              this.currency(),
+              this.t,
+            )
+          : costValue(cost, this.language(), this.currency()),
+      );
     },
     weight: this.amountOf('weight', () => this.shown().weight, 'g'),
-    url: () =>
-      this.cell('url', { shown: String(this.shown().url ?? '').trim() }, true),
+    url: () => this.cell('url', { shown: webAddress(this.shown().url) }, true),
     co2e_kg: this.amountOf('co2e_kg', () => this.shown().co2e_kg, 'kg'),
     varieties: () =>
       originLines(this.shown().bean_information ?? [], this.words()),
@@ -579,18 +674,19 @@ export class BeansDetailComponent {
   }
 
   private roastRange(): CardValue[] {
-    const range = this.shown().roast_range;
+    const range = this.degree();
     if (!(range > 0)) {
       return [];
     }
-    // "2 von 5" is set as one number, like the other numbers.
-    const shown = this.t('BEAN_DETAIL_ROAST_RANGE', {
-      value: numberText(range, this.language(), { max: 1 }),
-    });
-    return this.cell('roast_range', {
-      shown,
-      figure: { number: shown, unit: '' },
-    });
+    const value = numberText(range, this.language(), { max: 1 });
+    const text = countFigure(
+      this.t('BEAN_DETAIL_ROAST_RANGE', { value }),
+      value,
+    );
+    return this.cell('roast_range', text).map((cell) => ({
+      ...cell,
+      roast: range,
+    }));
   }
 
   /** A value of the one variety. */
@@ -718,12 +814,16 @@ export class BeansDetailComponent {
     await this.menu.run(this.shown(), role, () => this.dismiss());
   }
 
-  protected async runMain(): Promise<void> {
-    await this.menu.run(this.shown(), this.main().role, () => this.dismiss());
+  /** A key at the foot or a row at the end. */
+  protected async run(role: BeanRole): Promise<void> {
+    await this.menu.run(this.shown(), role, () => this.dismiss());
   }
 
-  protected async showBrews(): Promise<void> {
-    await this.menu.run(this.shown(), BEAN_ACTION.SHOW_BREWS);
+  /** The gallery from the picture in the head, which takes the focus back. */
+  protected async showPhotos({ currentTarget }: Event): Promise<void> {
+    await this.run(BEAN_ACTION.PHOTO_GALLERY);
+    // WebKit does not focus a tapped button, so there is nothing to give it back to.
+    (currentTarget as HTMLElement).focus();
   }
 
   protected async toggleFavourite(): Promise<void> {

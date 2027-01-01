@@ -11,7 +11,9 @@ import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   amountValue,
+  asShown,
   costValue,
+  figureText,
   ValueText,
 } from '../../../stores/core/value-text';
 
@@ -60,6 +62,19 @@ export function detailCell(
     : [];
 }
 
+/** The points of the roaster: a number as a figure, as they may also be a text. */
+export function scoreText(stored: string | undefined): ValueText | undefined {
+  const text = String(stored ?? '').trim();
+  return /^\d+([.,]\d+)?$/.test(text) ? figureText(text) : asShown(text);
+}
+
+/** "example.org/kiambu": a web address without what every one begins with. */
+export function webAddress(url: string | undefined): string {
+  return String(url ?? '')
+    .trim()
+    .replace(/^https?:\/\//i, '');
+}
+
 /** An origin as stored; of a green bean of an older version also null. */
 type Origin = DeepReadonly<IBeanInformation> | null | undefined;
 
@@ -71,8 +86,8 @@ export interface OriginWords {
 }
 
 /**
- * The value `key` of an origin: a bare height in m, a price in the currency
- * of the settings, any other as stored; undefined without one.
+ * The value `key` of an origin: a height in m, its share in %, a price in the
+ * currency of the settings, any other as stored; undefined without one.
  */
 export function originText(
   origin: Origin,
@@ -84,8 +99,11 @@ export function originText(
   if (value === '' || value === '0') {
     return undefined;
   }
-  if (key === 'elevation' && /^\d+$/.test(value)) {
-    return amountValue(Number(value), 'm', language, 0);
+  if (key === 'elevation' && /^\d+ ?m?$/.test(value)) {
+    return amountValue(parseInt(value, 10), 'm', language, 0);
+  }
+  if (key === 'percentage' && storedNumber(stored) > 0) {
+    return amountValue(storedNumber(stored), '%', language);
   }
   const price = PRICES.includes(key) ? storedNumber(stored) : 0;
   return price > 0

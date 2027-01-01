@@ -11,7 +11,22 @@
 </ion-header>
 <ion-content>
     <app-detail-head [name]="shown().name" [lines]="lines()">
-      <app-thumb bqLead size="head" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" />
+      @if (photo()) {
+        <button bqLead type="button" class="photo" [attr.aria-label]="photosSaid()" (click)="showPhotos($event)">
+          <app-thumb size="head" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" />
+        </button>
+      } @else {
+        <app-thumb
+          bqLead
+          size="head"
+          [icon]="frozen() ? 'beanconqueror-nodo-snowflake' : 'beanconqueror-nodo-coffee-bean'"
+          [frozen]="frozen()"
+          [roast]="frozen() ? 0 : degree()"
+        />
+      }
+      @if (photo()) {
+        <button bqBare type="button" class="photos" [attr.aria-label]="photosSaid()" (click)="showPhotos($event)">{{ 'DETAIL_PHOTOS_VIEW' | translate }}</button>
+      }
       @if (rating(); as shown) {
         <app-card-rating bqRating [rating]="shown" />
       }
@@ -24,13 +39,16 @@
       @if (rest(); as line) {
         <div bqBelow class="rest">
           <app-bean-rest large aria-hidden="true" [rest]="line" />
-          <span class="visually-hidden">{{ line.spoken }}</span>
+          <p class="visually-hidden">{{ line.spoken }}</p>
+          @if (frozenSince(); as since) {
+            <p class="visually-hidden">{{ since.said }}</p>
+          }
         </div>
       }
     </app-detail-head>
   <div class="detail">
     @for (group of groups(); track group.id) {
-      <app-detail-group [heading]="group.heading" [icon]="icons[group.id]" [attr.data-group]="group.id">
+      <app-detail-group [heading]="group.heading" [icon]="icons[group.id]" [single]="group.single" [attr.data-group]="group.id">
         @switch (group.id) {
           @case ('note') {
             <p class="note">{{ note() }}</p>
@@ -39,31 +57,50 @@
             <photo-view [data]="photoBean()" />
           }
           @default {
-            <app-card-values [values]="group.values" (opened)="open($event)" />
+            @if (group.values.length > 0) {
+              <app-card-values [values]="group.values" [inline]="group.single" (opened)="open($event)" />
+            }
+            @if (group.id === 'freshness' && roastAhead()) {
+              <p class="quiet">{{ 'BEAN_ROAST_DATE_FUTURE' | translate }}</p>
+            }
+            @if (group.id === 'purchase' && sources().length > 0) {
+              <p class="quiet">
+                <!-- prettier-ignore -->
+                @for (source of sources(); track source; let last = $last) {<span class="part">{{ source | translate }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span>{{ last ? '' : ' ' }}}
+              </p>
+            }
           }
         }
       </app-detail-group>
     }
-    @if (brews(); as brews) {
-      <button
-        type="button"
-        class="brews"
-        [attr.aria-label]="brews.said"
-        (click)="showBrews()"
-      >
-        <span class="label">{{ 'BEAN_DETAIL_BREWS' | translate }}</span>
-        <span class="count">
-          <!-- prettier-ignore -->
-          <span class="part">{{ brews.count }}@if (brews.last) {&#160;·}</span>
-          @if (brews.last) {
-            <span class="part">{{ brews.last }}</span>
-          }
+    <div class="bq-section-card ways" [class.bq-large]="large()">
+      @if (brews(); as brews) {
+        <button type="button" class="way brews" [attr.aria-label]="brews.said" (click)="run(actions.SHOW_BREWS)">
+          <span class="name">
+            {{ 'BEAN_DETAIL_BREWS' | translate }}
+            @if (brews.last) {
+              <small>{{ brews.last }}</small>
+            }
+          </span>
+          <span class="bq-figure">{{ brews.count }}</span>
           <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-        </span>
+        </button>
+      }
+      <button type="button" class="way share" (click)="run(actions.SHARE_IMAGE)">
+        <span class="name">{{ 'SHARE_CARD.MENU' | translate }}</span>
+        <ion-icon [name]="shareIcon" aria-hidden="true" />
       </button>
-    }
+    </div>
   </div>
 </ion-content>
 <ion-footer class="ion-no-border">
-  <app-save-line detail [label]="main().translationKey" (save)="runMain()" />
+  @let foot = keys();
+  <app-save-line
+    detail
+    [label]="foot.main.translationKey"
+    [beside]="foot.beside?.translationKey"
+    [besideIcon]="foot.icon"
+    (save)="run(foot.main.role)"
+    (besideChosen)="run(foot.beside.role)"
+  />
 </ion-footer>
