@@ -21,6 +21,11 @@ import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
 import { undoUnchanged } from '../settings/device-rules';
 import {
+  drinkScaleAgain,
+  drinkScalePatch,
+  withoutDrinkScale,
+} from '../settings/drink-scale-rules';
+import {
   activeId,
   inUseFields,
   knownOfKind,
@@ -245,7 +250,7 @@ export class DeviceCommands {
     }
   }
 
-  /** What a scale role change or forgetting may change, to undo it. */
+  /** What a scale role change may change, to undo it. */
   public inUseState(type: DeviceType): SettingsPatch {
     const settings = this.settings();
     return {
@@ -253,6 +258,58 @@ export class DeviceCommands {
       ...(type === BluetoothTypes.SCALE ? globalValuesPatch(settings) : {}),
       ...inUseFields(settings, type),
     };
+  }
+
+  /** What forgetting may change, to undo it; a role change leaves the second scale for the drink alone. */
+  public forgetState(type: DeviceType): SettingsPatch {
+    const drinkScale = this.settings().drink_scale;
+    return {
+      ...this.inUseState(type),
+      ...(type === BluetoothTypes.SCALE && drinkScale
+        ? drinkScaleAgain(drinkScale)
+        : {}),
+    };
+  }
+
+  /**
+   * Stores the known scale `id` as the user's own second one for the drink
+   * of a filter brew, undefined for none; it is not connected. Resolves what
+   * takes that back unless another was chosen since; undefined when nothing was
+   * stored, as it weighs filter itself, is not known or saving failed.
+   */
+  public async setDrinkScale(
+    id: string | undefined,
+  ): Promise<(() => Promise<boolean>) | undefined> {
+    const before = this.settings();
+    if (
+      !drinkScalePatch(before, id) ||
+      !(await this.change((current) => drinkScalePatch(current, id) ?? {}))
+    ) {
+      return undefined;
+    }
+    const after: SettingsPatch = { drink_scale: this.settings().drink_scale };
+    return () =>
+      this.change((current) =>
+        undoUnchanged(drinkScaleAgain(before.drink_scale), after, current),
+      );
+  }
+
+  /**
+   * Looks for a scale for the drink: the chooser tries it, then the scale
+   * connected before is connected again, also when none was chosen. Resolves
+   * as `setDrinkScale`.
+   */
+  public async searchDrinkScale(): Promise<
+    (() => Promise<boolean>) | undefined
+  > {
+    const before = this.bluetooth.getScale()?.device_id;
+    const added = await this.chooseSecondScale();
+    if (!added) {
+      return undefined;
+    }
+    const undo = await this.setDrinkScale(added.id);
+    await leaveTriedScale(this.bluetooth, this.settings(), added.id, before);
+    return undo;
   }
 
   /**
@@ -268,6 +325,7 @@ export class DeviceCommands {
         current.known_bluetooth_devices ?? [],
         device,
       ) as IKnownBluetoothDevice[],
+      ...(type === BluetoothTypes.SCALE ? withoutDrinkScale(current, id) : {}),
     });
     const active = activeId(settings, type);
     const inUse =
@@ -289,7 +347,7 @@ export class DeviceCommands {
 
   /**
    * Lists a forgotten device again, as it was stored, with the device in use
-   * and the scale roles and values of `before` (`inUseState`). A field is only
+   * and the scale roles and values of `before` (`forgetState`). A field is only
    * written back while it still holds what forgetting left (`after`): a device
    * connected or a value changed in the meantime stays.
    */

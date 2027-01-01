@@ -22,14 +22,14 @@ import { DeviceCommands } from '../device-commands';
 
 const E = 'AA:BB:CC:DD:EE:0E';
 const F = 'AA:BB:CC:DD:EE:0F';
-const scale = (id: string) => ({
+const scale = (id: string): IKnownBluetoothDevice => ({
   kind: BluetoothTypes.SCALE,
   type: 'LUNAR',
   id,
   name: 'LUNAR-' + id.slice(-2),
   label: '',
   last_connected: 100,
-  platform: 'android' as const,
+  platform: 'android',
 });
 const TWO_SCALES = {
   scale_id: E,
@@ -448,6 +448,147 @@ describe('DeviceCommands', () => {
       devices.connectScaleNow(F);
 
       expect(steps).toEqual([`connectScale ${F} LUNAR (scale_id ${E})`]);
+    });
+  });
+
+  describe('with a second scale for the drink', () => {
+    const G = 'AA:BB:CC:DD:EE:10';
+    const H = 'AA:BB:CC:DD:EE:11';
+    const ENTRY = { id: G, command_delay: 200 };
+
+    beforeEach(() =>
+      given({
+        ...TWO_SCALES,
+        known_bluetooth_devices: [scale(E), scale(F), scale(G), scale(H)],
+        drink_scale: ENTRY,
+      }),
+    );
+
+    /** The entry as its JSON keeps it, without the values that are not set. */
+    function entry(): unknown {
+      return JSON.parse(JSON.stringify(harness.stored().drink_scale));
+    }
+
+    /** The chooser closes as if it had connected `id`. */
+    function found(id: string): void {
+      harness.modal.onWillDismiss.and.resolveTo({
+        data: { added: { id, type: 'LUNAR', title: 'LUNAR' } },
+      });
+    }
+
+    it('forgets its entry with it and brings it back on undo', async () => {
+      const before = devices.forgetState(BluetoothTypes.SCALE);
+      const device = devices.known(BluetoothTypes.SCALE, G);
+
+      expect(await devices.forget(BluetoothTypes.SCALE, G)).toBeTrue();
+      const after = devices.forgetState(BluetoothTypes.SCALE);
+      expect(harness.stored().drink_scale).toBeUndefined();
+
+      await devices.restore(device, before, after);
+      expect(entry()).toEqual(ENTRY);
+      expect(harness.stored().scale_setups).toEqual(
+        TWO_SCALES.scale_setups as never,
+      );
+    });
+
+    it('forgets the entry of a scale that has a role as well', async () => {
+      await devices.setDrinkScale(E);
+
+      expect(await devices.forget(BluetoothTypes.SCALE, E)).toBeTrue();
+
+      expect(harness.stored().drink_scale).toBeUndefined();
+      expect(harness.stored().scale_setups).toEqual([{ id: F, role: 'all' }]);
+    });
+
+    it('keeps it when another device is forgotten', async () => {
+      await devices.forget(BluetoothTypes.SCALE, F);
+      await devices.forget(BluetoothTypes.PRESSURE, G);
+
+      expect(entry()).toEqual(ENTRY);
+    });
+
+    it('keeps one chosen while the undo of forgetting was offered', async () => {
+      const before = devices.forgetState(BluetoothTypes.SCALE);
+      const device = devices.known(BluetoothTypes.SCALE, G);
+      await devices.forget(BluetoothTypes.SCALE, G);
+      const after = devices.forgetState(BluetoothTypes.SCALE);
+      await devices.setDrinkScale(H);
+
+      await devices.restore(device, before, after);
+
+      expect(harness.stored().drink_scale.id).toBe(H);
+    });
+
+    it('chooses another one without connecting it, and takes that back', async () => {
+      const undo = await devices.setDrinkScale(H);
+
+      expect(entry()).toEqual({
+        id: H,
+      });
+      expect(steps).toEqual([]);
+
+      expect(await undo()).toBeTrue();
+      expect(entry()).toEqual(ENTRY);
+    });
+
+    it('chooses none, and takes that back', async () => {
+      const undo = await devices.setDrinkScale(undefined);
+      expect(harness.stored().drink_scale).toBeUndefined();
+
+      await undo();
+      expect(entry()).toEqual(ENTRY);
+    });
+
+    it('does not take a later choice back', async () => {
+      const undo = await devices.setDrinkScale(H);
+      await devices.setDrinkScale(E);
+
+      await undo();
+
+      expect(harness.stored().drink_scale.id).toBe(E);
+    });
+
+    it('does not take the scale for filter', async () => {
+      expect(await devices.setDrinkScale(F)).toBeUndefined();
+
+      expect(entry()).toEqual(ENTRY);
+    });
+
+    it('stores the scale the search found and connects the one from before again', async () => {
+      // Connected is the scale for filter, not the one stored as in use.
+      harness.bluetooth.getScale.and.returnValue({
+        device_id: F,
+      } as BluetoothScale);
+      found(H);
+
+      expect(await devices.searchDrinkScale()).toBeDefined();
+
+      expect(harness.stored().drink_scale.id).toBe(H);
+      expect(harness.stored().scale_id).toBe(E);
+      expect(harness.stored().scale_setups).toEqual(
+        TWO_SCALES.scale_setups as never,
+      );
+      expect(steps).toEqual([
+        `endScaleTrial (scale_id ${E})`,
+        `leaveScale ${H} (scale_id ${E})`,
+        `connectScale ${F} LUNAR (scale_id ${E})`,
+      ]);
+    });
+
+    it('does not take the scale for filter when the search found that', async () => {
+      found(F);
+
+      expect(await devices.searchDrinkScale()).toBeUndefined();
+
+      expect(entry()).toEqual(ENTRY);
+      expect(steps.at(-1)).toBe(`connectScale ${E} LUNAR (scale_id ${E})`);
+    });
+
+    it('stores nothing when the search was closed', async () => {
+      expect(await devices.searchDrinkScale()).toBeUndefined();
+
+      expect(entry()).toEqual(ENTRY);
+      expect(steps).toEqual([]);
     });
   });
 

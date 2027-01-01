@@ -1259,6 +1259,33 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       }),
     );
 
+    it(
+      'connects the scale again that was connected, not the one stored as in use',
+      withClock(async () => {
+        settings.update((current) => ({
+          ...current,
+          scale_setups: [
+            { id: OLD_ID, role: 'all' },
+            { id: OTHER_ID, role: 'filter' },
+          ],
+        }));
+        fake.getScale.and.returnValue({ device_id: OTHER_ID });
+        const chooser = await openChooser(BluetoothTypes.SCALE, {
+          addScale: true,
+        });
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+        await pick(chooser, NEW_ID);
+
+        chooser.ngOnDestroy();
+        await drainMicrotasks();
+
+        expect(order.slice(-2)).toEqual([
+          `leave ${NEW_ID}`,
+          `connect again ${OTHER_ID}`,
+        ]);
+      }),
+    );
+
     async function addedWhileStoring() {
       let stored: (done: boolean) => void;
       connected.and.returnValue(
