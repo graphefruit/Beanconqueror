@@ -361,6 +361,19 @@ describe('PreparationFormComponent', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
 
+      // The line below the last one runs across the card, above what belongs to the chosen one.
+      const input = () => element().querySelector('ion-radio-group > input');
+      for (let frame = 0; frame < 30 && !input(); frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      // Ionic adds it behind the rows.
+      expect(input()).not.toBeNull();
+      expect(
+        [...element().querySelectorAll('.presets ion-item')].map((item) =>
+          getComputedStyle(item).getPropertyValue('--inner-border-width'),
+        ),
+      ).toEqual(['0 0 1px', '0 0 1px', '0 0 1px', '']);
+
       await setPreset('template');
       fixture.detectChanges();
 

@@ -49,7 +49,7 @@
     --min-height: var(--bq-row-height);
   }
 
-  ion-item:not(:last-child) {
+  ion-item:not(:last-of-type) {
     --padding-end: var(--bq-section-pad);
     --inner-padding-end: 0;
     --border-width: 0;
@@ -64,7 +64,7 @@ ion-radio {
   --color: var(--bq-border-field);
   --color-checked: var(--bq-action-primary);
   width: 100%;
-  padding-block: var(--bq-space-1);
+  padding-block: var(--bq-space-2);
   hyphens: manual;
 
   &::part(label) {
