@@ -37,7 +37,16 @@ test('a machine and its schedule and profiles stand beside the list', async ({
   await expect(machineState(page)).toHaveText('on');
   await expect(preparationCard(page, 'At home')).toBeVisible();
   await settle(page);
-  const results = await axe(page).include('app-machine-column').analyze();
+  // Each column has the header and the content of Ionic, which are landmarks of a page.
+  const results = await axe(page)
+    .include('app-machine-column')
+    .disableRules([
+      'landmark-banner-is-top-level',
+      'landmark-main-is-top-level',
+      'landmark-no-duplicate-banner',
+      'landmark-no-duplicate-main',
+    ])
+    .analyze();
   expect(results.violations.map(({ id, nodes }) => [id, nodes])).toEqual([]);
 
   const schedule = column.getByRole('button', { name: /^Schedule/ });

@@ -30,6 +30,8 @@ const HOSTS: Record<Machine, string> = {
 const READS: readonly RegExp[] = [
   /^GET .*\/api\/(id|runtime|name|scheduler|doses)$/,
   /^GET .*\/api\/(temperature|pressure)\/\w+$/,
+  // Asks for the next status.
+  /^SOCKET \{\}$/,
   /^GET http:\/\/xenia\.test\/api\/v2\/(overview|overview_single|machine)$/,
   /^GET http:\/\/meticulous\.test\/api\/v1\/(profile\/list|settings|machine)/,
 ];

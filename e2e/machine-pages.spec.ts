@@ -196,8 +196,8 @@ test('a locked row says why, and a fault of the machine is told on top', async (
   await expect(
     machinePage(page).getByRole('button', { name: /^Deck light/ }),
   ).toContainText('Medium');
-  // It is greyed out, which Playwright would wait for to end.
-  await backflush.click({ force: true });
+  // A click would wait until it is no longer greyed out.
+  await backflush.press('Enter');
   await expect(toast(page, 'not during a shot')).toBeVisible();
 
   log.report({ alarms: 2 });
