@@ -102,7 +102,7 @@ describe('FieldsBeanCardPage', () => {
     );
     expect(
       preview?.querySelector('section')?.getAttribute('aria-labelledby'),
-    ).toBe('bean-card-preview-title');
+    ).toBe(preview?.querySelector('h2')?.id);
     expect(preview?.closest('section')).toBeNull();
     expect(
       element.querySelectorAll('section[aria-labelledby], section[aria-label]')

@@ -3,6 +3,7 @@ import { Settings } from '../../classes/settings/settings';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
+import { drinkScaleWithoutValues } from './drink-scale-rules';
 import {
   activeId,
   deviceTitle,
@@ -188,6 +189,15 @@ export function deviceReset(
     reset.scale_setups = setups.setups;
     undo.scale_setups = jsonCopy(settings.scale_setups);
     changed += setups.changed;
+  }
+  const drinkScale =
+    kind === BluetoothTypes.SCALE
+      ? drinkScaleWithoutValues(settings.drink_scale)
+      : undefined;
+  if (drinkScale) {
+    Object.assign(reset, drinkScale.patch);
+    undo.drink_scale = jsonCopy(settings.drink_scale);
+    changed += drinkScale.changed;
   }
   return {
     reset,

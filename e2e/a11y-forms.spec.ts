@@ -390,7 +390,8 @@ for (const language of ['en', 'de'] as const) {
       // The template of the fields: the sheet of a field moves it.
       await show(page, '/home/profile/fields/template');
       const list = page.getByRole('list', {
-        name: new RegExp(`^${t('PREPARATION_FORM_FIELDS')}`),
+        // The heading with its count names the list.
+        name: new RegExp(`^${escape(t('PREPARATION_FORM_CAPTURE_QUESTION'))}`),
       });
       const count = await list.getByRole('listitem').count();
       await list.getByRole('listitem').first().getByRole('button').click();

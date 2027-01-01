@@ -12,9 +12,10 @@
         </ion-button>
       }
     </ion-buttons>
-    <ion-title>
+    <!-- Not ion-title: the title may wrap. -->
+    <div class="bq-form-title" [class.centred]="loading() || problem()">
       <span id="bean-scan-title" role="heading" aria-level="1" tabindex="-1">{{ title() | translate }}</span>
-    </ion-title>
+    </div>
     @if (torch() && !loading() && !problem()) {
       <ion-buttons slot="end">
         <ion-button class="light" [class.on]="torchOn()" [attr.aria-label]="'SCAN_LIGHT' | translate" [attr.aria-pressed]="torchOn()" (click)="toggleTorch()">
@@ -26,12 +27,14 @@
 </ion-header>
 <ion-content [class.covered]="camera() !== 'running' || problem()">
   @if (problemView(); as view) {
-    <div class="problem">
-      <span class="tile" aria-hidden="true"><ion-icon [name]="view.icon" /></span>
+    <div class="problem bq-card bq-form-card">
+      @if (!largeText()) {
+        <span class="picture" aria-hidden="true"><ion-icon [name]="view.icon" /></span>
+      }
       <p>{{ view.text | translate: { content: view.content } }}</p>
       <div class="ways">
         @for (way of view.actions; track way.action; let first = $first) {
-          <ion-button [class.bq-primary]="first" [class.bq-text]="!first" [color]="first ? 'accent' : undefined" [fill]="first ? 'solid' : 'clear'" (click)="onProblem(way.action)">{{ way.label | translate }}</ion-button>
+          <ion-button [class.bq-primary]="first" [class.bq-secondary]="!first" [color]="first ? 'accent' : undefined" [fill]="first ? 'solid' : 'outline'" (click)="onProblem(way.action)">{{ way.label | translate }}</ion-button>
         }
       </div>
     </div>
@@ -59,13 +62,13 @@
             <div class="finder" [class.small]="large" [class.dim]="dimmed()" aria-hidden="true">
               <i></i><i></i><i></i><i></i>
               @if (loading()) {
-                <ion-spinner name="crescent" />
+                <app-busy-mark size="large" />
               }
             </div>
           }
           <!-- One sentence that changes in place, so a screen reader on it keeps its place.
             Large text shows the short hint; the screen reader reads the whole one. -->
-          <p class="aim" [class.hint]="warned() && !dimmed()" [class.visually-hidden]="large && !warned() && !dimmed()">
+          <p class="aim" [class.busy]="dimmed()" [class.hint]="warned() && !dimmed()" [class.visually-hidden]="large && !warned() && !dimmed()">
             <span [class.visually-hidden]="shortGuide() !== undefined">{{ guide() | translate }}</span>
             @if (shortGuide(); as short) {
               <span aria-hidden="true">{{ short | translate }}</span>
@@ -80,11 +83,14 @@
   <ion-footer>
     @if (loading()) {
       <div class="foot">
-        <ion-button class="bq-secondary" fill="outline" (click)="close()">{{ 'CANCEL' | translate }}</ion-button>
+        <ion-button class="bq-secondary wide" fill="outline" (click)="close()">{{ 'CANCEL' | translate }}</ion-button>
       </div>
     } @else {
       @if (row(); as nfc) {
         <div class="nfc" [class.warn]="nfc.warn">
+          @if (paused()) {
+            <app-busy-mark size="text" />
+          }
           <p class="nfc-text" tabindex="-1">
             <!-- The two lines are read as one text; the stop keeps them two sentences. -->
             <span>{{ nfc.text | translate }}@if (nfc.detail) {<span class="visually-hidden">. </span>}</span>

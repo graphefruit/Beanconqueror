@@ -83,7 +83,6 @@ async function loadOneByOne<T>(
   const entries: ShotEntry[] = [];
   let isUnreadable = false;
   for (let i = 0; i < shots.length && !cancelled(); i++) {
-    progress(i + 1, shots.length);
     try {
       const shot = await load(shots[i]);
       if (shot) {
@@ -93,6 +92,7 @@ async function loadOneByOne<T>(
       isUnreadable = true;
       console.error(`There was a problem fetching from ${machine}:`, error);
     }
+    progress(i + 1, shots.length);
   }
   return entries.length === 0 && isUnreadable && !cancelled()
     ? { entries, problem }

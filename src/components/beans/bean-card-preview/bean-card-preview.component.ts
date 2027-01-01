@@ -32,7 +32,6 @@ import { CardPreviewComponent } from '../../ui/card-preview/card-preview.compone
   imports: [TranslatePipe, CardPreviewComponent, BeanCardComponent],
   template: `
     <app-card-preview
-      headId="bean-card-preview-title"
       [sample]="sample() ? ('BEAN_CARD_PREVIEW_SAMPLE' | translate) : ''"
       [(level)]="level"
     >

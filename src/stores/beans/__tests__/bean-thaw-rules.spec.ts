@@ -111,6 +111,16 @@ describe('bean-thaw-rules', () => {
       expect(plan.add.config.uuid).toBe('');
     });
 
+    it('keeps half grams in the part and in the rest', () => {
+      const plan = thawPlan(
+        stored(),
+        { mode: 'part', grams: 18.5, date: DATE },
+        0,
+        IDS,
+      );
+      expect([plan.add?.weight, plan.update.weight]).toEqual([18.5, 41.5]);
+    });
+
     it('puts a bean frozen whole into a bag of its own once a part is thawed', () => {
       const plan = thawPlan(
         stored({ frozenGroupId: '' }),

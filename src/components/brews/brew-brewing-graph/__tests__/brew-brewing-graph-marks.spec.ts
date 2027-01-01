@@ -12,7 +12,7 @@ import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component'
 import { configureGraph, espressoOf, graphOn, wordsOf } from './graph-on';
 
 const TEXTS: Record<string, string> = {
-  BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
+  BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip',
   GRAPH_MARK_STOP_AT_WEIGHT: 'Stop at weight {{weight}} g',
   'A11Y.FLOW_PROFILE_GRAPH': 'Flow profile graph',
   'A11Y.GRAPH_VALUES_AS_TEXT': '{{graph}}.',
@@ -91,7 +91,7 @@ describe('BrewBrewingGraphComponent marks', () => {
       id: 'firstDrip',
       kind: 'vline',
       t: 7,
-      label: 'First drip time',
+      label: 'First drip',
       symbol: 'drop',
       tappable: true,
     });
@@ -103,9 +103,9 @@ describe('BrewBrewingGraphComponent marks', () => {
   it('are named for screen readers, with a button for the first drip', () => {
     dripAt(7);
     expect(component.graphLabel()).toBe(
-      'Flow profile graph. Marked: First drip time at 0:07, Stop at weight 36.0 grams.',
+      'Flow profile graph. Marked: First drip at 0:07, Stop at weight 36.0 grams.',
     );
-    expect(component.firstDripButton()).toBe('First drip time 0:07, change');
+    expect(component.firstDripButton()).toBe('First drip 0:07, change');
   });
 
   it('have the weight at which the brew stops, as the form says it', () => {

@@ -1,8 +1,14 @@
 <ion-header>
-  <app-header [title]="'FIELDS_TEMPLATE' | translate">
-    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/fields" />
-  </app-header>
+  <app-fields-bar [previewable]="tab() === 'form'" (previewed)="editor.showPreview()">
+    @if (tabInDialog()) {
+      <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="close($event.currentTarget)">
+        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+      </ion-button>
+    } @else {
+      <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/fields" />
+    }
+  </app-fields-bar>
 </ion-header>
 <ion-content>
-  <app-brew-fields-editor [data]="data()" [tab]="tab" />
+  <app-brew-fields-editor #editor [data]="data()" [(tab)]="tab" />
 </ion-content>

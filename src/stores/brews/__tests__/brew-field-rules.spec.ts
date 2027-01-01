@@ -1,4 +1,5 @@
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
+import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IManageBrewParameter } from '../../../interfaces/parameter/iManageBrewParameter';
 import { DRAFT_FIELDS, DraftField, EMPTY_VALUES } from '../brew-draft';
@@ -28,6 +29,7 @@ import {
   FieldPlace,
 } from '../brew-fields';
 import { prefillIndex } from '../brew-prefill-index';
+import { takeOver } from '../brew-takeover-rules';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -709,10 +711,11 @@ describe('fieldGroups', () => {
   ) {
     const own = of.use_custom_parameters ? of : settings;
     return fieldGroups(
-      brewFieldRows(sets(own as typeof settings), of.style_type === ESPRESSO, {
-        fresh: [],
-        repeated: [],
-      }),
+      brewFieldRows(
+        sets(own as typeof settings),
+        of.style_type === ESPRESSO,
+        takeOver(undefined, new Settings()),
+      ),
       shownFields(settings, of, mill),
       own.brew_order,
     );

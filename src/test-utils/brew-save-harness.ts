@@ -195,7 +195,7 @@ export class BrewSaveHarness {
     this.form.record(flow);
   }
 
-  /** The time in the field "Creation Date", ISO. */
+  /** The time in the field "Brew time of day", ISO. */
   public async shownTime(): Promise<string> {
     await advance();
     return this.form.madeAt();

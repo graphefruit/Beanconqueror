@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   input,
@@ -26,13 +27,20 @@ let nextId = 0;
 @Component({
   selector: 'app-sanremo-firmware',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.plain]': 'plain()' },
   imports: [TranslatePipe, IonIcon],
   styleUrl: './sanremo-rows.scss',
   template: `
-    <h2 class="bq-section-title" [id]="titleId">
-      {{ 'SANREMO_MACHINE_FIRMWARE' | translate }}
-    </h2>
-    <div class="m-card" role="radiogroup" [attr.aria-labelledby]="titleId">
+    @if (!plain()) {
+      <h2 class="bq-section-title">
+        {{ 'SANREMO_MACHINE_FIRMWARE' | translate }}
+      </h2>
+    }
+    <div
+      role="radiogroup"
+      [class.m-card]="!plain()"
+      [attr.aria-label]="'SANREMO_MACHINE_FIRMWARE' | translate"
+    >
       <label class="m-row radio">
         <input
           type="radio"
@@ -114,6 +122,8 @@ export class SanremoFirmwareComponent {
   /** The line under "YOUmod erkannt". */
   public readonly detail = input('');
   public readonly checking = input(false);
+  /** In a card that has its heading. */
+  public readonly plain = input(false, { transform: booleanAttribute });
   public readonly chose = output<SanremoFirmware>();
   public readonly recheck = output<void>();
 

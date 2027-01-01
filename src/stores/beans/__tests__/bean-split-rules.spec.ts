@@ -50,6 +50,59 @@ describe('bean-split-rules', () => {
       expect(rest.weight).toBe(216.7);
     });
 
+    it('takes no more than a weight finer than one digit holds', () => {
+      const { rest, bags } = splitBean(
+        { weight: 18.25, cost: 5, greenWeight: 21 },
+        [9, 9.3],
+      );
+      expect(bags.map((bag) => bag.weight)).toEqual([9, 9.25]);
+      expect(rest).toEqual({ weight: 0, cost: 0, greenWeight: 0 });
+    });
+
+    it('gives the last bag what is left to the last trace where the bags use it up', () => {
+      const more = splitBean(
+        { weight: 18.24, cost: 10, greenWeight: 0 },
+        [9, 9.2],
+        18.24,
+      );
+      expect(more.bags.map((bag) => bag.weight)).toEqual([9, 9.24]);
+      expect(more.rest).toEqual({ weight: 0, cost: 0, greenWeight: 0 });
+
+      const less = splitBean(
+        { weight: 250, cost: 0, greenWeight: 0 },
+        [18.3],
+        250 - 231.75,
+      );
+      expect(less.bags[0].weight).toBe(18.25);
+      expect(less.rest.weight).toBe(231.75);
+    });
+
+    it('shares no more cost and green bean weight than there is', () => {
+      const grams = [69.9, 30.8, 14.1, 0.2];
+      const { rest, bags } = splitBean(
+        { weight: 115, cost: 49.17, greenWeight: 49.17 },
+        grams,
+      );
+      expect(rest).toEqual({ weight: 0, cost: 0, greenWeight: 0 });
+      const cents = bags.reduce((sum, bag) => sum + bag.cost * 100, 0);
+      expect(Math.round(cents)).toBe(4917);
+
+      const cheap = splitBean(
+        { weight: 100, cost: 0.05, greenWeight: 0 },
+        Array<number>(10).fill(10),
+      );
+      expect(cheap.bags.every((bag) => bag.cost >= 0)).toBeTrue();
+      expect(cheap.rest.cost).toBe(0);
+    });
+
+    it('leaves the rest the hundredths it has', () => {
+      const { rest } = splitBean(
+        { weight: 250.25, cost: 0, greenWeight: 0 },
+        [18.5, 100],
+      );
+      expect(rest.weight).toBe(131.75);
+    });
+
     it('counts a bean of weight 0 or without a cost as costing nothing', () => {
       expect(
         splitBean({ weight: 0, cost: 12, greenWeight: 0 }, [10]).bags[0].cost,

@@ -109,7 +109,7 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
 }) => {
   await start(page);
   await openFieldsTemplate(page);
-  await setInForm(page, 'Total dissolved solids %', true);
+  await setInForm(page, 'TDS', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -136,9 +136,7 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   await expect(
     detailDefinition(page, 'Extraction yield').getByRole('button'),
   ).toHaveText(/^20\.25\s%/);
-  await expect(detailValue(page, 'Total dissolved solids (TDS)')).toHaveText(
-    /^1\.35\s%$/,
-  );
+  await expect(detailValue(page, 'TDS')).toHaveText(/^1\.35\s%$/);
 });
 
 test('a user is told when the camera refuses to take a brew photo', async ({

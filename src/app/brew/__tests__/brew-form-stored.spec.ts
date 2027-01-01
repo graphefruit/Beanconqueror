@@ -87,7 +87,7 @@ const SHOWN = {
   Vessel: 'Carafe',
   'Temperature Time': '1:30:00.040',
   'Brew time': '2:45.350',
-  'Bloom Time / Pre-infusion': '0:45.700',
+  'Bloom / pre-infusion': '0:45.700',
   'Amount of water': '300',
   'Unit of Amount of water': 'ml',
   'Beverage quantity': '262.4',
@@ -97,7 +97,7 @@ const SHOWN = {
   'Total dissolved solids %': '1.35',
   Rating: '4',
   Notes: 'Sweet\nand round',
-  'Creation Date': '03.01.2026 06:45',
+  'Brew time of day': '03.01.2026 06:45',
 };
 const MADE_AT = new Date(2026, 0, 3, 6, 45, 12).getTime() / 1000;
 const ESPRESSO: Partial<Brew> = { ...FULL, method_of_preparation: 'Lever' };
@@ -248,7 +248,7 @@ describe('A stored brew in the form', () => {
       };
       expect(await shown(Object.keys(SHOWN_OF_IT))).toEqual(SHOWN_OF_IT);
       for (const field of [
-        'Bloom Time / Pre-infusion',
+        'Bloom / pre-infusion',
         'Grind Speed (rpm)',
         'Notes',
         'Rating',
@@ -346,7 +346,7 @@ describe('A stored brew in the form', () => {
       machine.install(),
     );
 
-    await form.fields.setTime('First drip time', '0:09');
+    await form.fields.setTime('First drip', '0:09');
     const { coffee_first_drip_time, note } = await form.save();
 
     expect(machine.received).toEqual([]);

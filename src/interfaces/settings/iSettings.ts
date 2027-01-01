@@ -29,7 +29,7 @@ import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
 import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
 import { IKnownBluetoothDevice } from './iKnownBluetoothDevice';
-import { IScaleSetup } from './iScaleSetup';
+import { IDrinkScale, IScaleSetup } from './iScaleSetup';
 import { IStatisticsSettings } from './iStatisticsSettings';
 import { IUserProfile } from './iUserProfile';
 
@@ -283,6 +283,8 @@ export interface ISettings {
    * two scales, where the scale in use is the one for everything.
    */
   scale_setups?: IScaleSetup[];
+  /** Missing until one is chosen; only a known scale counts, see drinkScaleWays. */
+  drink_scale?: IDrinkScale;
 
   currency: string;
   brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;

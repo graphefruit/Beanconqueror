@@ -23,11 +23,8 @@ import { isBrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { exampleSaid, fieldExample, presetText } from '../brew-field-examples';
-import {
-  CustomParameters,
-  injectTakeOver,
-  shownStyle,
-} from '../custom-parameter-editor';
+import type { CustomParameters } from '../custom-parameter-editor';
+import { shownStyle } from '../shown-style';
 
 const LABELS = new OrderBrewParameter();
 
@@ -64,22 +61,13 @@ interface PreviewField {
 export class BrewFieldPreviewComponent {
   private readonly language = appLanguage();
   private readonly t = appText();
-  private readonly takeOverOf = injectTakeOver();
 
   /** A method, or the template, which belongs to no method. */
   public readonly data = input.required<CustomParameters>();
-  /** Changes with every change of the method, which keeps the same object. */
-  public readonly version = input(0);
-
-  /** The method, or "Template". */
-  protected readonly name = computed(() => {
-    this.version();
-    const data = this.data();
-    return data instanceof Preparation ? data.name : this.t('FIELDS_TEMPLATE');
-  });
+  /** What a new brew takes over in it. */
+  public readonly takes = input.required<TakeOver>();
 
   protected readonly fields = computed(() => {
-    this.version();
     const data = this.data();
     const layout = brewFieldLayout(BREW_FORM_FIELDS, data, {
       ...data,
@@ -88,7 +76,7 @@ export class BrewFieldPreviewComponent {
         !(data instanceof Preparation) || data.use_custom_parameters,
       style_type: shownStyle(data),
     });
-    const takes = this.takeOverOf(data);
+    const takes = this.takes();
     const cards = (groups: readonly BrewFieldGroup[]) =>
       groups.map((group) => ({
         grid: group.kind === 'grid',
@@ -106,7 +94,6 @@ export class BrewFieldPreviewComponent {
    * machine, else the devices alone, as the form shows them.
    */
   protected readonly blocks = computed(() => {
-    this.version();
     const devices = this.t('PREPARATION_MACHINE_DEVICES');
     const data = this.data();
     const machine =

@@ -1,0 +1,134 @@
+import {
+  afterRenderEffect,
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
+
+import { IonToggle } from '@ionic/angular';
+
+import { largeTextOfApp } from '../cell-grid/large-text';
+import { EitherTextComponent } from '../either-text/either-text.component';
+
+type LoadedToggle = HTMLElement & {
+  componentOnReady?: () => Promise<unknown>;
+};
+
+/**
+ * A row with a switch in the middle of its name, and what the switch does below both: the
+ * switch stays where it is when that text changes, comes or goes. A screen reader hears it
+ * with the switch, as its description, and not once more below it.
+ */
+@Component({
+  selector: 'app-switch-row',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonToggle, EitherTextComponent],
+  host: { '[class.large]': 'large()' },
+  template: `
+    <ion-toggle
+      #toggle
+      justify="space-between"
+      [checked]="on()"
+      (ionChange)="switched.emit($event.detail.checked)"
+      ><span class="name" [class.grey]="grey()">{{ name() }}</span></ion-toggle
+    >
+    @if (hintOff()) {
+      <app-either-text
+        class="hint"
+        aria-hidden="true"
+        [text]="hint()"
+        [other]="hintOff()"
+        [second]="!on()"
+      />
+    } @else if (hint()) {
+      <p class="hint" aria-hidden="true">{{ hint() }}</p>
+    }
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-sizing: border-box;
+      min-height: var(--bq-row-height);
+      padding: var(--bq-space-3) var(--bq-section-pad);
+    }
+
+    /* Its target reaches over the padding of the row. */
+    ion-toggle {
+      width: 100%;
+      margin-block: calc(-1 * var(--bq-space-3));
+      padding-block: var(--bq-space-3);
+
+      &::part(label) {
+        margin-block: 0;
+        margin-inline-end: var(--bq-space-3);
+      }
+    }
+
+    .name {
+      font-size: var(--bq-type-body);
+      font-weight: 500;
+      line-height: var(--bq-leading-subhead);
+      color: var(--bq-text-primary);
+      hyphens: manual;
+
+      &.grey {
+        color: var(--bq-text-secondary);
+      }
+    }
+
+    /* Not below the switch, where it would read as its label. */
+    .hint {
+      margin: var(--bq-space-1) 0 0;
+      padding-inline-end: calc(var(--bq-toggle-width) + var(--bq-space-3));
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    /* Large words need the width, and stand well below the switch. */
+    :host(.large) .hint {
+      padding-inline-end: 0;
+    }
+  `,
+})
+export class SwitchRowComponent {
+  public readonly name = input.required<string>();
+  /** What it does, below the name; while it is off `hintOff`, if there is one. */
+  public readonly hint = input('');
+  public readonly hintOff = input('');
+  public readonly on = input.required<boolean>();
+  /** What it switches does not show now. */
+  public readonly grey = input(false, { transform: booleanAttribute });
+  public readonly switched = output<boolean>();
+
+  protected readonly large = largeTextOfApp();
+  private readonly toggle = viewChild.required<
+    unknown,
+    ElementRef<LoadedToggle>
+  >('toggle', {
+    read: ElementRef,
+  });
+  private readonly said = computed(() =>
+    this.on() ? this.hint() : this.hintOff() || this.hint(),
+  );
+
+  public constructor() {
+    afterRenderEffect(() => {
+      const text = this.said();
+      const toggle = this.toggle().nativeElement;
+      // Ionic takes what is set before it has loaded away from the switch.
+      void (toggle.componentOnReady?.() ?? Promise.resolve()).then(() => {
+        if (text === this.said()) {
+          toggle.setAttribute('aria-description', text);
+        }
+      });
+    });
+  }
+}

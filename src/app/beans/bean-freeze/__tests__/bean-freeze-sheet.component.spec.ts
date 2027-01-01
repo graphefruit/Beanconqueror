@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { IonModalToken, ModalController } from '@ionic/angular';
+import { IonModalToken, ModalController, ModalOptions } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -139,6 +139,40 @@ describe('BeanFreezeSheetComponent', () => {
     await fixture.whenStable();
   }
 
+  async function typeInto(index: number, value: string): Promise<void> {
+    const field =
+      element.querySelectorAll<HTMLInputElement>('app-stepper input')[index];
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
+
+  const storageRows = () =>
+    [...element.querySelectorAll<HTMLElement>('.bq-pick')].map((row) => ({
+      size: row
+        .closest('.size')
+        ?.querySelector('h2')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+      value: row.querySelector('.bq-pick-value').textContent.trim(),
+    }));
+
+  /** Chooses `storage` in the sheet the row at `index` opens. */
+  async function chooseStorage(
+    index: number,
+    storage: BEAN_FREEZING_STORAGE_ENUM,
+  ): Promise<void> {
+    modals.create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({ data: storage, role: 'choose' }),
+      onDidDismiss: () => Promise.resolve({ data: storage, role: 'choose' }),
+    });
+    element.querySelectorAll<HTMLElement>('.bq-pick')[index].click();
+    await fixture.whenStable();
+    await fixture.whenStable();
+  }
+
   it('names the bean and what is left after the brews', async () => {
     await render();
 
@@ -179,6 +213,141 @@ describe('BeanFreezeSheetComponent', () => {
     element.querySelector<HTMLElement>('.remove').click();
     await fixture.whenStable();
     expect(texts('.size h2')).toEqual(['4 Portionen, je 25 g']);
+  });
+
+  it('keeps typed half grams in name, sum and what is frozen, and steps on by one', async () => {
+    await render();
+    await typeInto(0, '2');
+    await typeInto(1, '18,5');
+    expect(texts('.size h2')).toEqual(['2 Portionen, je 18,5 g']);
+    expect(text('.line')).toBe('Zusammen 37 g · bleiben 163 g');
+
+    await step(1, 'erhöhen');
+    expect(texts('.size h2')).toEqual(['2 Portionen, je 19,5 g']);
+    await step(1, 'verringern');
+
+    element.querySelector<HTMLElement>('.more').click();
+    await fixture.whenStable();
+    await typeInto(3, '40');
+    expect(text('.line')).toBe('Zusammen 77 g · bleiben 123 g');
+
+    main().click();
+    await fixture.whenStable();
+    expect(commands.freeze.calls.mostRecent().args[1].sizes).toEqual([
+      jasmine.objectContaining({ count: 2, grams: 18.5 }),
+      jasmine.objectContaining({ count: 1, grams: 40 }),
+    ]);
+  });
+
+  it('asks for one storage for one size, and for one in each of several', async () => {
+    await render(
+      stored({ frozenStorageType: BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK }),
+    );
+    expect(storageRows()).toEqual([
+      { size: undefined, value: 'Gefrierbeutel' },
+    ]);
+
+    element.querySelector<HTMLElement>('.more').click();
+    await fixture.whenStable();
+    expect(storageRows()).toEqual([
+      { size: '4 Portionen, je 25 g', value: 'Gefrierbeutel' },
+      { size: '1 Portion, je 25 g', value: 'Gefrierbeutel' },
+    ]);
+
+    await chooseStorage(1, BEAN_FREEZING_STORAGE_ENUM.VACUUM_SEALED);
+    await chooseStorage(0, BEAN_FREEZING_STORAGE_ENUM.COFFEE_JAR);
+    expect(storageRows().map((row) => row.value)).toEqual([
+      de.BEAN_FREEZING_STORAGE_TYPE_COFFEE_JAR,
+      de.BEAN_FREEZING_STORAGE_TYPE_VACUUM_SEALED,
+    ]);
+
+    main().click();
+    await fixture.whenStable();
+    const request = commands.freeze.calls.mostRecent().args[1];
+    expect(request.fields.storage).toBe(BEAN_FREEZING_STORAGE_ENUM.COFFEE_JAR);
+    expect(request.sizes[0].storage).toBeUndefined();
+    expect(request.sizes[1].storage).toBe(
+      BEAN_FREEZING_STORAGE_ENUM.VACUUM_SEALED,
+    );
+  });
+
+  it('goes back to one storage, that of the size that stays', async () => {
+    await render();
+    element.querySelector<HTMLElement>('.more').click();
+    await fixture.whenStable();
+    await chooseStorage(0, BEAN_FREEZING_STORAGE_ENUM.COFFEE_JAR);
+    element.querySelector<HTMLElement>('.remove').click();
+    await fixture.whenStable();
+
+    expect(storageRows()).toEqual([
+      { size: undefined, value: de.BEAN_FREEZING_STORAGE_TYPE_COFFEE_JAR },
+    ]);
+  });
+
+  it('asks for one storage for the whole bag, whatever the sizes', async () => {
+    await render();
+    element.querySelector<HTMLElement>('.more').click();
+    await fixture.whenStable();
+    radios()[1].click();
+    await fixture.whenStable();
+
+    expect(storageRows().length).toBe(1);
+  });
+
+  it('names each row of a storage and returns the focus to it', async () => {
+    await render();
+    element.querySelector<HTMLElement>('.more').click();
+    await fixture.whenStable();
+    await chooseStorage(1, BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK);
+
+    const rows = [...element.querySelectorAll<HTMLElement>('.size .bq-pick')];
+    expect(new Set(rows.map((row) => row.id)).size).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(rows[1]);
+  });
+
+  it('tells sizes alike apart, in the group and in the sheet of its storage', async () => {
+    await render();
+    const group = () =>
+      [...element.querySelectorAll('.size')].map((size) =>
+        size.getAttribute('aria-label')?.replace(/\s/g, ' '),
+      );
+    const dialog = () =>
+      (
+        modals.create.calls.mostRecent().args[0] as ModalOptions
+      ).htmlAttributes?.['aria-label']?.replace(/\s/g, ' ') as
+        string | undefined;
+    expect(group()).toEqual(['4 Portionen, je 25 g']);
+    await chooseStorage(0, BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK);
+    expect(dialog()).toBeUndefined();
+
+    await typeInto(0, '1');
+    element.querySelector<HTMLElement>('.more').click();
+    await fixture.whenStable();
+    expect(group()).toEqual([
+      'Größe 1 von 2: 1 Portion, je 25 g',
+      'Größe 2 von 2: 1 Portion, je 25 g',
+    ]);
+    await chooseStorage(1, BEAN_FREEZING_STORAGE_ENUM.TUBE);
+    expect(dialog()).toBe(
+      'Behälter für das Einfrieren, Größe 2 von 2: 1 Portion, je 25 g',
+    );
+  });
+
+  it('says below the switch that the copies are made smaller', async () => {
+    await render(stored({ attachments: ['bag.jpg'] }));
+
+    const row = element.querySelector('app-switch-row');
+    expect(row.querySelector('.hint').textContent).toBe(
+      'Die Kopien werden verkleinert.',
+    );
+    expect(row.querySelector('ion-toggle').textContent.trim()).toBe(
+      'Fotos übernehmen',
+    );
+    await new Promise(requestAnimationFrame);
+    expect(
+      row.querySelector('ion-toggle').getAttribute('aria-description'),
+    ).toBe('Die Kopien werden verkleinert.');
   });
 
   it('marks too much in the foot, the button described by it and storing nothing', async () => {

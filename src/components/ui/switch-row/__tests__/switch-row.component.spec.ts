@@ -1,0 +1,110 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { SwitchRowComponent } from '../switch-row.component';
+
+describe('SwitchRowComponent', () => {
+  let fixture: ComponentFixture<SwitchRowComponent>;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
+    fixture = TestBed.createComponent(SwitchRowComponent);
+    fixture.componentRef.setInput('name', 'Start with the last values');
+    fixture.componentRef.setInput('on', true);
+    element = fixture.nativeElement as HTMLElement;
+    element.style.width = '320px';
+    document.body.append(element);
+    await fixture.whenStable();
+  });
+  afterEach(() => element.remove());
+
+  const set = async (inputs: Record<string, unknown>) => {
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    await fixture.whenStable();
+    await new Promise(requestAnimationFrame);
+  };
+  const toggle = () =>
+    element.querySelector<HTMLIonToggleElement>('ion-toggle');
+  const top = () =>
+    toggle().getBoundingClientRect().top - element.getBoundingClientRect().top;
+
+  it('names its switch by what is seen and tells of a tap', async () => {
+    const switched: boolean[] = [];
+    fixture.componentInstance.switched.subscribe((on) => switched.push(on));
+
+    expect(toggle().textContent?.trim()).toBe('Start with the last values');
+    expect(toggle().checked).toBeTrue();
+    toggle().dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: false } }),
+    );
+    expect(switched).toEqual([false]);
+  });
+
+  it('says what it does now as the description of the switch, and only there', async () => {
+    const said = () => toggle().getAttribute('aria-description');
+    await set({ hint: 'Applies to all.', hintOff: 'Applies to none.' });
+    expect(said()).toBe('Applies to all.');
+    expect(element.querySelector('.hint').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+
+    await set({ on: false });
+    expect(said()).toBe('Applies to none.');
+
+    await set({ hint: '', hintOff: '' });
+    expect(said()).toBe('');
+  });
+
+  it('keeps the switch where it is when its hint comes or goes', async () => {
+    const before = top();
+    await set({
+      hint: 'A hint that is long enough to need more than one line in this row',
+    });
+
+    expect(element.querySelector('.hint')).not.toBeNull();
+    expect(top()).toBeCloseTo(before, 0);
+  });
+
+  it('gives its hint the whole row at large text, which needs the width', async () => {
+    element.style.setProperty('--bq-toggle-width', '46px');
+    element.style.setProperty('--bq-space-3', '12px');
+    await set({ hint: 'A hint' });
+    const end = () =>
+      parseFloat(
+        getComputedStyle(element.querySelector('.hint')).paddingInlineEnd,
+      );
+    expect(end()).toBeGreaterThan(0);
+
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    await set({});
+    const large = end();
+    document.documentElement.style.fontSize = '';
+    refreshTextScale(document);
+
+    expect(large).toBe(0);
+  });
+
+  it('keeps its height when one hint takes the place of another', async () => {
+    await set({
+      hint: 'On.',
+      hintOff:
+        'A hint that is long enough to need more than one line in this row',
+    });
+    const height = element.offsetHeight;
+    const seen = () =>
+      element.querySelector('.hint span:not(.unseen)')?.textContent;
+    expect(seen()).toBe('On.');
+
+    await set({ on: false });
+
+    expect(seen()).toContain('A hint that is');
+    expect(element.offsetHeight).toBe(height);
+  });
+});

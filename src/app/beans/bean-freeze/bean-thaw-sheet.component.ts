@@ -15,7 +15,6 @@ import {
   IonContent,
   IonFooter,
   IonModalToken,
-  IonToggle,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -31,6 +30,7 @@ import {
 } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { SwitchRowComponent } from '../../../components/ui/switch-row/switch-row.component';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
@@ -93,10 +93,10 @@ const START_GRAMS = 20;
     SheetHeadComponent,
     ChoiceRowsComponent,
     StepperComponent,
+    SwitchRowComponent,
     IonButton,
     IonContent,
     IonFooter,
-    IonToggle,
   ],
   templateUrl: './bean-thaw-sheet.component.html',
   // The rows and the foot are those of the freeze sheet.
@@ -145,7 +145,7 @@ export class BeanThawSheetComponent {
   protected readonly grams = linkedSignal(() =>
     this.rest() > START_GRAMS
       ? START_GRAMS
-      : Math.max(1, Math.floor(this.rest() / 2)),
+      : Math.min(this.rest(), Math.max(1, Math.floor(this.rest() / 2))),
   );
   protected readonly copyPhotos = signal(false);
   protected readonly saving = signal(false);

@@ -5,6 +5,7 @@ import {
   brewFieldLayout,
   BrewFieldTable,
 } from '../../../brew-session/rules/brewFieldLayout';
+import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { DRAFT_FIELDS, DRAFT_KEYS, EMPTY_VALUES } from '../brew-draft';
 import { emptiedOnSave } from '../brew-draft-rules';
@@ -18,6 +19,7 @@ import {
 import { brewFieldRows } from '../brew-field-rows-rules';
 import { fieldLabel, FieldMethod, shownFields } from '../brew-field-rules';
 import { BREW_FIELDS, BrewField, BrewFieldKey } from '../brew-fields';
+import { takeOver } from '../brew-takeover-rules';
 import { MEASURED_BREW_FIELDS } from '../brew-visibility-rules';
 
 const KEYS = Object.keys(BREW_FIELDS) as BrewFieldKey[];
@@ -164,7 +166,7 @@ describe('the one list of the fields', () => {
     };
 
     expect(BREW_ORDER_FIELDS.filter((key) => BREW_FIELDS[key].always)).toEqual(
-      brewFieldRows(sets, false, { fresh: [], repeated: [] })
+      brewFieldRows(sets, false, takeOver(undefined, new Settings()))
         .filter((row) => row.always)
         .map(({ key }) => key),
     );

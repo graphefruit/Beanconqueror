@@ -10,6 +10,7 @@ import { Observable } from 'rxjs';
 import { AppComponent } from '../../app/app.component';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { GrinderConnection } from '../../services/coffeeBluetoothDevices/grinder-connection';
 import { UIHelper } from '../../services/uiHelper';
 import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
@@ -195,6 +196,7 @@ export class PhoneBluetooth {
       Object.create(AppComponent.prototype) as AppInBackground,
       {
         bleManager: TestBed.inject(CoffeeBluetoothDevicesService),
+        grinder: TestBed.inject(GrinderConnection),
         platform: TestBed.inject(Platform),
         uiHelper: TestBed.inject(UIHelper),
         uiLog: TestBed.inject(UILog),

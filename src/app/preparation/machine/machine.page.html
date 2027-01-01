@@ -15,27 +15,25 @@
 </ion-header>
 <ion-content>
   @if (preparation(); as method) {
-    <p class="m-sub">
-      {{
-        'PREPARATION_MACHINE_SUBTITLE'
-          | translate: { name: method.name, link: linkKey() | translate }
-      }}
-    </p>
+  <p class="m-sub">
+    {{ 'PREPARATION_MACHINE_SUBTITLE' | translate: { name: method.name, link:
+    linkKey() | translate } }}
+  </p>
 
-    <h2 class="bq-section-title">
-      {{ 'PREPARATION_MACHINE_CONNECTION' | translate }}
-    </h2>
-    <section
-      class="m-card"
-      [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
-    >
-      <app-device-row
-        [name]="machineName() | translate"
-        [role]="'PREPARATION_MACHINE_ROLE' | translate"
-        [state]="row().state | translate"
-        [warn]="row().warn"
-        [action]="row().actionLabel ? (row().actionLabel | translate) : ''"
-        [actionName]="
+  <h2 class="bq-section-title">
+    {{ 'PREPARATION_MACHINE_CONNECTION' | translate }}
+  </h2>
+  <section
+    class="m-card"
+    [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
+  >
+    <app-device-row
+      [name]="machineName() | translate"
+      [role]="'PREPARATION_MACHINE_ROLE' | translate"
+      [state]="row().state | translate"
+      [warn]="row().warn"
+      [action]="row().actionLabel ? (row().actionLabel | translate) : ''"
+      [actionName]="
           row().actionLabel
             ? ('PREPARATION_MACHINE_ACTION_FOR'
               | translate
@@ -45,98 +43,85 @@
                   })
             : ''
         "
-        (act)="act()"
-      />
-    </section>
-    @if (access() === 'blocked') {
-      <app-machine-problem
-        [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
-        [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
-        [action]="'SCAN_OPEN_SETTINGS' | translate"
-        (act)="openSettings()"
-      />
-    }
-    @if (lost()) {
-      <app-machine-problem
-        [title]="'SANREMO_MACHINE_AWAY_TITLE' | translate"
-        [text]="'SANREMO_MACHINE_AWAY_CHECK' | translate"
-        [action]="'SANREMO_MACHINE_FIND' | translate"
-        (act)="findMachine()"
-      />
-    }
-    @if (sections().address) {
-      <div class="m-card m-gap">
-        <button
-          type="button"
-          class="m-navrow"
-          aria-haspopup="dialog"
-          (click)="editAddress()"
+      (act)="act()"
+    />
+  </section>
+  @if (access() === 'blocked') {
+  <app-machine-problem
+    [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
+    [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
+    [action]="'SCAN_OPEN_SETTINGS' | translate"
+    (act)="openSettings()"
+  />
+  } @if (lost()) {
+  <app-machine-problem
+    [title]="'SANREMO_MACHINE_AWAY_TITLE' | translate"
+    [text]="'SANREMO_MACHINE_AWAY_CHECK' | translate"
+    [action]="'SANREMO_MACHINE_FIND' | translate"
+    (act)="findMachine()"
+  />
+  } @if (sections().address) {
+  <div class="m-card m-gap">
+    <button
+      type="button"
+      class="m-navrow"
+      aria-haspopup="dialog"
+      (click)="editAddress()"
+    >
+      <span class="m-texts">
+        <span class="m-label"
+          >{{ 'PREPARATION_MACHINE_ADDRESS' | translate }}</span
         >
-          <span class="m-texts">
-            <span class="m-label">{{
-              'PREPARATION_MACHINE_ADDRESS' | translate
-            }}</span>
-            <span class="m-value">{{ address() }}</span>
-          </span>
-          <ion-icon
-            name="chevron-forward-outline"
-            [flipRtl]="true"
-            aria-hidden="true"
-          />
-        </button>
-      </div>
-    }
-    <div class="m-btnrow">
-      <button
-        type="button"
-        class="m-outline"
-        aria-haspopup="dialog"
-        (click)="test()"
-      >
-        {{ 'PREPARATION_MACHINE_TEST' | translate }}
-      </button>
-      <button
-        type="button"
-        class="m-outline"
-        aria-haspopup="dialog"
-        (click)="disconnect()"
-      >
-        {{ 'DISCONNECT' | translate }}
-      </button>
-    </div>
-
-    @if (sections().stop) {
-      <app-machine-stop-section
-        [preparation]="method"
-        [reachable]="access() === 'allowed'"
+        <span class="m-value">{{ address() }}</span>
+      </span>
+      <ion-icon
+        name="chevron-forward-outline"
+        [flipRtl]="true"
+        aria-hidden="true"
       />
-    }
+    </button>
+  </div>
+  }
+  <div class="m-btnrow">
+    <button
+      type="button"
+      class="m-outline"
+      aria-haspopup="dialog"
+      (click)="test()"
+    >
+      {{ 'PREPARATION_MACHINE_TEST' | translate }}
+    </button>
+    <button
+      type="button"
+      class="m-outline"
+      aria-haspopup="dialog"
+      (click)="disconnect()"
+    >
+      {{ 'DISCONNECT' | translate }}
+    </button>
+  </div>
 
-    @if (access() === 'allowed') {
-      @switch (type()) {
-        @case ('SANREMO_YOU') {
-          <app-machine-sanremo-section
-            [preparation]="method"
-            (reached)="sanremoReached($event)"
-          />
-        }
-        @case ('METICULOUS') {
-          <app-machine-meticulous-section
-            [preparation]="method"
-            (reached)="silent.set(!$event)"
-          />
-        }
-        @case ('XENIA') {
-          <app-machine-xenia-section [preparation]="method" />
-        }
-        @case ('GAGGIMATE') {
-          <app-machine-gaggimate-section [preparation]="method" />
-        }
-      }
-    }
+  @if (sections().stop) {
+  <app-machine-stop-section
+    [preparation]="method"
+    [reachable]="access() === 'allowed'"
+  />
+  } @if (access() === 'allowed') { @switch (type()) { @case ('SANREMO_YOU') {
+  <app-machine-sanremo-section
+    [preparation]="method"
+    (reached)="sanremoReached($event)"
+  />
+  } @case ('METICULOUS') {
+  <app-machine-meticulous-section
+    [preparation]="method"
+    (reached)="silent.set(!$event)"
+  />
+  } @case ('XENIA') {
+  <app-machine-xenia-section [preparation]="method" />
+  } @case ('GAGGIMATE') {
+  <app-machine-gaggimate-section [preparation]="method" />
+  } } }
 
-    <p class="m-intro last">
-      {{ sections().foot | translate }}
-    </p>
+  <p class="m-intro last">{{ sections().foot | translate }}</p>
   }
 </ion-content>

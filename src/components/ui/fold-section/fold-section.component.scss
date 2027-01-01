@@ -1,10 +1,12 @@
+@use '../../../theme/paper-card';
+
 :host {
   display: block;
 }
 
 // A row of a sheet as those in it: its words stand at the edge of the title, its line and its
 // ground reach 10 beyond them.
-h2 {
+:is(h2, h3, h4, h5) {
   margin: 0 calc(var(--bq-gutter) - var(--bq-space-1) * 2.5);
   border-block-start: 1px solid var(--bq-card-line);
   font-size: var(--bq-type-body);
@@ -66,5 +68,47 @@ ion-icon {
 
   &.up {
     transform: rotate(180deg);
+  }
+}
+
+// A dot before the word, as at a device that is on.
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 1.5);
+  margin-inline-start: var(--bq-space-1);
+  font-size: var(--bq-type-label);
+  font-weight: 500;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: var(--bq-radius-pill);
+    background: currentColor;
+  }
+}
+
+// On a page: a card, as far from what stands before it as from what it opens.
+:host(.card) {
+  margin-block-start: var(--bq-card-gap);
+
+  :is(h2, h3, h4, h5) {
+    margin-inline: 0;
+    border: 0;
+  }
+
+  button {
+    @include paper-card.surface;
+    padding: var(--bq-space-3) var(--bq-section-pad);
+  }
+
+  button:active {
+    background: var(--bq-surface-fill);
+  }
+
+  .open {
+    padding-block-start: var(--bq-card-gap);
   }
 }

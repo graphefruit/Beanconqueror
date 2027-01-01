@@ -1,0 +1,132 @@
+<h2 class="bq-section-title">{{ 'FIELDS_PREFILL_QUESTION' | translate }}</h2>
+<div class="card">
+  <app-switch-row
+    data-switch="prefill"
+    [name]="'FIELDS_PREFILL_SWITCH' | translate"
+    [on]="switches().fresh"
+    [hint]="switches().freshHint | translate"
+    [hintOff]="switches().freshHintOff | translate"
+    (switched)="switchPrefill($event)"
+  />
+  @switch (kind()) {
+    @case ('template') {
+      <app-switch-row
+        data-switch="method"
+        [name]="'FIELDS_PREFILL_METHOD' | translate"
+        [on]="switches().method"
+        [hint]="switches().method ? '' : ('FIELDS_PREFILL_METHOD_OFF' | translate)"
+        (switched)="switchMethod($event)"
+      />
+    }
+    @case ('own') {
+      <app-switch-row
+        data-switch="repeat"
+        [name]="'FIELDS_REPEAT_SWITCH' | translate"
+        [on]="switches().repeat"
+        [hint]="switches().repeat ? '' : ('FIELDS_REPEAT_SWITCH_OFF' | translate)"
+        (switched)="switchRepeat($event)"
+      />
+    }
+  }
+</div>
+@if (warning(); as warning) {
+  <app-note-card warn [heading]="'FIELDS_DESPITE_TITLE' | translate">
+    <p>{{ warning.text }}</p>
+    @if (warning.stored) {
+      <div class="keys">
+        <ion-button data-action="stored-off" class="bq-secondary" fill="outline" (click)="switchOffStored()">{{ 'FIELDS_SWITCH_OFF_THERE' | translate }}</ion-button>
+      </div>
+    } @else {
+      <div class="keys">
+        <ion-button data-action="choose" class="bq-secondary" fill="outline" (click)="chooseHere()">{{ 'FIELDS_SELECT_HERE' | translate }}</ion-button>
+        <ion-button class="bq-secondary" fill="outline" (click)="toTemplate.emit()">{{ 'FIELDS_TO_TEMPLATE' | translate }}</ion-button>
+      </div>
+    }
+  </app-note-card>
+}
+<div class="card table">
+  @if (large()) {
+    <!-- Each field with a line per choice: two columns have no room for the words. -->
+    <ul>
+      @if (sources(); as sources) {
+        <li>
+          <p class="field quiet">{{ 'FIELDS_CHOICE' | translate }}</p>
+          @for (source of sources; track source.column) {
+            <div class="line"><span>{{ source.column | translate }}</span>&ngsp;<span>{{ source.text | translate }}</span></div>
+          }
+        </li>
+      }
+      @for (row of rows(); track row.key) {
+        <li>
+          <p class="field">{{ row.name }}</p>
+          @for (cell of row.cells; track cell.entry) {
+            <div class="line">
+              <span [attr.aria-hidden]="cell.fixed ? null : 'true'">{{ cell.column | translate }}</span>
+              <ng-container [ngTemplateOutlet]="cellOf" [ngTemplateOutletContext]="{ $implicit: cell, row }" />
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <table [attr.aria-label]="'FIELDS_PREFILL_QUESTION' | translate">
+      <thead>
+        <tr>
+          <td></td>
+          @for (column of columns(); track column.entry) {
+            <th scope="col">
+              <span class="long">{{ column.name | translate }}</span>
+              <span class="short" aria-hidden="true">{{ column.short | translate }}</span>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (sources(); as sources) {
+          <tr class="sources">
+            <th scope="row">{{ 'FIELDS_CHOICE' | translate }}</th>
+            @for (source of sources; track source.column) {
+              <td>{{ source.text | translate }}</td>
+            }
+          </tr>
+        }
+        @for (row of rows(); track row.key) {
+          <tr>
+            <th scope="row">{{ row.name }}</th>
+            @for (cell of row.cells; track cell.entry) {
+              <td><ng-container [ngTemplateOutlet]="cellOf" [ngTemplateOutletContext]="{ $implicit: cell, row }" /></td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>
+
+<ng-template #cellOf let-cell let-row="row">
+  @if (cell.fixed) {
+    <span class="fixed">
+      @if (cell.on) {
+        <ion-icon name="checkmark-outline" aria-hidden="true" />
+      } @else {
+        <span aria-hidden="true">–</span>
+      }
+      <span class="visually-hidden">{{ (cell.on ? 'FIELDS_PREFILL_FROM_TEMPLATE_YES_SCREEN_READER' : 'FIELDS_PREFILL_FROM_TEMPLATE_NO_SCREEN_READER') | translate }}</span>
+    </span>
+  } @else {
+    <button
+      type="button"
+      role="checkbox"
+      [attr.data-cell]="cell.entry + '-' + row.key"
+      [attr.aria-checked]="cell.on"
+      [attr.aria-label]="cell.said | translate: { fieldName: row.name }"
+      (click)="switchCell(cell.entry, row.key, !cell.on)"
+    >
+      <span class="box">
+        @if (cell.on) {
+          <ion-icon name="checkmark-outline" aria-hidden="true" />
+        }
+      </span>
+    </button>
+  }
+</ng-template>

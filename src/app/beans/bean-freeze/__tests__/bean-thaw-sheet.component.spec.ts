@@ -208,6 +208,51 @@ describe('BeanThawSheetComponent', () => {
     expect(figures()[0]).toBe('Von Portion 2 bleiben eingefroren | 50 g');
   });
 
+  it('thaws the half grams that were typed', async () => {
+    await render();
+    await choosePart();
+
+    const field = element.querySelector<HTMLInputElement>('app-stepper input');
+    field.value = '18,5';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(field.value).toBe('18,5');
+    expect(clean(main().textContent)).toBe('18,5 g auftauen');
+    expect(figures()[0]).toBe('Von Portion 2 bleiben eingefroren | 41,5 g');
+
+    main().click();
+    await fixture.whenStable();
+    expect(commands.thaw.calls.mostRecent().args[1].grams).toBe(18.5);
+  });
+
+  it('starts a part with no more than the last half gram', async () => {
+    await render(stored('p2', { weight: 0.5 }));
+    await choosePart();
+
+    main().click();
+    await fixture.whenStable();
+    expect(commands.thaw.calls.mostRecent().args[1].grams).toBe(0.5);
+  });
+
+  it('says below the switch that the copies are made smaller', async () => {
+    await render(stored('p2', { attachments: ['bag.jpg'] }));
+    await choosePart();
+
+    const row = element.querySelector('app-switch-row');
+    expect(row.querySelector('.hint').textContent).toBe(
+      'Die Kopien werden verkleinert.',
+    );
+    expect(row.querySelector('ion-toggle').textContent.trim()).toBe(
+      'Fotos übernehmen',
+    );
+    await new Promise(requestAnimationFrame);
+    expect(
+      row.querySelector('ion-toggle').getAttribute('aria-description'),
+    ).toBe('Die Kopien werden verkleinert.');
+  });
+
   it('says what stays frozen when the stepper changes', async () => {
     await render();
     await choosePart();

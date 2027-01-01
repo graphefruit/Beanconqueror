@@ -57,7 +57,7 @@ const EVERY_BREW: readonly Entry[] = [
   chosen('Water', ['Tap water'], { water: 'Tap water' }),
   chosen('Vessel', ['Carafe'], { vessel: 'Carafe' }),
   timed('Temperature Time', '0:40', { brew_temperature_time: 40 }),
-  timed('Bloom Time / Pre-infusion', '0:45', { coffee_blooming_time: 45 }),
+  timed('Bloom / pre-infusion', '0:45', { coffee_blooming_time: 45 }),
   typed('Coffee Type', 'Ristretto', { coffee_type: 'Ristretto' }),
   typed('Coffee Concentration', 'strong', { coffee_concentration: 'strong' }),
   typed('Notes', 'Sweet\nand round', { note: 'Sweet\nand round' }),
@@ -78,7 +78,7 @@ const WATER: readonly Entry[] = [
   typed('Amount of water', '300', { brew_quantity: 300 }),
   chosen('Unit of Amount of water', ['ml'], { brew_quantity_type: 'ML' }),
 ];
-const FIRST_DRIP = timed('First drip time', '0:06', {
+const FIRST_DRIP = timed('First drip', '0:06', {
   coffee_first_drip_time: 6,
 });
 const minutes = timed('Brew time', '2:45', { brew_time: 165 });
@@ -117,8 +117,8 @@ const NUMBERS = {
 /** What is measured of an espresso. */
 const MEASURED = [
   'Brew time',
-  'First drip time',
-  'Bloom Time / Pre-infusion',
+  'First drip',
+  'Bloom / pre-infusion',
   'Beverage quantity',
   'Total dissolved solids %',
 ];
@@ -229,12 +229,12 @@ describe('The fields of a brew', () => {
   it('ask for the water of a filter brew and for the first drip of an espresso', async () => {
     const fields = await openNew('V60');
     expect(await fields.names()).toContain('Amount of water');
-    expect(await fields.names()).not.toContain('First drip time');
+    expect(await fields.names()).not.toContain('First drip');
 
     await fields.choose('Preparation', 'Lever');
 
     expect(await fields.shown('Preparation')).toBe('Lever');
-    expect(await fields.names()).toContain('First drip time');
+    expect(await fields.names()).toContain('First drip');
     expect(await fields.names()).not.toContain('Amount of water');
     expect((await form.save()).method_of_preparation).toBe('Lever');
   });

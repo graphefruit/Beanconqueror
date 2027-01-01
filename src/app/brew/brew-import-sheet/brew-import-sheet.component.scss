@@ -19,21 +19,36 @@
   margin-inline: var(--bq-gutter);
 }
 
-.loading {
+// What is loaded with its "Cancel", the bar below both; large text takes the whole line
+// and puts the button last.
+div.loading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--bq-space-3);
-  margin-block: var(--bq-space-4) var(--bq-space-2);
+  gap: 0 var(--bq-space-3);
+  padding-block: calc(var(--bq-space-1) * 2.5) var(--bq-space-4);
 
-  p {
-    margin: 0;
+  .bq-busy-line {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  app-rest-bar {
+    flex: 1 0 100%;
+    margin-block-start: var(--bq-space-2);
   }
 }
 
-ion-progress-bar {
-  width: auto;
-  margin-inline: var(--bq-gutter);
+:host(.large-text) div.loading {
+  .bq-busy-line {
+    flex-basis: 100%;
+  }
+
+  ion-button {
+    flex: 1;
+    order: 1;
+    margin-block-start: var(--bq-space-2);
+  }
 }
 
 .message {
@@ -105,17 +120,25 @@ ion-progress-bar {
   margin-top: var(--bq-space-3);
 
   ion-button {
+    --border-radius: var(--bq-radius-pill);
     flex: 1 1 10rem;
     margin: 0;
   }
 }
 
-// Without a colour Ionic draws outline buttons in its primary, close to the
-// background in dark mode; they are pills in ink, as on the redesigned pages.
-ion-button[fill='outline'] {
-  --color: var(--bq-text-primary);
-  --border-color: var(--bq-text-primary);
-  --border-radius: var(--bq-radius-pill);
+// "Cancel" beside what is loaded and "Load older brews" below the list: a step
+// smaller than a main action.
+ion-button.bq-secondary.quick {
+  --padding-start: calc(var(--bq-space-1) * 2.5);
+  --padding-end: calc(var(--bq-space-1) * 2.5);
+  min-height: var(--bq-touch-target);
+  font-size: 0.9375rem;
+}
+
+// The room of the ring and what is off it, so that the words break alike with it.
+.more ion-button.bq-secondary.quick:not([aria-busy]) {
+  --padding-start: calc(var(--bq-space-1) * 5.75);
+  --padding-end: calc(var(--bq-space-1) * 5.75);
 }
 
 // A touch target that grows with its text, which wraps at large text sizes.
