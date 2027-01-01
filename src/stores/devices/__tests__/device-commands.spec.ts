@@ -94,35 +94,31 @@ describe('DeviceCommands', () => {
       await devices.connect(BluetoothTypes.SCALE);
 
       // Shown, the chooser starts on its title.
-      expect(harness.modal.querySelector).toHaveBeenCalledWith(
-        'app-sheet-head h1',
-      );
       expect(document.activeElement).toBe(title);
       title.remove();
 
+      // From the bottom of a phone, as high as what it holds.
       expect(harness.modalCtrl.create.calls.mostRecent().args).toEqual([
         jasmine.objectContaining({
           componentProps: { bluetoothTypeSearch: BluetoothTypes.SCALE },
+          cssClass: 'bq-sheet',
+          initialBreakpoint: 1,
         }),
       ]);
       expect(harness.modal.onWillDismiss.calls.any()).toBeTrue();
-      // On a phone it fills the screen.
-      expect(
-        harness.modalCtrl.create.calls.mostRecent().args[0].cssClass,
-      ).toBeUndefined();
     });
 
-    it('opens the chooser as a dialog on a tablet', async () => {
+    it('opens the chooser as a dialog where list and detail stand side by side', async () => {
       const layout = TestBed.inject(TabletLayoutService) as {
-        tablet: () => boolean;
+        split: () => boolean;
       };
-      layout.tablet = () => true;
+      layout.split = () => true;
 
       await devices.connect(BluetoothTypes.SCALE);
 
-      expect(
-        harness.modalCtrl.create.calls.mostRecent().args[0].cssClass,
-      ).toEqual(['bq-sheet', 'bq-device-chooser']);
+      const options = harness.modalCtrl.create.calls.mostRecent().args[0];
+      expect(options.cssClass).toBe('bq-sheet');
+      expect(options.breakpoints).toBeUndefined();
     });
 
     it('disconnects the connected scale before it forgets it', async () => {

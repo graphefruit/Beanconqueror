@@ -2,12 +2,18 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { axe, doubleTextSize, expectNoAxeViolations } from './support/axe';
+import { pressHardwareBack } from './support/back-button';
 import { dialogsClosed } from './support/beans';
-import { BREW_TEST_START, openAddBrew } from './support/brew-form';
+import {
+  BREW_TEST_START,
+  brewField,
+  fillBrewField,
+  openAddBrew,
+} from './support/brew-form';
 import { addSanremo } from './support/brew-methods';
 import { startWithFirstBrew } from './support/first-brew';
 import { logPage } from './support/info';
-import { measureLayout } from './support/layout';
+import { measureLayout, measureSheet } from './support/layout';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
@@ -95,6 +101,7 @@ async function searchFindsNothing(page: Page): Promise<void> {
     page.getByRole('button', { name: 'Connect', exact: true }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Close' }).click();
+  await expect(chooser).toHaveCount(0);
 }
 
 /** Nothing scrolls sideways: the page and its content fit the width. */
@@ -479,6 +486,7 @@ test('the device menu of the brew form disconnects and connects devices', async 
   await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
   await page.getByRole('tab', { name: mainTabName('Brews') }).click();
   await openAddBrew(page);
+  await fillBrewField(page, 'Grind Setting', '17.5');
   await page.getByRole('button', { name: 'Brew options' }).click();
 
   const menu = page.locator('app-settings-popover-bluetooth-actions ion-item');
@@ -514,6 +522,11 @@ test('the device menu of the brew form disconnects and connects devices', async 
     'Connect refractometer',
   ]);
   expect(await storedSetting(page, 'temperature_id')()).toBe('');
+
+  // The search lay over the brew, whose values stay.
+  await pressHardwareBack(page);
+  await expect(menu).toHaveCount(0);
+  await expect(brewField(page, 'Grind Setting')).toHaveValue('17.5');
 });
 
 /**
@@ -527,16 +540,23 @@ async function bluetoothOnFindingNothing(page: Page): Promise<void> {
       calls.push(call);
       return Promise.resolve();
     };
+    let scanning = false;
+    const setScanning = (now: boolean) => {
+      scanning = now;
+    };
     Object.defineProperty(window, '__bluetoothCalls', { value: calls });
+    Object.defineProperty(window, '__bluetoothScanning', {
+      get: () => scanning,
+    });
     Object.defineProperty(window, 'ble', {
       configurable: true,
       value: {
-        startScanWithOptions: () => undefined,
+        startScanWithOptions: () => setScanning(true),
         connect: note('connect'),
         autoConnect: note('connect'),
         withPromises: {
           isEnabled: () => Promise.resolve(),
-          stopScan: () => Promise.resolve(),
+          stopScan: () => Promise.resolve(setScanning(false)),
           disconnect: note('disconnect'),
         },
       },
@@ -548,6 +568,15 @@ function bluetoothCalls(page: Page): Promise<string[]> {
   return page.evaluate(
     () =>
       (window as unknown as { __bluetoothCalls: string[] }).__bluetoothCalls,
+  );
+}
+
+/** Whether a scan of the phone runs, which costs battery. */
+function bluetoothScans(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __bluetoothScanning: boolean })
+        .__bluetoothScanning,
   );
 }
 
@@ -654,6 +683,56 @@ test('the known scales come first, picking one only selects it, and one not foun
   await expect(offline).toHaveCount(0);
   await page.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
+});
+
+test('the search is a sheet as high as what it holds; Back, a tap beside it and a swipe end it as Close does', async ({
+  page,
+}) => {
+  // The sign of the search stands still then, so the sheet is measured at rest.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await bluetoothOnFindingNothing(page);
+  await startOnSettings(page, undefined, 'Devices');
+  await openDevicePage(page, 'Scale');
+  const connect = devicePage(page).getByRole('button', {
+    name: 'Connect',
+    exact: true,
+  });
+  const head = page.getByRole('heading', {
+    level: 1,
+    name: 'Search Bluetooth devices',
+  });
+  const ways: Record<string, () => Promise<void>> = {
+    Close: () => page.getByRole('button', { name: 'Close' }).click(),
+    Back: () => pressHardwareBack(page),
+    'a tap beside it': () => page.mouse.click(20, 20),
+    'a swipe': async () => {
+      const { x, y } = (await head.boundingBox())!;
+      await page.mouse.move(x + 20, y + 10);
+      await page.mouse.down();
+      await page.mouse.move(x + 20, y + 400, { steps: 12 });
+      await page.mouse.up();
+    },
+  };
+  for (const [way, end] of Object.entries(ways)) {
+    await connect.click();
+    await startConnectionOver(page);
+    await expect.poll(() => bluetoothScans(page), way).toBe(true);
+    await expect(head).toBeFocused();
+
+    const screen = page.viewportSize()!;
+    const { left, width, top, bottom } = await measureSheet(page);
+    expect([left, width, Math.round(bottom)]).toEqual([
+      0,
+      screen.width,
+      screen.height,
+    ]);
+    expect(bottom - top).toBeLessThan(screen.height / 2);
+
+    await end();
+    await dialogsClosed(page);
+    await expect.poll(() => bluetoothScans(page), way).toBe(false);
+    await expect(connect).toBeVisible();
+  }
 });
 
 function withKnownThermometers(settings: StoredSettings): void {

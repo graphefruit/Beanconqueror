@@ -22,9 +22,9 @@ import {
   IonFooter,
   IonIcon,
   IonItem,
+  IonList,
   IonRadio,
   IonRadioGroup,
-  IonSpinner,
   ModalController,
   Platform,
 } from '@ionic/angular';
@@ -43,10 +43,13 @@ import {
   sleep,
 } from '../../classes/devices';
 import { storedOrReported } from '../../classes/storedOrReported';
+import { BusyMarkComponent } from '../../components/ui/busy-mark/busy-mark.component';
 import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
+import { isInSight } from '../../components/ui/sheet/in-sight';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
+import { PlainListDirective } from '../../directive/plain-list.directive';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
@@ -76,6 +79,7 @@ import {
 } from '../../stores/settings/scale-role-rules';
 import {
   SearchBlocked,
+  SearchProblem,
   toldAnew,
 } from '../../stores/settings/search-blocked-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
@@ -231,6 +235,8 @@ function isKnownKind(
     FormsModule,
     NgTemplateOutlet,
     TranslatePipe,
+    BusyMarkComponent,
+    PlainListDirective,
     SheetEdgeComponent,
     SheetHeadComponent,
     IonContent,
@@ -238,8 +244,8 @@ function isKnownKind(
     IonRadioGroup,
     IonIcon,
     IonItem,
+    IonList,
     IonRadio,
-    IonSpinner,
     IonFooter,
   ],
 })
@@ -374,15 +380,6 @@ export class BluetoothDeviceChooserPopoverComponent
       this.busy()?.step !== 'waiting-start',
   );
 
-  /** Without any of it the card of the new devices would be empty. */
-  public readonly showsNew = computed(
-    () =>
-      this.shownHint() !== undefined ||
-      this.nothingFound() ||
-      this.newDevices().length > 0 ||
-      this.searching(),
-  );
-
   /** Where the search found nothing or could not search, the foot offers to search again. */
   public readonly offersSearch = computed(
     () =>
@@ -465,6 +462,10 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly problemText =
     viewChild<ElementRef<HTMLElement>>('problemText');
 
+  private readonly end = viewChild<ElementRef<HTMLElement>>('end');
+  /** Nothing of the content lies below the foot, else a line tells it. */
+  protected readonly atEnd = isInSight(() => this.end()?.nativeElement);
+
   private readonly textScale = appTextScale();
   /**
    * The foot stays in view up to large text; from there it scrolls with the
@@ -514,7 +515,8 @@ export class BluetoothDeviceChooserPopoverComponent
       }
       this.busy.set(undefined);
     }
-    await this.searchDevices();
+    // Opening asks for no access: what is missing is told first, with its button.
+    await this.searchDevices(() => this.access.read());
   }
 
   private async readLocationNeeded(): Promise<void> {
@@ -538,12 +540,13 @@ export class BluetoothDeviceChooserPopoverComponent
     void this.searchDevices();
   }
 
-  /** Asks for what is missing and returns why the search cannot find devices then. */
-  private async checkAccess(): Promise<SearchBlocked | undefined> {
-    const ask = () => this.access.ask();
+  /** Asks for what is missing, if `look` does, and returns why the search cannot find devices then. */
+  private async checkAccess(
+    look = () => this.access.ask(),
+  ): Promise<SearchBlocked | undefined> {
     const problem = await (this.platform.is('ios')
-      ? this.uiAlert.withLoadingSpinner(ask)
-      : ask());
+      ? this.uiAlert.withLoadingSpinner(look)
+      : look());
     return problem && this.access.told(problem);
   }
 
@@ -656,8 +659,13 @@ export class BluetoothDeviceChooserPopoverComponent
     ],
   }));
 
-  private async searchDevices() {
-    const hint = await this.checkAccess();
+  private async searchDevices(look?: () => Promise<SearchProblem | undefined>) {
+    const attempt = this.attempt;
+    const hint = await this.checkAccess(look);
+    if (attempt !== this.attempt) {
+      // Closed, or a device was picked: a scan from now on would never end or disturb it.
+      return;
+    }
     this.setHint(hint);
     if (hint) {
       this.announce(hint.said);
@@ -1009,9 +1017,10 @@ export class BluetoothDeviceChooserPopoverComponent
         { ...hit, title: named(device) },
         pairing.signal,
       );
-      if (stale()) {
-        return;
-      }
+    }
+    // Closed meanwhile by a swipe or a tap beside it, there is no sheet left to close.
+    if (stale()) {
+      return;
     }
     this.busy.set(undefined);
     await this.close();

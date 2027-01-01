@@ -1,54 +1,97 @@
-// The search as a sheet on the page: the head of a sheet, the devices in
-// cards on the gutter, Close and Connect as pills in a foot of their own.
-
-// Full screen on a phone, the head keeps clear of the status bar.
-:host-context(ion-modal:not(.bq-sheet)) app-sheet-head {
-  padding-top: calc(var(--bq-space-1) + var(--ion-safe-area-top));
-}
+// The search in a sheet: what it does or what went wrong in a frame, the devices as the
+// rows of a sheet, Close and Connect as pills at its foot.
 
 ion-content {
-  --background: var(--bq-surface-page);
   --padding-top: var(--bq-space-1);
-  --padding-bottom: var(--bq-space-6);
-}
-
-.chooser-card {
-  margin: var(--bq-space-3) var(--bq-gutter) 0;
-  padding: var(--bq-space-3) 0 calc(var(--bq-space-1) + var(--bq-space-1) / 2);
-  border: 1px solid var(--bq-card-edge);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
-  color: var(--bq-text-primary);
 }
 
 // Waiting, connecting or a problem: the sentence, then its buttons.
-.chooser-busy,
-.chooser-problem {
-  padding: var(--bq-space-3) var(--bq-space-4);
+.chooser-box {
+  margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-4);
+  padding: calc(var(--bq-space-1) * 3.5) var(--bq-space-4);
+  border: 1px solid var(--bq-border-field);
+  border-radius: var(--bq-radius-card);
+
+  ion-button {
+    --padding-start: calc(var(--bq-space-1) * 2.75);
+    --padding-end: calc(var(--bq-space-1) * 2.75);
+    // As round as a button of one line; a name on two lines makes it higher.
+    --border-radius: calc(var(--bq-button-height) / 2);
+    height: auto;
+    min-height: var(--bq-touch-target);
+    font-size: var(--bq-type-group);
+
+    &::part(native) {
+      line-height: var(--bq-leading-caption);
+    }
+  }
 }
 
-.chooser-title {
-  margin: 0;
-  padding: 0 var(--bq-card-pad) var(--bq-space-1);
-  font-size: var(--bq-type-caption);
+.chooser-busy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bq-space-2) var(--bq-space-3);
   font-weight: 600;
   line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+
+  span {
+    overflow-wrap: anywhere;
+  }
+
+  // The button in a line of its own.
+  &.large {
+    align-items: start;
+
+    ion-button {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
-// The rows of a card, a line between them.
-ion-item {
-  --background: transparent;
-  --padding-start: var(--bq-card-pad);
-  --inner-padding-end: var(--bq-card-pad);
-  --padding-top: var(--bq-space-1);
-  --padding-bottom: var(--bq-space-1);
-  --min-height: var(--bq-space-12);
+// The buttons of a problem side by side while they fit, and filling their line.
+.chooser-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  margin-block-start: calc(var(--bq-space-1) * 2.5);
+
+  ion-button {
+    flex: 1 1 auto;
+  }
+
+  // Where the settings are offered as well, as wide as their words, which begin at one edge.
+  &.at-start ion-button {
+    flex: 0 1 auto;
+    text-align: start;
+
+    &:not(.bq-secondary) {
+      // An outline takes 1 of it.
+      --padding-start: var(--bq-space-3);
+    }
+  }
 }
 
-ion-item + ion-item {
-  border-top: 1px solid var(--bq-border-card);
+// The heads of the devices known and new, a line above the second.
+.bq-section-title {
+  padding-block-start: calc(var(--bq-space-1) * 5);
+
+  section:not(section ~ section) > & {
+    padding-block-start: var(--bq-space-1);
+  }
+
+  section ~ section > & {
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: var(--bq-gutter);
+      height: 1px;
+      background: var(--bq-card-line);
+    }
+  }
 }
 
 // Connected on another phone: its id does not work here on iOS.
@@ -56,41 +99,39 @@ ion-item + ion-item {
   opacity: 0.6;
 }
 
-.chooser-busy ion-spinner,
-.chooser-searching ion-spinner {
-  vertical-align: middle;
-  width: 1.25em;
-  height: 1.25em;
-  margin-inline-end: var(--bq-space-2);
-}
-
-// Ionic cuts a radio label off at one line; the line wraps, a long name ends in "…" (bq-oneline).
-ion-radio::part(label) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 // The short id stays a line of its own below the name.
-.chooser-name,
 .chooser-line {
-  display: block;
-}
-
-.chooser-line {
-  font-size: var(--bq-type-caption);
-  color: var(--bq-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .chooser-hint {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-1);
-  padding: var(--bq-space-1) var(--bq-card-pad) var(--bq-space-2);
+  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+
+  .bq-textlink {
+    // At the column of the title above.
+    margin-inline-start: calc(1.375rem + var(--bq-space-1) * 2.5);
+  }
+}
+
+.chooser-nothing {
+  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-group);
+  line-height: var(--bq-leading-note);
+  color: var(--bq-text-secondary);
+
+  strong {
+    display: block;
+    font-weight: 600;
+    color: var(--bq-text-primary);
+  }
 
   ul {
     margin: 0;
-    padding-inline-start: 1.25em;
+    padding-inline-start: 1.1em;
+  }
+
+  li + li {
+    margin-block-start: calc(var(--bq-space-1) / 2);
   }
 }
 
@@ -128,79 +169,64 @@ ion-radio::part(label) {
 }
 
 // At large text a long word fills the line and needs its hyphen.
-.chooser-why-large {
+.chooser-why.large {
   hyphens: auto;
 }
 
-.chooser-settings {
-  align-self: flex-start;
-  // At the column of the title above.
-  margin-inline-start: calc(1.375rem + var(--bq-space-1) * 2.5);
-}
-
-// The buttons of a problem on one line, whatever their kind.
-.chooser-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-
-  // In px, so that large text keeps the width for its long words.
-  ion-button {
-    --padding-start: var(--bq-space-3);
-    --padding-end: var(--bq-space-3);
-    letter-spacing: normal;
-
-    &::part(native) {
-      line-height: var(--bq-leading-caption);
-    }
-  }
-
-  .chooser-settings {
-    align-self: auto;
-    margin-inline: var(--bq-space-2);
-  }
+.chooser-problem .chooser-why {
+  gap: var(--bq-space-3);
 }
 
 .chooser-searching {
   display: flex;
   align-items: center;
-  min-height: var(--bq-touch-target);
+  gap: var(--bq-space-3);
+  min-height: var(--bq-row-height);
   margin: 0;
-  padding: 0 var(--bq-card-pad);
+  padding-inline: var(--bq-gutter);
   color: var(--bq-text-secondary);
 }
 
-// Close and Connect side by side, each half the width; at large text they
-// stay side by side, so the devices keep room above a fixed foot.
+// Nothing stands there yet: the logo with the word below it.
+.chooser-searching.alone {
+  flex-direction: column;
+  padding-block: calc(var(--bq-space-1) * 5);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+}
+
+// Close and Connect side by side, each half the width.
 .chooser-foot {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-2);
-  padding: var(--bq-space-3) var(--bq-gutter)
-    calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
-  border-top: 1px solid var(--bq-border-card);
-  background: var(--bq-surface-page);
+  padding: var(--bq-space-4) var(--bq-gutter)
+    max(
+      calc(var(--bq-space-1) * 1.5),
+      calc(var(--bq-space-6) - var(--bq-sheet-inset))
+    );
+
+  &.more::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 1px;
+    background: var(--bq-card-line);
+  }
 
   ion-button {
+    // Room for "Search again" on one line, half as wide as the narrowest phone.
+    --padding-start: calc(var(--bq-space-1) * 2.5);
+    --padding-end: calc(var(--bq-space-1) * 2.5);
     flex: 1 1 5.5em;
     // A name on two lines makes both buttons higher.
     height: auto;
-    min-height: var(--bq-space-12);
-    margin: 0;
-    --padding-top: calc(var(--bq-space-1) * 1.75);
-    --padding-bottom: calc(var(--bq-space-1) * 1.75);
-    --padding-start: var(--bq-card-pad);
-    --padding-end: var(--bq-card-pad);
 
     &::part(native) {
       line-height: var(--bq-leading-caption);
     }
   }
-}
-
-// Scrolling with the devices, the foot stands below them without its line.
-ion-content .chooser-foot {
-  margin-top: var(--bq-space-6);
-  border-top: 0;
-  background: none;
 }

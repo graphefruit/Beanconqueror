@@ -1,99 +1,101 @@
-<!-- The head of a sheet; Close is in the foot, so the head ends in searching again. -->
+<!-- Close is in the foot, so the head ends in searching again. -->
 <app-sheet-head [title]="'SEARCH_BLUETOOTH_DEVICES' | translate" [closable]="false"
   actionIcon="refresh-outline" [actionName]="'A11Y.SEARCH_DEVICES_AGAIN' | translate" (acted)="research()" />
 <ion-content>
   <app-sheet-edge />
 
   @if (busy(); as busy) {
-    <div class="chooser-card chooser-busy">
-      <div class="field-label ion-padding-bottom">
-        <ion-spinner name="crescent" aria-hidden="true" />
-        <span>{{ busyKey() | translate: { name: busy.title } }}</span>
-      </div>
-      <ion-button (click)="cancel()" fill="outline" color="accent" size="small" tappable>{{ "CANCEL" | translate }}</ion-button>
+    <div class="chooser-box chooser-busy" [class.large]="footScrolls()">
+      <app-busy-mark />
+      <span>{{ busyKey() | translate: { name: busy.title } }}</span>
+      <ion-button class="bq-secondary" (click)="cancel()" fill="outline" tappable>{{ "CANCEL" | translate }}</ion-button>
     </div>
   }
 
   @if (problemNames(); as names) {
-    <div class="chooser-card chooser-problem" role="alertdialog" aria-labelledby="chooser-problem-text">
-        <div #problemText id="chooser-problem-text" tabindex="-1" class="field-label ion-padding-bottom">
-          @if (problem()?.blocked; as reason) {
-            <ng-container [ngTemplateOutlet]="why" [ngTemplateOutletContext]="{ $implicit: reason }" />
-          } @else {
-            {{ problemKey() | translate: { name: names.device } }}
-          }
-        </div>
-        <div class="chooser-actions">
+    <div class="chooser-box chooser-problem" role="alertdialog" aria-labelledby="chooser-problem-text">
+      <div #problemText id="chooser-problem-text" tabindex="-1">
+        @if (problem()?.blocked; as reason) {
+          <ng-container [ngTemplateOutlet]="why" [ngTemplateOutletContext]="{ title: reason.title | translate, text: reason.text | translate }" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="why" [ngTemplateOutletContext]="{ title: problemKey() | translate: { name: names.device } }" />
+        }
+      </div>
+      <div class="chooser-actions" [class.at-start]="problem()?.blocked">
         @if (canRetry()) {
-          <ion-button (click)="tryAgain()" color="accent" size="small" tappable>{{ problem()?.blocked?.button ?? "BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN" | translate }}</ion-button>
+          <ion-button class="bq-primary" (click)="tryAgain()" color="accent" tappable>{{ problem()?.blocked?.button ?? "BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN" | translate }}</ion-button>
         }
-        <ng-container [ngTemplateOutlet]="settingsToo" [ngTemplateOutletContext]="{ $implicit: problem()?.blocked }" />
+        @if (problem()?.blocked?.settingsToo && access.settingsReachable()) {
+          <ion-button class="bq-text" (click)="access.openSettings()" fill="clear" tappable>{{ "SCAN_OPEN_SETTINGS" | translate }}</ion-button>
+        }
         @if (names.previous; as previous) {
-          <ion-button (click)="reconnectPrevious()" fill="outline" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.RECONNECT_PREVIOUS" | translate: { name: previous } }}</ion-button>
+          <ion-button class="bq-secondary" (click)="reconnectPrevious()" fill="outline" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.RECONNECT_PREVIOUS" | translate: { name: previous } }}</ion-button>
         }
-        <ion-button (click)="cancel()" fill="clear" color="accent" size="small" tappable>{{ (canRetry() ? "CANCEL" : "OK") | translate }}</ion-button>
-        </div>
+        <ion-button class="bq-text" (click)="cancel()" fill="clear" tappable>{{ (canRetry() ? "CANCEL" : "OK") | translate }}</ion-button>
+      </div>
     </div>
   }
 
   @if (knownDevices().length > 0) {
-    <section class="chooser-card">
-        <h2 class="chooser-title">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h2>
-        <!-- The radio group replaces aria-labelledby on each render, aria-label stays. -->
-        <ion-radio-group [attr.aria-label]="'BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES' | translate" [(ngModel)]="deviceSelection">
-        @for (device of knownDevices(); track device.id) {
-          <ion-item lines="none" tappable [class.chooser-other-phone]="device.status === 'other-phone'">
-            <!-- Name, then the end of the id and a word only where the device is not just unseen. -->
-            <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
-              <span class="chooser-name device-name bq-oneline" [title]="device.title">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.lead }}@if (device.word) {<span class="bq-state-word">{{ device.word }}</span>}</span>
-            </ion-radio>
-          </ion-item>
-        }
-        </ion-radio-group>
+    <section>
+      <h2 class="bq-section-title">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h2>
+      <!-- The radio group replaces aria-labelledby on each render, aria-label stays. -->
+      <ion-radio-group [attr.aria-label]="'BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES' | translate" [(ngModel)]="deviceSelection">
+        <ion-list class="bq-rows bq-choice" inset plainList>
+          @for (device of knownDevices(); track device.id) {
+            <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: device }" />
+          }
+        </ion-list>
+      </ion-radio-group>
     </section>
   }
 
-  @if (showsNew()) {
-  <section class="chooser-card">
-      @if (knownDevices().length > 0) {
-        <h2 class="chooser-title">{{ "BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES" | translate }}</h2>
+  <!-- Bluetooth off or not allowed: only the finding, no "Searching" and no "nothing found". -->
+  @if (shownHint(); as hint) {
+    <div class="chooser-hint">
+      <ng-container [ngTemplateOutlet]="why" [ngTemplateOutletContext]="{ title: hint.title | translate, text: hint.text | translate }" />
+      @if (hint.settingsToo && access.settingsReachable()) {
+        <!-- Quiet beside the button of the reason, as the settings of the app may help as well. -->
+        <button type="button" class="bq-textlink" (click)="access.openSettings()">{{ "SCAN_OPEN_SETTINGS" | translate }}</button>
       }
-      <!-- Bluetooth off or not allowed: only the finding, no "Searching" and no "nothing found". -->
-      @if (shownHint(); as hint) {
-        <div class="chooser-hint">
-          <ng-container [ngTemplateOutlet]="why" [ngTemplateOutletContext]="{ $implicit: hint }" />
-          <ng-container [ngTemplateOutlet]="settingsToo" [ngTemplateOutletContext]="{ $implicit: hint }" />
-        </div>
-      }
-      @if (nothingFound()) {
-        <div class="chooser-hint chooser-nothing field-label">
-          <strong>{{ nothingFoundTips().title | translate }}</strong>
-          <ul>
-            @for (tip of nothingFoundTips().tips; track tip) {
-              <li>{{ tip | translate }}</li>
-            }
-          </ul>
-        </div>
-      }
-      @if (newDevices().length > 0) {
-        <ion-radio-group class="chooser-new-devices" [attr.aria-label]="knownDevices().length > 0 ? ('BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES' | translate) : null" [(ngModel)]="deviceSelection">
-        @for (device of newDevices(); track device.id) {
-          <ion-item lines="none" tappable>
-            <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
-              <span class="chooser-name device-name bq-oneline" [title]="device.title">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.lead }}@if (device.word) {<span class="bq-state-word">{{ device.word }}</span>}</span>
-            </ion-radio>
-          </ion-item>
-        }
-        </ion-radio-group>
-      }
-      @if (searching()) {
-        <p class="chooser-searching">
-          <ion-spinner name="crescent" aria-hidden="true" />
-          <span>{{ "BLUETOOTH_DEVICE_CHOOSER.SEARCHING" | translate }}</span>
-        </p>
-      }
-  </section>
+    </div>
   }
+  @if (nothingFound()) {
+    <div class="chooser-nothing">
+      <strong>{{ nothingFoundTips().title | translate }}</strong>
+      <ul>
+        @for (tip of nothingFoundTips().tips; track tip) {
+          <li>{{ tip | translate }}</li>
+        }
+      </ul>
+    </div>
+  }
+  @if (newDevices().length > 0) {
+    <section>
+      @if (knownDevices().length > 0) {
+        <h2 class="bq-section-title">{{ "BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES" | translate }}</h2>
+      }
+      <ion-radio-group class="chooser-new-devices" [attr.aria-label]="'BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES' | translate" [(ngModel)]="deviceSelection">
+        <ion-list class="bq-rows bq-choice" inset plainList>
+          @for (device of newDevices(); track device.id) {
+            <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: device }" />
+          }
+        </ion-list>
+      </ion-radio-group>
+    </section>
+  }
+  @if (searching()) {
+    @let listed = knownDevices().length + newDevices().length > 0;
+    <p class="chooser-searching" [class.alone]="!listed">
+      @if (listed) {
+        <app-busy-mark />
+      } @else {
+        <app-busy-mark look="logo" size="large" />
+      }
+      <span>{{ "BLUETOOTH_DEVICE_CHOOSER.SEARCHING" | translate }}</span>
+    </p>
+  }
+  <span #end></span>
 
   <!-- At large text the foot scrolls with the devices, which would else have little room. -->
   @if (footScrolls()) {
@@ -106,33 +108,37 @@
   </ion-footer>
 }
 
+<!-- Name, then the end of the id and a word only where the device is not just unseen. -->
+<ng-template #row let-device>
+  <ion-item tappable [class.chooser-other-phone]="device.status === 'other-phone'">
+    <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
+      <span class="label chooser-name device-name bq-oneline" [title]="device.title">{{ device.title }}</span>&ngsp;<span class="hint chooser-line" aria-hidden="true">{{ device.lead }}@if (device.word) {<span class="bq-state-word">{{ device.word }}</span>}</span>
+    </ion-radio>
+  </ion-item>
+</ng-template>
+
 <ng-template #foot>
-  <div class="chooser-foot">
-    <ion-button class="bq-secondary" (click)="close()" fill="outline" expand="block" tappable>{{"CLOSE" | translate}}</ion-button>
+  <div class="chooser-foot" [class.more]="!footScrolls() && !atEnd()">
+    <ion-button class="bq-secondary" (click)="close()" fill="outline" tappable>{{"CLOSE" | translate}}</ion-button>
     <!-- Where the search found nothing or could not search, searching again replaces the locked Connect. -->
     @if (offersSearch()) {
-      <ion-button class="bq-primary chooser-research" (click)="searchAgain()" color="accent" expand="block" tappable>{{ searchHint()?.button ?? "BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN" | translate }}</ion-button>
+      <ion-button class="bq-primary chooser-research" (click)="searchAgain()" color="accent" tappable>{{ searchHint()?.button ?? "BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN" | translate }}</ion-button>
     } @else {
       <!-- While the problem card shows, its "Try again" is the one filled button. -->
-      <ion-button [class.bq-primary]="!problem()" [class.bq-secondary]="problem()" (click)="connect()" [disabled]="connectDisabled()" [color]="problem() ? undefined : 'accent'" expand="block" [fill]="problem() ? 'outline' : 'solid'" tappable>{{ (switching() ? "BLUETOOTH_DEVICE_CHOOSER.SWITCH_DEVICE_BUTTON" : "CONNECT") | translate }}</ion-button>
+      <ion-button [class.bq-primary]="!problem()" [class.bq-secondary]="problem()" (click)="connect()" [disabled]="connectDisabled()" [color]="problem() ? undefined : 'accent'" [fill]="problem() ? 'outline' : 'solid'" tappable>{{ (switching() ? "BLUETOOTH_DEVICE_CHOOSER.SWITCH_DEVICE_BUTTON" : "CONNECT") | translate }}</ion-button>
     }
   </div>
 </ng-template>
 
-<!-- Why nothing can be searched. -->
-<ng-template #why let-reason>
-  <div class="chooser-why" [class.chooser-why-large]="footScrolls()">
+<!-- Why nothing can be searched or was not connected. -->
+<ng-template #why let-title="title" let-text="text">
+  <div class="chooser-why" [class.large]="footScrolls()">
     <ion-icon name="warning-outline" aria-hidden="true" />
     <div>
-      <strong>{{ reason.title | translate }}</strong>
-      <p>{{ reason.text | translate }}</p>
+      <strong>{{ title }}</strong>
+      @if (text) {
+        <p>{{ text }}</p>
+      }
     </div>
   </div>
-</ng-template>
-
-<!-- Quiet beside the button of the reason, where the settings of the app may help as well. -->
-<ng-template #settingsToo let-reason>
-  @if (reason?.settingsToo && access.settingsReachable()) {
-    <button type="button" class="bq-textlink chooser-settings" (click)="access.openSettings()">{{ "SCAN_OPEN_SETTINGS" | translate }}</button>
-  }
 </ng-template>

@@ -484,9 +484,10 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       fake.hasBluetoothPermission.and.resolveTo(false);
       const chooser = await openChooser();
       expect(chooser.searchHint()?.action).toBe('ask');
-      expect(showMessage).toHaveBeenCalledTimes(1);
+      // Opening the search asks nothing.
+      expect(showMessage).not.toHaveBeenCalled();
 
-      // Asked again with a press, and refused for good.
+      // Asked with a press, and refused for good.
       fake.requestBluetoothPermissions.and.callFake(() => {
         fake.permissionAskable.and.resolveTo(false);
         return Promise.resolve(false);
@@ -509,7 +510,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       expect(openSettings).toHaveBeenCalledTimes(1);
       expect(chooser.searchHint()).toBeUndefined();
       expect(scans.length).toBe(before + 1);
-      expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(2);
+      expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(1);
     }),
   );
 
@@ -526,7 +527,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
 
       expect(chooser.searchHint()?.action).toBe('settings');
       expect(scans.length).toBe(before);
-      expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(1);
+      expect(fake.requestBluetoothPermissions).not.toHaveBeenCalled();
     }),
   );
 
@@ -537,7 +538,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       fake.connectedAsOther.and.returnValue({ id: 'ff', type: 'X', name: '' });
       const chooser = await openChooser(BluetoothTypes.PRESSURE);
 
-      expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(1);
+      expect(fake.requestBluetoothPermissions).not.toHaveBeenCalled();
       expect(scans.length).toBe(0);
       expect(chooser.newDevices().map((device) => device.id)).toEqual(['ff']);
       expect(chooser.searchHint()?.action).toBe('ask');
@@ -792,6 +793,39 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       connections[0]('connected');
       await drainMicrotasks();
       expect(connected).not.toHaveBeenCalled();
+      expect(dismiss).not.toHaveBeenCalled();
+    }),
+  );
+
+  it('starts no scan when it is closed before the access is known', async () => {
+    const chooser = chooserFor();
+    void chooser.ngOnInit();
+    chooser.ngOnDestroy();
+    await drainMicrotasks();
+
+    expect(scans.length).toBe(0);
+  });
+
+  it(
+    'closes no sheet when it was swiped away while the connected device was stored',
+    withClock(async () => {
+      let stored: (done: boolean) => void;
+      connected.and.returnValue(
+        new Promise<boolean>((resolve) => (stored = resolve)),
+      );
+      const chooser = await openChooser();
+      scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await pick(chooser, NEW_ID);
+      connections[0]('connected');
+      await drainMicrotasks();
+
+      chooser.ngOnDestroy();
+      stored(true);
+      await drainMicrotasks();
+
+      // The device is the one in use all the same.
+      expect(connected).toHaveBeenCalledTimes(1);
+      expect(fake.useScale).toHaveBeenCalledWith(NEW_ID);
       expect(dismiss).not.toHaveBeenCalled();
     }),
   );
