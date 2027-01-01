@@ -7,11 +7,8 @@ const roles = (entries: readonly { role: WATER_ACTION }[]) =>
 const groups = (entries: { role: WATER_ACTION }[][]) => entries.map(roles);
 
 describe('waterCardBar', () => {
-  it('offers edit and details, the main action of a water, never deleting', () => {
-    expect(roles(waterCardBar({ finished: false }))).toEqual([
-      A.EDIT,
-      A.DETAIL,
-    ]);
+  it('offers edit, never deleting', () => {
+    expect(roles(waterCardBar({ finished: false }))).toEqual([A.EDIT]);
   });
 
   it('offers edit and restoring for an archived water', () => {

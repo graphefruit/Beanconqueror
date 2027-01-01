@@ -7,28 +7,26 @@ import {
   output,
 } from '@angular/core';
 
-import moment from 'moment';
-
+import { CardActionsComponent } from '../../../components/ui/card-actions/card-actions.component';
 import {
-  CardAction,
-  CardActionsComponent,
-} from '../../../components/ui/card-actions/card-actions.component';
-import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
+  CardValue,
+  CardValuesComponent,
+} from '../../../components/ui/card-values/card-values.component';
+import {
+  ListRowComponent,
+  SublineGroup,
+} from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { AppClock } from '../../../stores/core/app-clock';
-import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
+import { preparationCardFacts } from '../../../stores/preparations/preparation-card-rules';
 import {
-  preparationCardFacts,
-  preparationLastUsed,
-  spokenFormats,
-  spokenName,
-} from '../../../stores/preparations/preparation-card-rules';
+  cardKeys,
+  EquipmentWording,
+  saidAfterName,
+} from '../../equipment/equipment-wording';
 import { PreparationMenu } from '../preparation-menu';
 
 const MACHINE_STATE_KEYS = {
@@ -38,22 +36,31 @@ const MACHINE_STATE_KEYS = {
 } as const;
 
 /**
- * The card of a method: its picture, name and in one line its style,
- * or its machine with the state the menu learned, its brews and last use.
- * Opened, its tools follow, then Edit · Brew (Barista, Restore) · "…" as
- * the last line. A long press opens the sheet of "…" as well. Screen readers
- * reach the sheet by "…" only: a web view gives an element no named actions.
- * The page carries out the actions.
+ * The card of a method: its picture, the name, below it its style, or its
+ * machine with the state the menu learned, then at their fixed places its
+ * brews and last use. Opened, its tools and whether it has fields of its own
+ * follow, then the row to all details and Edit · Brew (Barista, Restore) ·
+ * "…" as the last line. A long press opens the sheet of "…" as well. Screen
+ * readers reach the sheet by "…" only: a web view gives an element no named
+ * actions. The page carries out the actions.
  */
 @Component({
   selector: 'app-preparation-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './preparation-card.component.scss',
+  styleUrls: [
+    '../../equipment/equipment-card.scss',
+    './preparation-card.component.scss',
+  ],
   host: {
     '[attr.data-preparation]': 'preparation().config.uuid',
     '[class.lifted]': 'menuOpen()',
   },
-  imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
+  imports: [
+    ListRowComponent,
+    CardActionsComponent,
+    CardValuesComponent,
+    ThumbComponent,
+  ],
   template: `
     <app-list-row
       leadFill
@@ -73,12 +80,22 @@ const MACHINE_STATE_KEYS = {
         [image]="facts().picture.image"
         [photo]="facts().picture.photo"
       />
-      <!-- The list row shows it only on an open card. -->
-      @if (tools()) {
-        <p bqExtra class="tools">{{ tools() }}</p>
+      @if (places(); as values) {
+        <app-card-values
+          bqValues
+          [places]="2"
+          labels="before"
+          [values]="values"
+        />
+      }
+      <!-- Projected content is built even where it is not shown: only on an
+           open card. -->
+      @if (expanded() && extras().length > 0) {
+        <app-card-values bqExtra [values]="extras()" />
       }
       @if (expanded()) {
         <app-card-actions
+          details
           [actions]="bar()"
           [name]="preparation().name"
           [menuOpen]="menuOpen()"
@@ -91,7 +108,7 @@ const MACHINE_STATE_KEYS = {
 })
 export class PreparationCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
-  private readonly today = inject(AppClock).today;
+  private readonly words = inject(EquipmentWording);
   /** What the menu learned of the machines. */
   private readonly powers = inject(PreparationMenu).powers;
 
@@ -101,13 +118,10 @@ export class PreparationCardComponent {
   /** Beside the detail on a wide tablet: the head chooses, the shown one is current. */
   public readonly current = input<boolean | undefined>(undefined);
   public readonly toggled = output<void>();
-  /** A button of an opened card: its role. */
+  /** A key of an opened card: its role. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
-
-  private readonly language = appLanguage();
-  private readonly t = appText();
 
   protected readonly facts = computed(() =>
     preparationCardFacts(
@@ -121,84 +135,100 @@ export class PreparationCardComponent {
     () => `preparation-${this.preparation().config.uuid}-actions`,
   );
 
-  protected readonly bar = computed((): CardAction[] =>
-    preparationBar(this.preparation()).map((entry) => ({
-      id: entry.role,
-      label: entry.translationKey,
-    })),
+  protected readonly bar = computed(() =>
+    cardKeys(preparationBar(this.preparation())),
   );
-
-  /** "Sanremo YOU · Standby", else the style: "Pourover". */
-  private readonly lead = computed((): string[] => {
-    const facts = this.facts();
-    if (!facts.machine) {
-      return [this.t(facts.styleKey)];
-    }
-    const machine = this.t(`PREPARATION_DEVICE.TYPE.${facts.machine}`);
-    return facts.machineState
-      ? [machine, this.t(MACHINE_STATE_KEYS[facts.machineState])]
-      : [machine];
-  });
-
-  private readonly dateFormats = computed(() => ({
-    date: this.t('PREPARATION_LIST_DATE'),
-    withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
-  }));
-  private readonly lastUsed = computed(() =>
-    preparationLastUsed(
-      this.facts().lastAt,
-      (key) => this.t(key),
-      this.dateFormats(),
-      moment(this.today()),
-    ),
-  );
-  /** The same with the month written out, for a screen reader. */
-  private readonly lastUsedSaid = computed(() =>
-    preparationLastUsed(
-      this.facts().lastAt,
-      (key) => this.t(key),
-      spokenFormats(this.dateFormats()),
-      moment(this.today()),
-    ),
-  );
-
-  /** "412 brews", nothing without one. */
-  private readonly brews = computed(() => {
-    const brews = this.facts().brews;
-    if (brews === 0) {
-      return undefined;
-    }
-    const text = countKey('PREPARATION_LIST_BREWS', brews, this.language());
-    return this.t(text.key, {
-      count: numberText(brews, this.language(), { max: 0 }),
-    });
-  });
 
   /**
-   * One line beside the tile: "Pourover · 412 brews · today"; the
-   * list row breaks it only between whole parts.
+   * "Sanremo YOU · ○ Standby", else the style, "Pourover". A method named
+   * as its machine does not repeat it.
    */
-  protected readonly subtitle = computed((): string[] =>
-    [...this.lead(), this.brews(), this.lastUsed()].filter(
-      (part): part is string => !!part,
-    ),
-  );
+  protected readonly subtitle = computed((): SublineGroup[] => {
+    const { machine, machineState, styleKey } = this.facts();
+    const { t } = this.words;
+    const line = (piece: string) => ({ pieces: [piece], unit: '' });
+    if (!machine) {
+      return [line(t(styleKey))];
+    }
+    const name = t(`PREPARATION_DEVICE.TYPE.${machine}`);
+    return [
+      ...(name === this.preparation().name ? [] : [line(name)]),
+      ...(machineState
+        ? [
+            {
+              ...line(t(MACHINE_STATE_KEYS[machineState])),
+              lamp: machineState === 'on',
+            },
+          ]
+        : []),
+    ];
+  });
 
-  protected readonly tools = computed(() => {
-    const tools = this.facts().tools;
-    return tools.length > 0
-      ? this.t('PREPARATION_LIST_TOOLS', { tools: tools.join(', ') })
-      : '';
+  /** The brews and the last use; nothing for a method never used. */
+  protected readonly places = computed((): CardValue[] | undefined => {
+    const { brews, lastAt } = this.facts();
+    return brews === 0
+      ? undefined
+      : [
+          this.words.brewsPlace(brews),
+          {
+            key: 'used',
+            label: this.words.t('EQUIPMENT_CARD_LAST_USED'),
+            shown: this.words.lastUsed(lastAt, true)?.shown ?? '',
+          },
+        ];
+  });
+
+  /** What only an opened card shows. */
+  protected readonly extras = computed((): CardValue[] => {
+    const { t } = this.words;
+    const { tools, lastAt } = this.facts();
+    const used = this.words.lastUsed(lastAt);
+    const isShortened =
+      used?.shown !== this.words.lastUsed(lastAt, true)?.shown;
+    return [
+      ...(tools.length > 0
+        ? [
+            {
+              key: 'tools',
+              label: t('PREPARATION_TOOLS'),
+              shown: tools.join(', '),
+              wide: true,
+            },
+          ]
+        : []),
+      ...(this.preparation().use_custom_parameters
+        ? [
+            {
+              key: 'fields',
+              label: t('PREPARATION_DETAIL_FIELDS'),
+              shown: t('PREPARATION_CARD_OWN_FIELDS'),
+            },
+          ]
+        : []),
+      ...(used && isShortened
+        ? [
+            {
+              key: 'used',
+              label: t('LAST_USE'),
+              shown: used.shown,
+              spoken: used.said,
+            },
+          ]
+        : []),
+    ];
   });
 
   /** Said after the name, one stop per card. */
   protected readonly said = computed(() => {
-    const name = spokenName([
-      ...this.lead(),
-      this.brews(),
-      this.lastUsedSaid(),
-      this.facts().archived ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,
+    const { t } = this.words;
+    const { brews, lastAt, archived } = this.facts();
+    const used = this.words.lastUsed(lastAt);
+    return saidAfterName([
+      ...this.subtitle().map(({ pieces }) => pieces[0]),
+      brews > 0 && this.words.brews(brews),
+      used && t('MILL_CARD_SAY_LAST', { date: used.said }),
+      archived && t('PREPARATION_LIST_IN_ARCHIVE'),
     ]);
-    return name ? `, ${name}` : '';
   });
 }

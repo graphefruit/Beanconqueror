@@ -168,4 +168,13 @@
   .end .pill {
     flex: 1;
   }
+
+  // A word too long beside "…" takes the whole line instead of breaking.
+  .filled .end {
+    flex-wrap: wrap;
+
+    .pill {
+      flex: 1 1 auto;
+    }
+  }
 }

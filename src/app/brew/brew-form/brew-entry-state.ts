@@ -18,12 +18,11 @@ import { fieldsWith, storedOne } from '../../../stores/brews/brew-choice-rules';
 import type {
   AskedSources,
   HeldEntry,
+  HeldRule,
   HeldSources,
   InSession,
-  NextHeld,
 } from '../../../stores/brews/brew-entry-held';
 import { changeFacts } from '../../../stores/brews/brew-entry-held-change-rules';
-import { isUntold } from '../../../stores/brews/brew-entry-held-choice-rules';
 import {
   afterEvent,
   keptAt,
@@ -68,9 +67,6 @@ import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewFormSources } from './brew-form-sources';
 import { FormClocks } from './form-clocks';
 import { toldBy, type MachineOfBrew } from './form-machine';
-
-/** A rule for a brew that is held; undefined where there is nothing to do, or not now. */
-type Rule = (held: HeldEntry, sources: HeldSources) => NextHeld | undefined;
 
 const NO_SHOT: Measured = { time: { seconds: 0, milliseconds: 0 } };
 
@@ -131,8 +127,6 @@ export class BrewEntryState {
   public readonly keptAt = computed(() => this.now().keptAt);
   /** What the brew was to begin with at its machine is not there any more. */
   public readonly isChoiceGone = computed(() => this.now().isChoiceGone);
-  /** Nobody has been told yet what the last bean, method, grinder or source has changed. */
-  public readonly isUntold = computed(() => isUntold(this.now()));
   /** What a brew with this method and grinder is asked for, see `shownFields()`. */
   public readonly fields = computed(() =>
     withShotTime(
@@ -214,17 +208,25 @@ export class BrewEntryState {
       : NO_SHOT;
   }
 
-  /** What the last choice is told from; `now` is what the form shows of the brew. */
+  /** What the last choice is told from; `now` is what the form shows of the brew, or would. */
   public changeFacts(
     now: BrewMoment,
     equipment: EquipmentSources,
+    held = this.now(),
   ): ChangeFacts | undefined {
-    const sources = { ...this.asked(), equipment };
-    return changeFacts(this.now(), this.measured(), now, sources);
+    return changeFacts(held, this.measured(), now, {
+      ...this.asked(),
+      equipment,
+    });
+  }
+
+  /** The brew as a rule would leave it, which changes nothing; undefined as in change(). */
+  public after(rule: HeldRule): HeldEntry | undefined {
+    return rule(this.now(), this.sources())?.held;
   }
 
   /** Runs a rule on the brew. False where it does not hold now, or the session refuses. */
-  public change(rule: Rule): boolean {
+  public change(rule: HeldRule): boolean {
     return untracked(() => {
       const next = rule(this.now(), this.sources());
       if (!next || (next.session && !this.putIn(next.session))) {

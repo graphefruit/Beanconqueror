@@ -194,6 +194,16 @@ export function weightOnlyName(grams: number): string {
   return `${grams} g`;
 }
 
+/** Whether a vessel has no name of its own, as one the data update named by its weight. */
+export function isUnnamedVessel(vessel: {
+  readonly name?: unknown;
+  readonly weight?: unknown;
+}): boolean {
+  const weight = vesselGrams(vessel);
+  const name = typeof vessel.name === 'string' ? vessel.name.trim() : '';
+  return name === '' || (weight > 0 && name === weightOnlyName(weight));
+}
+
 /** A vessel as it is shown: its name, and its empty weight with "g" or ''. */
 export interface VesselLabel {
   readonly name: string;
@@ -211,10 +221,10 @@ export function vesselLabel(
   grams: (value: number) => string,
 ): VesselLabel {
   const weight = vesselGrams(vessel);
-  const name = typeof vessel.name === 'string' ? vessel.name.trim() : '';
-  if (weight > 0 && (name === '' || name === weightOnlyName(weight))) {
+  if (weight > 0 && isUnnamedVessel(vessel)) {
     return { name: grams(weight), weight: '' };
   }
+  const name = typeof vessel.name === 'string' ? vessel.name.trim() : '';
   return { name, weight: weight > 0 ? grams(weight) : '' };
 }
 

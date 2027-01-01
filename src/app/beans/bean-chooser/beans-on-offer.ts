@@ -28,9 +28,6 @@ import { countKey } from '../../../stores/core/count-key';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BeanChoiceFilter } from './bean-choice-filter';
 
-/** What the chooser is told; whether the app keeps frozen beans apart is a setting. */
-type Offer = Omit<BeanOffer, 'withFrozen'>;
-
 /** The groups below the beans in stock, folded until somebody asks for them. */
 const FOLDED = [
   {
@@ -57,15 +54,12 @@ export class BeansOnOffer {
   private readonly t = appText();
   private readonly language = appLanguage();
 
-  // Each apart, so that any other setting sorts no bean anew.
-  private readonly isFreezing = computed(
-    () => this.settings().freeze_coffee_beans,
-  );
+  // Apart, so that any other setting sorts no bean anew.
   private readonly dateFormat = computed(() => this.settings().date_format);
 
-  private readonly asked = signal<Signal<Offer> | undefined>(undefined);
+  private readonly asked = signal<Signal<BeanOffer> | undefined>(undefined);
   private readonly offer = computed(
-    (): Offer =>
+    (): BeanOffer =>
       this.asked()?.() ?? { chosen: [], excluded: [], withArchive: false },
   );
 
@@ -73,10 +67,7 @@ export class BeansOnOffer {
   public readonly isSearching = computed(() => this.query().trim() !== '');
 
   public readonly all = computed(() =>
-    offeredBeans(this.beanStore.entries(), {
-      ...this.offer(),
-      withFrozen: this.isFreezing(),
-    }),
+    offeredBeans(this.beanStore.entries(), this.offer()),
   );
   private readonly named = computed(() => beansByName(this.all()));
   private readonly found = computed(() => this.passing(this.filter.listing()));
@@ -154,7 +145,7 @@ export class BeansOnOffer {
     };
   });
 
-  public follow(offer: Signal<Offer>): void {
+  public follow(offer: Signal<BeanOffer>): void {
     this.asked.set(offer);
   }
 

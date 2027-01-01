@@ -55,6 +55,14 @@
             @case ('photos') {
               <photo-view [data]="data()" />
             }
+            @case ('equipment') {
+              @if (group.values.length > 0) {
+                <app-card-values [values]="group.values" (opened)="open($event)" />
+              }
+              @if (source(); as from) {
+                <app-brew-source-row [source]="from" (opened)="openSource($event)" />
+              }
+            }
             @default {
               <app-card-values [values]="group.values" (opened)="open($event)" />
             }

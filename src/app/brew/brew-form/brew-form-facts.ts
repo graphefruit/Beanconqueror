@@ -4,6 +4,7 @@ import moment from 'moment';
 
 import type { Measured } from '../../../brew-session/brew-session';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import type { IMill } from '../../../interfaces/mill/iMill';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
@@ -37,6 +38,8 @@ import {
 } from '../../../stores/brews/grind-step-rules';
 import type { GrindChoice } from '../../../stores/brews/prefill-rules';
 import { AppClock } from '../../../stores/core/app-clock';
+import type { DeepReadonly } from '../../../stores/core/read-only';
+import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
 import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
@@ -126,14 +129,23 @@ export class BrewFormFacts {
    * was ground with those that the grinder came with, a new one has those that are in it now.
    */
   private readonly ground = computed<GrindChoice>(() => {
-    const { index, mills } = this.stored.choice();
     const { entry, values } = this.brew.entry().draft;
     const isStored = entry === 'edit' && !values.mill_burr;
+    return this.groundWith(isStored ? values.mill : values.mill_burr);
+  });
+
+  /** The same with other burrs of a grinder, that of the brew unless another one is given. */
+  private groundWith(
+    mill_burr: string | undefined,
+    mill = this.brew.entry().draft.values.mill,
+  ): GrindChoice {
+    const { index, mills } = this.stored.choice();
+    const { values } = this.brew.entry().draft;
     return grindChoice(
-      { ...values, ...(isStored && { mill_burr: values.mill }) },
+      { ...values, mill, mill_burr },
       { index, openMill: (uuid) => openOne(mills, uuid) },
     );
-  });
+  }
 
   /** The grind sizes that were used last with all of that, as stored. */
   public readonly lastGrinds = computed(() =>
@@ -152,12 +164,27 @@ export class BrewFormFacts {
       })[0]?.value,
   );
 
-  /** Every brew with all of that, worked out as it is asked for. */
-  public grindHistory(): readonly GroundBrew[] {
+  /** The newest with the same bean and method on this grinder and its burrs, as it is shown. */
+  public lastGrindOn(
+    {
+      config,
+      grind_scale,
+    }: DeepReadonly<Pick<IMill, 'config' | 'grind_scale'>>,
+    mill_burr: string | undefined,
+  ): string {
+    const { index } = this.stored.choice();
+    const scale = grindScaleOf({ grind_scale });
+    const ground = this.groundWith(mill_burr, config.uuid);
+    const [last] = lastGrinds(index(), ground, { grind: '', scale });
+    return last ? shownGrind(last.value, scale, this.language()) : '';
+  }
+
+  /** Every brew with all of that, or with other burrs, worked out as it is asked for. */
+  public grindHistory(burr?: string): readonly GroundBrew[] {
     const isEspresso = this.brew.style() === PREPARATION_STYLE_TYPE.ESPRESSO;
     return grindHistory(
       this.stored.choice().index(),
-      this.ground(),
+      burr === undefined ? this.ground() : this.groundWith(burr),
       isEspresso,
     );
   }
@@ -179,7 +206,6 @@ export class BrewFormFacts {
     const grindFor = this.grindFor();
     return {
       entry: this.brew.entry(),
-      isUntold: this.brew.isUntold(),
       shown,
       fields: this.brew.fields(),
       state: this.session.state(),

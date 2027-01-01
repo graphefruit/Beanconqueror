@@ -26,6 +26,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BrewSourceComponent } from '../../brews/brew-source/brew-source.component';
 import { ShareSheetComponent } from '../../share-sheet/share-sheet.component';
 import { ShareStarsComponent } from '../../share-sheet/share-stars.component';
 import { BrewShareComponent } from '../brew-share.component';
@@ -73,7 +74,12 @@ describe('BrewShareComponent', () => {
 
     TestBed.overrideComponent(BrewShareComponent, {
       set: {
-        imports: [TranslatePipe, ShareSheetComponent, ShareStarsComponent],
+        imports: [
+          TranslatePipe,
+          BrewSourceComponent,
+          ShareSheetComponent,
+          ShareStarsComponent,
+        ],
         schemas: [NO_ERRORS_SCHEMA],
       },
     });
@@ -512,7 +518,10 @@ describe('BrewShareComponent', () => {
         POPOVER_BEST_BREW: 'Best brew',
         POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE: 'Favourite',
         FROZEN_BEANS: 'Frozen',
-        BREW_IMPORTED_FROM: 'Imported from',
+        TAKEOVER: {
+          SOURCE: 'From {{app}}',
+          SHARE_IMAGE_SOURCE_SCREEN_READER: 'Added from the app {{appName}}',
+        },
       },
       true,
     );
@@ -520,10 +529,12 @@ describe('BrewShareComponent', () => {
     const host = await show(brew);
 
     expect(picture(host).querySelectorAll('svg.share-mark').length).toBe(3);
-    expect(picture(host).textContent).toContain('Imported from Gaggiuino');
+    expect(picture(host).textContent).toContain('From Gaggiuino');
+    // Drawn inline, as an icon would not come out in the picture.
+    expect(picture(host).querySelector('app-brew-source svg')).not.toBeNull();
     expect(picture(host).textContent).not.toContain('3F2A');
     expect(picture(host).getAttribute('aria-label')).toMatch(
-      /^Image of the brew: Best brew\. Favourite\. 15\.01\.2027 09:20\. Frozen\. Yirgacheffe \(Tonino\)\. Imported from Gaggiuino\./,
+      /^Image of the brew: Best brew\. Favourite\. 15\.01\.2027 09:20\. Frozen\. Yirgacheffe \(Tonino\)\. Added from the app Gaggiuino\./,
     );
   });
 

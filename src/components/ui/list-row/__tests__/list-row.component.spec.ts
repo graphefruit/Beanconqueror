@@ -285,7 +285,10 @@ describe('ListRowComponent', () => {
     await settle();
     expect(head().getAttribute('aria-expanded')).toBeNull();
     expect(head().getAttribute('aria-current')).toBeNull();
-    expect(element().querySelector('.chevron')).toBeNull();
+    // Its arrow leads to the detail.
+    expect(element().querySelector<HTMLIonIconElement>('.chevron').name).toBe(
+      'chevron-forward-outline',
+    );
 
     fixture.componentInstance.current.set(true);
     await settle();

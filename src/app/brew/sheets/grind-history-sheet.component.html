@@ -5,11 +5,17 @@
 <ion-content>
   <app-sheet-edge />
   <app-pieces class="of" [pieces]="history().of" />
+  @if (rows().length > 0) {
+    <p class="of">{{ 'BREW_GRIND_HISTORY.TAP' | translate }}</p>
+  }
   @if (rows().length === 0) {
     <p>{{ 'BREW_GRIND_HISTORY.NONE' | translate }}</p>
   }
   @if (history().from; as from) {
     <p><app-sentence [text]="from" /></p>
+  }
+  @if (history().burrs; as burrs) {
+    <h2>{{ burrs.name }} <span class="note">{{ burrs.note }}</span></h2>
   }
   @if (rows().length > 0) {
     <ul>
@@ -21,6 +27,40 @@
             class="row"
             (click)="take($event, row)"
           >
+            <ng-container [ngTemplateOutlet]="ground" [ngTemplateOutletContext]="{ $implicit: row }" />
+          </button>
+        </li>
+      }
+    </ul>
+    @if (older() > 0) {
+      <button type="button" class="older" (click)="seeOlder()">
+        {{ 'BREW_GRIND_HISTORY.OLDER' | pluralKey: older() | translate: { count: older() } }}
+      </button>
+    }
+  }
+  @for (other of history().others; track other.burr) {
+    <h2>{{ other.name }} <span class="note">{{ other.note }}</span></h2>
+    <ul class="other">
+      @for (row of other.rows; track row.brew) {
+        <li>
+          <div class="row">
+            <ng-container [ngTemplateOutlet]="ground" [ngTemplateOutletContext]="{ $implicit: row }" />
+          </div>
+        </li>
+      }
+    </ul>
+    @if (other.take; as take) {
+      <button
+        type="button"
+        class="bq-outline-pill"
+        (click)="takeBurrs($event.currentTarget, other.burr)"
+      >
+        {{ take }}
+      </button>
+    }
+  }
+</ion-content>
+<ng-template #ground let-row>
             <span class="visually-hidden">{{ row.name }}</span>
             <app-sentence class="grind" aria-hidden="true" [class.words]="row.isInWords" [text]="row.grind" />
             <span class="brought" aria-hidden="true">
@@ -46,14 +86,4 @@
                 </span>
               }
             </span>
-          </button>
-        </li>
-      }
-    </ul>
-    @if (older() > 0) {
-      <button type="button" class="older" (click)="seeOlder()">
-        {{ 'BREW_GRIND_HISTORY.OLDER' | pluralKey: older() | translate: { count: older() } }}
-      </button>
-    }
-  }
-</ion-content>
+</ng-template>

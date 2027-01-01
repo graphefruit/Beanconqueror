@@ -1,5 +1,7 @@
-import { DestroyRef, signal } from '@angular/core';
+import { DestroyRef, ElementRef, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
 
 import type { Measured } from '../../../../brew-session/brew-session';
 import { storedBrewTexts } from '../../../../brew-session/rules/brewSuggestions';
@@ -21,9 +23,26 @@ import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
 import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewEntryState } from '../brew-entry-state';
+import { BrewFormChange } from '../brew-form-change';
 import { BrewFormSources, FormSources } from '../brew-form-sources';
+import { BurrInstalling } from '../burr-installing';
+import { FormFocus } from '../form-focus';
 
 type Settings = ReturnType<FormSources['settings']>;
+
+/** For a sheet on a brew without its page: a choice is made at once, and nobody is told. */
+export function provideQuietChoices(): Provider[] {
+  return [
+    { provide: ElementRef, useValue: new ElementRef(document.body) },
+    { provide: BurrInstalling, useValue: { tell: () => undefined } },
+    { provide: FormFocus, useValue: { leadTo: () => undefined } },
+    { provide: ModalController, useValue: {} },
+    {
+      provide: BrewFormChange,
+      useValue: { told: () => undefined, wouldBe: () => undefined },
+    },
+  ];
+}
 
 /** What the rules ask, from a kitchen in place of the stores; times have tenths. */
 export function formSources(
@@ -40,6 +59,7 @@ export function formSources(
       stored.brews.filter((brew) => brew.method_of_preparation === method),
     brewsWithBean: (bean) => stored.brews.filter((brew) => brew.bean === bean),
     brewOf: (uuid) => stored.brews.find((brew) => brewRef(brew).brew === uuid),
+    millUsage: () => new Map(),
     equipment: signal({ waters: [], vessels: [] }),
     beanUsageOf: () => undefined,
     textsOf: (field) => storedBrewTexts(stored.brews, field),

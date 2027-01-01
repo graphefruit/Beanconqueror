@@ -121,7 +121,7 @@ describe('BeanChooserComponent', () => {
     expect(chooser.folds()).toEqual(['Gefroren, 1 Bohne: false']);
   });
 
-  it('knows no frozen beans while freezing is switched off', async () => {
+  it('has the frozen beans also while freezing is switched off', async () => {
     chooser = new OpenedBeanChooser(...SOME);
     chooser.settings.update((settings) => ({
       ...settings,
@@ -129,7 +129,16 @@ describe('BeanChooserComponent', () => {
     }));
     await chooser.open();
 
-    expect(chooser.folds()).toEqual([]);
+    expect(chooser.folds()).toEqual(['Gefroren, 1 Bohne: false']);
+  });
+
+  it('has the last grind size of the chosen one alone', async () => {
+    chooser = new OpenedBeanChooser(...SOME);
+    await chooser.open({ selectedValues: ['Kiambu'], last: '14,5' });
+
+    expect(chooser.row('Kiambu').ariaLabel).toMatch(/, zuletzt 14,5$/);
+    expect(chooser.row('Kiambu').innerText).toContain('14,5');
+    expect(chooser.row('Daterra').innerText).not.toContain('14,5');
   });
 
   it('sorts the beans anew only for what it shows of them', async () => {
@@ -171,12 +180,9 @@ describe('BeanChooserComponent', () => {
 
   it('does not say that all are in the brew where some are only not on offer', async () => {
     chooser = new OpenedBeanChooser(
-      ...SOME.filter(({ name }) => name !== 'Daterra'),
+      storedBean('Kiambu'),
+      storedBean('Empty', ARCHIVED),
     );
-    chooser.settings.update((settings) => ({
-      ...settings,
-      freeze_coffee_beans: false,
-    }));
     await chooser.open({ excluded: ['Kiambu'] });
 
     expect(chooser.element.textContent).toContain(
@@ -432,7 +438,7 @@ describe('BeanChooserComponent', () => {
       chooser.addBean = () =>
         chooser.stored.update((beans) => [...beans, storedBean('Gesha')]);
 
-      await chooser.tap(chooser.button('Neue Bohne anlegen'));
+      await chooser.tap(chooser.button('Neue Bohne'));
 
       expect(chooser.answers).toEqual([{ uuids: ['Gesha'] }]);
     });
@@ -440,10 +446,10 @@ describe('BeanChooserComponent', () => {
     it('stays as it was where none was saved, with the focus on its key', async () => {
       chooser = await new OpenedBeanChooser(...SOME).open();
 
-      await chooser.tap(chooser.button('Neue Bohne anlegen'));
+      await chooser.tap(chooser.button('Neue Bohne'));
 
       expect(chooser.answers).toEqual([]);
-      expect(document.activeElement).toBe(chooser.button('Neue Bohne anlegen'));
+      expect(document.activeElement).toBe(chooser.button('Neue Bohne'));
     });
   });
 

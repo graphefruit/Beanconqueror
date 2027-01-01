@@ -3,70 +3,81 @@ import { inject } from '@angular/core';
 import { addIcons } from 'ionicons';
 import { addOutline } from 'ionicons/icons';
 
-import type { SheetKey } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { EntityChooser } from '../../../services/entity-chooser';
 import { appText } from '../../../services/i18n/app-language';
-import { storedOne } from '../../../stores/brews/brew-choice-rules';
-import { BrewEntryEditor } from '../brew-form/brew-entry-editor';
-import { BrewFormSources } from '../brew-form/brew-form-sources';
+import { ADD_PRESS } from '../../beans/bean-chooser/bean-chooser-keys';
+import { BrewEntryState } from '../brew-form/brew-entry-state';
+import { BrewFormFacts } from '../brew-form/brew-form-facts';
 import { beansOfOpenBrew } from './beans-of-brew';
+import { injectChoose } from './choosing';
 import { setUpFirst } from './first-one';
 import type { SheetOpener } from './sheet-opener';
+import { untilBegun } from './until-begun';
 
-/** The bean of a brew, or another one in the place of one of several. */
-export const open: SheetOpener = async ({ bean: at = 0, above }) => {
+/** The bean of a brew, or all of them where there are several. */
+export const open: SheetOpener = async ({ above }) => {
   const first = setUpFirst('bean');
   if (first) {
     await first;
-    return undefined;
+    return false;
   }
-  const editor = inject(BrewEntryEditor);
+  const { end, stop } = untilBegun();
+  const isLedElsewhere = await ask(end, above);
+  stop();
+  return isLedElsewhere;
+};
+
+async function ask(
+  end: AbortSignal,
+  above: HTMLElement | undefined,
+): Promise<boolean> {
+  const choose = injectChoose(above);
   const chooser = inject(EntityChooser);
-  const { beans: stored } = inject(BrewFormSources).choice();
-  const { inBrew, withArchive, hasMore, addAnother } = beansOfOpenBrew();
+  const { inBrew, withArchive, hasMore, openAll } = beansOfOpenBrew(end, above);
   const t = appText();
   addIcons({ addOutline });
 
-  const beans = inBrew();
-  const bean = beans[at];
-  const isOneOfSeveral = beans.length > 1;
-  const keys: SheetKey<'another' | 'remove'>[] = [];
-  if (isOneOfSeveral) {
-    keys.push({
-      press: 'remove',
-      text: t('BEAN_CHOICE.REMOVE'),
-      said: t('A11Y.BREW_BEAN_PART_REMOVE', {
-        bean: storedOne(stored, bean)?.name ?? '',
-      }),
-    });
-  }
-  if (hasMore()) {
-    keys.push({
-      press: 'another',
-      text: t('BEAN_CHOICE.ANOTHER'),
-      said: t('A11Y.BREW_USE_ANOTHER_BEAN'),
-      icon: 'add-outline',
-    });
+  const lastGrind = lastGrindOfBrew();
+  const [bean, ...others] = inBrew();
+  if (others.length > 0) {
+    return openAll();
   }
   const chosen = await chooser.choose(
     'bean',
     {
       selectedValues: bean ? [bean] : [],
-      excluded: beans.filter((_, index) => index !== at),
       showFinished: withArchive(),
-      title: isOneOfSeveral
-        ? t('BEAN_CHOICE.CHOOSE_NTH', { number: at + 1 })
-        : t('BREW_BEAN_PART_CHOOSE'),
-      keys,
+      last: lastGrind,
+      keys: [
+        ...(hasMore()
+          ? [
+              {
+                press: 'another',
+                text: t('BEAN_BLEND.ANOTHER'),
+                icon: 'add-outline',
+                isAlone: true,
+              },
+            ]
+          : []),
+        { press: ADD_PRESS, text: t('BEAN_CHOICE.NEW'), icon: 'add-outline' },
+      ],
     },
     above,
+    end,
   );
   if (chosen?.pressed === 'another') {
-    return addAnother(above);
-  } else if (chosen?.pressed === 'remove') {
-    editor.removeBean(at);
-  } else if (chosen) {
-    editor.chooseBean(chosen.uuids[0], at);
+    return openAll();
   }
-  return undefined;
-};
+  if (chosen) {
+    await choose({ of: 'bean', uuid: chosen.uuids[0], at: 0 });
+  }
+  return false;
+}
+
+/** What this bean was ground at last with the method and the grinder of the brew, as it is shown. */
+function lastGrindOfBrew(): string {
+  const facts = inject(BrewFormFacts);
+  const { mill_burr } = inject(BrewEntryState).entry().draft.values;
+  const mill = facts.mill();
+  return mill ? facts.lastGrindOn(mill, mill_burr) : '';
+}

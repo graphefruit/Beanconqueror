@@ -114,7 +114,8 @@ function underGroupHeads<T extends Named>(
 
 /**
  * The rows for the entries found by `query`: the current ones, ending with
- * the row of the archive while there is one and `archive` shows it; while
+ * the row of the archive while there is one and `archive` shows it (an empty
+ * list leads there by a button of its own); while
  * searching, the archived hits under their head instead, as the search finds
  * every entry. The archive alone: its chip under the search names
  * it. With `sections` the entries of the segment stand under the head of
@@ -143,7 +144,7 @@ export function archiveListRows<T extends Named>(
       : shown;
   }
   const count = lists.archive.length;
-  return count > 0
+  return count > 0 && shown.length > 0
     ? [...shown, { kind: 'archiveRow', key: ARCHIVE_ROW_KEY, count }]
     : shown;
 }

@@ -120,8 +120,7 @@ export class BrewFormView {
       phase: this.placedFor(),
       target: this.brew.target(),
       stop: this.stopOf(entry),
-      isStopFresh:
-        !this.brew.isUntold() && isStopFresh(entry, (one) => this.stopOf(one)),
+      isStopFresh: isStopFresh(entry, (one) => this.stopOf(one)),
       isWeighed: this.facts.now().sources.weight !== null,
       isFirstBrew: this.stored.choice().index().newest === undefined,
       isTyping: this.typing.isTyping(),

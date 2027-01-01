@@ -167,9 +167,11 @@ export class CardActionsComponent {
   );
   /** The id of the one key in red. */
   protected readonly main = computed(() => this.red()[0]?.id);
-  /** A bar with a red key or symbols, whose words fill the line. */
-  protected readonly filled = computed(() =>
-    this.actions().some((place) => place.primary || place.icon),
+  /** A bar with a red key, symbols or the row above it, whose words fill the line. */
+  protected readonly filled = computed(
+    () =>
+      this.details() ||
+      this.actions().some((place) => place.primary || place.icon),
   );
 
   public constructor() {

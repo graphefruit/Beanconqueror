@@ -1,6 +1,7 @@
 import {
   brewsWithVesselChanged,
   inOwnOrder,
+  isUnnamedVessel,
   movedSortIndexes,
   nextSortIndex,
   parseVesselWeight,
@@ -193,6 +194,18 @@ describe('vesselGrams', () => {
     expect(vesselGrams({ weight: Number.NaN })).toBe(0);
     expect(vesselGrams({})).toBe(0);
     expect(vesselGrams(undefined)).toBe(0);
+  });
+});
+
+describe('isUnnamedVessel', () => {
+  it('knows a vessel without a name, also one named by its weight', () => {
+    expect(isUnnamedVessel({ name: '  ', weight: 182 })).toBeTrue();
+    expect(isUnnamedVessel({ weight: 0 })).toBeTrue();
+    expect(isUnnamedVessel({ name: '238.5 g', weight: 238.5 })).toBeTrue();
+    // Weighed anew since, or never: then it is a name that somebody gave.
+    expect(isUnnamedVessel({ name: '238.5 g', weight: 240 })).toBeFalse();
+    expect(isUnnamedVessel({ name: '0 g', weight: 0 })).toBeFalse();
+    expect(isUnnamedVessel({ name: 'Jug', weight: 182 })).toBeFalse();
   });
 });
 

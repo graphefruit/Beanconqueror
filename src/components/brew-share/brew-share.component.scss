@@ -114,9 +114,13 @@
 }
 
 .share-imported {
+  --brew-source-sign: var(--share-accent);
+
+  display: flex;
+  grid-column: 2 / -1;
+  margin-top: 1.7cqw;
   color: var(--share-muted);
-  font-size: calc(3.2cqw * var(--share-k, 1));
-  overflow-wrap: break-word;
+  font-size: calc(3.6cqw * var(--share-k, 1));
 }
 
 // A line above the values sets them off from what stands above: the head,
