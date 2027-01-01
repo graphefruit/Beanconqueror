@@ -47,7 +47,7 @@ test('saving an edited bean stores only the changed values', async ({
   const card = beanCard(page, 'Alpha Umbenannt');
   // 263.5 g left of the new weight.
   await expect(beanCardHead(page, 'Alpha Umbenannt')).toHaveAccessibleName(
-    /, Remaining 263\.5 of 300 grams$/,
+    /, Remaining 263\.5 of 300 grams, 10 days old, Favourite$/,
   );
   await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
 

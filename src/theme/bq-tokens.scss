@@ -13,7 +13,7 @@ $bq-on-action-primary: #ffffff;
 // Shade follows Ionic's generator (12 % black) and is the pressed state.
 // Ionic's 10 % white tint drops white labels below 4.5:1 on coral (4.48:1), so
 // the hover tint stops at 8 %.
-@mixin colour-set($name, $fill, $on-fill, $tint: 8%) {
+@mixin colour-set($name, $fill, $on-fill, $tint: 8%, $shade: 12%) {
   #{$name}: #{$fill};
   #{$name}-rgb:
     #{color.channel($fill, 'red')},
@@ -24,7 +24,7 @@ $bq-on-action-primary: #ffffff;
     #{color.channel($on-fill, 'red')},
     #{color.channel($on-fill, 'green')},
     #{color.channel($on-fill, 'blue')};
-  #{$name}-shade: #{color.mix(#000000, $fill, 12%)};
+  #{$name}-shade: #{color.mix(#000000, $fill, $shade)};
   #{$name}-tint: #{color.mix(#ffffff, $fill, $tint)};
 }
 
@@ -32,17 +32,9 @@ $bq-on-action-primary: #ffffff;
 // Single source for brand values; components consume the semantic --bq-* names,
 // never the raw palette. Ionic variables are mapped at the end of this file.
 
-:root {
-  // Palette
-  --bq-palette-espresso-900: #{mode.$espresso-900};
-  --bq-palette-espresso-1000: #{mode.$espresso-1000};
-  --bq-palette-espresso-1100: #{mode.$espresso-1100};
-  --bq-palette-sand-400: #d4c4b0;
-  --bq-palette-cream-300: #{mode.$cream-300};
-  --bq-palette-cream-200: #{mode.$cream-200};
-  --bq-palette-white: #{mode.$white};
-  --bq-palette-caramel-aa: #825634;
-
+// All colours of light mode, as dark-tokens has those of dark mode: what shows its own
+// mode inside another one takes the whole set. The palette and the measures stay on :root.
+@mixin light-tokens {
   // Surfaces and text that change with the mode
   @include mode.light;
 
@@ -63,6 +55,11 @@ $bq-on-action-primary: #ffffff;
   // there instead of one: 5.9:1 (dark 5.2:1).
   --bq-tile: #f3e9dc;
   --bq-tile-symbol: #6b5344;
+  // The large sign on the picture of an empty list, in brass.
+  --bq-tile-brass: var(--bq-palette-caramel-aa);
+  // The same place for what is frozen, in both modes as well: 5.3:1.
+  --bq-tile-ice: #d6e4ec;
+  --bq-tile-ice-symbol: #2f6078;
   // Around a drawing whose own outline is as light as the sand: 2.0:1 (dark
   // 1.9:1), quiet enough to leave it as it was painted.
   --bq-tile-edge: rgba(122, 95, 74, 0.5);
@@ -175,18 +172,13 @@ $bq-on-action-primary: #ffffff;
   // Coral fills only reach 3.31:1 against the ring, so they get a double ring:
   // the gap colour fills the offset and separates fill and ring.
   --bq-focus-ring: var(--bq-palette-espresso-900);
-  --bq-focus-ring-width: 3px;
-  --bq-focus-ring-offset: 2px;
   --bq-focus-ring-gap: var(--bq-palette-white);
 
   // Form controls. Fields sit on cards, so contrast is measured against the
   // card colour (white / #2a211a); the page colour is noted where it differs.
   // Unchecked boxes, radio rings, field outlines: 11.09:1 (dark 6.83:1).
   --bq-control-border: var(--bq-text-secondary);
-  --bq-control-border-width: 2px;
   --bq-control-surface: var(--bq-palette-white);
-  // Grows with the text, so a box keeps its line at a large text size.
-  --bq-control-size: calc(1.25 * var(--bq-type-body));
   // Placeholder text at full opacity: 6.76:1, 4.90:1 on the page (dark 7.44:1).
   --bq-text-placeholder: #6a5849;
   // Error border and message, the text accent: 7.20:1 (dark 6.30:1).
@@ -199,13 +191,82 @@ $bq-on-action-primary: #ffffff;
   --bq-control-toggle-off: var(--bq-surface-card);
   --bq-control-toggle-off-border: var(--bq-border-field);
   --bq-control-handle: var(--bq-text-secondary);
+  // Only the segments of the machine page still lift their chosen part.
+  // The five fields of the roast degree, light to dark, the same in both
+  // modes; the tick on the two light ones is ink (5.1:1 at the second), on
+  // the dark ones white (5.9:1 at the third).
+  --bq-roast-1: #d9b48a;
+  --bq-roast-2: #b5814f;
+  --bq-roast-3: #8a5a33;
+  --bq-roast-4: #5e3a20;
+  --bq-roast-5: #35200f;
+  --bq-on-roast-light: var(--bq-palette-espresso-900);
+  --bq-on-roast-dark: var(--bq-palette-white);
+  // Text and focus ring on Ionic's `accent-secondary`, the caramel of a list of
+  // suggestions in both modes: 5.29:1, white only 3.27:1.
+  --bq-on-accent-secondary: var(--bq-palette-espresso-900);
+
+  // Elevation
+  --bq-shadow-bar: 0 -2px 10px rgba(0, 0, 0, 0.13);
+  // Alerts, popovers and toasts float above the page; espresso-tinted so the
+  // shadow reads as depth on cream rather than as a grey smudge.
+  --bq-shadow-overlay: 0 4px 16px rgba(33, 25, 20, 0.2);
+
+  // Overlays (alert, action sheet, popover, sheet modal, loading, toast)
+  --bq-surface-overlay: var(--bq-surface-card);
+  // Same hairline as cards, so an overlay keeps its edge where the scrim and
+  // the overlay surface are close (dark mode).
+  --bq-overlay-border: var(--bq-border-card);
+  // The top edge of a sheet: none on cream, a light hairline in dark mode.
+  --bq-sheet-edge: 0 0 transparent;
+  // Scrim behind dialogs: espresso, as in the handoff (rgba(33,25,20,.45)).
+  // Colour and opacity are separate because Ionic's backdrop takes them apart;
+  // --bq-overlay-scrim is the same value for surfaces that need one colour.
+  --bq-overlay-scrim-color: var(--bq-palette-espresso-900);
+  --bq-overlay-scrim-opacity: 0.45;
+  --bq-overlay-scrim: rgba(33, 25, 20, 0.45);
+  // Scrim behind a sheet that ends above the bar of a brew (.bq-sheet--above):
+  // the brew goes on behind it, so it is the same in both modes and gets no
+  // darker without a blur. The numbers there keep 6.0:1 (dark 6.6:1).
+  --bq-brew-scrim-color: var(--bq-palette-espresso-900);
+  --bq-brew-scrim-opacity: 0.45;
+  // Short message: the colours of what is chosen, so it stands out from page and
+  // card alike, and the edge and sign of an error on them.
+  --bq-toast-surface: var(--bq-selected-fill);
+  --bq-toast-text: var(--bq-selected-text);
+  --bq-toast-accent: #{mode.$text-accent-dark};
+
+  // Pictures of the preparation methods, so a picture follows the
+  // mode outside a list tile. Without them, e.g. as an image in a shared brew,
+  // the light colours stand in. The edge keeps the shapes 3:1 off their tile.
+  @include mode.illustration-light;
+}
+
+:root {
+  // Palette
+  --bq-palette-espresso-900: #{mode.$espresso-900};
+  --bq-palette-espresso-1000: #{mode.$espresso-1000};
+  --bq-palette-espresso-1100: #{mode.$espresso-1100};
+  --bq-palette-sand-400: #d4c4b0;
+  --bq-palette-cream-300: #{mode.$cream-300};
+  --bq-palette-cream-200: #{mode.$cream-200};
+  --bq-palette-white: #{mode.$white};
+  --bq-palette-caramel-aa: #825634;
+
+  @include light-tokens;
+
+  // Measures of focus, form controls and rows
+  --bq-focus-ring-width: 3px;
+  --bq-focus-ring-offset: 2px;
+  --bq-control-border-width: 2px;
+  // Grows with the text, so a box keeps its line at a large text size.
+  --bq-control-size: calc(1.25 * var(--bq-type-body));
   --bq-field-border-width: 1px;
   --bq-toggle-width: 46px;
   --bq-toggle-height: 28px;
   --bq-toggle-handle-size: 22px;
   --bq-toggle-handle-inset: 3px;
   --bq-toggle-border-width: 2px;
-  // Only the segments of the machine page still lift their chosen part.
   // Minimum touch target for controls that stand on their own.
   --bq-touch-target: 44px;
   // Height of a button with words: main, outline and text buttons.
@@ -218,16 +279,6 @@ $bq-on-action-primary: #ffffff;
   // What a symbol of 24 leaves of its target of 44 on each side: the target reaches so far
   // beyond the edge that the symbol keeps to.
   --bq-head-outset: calc((var(--bq-touch-target) - var(--bq-space-6)) / 2);
-  // The five fields of the roast degree, light to dark, the same in both
-  // modes; the tick on the two light ones is ink (5.1:1 at the second), on
-  // the dark ones white (5.9:1 at the third).
-  --bq-roast-1: #d9b48a;
-  --bq-roast-2: #b5814f;
-  --bq-roast-3: #8a5a33;
-  --bq-roast-4: #5e3a20;
-  --bq-roast-5: #35200f;
-  --bq-on-roast-light: var(--bq-palette-espresso-900);
-  --bq-on-roast-dark: var(--bq-palette-white);
   // The symbol or picture at the start of a row, so the names of all rows
   // start at one edge.
   --bq-row-symbol: 34px;
@@ -307,37 +358,8 @@ $bq-on-action-primary: #ffffff;
   // it to 100%.
   --bq-brew-column: 37.5rem;
 
-  // Elevation
-  --bq-shadow-bar: 0 -2px 10px rgba(0, 0, 0, 0.13);
-  // Alerts, popovers and toasts float above the page; espresso-tinted so the
-  // shadow reads as depth on cream rather than as a grey smudge.
-  --bq-shadow-overlay: 0 4px 16px rgba(33, 25, 20, 0.2);
-
-  // Overlays (alert, action sheet, popover, sheet modal, loading, toast)
-  --bq-surface-overlay: var(--bq-surface-card);
-  // Same hairline as cards, so an overlay keeps its edge where the scrim and
-  // the overlay surface are close (dark mode).
-  --bq-overlay-border: var(--bq-border-card);
-  // The top edge of a sheet: none on cream, a light hairline in dark mode.
-  --bq-sheet-edge: 0 0 transparent;
-  // Scrim behind dialogs: espresso, as in the handoff (rgba(33,25,20,.45)).
-  // Colour and opacity are separate because Ionic's backdrop takes them apart;
-  // --bq-overlay-scrim is the same value for surfaces that need one colour.
-  --bq-overlay-scrim-color: var(--bq-palette-espresso-900);
-  --bq-overlay-scrim-opacity: 0.45;
-  --bq-overlay-scrim: rgba(33, 25, 20, 0.45);
-  // Scrim behind a sheet that ends above the bar of a brew (.bq-sheet--above):
-  // the brew goes on behind it, so it is the same in both modes and gets no
-  // darker without a blur. The numbers there keep 6.0:1 (dark 6.6:1).
-  --bq-brew-scrim-color: var(--bq-palette-espresso-900);
-  --bq-brew-scrim-opacity: 0.45;
   // Blur behind sheets and dialogs on fast devices (data-overlay-blur below).
   --bq-overlay-blur: 8px;
-  // Short message: the colours of what is chosen, so it stands out from page and
-  // card alike, and the edge and sign of an error on them.
-  --bq-toast-surface: var(--bq-selected-fill);
-  --bq-toast-text: var(--bq-selected-text);
-  --bq-toast-accent: #{mode.$text-accent-dark};
 
   // Radius: what is tapped is a pill, what holds something is 12, a sheet 16, a
   // small sign 6.
@@ -354,11 +376,6 @@ $bq-on-action-primary: #ffffff;
   // Sheets are rounded at the top only; they sit on the bottom edge. As a
   // dialog on a tablet they are rounded all around.
   --bq-radius-sheet: 16px;
-
-  // Pictures of the preparation methods, so a picture follows the
-  // mode outside a list tile. Without them, e.g. as an image in a shared brew,
-  // the light colours stand in. The edge keeps the shapes 3:1 off their tile.
-  @include mode.illustration-light;
 }
 
 // Tablets keep the wider edge of their content column (TabletLayoutService).
@@ -998,11 +1015,134 @@ ion-button.ion-color-accent.button-clear {
   color-scheme: dark;
 }
 
-// In the high contrast of the system what is chosen takes the system's own pair. Who draws it keeps it with
-// `forced-color-adjust: none`.
-@media (forced-colors: active) {
-  :root,
+// ── Black and white ─────────────────────────────────────────────────────────
+// Every colour above as paper or ink, 21:1, in light and dark mode. The raw palette
+// stays as it is. A new colour token gets its side here (e2e/tokens.check.ts).
+$paper-names:
+  '--bq-surface-page', '--bq-surface-card', '--bq-surface-card-open',
+  '--bq-surface-fill', '--bq-surface-icon', '--bq-surface-mid',
+  '--bq-surface-sheet', '--bq-surface-overlay', '--bq-head', '--bq-head-fill',
+  '--bq-head-track', '--bq-tile', '--bq-tile-gap', '--bq-tile-ice',
+  '--bq-track', '--bq-chart-track', '--bq-control-surface',
+  '--bq-control-toggle-off', '--bq-segment-ground', '--bq-selected-text',
+  '--bq-toast-text', '--bq-toast-accent', '--bq-focus-ring-gap',
+  '--bq-on-accent-secondary', '--ion-item-sort-background',
+  '--ion-color-graph-background', '--ion-background-color-textarea',
+  '--beanconqueror-icon-glyph-color',
+  '--beanconqueror-background-highlight-color', '--il-kachel', '--il-glas',
+  '--il-metall-hell', '--il-metall-dunkel', '--il-holz', '--il-wasser',
+  '--il-wasser-hell', '--il-akzent';
+$ink-names:
+  '--bq-text-primary', '--bq-text-secondary', '--bq-text-accent',
+  '--bq-text-link', '--bq-text-ok', '--bq-text-placeholder', '--bq-head-text',
+  '--bq-head-text-quiet', '--bq-head-accent', '--bq-head-brass',
+  '--bq-head-ice', '--bq-head-line', '--bq-head-divider', '--bq-head-border',
+  '--bq-brass', '--bq-ice', '--bq-heart', '--bq-best', '--bq-bar-low',
+  '--bq-warn', '--bq-chart-bar', '--bq-graph-pressure', '--bq-graph-flow',
+  '--bq-tile-symbol', '--bq-tile-brass', '--bq-tile-ice-symbol',
+  '--bq-tile-edge', '--bq-rating-empty', '--bq-border-subtle',
+  '--bq-border-strong', '--bq-border-field', '--bq-border-card',
+  '--bq-card-line', '--bq-card-edge', '--bq-list-card-edge',
+  '--bq-overlay-border', '--bq-control-border', '--bq-control-track',
+  '--bq-control-error', '--bq-control-toggle-off-border', '--bq-control-handle',
+  '--bq-selected-fill', '--bq-toast-surface', '--bq-focus-ring',
+  '--beanconqueror-icon-color', '--beanconqueror-icon-color-inactive',
+  '--beanconqueror-icon-edge-inactive', '--beanconqueror-highlight-color-item',
+  '--il-tinte', '--il-kante', '--il-metall-tief', '--il-metall-schatten',
+  '--il-holz-dunkel', '--il-wasser-tief';
+$ink-sets:
+  '--bq-action-primary', '--ion-color-accent', '--ion-color-accent-secondary',
+  '--ion-color-primary', '--ion-color-secondary', '--ion-color-success',
+  '--ion-color-danger', '--ion-color-warning', '--ion-color-dark',
+  '--ion-color-medium', '--ion-color-inactive';
+$no-shadow-names:
+  '--bq-shadow-card', '--bq-shadow-card-open', '--bq-shadow-fab',
+  '--bq-shadow-bar', '--bq-shadow-overlay';
+
+@mixin black-and-white($paper, $ink) {
+  @include ionic-base($paper, $ink, $paper, $ink);
+  --ion-color-light-shade: #{$paper};
+  --ion-color-light-tint: #{$paper};
+  @for $i from 1 through 19 {
+    --ion-text-color-step-#{$i * 50}: #{$ink};
+  }
+
+  @each $name in $paper-names {
+    #{$name}: #{$paper};
+  }
+  @each $name in $ink-names {
+    #{$name}: #{$ink};
+  }
+  @each $name in $ink-sets {
+    @include colour-set($name, $ink, $paper, 0%, 0%);
+  }
+  @each $name in $no-shadow-names {
+    #{$name}: 0 0 transparent;
+  }
+  // Black on black, a sheet has only this line to stand off what it covers.
+  --bq-sheet-edge: 0 -3px 0 #{$ink};
+
+  // The same scrim on every device, without a blur.
+  --bq-overlay-scrim-color: #000000;
+  --bq-overlay-scrim-opacity: 0.6;
+  --bq-overlay-scrim: rgba(0, 0, 0, 0.6);
+  --bq-overlay-blur: 0px;
+  --bq-brew-scrim-color: #000000;
+  --bq-brew-scrim-opacity: 0.6;
+
+  // The same in both modes: each bar of the system is named by its mode, and each
+  // grey of a roast is as light as its brown.
+  --bq-system-bar-light: #ffffff;
+  --bq-system-bar-dark: #000000;
+  --bq-roast-1: #bababa;
+  --bq-roast-2: #8c8c8c;
+  --bq-roast-3: #656565;
+  --bq-roast-4: #424242;
+  --bq-roast-5: #252525;
+  --bq-on-roast-light: #000000;
+  --bq-on-roast-dark: #ffffff;
+}
+
+// The head and the screen for photos declare their colours themselves, so they get
+// these again. The head follows the mode, the screen for photos stays dark.
+$black-and-white: "[data-pref-black-and-white='true']";
+
+:root.md#{$black-and-white},
+:root.ios#{$black-and-white} {
+  &,
   #{on-head.$ground} {
+    @include black-and-white(#ffffff, #000000);
+  }
+
+  #{on-head.$ground} {
+    color-scheme: light;
+  }
+}
+
+:root.ion-palette-dark.md#{$black-and-white},
+:root.ion-palette-dark.ios#{$black-and-white},
+:root#{$black-and-white} ion-modal.bq-always-dark {
+  &,
+  #{on-head.$ground} {
+    @include black-and-white(#000000, #ffffff);
+    color-scheme: dark;
+  }
+}
+
+// In dark mode on iOS Ionic gives every dialog greys of its own, on the dialog itself
+// (palettes/dark.class.css).
+:root.ion-palette-dark.ios#{$black-and-white} ion-modal {
+  --ion-background-color: #000000;
+  --ion-toolbar-background: #000000;
+  --ion-toolbar-border-color: #ffffff;
+}
+
+// In the high contrast of the system what is chosen takes the system's own pair. Who draws it keeps it with
+// `forced-color-adjust: none`. The id that never matches lifts the pair above black and white.
+@media (forced-colors: active) {
+  :root:not(#\#),
+  :is(#{on-head.$ground}):not(#\#),
+  ion-modal.bq-always-dark:not(#\#) {
     --bq-selected-fill: SelectedItem;
     --bq-selected-text: SelectedItemText;
   }

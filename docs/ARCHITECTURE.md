@@ -640,7 +640,7 @@ nothing on disk and only reads; writes still go through the `ui*Storage`
 services and come back to the store as events. `BeanStore`
 (`src/stores/beans/bean.store.ts`) is the first store; the bean list
 (`src/app/beans/beans.page.ts`), the bean card
-(`src/components/bean-information/`), the bean details
+(`src/app/beans/bean-card/`), the bean details
 (`src/app/beans/beans-detail/`) and the filter sheet
 (`src/app/beans/bean-filter/`) read it. Reading the store leaves the cached
 instances of the `ui*Storage` services as they are; legacy code that sorted
@@ -2356,6 +2356,12 @@ file maps them onto Ionic's variables at the end.
   variables on `.ion-palette-dark.md` / `.ion-palette-dark.ios`, so the token
   overrides use `:root.ion-palette-dark.md, :root.ion-palette-dark.ios` to have
   at least the same specificity; light values use `:root.md, :root.ios`.
+- Black and white: `data-pref-black-and-white="true"` on `<html>` turns every colour
+  token, the Ionic ones too, into paper or ink, in light and dark mode (mixin
+  `black-and-white`). Nothing sets the attribute yet. Only the roast degrees and the
+  steps Ionic mixes are grey, and the palette keeps its colours, so nobody outside
+  `src/theme/` reads it but the white ground of a QR code. A new colour token goes into
+  one of the lists above the mixin, or `e2e/tokens.check.ts` fails.
 - Call-to-action colour: `$bq-action-primary` (`--bq-action-primary`) is
   applied to Ionic's custom colour `accent` (`ionic-accent` mixin and
   `.ion-color-accent`). Ionic's built-in `primary` still comes from

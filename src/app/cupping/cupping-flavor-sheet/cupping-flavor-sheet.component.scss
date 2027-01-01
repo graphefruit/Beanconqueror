@@ -86,7 +86,7 @@ button {
   &.on {
     border-color: var(--bq-action-primary);
     background: var(--bq-action-primary);
-    color: var(--bq-palette-white);
+    color: var(--bq-action-primary-contrast);
   }
 
   ion-icon {
