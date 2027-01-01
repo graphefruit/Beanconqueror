@@ -70,7 +70,8 @@
           type="button"
           class="scale"
           [attr.aria-label]="scaleLabel() | translate"
-          (click)="scalePressed.emit()"
+          [attr.aria-disabled]="scaleDisabled() || null"
+          (click)="pressScale()"
         >
           @if (scaleShows(); as reading) {
             <span class="reading" aria-hidden="true"
@@ -125,6 +126,7 @@
       [placeholder]="placeholder()"
       [id]="id"
       [attr.inputmode]="keyboard()"
+      [attr.maxlength]="maxLength()"
       [attr.autocapitalize]="capitals()"
       [attr.autocorrect]="corrected() ? null : 'off'"
       [attr.spellcheck]="corrected() ? null : false"
@@ -147,6 +149,7 @@
       [placeholder]="placeholder()"
       [id]="id"
       [attr.inputmode]="keyboard()"
+      [attr.maxlength]="maxLength()"
       [attr.autocapitalize]="capitals()"
       [attr.autocorrect]="corrected() ? null : 'off'"
       [attr.spellcheck]="corrected() ? null : false"

@@ -3,6 +3,7 @@ import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
+import { marksOf } from '../../../stores/brews/brew-entry-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import { stopGrams } from '../../../stores/brews/brew-target-rules';
 import {
@@ -12,19 +13,17 @@ import {
 import { deviceWarnings } from '../../../stores/brews/device-warning-rules';
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import type { FieldView } from '../../../stores/brews/field-view';
-import {
-  beanWeightView,
-  fieldView,
-} from '../../../stores/brews/field-view-rules';
+import { fieldView } from '../../../stores/brews/field-view-rules';
 import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormChange } from './brew-form-change';
+import { BrewFormChoices } from './brew-form-choices';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSave } from './brew-form-save';
 import { BrewFormSources } from './brew-form-sources';
-import type { BeanOfBlend } from './cards/bean-of-blend';
+import { BrewNeeds } from './brew-needs';
 import { cardViews, offersUnits, workedOutIn } from './cards/card-views';
 import { webhookLine } from './cards/webhook-line';
 import { FieldAnswers } from './field-answers';
@@ -32,7 +31,6 @@ import { FormTyping } from './form-typing';
 import { headLine } from './head-line';
 import { LiveLayer } from './live-layer';
 import { machineView } from './machine-view';
-import { methodView, millView } from './plate/chosen-view-rules';
 import {
   earlierGrinds,
   grindView,
@@ -63,12 +61,10 @@ export class BrewFormView {
   private readonly answers = inject(FieldAnswers);
   private readonly typing = inject(FormTyping);
   private readonly saving = inject(BrewFormSave);
+  private readonly needs = inject(BrewNeeds);
+  private readonly head = inject(BrewFormChoices);
 
   private readonly values = computed(() => this.brew.entry().draft.values);
-  /** What it has changed is marked once somebody has been told of it. */
-  private readonly change = computed(() =>
-    this.brew.isUntold() ? undefined : this.brew.entry().draft.change,
-  );
   private readonly phase = computed(() => this.facts.now().state.phase);
 
   /** Of all the fields that the brew has, in their order. */
@@ -103,34 +99,19 @@ export class BrewFormView {
   );
   /** The same for the plate itself, which is covered then where the live view opens. */
   public readonly plateLocked = this.shown(() => this.isLocked());
-  /** "Save" stands in the title until the brew begins; then the bar has it. */
-  public readonly saves = this.shown(() => this.phase() === 'before');
+  /**
+   * "Save" stands in the title until the brew begins; then the bar has it. Where nothing is set up
+   * yet there is no brew to save.
+   */
+  public readonly saves = this.shown(
+    () => this.phase() === 'before' && !this.needs.isNothingThere(),
+  );
 
-  public readonly beans = this.shown((): BeanOfBlend[] => {
-    const now = this.facts.now();
-    const words = this.facts.words();
-    const fields = this.brew.fields();
-    const isBlend = now.beans.length > 1;
-    return this.facts.beans().map((line, at) => ({
-      ...line,
-      ...(isBlend &&
-        fields.includes('grind_weight') && {
-          dose: beanWeightView('grind_weight', at, now, words),
-        }),
-      ...(isBlend &&
-        fields.includes('bean_weight_in') && {
-          weight: beanWeightView('bean_weight_in', at, now, words),
-        }),
-    }));
-  });
-  public readonly method = this.shown(() =>
-    methodView(this.facts.method(), this.change()),
-  );
-  public readonly mill = this.shown(() =>
-    this.has('mill')
-      ? millView(this.facts.mill(), this.values().mill_burr, this.change())
-      : undefined,
-  );
+  public readonly beans = this.shown(() => this.head.beans());
+  public readonly method = this.shown(() => this.head.method());
+  public readonly mill = this.shown(() => this.head.mill());
+  /** Bean, method and grinder with what is weighed, each in a row. */
+  public readonly choices = this.shown(() => this.head.choices());
 
   private readonly recipeFacts = computed<RecipeFacts>(() => {
     const entry = this.brew.entry();
@@ -176,7 +157,7 @@ export class BrewFormView {
     const isElsewhere =
       this.recipe().grind !== undefined || this.isGrindInWords();
     return facts && !isElsewhere
-      ? grindView({ ...facts, mill: this.mill(), steps: this.brew.steps() })
+      ? grindView({ ...facts, steps: this.brew.steps() })
       : undefined;
   });
   /** For a grind size in words, which stands on a card of its own. */
@@ -231,7 +212,6 @@ export class BrewFormView {
     return cardViews(this.fields(), {
       done: this.isOver(),
       stored: stored !== undefined && !recordedAnew,
-      severalBeans: this.beans().length > 1,
       grindInWords: this.isGrindInWords(),
       firstRecipe: recipe.grind !== undefined,
       leadsToAmount: recipe.target !== undefined,
@@ -252,6 +232,11 @@ export class BrewFormView {
     });
   });
 
+  public readonly marks = this.shown(() => marksOf(this.brew.entry()));
+  public readonly hasBest = computed(
+    () => this.stored.settings().best_brew === true,
+  );
+
   private fieldNow(key: BrewFieldKey): FieldView {
     const view = fieldView(key, this.facts.now(), this.facts.words());
     return withAnswers(view, this.answers.now());
@@ -266,10 +251,6 @@ export class BrewFormView {
       faces: MACHINE_FACES,
       webhook: this.stored.settings().brew_by_weight_webhook,
     });
-  }
-
-  private has(field: BrewFieldKey): boolean {
-    return this.brew.fields().includes(field);
   }
 
   private shown<T>(build: () => T) {

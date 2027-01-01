@@ -1,5 +1,6 @@
 import type { BrewAction } from '../../../brew-session/brew-session';
 import type { DraftField } from '../../../stores/brews/brew-draft';
+import type { BrewMarks } from '../../../stores/brews/brew-entry-rules';
 import type { BrewDevice } from '../../../stores/brews/device-standing-rules';
 import type { TypedField } from '../../../stores/brews/field-text-rules';
 
@@ -85,7 +86,14 @@ export type Told =
     }
   | { readonly do: 'cups'; readonly one: boolean }
   | {
+      readonly do: 'mark';
+      readonly as: keyof BrewMarks;
+      readonly isOn: boolean;
+    }
+  | {
       readonly do:
+        /** Somebody wants to choose what is locked as long as the brew is under way. */
+        | 'locked'
         /** Takes the last choice back. */
         | 'undo'
         | 'save'

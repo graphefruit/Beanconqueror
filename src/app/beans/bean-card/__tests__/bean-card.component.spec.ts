@@ -60,11 +60,9 @@ describe('BeanCardComponent', () => {
       .replace(/\s+/g, ' ')
       .trim();
   }
-  /** The line below the name as shown, in its long forms. */
+  /** The line below the name, in compact below the rest. */
   function sub(): string {
-    return [...element().querySelectorAll('.sub .part')]
-      .map((part) => (part.querySelector('.long') ?? part).textContent)
-      .join(' · ');
+    return text('.second app-bean-card-line');
   }
   /** How full the bar of the rest is; undefined without one. */
   function share(): number | undefined {
@@ -73,28 +71,40 @@ describe('BeanCardComponent', () => {
     );
     return bar ? Number(bar.style.getPropertyValue('--bq-rest')) : undefined;
   }
-  /** The signs in the line below the name, each with the word after it. */
+  /** The signs of the card, each with the word after it. */
   function signs(): string[] {
-    return [...element().querySelectorAll('.sub app-card-sign')].map((sign) => {
+    return [
+      ...element().querySelectorAll('app-bean-card-line app-card-sign'),
+    ].map((sign) => {
       const icon = sign.querySelector<HTMLElement & { name: string }>(
         'ion-icon',
       );
-      const word =
-        sign.parentElement.querySelector('.piece, .long').textContent ?? '';
-      return `${icon.name} ${word.trim()}`;
+      const [word] = sign.parentElement.textContent.trim().split(/\u00a0| /);
+      return `${icon.name} ${word}`;
     });
   }
   /** The name of the button of the card, as a screen reader says it. */
   function said(): string {
     return text('button.head .title');
   }
-  /** The cells closed, or those an open card adds: "label: value". */
-  function cells(selector = '.values'): string[] {
-    return [...element().querySelectorAll(`${selector} .bq-card-value`)].map(
+  /** The values of the closed card, or those an open card adds: "label: value". */
+  function cells(where: 'closed' | 'open' = 'closed'): string[] {
+    const plain = (each: Element | null) =>
+      (each?.textContent ?? '').replace(/\u00a0/g, ' ').trim();
+    return [
+      ...element().querySelectorAll(
+        where === 'open'
+          ? '.extra .bq-card-value'
+          : ['app-bean-quiet-values', 'app-bean-value-groups']
+              .map((list) => `${list} dl > div`)
+              .join(),
+      ),
+    ].map(
       (cell) =>
-        `${cell.querySelector('dt')?.textContent}: ${(
-          cell.querySelector('dd > span')?.textContent ?? ''
-        ).replace(/\u00a0/g, ' ')}`,
+        `${plain(cell.querySelector('dt'))}: ${plain(
+          cell.querySelector('dd > span:not(.visually-hidden)') ??
+            cell.querySelector('dd'),
+        )}`,
     );
   }
 
@@ -137,48 +147,36 @@ describe('BeanCardComponent', () => {
     fixture = TestBed.createComponent(BeanCardComponent);
   });
 
-  it('shows the values as delivered: roaster and roast type below the name, rating and heart in the head, the rest below it, age, category, blend and cost as cells', async () => {
+  it('shows the values as delivered: roaster and category below the name, type and blend in the quiet line, the rest with its age below', async () => {
     await show(stored());
 
     expect(text('.title .first')).toBe('Kiambu');
-    expect(sub()).toBe('The Barn · City roast');
-    expect(text('.marks app-card-rating [aria-hidden]')).toBe('★ 4');
+    expect(sub()).toBe('The Barn · Filter');
+    expect(text('app-card-rating .stars + span')).toBe('4');
     expect(share()).toBe(0.712);
-    expect(text('app-bean-rest')).toBe('178 g von 250 g');
-    expect(element().querySelector('app-bean-rest.low')).toBeNull();
-    expect(element().querySelector('.rule')).not.toBeNull();
+    expect(text('app-bean-rest')).toBe('178 g von 250 g19 Tage alt');
+    expect(element().querySelector('.rule')).toBeNull();
     expect(cells()).toEqual([
-      'Bohnenalter: 19 Tage',
-      `${de.BEAN_DATA_ROASTING_TYPE}: Filter`,
+      `${de.BEAN_DATA_ROAST_NAME_TYPE}: City roast`,
       'Bohnenmischung: Single Origin',
     ]);
-  });
-
-  it('shows a picture only for a bean with a photo, so the name starts at the edge', async () => {
-    await show(stored());
-    expect(element().querySelector('app-thumb')).toBeNull();
-
-    await show(stored({ attachments: ['beans/kiambu.jpg'] }));
-    expect(element().querySelector('app-thumb')).not.toBeNull();
   });
 
   it('names the button short and reads the values as a list after it', async () => {
     await show(stored());
 
     expect(said()).toBe(
-      'Kiambu AA, The Barn, City roast, Favorit, Rest 178 von 250 Gramm',
+      'Kiambu AA, The Barn, Filter, Rest 178 von 250 Gramm, 19 Tage alt, Favorit',
     );
     expect(
-      element()
-        .querySelector('app-list-row > .values')
-        ?.getAttribute('aria-hidden'),
+      element().querySelector('app-bean-quiet-values').closest('[aria-hidden]'),
     ).toBeNull();
     expect(
       element()
         .querySelector('app-list-row > .below')
         ?.getAttribute('aria-hidden'),
     ).toBe('true');
-    expect(text('.marks app-card-rating .visually-hidden')).toBe(
+    expect(text('app-card-rating .visually-hidden')).toBe(
       `${de.BREW_DATA_RATING} 4 von 5`,
     );
   });
@@ -192,7 +190,7 @@ describe('BeanCardComponent', () => {
     await fixture.whenStable();
 
     expect(said()).toBe(
-      'Kiambu AA, The Barn, City roast, Favourite, Remaining 178 of 250 grams',
+      'Kiambu AA, The Barn, Filter, Remaining 178 of 250 grams, 19 days old, Favourite',
     );
   });
 
@@ -229,34 +227,15 @@ describe('BeanCardComponent', () => {
     ).not.toBeNull();
   });
 
-  it('has only the mark on a bag of several portions, whose heart would be that of one of them', async () => {
+  it('has the heart of its first portion on a bag of several', async () => {
     const bag = ['P1', 'P2'].map((uuid) =>
       stored({ favourite: true, config: { ...stored().config, uuid } }),
     );
     await show(bag[0], { portions: bag });
 
-    expect(element().querySelector('button.heart')).toBeNull();
     expect(
-      element().querySelector('.marks app-card-favourite-mark'),
-    ).not.toBeNull();
-  });
-
-  it('keeps the columns of the values where a bean has no roast date', async () => {
-    const column = () =>
-      getComputedStyle(
-        element().querySelector('.values [data-key=bean_roasting_type]'),
-      ).gridColumnStart;
-    await show(stored());
-    expect(column()).toBe('2');
-
-    await show(stored({ roastingDate: '' }));
-    expect(element().querySelector('[data-key=roastingDate]')).toBeNull();
-    expect(column()).toBe('2');
-
-    // Neither do values that stand below the name on other cards.
-    await show(stored({ roaster: '', roast: 'UNKNOWN' as IBean['roast'] }));
-    expect(sub()).toBe('');
-    expect(column()).toBe('2');
+      element().querySelector('button.heart').getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('writes the degree of roast in the language of the app', async () => {
@@ -269,7 +248,7 @@ describe('BeanCardComponent', () => {
     }));
     await show(stored({ roast_range: 3.5 }), { level: 'detailed' });
 
-    expect(cells()).toContain(`${de.BEAN_DATA_ROAST_NAME}: 3,5`);
+    expect(cells()).toContain(`${de.BEAN_DATA_ROAST_NAME}: 3,5 von 5`);
   });
 
   it('says no favourite for a bean that is none', async () => {
@@ -278,23 +257,20 @@ describe('BeanCardComponent', () => {
     expect(said()).not.toContain('Favorit');
   });
 
-  it('marks a nearly empty bag red, calls an empty one empty and says nothing of a weight not recorded', async () => {
+  it('marks a nearly empty bag red and shows that a weight was not recorded, without saying it', async () => {
     await show(stored({ weight: 80 }));
     expect(share()).toBe(0.1);
-    expect(element().querySelector('app-bean-rest.low')).not.toBeNull();
-
-    await show(stored({ weight: 72 }));
-    expect(share()).toBe(0);
-    expect(text('app-bean-rest')).toBe('leer · Beutel 72 g');
-    expect(said()).toContain('Rest leer, Beutel 72 Gramm');
+    expect(
+      element().querySelector('app-rest-bar').getAttribute('data-tone'),
+    ).toBe('low');
 
     await show(stored({ weight: 0 }));
     expect(share()).toBeUndefined();
-    expect(element().querySelector('app-bean-rest')).toBeNull();
+    expect(text('app-bean-rest')).toBe('Gewicht nicht erfasst19 Tage alt');
     expect(said()).not.toContain('Gewicht');
   });
 
-  it('shows only the roast category and blend of a stored bean without other values', async () => {
+  it('shows only the roast category, the blend and the missing weight of a stored bean without other values', async () => {
     await show(
       stored({
         roaster: '',
@@ -306,16 +282,13 @@ describe('BeanCardComponent', () => {
       }),
     );
 
-    expect(sub()).toBe('');
+    expect(sub()).toBe('Filter');
     expect(element().querySelector('app-card-rating')).toBeNull();
-    expect(element().querySelector('app-bean-rest')).toBeNull();
-    expect(cells()).toEqual([
-      `${de.BEAN_DATA_ROASTING_TYPE}: Filter`,
-      'Bohnenmischung: Single Origin',
-    ]);
+    expect(text('app-bean-rest')).toBe('Gewicht nicht erfasst');
+    expect(cells()).toEqual(['Bohnenmischung: Single Origin']);
   });
 
-  it('puts the facts of a bean first, decaffeinated with a short form, and names an archived bean beside its name', async () => {
+  it('puts the state of a bean first, then decaffeinated, and names an archived bean beside its name', async () => {
     await show(
       stored({
         decaffeinated: true,
@@ -329,17 +302,14 @@ describe('BeanCardComponent', () => {
       }),
     );
 
-    expect(sub()).toBe(
-      'Aufgetaut · Entkoffeiniert · Selbst geröstet · City roast',
-    );
+    expect(sub()).toBe('Aufgetaut · Entkoffeiniert · Selbst geröstet · Filter');
     expect(signs()).toEqual([
       'beanconqueror-iconoven-thaw Aufgetaut',
-      'beanconqueror-nodo-flame Selbst geröstet',
+      'beanconqueror-nodo-flame Selbst',
     ]);
-    expect(text('.sub .shorter')).toBe('Entkoff.');
     expect(text('.side')).toBe('Archiviert');
     expect(said()).toMatch(
-      /^Kiambu AA, Aufgetaut, Entkoffeiniert, Selbst geröstet, City roast, .+, Archiviert$/,
+      /^Kiambu AA, Aufgetaut, Entkoffeiniert, Selbst geröstet, Filter, .+, Archiviert$/,
     );
   });
 
@@ -359,7 +329,7 @@ describe('BeanCardComponent', () => {
       }),
     );
 
-    expect(signs()).toEqual(['beanconqueror-nodo-flame Selbst geröstet']);
+    expect(signs()).toEqual(['beanconqueror-nodo-flame Selbst']);
     expect(said()).toMatch(/^Kiambu AA, .*Selbst geröstet/);
     expect(said().match(/Selbst geröstet/g)?.length).toBe(1);
   });
@@ -371,26 +341,6 @@ describe('BeanCardComponent', () => {
     expect(said()).toMatch(/, Archiviert$/);
   });
 
-  it('lets only a roaster yield where the line is tight, never the roast type of a bean without one', async () => {
-    const yields = () =>
-      [...element().querySelectorAll('.sub .part.yields')].map(
-        (part) => part.textContent,
-      );
-    await show(stored());
-    expect(yields()).toEqual(['The Barn']);
-
-    settings.update((each) => ({
-      ...each,
-      bean_visible_list_view_parameters: {
-        ...each.bean_visible_list_view_parameters,
-        country: true,
-      },
-    }));
-    await show(stored({ roaster: '' }));
-    expect(sub()).toBe('City roast · Kenia');
-    expect(yields()).toEqual([]);
-  });
-
   it('counts the age on when the app comes back the next day', async () => {
     await show(stored());
     (Date.now as jasmine.Spy).and.returnValue(NOW + DAY);
@@ -398,7 +348,7 @@ describe('BeanCardComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(cells()[0]).toBe('Bohnenalter: 20 Tage');
+    expect(text('app-bean-rest .age')).toBe('20 Tage alt');
   });
 
   it('shows no age for a roast date in the future, on no level', async () => {
@@ -406,7 +356,8 @@ describe('BeanCardComponent', () => {
       roastingDate: new Date(NOW + 2 * DAY).toISOString(),
     });
     await show(early);
-    expect(cells().join()).not.toContain('Bohnenalter');
+    expect(text('app-bean-rest')).toBe('178 g von 250 g');
+    expect(said()).not.toContain('Tage');
 
     await show(early, { level: 'compact' });
     expect(sub()).toBe('');
@@ -418,7 +369,7 @@ describe('BeanCardComponent', () => {
     TestBed.inject(AppClock).tick();
     await show(stored(), { level: 'compact', expanded: true });
 
-    const last = cells('.extra').find((cell) =>
+    const last = cells('open').find((cell) =>
       cell.startsWith(`${de.LAST_USE}:`),
     );
     expect(last).toBeDefined();
@@ -426,16 +377,17 @@ describe('BeanCardComponent', () => {
   });
 
   describe('compact', () => {
-    it('shows the age below the name and the rest, without a line, rating or values', async () => {
+    it('shows age and rest in one line and a fact of the bean below, without picture, rating or values', async () => {
       await show(stored({ decaffeinated: true }), { level: 'compact' });
 
-      expect(sub()).toBe('Entkoffeiniert · 19 Tage alt');
-      expect(text('app-bean-rest')).toBe('178 g von 250 g');
+      expect(sub()).toBe('Entkoffeiniert');
+      expect(text('app-bean-rest .age')).toBe('19 Tage alt');
+      expect(text('app-bean-rest .text')).toBe('178 g');
       expect(element().querySelector('.rule')).toBeNull();
       expect(element().querySelector('app-card-rating')).toBeNull();
       expect(cells()).toEqual([]);
       expect(said()).toBe(
-        'Kiambu AA, Entkoffeiniert, 19 Tage alt, Favorit, Rest 178 von 250 Gramm',
+        'Kiambu AA, Entkoffeiniert, Rest 178 von 250 Gramm, 19 Tage alt, Favorit',
       );
     });
 
@@ -449,15 +401,16 @@ describe('BeanCardComponent', () => {
       expect(text('app-bean-rest')).toBe('leer');
     });
 
-    it('opens with the rating in the head, four further values, roast date, brews and last use', async () => {
+    it('opens with the rating, four further values, roast date, brews and last use', async () => {
       const actions: string[] = [];
       let more = 0;
       fixture.componentInstance.action.subscribe((role) => actions.push(role));
       fixture.componentInstance.more.subscribe(() => more++);
       await show(stored(), { level: 'compact', expanded: true });
 
-      expect(text('.marks app-card-rating [aria-hidden]')).toBe('★ 4');
-      const opened = cells('.extra');
+      expect(element().querySelector('app-card-rating')).toBeNull();
+      const [rating, ...opened] = cells('open');
+      expect(rating).toBe(`${de.BREW_DATA_RATING}: ★ 4`);
       expect(opened.slice(0, 4)).toEqual([
         `${de.BEAN_DATA_ROASTER}: The Barn`,
         `${de.BEAN_DATA_ROAST_NAME_TYPE}: City roast`,
@@ -475,33 +428,32 @@ describe('BeanCardComponent', () => {
         ),
       ];
       expect(buttons.map((button) => button.textContent?.trim())).toEqual([
-        de.EDIT,
+        de.DETAIL_ALL,
+        de.BEAN_ACTION_REBUY,
         de.BEAN_ACTION_BREW,
         '',
+        '',
       ]);
-      buttons[1].click();
       buttons[2].click();
+      buttons[4].click();
       expect(actions).toEqual(['BREW']);
       expect(more).toBe(1);
     });
   });
 
-  it('gives the roast type a cell in detailed instead of a place below the name, and the note two lines', async () => {
+  it('names roast type and aromas in detailed under their subjects', async () => {
     await show(stored({ aromatics: 'Kirsche', cost: 12 }), {
       level: 'detailed',
     });
 
-    expect(sub()).toBe('The Barn');
+    expect(sub()).toBe('The Barn · Filter');
     const labels = cells().map((cell) => cell.split(':')[0]);
     expect(labels).toContain(de.BEAN_DATA_ROAST_NAME_TYPE);
     expect(labels).toContain(de.BEAN_DATA_AROMATICS);
-    expect(labels[labels.length - 1]).toBe(de.NOTES);
-    expect(
-      element().querySelector('.values .bq-card-value.clamp'),
-    ).not.toBeNull();
+    expect(text('dl.note dd')).toBe('Saftig und klar.');
   });
 
-  it('names the origin as one cell "Herkunft" in detailed, the country out of the line below the name', async () => {
+  it('names the country among the values, not below the name', async () => {
     settings.update((each) => ({
       ...each,
       bean_visible_list_view_parameters: {
@@ -509,10 +461,11 @@ describe('BeanCardComponent', () => {
         country: true,
       },
     }));
-    await show(stored(), { level: 'detailed' });
-
-    expect(sub()).toBe('The Barn');
-    expect(cells()).toContain(`${de.BEAN_CARD_ORIGIN}: Kenia`);
+    for (const level of ['standard', 'detailed']) {
+      await show(stored(), { level });
+      expect(sub()).toBe('The Barn · Filter');
+      expect(cells()).toContain(`${de.BEAN_DATA_COUNTRY}: Kenia`);
+    }
   });
 
   describe('a frozen bag', () => {
@@ -537,16 +490,21 @@ describe('BeanCardComponent', () => {
       );
       await show(portions[0], { portions, expanded: true });
 
-      expect(sub()).toBe('Gefroren · City roast');
-      expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
-      // Several portions have no bar.
-      expect(signs()).toEqual(['beanconqueror-nodo-snowflake Gefroren']);
-      expect(share()).toBeUndefined();
-      expect(said()).toContain('2 Portionen, 50 Gramm');
-      expect(text('.frozen-on')).toMatch(/^Eingefroren am \d+\. /);
+      expect(sub()).toBe('Gefroren · The Barn · Filter');
+      expect(text('app-bean-rest .text')).toBe('50 g in 2 Portionen');
+      expect(signs()).toEqual(
+        Array.from(
+          { length: 3 },
+          () => 'beanconqueror-nodo-snowflake Gefroren',
+        ),
+      );
+      expect(said()).toContain('50 Gramm in 2 Portionen');
+      expect(cells('open')).toContain(
+        jasmine.stringMatching(/^Eingefroren am: \d+\. /),
+      );
       const rows = [
         ...element().querySelectorAll<HTMLButtonElement>(
-          '.portions button.choice',
+          'app-bean-pack-rows .open',
         ),
       ];
       expect(
@@ -556,7 +514,7 @@ describe('BeanCardComponent', () => {
             .replace(/\s+/g, ' ')
             .trim(),
         ),
-      ).toEqual(['Portion 1 · 25 g P2', 'Portion 2 · 25 g P1']);
+      ).toEqual(['Portion 1P2Gefroren · 25 g', 'Portion 2P1Gefroren · 25 g']);
       expect(
         rows.map((row) =>
           row.getAttribute('aria-label')?.replace(/\u00a0/g, ' '),
@@ -565,25 +523,22 @@ describe('BeanCardComponent', () => {
         `Portion 1, 25 g, ${de.BEAN_DATA_FROZEN_ID} P2`,
         `Portion 2, 25 g, ${de.BEAN_DATA_FROZEN_ID} P1`,
       ]);
-      // Standard shows the blend closed, beside the two values of compact.
       expect(cells()).toContain(`${de.BEAN_SORT_MIX}: Single Origin`);
-      expect(element().querySelector('app-card-actions')).toBeNull();
       rows[1].click();
       expect(opened).toEqual(['P1']);
     });
 
     /** The quiet line of each portion row, and what the row is described by. */
     function portionNotes(): { shown: string; describedBy: boolean }[] {
-      return [...element().querySelectorAll('.portions app-choice-row')].map(
+      return [...element().querySelectorAll('app-bean-pack-rows li')].map(
         (row) => {
           const note = row.querySelector('.description');
           return {
             shown: (note?.textContent ?? '').replace(/\u00a0/g, ' ').trim(),
             describedBy:
               !!note &&
-              row
-                .querySelector('button.choice')
-                ?.getAttribute('aria-describedby') === note.id,
+              row.querySelector('.open')?.getAttribute('aria-describedby') ===
+                note.id,
           };
         },
       );
@@ -626,7 +581,7 @@ describe('BeanCardComponent', () => {
       await show(six[0], { portions: six, expanded: true });
 
       expect(
-        cells('.extra').filter((cell) =>
+        cells('open').filter((cell) =>
           cell.startsWith(`${de.BEAN_SORT_WEIGHT_REMAINING}:`),
         ),
       ).toEqual([`${de.BEAN_SORT_WEIGHT_REMAINING}: 137 g von 150 g`]);
@@ -641,8 +596,8 @@ describe('BeanCardComponent', () => {
       }));
       await show(two[0], { portions: two, expanded: true });
 
-      const shown = [...cells('.values'), ...cells('.extra')];
-      expect(shown).toContain(`${de.BEAN_DATA_COST}: 5,00 €`);
+      const shown = [...cells(), ...cells('open')];
+      expect(shown).toContain(`${de.BEAN_DATA_COST}: 5,00 € (100,00 €/kg)`);
       const open = shown.filter((cell) =>
         cell.startsWith(`${de.BEAN_DATA_OPEN_DATE}:`),
       );
@@ -672,13 +627,13 @@ describe('BeanCardComponent', () => {
       );
       await show(two[0], { portions: two, expanded: true });
 
-      const shown = [...cells('.values'), ...cells('.extra')];
+      const shown = [...cells(), ...cells('open')];
       // The cost of the bag is the sum; the rating and open date show per portion only.
-      expect(shown).toContain(`${de.BEAN_DATA_COST}: 6,00 €`);
+      expect(shown).toContain(`${de.BEAN_DATA_COST}: 6,00 € (120,00 €/kg)`);
       expect(
         shown.some((cell) => cell.startsWith(`${de.BEAN_DATA_OPEN_DATE}:`)),
       ).toBeFalse();
-      expect(element().querySelector('.marks app-card-rating')).toBeNull();
+      expect(element().querySelector('app-card-rating')).toBeNull();
       // The brews of the bag stand once on the card, those of a portion in its row.
       expect(shown).toContain(`${de.BEAN_CARD_BREWS}: 2`);
       const notes = portionNotes();
@@ -727,16 +682,16 @@ describe('BeanCardComponent', () => {
     it('lists five portions in full and folds a sixth behind "All portions"', async () => {
       const five = bag(5, () => ({}));
       await show(five[0], { portions: five, expanded: true });
-      expect(element().querySelectorAll('.portions button.choice').length).toBe(
-        5,
-      );
+      expect(
+        element().querySelectorAll('app-bean-pack-rows .open').length,
+      ).toBe(5);
       expect(element().querySelector('app-more-row')).toBeNull();
 
       const six = bag(6, () => ({}));
       await show(six[0], { portions: six, expanded: true });
-      expect(element().querySelectorAll('.portions button.choice').length).toBe(
-        5,
-      );
+      expect(
+        element().querySelectorAll('app-bean-pack-rows .open').length,
+      ).toBe(5);
       const toggle = () =>
         element().querySelector<HTMLButtonElement>('app-more-row button');
       expect(text('app-more-row button')).toBe(
@@ -744,7 +699,7 @@ describe('BeanCardComponent', () => {
       );
       expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
       expect(toggle()?.getAttribute('aria-controls')).toBe(
-        element().querySelector('ul.portions')?.id ?? 'none',
+        element().querySelector('app-bean-pack-rows ul')?.id ?? 'none',
       );
 
       toggle()?.click();
@@ -753,7 +708,7 @@ describe('BeanCardComponent', () => {
       await new Promise((done) => requestAnimationFrame(done));
 
       const rows = element().querySelectorAll<HTMLButtonElement>(
-        '.portions button.choice',
+        'app-bean-pack-rows .open',
       );
       expect(rows.length).toBe(6);
       // The first portion it added has the focus; the name stays, the state changes.
@@ -766,9 +721,9 @@ describe('BeanCardComponent', () => {
       toggle()?.click();
       fixture.detectChanges();
       await fixture.whenStable();
-      expect(element().querySelectorAll('.portions button.choice').length).toBe(
-        5,
-      );
+      expect(
+        element().querySelectorAll('app-bean-pack-rows .open').length,
+      ).toBe(5);
       expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     });
 
@@ -780,9 +735,9 @@ describe('BeanCardComponent', () => {
         ?.click();
       fixture.detectChanges();
       await fixture.whenStable();
-      expect(element().querySelectorAll('.portions button.choice').length).toBe(
-        6,
-      );
+      expect(
+        element().querySelectorAll('app-bean-pack-rows .open').length,
+      ).toBe(6);
 
       fixture.componentRef.setInput('expanded', false);
       fixture.detectChanges();
@@ -790,50 +745,55 @@ describe('BeanCardComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(element().querySelectorAll('.portions button.choice').length).toBe(
-        5,
-      );
+      expect(
+        element().querySelectorAll('app-bean-pack-rows .open').length,
+      ).toBe(5);
     });
 
     it('names in each row what its brews left of the portion', async () => {
       usage.set(new Map([['P1', { brews: 1, grams: 10, lastBrewAt: 0 }]]));
       await show(portions[0], { portions, expanded: true });
 
-      expect(text('app-bean-rest')).toBe('2 Portionen · 40 g');
+      expect(text('app-bean-rest .text')).toBe('40 g in 2 Portionen');
       expect(
         [
-          ...element().querySelectorAll<HTMLButtonElement>(
-            '.portions button.choice .label',
+          ...element().querySelectorAll(
+            'app-bean-pack-rows app-bean-card-line',
           ),
-        ].map((row) => row.textContent?.replace(/\u00a0/g, ' ')),
-      ).toEqual(['Portion 1 · 25 g', 'Portion 2 · 15 g']);
+        ].map((row) => row.textContent?.replace(/\u00a0/g, ' ').trim()),
+      ).toEqual(['Gefroren · 25 g', 'Gefroren · 15 g']);
     });
 
-    it('brews with a frozen portion from the button after its row', async () => {
-      const brewed: string[] = [];
-      fixture.componentInstance.brew.subscribe((bean) =>
-        brewed.push(bean.config.uuid),
+    /** The words of the key after each row. */
+    const keys = () =>
+      [...element().querySelectorAll('app-bean-pack-rows .key')].map((key) =>
+        key.textContent.trim(),
+      );
+
+    it('thaws a frozen portion with the key after its row', async () => {
+      const asked: string[] = [];
+      fixture.componentInstance.portionAction.subscribe(({ portion, role }) =>
+        asked.push(`${role} ${portion.config.uuid}`),
       );
       await show(portions[0], { portions, expanded: true });
 
-      const brews = [
-        ...element().querySelectorAll<HTMLButtonElement>('.portions .act'),
+      const thaws = [
+        ...element().querySelectorAll<HTMLButtonElement>(
+          'app-bean-pack-rows .key',
+        ),
       ];
-      expect(brews.map((brew) => brew.textContent?.trim())).toEqual([
-        de.BEAN_ACTION_BREW,
-        de.BEAN_ACTION_BREW,
+      expect(keys()).toEqual([de.BEAN_ACTION_THAW, de.BEAN_ACTION_THAW]);
+      expect(thaws.map((thaw) => thaw.getAttribute('aria-label'))).toEqual([
+        `${de.BEAN_ACTION_THAW}, Portion 1, P2`,
+        `${de.BEAN_ACTION_THAW}, Portion 2, P1`,
       ]);
-      expect(brews.map((brew) => brew.getAttribute('aria-label'))).toEqual([
-        `${de.BEAN_ACTION_BREW}, Portion 1, P2`,
-        `${de.BEAN_ACTION_BREW}, Portion 2, P1`,
-      ]);
-      // The row first, then its button.
-      expect(brews[0].previousElementSibling?.classList).toContain('choice');
-      brews[1].click();
-      expect(brewed).toEqual(['P1']);
+      // The row first, then its key.
+      expect(thaws[0].previousElementSibling?.classList).toContain('open');
+      thaws[1].click();
+      expect(asked).toEqual(['UNFREEZE P1']);
     });
 
-    it('counts thawed portions and says they are thawed', async () => {
+    it('sums thawed portions, says they are thawed and brews with each', async () => {
       const thawedAt = new Date(NOW).toISOString();
       const thawed = portions.map((portion) => ({
         ...portion,
@@ -841,26 +801,37 @@ describe('BeanCardComponent', () => {
       }));
       await show(thawed[0], { portions: thawed, expanded: true });
 
-      expect(sub()).toBe('Aufgetaut · The Barn · City roast');
-      expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
-      expect(share()).toBeUndefined();
-      expect(text('.frozen-on')).toMatch(/^Aufgetaut · \S/);
-      expect(element().querySelectorAll('.portions .act').length).toBe(2);
+      expect(sub()).toBe('Aufgetaut · The Barn · Filter');
+      expect(text('app-bean-rest .text')).toBe('50 g in 2 Portionen');
+      expect(text('.thawed-on')).toMatch(/^Aufgetaut · \S/);
+      expect(keys()).toEqual([de.BEAN_ACTION_BREW, de.BEAN_ACTION_BREW]);
     });
 
-    it('offers no brew with archived portions', async () => {
+    it('takes archived portions back, never brews with them', async () => {
       const archived = portions.map((portion) => ({
         ...portion,
         finished: true,
       }));
       await show(archived[0], { portions: archived, expanded: true });
 
-      expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
-      expect(text('.frozen-on')).toMatch(/^Eingefroren am /);
-      expect(element().querySelectorAll('.portions button.choice').length).toBe(
-        2,
-      );
-      expect(element().querySelector('.portions .act')).toBeNull();
+      expect(text('app-bean-rest .text')).toBe('2 Portionen');
+      expect(element().querySelector('app-rest-bar')).toBeNull();
+      expect(keys()).toEqual([de.BEANS_UNARCHIVE, de.BEANS_UNARCHIVE]);
+    });
+
+    it('works out the rows of its portions only once it is open', async () => {
+      const texts = spyOn(
+        TestBed.inject(TranslateService),
+        'instant',
+      ).and.callThrough();
+      const rows = () =>
+        texts.calls.allArgs().filter(([key]) => key === 'BEAN_CARD_PORTION');
+      await show(portions[0], { portions });
+      expect(texts).toHaveBeenCalled();
+      expect(rows().length).toBe(0);
+
+      await show(portions[0], { portions, expanded: true });
+      expect(rows().length).toBe(2);
     });
 
     it('numbers the portions as their whole bag does, thawed ones too', async () => {
@@ -876,34 +847,25 @@ describe('BeanCardComponent', () => {
       });
 
       expect(
-        [...element().querySelectorAll('.portions button.choice')].map(
+        [...element().querySelectorAll('app-bean-pack-rows .open')].map(
           (row) => row.getAttribute('aria-label')?.split(',')[0],
         ),
       ).toEqual(['Portion 2', 'Portion 3']);
     });
 
-    it('says since when it is frozen in compact', async () => {
-      await show(portions[0], { portions, level: 'compact' });
-
-      expect(sub()).toMatch(/^Gefroren · seit \d+\./);
-      expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
-      expect(element().querySelector('.frozen-on')).toBeNull();
-    });
-
-    it('offers thawing on a frozen bean and taking back an archived one', async () => {
+    it('offers thawing on a frozen bean, which ages no more, and taking back an archived one', async () => {
       await show(stored({ frozenDate: frozen }), { expanded: true });
-      // In the freezer it waits: what is left, no bar.
-      expect(text('app-bean-rest')).toBe('178 g');
+      expect(text('app-bean-rest')).toBe(
+        '178 g von 250 g18 Tage alt · pausiert',
+      );
       expect(signs()).toEqual(['beanconqueror-nodo-snowflake Gefroren']);
-      expect(share()).toBeUndefined();
+      expect(share()).toBe(0.712);
       expect(text('app-card-actions')).toContain(de.BEAN_ACTION_THAW);
-      // It barely ages in the freezer: the age says it is paused.
-      expect(cells()[0]).toBe('Bohnenalter: 18 Tage · pausiert');
 
       await show(stored({ finished: true }), { expanded: true });
       expect(text('app-card-actions')).toContain(de.BEANS_UNARCHIVE);
       // Archived on the day of its last brew, not frozen: no pause.
-      expect(cells()[0]).toBe('Bohnenalter: 18 Tage');
+      expect(text('app-bean-rest')).toBe('18 Tage alt');
     });
 
     it('names a bean frozen on its own in compact by its id, opened with the day frozen and its paused age', async () => {
@@ -912,19 +874,18 @@ describe('BeanCardComponent', () => {
         expanded: true,
       });
 
-      expect(sub()).toBe('Gefroren · g6h3j0');
-      expect(text('app-bean-rest')).toBe('178 g');
+      expect(text('app-bean-rest')).toBe('178 gGefroren · g6h3j0');
       // After the further values the card shows: frozen on and the age.
-      expect(cells('.extra').slice(-2)).toEqual([
+      expect(cells('open').slice(-4, -2)).toEqual([
         jasmine.stringMatching(/^Eingefroren am: \d+\. /),
-        'Bohnenalter: 18 Tage · pausiert',
+        'Bohnenalter: 18 Tage alt · pausiert',
       ]);
     });
 
     it('calls a bean frozen whole and brewed empty an empty bag', async () => {
       usage.set(new Map([['kiambu', { brews: 9, grams: 250, lastBrewAt: 1 }]]));
       await show(stored({ frozenDate: frozen }));
-      expect(text('app-bean-rest')).toBe('leer · Beutel 250 g');
+      expect(text('app-bean-rest .text')).toBe('0 g von 250 g · leer');
     });
   });
 

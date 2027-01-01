@@ -29,6 +29,7 @@ import {
   FlavorListComponent,
   ListedFlavor,
 } from '../flavor-list/flavor-list.component';
+import { RoastSwatchComponent } from '../roast-swatch/roast-swatch.component';
 import {
   FitPlan,
   measureCardValuesGrid,
@@ -61,6 +62,8 @@ export interface CardValue {
   readonly figure?: ValueFigure;
   /** A star before the value: a rating. */
   readonly star?: boolean;
+  /** A degree of roast, 1 to 5, whose colour stands before the value. */
+  readonly roast?: number;
   /** Always the full width: a grinder, a water. */
   readonly wide?: boolean;
   /**
@@ -77,11 +80,6 @@ export interface CardValue {
   readonly hiddenIn?: readonly CardForm[];
   /** A note: at most two lines, then "…". */
   readonly clamp?: boolean;
-  /**
-   * Its place among the values chosen for all cards of a list: it keeps its column where a
-   * value before it is left out. Without, the values of a card close up.
-   */
-  readonly column?: number;
   /**
    * Aromas: a list with the colours of the wheel, cut after four lines;
    * with `flavorsAll` a button below reads all (`opened` with "key:all").
@@ -124,16 +122,23 @@ const NONE: ReadonlySet<string> = new Set();
  * forms of the grid, where its parts stand as cells of their own. A label or value that does not fit its column on one line takes the
  * full width, as does a single cell left over in a row. Numbers 17/600 with
  * their unit smaller, texts 16/400, labels 13 in the second ink. With `places` the values
- * stand large over their labels, a line between them.
+ * stand large over their labels, a line between them, or in one line behind them.
  */
 @Component({
   selector: 'app-card-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, NgTemplateOutlet, FlavorListComponent, TooltipDirective],
+  imports: [
+    IonIcon,
+    NgTemplateOutlet,
+    FlavorListComponent,
+    RoastSwatchComponent,
+    TooltipDirective,
+  ],
   styleUrl: './card-values.component.scss',
   host: {
     '[class.list]': 'listed()',
     '[class.places]': 'places() !== undefined && !listed()',
+    '[class.before]': "places() !== undefined && labels() === 'before'",
     '[style.--places]': 'places()',
   },
   template: `
@@ -150,10 +155,9 @@ const NONE: ReadonlySet<string> = new Set();
           [class.hide-list]="cell.hidden.list"
           [class.clamp]="!!cell.clamp"
           [class.linked]="!!cell.link"
+          [class.later]="cell.place > 1"
           [class.text]="!cell.figure && !cell.parts"
           [style.grid-column]="cell.place"
-          [style.--in-two]="inColumns(cell.column, 2)"
-          [style.--in-three]="inColumns(cell.column, 3)"
           [attr.data-key]="cell.key"
         >
           <!-- prettier-ignore -->
@@ -190,7 +194,7 @@ const NONE: ReadonlySet<string> = new Set();
     </dl>
     <ng-template #value let-cell>
       <!-- prettier-ignore -->
-      <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
+      <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.roast; as degree) {<app-roast-swatch [degree]="degree" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
       @if (cell.said) {
         <span class="visually-hidden">{{ cell.said }}</span>
       }
@@ -206,6 +210,8 @@ export class CardValuesComponent {
    * in the same column. An empty one (`shown` is '') keeps its place free.
    */
   public readonly places = input<2 | 3 | undefined>(undefined);
+  /** Where the labels stand in such places: below the value, or before it in one line. */
+  public readonly labels = input<'below' | 'before'>('below');
   /** A value that is a link was tapped: its key. */
   public readonly opened = output<string>();
 
@@ -230,10 +236,8 @@ export class CardValuesComponent {
     );
     const shownIn = (form: CardForm) =>
       values.map((value) => !value.hiddenIn?.includes(form));
-    // A value that keeps its column takes the full width only for a long text.
-    const keeps = values.some((value) => value.column !== undefined);
     const fullIn = (form: CardForm, columns: 2 | 3) =>
-      keeps ? wide : fullAmong(shownIn(form), wide, columns);
+      fullAmong(shownIn(form), wide, columns);
     const two = fullIn('two', 2);
     const narrow = fullIn('narrow', 2);
     const three = fullIn('three', 3);
@@ -322,13 +326,6 @@ export class CardValuesComponent {
         }),
       );
     });
-  }
-
-  protected inColumns(
-    column: number | undefined,
-    columns: number,
-  ): number | undefined {
-    return column === undefined ? undefined : (column % columns) + 1;
   }
 
   private plan(

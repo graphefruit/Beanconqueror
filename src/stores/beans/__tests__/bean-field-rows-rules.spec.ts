@@ -6,6 +6,7 @@ import {
   cardLevelSections,
   moveCardValue,
   setCardLevel,
+  standardFill,
 } from '../../core/card-level-rules';
 import {
   BEAN_CARD_KEYS,
@@ -14,7 +15,6 @@ import {
   beanFieldInForm,
   beanFieldPatch,
   beanFieldRows,
-  beanFieldsCount,
   beanFieldsMatching,
   beanFormFields,
 } from '../bean-field-rows-rules';
@@ -99,11 +99,9 @@ describe('bean field rows', () => {
     });
 
     it('count the fields of the form as its rows show them', () => {
-      expect(beanFieldsCount('bean_manage_parameters', set(['cost']))).toBe(5);
+      expect(beanFieldRows(set(['cost'])).count).toBe(5);
       // The fields of the variety count only with it.
-      expect(beanFieldsCount('bean_manage_parameters', set(['country']))).toBe(
-        4,
-      );
+      expect(beanFieldRows(set(['country'])).count).toBe(4);
     });
   });
 
@@ -122,19 +120,15 @@ describe('bean field rows', () => {
       }
     });
 
-    it('count the values switched on for the card, also a stored choice of more than six', () => {
+    it('count what standard holds of its own, also a stored choice of more than it has room for', () => {
+      const fill = (bean_visible_list_view_parameters: IBeanParameter) =>
+        standardFill(beanCardSource({ bean_visible_list_view_parameters }));
+
+      // The rest and the age are in compact as delivered, name and note are no values.
       expect(
-        beanFieldsCount(
-          'bean_visible_list_view_parameters',
-          set(['weight', 'roastingDate', 'name', 'note']),
-        ),
-      ).toBe(2);
-      expect(
-        beanFieldsCount(
-          'bean_visible_list_view_parameters',
-          new BeanListViewParameter(),
-        ),
-      ).toBe(9);
+        fill(set(['weight', 'roastingDate', 'rating', 'name', 'note'])),
+      ).toEqual({ count: 1, max: 6 });
+      expect(fill(new BeanListViewParameter())).toEqual({ count: 7, max: 6 });
     });
   });
 

@@ -72,4 +72,34 @@ describe('GroupHeadComponent', () => {
     );
     expect([paddingTop, paddingBottom]).toEqual(['26px', '10px']);
   });
+
+  it('may have a symbol instead of a count, and be a group within another one', async () => {
+    const plain = TestBed.createComponent(GroupHeadComponent);
+    plain.componentRef.setInput('label', 'Brew');
+    plain.componentRef.setInput('icon', 'cafe-outline');
+    plain.componentRef.setInput('level', 3);
+    await plain.whenStable();
+    const head = (plain.nativeElement as HTMLElement).querySelector('h2');
+
+    expect(head.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(head.querySelector('.count')).toBeNull();
+    expect(head.getAttribute('aria-label')).toBeNull();
+    expect(head.getAttribute('aria-level')).toBe('3');
+    expect(heading().getAttribute('aria-level')).toBeNull();
+
+    const sign = () =>
+      head.querySelector('ion-icon').getBoundingClientRect().width;
+    document.body.append(plain.nativeElement as HTMLElement);
+    try {
+      expect(sign()).toBe(24);
+      // It grows with its word.
+      document.documentElement.style.fontSize = '200%';
+      expect(sign()).toBe(48);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      (plain.nativeElement as HTMLElement).remove();
+    }
+  });
 });

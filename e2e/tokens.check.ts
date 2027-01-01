@@ -25,13 +25,27 @@ function stylesheet(path: string): string {
 
 const CSS = stylesheet('src/theme/bq-tokens.scss');
 
-type Mode = 'light' | 'dark';
-const MODES: readonly Mode[] = ['light', 'dark'];
+const MODES = ['light', 'dark'] as const;
+/** The same two with only paper and ink. */
+const BLACK_AND_WHITE = [
+  'light black and white',
+  'dark black and white',
+] as const;
+type Mode = (typeof MODES | typeof BLACK_AND_WHITE)[number];
+const ONLY_INK = '[data-pref-black-and-white=true]';
 
 // Ascending specificity: a later selector wins over an earlier one.
 const SCOPES: Record<Mode, readonly string[]> = {
   light: [':root', ':root.md'],
   dark: [':root', '.ion-palette-dark', ':root.md', ':root.ion-palette-dark.md'],
+  'light black and white': [':root', ':root.md', `:root.md${ONLY_INK}`],
+  'dark black and white': [
+    ':root',
+    '.ion-palette-dark',
+    ':root.md',
+    ':root.ion-palette-dark.md',
+    `:root.ion-palette-dark.md${ONLY_INK}`,
+  ],
 };
 
 // What a phone of 320 changes; it does not count for the widths above.
@@ -45,14 +59,18 @@ const LOADED =
   stylesheet('src/theme/variables.scss') +
   CSS.replace(NARROW, '').replace(FORCED, '');
 
-const RULES = [...LOADED.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-  ([, selectors, body]) => ({
-    selectors: selectors.split(',').map((selector) => selector.trim()),
-    declarations: [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(
-      ([, name, value]) => [name, value.trim()] as const,
-    ),
-  }),
-);
+function rulesOf(css: string) {
+  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+    ([, selectors, body]) => ({
+      selectors: selectors.split(',').map((selector) => selector.trim()),
+      declarations: [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(
+        ([, name, value]) => [name, value.trim()] as const,
+      ),
+    }),
+  );
+}
+
+const RULES = rulesOf(LOADED);
 
 /** The custom properties that these selectors declare, the later one winning. */
 function declared(scopes: readonly string[]): Map<string, string> {
@@ -65,10 +83,33 @@ function declared(scopes: readonly string[]): Map<string, string> {
   return values;
 }
 
-const DECLARED: Record<Mode, Map<string, string>> = {
-  light: declared(SCOPES.light),
-  dark: declared(SCOPES.dark),
-};
+/** The same for each mode. */
+function perMode(
+  scopes: (mode: Mode) => readonly string[],
+): Record<Mode, Map<string, string>> {
+  return Object.fromEntries(
+    [...MODES, ...BLACK_AND_WHITE].map((mode) => [
+      mode,
+      declared(scopes(mode)),
+    ]),
+  ) as Record<Mode, Map<string, string>>;
+}
+
+const DECLARED = perMode((mode) => SCOPES[mode]);
+
+/** What the dark head declares for itself. */
+const HEAD = perMode((mode) => [
+  '.bq-on-head',
+  `${SCOPES[mode].at(-1)} .bq-on-head`,
+]);
+
+/** What the screen for photos declares for itself, dark in every mode. */
+const PHOTOS = perMode((mode) => [
+  'ion-modal.bq-always-dark',
+  ...(mode.endsWith('white')
+    ? [`:root${ONLY_INK} ion-modal.bq-always-dark`]
+    : []),
+]);
 
 const REFERENCE = /var\((--[\w-]+)\)/g;
 
@@ -78,9 +119,37 @@ function token(mode: Mode, name: string): string {
   return value.replace(REFERENCE, (_, inner: string) => token(mode, inner));
 }
 
+/** A value worked out on an element, from what the names in it come to there. */
+function workedOut(
+  mode: Mode,
+  own: ReadonlyMap<string, string>,
+  value: string,
+): string {
+  return value.replace(REFERENCE, (_, inner: string) =>
+    tokenOn(mode, own, inner),
+  );
+}
+
+/** What a name comes to on an element: one it does not declare, as on the page. */
+function tokenOn(
+  mode: Mode,
+  own: ReadonlyMap<string, string>,
+  name: string,
+): string {
+  const value = own.get(name);
+  return value ? workedOut(mode, own, value) : token(mode, name);
+}
+
 type Rgba = [number, number, number, number];
 
+// Sass writes a mix that comes to one of them by its name.
+const NAMED: Record<string, Rgba> = {
+  black: [0, 0, 0, 1],
+  white: [255, 255, 255, 1],
+};
+
 function parse(colour: string): Rgba {
+  if (colour in NAMED) return NAMED[colour];
   const hex = colour.match(/^#([\da-f]{3}|[\da-f]{6})$/i)?.[1];
   if (hex) {
     const full =
@@ -130,6 +199,8 @@ function contrast(foreground: string, background: string): number {
 
 const TEXT = 4.5;
 const UI = 3;
+/** Text where there is only paper and ink. */
+const INK = 7;
 
 /** A colour, the grounds it is read on, and the least contrast there. */
 type Pair = [string, string[], number];
@@ -151,6 +222,15 @@ function tooFaint(
           `${foreground} on ${ground}: ${ratio.toFixed(2)}`,
       ),
   );
+}
+
+/** The pairs with what black and white asks of them. */
+function inInk(pairs: readonly Pair[]): Pair[] {
+  return pairs.map(([foreground, grounds, minimum]) => [
+    foreground,
+    grounds,
+    minimum === TEXT ? INK : UI,
+  ]);
 }
 
 describe('the call to action colour', () => {
@@ -351,22 +431,35 @@ describe('contrast of the token pairs (WCAG AA)', () => {
       );
     });
   }
+
+  // Lines that only part or hold something are faint in colour; here they are
+  // all there is instead of a shadow or a tone.
+  const LINES: Pair[] = [
+    '--bq-border-subtle',
+    '--bq-border-card',
+    '--bq-card-edge',
+    '--bq-list-card-edge',
+    '--bq-card-line',
+    '--bq-overlay-border',
+    '--bq-rating-empty',
+    '--bq-graph-pressure',
+    '--bq-graph-flow',
+    '--ion-border-color',
+    '--ion-item-border-color',
+    '--beanconqueror-icon-color-inactive',
+  ].map((name) => [name, GROUNDS, UI]);
+
+  for (const mode of BLACK_AND_WHITE) {
+    test(`${mode}`, () => {
+      assert.deepEqual(
+        tooFaint([...inInk(PAIRS), ...LINES], (name) => token(mode, name)),
+        [],
+      );
+    });
+  }
 });
 
 describe('what lies on the dark head', () => {
-  const HEAD = declared(['.bq-on-head']);
-
-  /** A value worked out on the head, from what the names in it come to there. */
-  function workedOut(mode: Mode, value: string): string {
-    return value.replace(REFERENCE, (_, inner: string) => onHead(mode, inner));
-  }
-
-  /** What a name comes to on the head: one it does not declare, as on the page. */
-  function onHead(mode: Mode, name: string): string {
-    const own = HEAD.get(name);
-    return own ? workedOut(mode, own) : token(mode, name);
-  }
-
   // Whatever a block takes as its ground.
   const GROUNDS = [
     '--bq-surface-page',
@@ -414,7 +507,16 @@ describe('what lies on the dark head', () => {
   for (const mode of MODES) {
     test(`can be read in ${mode} mode`, () => {
       assert.deepEqual(
-        tooFaint(PAIRS, (name) => onHead(mode, name)),
+        tooFaint(PAIRS, (name) => tokenOn(mode, HEAD[mode], name)),
+        [],
+      );
+    });
+  }
+
+  for (const mode of BLACK_AND_WHITE) {
+    test(`can be read in ${mode}`, () => {
+      assert.deepEqual(
+        tooFaint(inInk(PAIRS), (name) => tokenOn(mode, HEAD[mode], name)),
         [],
       );
     });
@@ -424,9 +526,11 @@ describe('what lies on the dark head', () => {
   // mode. A name that comes to something else has to be declared on it.
   test('keeps no colour of the page', () => {
     const ofThePage = [...DECLARED.dark]
-      .filter(([name]) => !HEAD.has(name))
+      .filter(([name]) => !HEAD.light.has(name))
       .filter(([name, value]) =>
-        MODES.some((mode) => workedOut(mode, value) !== token(mode, name)),
+        MODES.some(
+          (mode) => workedOut(mode, HEAD[mode], value) !== token(mode, name),
+        ),
       )
       .map(([name]) => name);
 
@@ -443,6 +547,185 @@ describe('what lies on the dark head', () => {
       '--bq-toast-surface',
       '--bq-toast-text',
     ]);
+  });
+});
+
+describe('black and white', () => {
+  // All that a value may say in words. Any other word counts as a colour.
+  const WORDS = [
+    'black',
+    'white',
+    'transparent',
+    'none',
+    'in',
+    'srgb',
+    'solid',
+    'dashed',
+  ];
+
+  /** Words in a value that are none of these; a font is named in words. */
+  function strangeWords(name: string, value: string): string[] {
+    if (name.includes('-font-family')) return [];
+    const words = value
+      .replace(/"[^"]*"|--[\w-]+|#[\da-f]+\b|env\([\w-]+|[\w-]+\(/gi, ' ')
+      .match(/(?<![\w.-])[a-z][\w-]*/gi);
+    return (words ?? []).filter((word) => !WORDS.includes(word.toLowerCase()));
+  }
+
+  /** The colours in a value, a list of channels for `rgba()` too. */
+  function coloursIn(name: string, value: string): Rgba[] {
+    if (name.endsWith('-rgb')) return [parse(`rgb(${value})`)];
+    const colour =
+      /#[\da-f]+\b|\b(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch))\([^()]*\)/gi;
+    return (value.match(colour) ?? []).map(parse);
+  }
+
+  /** The names whose value is neither black nor white nor a grey between. */
+  function coloured(
+    names: Iterable<string>,
+    valueOf: (name: string) => string,
+  ): string[] {
+    return [...names]
+      .filter((name) => !name.startsWith('--bq-palette-'))
+      .filter(
+        (name) =>
+          strangeWords(name, valueOf(name)).length > 0 ||
+          coloursIn(name, valueOf(name)).some(
+            ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 0.01,
+          ),
+      );
+  }
+
+  for (const mode of BLACK_AND_WHITE) {
+    test(`no token keeps a colour in ${mode}`, () => {
+      for (const own of [new Map<string, string>(), HEAD[mode], PHOTOS[mode]]) {
+        assert.deepEqual(
+          coloured(new Set([...DECLARED[mode].keys(), ...own.keys()]), (name) =>
+            tokenOn(mode, own, name),
+          ),
+          [],
+        );
+      }
+    });
+
+    test(`the head is the page again in ${mode}`, () => {
+      assert.deepEqual(
+        [...DECLARED[mode].keys()]
+          // The words of its bar have their own size.
+          .filter((name) => !name.startsWith('--bq-type-'))
+          .filter(
+            (name) => tokenOn(mode, HEAD[mode], name) !== token(mode, name),
+          ),
+        [],
+      );
+    });
+
+    test(`the screen for photos is the dark page in ${mode}`, () => {
+      assert.deepEqual(
+        [...DECLARED[mode].keys()].filter(
+          (name) =>
+            tokenOn(mode, PHOTOS[mode], name) !==
+            token('dark black and white', name),
+        ),
+        [],
+      );
+    });
+
+    test(`a number can be read on each grey of a roast in ${mode}`, () => {
+      const roasts = [1, 2, 3, 4, 5].map((step) => `--bq-roast-${step}`);
+      const light = (name: string, from: Mode = mode) =>
+        luminance(parse(token(from, name)));
+
+      assert.deepEqual(
+        tooFaint(
+          [
+            ['--bq-on-roast-light', roasts.slice(0, 2), TEXT],
+            ['--bq-on-roast-dark', roasts.slice(2), TEXT],
+          ],
+          (name) => token(mode, name),
+        ),
+        [],
+      );
+      roasts.forEach((name, i) => {
+        // As light as the brown it stands for, and darker than the one before.
+        assert.ok(Math.abs(light(name) - light(name, 'light')) < 0.01, name);
+        assert.ok(i === 0 || light(name) < light(roasts[i - 1]), name);
+      });
+    });
+  }
+
+  // Ionic gives every dialog of dark mode on iOS greys of its own, on the dialog itself.
+  test('no dialog keeps the greys of Ionic', () => {
+    const palette = rulesOf(
+      stylesheet('node_modules/@ionic/angular/css/palettes/dark.class.css'),
+    );
+    const onElements = palette.flatMap(({ selectors, declarations }) =>
+      selectors
+        .filter((selector) => selector.includes(' '))
+        .flatMap((selector) => {
+          const [root, element] = selector.split(' ');
+          const own = declared([`:root${root}${ONLY_INK} ${element}`]);
+          return declarations.map(([name]) => [selector, name, own.get(name)]);
+        }),
+    );
+
+    const dialog = '.ion-palette-dark.ios ion-modal';
+    assert.deepEqual(onElements, [
+      [dialog, '--ion-background-color', '#000000'],
+      [dialog, '--ion-toolbar-background', '#000000'],
+      [dialog, '--ion-toolbar-border-color', '#ffffff'],
+    ]);
+  });
+
+  test('the high contrast of the system wins wherever black and white chooses', () => {
+    const forced = CSS.match(FORCED)?.[0] ?? '';
+    const places = ['.bq-on-head', 'ion-modal.bq-always-dark'];
+
+    assert.ok(forced.includes(':root:not('));
+    for (const place of places) {
+      assert.match(forced, new RegExp(`${place}\\)?:not\\(`), place);
+    }
+  });
+
+  test('a colour that somebody adds is found, however it is written', () => {
+    const added = new Map([
+      ['--bq-added', '#c73545'],
+      ['--bq-added-rgb', '199, 53, 69'],
+      ['--bq-added-shadow', '0 1px 2px rgba(33, 25, 20, 0.08)'],
+      ['--bq-added-mix', 'color-mix(in srgb, #ead9c4 60%, #ffffff)'],
+      ['--bq-added-grey', 'rgba(20, 20, 20, 0.5)'],
+      ['--bq-added-size', 'calc(1.25 * 1rem)'],
+      ['--bq-added-name', 'brown'],
+      ['--bq-added-name-shadow', '0 1px 2px brown'],
+      ['--bq-added-gradient', 'linear-gradient(red, white)'],
+      ['--bq-added-ink', '0 1px 2px black'],
+    ]);
+
+    assert.deepEqual(
+      coloured(added.keys(), (name) => added.get(name) ?? ''),
+      [
+        '--bq-added',
+        '--bq-added-rgb',
+        '--bq-added-shadow',
+        '--bq-added-mix',
+        '--bq-added-name',
+        '--bq-added-name-shadow',
+        '--bq-added-gradient',
+      ],
+    );
+  });
+
+  // The palette keeps its colours, so what reads it would keep them too.
+  test('nobody but the theme reads the palette', () => {
+    const readers = (
+      readdirSync(join(ROOT, 'src'), { recursive: true }) as string[]
+    )
+      .filter((path) => /\.(scss|ts|html)$/.test(path))
+      .filter((path) => !path.startsWith('theme'))
+      .filter((path) => read(join('src', path)).includes('--bq-palette-'));
+
+    // The ground of the QR code is white in every mode, or it cannot be scanned.
+    assert.deepEqual(readers, ['app/sanremo/sr-share-sheet.component.ts']);
   });
 });
 
@@ -490,15 +773,9 @@ describe('a brew that goes on behind a sheet above its bar', () => {
 });
 
 describe('the screen dark in both modes (photos)', () => {
-  // In either mode of the app the modal declares its own values last.
-  const SCOPES_BY_MODE: Record<Mode, readonly string[]> = {
-    light: [...SCOPES.light, 'ion-modal.bq-always-dark'],
-    dark: [...SCOPES.dark, 'ion-modal.bq-always-dark'],
-  };
-
   for (const mode of MODES) {
     test(`reads its red as text on its page in ${mode} mode`, () => {
-      const values = declared(SCOPES_BY_MODE[mode]);
+      const values = PHOTOS[mode];
       const red = values.get('--ion-color-danger');
       const page = values.get('--bq-surface-page');
       assert.ok(red && page, 'the modal declares its red and its page');

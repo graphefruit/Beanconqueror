@@ -94,6 +94,11 @@ img {
   @include mode.illustration-edge(var(--bq-tile-edge));
 }
 
+:host(.frozen) {
+  --beanconqueror-icon-color: var(--bq-tile-ice-symbol);
+  background: var(--bq-tile-ice);
+}
+
 @for $stage from 1 through 5 {
   :host([data-roast='#{$stage}']) {
     --beanconqueror-icon-color: var(--bq-on-roast-dark);

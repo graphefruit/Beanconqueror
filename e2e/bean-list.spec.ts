@@ -74,13 +74,13 @@ test('the list shows the beans in stock by name, compact with the age and the re
   await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
     // Chrome puts a space after the last word of the name.
     new RegExp(
-      `^${BEANS.alpha} ?, 10 days old, Favourite, Remaining 213\\.5 of 250 grams$`,
+      `^${BEANS.alpha} ?, Remaining 213\\.5 of 250 grams, 10 days old, Favourite$`,
     ),
   );
-  await expect(alpha).toContainText('213.5 g of 250 g');
+  await expect(alpha).toContainText('213.5 g');
   // More used than the bag held: empty.
   await expect(beanCardHead(page, BEANS.overused)).toHaveAccessibleName(
-    /, Remaining empty$/,
+    /, Remaining 0 of 100 grams, empty, 20 days old$/,
   );
   // What was not recorded, such as a weight, is left out.
   await expect(beanCardHead(page, BEANS.ethiopia)).not.toHaveAccessibleName(
@@ -237,7 +237,7 @@ test('roast type Filter with only the beans in stock shows no frozen bean, but a
     .toEqual(['beanconqueror-iconoven-thaw']);
 });
 
-test('a frozen bean is marked by a snowflake and shows what is left without a bar; several portions only their count', async ({
+test('a frozen bean is marked by a snowflake and keeps its bar; a bag of portions has a piece for each', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -247,13 +247,15 @@ test('a frozen bean is marked by a snowflake and shows what is left without a ba
   await expect
     .poll(() => beanCardSigns(frost))
     .toEqual(['beanconqueror-nodo-snowflake']);
-  // It waits in the freezer: what is left, no bar.
-  expect(await beanRestShare(frost)).toBeNull();
-  expect(await beanRestShare(beanCard(page, BEANS.portion))).toBeNull();
+  expect(await beanRestShare(frost)).toBe(1);
   // Said once, with the line below the name: frozen with its id.
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
-    new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, Remaining 250 grams$`),
+    new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, Remaining 250 of 250 grams$`),
   );
+  // Compact has no room for the pieces of a bag: it says what is left of all.
+  const bag = beanCard(page, BEANS.portion);
+  expect(await beanRestShare(bag)).toBeNull();
+  await expect(bag).toContainText('240 g');
 });
 
 test('"Only self-roasted" keeps the beans roasted from own green beans, each with a flame', async ({
@@ -405,7 +407,7 @@ test('many roasters are one row whose page finds and ticks them; the focus comes
   await expect.poll(() => beanNames(page)).toEqual(['Extra 105']);
 });
 
-test('an opened card ends with Edit, Brew and "…"; a long press opens the same sheet', async ({
+test('an opened card ends with all details, buying again, Brew, Edit and "…"; a long press opens the same sheet', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -419,7 +421,13 @@ test('an opened card ends with Edit, Brew and "…"; a long press opens the same
   const bar = alpha
     .getByRole('group', { name: `Actions for ${BEANS.alpha}` })
     .getByRole('button');
-  const names = ['Edit', 'Brew', `More actions for ${BEANS.alpha}`];
+  const names = [
+    'All details',
+    'Buy again',
+    'Brew',
+    'Edit',
+    `More actions for ${BEANS.alpha}`,
+  ];
   await expect(bar).toHaveCount(names.length);
   for (const [index, name] of names.entries()) {
     await expect(bar.nth(index)).toHaveAccessibleName(name);
@@ -499,13 +507,14 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
     )
     .toEqual([true, false, false]);
   const bag = beanCard(page, BEANS.portion).first();
-  // Compact names the day of freezing below the name, the portions with
-  // their grams below the head.
+  // Compact names the day of freezing below the name, and what is left of all portions.
   await expect(beanCardHead(page, BEANS.portion)).toHaveAccessibleName(
-    new RegExp(`^${BEANS.portion} ?, Frozen, since .+, 3 portions, 240 grams$`),
+    new RegExp(
+      `^${BEANS.portion} ?, Frozen, since .+, 240 grams in 3 portions, Favourite$`,
+    ),
   );
   // Numbered in the order they were made; a row names its weight and id,
-  // and "Brew" after it brews with that portion.
+  // and "Thaw" after it thaws that portion.
   const rows = bag.getByRole('list').getByRole('button');
   await expect(rows).toHaveCount(6);
   for (const [index, id] of ['ZP1', 'ZP2', 'ZP3'].entries()) {
@@ -513,7 +522,7 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
       `Portion ${index + 1}, 80 g, Frozen id ${id}`,
     );
     await expect(rows.nth(2 * index + 1)).toHaveAccessibleName(
-      `Brew, Portion ${index + 1}, ${id}`,
+      `Thaw, Portion ${index + 1}, ${id}`,
     );
   }
 });
@@ -549,6 +558,10 @@ test('a photo that loads late moves the cards below it', async ({
     await new Promise((resolve) => setTimeout(resolve, 1000));
     await route.continue();
   });
+  // The compact view, as delivered, has no picture.
+  await page.addInitScript(() =>
+    localStorage.setItem('CARD_LEVEL_BEANS', 'standard'),
+  );
   await startWithBeans(page, { photoUrl });
   const blend = beanCard(page, BEANS.blend);
   // The list renders the card once it is near the screen.

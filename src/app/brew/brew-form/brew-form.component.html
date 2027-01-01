@@ -23,9 +23,7 @@
       />
     } @else {
       <app-brew-plate
-        [beans]="view.beans()"
-        [method]="view.method()"
-        [mill]="view.mill()"
+        [choices]="view.choices()"
         [grind]="view.grind()"
         [recipe]="view.recipe()"
         [locked]="view.plateLocked()"
@@ -53,7 +51,14 @@
             />
           }
           @case ('beans') {
-            <app-beans-card [beans]="view.beans()" (told)="run($event)" />
+            <section class="made-with">
+              <h2><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h2>
+              <app-brew-choices
+                [choices]="view.choices()"
+                [locked]="view.plateLocked()"
+                (told)="run($event)"
+              />
+            </section>
           }
           @case ('brewing') {
             <app-brewing-card
@@ -94,6 +99,8 @@
               [views]="card.views"
               [scale]="ratingScale()"
               [photos]="photos()"
+              [marks]="view.marks()"
+              [hasBest]="view.hasBest()"
               [name]="view.beans()[0]?.name ?? ''"
               [suggestCoffeeType]="suggestions.coffee_type"
               (told)="run($event)"

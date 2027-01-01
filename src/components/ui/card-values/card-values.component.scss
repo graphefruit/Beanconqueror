@@ -18,7 +18,6 @@
 .bq-card-value {
   display: flex;
   flex-direction: column;
-  grid-column: var(--in-two, auto);
   min-width: 0;
 }
 
@@ -66,10 +65,6 @@
 @container (width >= 520px) {
   .bq-card-values {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .bq-card-value {
-    grid-column: var(--in-three, auto);
   }
 
   :host(:not(.list)) .bq-card-value {
@@ -123,6 +118,64 @@
 @container (width < 17.5em) {
   :host(.places) .figure {
     font-size: var(--bq-type-lead);
+  }
+}
+
+// The label before its value, in one line; the second column begins at the same place in
+// every card of a list. What does not fit goes down whole, never to "…".
+:host(.before) {
+  .bq-card-values {
+    grid-template-columns: 7.75rem minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .bq-card-value {
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    align-items: baseline;
+    gap: 0 calc(var(--bq-space-1) * 1.25);
+
+    &.text .bq-card-value-text {
+      padding: 0;
+      font-weight: 600;
+    }
+
+    // Its words keep their place where the value before it is missing.
+    &.later:first-child {
+      padding-inline-start: calc(var(--bq-space-2) + var(--bq-space-1) / 4);
+      border-inline-start: 1px solid transparent;
+    }
+
+    &.bq-card-value > :is(dt, dd) {
+      overflow: visible;
+      white-space: normal;
+    }
+  }
+
+  .bq-card-value .figure.bq-card-value-text {
+    font-size: var(--bq-type-subhead);
+    line-height: 1;
+  }
+}
+
+// Too narrow for both: one below the other, without a line.
+@container (width < 15em) {
+  :host(.before) {
+    .bq-card-values {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: calc(var(--bq-space-1) / 2);
+    }
+
+    .bq-card-value.later:nth-child(n) {
+      padding: 0;
+      border: 0;
+    }
+
+    .bq-card-value-label {
+      min-width: 4.4rem;
+    }
   }
 }
 
@@ -190,6 +243,11 @@
 
 .piece {
   white-space: nowrap;
+
+  // One value per line at large text: a long unit moves below its number.
+  :host(.list) & {
+    white-space: normal;
+  }
 }
 
 // The sign between the two values of a pair, as a unit.

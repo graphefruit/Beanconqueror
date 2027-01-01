@@ -259,6 +259,14 @@ export function typeNameKey(type: string): string {
     : `PREPARATION_TYPE_${T.CUSTOM_PREPARATION}`;
 }
 
+/** The name of a method; one without a name is called by its type. */
+export function methodName(
+  method: { readonly name?: string; readonly type: string },
+  translate: (key: string) => string,
+): string {
+  return method.name?.trim() || translate(typeNameKey(method.type));
+}
+
 /**
  * The groups with the types whose name, as `nameOf` gives it in the
  * language, has a word starting with `query`; all for an empty query. Where the

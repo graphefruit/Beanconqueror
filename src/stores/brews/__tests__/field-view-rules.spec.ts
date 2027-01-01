@@ -74,6 +74,7 @@ describe('the name and the unit of a field', () => {
       grind_weight: ['g', 'grams'],
       bean_weight_in: ['g', 'grams'],
       brew_quantity: ['g', 'grams'],
+      target_weight: ['g', 'grams'],
       brew_beverage_quantity: ['g', 'grams'],
       brew_temperature: ['°C', 'degrees Celsius'],
       mill_speed: ['rpm', 'revolutions per minute'],

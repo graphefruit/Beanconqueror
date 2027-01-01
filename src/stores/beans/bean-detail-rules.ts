@@ -19,7 +19,7 @@ export const BEAN_DETAIL_ICONS: Readonly<Record<BeanDetailGroupId, string>> = {
   roast: 'beanconqueror-nodo-flame',
   roastLog: 'beanconqueror-nodo-chart-line-multiple',
   origin: 'beanconqueror-nodo-sack',
-  purchase: 'bag-outline',
+  purchase: 'beanconqueror-nodo-paper-bag',
   tasting: 'beanconqueror-nodo-coffee',
   note: 'document-text-outline',
   photos: 'images-outline',

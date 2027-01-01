@@ -1,4 +1,5 @@
 import { BrewSaveHarness } from '../../../../test-utils/brew-save-harness';
+import { BrewForm } from '../../../../test-utils/brew-screen-drivers';
 
 describe('A new brew that saves itself after its stop', () => {
   let world: BrewSaveHarness;
@@ -33,7 +34,7 @@ describe('A new brew that saves itself after its stop', () => {
         'ADD_FINISH_PREPARATION_STYLE',
         'BREW_TRACKED_Roaster_Kenya',
       ],
-      toasts: ['TOAST_BREW_ADDED_SUCCESSFULLY'],
+      toasts: BrewForm.told({ isNew: true, isUploaded: true }),
       messages: [],
     });
     expect(world.db.writes('BREWS')).toBe(1);

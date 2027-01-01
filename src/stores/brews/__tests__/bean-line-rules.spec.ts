@@ -306,6 +306,7 @@ describe('the age of a bean', () => {
       rest: { text: 'noch 14\u00a0g', short: '14\u00a0g' },
       isLow: true,
       age: '14 Tage alt',
+      ageShort: '14 Tage',
     });
   });
 });

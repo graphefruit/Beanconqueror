@@ -403,6 +403,22 @@ export function costValue(
   );
 }
 
+/** "16,90 € (67,60 €/kg)": the cost of a bag of `weight` grams with its price of a kilogram. */
+export function costPerKgText(
+  cost: number,
+  weight: number,
+  language: string,
+  currency: string,
+  t: AppText,
+): ValueText {
+  const own = costValue(cost, language, currency);
+  const shown = t('VALUE_COST_PER_KG', {
+    cost: own.shown,
+    perKg: costValue((cost / weight) * 1000, language, currency).shown,
+  });
+  return countFigure(shown, own.figure.number) ?? own;
+}
+
 /**
  * What is left of a bag of `weight` grams: "927,4 g von 1.000 g", said
  * after its label "927,4 von 1.000 Gramm"; an empty bag is empty. Undefined

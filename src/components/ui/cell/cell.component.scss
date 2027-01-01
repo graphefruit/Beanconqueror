@@ -171,6 +171,14 @@ textarea.value {
     color: inherit;
   }
 
+  &[aria-disabled='true'] {
+    cursor: default;
+
+    ion-icon {
+      opacity: 0.4;
+    }
+  }
+
   // Outside of it the next box would lie over the ring.
   &:focus-visible {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
@@ -343,6 +351,31 @@ textarea.value {
   color: var(--bq-text-accent);
   font-size: var(--bq-type-caption);
   font-weight: 500;
+}
+
+// A box alone in its row is low, with its name before the value.
+:host(.flat) {
+  min-height: calc(var(--bq-space-1) * 11.5);
+  padding-block: 0;
+  align-items: center;
+
+  .parts {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--bq-space-3);
+  }
+
+  .label {
+    flex: none;
+    max-width: 100%;
+    margin: 0;
+    font-size: var(--bq-type-caption);
+  }
+
+  .line {
+    flex: 1 1 0;
+    align-items: center;
+  }
 }
 
 // A single value as a row: the label at the start, the value with its unit and

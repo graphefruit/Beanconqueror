@@ -19,11 +19,14 @@ export interface CardRating {
   readonly label: string;
   readonly shown: string;
   readonly spoken: string;
+  /** On a scale of five stars: the share of them that is filled, 0 to 1, and the number beside them. */
+  readonly stars?: { readonly share: number; readonly number: string };
 }
 
 /**
- * "★ 4" among the marks at the end of the head of a brew or bean card, said
- * with its label and scale; a card and its preview show it alike.
+ * "★ 4" among the marks at the end of the head of a brew or bean card, or five stars with
+ * the number where the card gives them, said with its label and scale; a card and its
+ * preview show it alike.
  */
 @Component({
   selector: 'app-card-rating',
@@ -39,10 +42,52 @@ export interface CardRating {
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
+
+    :host(.five) {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(var(--bq-space-1) * 1.25);
+      font-size: var(--bq-type-body);
+      line-height: 1.15;
+    }
+
+    /* Five stars of 14 cut out of one bar, filled from the start of the line. */
+    .stars {
+      --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M394 480a16 16 0 0 1-9.39-3L256 383.76 127.39 477a16 16 0 0 1-24.55-18.08L153 310.35 23 221.2a16 16 0 0 1 9-29.2h160.38l48.4-148.95a16 16 0 0 1 30.44 0l48.4 149H480a16 16 0 0 1 9.05 29.2L359 310.35l50.13 148.53A16 16 0 0 1 394 480'/%3E%3C/svg%3E");
+
+      width: 4.375rem;
+      height: 0.875rem;
+      background: linear-gradient(
+        90deg,
+        var(--bq-brass) var(--share),
+        var(--bq-rating-empty) var(--share)
+      );
+      -webkit-mask: var(--star) 0 50% / 0.875rem 0.875rem repeat-x;
+      mask: var(--star) 0 50% / 0.875rem 0.875rem repeat-x;
+    }
+
+    :host-context([dir='rtl']) .stars {
+      transform: scaleX(-1);
+    }
+
+    @media (forced-colors: active) {
+      .stars {
+        forced-color-adjust: none;
+        background: linear-gradient(
+          90deg,
+          CanvasText var(--share),
+          GrayText var(--share)
+        );
+      }
+    }
   `,
+  host: { '[class.five]': '!!rating().stars' },
   template: `<!-- prettier-ignore -->
-    <app-star-text aria-hidden="true" [text]="rating().shown"/><span
-      class="visually-hidden"
+    @if (rating().stars; as stars) {<span class="stars" aria-hidden="true" [style.--share]="stars.share * 100 + '%'"></span><span aria-hidden="true">{{ stars.number }}</span>}
+    @else {
+      <app-star-text aria-hidden="true" [text]="rating().shown" />
+    }
+    <span class="visually-hidden"
       >{{ rating().label }} {{ rating().spoken }}</span
     >`,
 })
@@ -185,6 +230,7 @@ export class CardSignComponent {
     <button
       type="button"
       class="heart"
+      data-own-press
       [attr.aria-pressed]="on()"
       [attr.aria-label]="label()"
       (click)="toggled.emit()"

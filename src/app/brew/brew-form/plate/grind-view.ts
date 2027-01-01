@@ -1,4 +1,3 @@
-import type { ChosenView } from './chosen-view';
 import type { PlateNumber } from './recipe-view';
 
 /** What the plate shows of the grind size of a brew, as plain data. */
@@ -30,8 +29,6 @@ export interface GrindView extends EarlierGrinds {
    * goes along with what is typed there.
    */
   readonly ownUnit?: string;
-  /** Left out where the brew has no such field. */
-  readonly mill?: ChosenView;
   /** What to look at, in the place of the earlier ones: "yours · for Niche Zero". */
   readonly hint?: string;
   /** What a step leads to, as it is said; left out where there is none. */

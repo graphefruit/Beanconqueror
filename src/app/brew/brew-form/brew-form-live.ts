@@ -22,7 +22,11 @@ import {
 } from '../../../stores/brews/live-view-rules';
 import { SettingsEditor } from '../../settings/settings-editor';
 import type { LiveCamera } from '../brew-flow/live-camera';
-import { livePartsOf } from '../live/live-parts';
+import {
+  keptLiveParts,
+  livePartsOf,
+  livePartsToKeep,
+} from '../live/live-parts';
 import { moreValues } from '../live/more-values';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormChart } from './brew-form-chart';
@@ -97,9 +101,7 @@ export class BrewFormLive {
 
   /** Somebody has put the numbers away, for this brew and those to come. */
   public readonly graphOnly = computed(
-    () =>
-      this.settings.settings().maximize_hide_value_cards_on_maximize_screen ===
-      true,
+    () => keptLiveParts(this.settings.settings()) === 'graph',
   );
   public readonly parts = this.shown(() =>
     livePartsOf({
@@ -126,9 +128,7 @@ export class BrewFormLive {
   }
 
   public setGraphOnly(isOnly: boolean): void {
-    void this.settings.change({
-      maximize_hide_value_cards_on_maximize_screen: isOnly,
-    });
+    void this.settings.change(livePartsToKeep(isOnly ? 'graph' : 'both'));
   }
 
   /** With a tap on the chart, which says nothing of it itself. */

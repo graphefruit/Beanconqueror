@@ -181,6 +181,7 @@ describe('shownFields', () => {
       'mill',
       'grind_size',
       'grind_weight',
+      'target_weight',
       'brew_temperature',
       'pressure_profile',
       'bean_weight_in',
@@ -244,7 +245,6 @@ describe('where the fields of a brew stand', () => {
   const BEFORE: CardFacts = {
     done: false,
     stored: false,
-    severalBeans: false,
     grindInWords: false,
     firstRecipe: false,
     leadsToAmount: true,
@@ -267,7 +267,7 @@ describe('where the fields of a brew stand', () => {
         [...inCard],
       ],
     );
-    const inHead = (['plate', 'menu', 'title'] as const).map(
+    const inHead = (['plate', 'menu', 'title', 'beans'] as const).map(
       (place): [FieldPlace, BrewFieldKey[]] => [
         place,
         fieldsAt(place, shown, facts),
@@ -283,11 +283,14 @@ describe('where the fields of a brew stand', () => {
     'method_of_preparation_tool',
     'vessel',
   ];
-  const GRINDING: BrewFieldKey[] = [
+  const MADE_WITH: BrewFieldKey[] = [
+    'bean_type',
+    'method_of_preparation',
+    'mill',
+    'grind_weight',
     'bean_weight_in',
-    'mill_speed',
-    'mill_timer',
   ];
+  const GRINDING: BrewFieldKey[] = ['mill_speed', 'mill_timer'];
   const RATING: BrewFieldKey[] = [
     'rating',
     'note',
@@ -298,13 +301,11 @@ describe('where the fields of a brew stand', () => {
 
   it('is fixed for a filter before and after its shot', () => {
     expect(places(FILTER, BEFORE)).toEqual({
+      beans: MADE_WITH,
       plate: [
-        'bean_type',
-        'method_of_preparation',
-        'mill',
         'grind_size',
-        'grind_weight',
         'brew_quantity',
+        'target_weight',
         'brew_temperature',
         'brew_ratio',
       ],
@@ -322,13 +323,8 @@ describe('where the fields of a brew stand', () => {
       rating: RATING,
     });
     expect(places(FILTER, DONE)).toEqual({
-      plate: [
-        'bean_type',
-        'grind_weight',
-        'brew_quantity',
-        'brew_time',
-        'brew_ratio',
-      ],
+      beans: MADE_WITH,
+      plate: ['brew_quantity', 'brew_time', 'brew_ratio'],
       title: ['set_custom_brew_time'],
       rating: RATING,
       graph: [
@@ -339,12 +335,7 @@ describe('where the fields of a brew stand', () => {
         'calculated_extraction_yield',
         'brew_temperature_time',
       ],
-      recipe: [
-        'method_of_preparation',
-        'mill',
-        'grind_size',
-        'brew_temperature',
-      ],
+      recipe: ['grind_size', 'target_weight', 'brew_temperature'],
       brewing: ['pressure_profile'],
       grinding: GRINDING,
       equipment: EQUIPMENT,
@@ -389,8 +380,6 @@ describe('where the fields of a brew stand', () => {
 
   it('is the plate for the beverage of an espresso once its shot is over', () => {
     expect(places(SHOT, DONE).plate).toEqual([
-      'bean_type',
-      'grind_weight',
       'brew_beverage_quantity',
       'brew_time',
       'brew_ratio',
@@ -405,17 +394,19 @@ describe('where the fields of a brew stand', () => {
     expect(places(shown, DONE).graph).not.toContain('brew_beverage_quantity');
   });
 
-  it('is the card of the beans for the weights of several, with their sum on the plate', () => {
-    for (const facts of [BEFORE, DONE]) {
-      const { plate, beans, grinding } = places(SHOT, {
-        ...facts,
-        severalBeans: true,
-      });
-
-      expect(beans).toEqual(['grind_weight', 'bean_weight_in']);
-      expect(plate).toContain('grind_weight');
-      expect(grinding).toEqual(['mill_speed', 'mill_timer']);
-    }
+  it('is with its bean for what is weighed of it, on the head and on the card that follows that', () => {
+    const SHOWN: BrewFieldKey[] = [
+      'bean_type',
+      'method_of_preparation',
+      'mill',
+      'grind_weight',
+      'bean_weight_in',
+    ];
+    expect([...fieldsAt('beans', SHOT, BEFORE)].sort()).toEqual(SHOWN.sort());
+    expect([...fieldsAt('beans', SHOT, DONE)].sort()).toEqual(SHOWN.sort());
+    expect(cardsOf(SHOT, BEFORE).map(({ card }) => card)).not.toContain(
+      'beans',
+    );
   });
 
   it('is a card of its own for a grind size in words, until the shot is over', () => {
@@ -440,12 +431,9 @@ describe('where the fields of a brew stand', () => {
     expect(first.recipe).toEqual(['brew_temperature', 'brew_ratio']);
     expect(first.grindInWords).toBeUndefined();
     expect(first.plate).toEqual([
-      'bean_type',
-      'method_of_preparation',
-      'mill',
       'grind_size',
-      'grind_weight',
       'brew_quantity',
+      'target_weight',
     ]);
   });
 
@@ -550,11 +538,10 @@ describe('where the fields of a brew stand', () => {
             return 0;
           }
           const isTwice =
-            (key === 'grind_weight' && facts.severalBeans) ||
-            (key === 'brew_ratio' &&
-              shown === SHOT &&
-              !facts.done &&
-              facts.leadsToAmount);
+            key === 'brew_ratio' &&
+            shown === SHOT &&
+            !facts.done &&
+            facts.leadsToAmount;
           return isTwice ? 2 : 1;
         };
 
@@ -572,7 +559,6 @@ describe('cardsOf', () => {
   const NOTHING: CardFacts = {
     done: false,
     stored: false,
-    severalBeans: false,
     grindInWords: false,
     firstRecipe: false,
     leadsToAmount: true,
@@ -593,13 +579,12 @@ describe('cardsOf', () => {
     cardsOf(shown, { ...NOTHING, ...facts }).map(({ card }) => card);
 
   it('stand in one order until the shot is over and in another one then', () => {
-    const facts = { filled: FILLED, severalBeans: true, grindInWords: true };
+    const facts = { filled: FILLED, grindInWords: true };
 
     expect(cards(facts)).toEqual([
       'changed',
       'offer',
       'grindInWords',
-      'beans',
       'brewing',
       'measuring',
       'grinding',
@@ -612,8 +597,8 @@ describe('cardsOf', () => {
       'changed',
       'rating',
       'graph',
-      'recipe',
       'beans',
+      'recipe',
       'brewing',
       'measuring',
       'grinding',
@@ -632,12 +617,11 @@ describe('cardsOf', () => {
     const bare = shownFields(fields(BREW_ORDER_FIELDS), method(ESPRESSO));
 
     expect(cards({}, bare)).toEqual([]);
-    expect(cards({ done: true }, bare)).toEqual(['recipe']);
+    expect(cards({ done: true }, bare)).toEqual(['beans']);
     // The line of a machine stands in its card also without a field.
     expect(cards({ filled: new Set<BrewCard>(['brewing']) }, bare)).toEqual([
       'brewing',
     ]);
-    expect(cards({ severalBeans: true }, bare)).toEqual(['beans']);
   });
 
   it('are only there with a value where they have nothing but one that is worked out', () => {

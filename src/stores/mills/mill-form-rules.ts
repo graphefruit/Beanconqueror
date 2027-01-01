@@ -97,13 +97,37 @@ export function takenModel<
   };
 }
 
-/** The fields `takenModel` writes. */
+/**
+ * `mill` with model `id`. Where its brews were made with another scale the user
+ * may have answered that it was rebuilt: then it gets those new burrs, too.
+ */
+export function withTakenModel(
+  mill: StoredMill,
+  id: string,
+  rebuilt?: NewBurr,
+): IMill {
+  return jsonCopy({
+    ...takenModel(mill, id),
+    ...(rebuilt
+      ? {
+          burrs: addedBurrs(mill, {
+            ...rebuilt,
+            hasBrews: true,
+            installed: true,
+          }),
+        }
+      : {}),
+  }) as IMill;
+}
+
+/** The fields `withTakenModel` writes. */
 const MODEL_FIELDS = [
   'model',
   'grind_scale',
   'has_adjustable_speed',
   'speed_range',
   'has_adjustable_feed',
+  'burrs',
 ] as const satisfies readonly (keyof IMill)[];
 
 /**
@@ -114,8 +138,9 @@ export function withoutTakenModel(
   mill: StoredMill,
   before: StoredMill,
   id: string,
+  rebuilt?: NewBurr,
 ): IMill {
-  const taken = takenModel(before, id);
+  const taken = withTakenModel(before, id, rebuilt);
   const back = jsonCopy(mill as IMill);
   for (const key of MODEL_FIELDS) {
     if (!isEqual(mill[key], taken[key])) {
@@ -216,6 +241,7 @@ export function scaleExample(
 export function scaleSummary(
   scale: IGrindScale,
   language: string,
+  grouping = false,
 ): TranslatedText {
   const kind =
     scale.kind === 'clicks' && scale.rc ? 'RED_CLIX' : scale.kind.toUpperCase();
@@ -230,7 +256,7 @@ export function scaleSummary(
   }
   const step = scale.step ?? 1;
   const text = (value: number) =>
-    numberText(value, language, { max: stepDecimals(step), grouping: false });
+    numberText(value, language, { max: stepDecimals(step), grouping });
   const range = { min: text(scale.min ?? 0), max: text(scale.max ?? 0) };
   return step === 1
     ? { key: `MILL_SCALE_SUMMARY_${kind}`, params: range }
@@ -238,6 +264,26 @@ export function scaleSummary(
         key: `MILL_SCALE_SUMMARY_${kind}_STEP`,
         params: { ...range, step: text(step) },
       };
+}
+
+/** The speed in short, "300–1,500 rpm", or only whether it can be set; `said` for a screen reader. */
+export function speedSummary(
+  mill: Pick<StoredMill, 'has_adjustable_speed' | 'speed_range'>,
+  language: string,
+): TranslatedText & { readonly said: string } {
+  const range = mill.has_adjustable_speed ? mill.speed_range : undefined;
+  if (!range) {
+    const key = mill.has_adjustable_speed
+      ? 'MILL_DETAIL_ON'
+      : 'MILL_DETAIL_OFF';
+    return { key, said: key, params: {} };
+  }
+  const text = (value: number) => numberText(value, language, { max: 0 });
+  return {
+    key: 'MILL_DETAIL_SPEED_RANGE',
+    said: 'MILL_DETAIL_SPEED_RANGE_SAY',
+    params: { min: text(range.min), max: text(range.max) },
+  };
 }
 
 /**

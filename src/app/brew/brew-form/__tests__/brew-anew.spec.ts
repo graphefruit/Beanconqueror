@@ -262,7 +262,7 @@ describe('a brew that is begun anew in its form', () => {
       const { uuid } = form.brew.entry();
 
       await closeForm();
-      await questions.answer('Keep');
+      await questions.answer('Keep draft');
       await destroyForm();
 
       expect(kept.get()?.entry.uuid).toBe(uuid);

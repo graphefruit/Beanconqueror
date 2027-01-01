@@ -960,7 +960,7 @@ describe('BrewBrewingComponent field order', () => {
     // No grinder is chosen, so the fields that depend on it are shown.
     for (const { key } of BREW_FORM_FIELDS) {
       // This form does not ask for the bean feed; the one that follows it does.
-      if (key === 'blocks' || key === 'mill_feed') {
+      if (key === 'blocks' || key === 'mill_feed' || key === 'target_weight') {
         continue;
       }
       layOut([key, 'blocks']);

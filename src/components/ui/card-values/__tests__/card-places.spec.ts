@@ -9,13 +9,21 @@ import { CardValue, CardValuesComponent } from '../card-values.component';
   imports: [CardValuesComponent],
   encapsulation: ViewEncapsulation.None,
   styleUrl: '../../../../theme/bq-tokens.scss',
-  template: `<div style="width: 326px">
+  // The class of the app (app.scss), which tests do not load.
+  styles: '.visually-hidden { position: absolute; }',
+  template: `<div [style.width.px]="width()">
     @for (card of cards(); track $index) {
-      <app-card-values [places]="places()" [values]="card" />
+      <app-card-values
+        [places]="places()"
+        [labels]="labels()"
+        [values]="card"
+      />
     }
   </div>`,
 })
 class HostComponent {
+  public readonly width = signal(326);
+  public readonly labels = signal<'below' | 'before'>('below');
   public readonly places = signal<2 | 3 | undefined>(3);
   public readonly cards = signal<readonly (readonly CardValue[])[]>([]);
 }
@@ -83,32 +91,6 @@ describe('the fixed places of a card', () => {
     host.remove();
   });
 
-  it('keeps the column of a value where one before it is left out, without places', async () => {
-    const at = (column: number, value: CardValue) => ({ ...value, column });
-    refreshTextScale(document);
-    const fixture = TestBed.createComponent(HostComponent);
-    fixture.componentInstance.places.set(undefined);
-    fixture.componentInstance.cards.set([
-      [
-        at(0, number('age', '19')),
-        at(1, number('roast', '3')),
-        at(2, number('cost', '12')),
-      ],
-      [at(1, number('roast', '2')), at(2, number('cost', '9'))],
-      [at(2, number('cost', '9'))],
-    ]);
-    document.body.append(fixture.nativeElement as HTMLElement);
-    await fixture.whenStable();
-    const host = fixture.nativeElement as HTMLElement;
-
-    for (const key of ['roast', 'cost']) {
-      const at = lefts(host, key);
-      expect(new Set(at).size).withContext(key).toBe(1);
-    }
-    expect(lefts(host, 'roast')[0]).toBeGreaterThan(lefts(host, 'cost')[0]);
-    host.remove();
-  });
-
   it('becomes a list of what there is at large text', async () => {
     document.documentElement.style.fontSize = '200%';
     const host = await show();
@@ -121,5 +103,93 @@ describe('the fixed places of a card', () => {
       1,
     );
     host.remove();
+  });
+
+  describe('with the label before its value', () => {
+    // The short word stands on the card, the whole one is said: only the short fits in one line.
+    const grind = (value: string): CardValue => ({
+      ...number('Letzter Mahlgrad', value),
+      label: 'Mahlgrad',
+      labelSaid: 'Letzter Mahlgrad',
+    });
+    const MILL = [number('Brühungen', '187'), grind('14,5')];
+    const NEW_MILL = [number('Brühungen', ''), grind('9')];
+    const LONG = [
+      number('Brühungen', '3'),
+      {
+        key: 'Letzter Mahlgrad',
+        label: 'Letzter Mahlgrad',
+        shown: 'zwischen sieben und acht Umdrehungen',
+      },
+    ];
+
+    async function showBefore(
+      width: number,
+      cards: readonly (readonly CardValue[])[],
+    ): Promise<HTMLElement> {
+      refreshTextScale(document);
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.width.set(width);
+      fixture.componentInstance.places.set(2);
+      fixture.componentInstance.labels.set('before');
+      fixture.componentInstance.cards.set(cards);
+      document.body.append(fixture.nativeElement as HTMLElement);
+      await fixture.whenStable();
+      // The fit is measured after the first layout.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const at = (host: HTMLElement, key: string, part: string) =>
+      host.querySelector(`[data-key="${key}"] ${part}`).getBoundingClientRect();
+
+    it('sets both in one line, the second column alike in every card', async () => {
+      const host = await showBefore(258, [MILL, NEW_MILL]);
+      for (const key of ['Brühungen', 'Letzter Mahlgrad']) {
+        const [label, value] = [at(host, key, 'dt'), at(host, key, 'dd')];
+        expect(value.left).withContext(key).toBeGreaterThan(label.right);
+        expect(value.top).withContext(key).toBeLessThan(label.bottom);
+      }
+      const second = [
+        ...host.querySelectorAll('[data-key="Letzter Mahlgrad"] dt'),
+      ].map((each) => each.getBoundingClientRect().left);
+      expect(second.length).toBe(2);
+      expect(second[1]).toBe(second[0]);
+      expect(at(host, 'Letzter Mahlgrad', 'dd').right).toBeLessThanOrEqual(
+        host.firstElementChild.getBoundingClientRect().right,
+      );
+      host.remove();
+    });
+
+    it('wraps a long text instead of cutting it', async () => {
+      const host = await showBefore(258, [LONG]);
+      const text = host.querySelector<HTMLElement>('.text dd');
+
+      expect(getComputedStyle(text).whiteSpace).toBe('normal');
+      expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+      expect(at(host, 'Letzter Mahlgrad', 'dd').right).toBeLessThanOrEqual(
+        host.firstElementChild.getBoundingClientRect().right,
+      );
+      host.remove();
+    });
+
+    it('puts one below the other on a narrow card and at large text', async () => {
+      for (const [width, size] of [
+        [210, ''],
+        [258, '200%'],
+      ] as const) {
+        document.documentElement.style.fontSize = size;
+        const host = await showBefore(width, [MILL]);
+
+        expect(at(host, 'Letzter Mahlgrad', 'dt').left)
+          .withContext(size)
+          .toBe(at(host, 'Brühungen', 'dt').left);
+        expect(at(host, 'Letzter Mahlgrad', 'dt').top)
+          .withContext(size)
+          .toBeGreaterThanOrEqual(at(host, 'Brühungen', 'dd').bottom - 1);
+        host.remove();
+      }
+    });
   });
 });

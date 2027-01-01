@@ -156,8 +156,10 @@ describe('The preview of the form that is built anew', () => {
     expect(all('.head.bq-on-head').length).toBe(1);
     expect(all('.head .boxes').map(boxesIn)).toEqual([
       ['Bohnensorte: Kiambu AA'],
-      ['Zubereitung: V60 02', 'Mühle: Comandante C40'],
-      ['Mahlgrad: 24 Klicks', 'Dosis: 15 g', 'Wassermenge: 250 g'],
+      ['Bohnenmenge: 15 g', 'Dosis: 15 g'],
+      ['Zubereitung: V60 02'],
+      ['Mühle: Comandante C40'],
+      ['Mahlgrad: 24 Klicks', 'Ziel: 250 g', 'Wassermenge: 250 g'],
       ['Brühverhältnis: 1 : 16,7', 'Brühtemperatur: 94 °C'],
     ]);
   });
@@ -174,7 +176,6 @@ describe('The preview of the form that is built anew', () => {
       'Bewertung',
     ]);
     expect(boxesIn(cardOf('Mahlen'))).toEqual([
-      'Bohnenmenge: 15 g',
       'Mühlengeschwindigkeit: 800 U/min',
       'Mühlen Timer: 0:12',
     ]);
@@ -210,7 +211,7 @@ describe('The preview of the form that is built anew', () => {
   it('shows a number in digits with its unit beside it, and words as such', async () => {
     await show(method());
 
-    const [bean, , , grind, dose] = all('.head .value');
+    const [bean, , dose, , , grind] = all('.head .value');
     expect(bean.classList).toContain('words');
     for (const [value, unit] of [
       [grind, 'Klicks'],
@@ -492,7 +493,7 @@ describe('The preview of the form that is built anew', () => {
     const empty = method([
       'water',
       'method_of_preparation_tool',
-      'bean_weight_in',
+      'mill_speed',
       'mill_timer',
     ]);
     empty.manage_parameters.set_last_coffee_brew = false;

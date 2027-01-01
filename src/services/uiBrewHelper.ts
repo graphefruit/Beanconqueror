@@ -10,6 +10,7 @@ import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-pr
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import {
   asksToKeep,
+  needsSetup,
   newBrewPage,
   storedBrewPage,
 } from '../app/brew/brew-screens';
@@ -50,6 +51,7 @@ import {
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
 import { OpenQuestions } from '../stores/brews/open-questions';
+import { remindersOf } from '../stores/brews/reminder-rules';
 import { languageTag } from '../stores/core/number-text';
 import { missingSetup, SetupStep } from '../stores/home/home-rules';
 import { MillStore } from '../stores/mills/mill.store';
@@ -162,10 +164,7 @@ export class UIBrewHelper {
   }
 
   public canBrew(): boolean {
-    if (this.canBrewBoolean === undefined || this.canBrewBoolean === false) {
-      this.canBrewBoolean = this.missing().length === 0;
-    }
-
+    this.canBrewBoolean ||= this.missing().length === 0;
     return this.canBrewBoolean;
   }
 
@@ -230,7 +229,7 @@ export class UIBrewHelper {
    * After a brew of these beans: the archive sheet for each in stock whose bag
    * looks used up now (`emptyBagLeft`), unless it was asked at this weight before.
    */
-  public async askAboutEmptiedBags(beans: readonly Bean[]): Promise<void> {
+  public async askAboutEmptiedBags(beans: readonly Bean[]): Promise<boolean> {
     // Stored brews, without building 30,000 instances; a brew of several
     // beans takes only its share of each.
     const usage = buildBeanUsage(this.uiBrewStorage.getRawEntries());
@@ -241,11 +240,12 @@ export class UIBrewHelper {
       const left = emptyBagLeft(Number(bean.weight), used);
       return left === undefined ? [] : [{ bean, left }];
     });
-    if (emptied.length > 0) {
-      await this.injector
+    return (
+      emptied.length > 0 &&
+      (await this.injector
         .get(BeanArchiveFlow)
-        .archiveEmptied(emptied, asksToKeep);
-    }
+        .archiveEmptied(emptied, asksToKeep))
+    );
   }
 
   /** Whether the beans of a brew let fast repeat brew it as it is. */
@@ -299,6 +299,10 @@ export class UIBrewHelper {
     });
     writeValues(repeatBrew, values);
     writeBeansToSave(repeatBrew);
+    const reminders = remindersOf(_brewToCopy);
+    if (reminders) {
+      repeatBrew.reminders = reminders;
+    }
 
     if (
       _brewToCopy.preparationDeviceBrew &&
@@ -417,10 +421,14 @@ export class UIBrewHelper {
     }
   }
 
-  /** Whether a brew can begin; asked after the answers, which can archive the last bean. */
-  private async canBeginBrew(): Promise<boolean> {
+  /**
+   * Whether a brew can begin; asked after the answers, which can archive the last bean. A method
+   * that is chosen first has to be there, whatever else its form can do without.
+   */
+  private async canBeginBrew(choosesMethod = false): Promise<boolean> {
     await this.untilAnswered();
-    return this.canBrewIfNotShowMessage();
+    const lacksMethod = choosesMethod && !this.hasUsablePreparationMethods();
+    return !(needsSetup || lacksMethod) || this.canBrewIfNotShowMessage();
   }
 
   /** Resolves to false when the form was not opened. */
@@ -502,7 +510,7 @@ export class UIBrewHelper {
     internalBeanShareCode: string,
   ) {
     const bean = this.findBeanByInternalShareCode(internalBeanShareCode);
-    if (bean && (await this.canBeginBrew())) {
+    if (bean && (await this.canBeginBrew(true))) {
       await this.choosePreparationMethodAndStartBrew(bean);
     }
   }
@@ -536,7 +544,7 @@ export class UIBrewHelper {
     await this.openBrewForm({ brew_template: _brew });
   }
   public async longPressAddBrew() {
-    if (await this.canBeginBrew()) {
+    if (await this.canBeginBrew(true)) {
       await this.choosePreparationMethodAndStartBrew();
     }
   }

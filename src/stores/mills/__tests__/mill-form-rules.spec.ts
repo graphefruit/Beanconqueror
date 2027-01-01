@@ -267,6 +267,12 @@ describe('mill form rules', () => {
       ).toBe('MILL_SCALE_SUMMARY_TURNS_FEW');
     });
 
+    it('writes the thousands as on the dial, or as other numbers on request', () => {
+      const scale = { kind: 'micron', step: 1, min: 0, max: 1000 } as const;
+      expect(scaleSummary(scale, 'de').params?.['max']).toBe('1000');
+      expect(scaleSummary(scale, 'de', true).params?.['max']).toBe('1.000');
+    });
+
     it('names kind and range, the step only when it is not 1', () => {
       expect(scaleSummary(CLICKS, 'en')).toEqual({
         key: 'MILL_SCALE_SUMMARY_CLICKS',

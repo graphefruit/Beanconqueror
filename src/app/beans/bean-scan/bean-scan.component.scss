@@ -46,6 +46,15 @@ ion-toolbar.bq-head .bq-form-title:not(.centred) {
   padding-inline-start: var(--bq-space-1);
 }
 
+// A long word on a narrow phone with larger text takes a third line, off both edges of the bar.
+ion-toolbar.bq-head .bq-form-title.centred {
+  padding-block: var(--bq-space-1);
+
+  > [role='heading'] {
+    -webkit-line-clamp: 3;
+  }
+}
+
 // "Turn on light" while it is on: a light disc with a dark, filled flash, so
 // the state shows without aria-pressed too.
 ion-button.light.on {

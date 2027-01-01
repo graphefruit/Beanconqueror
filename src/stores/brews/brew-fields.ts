@@ -19,6 +19,7 @@ export type BrewCard =
   /** A grind size that is a sentence, for which the plate has no room. */
   | 'grindInWords'
   | 'recipe'
+  /** Beans, method and grinder with what is weighed: on the dark head until the shot is over. */
   | 'beans'
   | 'brewing'
   | 'measuring'
@@ -34,7 +35,7 @@ export type BrewCard =
 /** Where a field stands. */
 export type FieldPlace =
   | BrewCard
-  /** The dark head of the form: beans, method, grinder, grind size and recipe. */
+  /** The dark head of the form: grind size and recipe. */
   | 'plate'
   /** The menu of the title row. */
   | 'menu'
@@ -143,21 +144,21 @@ type BrewFields = Record<BrewOrderField, EnteredField> &
 const FIELDS = {
   bean_type: {
     kind: 'choice',
-    before: 'plate',
-    after: 'plate',
+    before: 'beans',
+    after: 'beans',
     always: true,
     tools: ['anotherBean'],
   },
   method_of_preparation: {
     kind: 'choice',
-    before: 'plate',
-    after: 'recipe',
+    before: 'beans',
+    after: 'beans',
     always: true,
   },
   mill: {
     kind: 'choice',
-    before: 'plate',
-    after: 'recipe',
+    before: 'beans',
+    after: 'beans',
     chosenUnder: 'grinding',
     tools: ['grinderSetup'],
   },
@@ -172,8 +173,8 @@ const FIELDS = {
     kind: 'number',
     unit: 'g',
     decimals: 2,
-    before: 'plate',
-    after: 'plate',
+    before: 'beans',
+    after: 'beans',
     chosenUnder: 'grinding',
     tools: ['scale'],
   },
@@ -186,6 +187,14 @@ const FIELDS = {
     tools: ['scale', 'amounts'],
     needs: ({ espresso }) => !espresso,
     measuredAs: 'water',
+  },
+  target_weight: {
+    kind: 'number',
+    unit: 'g',
+    decimals: 1,
+    before: 'plate',
+    after: 'recipe',
+    chosenUnder: 'brewing',
   },
   brew_temperature: {
     kind: 'number',
@@ -207,8 +216,9 @@ const FIELDS = {
     kind: 'number',
     unit: 'g',
     decimals: 2,
-    before: 'grinding',
-    after: 'grinding',
+    before: 'beans',
+    after: 'beans',
+    chosenUnder: 'grinding',
     tools: ['scale'],
   },
   mill_speed: {
