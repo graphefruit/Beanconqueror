@@ -9,7 +9,6 @@ import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
-import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import type {
   IHandoffBean,
@@ -17,10 +16,15 @@ import type {
   IHandoffFlow,
   IHandoffMetric,
 } from '../../interfaces/brew/IHandoff';
-import { IMill } from '../../interfaces/mill/iMill';
+import {
+  knownPreparationType,
+  nameKey,
+  usableEntries,
+  waitsForChoice,
+  type HandoffChoice,
+  type HandoffTarget,
+} from '../../stores/brews/brew-handoff-rules';
 import { FlowFiles } from '../../stores/brews/flow-files';
-import { mergedMillByName } from '../../stores/mills/merge-rules';
-import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UILog } from '../uiLog';
@@ -30,9 +34,6 @@ import { UISettingsStorage } from '../uiSettingsStorage';
 
 const MAX_ABSOLUTE_MILLISECONDS = 24 * 60 * 60 * 1_000;
 const MAX_ABSOLUTE_GRAMS = 100_000;
-const MAX_CREATE_BEAN_PROMPT_NAME_LENGTH = 60;
-const MAX_CREATE_PREPARATION_PROMPT_NAME_LENGTH = 60;
-const MAX_CREATE_MILL_PROMPT_NAME_LENGTH = 60;
 
 export interface IBrewImportResult {
   brew: Brew;
@@ -45,32 +46,68 @@ export interface IImportedBrew extends IBrewImportResult {
   flowProfileLost: boolean;
 }
 
-interface INameMatchResult {
-  uuid: string;
-  note?: string;
+const LOGGED = {
+  bean: 'coffees',
+  preparation: 'preparations',
+  mill: 'mills',
+} as const;
+
+/** Uuids of what a brew belongs to; a grinder can be missing. */
+export interface HandoffLinks {
+  bean?: string;
+  preparation?: string;
+  mill?: string;
+  burr?: string;
 }
 
-interface IStoredNamedEntry {
-  name: string;
-  type?: string;
-  finished?: boolean;
-  config: { uuid: string };
+export type HandoffOutcome = 'stored' | 'storedWithoutGraph' | 'failed';
+
+/** What became of the brews that were taken. */
+export type HandoffTaken =
+  /** The keys of the lines to choose again, as their entry is gone. Nothing was stored. */
+  | { readonly choose: readonly string[] }
+  | {
+      /** For each brew, by its place in the link. */
+      readonly brews: readonly HandoffOutcome[];
+      /**
+       * Created for a brew that was not stored, and it could not be taken
+       * back. The same choice takes it the next time.
+       */
+      readonly left: readonly CreatedEntry[];
+    };
+
+interface CreatedEntry {
+  readonly of: HandoffChoice['of'];
+  readonly uuid: string;
+  readonly name: string;
+}
+
+interface NamedEntry {
+  readonly name: string;
+  readonly finished?: boolean;
+  /** Of a method. */
+  readonly type?: unknown;
+  readonly config: { readonly uuid: string };
 }
 
 @Service()
 export class BrewImportService {
-  private readonly beanStorage = inject(UIBeanStorage);
-  private readonly millStorage = inject(UIMillStorage);
-  private readonly preparationStorage = inject(UIPreparationStorage);
+  private readonly storages = {
+    bean: inject(UIBeanStorage),
+    preparation: inject(UIPreparationStorage),
+    mill: inject(UIMillStorage),
+  };
   private readonly brewStorage = inject(UIBrewStorage);
   private readonly flowFiles = inject(FlowFiles);
   private readonly uiLog = inject(UILog);
   private readonly settingsStorage = inject(UISettingsStorage);
-  private readonly uiAlert = inject(UIAlert);
+  private lastTake: Promise<unknown> = Promise.resolve();
 
-  public build(envelope: IHandoffEnvelope): IBrewImportResult {
+  public build(
+    envelope: IHandoffEnvelope,
+    links: HandoffLinks,
+  ): IBrewImportResult {
     const brew = new Brew();
-    const notes: string[] = [];
 
     brew.grind_weight = envelope.brew.doseIn?.value ?? 0;
     brew.brew_quantity = envelope.brew.waterIn.value;
@@ -107,46 +144,23 @@ export class BrewImportService {
     );
     brew.customInformation.imported = envelope.imported;
 
-    const beanName = this.optionalBeanName(envelope);
-    const beanMatch = this.findUniqueOrDefault(
-      this.beanStorage.getAllEntries(),
-      beanName,
-      'Bean',
-    );
-    brew.bean = beanMatch.uuid;
-    if (beanMatch.note) {
-      notes.push(beanMatch.note);
-    }
-
-    if (envelope.brew.grinderName) {
-      const merged = this.mergedMill(envelope.brew.grinderName);
-      const match: INameMatchResult = merged
-        ? { uuid: merged.mill }
-        : this.findUniqueByName(
-            this.millStorage.getAllEntries(),
-            envelope.brew.grinderName,
-            'Grinder',
-          );
-      brew.mill = match.uuid;
-      if (merged) {
-        brew.mill_burr = merged.burr;
-      }
-      if (match.note) {
-        notes.push(match.note);
+    for (const [link, label] of [
+      ['bean', 'Bean'],
+      ['preparation', 'Preparation'],
+    ] as const) {
+      if (!links[link]) {
+        throw new Error(`${label} not linked: no available ${label}.`);
       }
     }
-
-    const preparationMatch = this.findUniquePreparationOrDefault(
-      this.preparationStorage.getAllEntries(),
-      envelope.brew.preparationMethod,
-      envelope.brew.preparationType,
-    );
-    brew.method_of_preparation = preparationMatch.uuid;
-    if (preparationMatch.note) {
-      notes.push(preparationMatch.note);
+    brew.bean = links.bean;
+    brew.method_of_preparation = links.preparation;
+    if (links.mill) {
+      brew.mill = links.mill;
     }
-
-    brew.note = [envelope.brew.note, ...notes].filter(Boolean).join('\n\n');
+    if (links.burr) {
+      brew.mill_burr = links.burr;
+    }
+    brew.note = envelope.brew.note;
 
     return {
       brew,
@@ -154,202 +168,170 @@ export class BrewImportService {
     };
   }
 
-  public async ensureBeanFromHandoff(
-    envelope: IHandoffEnvelope,
-    nameMatch: 'single' | 'exact' = 'single',
-  ): Promise<string | undefined> {
-    const bean = envelope.bean;
-    if (!bean || !this.canCreateBeanFromHandoff(envelope, nameMatch)) {
-      return undefined;
-    }
-
-    const choice = await this.uiAlert.showConfirm(
-      'BREW_IMPORT_CREATE_BEAN_DESCRIPTION',
-      'BREW_IMPORT_CREATE_BEAN_TITLE',
-      true,
-      { name: this.promptBeanName(bean.name) },
-    );
-    if (choice !== 'YES') {
-      return undefined;
-    }
-
-    return this.createBeanFromHandoff(envelope, nameMatch);
-  }
-
-  public canCreateBeanFromHandoff(
-    envelope: IHandoffEnvelope,
-    nameMatch: 'single' | 'exact' = 'single',
-  ): boolean {
-    const bean = envelope.bean;
-    if (!bean || !this.hasBeanMetadata(bean)) {
-      return false;
-    }
-
-    const entries = this.beanStorage.getAllEntries();
-    if (nameMatch === 'exact') {
-      return !this.hasExactNameMatch(entries, bean.name);
-    }
-    return !this.hasNameMatch(entries, bean.name);
-  }
-
   /**
-   * Write the bean and say which one was written.
+   * Stores brews of another app and creates what was chosen to be created for
+   * them, as one step: afterwards every new bean, method or grinder is used by
+   * a stored brew, or it is taken back. `choices` has a line for the bean and
+   * the method of each brew; what is there already is never changed or removed.
    *
-   * The uuid goes back to the caller so a handoff that then fails can take
-   * back the bean it created, and only that one: a name that matched an
-   * existing entry returns undefined and is left alone.
-   *
-   * The `canCreateBeanFromHandoff` check here is not redundant with the one
-   * the caller made before prompting. The URL listener does not await one
-   * handoff before starting the next, so a second import of the same coffee
-   * can create the bean while the first is still asking. Asking again once
-   * the dialog has closed is what stops both from creating one.
+   * One link after the other: a brew must not go to an entry that another link
+   * created and then takes back.
    */
-  public async createBeanFromHandoff(
-    envelope: IHandoffEnvelope,
-    nameMatch: 'single' | 'exact' = 'single',
-  ): Promise<string | undefined> {
-    const bean = envelope.bean;
-    if (!bean || !this.canCreateBeanFromHandoff(envelope, nameMatch)) {
-      return undefined;
-    }
-
-    const { entry: created, saved }: { entry: Bean; saved: boolean } =
-      await this.beanStorage.addAndConfirm(this.buildBean(bean));
-    if (!saved) {
-      throw new Error(`Handoff bean creation failed: ${created.config.uuid}`);
-    }
-    return created.config.uuid;
-  }
-
-  public async ensurePreparationFromHandoff(
-    envelope: IHandoffEnvelope,
-  ): Promise<string | undefined> {
-    if (!this.canCreatePreparationFromHandoff(envelope)) {
-      return undefined;
-    }
-
-    const choice = await this.uiAlert.showConfirm(
-      'BREW_IMPORT_CREATE_PREPARATION_DESCRIPTION',
-      'BREW_IMPORT_CREATE_PREPARATION_TITLE',
-      true,
-      { name: this.promptPreparationName(envelope.brew.preparationMethod) },
+  public take(
+    envelopes: readonly IHandoffEnvelope[],
+    choices: readonly HandoffChoice[],
+    beforeBrew: (at: number) => void = () => undefined,
+  ): Promise<HandoffTaken> {
+    const taken = this.lastTake.then(() =>
+      this.takeNow(envelopes, choices, beforeBrew),
     );
-    if (choice !== 'YES') {
-      return undefined;
-    }
-
-    return this.createPreparationFromHandoff(envelope);
+    this.lastTake = taken.catch(() => undefined);
+    return taken;
   }
 
-  public canCreatePreparationFromHandoff(envelope: IHandoffEnvelope): boolean {
-    if (envelope.brew.preparationMethod.trim() === '') {
-      return false;
-    }
-
-    const preparationType = this.knownPreparationType(
-      envelope.brew.preparationType,
+  private async takeNow(
+    envelopes: readonly IHandoffEnvelope[],
+    choices: readonly HandoffChoice[],
+    beforeBrew: (at: number) => void,
+  ): Promise<HandoffTaken> {
+    const open = choices.filter(
+      (choice) => waitsForChoice(choice) || this.isGone(choice),
     );
-    if (preparationType === undefined) {
-      return false;
+    if (open.length > 0) {
+      return { choose: open.map(({ key }) => key) };
     }
 
-    return !this.usableEntries(this.preparationStorage.getAllEntries()).some(
-      (entry) => this.knownPreparationType(entry.type) === preparationType,
-    );
+    const brews = envelopes.map((): HandoffOutcome => 'failed');
+    const created: CreatedEntry[] = [];
+    const used = new Set<string>();
+    try {
+      const links = envelopes.map((): HandoffLinks => ({}));
+      for (const { of, to, brews: takers } of choices) {
+        if (!to) {
+          continue;
+        }
+        const link =
+          'uuid' in to
+            ? { [of]: to.uuid, ...(to.burr && { burr: to.burr }) }
+            : { [of]: await this.create(of, envelopes, to, created) };
+        for (const at of takers) {
+          Object.assign(links[at], link);
+        }
+      }
+      for (const [at, envelope] of envelopes.entries()) {
+        beforeBrew(at);
+        try {
+          const { brew, flowProfileLost } = await this.import(
+            envelope,
+            links[at],
+          );
+          for (const uuid of [
+            brew.bean,
+            brew.method_of_preparation,
+            brew.mill,
+          ]) {
+            used.add(uuid);
+          }
+          brews[at] = flowProfileLost ? 'storedWithoutGraph' : 'stored';
+        } catch (ex) {
+          this.uiLog.error(
+            `Import brew from handoff link failed: ${ex.message}`,
+          );
+        }
+      }
+    } catch (ex) {
+      this.uiLog.error(`Import brews from handoff link failed: ${ex.message}`);
+    }
+    return {
+      brews,
+      left: await this.takeBack(created.filter(({ uuid }) => !used.has(uuid))),
+    };
   }
 
-  public async createPreparationFromHandoff(
-    envelope: IHandoffEnvelope,
-  ): Promise<string | undefined> {
-    if (!this.canCreatePreparationFromHandoff(envelope)) {
-      return undefined;
-    }
-
-    const { entry: created, saved }: { entry: Preparation; saved: boolean } =
-      await this.preparationStorage.addAndConfirm(
-        this.buildPreparation(envelope),
-      );
-    if (!saved) {
-      throw new Error(
-        `Handoff preparation creation failed: ${created.config.uuid}`,
-      );
-    }
-    return created.config.uuid;
-  }
-
-  public async ensureMillFromHandoff(
-    envelope: IHandoffEnvelope,
-  ): Promise<string | undefined> {
-    if (!this.canCreateMillFromHandoff(envelope)) {
-      return undefined;
-    }
-
-    const choice = await this.uiAlert.showConfirm(
-      'BREW_IMPORT_CREATE_MILL_DESCRIPTION',
-      'BREW_IMPORT_CREATE_MILL_TITLE',
-      true,
-      { name: this.promptMillName(envelope.brew.grinderName) },
-    );
-    if (choice !== 'YES') {
-      return undefined;
-    }
-
-    return this.createMillFromHandoff(envelope);
-  }
-
-  public canCreateMillFromHandoff(envelope: IHandoffEnvelope): boolean {
-    const name = envelope.brew.grinderName?.trim();
-    if (!name) {
-      return false;
-    }
-
-    const match = this.findNameMatch(this.millStorage.getAllEntries(), name);
+  /** The entry chosen was deleted or archived since. */
+  private isGone({ of, to }: HandoffChoice): boolean {
     return (
-      match.match === undefined &&
-      match.reason === 'no match' &&
-      !this.mergedMill(name)
+      to !== undefined &&
+      'uuid' in to &&
+      !usableEntries(this.entriesOf(of)).some(
+        ({ config }) => config.uuid === to.uuid,
+      )
     );
   }
 
   /**
-   * A grinder that was merged into another is archived, so the name search
-   * leaves it out. Its brews go to the grinder it went to, with its burrs;
-   * only when no current grinder has exactly the name. A current grinder
-   * whose name only begins with it does not count: that is often the one
-   * it went to, and its own burrs would be wrong.
+   * The uuid of the new entry; it is added to `created`. Rejects when the
+   * entry was not stored; nothing of it is left then.
    */
-  private mergedMill(
-    name: string,
-  ): { readonly mill: string; readonly burr: string } | undefined {
-    const mills = this.millStorage.getAllEntries() as IMill[];
-    const current = this.findNameMatch(mills, name);
-    if (
-      !current.widened &&
-      (current.match || current.reason === 'multiple matches')
-    ) {
-      return undefined;
-    }
-    return mergedMillByName(
-      mills,
-      name,
-      (a, b) => this.normalizeName(a) === this.normalizeName(b),
+  private async create(
+    of: HandoffChoice['of'],
+    envelopes: readonly IHandoffEnvelope[],
+    { createFrom, known }: Extract<HandoffTarget, { createFrom: number }>,
+    created: CreatedEntry[],
+  ): Promise<string> {
+    const wanted: NamedEntry = this.newEntry(of, envelopes[createFrom]);
+    const cameSince = usableEntries(this.entriesOf(of)).find(
+      (entry) =>
+        !known.has(entry.config.uuid) &&
+        nameKey(entry.name) === nameKey(wanted.name) &&
+        entry.type === wanted.type,
     );
+    if (cameSince) {
+      return cameSince.config.uuid;
+    }
+    const { entry, saved }: { entry: NamedEntry; saved: boolean } =
+      await this.storages[of].addAndConfirm(wanted);
+    const { uuid } = entry.config;
+    if (!saved) {
+      throw new Error(`Handoff ${of} creation failed: ${uuid}`);
+    }
+    created.push({ of, uuid, name: entry.name });
+    return uuid;
   }
 
-  public async createMillFromHandoff(
-    envelope: IHandoffEnvelope,
-  ): Promise<string | undefined> {
-    if (!this.canCreateMillFromHandoff(envelope)) {
-      return undefined;
+  /** Resolves those that could not be removed. */
+  private async takeBack(
+    entries: readonly CreatedEntry[],
+  ): Promise<CreatedEntry[]> {
+    const left: CreatedEntry[] = [];
+    for (const entry of entries) {
+      const { of, uuid } = entry;
+      const failed = `Import brew from handoff link failed to roll back ${of}: ${uuid}`;
+      try {
+        if (await this.storages[of].removeByUUID(uuid)) {
+          continue;
+        }
+        this.uiLog.error(failed);
+      } catch (ex) {
+        this.uiLog.error(`${failed} (${ex.message})`);
+      }
+      left.push(entry);
     }
+    for (const of of new Set(left.map((entry) => entry.of))) {
+      this.uiLog.error(
+        `Import brews from handoff link cleanup incomplete; some handoff-created ${LOGGED[of]} may remain on disk.`,
+      );
+    }
+    return left;
+  }
 
-    const { entry: created, saved }: { entry: Mill; saved: boolean } =
-      await this.millStorage.addAndConfirm(this.buildMill(envelope));
-    if (!saved) {
-      throw new Error(`Handoff mill creation failed: ${created.config.uuid}`);
+  private entriesOf(of: HandoffChoice['of']): readonly NamedEntry[] {
+    return this.storages[of].getAllEntries();
+  }
+
+  /** The bean, method or grinder that is created for a brew, not stored yet. */
+  public newEntry(
+    of: HandoffChoice['of'],
+    envelope: IHandoffEnvelope,
+  ): Bean | Preparation | Mill {
+    switch (of) {
+      case 'bean':
+        return this.buildBean(envelope.bean);
+      case 'preparation':
+        return this.buildPreparation(envelope);
+      case 'mill':
+        return this.buildMill(envelope);
     }
-    return created.config.uuid;
   }
 
   /**
@@ -358,8 +340,11 @@ export class BrewImportService {
    * cannot be written keeps no brew from being stored. Rejects when the brew
    * was not stored; nothing of it is left then.
    */
-  public async import(envelope: IHandoffEnvelope): Promise<IImportedBrew> {
-    const { brew, brewFlow } = this.build(envelope);
+  public async import(
+    envelope: IHandoffEnvelope,
+    links: HandoffLinks,
+  ): Promise<IImportedBrew> {
+    const { brew, brewFlow } = this.build(envelope, links);
     const uuid = crypto.randomUUID();
     brew.config.uuid = uuid;
     const flowProfileLost = !(await this.keepFlowProfile(brew, brewFlow));
@@ -510,52 +495,10 @@ export class BrewImportService {
     );
   }
 
-  private optionalBeanName(envelope: IHandoffEnvelope): string {
-    return typeof envelope.bean?.name === 'string' ? envelope.bean.name : '';
-  }
-
-  private promptBeanName(name: string): string {
-    if (name.length <= MAX_CREATE_BEAN_PROMPT_NAME_LENGTH) {
-      return name;
+  private buildBean(handoffBean: IHandoffBean | undefined): Bean {
+    if (!handoffBean) {
+      throw new Error('Handoff bean creation failed: no bean');
     }
-    return `${name.slice(0, MAX_CREATE_BEAN_PROMPT_NAME_LENGTH - 3)}...`;
-  }
-
-  private promptPreparationName(name: string): string {
-    const trimmed = name.trim();
-    if (trimmed.length <= MAX_CREATE_PREPARATION_PROMPT_NAME_LENGTH) {
-      return trimmed;
-    }
-    return `${trimmed.slice(0, MAX_CREATE_PREPARATION_PROMPT_NAME_LENGTH - 3)}...`;
-  }
-
-  private promptMillName(name: string | undefined): string {
-    const trimmed = name?.trim() ?? '';
-    if (trimmed.length <= MAX_CREATE_MILL_PROMPT_NAME_LENGTH) {
-      return trimmed;
-    }
-    return `${trimmed.slice(0, MAX_CREATE_MILL_PROMPT_NAME_LENGTH - 3)}...`;
-  }
-
-  private hasBeanMetadata(bean: IHandoffBean): boolean {
-    return [
-      bean.roaster,
-      bean.roastingDate,
-      bean.origin,
-      bean.region,
-      bean.farm,
-      bean.farmer,
-      bean.elevation,
-      bean.process,
-      bean.variety,
-      bean.aromatics,
-      bean.note,
-      bean.beanMix,
-      bean.decaffeinated,
-    ].some((field) => field !== undefined);
-  }
-
-  private buildBean(handoffBean: IHandoffBean): Bean {
     const bean = new Bean();
     bean.name = handoffBean.name;
     bean.roaster = handoffBean.roaster ?? '';
@@ -576,9 +519,7 @@ export class BrewImportService {
   }
 
   private buildPreparation(envelope: IHandoffEnvelope): Preparation {
-    const preparationType = this.knownPreparationType(
-      envelope.brew.preparationType,
-    );
+    const preparationType = knownPreparationType(envelope.brew.preparationType);
     if (preparationType === undefined) {
       throw new Error('Handoff preparation creation failed: unknown type');
     }
@@ -660,232 +601,6 @@ export class BrewImportService {
         .toLocaleLowerCase('en-US')
         .replace(/[\W_]/g, '')
     );
-  }
-
-  // Whether the importer already has this coffee, which is not the same
-  // question as which one it should link to. `findNameMatch` returns no match
-  // when two active beans carry the incoming name, because it will not guess
-  // between them -- but the user plainly does have the coffee, and creating a
-  // third copy of it would leave them with a duplicate that `build()` then
-  // declines to use anyway. Ambiguity therefore counts as having it.
-  private hasNameMatch(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-  ): boolean {
-    const found = this.findNameMatch(entries, hintedName);
-    return found.match !== undefined || found.reason === 'multiple matches';
-  }
-
-  private hasExactNameMatch(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-  ): boolean {
-    const normalizedHint = this.normalizeName(hintedName);
-    if (!normalizedHint) {
-      return false;
-    }
-    // Archived entries are excluded here for the same reason they are
-    // everywhere else in this file: the importer cannot link to one, so
-    // treating it as a match would block creation and leave the brew with
-    // nothing to point at.
-    return this.usableEntries(entries).some(
-      (entry) => this.normalizeName(entry.name) === normalizedHint,
-    );
-  }
-
-  private findUniqueOrDefault(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-    label: string,
-  ): INameMatchResult {
-    const fallback = this.firstUsableEntry(entries);
-    const fallbackNote = (reason: string): INameMatchResult => {
-      if (!fallback) {
-        throw new Error(`${label} not linked: no available ${label}.`);
-      }
-      const shownHint = hintedName.trim();
-      const hintText = shownHint ? `"${shownHint}"` : 'no name supplied';
-      return {
-        uuid: fallback.config.uuid,
-        note: `${label} not linked: ${hintText} (${reason}). Using "${fallback.name}".`,
-      };
-    };
-
-    // Name hints are matched case-insensitively after trimming, but never create
-    // equipment. A mistaken match can be cleared by hand; an importer-created
-    // duplicate silently pollutes the user's lists and is hard to discover.
-    const match = this.findNameMatch(entries, hintedName);
-    if (match.match) {
-      if (match.widened) {
-        return {
-          uuid: match.match.config.uuid,
-          note: `${label} linked to "${match.match.name}" from "${hintedName.trim()}".`,
-        };
-      }
-      return { uuid: match.match.config.uuid };
-    }
-
-    return fallbackNote(match.reason);
-  }
-
-  private findUniquePreparationOrDefault(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-    hintedType: string | undefined,
-  ): INameMatchResult {
-    const preparationType = this.knownPreparationType(hintedType);
-    if (preparationType === undefined) {
-      return this.findUniqueOrDefault(entries, hintedName, 'Preparation');
-    }
-
-    const typeMatches = this.usableEntries(entries).filter(
-      (entry) => this.knownPreparationType(entry.type) === preparationType,
-    );
-    if (typeMatches.length === 1) {
-      return { uuid: typeMatches[0].config.uuid };
-    }
-    if (typeMatches.length > 1) {
-      return this.findUniqueOrDefault(typeMatches, hintedName, 'Preparation');
-    }
-
-    return this.findUniqueOrDefault(entries, hintedName, 'Preparation');
-  }
-
-  private findUniqueByName(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-    label: string,
-  ): INameMatchResult {
-    const match = this.findNameMatch(entries, hintedName);
-    if (match.reason === 'missing name') {
-      return { uuid: '' };
-    }
-
-    if (match.match) {
-      if (match.widened) {
-        return {
-          uuid: match.match.config.uuid,
-          note: `${label} linked to "${match.match.name}" from "${hintedName.trim()}".`,
-        };
-      }
-      return { uuid: match.match.config.uuid };
-    }
-
-    return {
-      uuid: '',
-      note: `${label} not linked: "${hintedName.trim()}" (${match.reason}).`,
-    };
-  }
-
-  private findNameMatch(
-    entries: IStoredNamedEntry[],
-    hintedName: string,
-  ): {
-    match?: IStoredNamedEntry;
-    reason: 'missing name' | 'multiple matches' | 'no match';
-    widened: boolean;
-  } {
-    const usable = this.usableEntries(entries);
-    const normalizedHint = this.normalizeName(hintedName);
-    if (!normalizedHint) {
-      return { reason: 'missing name', widened: false };
-    }
-
-    const matches = usable.filter(
-      (entry) => this.normalizeName(entry.name) === normalizedHint,
-    );
-    if (matches.length === 1) {
-      return { match: matches[0], reason: 'no match', widened: false };
-    }
-
-    if (matches.length === 0) {
-      const wider = this.findUniqueModelMatch(usable, normalizedHint);
-      if (wider.match) {
-        return { match: wider.match, reason: 'no match', widened: true };
-      }
-      if (wider.multiple) {
-        return { reason: 'multiple matches', widened: true };
-      }
-      return { reason: 'no match', widened: false };
-    }
-
-    return { reason: 'multiple matches', widened: false };
-  }
-
-  /**
-   * The one entry whose name and the hint are the same equipment named at
-   * different lengths.
-   *
-   * A sending app usually knows its maker and not its model, and a user
-   * usually types the model: a machine that calls itself "xBloom" never found
-   * a mill the user had entered as "xBloom Studio", and neither name is wrong.
-   * So a name that is a whole leading word of the other counts, in either
-   * direction, because which of the two is the longer depends on which side
-   * knows more.
-   *
-   * The boundary is what keeps this from being a substring search. "Ode" must
-   * not reach "Odessa", so the longer name has to continue with a separator
-   * rather than with more of a word. And it must be the *only* such entry: a
-   * user with both an xBloom Studio and an xBloom Original is telling us the
-   * distinction matters to them, so a hint that cannot choose between them
-   * falls through to the note rather than guessing.
-   */
-  private findUniqueModelMatch(
-    entries: IStoredNamedEntry[],
-    normalizedHint: string,
-  ): { match?: IStoredNamedEntry; multiple: boolean } {
-    const extendsName = (longer: string, shorter: string): boolean =>
-      longer.length > shorter.length &&
-      longer.startsWith(shorter) &&
-      /[\s\-_/]/.test(longer.charAt(shorter.length));
-
-    const candidates = entries.filter((entry) => {
-      const name = this.normalizeName(entry.name);
-      if (!name) {
-        return false;
-      }
-      return (
-        extendsName(name, normalizedHint) || extendsName(normalizedHint, name)
-      );
-    });
-
-    if (candidates.length === 1) {
-      return { match: candidates[0], multiple: false };
-    }
-    return { multiple: candidates.length > 1 };
-  }
-
-  // A finished bean or preparation is archived, and `canBrew()` will not brew
-  // with one. Linking an imported brew to an archived entry files the brew
-  // itself under the archive, where the user is unlikely to look for it. So the
-  // importer only ever sees entries it is allowed to link to, and every path
-  // below -- exact name, widened model name, and the default -- narrows first.
-  private usableEntries(entries: IStoredNamedEntry[]): IStoredNamedEntry[] {
-    return entries.filter((entry) => !entry.finished);
-  }
-
-  private firstUsableEntry(
-    entries: IStoredNamedEntry[],
-  ): IStoredNamedEntry | undefined {
-    return this.usableEntries(entries).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    )[0];
-  }
-
-  private normalizeName(name: string): string {
-    return name.normalize('NFC').trim().toLocaleLowerCase();
-  }
-
-  private knownPreparationType(
-    value: string | undefined,
-  ): PREPARATION_TYPES | undefined {
-    if (
-      value !== undefined &&
-      Object.values(PREPARATION_TYPES).includes(value as PREPARATION_TYPES)
-    ) {
-      return value as PREPARATION_TYPES;
-    }
-    return undefined;
   }
 
   /**

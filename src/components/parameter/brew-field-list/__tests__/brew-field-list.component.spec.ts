@@ -166,7 +166,7 @@ describe('BrewFieldListComponent', () => {
     const rows = items(await render(method()));
     const [bean, grind] = rows;
 
-    expect(bean.querySelector('.always')?.textContent?.trim()).toBe('immer');
+    expect(bean.querySelector('.state')?.textContent?.trim()).toBe('immer');
     expect(bean.querySelector('ion-toggle')).toBeNull();
     expect(grind.querySelector('ion-toggle')?.getAttribute('aria-label')).toBe(
       'Mahlgrad im Formular',
@@ -301,6 +301,86 @@ describe('BrewFieldListComponent', () => {
       fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
         ?.repeat,
     ).toEqual({ on: true });
+  });
+
+  const type = async (
+    fixture: ComponentFixture<unknown>,
+    query: string,
+  ): Promise<void> => {
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('ion-searchbar')
+      ?.dispatchEvent(
+        new CustomEvent('ionInput', { detail: { value: query } }),
+      );
+    await fixture.whenStable();
+  };
+  const names = (fixture: ComponentFixture<unknown>) =>
+    items(fixture).map((row) => row.querySelector('.name')?.textContent);
+
+  it('finds a field by its name or another word for it, without a handle', async () => {
+    const fixture = await render(method());
+    const element = fixture.nativeElement as HTMLElement;
+
+    await type(fixture, 'ausrüstung');
+    expect(items(fixture).map((row) => row.id)).toEqual([
+      'brew-field-method_of_preparation_tool',
+      'brew-field-water',
+      'brew-field-vessel',
+    ]);
+    expect(element.querySelector('ion-reorder')).toBeNull();
+    // The count is of all fields, whatever the search shows.
+    expect(element.querySelector('.list-count')?.textContent).toContain(
+      'von 25',
+    );
+
+    await type(fixture, '');
+    expect(items(fixture).length).toBe(25);
+    expect(element.querySelectorAll('ion-reorder').length).toBe(25);
+  });
+
+  it('switches the field found and keeps the search and its hits', async () => {
+    const preparation = method();
+    const fixture = await render(preparation);
+    await type(fixture, 'mahlgr');
+    expect(names(fixture)).toEqual([de.BREW_DATA_GRIND_SIZE]);
+
+    items(fixture)[0]
+      .querySelector('ion-toggle')
+      ?.dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: false } }),
+      );
+    await fixture.whenStable();
+
+    expect(saveCustomParameters).toHaveBeenCalledOnceWith(
+      preparation.config.uuid,
+      { manage_parameters: { grind_size: false } },
+    );
+    expect(names(fixture)).toEqual([de.BREW_DATA_GRIND_SIZE]);
+  });
+
+  it('says that no field is found instead of an empty list', async () => {
+    const fixture = await render(method());
+    await type(fixture, ' xyz ');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-list.toggle-rows')).toBeNull();
+    expect(element.querySelector('.none')?.textContent?.trim()).toBe(
+      'Kein Feld zu „xyz“ gefunden.',
+    );
+  });
+
+  it('says why an espresso has no water instead of a switch that cannot move', async () => {
+    const espresso = method();
+    espresso.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    const row = items(await render(espresso)).find(
+      (item) => item.id === 'brew-field-brew_quantity',
+    );
+    expect(row.querySelector('ion-toggle')).toBeNull();
+    expect(row.querySelector('.hint')?.textContent?.trim()).toBe(
+      'nicht bei Espresso',
+    );
+    expect(row.querySelector('.open')?.getAttribute('aria-label')).toBe(
+      `${de.BREW_DATA_BREW_QUANTITY}, nicht bei Espresso`,
+    );
   });
 
   it('moves a field across the whole list and stores the order', async () => {

@@ -620,6 +620,9 @@ brew-timer,
   // One run of a part through a bar while something is waited for.
   --motion-waiting: 1900ms;
   --motion-waiting-ease: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  // While something runs: the bean turns once, the logo sways there and back.
+  --motion-turn: 2400ms;
+  --motion-sway: 3600ms;
 }
 
 @mixin dark-tokens {

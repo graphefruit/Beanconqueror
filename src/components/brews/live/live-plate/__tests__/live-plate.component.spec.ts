@@ -26,6 +26,7 @@ import type {
 import { Settings } from '../../../../../classes/settings/settings';
 import { PreparationDeviceType } from '../../../../../enums/preparationDevice/preparationDeviceType';
 import type { ISettings } from '../../../../../interfaces/settings/iSettings';
+import { REDUCE_MOTION_ATTRIBUTE } from '../../../../../services/a11y/reduced-motion.service';
 import type { DeviceWarning } from '../../../../../stores/brews/device-warning-rules';
 import {
   brewTarget,
@@ -606,6 +607,27 @@ describe('LivePlateComponent', () => {
       expect(plateHeight()).toBe(height);
       expect(getComputedStyle(find('app-readings')).visibility).toBe('visible');
     });
+  });
+
+  it('hides the bar of a wait where less motion is asked for, and moves nothing', async () => {
+    await create();
+    host.devices.set({ scale: true, espresso: false });
+    host.leadsTo.set(POUR);
+    host.state.set({ phase: 'waiting', for: 'scale' });
+    await settle();
+    const bar = find('app-rest-bar');
+    const before = [place('app-rest-bar'), plateHeight()];
+    expect(getComputedStyle(bar).visibility).toBe('visible');
+
+    const root = document.documentElement;
+    root.setAttribute(REDUCE_MOTION_ATTRIBUTE, 'true');
+    try {
+      expect(getComputedStyle(bar).visibility).toBe('hidden');
+      expect([place('app-rest-bar'), plateHeight()]).toEqual(before);
+      expect(accessibleName(find('.waits p'))).toContain('Wartet auf');
+    } finally {
+      root.removeAttribute(REDUCE_MOTION_ATTRIBUTE);
+    }
   });
 
   describe('without a scale', () => {

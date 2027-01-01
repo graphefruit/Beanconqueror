@@ -137,7 +137,7 @@ test('a fixed place has no handle but a view; the sheet works by keyboard and lo
     view(page, 'Standard').getByRole('heading'),
   ).toHaveAccessibleName('Standard, 6 of 6 values, full');
 
-  // A full view is locked with its reason.
+  // A full view is locked with its count.
   await row(page, 'Detailed', 'Variety').click();
   const varietyTitle = page.getByRole('heading', {
     name: 'Variety',
@@ -147,11 +147,7 @@ test('a fixed place has no handle but a view; the sheet works by keyboard and lo
   await expect(
     choices.getByRole('radio', { name: /^From standard/ }),
   ).toBeDisabled();
-  await expect(
-    page.getByText(
-      '“Standard” is full (6 of 6). New values only once fewer than 6 are in it.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText('Full, 6 of 6')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(varietyTitle).toBeHidden();
 });
@@ -211,12 +207,7 @@ test('a stored card of more than six values in standard stays as it is and says 
 
   await expect(
     view(page, 'Standard').getByRole('heading'),
-  ).toHaveAccessibleName('Standard, 7 of 6 values, full');
-  await expect(
-    page.getByText(
-      /^7 values are here, there is room for 6\. They were chosen before the limit and all stay\./,
-    ),
-  ).toBeVisible();
+  ).toHaveAccessibleName('Standard, 7 values, room for 6');
   // Compact all one level down: standard has no room, so nothing moves and
   // a toast says why.
   await view(page, 'Compact')
@@ -231,7 +222,7 @@ test('a stored card of more than six values in standard stays as it is and says 
   await expect(row(page, 'Compact', 'Bean age')).toBeVisible();
   await expect(
     view(page, 'Standard').getByRole('heading'),
-  ).toHaveAccessibleName('Standard, 7 of 6 values, full');
+  ).toHaveAccessibleName('Standard, 7 values, room for 6');
   // Showing the views and the preview stores nothing, also afterwards.
   const preview = page.getByRole('tab', { name: 'Preview', exact: true });
   await preview.focus();

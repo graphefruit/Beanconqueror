@@ -87,7 +87,7 @@ function countRows(
   templateUrl: './start-data-page.component.html',
   styleUrl: './start-data-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
@@ -123,7 +123,7 @@ export class StartDataPageComponent {
     () => this.foot()?.nativeElement,
     true,
   );
-  private readonly large = largeTextOf(() => this.host);
+  protected readonly large = largeTextOf(() => this.host);
   private readonly windowSize = windowSizes();
   /** What import and keep do, above the foot on a 320 pt phone or at large text. */
   protected readonly hintsAbove = computed(() => {

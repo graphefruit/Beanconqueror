@@ -5,7 +5,7 @@
 @let singleBean = this.singleBean();
 @let preparation = this.preparation();
 @let mill = this.mill();
-@let importedProvenanceChip = this.importedProvenanceChip();
+@let importedFrom = this.importedFrom();
 @if(layout() === 'brew') {
   <div style="margin-left:10px;margin-right:10px;" #brewInformationContainer>
 
@@ -226,13 +226,13 @@
             <hr />
           </ion-col>
         </ion-row>
-        @if (importedProvenanceChip) {
+        @if (importedFrom) {
           <ng-template #importedChipBody>
             <ion-label class="brew-imported-chip-label">
               {{ "BREW_IMPORTED_FROM" | translate }}
-              {{ importedProvenanceChip.sourceName }}
-              @if (importedProvenanceChip.device) {
-                <span> · {{ importedProvenanceChip.device }}</span>
+              {{ importedFrom.app }}
+              @if (importedFrom.device) {
+                <span> · {{ importedFrom.device }}</span>
               }
             </ion-label>
           </ng-template>
@@ -240,13 +240,13 @@
             <ion-col size="12">
               <!-- Two chips, not one with a bound [button]: without a source URL
                    there must be no click binding at all, not merely an inert one. -->
-              @if (importedProvenanceChip.sourceUrl) {
+              @if (importedFrom.link) {
                 <ion-chip
                   chipButton
                   class="brew-imported-chip"
                   button="true"
                   data-testid="brew-imported-source-link"
-                  (click)="openImportedProvenance($event, importedProvenanceChip.sourceUrl)"
+                  (click)="openImportedFrom($event, importedFrom.link.url)"
                 >
                   <ng-container *ngTemplateOutlet="importedChipBody" />
                 </ion-chip>

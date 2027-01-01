@@ -1,5 +1,6 @@
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import type { GeminiNanoStatus } from '../../services/aiBeanImport/gemini-nano';
+import { graphemes } from '../core/graphemes';
 
 /** Which on-device model this device offers. */
 export interface OnDeviceAi {
@@ -96,11 +97,6 @@ export function aiProviderLabel(provider: AI_PROVIDER_ENUM): string {
 }
 
 const APPENDIX_SHOWN_CHARS = 30;
-
-/** The characters as one sees them: an emoji of several code points is one. */
-function graphemes(text: string): string[] {
-  return [...new Intl.Segmenter().segment(text)].map(({ segment }) => segment);
-}
 
 /** The start of the prompt appendix as the value of its row; empty without text. */
 export function promptAppendixText(text: string | null | undefined): string {

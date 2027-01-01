@@ -8,8 +8,8 @@ import {
 import { isInSight } from '../sheet/in-sight';
 
 /**
- * The upper edge of what scrolls in a sheet, first in its `ion-content`: a line below the
- * head or the search as long as something of the content lies above it.
+ * The upper edge of what scrolls in a sheet, first in its `ion-content` or in the menu of an
+ * action sheet: a line below the head or the search as long as something of it lies above.
  */
 @Component({
   selector: 'app-sheet-edge',

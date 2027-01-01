@@ -22,7 +22,9 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-block: var(--bq-space-1)
+  // The name the line at the upper edge reads the padding by (app-sheet-edge).
+  --padding-top: var(--bq-space-1);
+  padding-block: var(--padding-top)
     calc(var(--bq-space-6) + var(--ion-safe-area-bottom));
 }
 
@@ -107,7 +109,9 @@
   flex: 1;
   min-width: 0;
   hyphens: auto;
-  hyphenate-limit-chars: 6 3 3;
+  hyphenate-limit-chars: 10 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
   overflow-wrap: break-word;
 }
 

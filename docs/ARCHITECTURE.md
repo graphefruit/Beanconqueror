@@ -2390,7 +2390,12 @@ style. The plugins (`@capacitor/status-bar`, `SystemBars`, the edge-to-edge
 plugin) are injected through `THEME_PLUGINS`
 (`src/services/theme/theme-plugins.ts`) so the service is unit-testable.
 `src/index.html` and the Android resources repeat the colours because they cannot
-read CSS. The app begins below the notch of an iPhone (`ion-app` in
+read CSS. Below Android 15 the window draws a navigation bar of its own over that
+of the edge-to-edge plugin; `BCAndroidNativeCalls.setBackgroundColor` colours it.
+A patch leaves Cordova's `SystemBarPlugin` out of `@capacitor/android`: it painted
+the bars anew on every resume, and from Android 11 on the signs it had set could
+not be changed by the Capacitor plugins, which write the older window flags. The
+app begins below the notch of an iPhone (`ion-app` in
 `src/app/app.scss`), so the strip above it is drawn by `_bq-blocks.scss`.
 Covered by `e2e/system-bars.spec.ts`.
 

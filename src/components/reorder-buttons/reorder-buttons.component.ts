@@ -89,10 +89,14 @@ export interface ReorderMove {
       flex-wrap: wrap;
     }
 
+    /* Less room at the sides, so two words stay on one line on a small phone. */
     :host(.labelled) ion-button {
+      --padding-start: calc(var(--bq-space-1) * 2.5);
+      --padding-end: calc(var(--bq-space-1) * 2.5);
       flex: 1 1 8em;
-      min-height: 44px;
+      min-height: var(--bq-button-height);
       margin: 0;
+      font-size: var(--bq-type-group);
     }
 
     /* The arrow takes the ink of its word, not the faint global icon tone,

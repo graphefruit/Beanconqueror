@@ -188,12 +188,16 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
   }
 
   /**
-   * The edge-to-edge plugin keeps the WebView clear of a display cutout with a margin but only
-   * colours the status and navigation bar, so the strip beside the cutout shows what lies behind
-   * the WebView. The web app paints it in its page colour whenever its theme changes. The WebView
-   * parent is used rather than the window background, which the system splash screen resets to
-   * the theme's value when it hides.
+   * Colours what the edge-to-edge plugin leaves out: that plugin keeps the WebView clear of a
+   * display cutout with a margin, but draws only behind the status and the navigation bar.
+   * The strip beside the cutout shows what lies behind the WebView. The WebView parent is used
+   * rather than the window background, which the system splash screen resets to the theme's value
+   * when it hides.
+   * Up to Android 14 the window draws a navigation bar of its own over that of the plugin, in the
+   * colour of the theme, which follows the phone and not the app. From Android 15 on it has none
+   * and ignores the call.
    */
+  @SuppressWarnings("deprecation")
   @PluginMethod()
   public void setBackgroundColor(PluginCall call) {
     String color = call.getString("color");
@@ -210,6 +214,7 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     }
     getActivity().runOnUiThread(() -> {
       ((View) getBridge().getWebView().getParent()).setBackgroundColor(parsedColor);
+      getActivity().getWindow().setNavigationBarColor(parsedColor);
       call.resolve();
     });
   }

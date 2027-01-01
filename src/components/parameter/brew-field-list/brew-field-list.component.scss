@@ -2,3 +2,15 @@
 ion-list.all ion-item {
   --min-height: 52px;
 }
+
+// As wide as the card of the rows, 8 above it.
+ion-searchbar {
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
+}
+
+.none {
+  margin: var(--bq-space-1) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

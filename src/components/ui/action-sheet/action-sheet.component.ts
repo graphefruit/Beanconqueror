@@ -10,6 +10,7 @@ import { IonIcon, ModalController } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { sheetFrame } from '../sheet/open-sheet';
 
@@ -106,7 +107,7 @@ export function moveInMenu(event: KeyboardEvent): void {
 @Component({
   selector: 'app-action-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonIcon, SheetHeadComponent],
+  imports: [TranslatePipe, IonIcon, SheetEdgeComponent, SheetHeadComponent],
   styleUrl: './action-sheet.component.scss',
   template: `
     <app-sheet-head
@@ -145,6 +146,7 @@ export function moveInMenu(event: KeyboardEvent): void {
       [attr.aria-label]="title()"
       (keydown)="move($event)"
     >
+      <app-sheet-edge />
       @for (
         group of shown();
         track $index;

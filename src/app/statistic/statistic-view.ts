@@ -92,6 +92,8 @@ export interface TableView {
 export interface AxisLabel {
   readonly text: string;
   readonly spare: boolean;
+  /** Of the last column: it ends with the chart, instead of starting at its column. */
+  readonly isEnd?: boolean;
 }
 
 /** A chart card: title, sentence, picture and table, all as text. */
@@ -485,40 +487,76 @@ export function columnsOf(
 /** From this many columns on they stand without gaps. */
 const DENSE_COLUMNS = 60;
 
+/** Gives the text of a column and whether it is its first of a new month or year. */
+type ColumnLabel = (
+  index: number,
+  last: string,
+) => { text: string; changes: string };
+
+/** The labels of some columns, from the first to the last of them. */
+function labelsAt(indices: readonly number[], label: ColumnLabel) {
+  let last = '';
+  return indices.map((index) => {
+    const { text, changes } = label(index, last);
+    last = changes;
+    return { index, text };
+  });
+}
+
 /**
  * At most about five labels below the columns, as far apart as the longest
- * needs and none past the end; at large text every other one and those that
- * would run past the end are spare. `label` gives the text of a column and
- * whether it is its first of a new month or year.
+ * needs. Where the last of them would run past the end, the last column gets
+ * it instead, up to the end, and the others spread before it, so the labels
+ * span the whole chart. At large text every other one and those without room
+ * are spare.
  */
 function axisWith(
   count: number,
   longest: number,
-  label: (index: number, last: string) => { text: string; changes: string },
+  label: ColumnLabel,
 ): AxisLabel[] {
+  const { normal, large } = CHART_SCALES;
   const step = Math.max(
     1,
     Math.ceil(count / 5),
-    Math.ceil((longest * count) / CHART_SCALES.normal.chars),
+    Math.ceil((longest * count) / normal.chars),
   );
-  let shown = 0;
-  let last = '';
-  return Array.from({ length: count }, (_, index) => {
-    if (index % step !== 0) {
-      return { text: '', spare: false };
+  const spread = (length: number, by: number) =>
+    Array.from({ length }, (_, at) => Math.round(at * by));
+  const axis: AxisLabel[] = Array.from({ length: count }, () => ({
+    text: '',
+    spare: false,
+  }));
+
+  let labels = labelsAt(spread(Math.ceil(count / step), step), label);
+  const past = labels.at(-1);
+  if (past && !labelFits(past.index, past.text.length, count, normal)) {
+    labels.pop();
+    const room = count - (past.text.length * count) / normal.chars;
+    const width = ((longest - 1) * count) / normal.chars;
+    const before = Math.min(labels.length, Math.floor(room / width));
+    if (before > 0) {
+      const by = room / before;
+      labels = labelsAt([...spread(before, by), count - 1], label);
+      const { index, text } = labels.pop();
+      // At large text it follows the last one that is not spare.
+      const near = labels[Math.max(0, before - 2)];
+      const taken = ((near.text.length + text.length) * count) / large.chars;
+      const isOdd = before > 1 && before % 2 === 1;
+      axis[index] = {
+        text,
+        spare: isOdd || near.index + taken > count,
+        isEnd: true,
+      };
     }
-    const { text, changes } = label(index, last);
-    if (!labelFits(index, text.length, count, CHART_SCALES.normal)) {
-      return { text: '', spare: false };
-    }
-    last = changes;
-    return {
+  }
+  labels.forEach(({ index, text }, at) => {
+    axis[index] = {
       text,
-      spare:
-        shown++ % 2 === 1 ||
-        !labelFits(index, text.length, count, CHART_SCALES.large),
+      spare: at % 2 === 1 || !labelFits(index, text.length, count, large),
     };
   });
+  return axis;
 }
 
 /**
