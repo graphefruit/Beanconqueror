@@ -1,0 +1,24 @@
+@use 'connect' as *;
+
+:host {
+  display: block;
+}
+
+// The sign of Bluetooth in the column of a picture.
+.row > ion-icon:first-child {
+  flex: none;
+  width: calc(var(--bq-space-1) * 10);
+  font-size: 1.625rem;
+  color: var(--bq-brass);
+}
+
+// Nothing found yet: the logo over its word, in the middle of the card.
+.busy.alone {
+  flex-direction: column;
+  padding: var(--bq-space-2) 0;
+  text-align: center;
+
+  > .words {
+    flex: none;
+  }
+}

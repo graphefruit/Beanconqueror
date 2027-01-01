@@ -1,41 +1,33 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   inject,
   Injector,
   input,
-  OnInit,
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  IonButton,
   IonContent,
   IonFooter,
   IonHeader,
   IonIcon,
   IonModalToken,
-  IonSpinner,
-  IonToggle,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  bluetoothOutline,
-  checkmarkOutline,
   chevronBackOutline,
+  chevronForwardOutline,
   closeOutline,
 } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import {
@@ -44,18 +36,33 @@ import {
 } from '../../../classes/preparationDevice/sanremo/sanremo-discovery';
 import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { footFlowsOf } from '../../../components/ui/page-foot/page-foot';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
+import { Sentence } from '../../../interfaces/i18n/sentence';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { appText } from '../../../services/i18n/app-language';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
   FoundMachine,
   MachineLink,
+  MachineValues,
 } from '../../../services/machine-link.service';
-import { SearchAccess } from '../../../services/search-access.service';
+import {
+  BLUETOOTH_CONNECT_MS,
+  BluetoothValues,
+} from '../../../services/move2-reading';
 import { UIAlert } from '../../../services/uiAlert';
-import { pluralKey } from '../../../stores/core/plural-key';
+import { UIToast } from '../../../services/uiToast';
+import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   chosenMachineSettings,
@@ -63,24 +70,34 @@ import {
   machineChoices,
   machineOfType,
   machinePageSections,
+  machineReport,
   MachineSettingsChoice,
   machineSettingsOf,
   withParams,
   wizardSteps,
 } from '../../../stores/preparations/machine-rules';
+import { shownAddress } from '../../../stores/preparations/preparation-device-rules';
+import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import {
-  firmwareState,
   SanremoFirmware,
   suggestedFirmware,
 } from '../../../stores/sanremo/sanremo-machine-rules';
-import { SearchBlocked } from '../../../stores/settings/search-blocked-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { MachineAddressComponent } from './machine-address.component';
-import { MachineProblemComponent } from './machine-problem.component';
+import { BluetoothMachine } from './bluetooth-machine';
+import {
+  MachineAddressComponent,
+  TakenAddress,
+} from './machine-address.component';
+import {
+  ConnectedText,
+  FirmwareQuestion,
+  MachineDoneComponent,
+  ReportRow,
+} from './machine-done.component';
+import { MachineNearbyComponent } from './machine-nearby.component';
 import { MachineWifiSearchComponent } from './machine-wifi-search.component';
 import { MachineWrites } from './machine-writes';
-import { SanremoFirmwareComponent } from './sanremo/sanremo-firmware.component';
 
 const LINK_KEYS = {
   wifi: 'PREPARATION_MACHINE_LINK_WIFI',
@@ -88,52 +105,72 @@ const LINK_KEYS = {
   import: 'PREPARATION_MACHINE_LINK_WIFI_IMPORT',
 } as const;
 
-const SETTINGS: readonly {
-  key: keyof MachineSettingsChoice;
-  label: string;
-}[] = [
-  { key: 'wakeLock', label: 'PREPARATION_MACHINE_WAKE_LOCK' },
-  { key: 'stayConnected', label: 'PREPARATION_MACHINE_SCALE_STAYS' },
-  { key: 'stopOnNoWeightChange', label: 'PREPARATION_MACHINE_STOP_NO_WEIGHT' },
-];
+/** No value, or none yet. */
+const NO_VALUE = '–';
+
+/** What the method will store of its machine, and what is known of that by now. */
+interface ChosenLink {
+  readonly url?: string;
+  readonly bluetoothId?: string;
+  readonly bluetoothName?: string;
+  /** The address did not answer, and the user takes it all the same. */
+  readonly isUnanswered?: boolean;
+  /** What the machine calls itself. */
+  readonly name?: string;
+}
+
+/** What a machine on the Wi-Fi has told; a number of it can be missing. */
+interface WifiReport {
+  readonly values?: MachineValues;
+  readonly profiles?: number;
+  /** Whether its last shot can be read; undefined until it has answered. */
+  readonly hasShot?: boolean;
+}
 
 /**
  * "Connect machine": choose the machine, connect
  * it over Bluetooth or the Wi-Fi, and choose what to turn on for it. The
  * choice falls away when the method is the machine. Nothing is stored before
- * "Done"; closing leaves the method as it was.
+ * "Done"; closing leaves the method as it was. A machine over Bluetooth is
+ * connected from its row on, so the user sees what it reports, and free again
+ * with the end of the wizard: the brew connects it by itself.
  */
 @Component({
   selector: 'app-machine-wizard',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
+    HeaderButtonComponent,
     HeaderComponent,
+    DetailGroupComponent,
+    DetailHeadComponent,
     MachineAddressComponent,
-    MachineProblemComponent,
+    MachineDoneComponent,
+    MachineNearbyComponent,
     MachineWifiSearchComponent,
-    SanremoFirmwareComponent,
+    SaveLineComponent,
+    ThumbComponent,
     IonHeader,
-    IonButton,
-    IonIcon,
     IonContent,
     IonFooter,
-    IonToggle,
-    IonSpinner,
+    IonIcon,
   ],
+  providers: [BluetoothMachine],
   styleUrl: './machine-wizard.component.scss',
   templateUrl: './machine-wizard.component.html',
 })
-export class MachineWizardComponent implements OnInit {
+export class MachineWizardComponent {
   private readonly link = inject(MachineLink);
-  protected readonly access = inject(SearchAccess);
+  protected readonly radio = inject(BluetoothMachine);
   private readonly writes = inject(MachineWrites);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settingsCommands = inject(SettingsCommands);
   private readonly alert = inject(UIAlert);
+  private readonly toast = inject(UIToast);
   private readonly announcer = inject(Announcer);
-  private readonly translate = inject(TranslateService);
+  private readonly language = appLanguage();
   private readonly text = appText();
   private readonly injector = inject(Injector);
   private readonly hostModal = inject(IonModalToken, { optional: true });
@@ -155,15 +192,41 @@ export class MachineWizardComponent implements OnInit {
       type,
       nameKey: `PREPARATION_DEVICE.TYPE.${type}`,
       linkKey: LINK_KEYS[machinePageSections(type).link],
+      picture: pictureOf(type),
     })),
   );
   private readonly chosen = signal<PreparationDeviceType | undefined>(
     undefined,
   );
   protected readonly machine = computed(() => this.chosen() ?? this.fixed());
-  protected readonly machineName = computed(
-    () => `PREPARATION_DEVICE.TYPE.${this.machine() ?? 'NONE'}`,
+  protected readonly machineName = computed(() =>
+    this.text(`PREPARATION_DEVICE.TYPE.${this.machine() ?? 'NONE'}`),
   );
+  protected readonly largeText = largeTextOfApp();
+
+  /** The method while the machine is chosen, then the machine. */
+  protected readonly picture = computed(() =>
+    pictureOf(this.step() === 'choose' ? undefined : this.machine()),
+  );
+  protected readonly headName = computed(() =>
+    this.step() === 'choose' ? this.preparation().name : this.machineName(),
+  );
+  protected readonly headLines = computed(() => {
+    const { name } = this.preparation();
+    if (this.step() === 'choose') {
+      return [[this.text('MACHINE_CONNECT.METHOD')]];
+    }
+    if (!this.fixed()) {
+      return [[this.text('MACHINE_CONNECT.FOR', { name })]];
+    }
+    return [
+      [
+        name === this.machineName()
+          ? this.text(LINK_KEYS[machinePageSections(this.machine()).link])
+          : name,
+      ],
+    ];
+  });
   protected readonly bluetooth = computed(
     () =>
       this.machine() !== undefined &&
@@ -179,25 +242,28 @@ export class MachineWizardComponent implements OnInit {
   protected readonly sanremoInfo = signal<SanremoInfo | undefined>(undefined);
   protected readonly reading = signal(false);
   protected readonly firmware = signal<SanremoFirmware>('standard');
-  protected readonly firmwareState = computed(() =>
-    firmwareState(this.firmware(), !!this.sanremoInfo()?.youmod),
+  protected readonly firmwareQuestion = computed<FirmwareQuestion | undefined>(
+    () => {
+      if (!this.sanremo()) {
+        return undefined;
+      }
+      const info = this.sanremoInfo();
+      return {
+        choice: this.firmware(),
+        isDetected: info && info.youmod,
+        isAsking: this.reading(),
+        standardLine: [
+          this.text('SANREMO_MACHINE_FIRMWARE_STANDARD_HINT'),
+          this.board(),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    },
   );
-  protected readonly sanremoTexts = computed(() => {
-    const info = this.sanremoInfo();
-    const board = info?.board
-      ? this.text('SANREMO_MACHINE_BOARD', { version: info.board })
-      : '';
-    return {
-      connected: this.text('SANREMO_MACHINE_CONNECTED_TO', {
-        name: info?.name || this.text('PREPARATION_DEVICE.TYPE.SANREMO_YOU'),
-      }),
-      line: [this.link$().url?.replace(/^https?:\/\//i, ''), board]
-        .filter(Boolean)
-        .join(' · '),
-      standard: [this.text('SANREMO_MACHINE_FIRMWARE_STANDARD_HINT'), board]
-        .filter(Boolean)
-        .join(' · '),
-    };
+  private readonly board = computed(() => {
+    const version = this.sanremoInfo()?.board;
+    return version ? this.text('SANREMO_MACHINE_BOARD', { version }) : '';
   });
   protected readonly importOnly = computed(
     () =>
@@ -224,52 +290,134 @@ export class MachineWizardComponent implements OnInit {
     return same ? previous.url : '';
   });
 
-  private readonly link$ = signal<{
-    url?: string;
-    bluetoothId?: string;
-    bluetoothName?: string;
-  }>({});
+  private readonly link$ = signal<ChosenLink>({});
+  private readonly wifiReport = signal<WifiReport>({});
+  /** The machine pressed in the search, as the phone names it. */
+  protected readonly deviceName = computed(() => {
+    const device = this.radio.machine();
+    return device?.name || device?.id || '';
+  });
 
-  protected readonly found = signal<readonly FoundMachine[]>([]);
-  protected readonly searching = signal(false);
-  /** Why the search cannot run. */
-  protected readonly blocked = signal<SearchBlocked | undefined>(undefined);
-  protected readonly nothingFound = signal(false);
-  private search?: Subscription;
-  /** Counts the searches, so one asked before a close or a newer search does not start. */
-  private searchRun = 0;
+  protected readonly said = computed<ConnectedText>(() => {
+    const name = this.machineName();
+    const { url, isUnanswered, name: own } = this.link$();
+    const address = shownAddress(url);
+    if (this.bluetooth()) {
+      return this.saidOverBluetooth(name, this.deviceName());
+    }
+    if (isUnanswered) {
+      return {
+        title: this.text('MACHINE_CONNECT.SAVED_TITLE', { name }),
+        text: this.text('MACHINE_CONNECT.SAVED_TEXT', { url: address }),
+        sign: 'warning',
+      };
+    }
+    return {
+      title: this.sanremo()
+        ? this.text('SANREMO_MACHINE_CONNECTED_TO', {
+            name: this.sanremoInfo()?.name || own || name,
+          })
+        : this.text('PREPARATION_MACHINE_CONNECTED', { name }),
+      text: [address, this.board()].filter(Boolean).join(' · '),
+      sign: 'done',
+    };
+  });
+
+  /** What it reports now, by which the user can tell that it is the right one. */
+  protected readonly report = computed<ReportRow[] | undefined>(() => {
+    if (this.link$().isUnanswered) {
+      return undefined;
+    }
+    const { values, profiles, hasShot } = this.wifiReport();
+    switch (machineReport(this.machine())) {
+      case 'profiles':
+        return [
+          {
+            key: 'PREPARATION_MACHINE_PROFILES',
+            value: this.figure(profiles, ''),
+            hint: 'MACHINE_CONNECT.ON_MACHINE',
+          },
+        ];
+      case 'shot':
+        return [
+          {
+            key: 'MACHINE_CONNECT.LAST_SHOT',
+            value:
+              hasShot === undefined
+                ? NO_VALUE
+                : this.text(
+                    hasShot
+                      ? 'MACHINE_CONNECT.READABLE'
+                      : 'SANREMO_MACHINE_UNREADABLE',
+                  ),
+            hint: 'MACHINE_CONNECT.SHOTS_LATER',
+          },
+        ];
+      default:
+        return this.valueRows(this.bluetooth() ? this.radio.values() : values);
+    }
+  });
+  protected readonly note = computed(() => {
+    if (this.bluetooth()) {
+      return 'MACHINE_CONNECT.COMPARE';
+    }
+    return machineReport(this.machine()) === 'values'
+      ? 'MACHINE_CONNECT.ONLY_READ'
+      : '';
+  });
 
   protected readonly settings = signal<MachineSettingsChoice>(
     machineSettingsOf(this.settingsStore.settings()),
   );
-  protected readonly settingRows = computed(() =>
-    SETTINGS.map((row) => ({ ...row, on: this.settings()[row.key] })),
-  );
   private readonly saving = signal(false);
 
-  protected readonly address = viewChild(MachineAddressComponent);
-  protected readonly wifiSearch = viewChild(MachineWifiSearchComponent);
+  private readonly address = viewChild(MachineAddressComponent);
+  private readonly wifiSearch = viewChild(MachineWifiSearchComponent);
+  protected readonly head = viewChild(DetailHeadComponent);
+  private readonly content = viewChild.required(IonContent);
+  private readonly footLine = viewChild<
+    SaveLineComponent,
+    ElementRef<HTMLElement>
+  >('footLine', { read: ElementRef });
+  protected readonly footFlows = footFlowsOf(
+    () => this.footLine()?.nativeElement,
+    true,
+  );
+
+  /** The main button; none in the steps that go on with a row. */
+  protected readonly main = computed(() => {
+    if (this.step() === 'done') {
+      return { label: 'PREPARATION_MACHINE_DONE', isBusy: this.saving() };
+    }
+    if (this.step() === 'choose' || this.bluetooth()) {
+      return undefined;
+    }
+    const search = this.wifiSearch();
+    return {
+      label: search?.primary() ?? 'PREPARATION_MACHINE_CHECK',
+      isBusy: search?.busy() ?? !!this.address()?.checking(),
+    };
+  });
 
   public constructor() {
-    addIcons({
-      bluetoothOutline,
-      checkmarkOutline,
-      chevronBackOutline,
-      closeOutline,
-    });
-    inject(DestroyRef).onDestroy(() => this.stopSearch());
-    this.access.returned
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => void this.lookAgain());
+    addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
     // Each step starts with its heading, so a screen reader starts there too.
     effect(() => {
       this.step();
-      afterNextRender(
-        () => document.getElementById('machine-wizard-title')?.focus(),
-        {
-          injector: this.injector,
-        },
-      );
+      this.focusTitle();
+    });
+    // The machine pressed in the search is there: the last step.
+    effect(() => {
+      if (this.radio.state() === 'connected' && this.step() === 'connect') {
+        const { id, name } = this.radio.machine();
+        this.link$.set({ bluetoothId: id, bluetoothName: name });
+        this.next();
+        this.announcer.announce(
+          this.text('PREPARATION_MACHINE_CONNECTED', {
+            name: this.machineName(),
+          }),
+        );
+      }
     });
   }
 
@@ -288,17 +436,6 @@ export class MachineWizardComponent implements OnInit {
     return role === 'done';
   }
 
-  /** A method that is a Bluetooth machine starts with the search. */
-  public ngOnInit(): void {
-    this.searchWhenBluetooth();
-  }
-
-  private searchWhenBluetooth(): void {
-    if (this.step() === 'connect' && this.bluetooth()) {
-      void this.startSearch();
-    }
-  }
-
   protected choose(type: PreparationDeviceType): void {
     this.chosen.set(type);
     this.next();
@@ -306,25 +443,56 @@ export class MachineWizardComponent implements OnInit {
 
   private next(): void {
     this.index.update((index) => Math.min(index + 1, this.steps().length - 1));
-    this.searchWhenBluetooth();
+    void this.content().scrollToTop();
   }
 
   protected back(): void {
-    this.stopSearch();
+    this.radio.letGo();
     if (this.index() === 0) {
       void this.hostModal?.dismiss(undefined, 'cancel');
       return;
     }
     this.index.update((index) => index - 1);
-    this.searchWhenBluetooth();
   }
 
   /** The address answered, or the user takes it anyway. */
-  protected taken(url: string): void {
-    this.link$.set({ url });
+  protected taken({ url, answered, name }: TakenAddress): void {
+    this.link$.set({ url, isUnanswered: !answered, name });
+    this.sanremoInfo.set(undefined);
+    this.wifiReport.set({});
     this.next();
     if (this.sanremo()) {
       void this.readSanremo(true);
+    }
+    if (answered) {
+      void this.readReport();
+    }
+  }
+
+  /** As the test on the page of the machine. */
+  private async readReport(): Promise<void> {
+    const machine = this.machine();
+    const { url } = this.link$();
+    const at = [
+      this.preparation(),
+      connectionFor(this.preparation().connectedPreparationDevice, machine, {
+        url,
+      }),
+    ] as const;
+    let told: WifiReport;
+    switch (machineReport(machine)) {
+      case 'profiles':
+        told = { profiles: await this.link.profileCount(...at) };
+        break;
+      case 'shot':
+        told = { hasShot: await this.link.lastShotReadable(...at) };
+        break;
+      default:
+        told = { values: await this.link.readValues(...at) };
+    }
+    // The user may have gone back and taken another one meanwhile.
+    if (this.machine() === machine && this.link$().url === url) {
+      this.wifiReport.set(told);
     }
   }
 
@@ -343,83 +511,106 @@ export class MachineWizardComponent implements OnInit {
     }
   }
 
+  /** A machine found over Bluetooth was pressed. */
   protected pick(machine: FoundMachine): void {
-    this.stopSearch();
-    this.link$.set({ bluetoothId: machine.id, bluetoothName: machine.name });
-    this.next();
+    const link = { bluetoothId: machine.id, bluetoothName: machine.name };
+    this.radio.connect(
+      machine,
+      this.preparation(),
+      connectionFor(
+        this.preparation().connectedPreparationDevice,
+        this.machine(),
+        link,
+      ),
+    );
   }
 
-  protected async startSearch(): Promise<void> {
-    this.stopSearch();
-    this.found.set([]);
-    this.blocked.set(undefined);
-    this.nothingFound.set(false);
-    this.searching.set(true);
-    const run = this.searchRun;
-    const problem = await this.access.ask();
-    if (run !== this.searchRun) {
-      return;
+  /** After the connection was lost in the last step. */
+  protected reconnect(): void {
+    this.radio.retry();
+    this.focusTitle();
+  }
+
+  private saidOverBluetooth(name: string, device: string): ConnectedText {
+    switch (this.radio.state()) {
+      case 'connected':
+        return {
+          title: this.text('PREPARATION_MACHINE_CONNECTED', { name }),
+          text: device,
+          sign: 'done',
+        };
+      case 'connecting':
+        return {
+          title: this.text('MACHINE_CONNECT.CONNECTING', { name: device }),
+          text: this.text('MACHINE_CONNECT.AT_MOST', {
+            seconds: BLUETOOTH_CONNECT_MS / 1000,
+          }),
+          sign: 'busy',
+        };
+      default:
+        return {
+          title: this.text('MACHINE_CONNECT.LOST_TITLE'),
+          text: this.text('MACHINE_CONNECT.LOST_TEXT', { name: device }),
+          sign: 'warning',
+        };
     }
-    if (problem) {
-      this.searching.set(false);
-      this.blocked.set(this.access.told(problem));
-      return;
-    }
-    this.search = this.link.searchMachines().subscribe({
-      next: (machine) => {
-        this.found.update((found) => [...found, machine]);
-        this.announce(
-          pluralKey(
-            'PREPARATION_MACHINE_FOUND',
-            this.found().length,
-            this.translate.getCurrentLang() ?? 'en',
-          ),
-          { count: String(this.found().length) },
-        );
+  }
+
+  private valueRows(values: BluetoothValues | undefined): ReportRow[] {
+    return [
+      {
+        key: 'MACHINE_CONNECT.PRESSURE',
+        value: this.figure(values?.pressure, 'bar', 1),
       },
-      // Another search took over the scan; the user can search again.
-      error: () => this.endSearch(),
-      complete: () => this.endSearch(),
-    });
+      {
+        key: 'MACHINE_CONNECT.TEMPERATURE',
+        value: this.figure(values?.temperature, '°C'),
+        // It comes apart from the pressure, and later.
+        ...(values &&
+          values.temperature === undefined && {
+            hint: 'MACHINE_CONNECT.NOT_YET',
+          }),
+      },
+    ];
   }
 
-  /** What the reason offers: the settings, or a search that asks before. */
-  protected act(blocked: SearchBlocked): void {
-    void (blocked.action === 'settings'
-      ? this.access.openSettings()
-      : this.startSearch());
+  private figure(
+    value: number | undefined,
+    unit: string,
+    decimals = 0,
+  ): Sentence {
+    return value === undefined
+      ? NO_VALUE
+      : [
+          {
+            number: numberText(value, this.language(), {
+              min: decimals,
+              max: decimals,
+            }),
+            unit,
+          },
+        ];
   }
 
-  /** Back in the app: searches on once nothing stands in the way any more. */
-  private async lookAgain(): Promise<void> {
-    const blocked = this.blocked();
-    const run = this.searchRun;
-    if (!blocked) {
-      return;
-    }
-    const problem = await this.access.read();
-    if (run !== this.searchRun || blocked !== this.blocked()) {
-      return;
-    }
-    if (problem) {
-      this.blocked.set(this.access.told(problem));
+  protected focusTitle(): void {
+    focusAfterRender(this.injector, () =>
+      document.getElementById('machine-wizard-title'),
+    );
+  }
+
+  protected toTop(): void {
+    void this.content().scrollToTop(300);
+  }
+
+  /** The main button at the foot. */
+  protected act(): void {
+    if (this.step() === 'done') {
+      void this.done();
+    } else if (this.searchable()) {
+      this.wifiSearch()?.act();
     } else {
-      await this.startSearch();
+      void this.address()?.check();
     }
-  }
-
-  private endSearch(): void {
-    this.searching.set(false);
-    if (this.found().length === 0) {
-      this.nothingFound.set(true);
-    }
-  }
-
-  private stopSearch(): void {
-    this.searchRun++;
-    this.search?.unsubscribe();
-    this.search = undefined;
-    this.searching.set(false);
   }
 
   protected toggle(key: keyof MachineSettingsChoice, on: boolean): void {
@@ -433,16 +624,17 @@ export class MachineWizardComponent implements OnInit {
       return;
     }
     this.saving.set(true);
-    const link = this.link$();
+    // Free before it is stored: whoever brews with it next connects it anew.
+    this.radio.rest();
+    const { url, bluetoothId, bluetoothName } = this.link$();
+    const link = { url, bluetoothId, bluetoothName };
     const firmware = this.sanremo() ? { firmware: this.firmware() } : {};
-    const stored = await this.writes.connection(this.preparation(), (device) =>
-      withParams(connectionFor(device, machine, link), firmware),
+    const stored = await this.writes.connection(this.preparation(), (before) =>
+      withParams(connectionFor(before, machine, link), firmware),
     );
     if (stored && !this.importOnly()) {
-      const patch = chosenMachineSettings(
-        this.settings(),
-        this.settingsStore.settings(),
-      );
+      const settings = this.settingsStore.settings();
+      const patch = chosenMachineSettings(this.settings(), settings);
       if (Object.keys(patch).length > 0) {
         await storedOrReported(this.alert, () =>
           this.settingsCommands.change(patch),
@@ -451,11 +643,20 @@ export class MachineWizardComponent implements OnInit {
     }
     this.saving.set(false);
     if (stored) {
+      void this.toast.showInfoToast(
+        this.text('MACHINE_CONNECT.SET_UP', { name: this.machineName() }),
+        false,
+      );
       await this.hostModal?.dismiss(undefined, 'done');
+    } else if (this.bluetooth()) {
+      this.radio.retry();
     }
   }
+}
 
-  private announce(key: string, params?: Record<string, string>): void {
-    this.announcer.announce(this.text(key, params));
-  }
+/** The picture of a method with this machine, of an espresso machine without one. */
+function pictureOf(machine: PreparationDeviceType | undefined) {
+  return preparationPicture(
+    (machine as string as PREPARATION_TYPES) ?? PREPARATION_TYPES.PORTAFILTER,
+  );
 }

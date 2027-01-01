@@ -1,0 +1,136 @@
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { Platform } from '@ionic/angular';
+
+import { Subscription } from 'rxjs';
+
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import {
+  FoundMachine,
+  MachineLink,
+} from '../../../services/machine-link.service';
+import {
+  BluetoothValues,
+  MachineReading,
+} from '../../../services/move2-reading';
+import { DeepReadonly } from '../../../stores/core/read-only';
+
+type Method = DeepReadonly<IPreparation>;
+type Connection = DeepReadonly<IConnectedPreparationDevice>;
+
+/**
+ * How it stands with the machine: `silent` is connected without a value,
+ * `lost` was connected and is not any more.
+ */
+export type BluetoothMachineState =
+  'none' | 'connecting' | 'connected' | 'silent' | 'failed' | 'lost';
+
+/**
+ * The connection of the wizard to a machine over Bluetooth. It only reads. The
+ * machine is free again once it is let go, the wizard ends or the app goes to
+ * the background; back in the app it connects anew. Nothing is stored here.
+ */
+@Injectable()
+export class BluetoothMachine {
+  private readonly link = inject(MachineLink);
+
+  private readonly chosen = signal<FoundMachine | undefined>(undefined);
+  private readonly now = signal<BluetoothMachineState>('none');
+  private readonly reported = signal<BluetoothValues | undefined>(undefined);
+  public readonly machine = this.chosen.asReadonly();
+  public readonly state = this.now.asReadonly();
+  /** What it reports now; undefined while it is not connected. */
+  public readonly values = this.reported.asReadonly();
+
+  private reading?: Subscription;
+  /** Connects to the chosen machine once more. */
+  private again: () => void = () => undefined;
+  private wasThere = false;
+
+  public constructor() {
+    const { pause, resume } = inject(Platform);
+    let isAway = false;
+    pause.pipe(takeUntilDestroyed()).subscribe(() => {
+      isAway = !!this.reading;
+      this.rest();
+    });
+    resume.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (isAway) {
+        isAway = false;
+        this.again();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => this.rest());
+  }
+
+  /** `connection` is what the method would store of this machine. */
+  public connect(
+    machine: FoundMachine,
+    method: Method,
+    connection: Connection,
+  ): void {
+    this.letGo();
+    this.chosen.set(machine);
+    this.again = () => {
+      this.rest();
+      this.reported.set(undefined);
+      this.now.set('connecting');
+      // It can tell how it went before it has returned.
+      const reading = new Subscription();
+      this.reading = reading;
+      reading.add(
+        this.link
+          .connectToRead(method, connection)
+          .subscribe((told) => this.follow(told)),
+      );
+    };
+    this.again();
+  }
+
+  /** "Try again", with the same machine. */
+  public retry(): void {
+    this.again();
+  }
+
+  /** It is no longer the one to connect. */
+  public letGo(): void {
+    this.rest();
+    this.again = () => undefined;
+    this.wasThere = false;
+    this.chosen.set(undefined);
+    this.reported.set(undefined);
+    this.now.set('none');
+  }
+
+  /** Lets go of the connection; what it has told last still stands. */
+  public rest(): void {
+    this.reading?.unsubscribe();
+    this.reading = undefined;
+  }
+
+  private follow(told: MachineReading): void {
+    switch (told.state) {
+      case 'connecting':
+      case 'linked':
+        return;
+      case 'connected':
+        this.wasThere = true;
+        this.reported.set(told.values);
+        this.now.set('connected');
+        return;
+      default:
+        this.rest();
+        this.reported.set(undefined);
+        // Once it was there the user has the right one, whatever it does now.
+        this.now.set(
+          this.wasThere
+            ? 'lost'
+            : told.state === 'silent'
+              ? 'silent'
+              : 'failed',
+        );
+    }
+  }
+}

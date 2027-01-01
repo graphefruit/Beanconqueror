@@ -7,6 +7,33 @@
   display: block;
 }
 
+// In a card under its heading: its rows as those around it, each with a name that leads.
+:host(.plain) {
+  --bq-card-pad: var(--bq-section-pad);
+
+  .radio + .radio,
+  .m-state {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+
+  .radio .m-plain,
+  .m-state-title {
+    font-weight: 600;
+  }
+
+  .m-state {
+    padding-block: var(--bq-space-3) calc(var(--bq-space-1) * 3.5);
+
+    ion-icon {
+      color: var(--bq-brass);
+    }
+
+    &.warn ion-icon {
+      color: var(--bq-warn);
+    }
+  }
+}
+
 .radio {
   flex-wrap: nowrap;
   justify-content: flex-start;
@@ -14,22 +41,21 @@
   padding-block: var(--bq-space-1);
   cursor: pointer;
 
-  // Drawn as the redesigned radio: a ring of 2 in the control colour, the chosen
-  // one filled in ink around a dot; the browser's ring was a light grey.
+  // A ring of 22 in the edge of a field, the chosen one red around a dot of 12.
   input {
     flex: none;
     box-sizing: border-box;
-    width: calc(var(--bq-space-4) + var(--bq-space-1));
-    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    width: calc(var(--bq-space-1) * 5.5);
+    height: calc(var(--bq-space-1) * 5.5);
     margin: 0;
-    border: var(--bq-control-border-width) solid var(--bq-border-strong);
+    border: 2px solid var(--bq-border-field);
     border-radius: var(--bq-radius-pill);
     background: var(--bq-surface-card);
     appearance: none;
 
     &:checked {
-      border-color: var(--bq-text-primary);
-      background: var(--bq-text-primary);
+      border-color: var(--bq-action-primary);
+      background: var(--bq-action-primary);
       box-shadow: inset 0 0 0 3px var(--bq-surface-card);
     }
   }

@@ -3,14 +3,19 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   InjectionToken,
+  Injector,
   input,
   OnInit,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+
+import { addIcons } from 'ionicons';
+import { wifiOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -25,6 +30,11 @@ import {
   WIFI_FINDERS,
   WIFI_SERVICES,
 } from '../../../classes/preparationDevice/wifi-finders';
+import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
+import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.component';
+import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
+import { sentenceOf, sentenceText } from '../../../interfaces/i18n/sentence';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import {
@@ -32,11 +42,15 @@ import {
   wifiAddress,
 } from '../../../native/local-network-plugin';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { MachineAddressComponent } from './machine-address.component';
+import {
+  MachineAddressComponent,
+  TakenAddress,
+} from './machine-address.component';
 import { MachineProblemComponent } from './machine-problem.component';
 
 interface Found {
@@ -57,12 +71,21 @@ export const DISCOVER_SERVICES = new InjectionToken('DiscoverServices', {
 /**
  * Step 2 of the wizard for a machine the app can search: the Wi-Fi of the
  * phone is searched, the machines found are listed as they answer, and when
- * none answers the address is typed by hand. The wizard's main button calls `act`.
+ * none answers the address is typed by hand. A bar tells how far it is only
+ * where every address is asked. The wizard's main button calls `act`.
  */
 @Component({
   selector: 'app-machine-wifi-search',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, MachineAddressComponent, MachineProblemComponent],
+  imports: [
+    TranslatePipe,
+    BusyMarkComponent,
+    DetailGroupComponent,
+    MachineAddressComponent,
+    MachineProblemComponent,
+    RestBarComponent,
+    SentenceComponent,
+  ],
   styleUrls: [
     './sanremo/sanremo-rows.scss',
     './machine-wifi-search.component.scss',
@@ -70,108 +93,127 @@ export const DISCOVER_SERVICES = new InjectionToken('DiscoverServices', {
   template: `
     @if (mode() === 'search') {
       @if (searching()) {
-        <h2 class="bq-section-title">
-          {{ 'SANREMO_MACHINE_SEARCH_WIFI' | translate }}
-        </h2>
-        <div class="m-card">
-          <div class="m-row" role="status">
-            <span class="m-texts">
-              <span class="m-plain">{{
-                'SANREMO_MACHINE_SEARCHING' | translate
-              }}</span>
-              @if (counting()) {
-                <span class="m-value">{{ progressText() }}</span>
-              }
+        <app-detail-group
+          rows
+          icon="wifi-outline"
+          [heading]="'SANREMO_MACHINE_SEARCH_WIFI' | translate"
+        >
+          <div class="busy" role="status">
+            <app-busy-mark />
+            <span class="words">
+              {{ 'SANREMO_MACHINE_SEARCHING' | translate }}
+              <span class="hint" aria-live="off">
+                @if (counting()) {
+                  <app-sentence [text]="progress()" />
+                } @else {
+                  {{ 'MACHINE_CONNECT.WAITS_FOR_IT' | translate }}
+                }
+              </span>
             </span>
           </div>
-        </div>
-        @if (counting()) {
-          <div
-            class="progress"
-            role="progressbar"
-            aria-valuemin="0"
-            [attr.aria-valuemax]="total()"
-            [attr.aria-valuenow]="done()"
-            [attr.aria-label]="progressName()"
-          >
-            <span [style.width.%]="percent()"></span>
-          </div>
-        }
-      }
-      @if (found().length > 0 || !searching()) {
-        <h2 class="bq-section-title" id="machine-found">
-          {{
-            (searching()
-              ? 'SANREMO_MACHINE_FOUND_SO_FAR'
-              : 'SANREMO_MACHINE_FOUND_IN_WIFI'
-            ) | translate
-          }}
-        </h2>
+          @if (counting()) {
+            <div
+              role="progressbar"
+              aria-valuemin="0"
+              [attr.aria-valuemax]="total()"
+              [attr.aria-valuenow]="done()"
+              [attr.aria-label]="progressName()"
+            >
+              <app-rest-bar [value]="share()" />
+            </div>
+          } @else {
+            <app-rest-bar waiting />
+          }
+        </app-detail-group>
       }
       @if (found().length > 0) {
-        <div class="m-card" role="radiogroup" aria-labelledby="machine-found">
-          @for (row of rows(); track row.ip) {
-            <label class="m-row radio">
-              <input
-                type="radio"
-                name="machine-found"
-                [value]="row.ip"
-                [checked]="row.ip === selected()"
-                (change)="selected.set(row.ip)"
-              />
-              <span class="m-texts">
-                <span class="m-plain">{{ row.name }}</span>
-                <span class="m-value">{{ row.line }}</span>
-              </span>
-            </label>
-          }
-        </div>
+        <app-detail-group
+          rows
+          icon="beanconqueror-nodo-coffee-maker"
+          [heading]="foundTitle() | translate"
+        >
+          <div role="radiogroup" [attr.aria-label]="foundTitle() | translate">
+            @for (row of rows(); track row.ip) {
+              <label class="m-row radio">
+                <input
+                  type="radio"
+                  name="machine-found"
+                  [value]="row.ip"
+                  [checked]="row.ip === selected()"
+                  (change)="selected.set(row.ip)"
+                />
+                <span class="words">
+                  <span class="name">{{ row.name }}</span>
+                  <span class="hint">{{ row.line }}</span>
+                </span>
+              </label>
+            }
+          </div>
+        </app-detail-group>
       }
-      <div class="m-btnrow">
-        @if (searching()) {
-          <button type="button" class="m-outline" (click)="stop()">
-            {{ 'SANREMO_MACHINE_STOP_SEARCH' | translate }}
-          </button>
-        } @else {
-          <button type="button" class="m-outline" (click)="start()">
-            {{ 'SANREMO_MACHINE_SEARCH_AGAIN' | translate }}
-          </button>
-        }
-        <button type="button" class="m-text" (click)="byHand()">
+      <div class="keys">
+        <!-- One button for both, so it keeps the focus. -->
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key"
+          (click)="searching() ? stop() : start()"
+        >
+          {{
+            (searching()
+              ? 'SANREMO_MACHINE_STOP_SEARCH'
+              : 'SANREMO_MACHINE_SEARCH_AGAIN'
+            ) | translate
+          }}
+        </button>
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key quiet"
+          (click)="byHand()"
+        >
           {{ 'SANREMO_MACHINE_ENTER_ADDRESS' | translate }}
         </button>
       </div>
-      <p class="m-intro">{{ 'SANREMO_MACHINE_SEARCH_HINT' | translate }}</p>
+      <p class="aside">{{ 'SANREMO_MACHINE_SEARCH_HINT' | translate }}</p>
     } @else {
-      @if (mode() === 'nothing') {
-        <app-machine-problem
-          [title]="'SANREMO_MACHINE_NOTHING_TITLE' | translate"
-          [text]="'SANREMO_MACHINE_NOTHING_TEXT' | translate"
-          [action]="'SANREMO_MACHINE_SEARCH_AGAIN' | translate"
-          (act)="start()"
-        />
+      @if (mode() !== 'manual') {
+        <app-detail-group
+          icon="wifi-outline"
+          [heading]="'SANREMO_MACHINE_SEARCH_WIFI' | translate"
+        >
+          @if (mode() === 'nothing') {
+            <app-machine-problem
+              plain
+              [title]="'SANREMO_MACHINE_NOTHING_TITLE' | translate"
+              [text]="'SANREMO_MACHINE_NOTHING_TEXT' | translate"
+              [action]="'SANREMO_MACHINE_SEARCH_AGAIN' | translate"
+              (act)="start()"
+            />
+          } @else {
+            <app-machine-problem
+              plain
+              [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
+              [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
+              [action]="'SCAN_OPEN_SETTINGS' | translate"
+              (act)="openSettings()"
+            />
+          }
+        </app-detail-group>
       }
-      @if (mode() === 'blocked') {
-        <app-machine-problem
-          [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
-          [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
-          [action]="'SCAN_OPEN_SETTINGS' | translate"
-          (act)="openSettings()"
-        />
-      }
-      <h2 class="bq-section-title">
-        {{ 'SANREMO_MACHINE_BY_HAND' | translate }}
-      </h2>
       <app-machine-address
+        heading="SANREMO_MACHINE_BY_HAND"
         [preparation]="preparation()"
         [connection]="connection()"
         [address]="address()"
         (taken)="taken.emit($event)"
       />
       @if (mode() === 'manual') {
-        <div class="m-btnrow">
-          <button type="button" class="m-outline" (click)="start()">
-            {{ 'SANREMO_MACHINE_SEARCH_AGAIN' | translate }}
+        <div class="keys">
+          <button
+            type="button"
+            class="bq-outline-pill bq-outline-pill-key"
+            (click)="start()"
+          >
+            {{ 'MACHINE_CONNECT.WIFI_AGAIN' | translate }}
           </button>
         </div>
       }
@@ -184,13 +226,15 @@ export class MachineWifiSearchComponent implements OnInit {
   private readonly announcer = inject(Announcer);
   private readonly network = inject(LocalNetworkAccess);
   private readonly discover = inject(DISCOVER_SERVICES);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly connection =
     input.required<DeepReadonly<IConnectedPreparationDevice>>();
   /** The address the method had; its network is searched when the phone does not tell its own. */
   public readonly address = input('');
-  public readonly taken = output<string>();
+  public readonly taken = output<TakenAddress>();
 
   /** Every address is being probed, so there is progress to show. */
   protected readonly counting = signal(false);
@@ -203,17 +247,23 @@ export class MachineWifiSearchComponent implements OnInit {
   private readonly manual = viewChild(MachineAddressComponent);
   private search?: AbortController;
 
-  protected readonly percent = computed(() =>
-    this.total() > 0 ? (this.done() * 100) / this.total() : 0,
+  protected readonly share = computed(() =>
+    this.total() > 0 ? this.done() / this.total() : 0,
   );
-  protected readonly progressText = computed(() =>
-    this.text('SANREMO_MACHINE_SEARCH_PROGRESS', {
-      done: this.done(),
-      total: this.total(),
+  protected readonly progress = computed(() =>
+    sentenceOf(this.text, 'SANREMO_MACHINE_SEARCH_PROGRESS', {
+      done: { number: String(this.done()), unit: '' },
+      total: { number: String(this.total()), unit: '' },
     }),
   );
   protected readonly progressName = computed(
-    () => `${this.text('SANREMO_MACHINE_SEARCH_WIFI')}, ${this.progressText()}`,
+    () =>
+      `${this.text('SANREMO_MACHINE_SEARCH_WIFI')}, ${sentenceText(this.progress())}`,
+  );
+  protected readonly foundTitle = computed(() =>
+    this.searching()
+      ? 'SANREMO_MACHINE_FOUND_SO_FAR'
+      : 'SANREMO_MACHINE_FOUND_IN_WIFI',
   );
   protected readonly rows = computed(() =>
     this.found().map(({ ip, machine }) => ({
@@ -246,6 +296,7 @@ export class MachineWifiSearchComponent implements OnInit {
   );
 
   public constructor() {
+    addIcons({ wifiOutline });
     inject(DestroyRef).onDestroy(() => this.search?.abort());
   }
 
@@ -260,7 +311,12 @@ export class MachineWifiSearchComponent implements OnInit {
       void this.manual()?.check();
     } else if (ip) {
       this.search?.abort();
-      this.taken.emit(`http://${ip}`);
+      const { machine } = this.found().find((one) => one.ip === ip);
+      this.taken.emit({
+        url: `http://${ip}`,
+        answered: true,
+        name: machine.name,
+      });
     }
   }
 
@@ -350,5 +406,8 @@ export class MachineWifiSearchComponent implements OnInit {
   protected byHand(): void {
     this.stop();
     this.mode.set('manual');
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector('app-machine-address input'),
+    );
   }
 }
