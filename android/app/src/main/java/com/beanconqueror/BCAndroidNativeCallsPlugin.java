@@ -26,6 +26,7 @@ import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -254,11 +255,20 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
   }
 
   private JSObject bluetoothPermissions() {
+    boolean location = !BluetoothPermissionRules.searchNeedsLocation(Build.VERSION.SDK_INT)
+      || granted(Manifest.permission.ACCESS_FINE_LOCATION);
+    boolean bluetooth = granted(BluetoothPermissionRules.bluetooth(Build.VERSION.SDK_INT));
     JSObject result = new JSObject();
-    result.put("location", !BluetoothPermissionRules.searchNeedsLocation(Build.VERSION.SDK_INT)
-      || granted(Manifest.permission.ACCESS_FINE_LOCATION));
-    result.put("bluetooth", granted(BluetoothPermissionRules.bluetooth(Build.VERSION.SDK_INT)));
+    result.put("location", location);
+    result.put("bluetooth", bluetooth);
+    result.put("askable", (location || stillAsked("location"))
+      && (bluetooth || stillAsked("bluetooth")));
     return result;
+  }
+
+  /** Android asks no more once the user has refused for good. */
+  private boolean stillAsked(String alias) {
+    return getPermissionState(alias) != PermissionState.DENIED;
   }
 
   private boolean granted(String... permissions) {

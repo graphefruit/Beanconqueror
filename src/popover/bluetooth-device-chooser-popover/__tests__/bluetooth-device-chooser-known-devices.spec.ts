@@ -15,6 +15,7 @@ import {
   CoffeeBluetoothDevicesService,
   PickedDeviceConnection,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -73,6 +74,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
   let fake: Record<
     | 'hasLocationPermission'
     | 'hasBluetoothPermission'
+    | 'permissionAskable'
     | 'isBleEnabled'
     | 'requestLocationPermissions'
     | 'requestBluetoothPermissions'
@@ -101,6 +103,8 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
   let offerOther: jasmine.Spy;
   let useAsThermometer: jasmine.Spy;
   let pause: Subject<void>;
+  let resume: Subject<void>;
+  let openSettings: jasmine.Spy;
   let platformName: string;
 
   beforeEach(() => {
@@ -109,6 +113,8 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
     order = [];
     platformName = '';
     pause = new Subject();
+    resume = new Subject();
+    openSettings = jasmine.createSpy('openSettings').and.resolveTo(true);
     settings = signal<DeepReadonly<ISettings>>({
       ...new Settings(),
       known_bluetooth_devices: [
@@ -119,6 +125,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
     fake = {
       hasLocationPermission: jasmine.createSpy().and.resolveTo(true),
       hasBluetoothPermission: jasmine.createSpy().and.resolveTo(true),
+      permissionAskable: jasmine.createSpy().and.resolveTo(true),
       isBleEnabled: jasmine.createSpy().and.resolveTo(true),
       requestLocationPermissions: jasmine.createSpy().and.resolveTo(false),
       requestBluetoothPermissions: jasmine.createSpy().and.resolveTo(false),
@@ -171,7 +178,11 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         { provide: ModalController, useValue: { dismiss } },
         {
           provide: Platform,
-          useValue: { is: (name: string) => name === platformName, pause },
+          useValue: {
+            is: (name: string) => name === platformName,
+            pause,
+            resume,
+          },
         },
         {
           provide: UIAlert,
@@ -195,6 +206,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         { provide: SettingsStore, useValue: { settings } },
         { provide: SettingsCommands, useValue: { change, connected } },
         { provide: CoffeeBluetoothDevicesService, useValue: fake },
+        { provide: LocalNetworkAccess, useValue: { openSettings } },
         { provide: SensorPairs, useValue: { offerOther, useAsThermometer } },
       ],
     });
@@ -461,6 +473,106 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       expect(chooser.problem()?.reason).toBe('permission');
       expect(fake.requestBluetoothPermissions).toHaveBeenCalled();
       expect(scans.length).toBe(1);
+    }),
+  );
+
+  it(
+    'leads into the settings once Android asks no more, and searches once on the way back',
+    withClock(async () => {
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      const chooser = await openChooser();
+      expect(chooser.searchHint()?.action).toBe('ask');
+      expect(showMessage).toHaveBeenCalledTimes(1);
+
+      // Asked again with a press, and refused for good.
+      fake.requestBluetoothPermissions.and.callFake(() => {
+        fake.permissionAskable.and.resolveTo(false);
+        return Promise.resolve(false);
+      });
+      chooser.searchAgain();
+      await drainMicrotasks();
+      expect(chooser.searchHint()?.action).toBe('settings');
+      const before = scans.length;
+
+      // On Android both the settings and the app tell of the return.
+      openSettings.and.callFake(() => {
+        fake.hasBluetoothPermission.and.resolveTo(true);
+        resume.next();
+        return Promise.resolve(true);
+      });
+      chooser.searchAgain();
+      resume.next();
+      await drainMicrotasks();
+
+      expect(openSettings).toHaveBeenCalledTimes(1);
+      expect(chooser.searchHint()).toBeUndefined();
+      expect(scans.length).toBe(before + 1);
+      expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(2);
+    }),
+  );
+
+  it(
+    'reads the reason anew when the user comes back, and asks nothing by itself',
+    withClock(async () => {
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      const chooser = await openChooser();
+      const before = scans.length;
+      fake.permissionAskable.and.resolveTo(false);
+
+      resume.next();
+      await drainMicrotasks();
+
+      expect(chooser.searchHint()?.action).toBe('settings');
+      expect(scans.length).toBe(before);
+      expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(1);
+    }),
+  );
+
+  it(
+    'offers the same way for a picked device and looks for it once it is allowed',
+    withClock(async () => {
+      const chooser = await openChooser();
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      fake.permissionAskable.and.resolveTo(false);
+      await pick(chooser, NEW_ID);
+      expect(chooser.problem()?.blocked?.button).toBe('SCAN_OPEN_SETTINGS');
+      expect(announce.calls.mostRecent().args[0]).toContain(
+        'BLUETOOTH_DEVICE_CHOOSER_HINT.NO_ACCESS_SCREEN_READER',
+      );
+
+      chooser.tryAgain();
+      resume.next();
+      await drainMicrotasks();
+      expect(openSettings).toHaveBeenCalledTimes(1);
+      expect(chooser.problem()?.reason).toBe('permission');
+      expect(scans.length).toBe(1);
+
+      fake.hasBluetoothPermission.and.resolveTo(true);
+      resume.next();
+      resume.next();
+      await drainMicrotasks();
+      expect(chooser.busy()?.step).toBe('searching');
+      expect(scans.length).toBe(2);
+      chooser.cancel();
+    }),
+  );
+
+  it(
+    'tries a picked device again once Bluetooth is on',
+    withClock(async () => {
+      const chooser = await openChooser();
+      fake.isBleEnabled.and.resolveTo(false);
+      await pick(chooser, NEW_ID);
+      expect(chooser.problem()?.blocked?.button).toBe(
+        'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
+      );
+
+      fake.isBleEnabled.and.resolveTo(true);
+      chooser.tryAgain();
+      await drainMicrotasks();
+      expect(openSettings).not.toHaveBeenCalled();
+      expect(chooser.busy()?.step).toBe('searching');
+      chooser.cancel();
     }),
   );
 

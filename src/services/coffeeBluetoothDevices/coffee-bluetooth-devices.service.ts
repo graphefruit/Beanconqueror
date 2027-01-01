@@ -34,7 +34,7 @@ import {
   BCAndroidNativeCalls,
   BluetoothPermissions,
 } from '../../native/android-native-calls-plugin';
-import { DeviceState } from '../../stores/devices/device-state';
+import { blockedSearch, DeviceState } from '../../stores/devices/device-state';
 import { connectedTitle } from '../../stores/settings/known-device-rules';
 import {
   readSetups,
@@ -47,6 +47,7 @@ import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
+import { bluetoothOn, searchProblem } from './search-problem';
 import { SensorConnections, SensorKind } from './sensor-connections';
 
 declare let ble: any;
@@ -342,15 +343,15 @@ export class CoffeeBluetoothDevicesService {
     id: string,
     stale: () => boolean,
   ): Promise<'found' | ScaleConnection> {
-    const problem = stale() ? undefined : await this.scaleSearchProblem();
+    const problem = stale() ? undefined : await searchProblem(this);
     if (stale()) {
       return 'stale';
     }
     if (problem) {
       this.logger.log(
-        'The ' + this.roleName(id) + ' cannot be searched: ' + problem,
+        'The ' + this.roleName(id) + ' cannot be searched: ' + problem.reason,
       );
-      this.deviceState.setScaleSearch({ id, state: problem });
+      this.deviceState.setScaleSearch(blockedSearch(id, problem));
       return 'not-found';
     }
     const found = await this.searchScale(id, stale);
@@ -379,19 +380,6 @@ export class CoffeeBluetoothDevicesService {
     });
   }
 
-  /** Why the scale cannot be searched now; asks for nothing, as a brew may run. */
-  private async scaleSearchProblem(): Promise<
-    'bluetooth-off' | 'permission' | undefined
-  > {
-    if (
-      !(await this.hasLocationPermission()) ||
-      !(await this.hasBluetoothPermission())
-    ) {
-      return 'permission';
-    }
-    return (await this.bluetoothOn()) ? undefined : 'bluetooth-off';
-  }
-
   private scaleNotFound(id: string): ScaleConnection {
     this.logger.log('The ' + this.roleName(id) + ' was not found');
     this.deviceState.setScaleSearch({ id, state: 'not-found' });
@@ -411,7 +399,7 @@ export class CoffeeBluetoothDevicesService {
   ): Promise<boolean> {
     for (let attempt = 0; attempt < SCALE_SEARCH_TRIES; attempt++) {
       await this.directSearches;
-      if (stale() || !(await this.bluetoothOn())) {
+      if (stale() || !(await bluetoothOn(this))) {
         return false;
       }
       if (stale()) {
@@ -424,17 +412,6 @@ export class CoffeeBluetoothDevicesService {
       this.logger.log('Scale search displaced, searching again');
     }
     return false;
-  }
-
-  /** iOS reports Bluetooth only after a while; Android at once. */
-  private async bluetoothOn(): Promise<boolean> {
-    if (await this.isBleEnabled()) {
-      return true;
-    }
-    return (
-      Capacitor.getPlatform() === 'ios' &&
-      (await this.enableIOSBluetooth()) === true
-    );
   }
 
   private scanForScale(id: string): Promise<ScaleScan> {
@@ -503,6 +480,11 @@ export class CoffeeBluetoothDevicesService {
 
   public async requestLocationPermissions(): Promise<boolean> {
     return (await this.androidPermissions('location')).location;
+  }
+
+  /** Whether Android still shows a question for the missing permission. */
+  public async permissionAskable(): Promise<boolean> {
+    return (await this.androidPermissions()).askable !== false;
   }
 
   /** Checks, or asks for one permission first; a failing plugin counts as missing permissions. */

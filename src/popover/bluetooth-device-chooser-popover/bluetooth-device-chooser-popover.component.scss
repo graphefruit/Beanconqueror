@@ -94,6 +94,48 @@ ion-radio::part(label) {
   }
 }
 
+// The sign of 22 at the column of the text, title and sentence beside it.
+.chooser-why {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--bq-space-1) * 2.5);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    color: var(--bq-warn);
+  }
+
+  > div {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  strong {
+    display: block;
+    font-weight: 650;
+    line-height: var(--bq-leading-caption);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.chooser-settings {
+  align-self: flex-start;
+  // At the column of the title above.
+  margin-inline-start: calc(1.375rem + var(--bq-space-1) * 2.5);
+}
+
+.chooser-problem .chooser-settings {
+  margin-inline: var(--bq-space-2);
+}
+
 .chooser-searching {
   display: flex;
   align-items: center;

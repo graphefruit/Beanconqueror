@@ -20,6 +20,7 @@ import {
   IonButton,
   IonContent,
   IonFooter,
+  IonIcon,
   IonItem,
   IonRadio,
   IonRadioGroup,
@@ -28,7 +29,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { refreshOutline } from 'ionicons/icons';
+import { refreshOutline, warningOutline } from 'ionicons/icons';
 
 import { Device } from '@capacitor/device';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -50,6 +51,7 @@ import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice
 import { Announcer } from '../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { SearchAccess } from '../../services/search-access.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { pluralKey } from '../../stores/core/plural-key';
@@ -72,6 +74,7 @@ import {
   brandCommandDelay,
   replacedScalePatch,
 } from '../../stores/settings/scale-role-rules';
+import { SearchBlocked } from '../../stores/settings/search-blocked-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import {
   forgottenDevice,
@@ -117,6 +120,8 @@ export interface ChooserProblem {
   device: PickedDevice;
   /** The device that was disconnected for the switch, to connect it again. */
   previous?: PickedDevice;
+  /** Nothing could be searched. */
+  blocked?: SearchBlocked;
 }
 
 /** How long the search for a picked device may take. */
@@ -125,35 +130,6 @@ export const PICKED_SEARCH_MS = 20_000;
 export const PICKED_CONNECT_MS = 30_000;
 /** Android answers GATT 133 when connecting right after the scan stopped. */
 export const ANDROID_SCAN_SETTLE_MS = 500;
-
-/** Why the search cannot find devices: a finding and, where it helps, what to do. */
-export interface SearchHint {
-  readonly reason: 'bluetooth-off' | 'permission';
-  readonly title: string;
-  readonly text?: string;
-}
-
-/** iOS does not tell Bluetooth off from not allowed for the app. */
-const IOS_BLUETOOTH_OFF: SearchHint = {
-  reason: 'bluetooth-off',
-  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_OR_NOT_ALLOWED',
-  text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON_OR_ALLOW',
-};
-const ANDROID_BLUETOOTH_OFF: SearchHint = {
-  reason: 'bluetooth-off',
-  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF',
-};
-/** Android from 12 asks for nearby devices, up to 11 for the location. */
-const NO_NEARBY_DEVICES: SearchHint = {
-  reason: 'permission',
-  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.NO_NEARBY_DEVICES',
-  text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW',
-};
-const NO_LOCATION: SearchHint = {
-  reason: 'permission',
-  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.NO_LOCATION',
-  text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW',
-};
 
 /** Text size from which the foot of the chooser scrolls with its content. */
 const FOOT_SCROLLS_FROM = 1.75;
@@ -174,11 +150,10 @@ const STEP_KEYS: Record<ChooserStep, string> = {
   connecting: 'BLUETOOTH_DEVICE_CHOOSER.STEP.CONNECTING',
 };
 
-const PROBLEM_KEYS: Record<ConnectProblem, string> = {
+/** Why the search cannot run at all says `SearchBlocked`. */
+const PROBLEM_KEYS: Partial<Record<ConnectProblem, string>> = {
   offline: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.OFFLINE',
   interrupted: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.INTERRUPTED',
-  'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.BLUETOOTH_OFF',
-  permission: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PERMISSION',
   timeout: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.TIMEOUT',
   failed: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.FAILED',
   'no-pressure': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.NO_PRESSURE',
@@ -258,6 +233,7 @@ function isKnownKind(
     IonContent,
     IonButton,
     IonRadioGroup,
+    IonIcon,
     IonItem,
     IonRadio,
     IonSpinner,
@@ -280,6 +256,7 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly deviceState = inject(DeviceState);
   private readonly sensorPairs = inject(SensorPairs);
   private readonly injector = inject(Injector);
+  protected readonly access = inject(SearchAccess);
 
   public static POPOVER_ID: string = 'bluetooth-device-chooser-popover';
   // Set through the modal's componentProps by whoever opens the chooser.
@@ -300,7 +277,7 @@ export class BluetoothDeviceChooserPopoverComponent
   /** Undefined until the first search starts. */
   public readonly searchRunning = signal<boolean | undefined>(undefined);
   /** Why the search cannot find devices; the next search that passes the checks clears it. */
-  public readonly searchHint = signal<SearchHint | undefined>(undefined);
+  public readonly searchHint = signal<SearchBlocked | undefined>(undefined);
   /** Android up to 11: the location must be on to find devices. */
   public readonly locationNeeded = signal(false);
   /** While the chooser waits for, searches or connects a picked device. */
@@ -491,7 +468,10 @@ export class BluetoothDeviceChooserPopoverComponent
   private handedOver = false;
 
   constructor() {
-    addIcons({ refreshOutline });
+    addIcons({ refreshOutline, warningOutline });
+    this.access.returned
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => void this.lookAgain());
     // The file picker of an import pauses the app too; nothing connects behind the user's back.
     this.platform.pause
       ?.pipe(takeUntilDestroyed(inject(DestroyRef)))
@@ -540,69 +520,69 @@ export class BluetoothDeviceChooserPopoverComponent
     void this.searchDevices();
   }
 
+  /** Asks for what is missing and returns why the search cannot find devices then. */
+  private async checkAccess(): Promise<SearchBlocked | undefined> {
+    const ask = () => this.access.ask();
+    const problem = await (this.platform.is('ios')
+      ? this.uiAlert.withLoadingSpinner(ask)
+      : ask());
+    return problem && this.access.told(problem);
+  }
+
+  /** "Search again", or what helps where nothing can be searched. */
+  public searchAgain() {
+    if (!this.sentToSettings(this.searchHint())) {
+      this.research();
+    }
+  }
+
+  /** The same for the picked device. */
+  public tryAgain() {
+    if (!this.sentToSettings(this.problem()?.blocked)) {
+      void this.retry();
+    }
+  }
+
+  /** Only where Android asks no more; anything else a new search asks for or finds. */
+  private sentToSettings(blocked: SearchBlocked | undefined): boolean {
+    if (blocked?.action !== 'settings') {
+      return false;
+    }
+    void this.access.openSettings();
+    return true;
+  }
+
   /**
-   * Asks for what is missing and returns why the search cannot find devices
-   * then. The Android question is explained first; Bluetooth off shows only
-   * in the chooser, without a message of its own.
+   * Back in the app, where the user may have allowed what was missing: searches
+   * on by itself then, else the reason is told anew. Asks nothing.
    */
-  private async checkPermissions(): Promise<SearchHint | undefined> {
-    const ios = this.platform.is('ios');
-    if (ios) {
-      await this.uiAlert.showLoadingSpinner();
-      await this.bleManager.enableIOSBluetooth();
-      await this.uiAlert.hideLoadingSpinner();
+  private async lookAgain() {
+    const hint = this.searchHint();
+    const problem = this.problem();
+    if (this.busy() || (!hint && !problem?.blocked)) {
+      return;
     }
-
-    let hasLocationPermission: boolean =
-      await this.bleManager.hasLocationPermission();
-    if (!hasLocationPermission) {
-      await this.uiAlert.showMessage(
-        'BLUETOOTH_REQUEST_PERMISSION.LOCATION',
-        undefined,
-        undefined,
-        true,
-      );
-      hasLocationPermission =
-        await this.bleManager.requestLocationPermissions();
+    const found = await this.access.read();
+    if (hint !== this.searchHint() || problem !== this.problem()) {
+      return;
     }
-
-    let hasBluetoothPermission: boolean =
-      await this.bleManager.hasBluetoothPermission();
-    if (!hasBluetoothPermission) {
-      await this.uiAlert.showMessage(
-        'BLUETOOTH_REQUEST_PERMISSION.BLUETOOTH',
-        undefined,
-        undefined,
-        true,
-      );
-      hasBluetoothPermission =
-        await this.bleManager.requestBluetoothPermissions();
+    const blocked = found && this.access.told(found);
+    this.searchHint.set(hint && blocked);
+    if (problem?.blocked) {
+      if (blocked) {
+        this.problem.set({ ...problem, reason: blocked.reason, blocked });
+      } else {
+        await this.retry();
+      }
+    } else if (!blocked) {
+      // Not started by the user: what is selected stays so.
+      this.foundDevices.set([]);
+      await this.searchDevices();
     }
-    if (!hasBluetoothPermission) {
-      return NO_NEARBY_DEVICES;
-    }
-    if (!hasLocationPermission) {
-      return NO_LOCATION;
-    }
-
-    const bleEnabled: boolean = await this.bleManager.isBleEnabled();
-    if (bleEnabled === false) {
-      return ios ? IOS_BLUETOOTH_OFF : ANDROID_BLUETOOTH_OFF;
-    }
-    return undefined;
   }
 
   private announce(key: string, params?: Record<string, string>) {
     this.announcer.announce(this.translate.instant(key, params));
-  }
-
-  private announceHint(hint: SearchHint) {
-    this.announcer.announce(
-      [hint.title, hint.text]
-        .filter((key): key is string => !!key)
-        .map((key) => this.translate.instant(key) as string)
-        .join(' '),
-    );
   }
 
   /** "Search finished, 2 new devices"; with none, what to check. */
@@ -640,10 +620,10 @@ export class BluetoothDeviceChooserPopoverComponent
   }));
 
   private async searchDevices() {
-    const hint = await this.checkPermissions();
+    const hint = await this.checkAccess();
     this.searchHint.set(hint);
     if (hint) {
-      this.announceHint(hint);
+      this.announce(hint.said);
     } else {
       this.announce('BLUETOOTH_DEVICE_CHOOSER.SEARCHING');
     }
@@ -819,10 +799,13 @@ export class BluetoothDeviceChooserPopoverComponent
     reason: ConnectProblem,
     device: PickedDevice,
     previous?: PickedDevice,
+    blocked?: SearchBlocked,
   ) {
     this.busy.set(undefined);
-    this.problem.set({ reason, device, previous });
-    this.announce(PROBLEM_KEYS[reason], { name: named(device) });
+    this.problem.set({ reason, device, previous, blocked });
+    this.announce(blocked?.said ?? PROBLEM_KEYS[reason], {
+      name: named(device),
+    });
     // The message first, so that a screen reader reads it before the buttons; Tab goes on to "Try again".
     focusAfterRender(this.injector, () => this.problemText()?.nativeElement);
   }
@@ -870,12 +853,12 @@ export class BluetoothDeviceChooserPopoverComponent
           return;
         }
       }
-      const hint = await this.checkPermissions();
+      const hint = await this.checkAccess();
       if (stale()) {
         return;
       }
       if (hint) {
-        this.showProblem(hint.reason, device, previous);
+        this.showProblem(hint.reason, device, previous, hint);
         return;
       }
       this.setBusy('searching', device);

@@ -84,7 +84,7 @@ async function searchFindsNothing(page: Page): Promise<void> {
   ).toBeVisible();
   const chooser = page.locator('app-bluetooth-device-chooser-popover');
   await expect(
-    chooser.getByText('Bluetooth is off.', { exact: true }),
+    chooser.getByText('Bluetooth is off', { exact: true }),
   ).toBeVisible();
   await expect(chooser.getByText('Searching …')).toHaveCount(0);
   // Searching again takes the place of the locked Connect.

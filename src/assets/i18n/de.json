@@ -1805,12 +1805,11 @@
         "FROM_NEXT_BREW": "Zählt ab der nächsten Brühung"
     },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
-        "BLUETOOTH_OFF": "Bluetooth ist aus.",
-        "BLUETOOTH_OFF_OR_NOT_ALLOWED": "Bluetooth aus oder nicht erlaubt.",
+        "TURN_ON": "Schalte Bluetooth ein, dann suche erneut.",
         "TURN_ON_OR_ALLOW": "Einschalten oder in den Einstellungen erlauben.",
-        "NO_NEARBY_DEVICES": "Kein Zugriff auf Geräte in der Nähe.",
-        "NO_LOCATION": "Kein Zugriff auf den Standort.",
-        "ALLOW": "In den Einstellungen erlauben."
+        "BLUETOOTH_OFF_SCREEN_READER": "Bluetooth ist aus. Schalte Bluetooth ein, dann suche erneut.",
+        "BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER": "Bluetooth ist aus oder nicht erlaubt. Schalte es ein oder erlaube es in den Einstellungen.",
+        "NO_ACCESS_SCREEN_READER": "Zugriff fehlt. Die App braucht die Berechtigung für Bluetooth und, je nach Android-Version, Standort."
     },
     "BLUETOOTH_DEVICE_CHOOSER": {
         "KNOWN_DEVICES": "Bekannte Geräte",
@@ -2097,8 +2096,6 @@
     "PREPARATION_MACHINE_ERROR_FAILED_TITLE": "Die Maschine antwortet nicht",
     "PREPARATION_MACHINE_ERROR_ADDRESS_TITLE": "Adresse unvollständig",
     "PREPARATION_MACHINE_ERROR_ADDRESS_TEXT": "Gib eine IP-Adresse oder einen Namen ein, z. B. 192.168.178.40.",
-    "PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TITLE": "Bluetooth ist aus",
-    "PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TEXT": "Schalte Bluetooth ein, dann suche erneut.",
     "PREPARATION_MACHINE_ERROR_PERMISSION_TITLE": "Zugriff fehlt",
     "PREPARATION_MACHINE_ERROR_PERMISSION_TEXT": "Die App braucht die Berechtigung für Bluetooth und, je nach Android-Version, Standort.",
     "LOCAL_NETWORK_ASK_TITLE": "Zugriff auf dein WLAN",
@@ -4689,6 +4686,7 @@
     "TOAST_UNDO_BUTTON": "Rückgängig",
     "TOAST_UNDONE_A11Y": "Rückgängig gemacht",
     "DEVICES": {
+        "OPEN_APP_SETTINGS_FAILED": "Die Einstellungen ließen sich nicht öffnen.",
         "KIND": {
             "SCALE": "Waage",
             "PRESSURE": "Drucksensor",

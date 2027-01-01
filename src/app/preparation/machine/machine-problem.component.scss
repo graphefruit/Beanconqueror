@@ -50,6 +50,13 @@ ul {
   padding-inline-start: var(--bq-space-4);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-1) var(--bq-space-2);
+}
+
 // The heading takes the focus so a screen reader starts there; it cannot be
 // operated and gets no ring, as the titles of a screen.
 h3:focus {

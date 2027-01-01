@@ -369,31 +369,6 @@ describe('MachineLink', () => {
     expect(await link.profileCount(method())).toBe(0);
   });
 
-  describe('searchProblem', () => {
-    beforeEach(() => {
-      bluetooth.hasLocationPermission.and.resolveTo(true);
-      bluetooth.hasBluetoothPermission.and.resolveTo(true);
-      bluetooth.isBleEnabled.and.resolveTo(true);
-    });
-
-    it('has none when the search can run', async () => {
-      expect(await link.searchProblem()).toBeUndefined();
-    });
-
-    it('asks for a missing permission and tells when it stays missing', async () => {
-      bluetooth.hasBluetoothPermission.and.resolveTo(false);
-      bluetooth.requestBluetoothPermissions.and.resolveTo(false);
-
-      expect(await link.searchProblem()).toBe('permission');
-      expect(bluetooth.requestBluetoothPermissions.calls.count()).toBe(1);
-    });
-
-    it('tells when Bluetooth is off', async () => {
-      bluetooth.isBleEnabled.and.resolveTo(false);
-      expect(await link.searchProblem()).toBe('bluetooth-off');
-    });
-  });
-
   it('searches machines over Bluetooth', () => {
     bluetooth.scanForDevicesAndReport.and.returnValue(
       of({ id: 'AA', name: 'MOVE2' }),
