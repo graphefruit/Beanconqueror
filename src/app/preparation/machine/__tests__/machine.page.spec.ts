@@ -499,6 +499,43 @@ describe('MachinePage', () => {
     expect(element.querySelector('app-machine-stop-section')).not.toBeNull();
   });
 
+  it('asks a Xenia how it stands once it is set to the API that tells', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.XENIA, { apiVersion: 'V1' }),
+    );
+    await settle(fixture);
+    expect(link.readPower.calls.count()).toBe(0);
+    expect(switchOf(element)).toBeNull();
+
+    entries.set([method(PreparationDeviceType.XENIA, { apiVersion: 'V2' })]);
+    await settle(fixture);
+    await settle(fixture);
+    expect(link.readPower.calls.count()).toBe(1);
+    expect(state(element)).toBe('PREPARATION_MACHINE_STATE_STANDBY');
+    expect(switchOf(element).getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('turns a ring in the button while the machine is asked', async () => {
+    const { fixture, element } = setup(method(PreparationDeviceType.XENIA));
+    await settle(fixture);
+    const ring = () => switchOf(element).querySelector('ion-spinner');
+    expect(ring()).toBeNull();
+
+    let answer: (power: 'on') => void;
+    link.readPower.and.returnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    switchOf(element).click();
+    await settle(fixture);
+    expect(words(switchOf(element))).toBe('SANREMO_MACHINE_READING');
+    expect(ring()).not.toBeNull();
+
+    answer('on');
+    await settle(fixture);
+    await settle(fixture);
+    expect(ring()).toBeNull();
+  });
+
   it('stores an address the sheet took and reads the machine again', async () => {
     const { fixture, element } = setup(method(PreparationDeviceType.GAGGIMATE));
     await settle(fixture);

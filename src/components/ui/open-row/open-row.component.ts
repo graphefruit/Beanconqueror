@@ -39,9 +39,7 @@ import { SentenceComponent } from '../sentence/sentence.component';
     <ng-template #words>
       @if (said()) {
         <!-- In its content: the name of a button has to hold the words that it shows. -->
-        <span class="visually-hidden"
-          >{{ said() }}{{ warning() ? ', ' + warning() : '' }}</span
-        >
+        <span class="visually-hidden">{{ said() }}</span>
       }
       <span class="shown" [attr.aria-hidden]="said() ? 'true' : null">
         @if (adds()) {
@@ -51,7 +49,7 @@ import { SentenceComponent } from '../sentence/sentence.component';
         @if (value()) {
           &ngsp;<app-sentence class="value" [text]="value()" />
         }
-        @if (lines().length > 0 || warning()) {
+        @if (lines().length > 0 || warning() || warningRoom()) {
           &ngsp;
           <span class="lines">
             @for (line of lines(); track $index) {
@@ -63,6 +61,8 @@ import { SentenceComponent } from '../sentence/sentence.component';
                   warning()
                 }}</span></span
               >
+            } @else if (warningRoom()) {
+              <span class="line room" aria-hidden="true"></span>
             }
           </span>
         }
@@ -106,6 +106,8 @@ export class OpenRowComponent {
   public readonly hint = input<string | readonly string[]>('');
   /** Something is not as it should be: a line of its own with a sign. */
   public readonly warning = input('');
+  /** Keeps the place of that line, where the warning may come later. */
+  public readonly warningRoom = input(false);
   /** The name leads, over its lines. */
   public readonly strong = input(false, { transform: booleanAttribute });
   /** "+ Add …". */
@@ -117,7 +119,10 @@ export class OpenRowComponent {
   /** It can do nothing now; its quiet line says why. */
   public readonly locked = input(false);
   public readonly opens = input<'dialog' | 'page'>('dialog');
-  /** A name for a screen reader, where what is shown reads badly; it begins with the name. */
+  /**
+   * What a screen reader hears, where what is shown reads badly: all of it in one sentence,
+   * the warning included. It begins with the name.
+   */
   public readonly said = input('');
   /** Id of the button, for the focus to come back to. */
   public readonly controlId = input('');

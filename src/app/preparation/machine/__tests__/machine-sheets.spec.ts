@@ -34,7 +34,7 @@ function method(): IPreparation {
 const TEXTS: LagTexts = {
   label: 'Programm 2',
   seconds: '0,85 s',
-  title: 'Nachlauf 0,85 s · lernt noch',
+  title: '0,85 s · lernt noch',
   origin: 'gelernt aus 2 Shots',
   alt: 'Letzte 2 Shots',
   hint: '',
@@ -101,6 +101,11 @@ describe('machine sheets', () => {
       };
     }
 
+    const lagOf = (seconds: number): StopEntry['lag'] => ({
+      ...stop({}, false).lag,
+      seconds,
+    });
+
     function render(entry: StopEntry, volume?: number) {
       const fixture = TestBed.createComponent(MachineStopSheetComponent);
       fixture.componentRef.setInput('title', 'Programm 2');
@@ -149,6 +154,9 @@ describe('machine sheets', () => {
       const { element } = render(stop());
 
       expect(element.querySelectorAll('app-stepper').length).toBe(1);
+      expect(
+        element.querySelector('app-lag-card h3')?.textContent?.trim(),
+      ).toBe('MACHINE_STOP.LAG_LEARNED');
       buttonNamed(element, 'Zurücksetzen auf 0,90 s').click();
 
       expect(dismiss).toHaveBeenCalledWith(
@@ -157,21 +165,21 @@ describe('machine sheets', () => {
       );
     });
 
-    it('sets the lag of a new brew with a stepper and resets it in the sheet', () => {
-      const { fixture, element } = render(stop({}, false));
-      const focus = spyOn(HTMLElement.prototype, 'focus');
+    it('sets the lag of a new brew with a stepper beside its factory value, and nothing moves', () => {
+      const { fixture, element } = render(stop({ lag: lagOf(0.9) }, false));
+      const buttons = () => element.querySelectorAll('button').length;
+      const before = buttons();
+      const step = (key: 'minus' | 'plus') => {
+        const keys = [...steppers(element)[1].querySelectorAll('button')];
+        keys.at(key === 'plus' ? -1 : 0).click();
+        fixture.detectChanges();
+      };
 
       expect(element.querySelector('app-lag-card')).toBeNull();
-      buttonNamed(element, 'PREPARATION_MACHINE_LAG_RESET').click();
-      fixture.detectChanges();
-
-      expect(
-        buttonNamed(element, 'PREPARATION_MACHINE_LAG_RESET'),
-      ).toBeUndefined();
-      // The button goes; the focus moves to the lag instead of being lost.
-      expect(
-        (focus.calls.mostRecent().object as HTMLElement).classList,
-      ).toContain('stepper');
+      expect(element.textContent).toContain('MACHINE_STOP.FACTORY_LAG');
+      step('plus');
+      expect(buttons()).toBe(before);
+      step('minus');
       buttonNamed(element, 'SAVE').click();
       expect(dismiss).toHaveBeenCalledWith(
         { weight: 40, lag: 0.9 },
@@ -195,7 +203,7 @@ describe('machine sheets', () => {
       );
     });
 
-    it('shows no lag while the stop is off', () => {
+    it('hides a learned lag while the stop is off, and keeps the place of one that is set', () => {
       const learned = render(stop());
       switchWeight(learned.element, false);
       learned.fixture.detectChanges();
@@ -204,10 +212,7 @@ describe('machine sheets', () => {
       const set = render(stop({}, false));
       switchWeight(set.element, false);
       set.fixture.detectChanges();
-      expect(steppers(set.element).length).toBe(1);
-      expect(
-        buttonNamed(set.element, 'PREPARATION_MACHINE_LAG_RESET'),
-      ).toBeUndefined();
+      expect(steppers(set.element).length).toBe(2);
     });
 
     it('switches on at a double espresso and says to stop manual by hand', () => {
@@ -252,7 +257,7 @@ describe('machine sheets', () => {
       );
     });
 
-    it('lets a Xenia without the stop run its script, without a lag', () => {
+    it('lets a Xenia without the stop run its script', () => {
       const { fixture, element } = render(
         stop({ program: 'single', brewByWeight: true }, false),
       );
@@ -261,7 +266,6 @@ describe('machine sheets', () => {
       fixture.detectChanges();
 
       expect(offHint(element)).toBe('PREPARATION_MACHINE_STOP_OFF_SCRIPT');
-      expect(steppers(element).length).toBe(1);
     });
 
     it('says under the weight of a new brew when it applies', () => {
@@ -297,14 +301,33 @@ describe('machine sheets', () => {
       const fixture = TestBed.createComponent(MachineDisconnectSheetComponent);
       fixture.componentRef.setInput('name', 'Xenia');
       fixture.componentRef.setInput('link', 'wifi');
+      fixture.componentRef.setInput('hasLag', true);
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
 
       expect(element.textContent).toContain(
         'PREPARATION_MACHINE_DISCONNECT_KEEPS_ADDRESS',
       );
+      expect(element.textContent).toContain(
+        'MACHINE_PAGE.FORGET_HINT_KEEPS_LAG',
+      );
       buttonNamed(element, 'DISCONNECT').click();
       expect(dismiss).toHaveBeenCalledWith('disconnect', SHEET_DONE);
+    });
+
+    it('promises no lag of a machine that has none', () => {
+      const fixture = TestBed.createComponent(MachineDisconnectSheetComponent);
+      fixture.componentRef.setInput('name', 'Meticulous');
+      fixture.componentRef.setInput('link', 'wifi');
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelectorAll('li')[1].textContent?.trim()).toBe(
+        'MACHINE_PAGE.DISCONNECT_KEEPS_ADDRESS_ALONE',
+      );
+      expect(element.querySelector('.aside')?.textContent?.trim()).toBe(
+        'PREPARATION_MACHINE_FORGET_HINT_ADDRESS',
+      );
     });
   });
 

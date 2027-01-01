@@ -14,6 +14,7 @@ import { LagCardComponent, lagDots } from '../lag-card.component';
     [hint]="hint()"
     resetLabel="Zurücksetzen auf 0,90 s"
     [plain]="plain()"
+    [heading]="heading()"
     (resetTapped)="resets = resets + 1"
   />`,
 })
@@ -21,6 +22,7 @@ class HostComponent {
   public readonly misses = signal<readonly number[]>([0.8, -0.2]);
   public readonly hint = signal('');
   public readonly plain = signal(false);
+  public readonly heading = signal('');
   public resets = 0;
 }
 
@@ -39,12 +41,12 @@ describe('lagDots', () => {
     expect(dots.length).toBe(10);
     expect(dots[0].x).toBe(5);
     expect(dots[9].x).toBe(95);
-    expect(dots[8]).toEqual({ x: 85, y: 24 - 0.3 * 8, hit: true });
-    expect(dots[9]).toEqual({ x: 95, y: 44, hit: false });
+    expect(dots[8]).toEqual({ x: 85, y: 28 - 0.3 * 14, hit: true });
+    expect(dots[9]).toEqual({ x: 95, y: 51, hit: false });
   });
 
   it('puts a single shot at the start', () => {
-    expect(lagDots([-0.6])).toEqual([{ x: 5, y: 28.8, hit: false }]);
+    expect(lagDots([-0.6])).toEqual([{ x: 5, y: 36.4, hit: false }]);
   });
 });
 
@@ -64,6 +66,23 @@ describe('LagCardComponent', () => {
     expect(card.querySelectorAll('.dot').length).toBe(2);
     expect(card.querySelectorAll('.dot.hit').length).toBe(1);
     expect(card.textContent).toContain('Letzte 2 Shots');
+  });
+
+  it('can have a heading over its value, and is named by both', async () => {
+    const { fixture, element } = setup();
+    fixture.componentInstance.heading.set('Nachlauf, gelernt');
+    await fixture.whenStable();
+    const card = element.querySelector<HTMLElement>('app-lag-card');
+
+    expect(card.querySelector('h3')?.textContent?.trim()).toBe(
+      'Nachlauf, gelernt',
+    );
+    expect(
+      card
+        .getAttribute('aria-labelledby')
+        .split(' ')
+        .map((id) => card.querySelector(`#${id}`)?.textContent?.trim()),
+    ).toEqual(['Nachlauf, gelernt', 'Nachlauf 0,90 s · eingespielt']);
   });
 
   it('leaves out the chart without shots and shows a hint', () => {

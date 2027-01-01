@@ -78,6 +78,10 @@ button.row {
   unicode-bidi: plaintext;
 }
 
+.room {
+  min-height: 1.35em;
+}
+
 .warning {
   display: flex;
   gap: calc(var(--bq-space-1) * 1.5);

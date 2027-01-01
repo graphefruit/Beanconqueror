@@ -2,11 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
   linkedSignal,
-  viewChild,
 } from '@angular/core';
 
 import { IonContent, IonFooter, IonIcon, IonModalToken } from '@ionic/angular';
@@ -21,7 +19,6 @@ import { SaveLineComponent } from '../../../components/ui/save-line/save-line.co
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
-import { lagDiffers } from '../../../stores/preparations/lag-rules';
 import {
   secondsText,
   StopEntry,
@@ -42,8 +39,8 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
 /**
  * One program in one mode: the weight it stops at, what a Sanremo program is set to at the
  * machine, and the lag; a learned lag with how the last shots hit their target and Reset, one
- * the user sets with a stepper. It knows neither the page nor the card that opens it. Nothing is
- * stored here; the page stores the answer on Save.
+ * the user sets with a stepper and its factory value beside it. It knows neither the page nor
+ * the card that opens it. Nothing is stored here; the page stores the answer on Save.
  */
 @Component({
   selector: 'app-machine-stop-sheet',
@@ -105,9 +102,9 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
             @if (tooSmall()) {
               <span class="warn">
                 <ion-icon name="warning-outline" aria-hidden="true" />
-                {{
+                <span>{{
                   'PREPARATION_MACHINE_STOP_VOLUME_SMALL' | translate: { ml }
-                }}
+                }}</span>
               </span>
             } @else {
               {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
@@ -115,12 +112,13 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
           </span>
         </div>
       }
-      <!-- A lag matters only while the weight stops. -->
+      <!-- Nothing is learned without the stop; a lag of one's own keeps its place. -->
       @if (on() && entry().lag.learned) {
         <app-lag-card
           plain
           class="part"
           cardId="sheet"
+          [heading]="'MACHINE_STOP.LAG_LEARNED' | translate"
           [title]="lagTexts().title"
           [origin]="lagTexts().origin"
           [misses]="entry().lag.misses"
@@ -129,9 +127,9 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
           [resetLabel]="lagTexts().reset"
           (resetTapped)="answer(true)"
         />
-      } @else if (on()) {
+      } @else if (!entry().lag.learned) {
         <div class="part">
-          <div class="stepper bq-stepper-row" #lagRow tabindex="-1">
+          <div class="bq-stepper-row">
             <span class="bq-stepper-label">{{
               'PREPARATION_MACHINE_LAG' | translate
             }}</span>
@@ -157,18 +155,6 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
               }}
             </p>
           </div>
-          @if (lagChanged()) {
-            <button
-              type="button"
-              class="reset bq-outline-pill bq-outline-pill-key"
-              (click)="resetLag()"
-            >
-              {{
-                'PREPARATION_MACHINE_LAG_RESET'
-                  | translate: { seconds: resetSeconds() }
-              }}
-            </button>
-          }
         </div>
       }
     </ion-content>
@@ -195,7 +181,6 @@ export class MachineStopSheetComponent {
   public readonly startNote = input('');
 
   private readonly hostModal = inject(IonModalToken, { optional: true });
-  private readonly lagRow = viewChild<ElementRef<HTMLElement>>('lagRow');
   protected readonly say = announceStep();
 
   protected readonly on = linkedSignal(() => this.entry().weight > 0);
@@ -217,9 +202,6 @@ export class MachineStopSheetComponent {
   protected readonly resetSeconds = computed(() =>
     secondsText(this.entry().lag.reset, this.language()),
   );
-  protected readonly lagChanged = computed(() =>
-    lagDiffers(this.lag(), this.entry().lag.reset),
-  );
 
   public constructor() {
     addIcons({ warningOutline });
@@ -231,12 +213,6 @@ export class MachineStopSheetComponent {
     if (grams !== null) {
       this.weight.set(grams);
     }
-  }
-
-  /** The button goes with the change; the focus stays with the lag. */
-  protected resetLag(): void {
-    this.lag.set(this.entry().lag.reset);
-    this.lagRow()?.nativeElement.focus();
   }
 
   /** Answers what the sheet shows; a reset sets the learned lag back. */

@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   Injector,
   input,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -14,6 +16,7 @@ import {
   IonContent,
   IonHeader,
   IonModalToken,
+  IonSpinner,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -52,7 +55,10 @@ import {
   machineStand,
   powerOutdated,
 } from '../../../stores/preparations/machine-rules';
-import { shownAddress } from '../../../stores/preparations/preparation-device-rules';
+import {
+  shownAddress,
+  switchesMachinePower,
+} from '../../../stores/preparations/preparation-device-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
@@ -133,6 +139,7 @@ function keeps({ address, stop }: MachinePageSections): string {
     HeaderComponent,
     IonHeader,
     IonContent,
+    IonSpinner,
   ],
   styleUrl: './machine.page.scss',
   templateUrl: './machine.page.html',
@@ -200,6 +207,9 @@ export class MachinePage implements OnInit {
   protected readonly head = viewChild(DetailHeadComponent);
   private readonly content = viewChild.required(IonContent);
 
+  private readonly isSwitchable = computed(() =>
+    switchesMachinePower(this.preparation()?.connectedPreparationDevice),
+  );
   private readonly power = computed(() =>
     this.menu.powerOf(this.preparation()?.config.uuid ?? ''),
   );
@@ -247,10 +257,14 @@ export class MachinePage implements OnInit {
       () => this.type() !== PreparationDeviceType.NONE,
       () => this.leave(),
     );
+    // Also once a Xenia is set to the API that tells how it stands.
+    effect(() => {
+      this.isSwitchable();
+      untracked(() => void this.readPower());
+    });
   }
 
   public ngOnInit(): void {
-    void this.readPower();
     void this.askPhone();
   }
 
@@ -388,7 +402,11 @@ export class MachinePage implements OnInit {
       this.modalController,
       this.tablet.tablet(),
       MachineDisconnectSheetComponent,
-      { name, link: this.sections().link },
+      {
+        name,
+        link: this.sections().link,
+        hasLag: this.sections().stop,
+      },
       this.text('PREPARATION_MACHINE_DISCONNECT_TITLE', { name }),
     );
     if (answer) {

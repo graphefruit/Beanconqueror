@@ -43,7 +43,7 @@ export interface LagTexts {
   readonly label: string;
   /** The value, e.g. "0.90 s". */
   readonly seconds: string;
-  /** "Lag 0.90 s · settled". */
+  /** "0.90 s · settled". */
   readonly title: string;
   readonly origin: string;
   readonly alt: string;
@@ -98,7 +98,7 @@ function originText(
     return translate('PREPARATION_MACHINE_LAG_NO_SHOT');
   }
   const from = translate(
-    pluralKey('PREPARATION_MACHINE_LAG_FROM', summary.shots, language),
+    pluralKey('MACHINE_STOP.BARISTA_LEARNED_FROM', summary.shots, language),
     { count: summary.shots },
   );
   if (summary.state !== 'learning') {
@@ -124,10 +124,7 @@ export function lagTexts(
     label: translate(LABEL_KEYS[entry.key]),
     seconds,
     // The row says the same short state (stopTexts).
-    title: translate('PREPARATION_MACHINE_LAG_TITLE', {
-      seconds,
-      state: lagStateText(summary, translate),
-    }),
+    title: `${seconds} · ${lagStateText(summary, translate)}`,
     origin: entry.learned ? originText(summary, translate, language) : '',
     alt:
       shown > 0
@@ -142,16 +139,12 @@ export function lagTexts(
         ? translate('PREPARATION_MACHINE_LAG_UNSTABLE_HINT')
         : '',
     // Offered only where it changes something.
-    reset: lagDiffers(entry.seconds, entry.reset)
-      ? translate(
-          entry.learned
-            ? 'MACHINE_STOP.BARISTA_RESET'
-            : 'PREPARATION_MACHINE_LAG_RESET',
-          {
+    reset:
+      entry.learned && lagDiffers(entry.seconds, entry.reset)
+        ? translate('MACHINE_STOP.BARISTA_RESET', {
             seconds: secondsText(entry.reset, language),
-          },
-        )
-      : '',
+          })
+        : '',
   };
 }
 
@@ -184,10 +177,12 @@ export interface StopTexts {
 const ROW_SAID = {
   barista: {
     on: 'MACHINE_STOP.BARISTA_ROW_SCREEN_READER',
+    small: 'MACHINE_STOP.BARISTA_ROW_SMALL_VOLUME_SCREEN_READER',
     off: 'MACHINE_STOP.BARISTA_ROW_OFF_SCREEN_READER',
   },
   brew: {
     on: 'MACHINE_STOP.BREW_ROW_SCREEN_READER',
+    small: 'MACHINE_STOP.BREW_ROW_SMALL_VOLUME_SCREEN_READER',
     off: 'MACHINE_STOP.BREW_ROW_OFF_SCREEN_READER',
   },
 } as const;
@@ -226,19 +221,25 @@ function originOf(
       )}`;
 }
 
-/** What a shot does without the stop, in a row that says "off" already. */
+/** The same as `STOP_OFF_KEYS` in a row, which says its program and "off" already. */
+const ROW_OFF_KEYS: Readonly<Record<StopOff, string>> = {
+  hand: 'MACHINE_STOP.RUNS_UNTIL_STOPPED',
+  program: 'MACHINE_STOP.RUNS_THROUGH',
+  volume: 'MACHINE_STOP.RUNS_THROUGH_TO_VOLUME',
+  script: 'MACHINE_STOP.RUNS_SCRIPT',
+};
+
+/** What a shot does without the stop. */
 function withoutStop(
   { program }: StopEntry,
   { type, volume }: StopSurroundings,
   translate: AppText,
 ): string {
   const kind = stopOffKind(type, program, volume);
-  return kind === 'hand'
-    ? translate('MACHINE_STOP.RUNS_UNTIL_STOPPED')
-    : translate(STOP_OFF_KEYS[kind], {
-        program: nameOf(program, translate),
-        ml: volume,
-      });
+  return translate(
+    ROW_OFF_KEYS[kind],
+    kind === 'volume' ? { volumeMillilitres: volume } : undefined,
+  );
 }
 
 /**
@@ -254,6 +255,7 @@ export function stopTexts(
   const lag = lagTexts(entry.lag, translate, language);
   const name = nameOf(entry.program, translate);
   const isOn = entry.weight > 0;
+  const isSmall = isOn && volumeTooSmall(surroundings.volume, entry.weight);
   const grams = numberText(entry.weight, language, { max: 1 });
   const seconds = numberText(entry.lag.seconds, language, { min: 2, max: 2 });
   const hint = isOn
@@ -266,16 +268,18 @@ export function stopTexts(
       ? [{ number: grams, unit: 'g' }, ' · ', { number: seconds, unit: 's' }]
       : translate('PREPARATION_MACHINE_STOP_OFF'),
     hint,
-    said: translate(ROW_SAID[entry.mode][isOn ? 'on' : 'off'], {
-      programName: name,
-      stopGrams: grams,
-      lagSeconds: seconds,
-      valueOrigin: hint.replaceAll(' · ', ', '),
-    }),
-    warn:
-      isOn && volumeTooSmall(surroundings.volume, entry.weight)
-        ? translate('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT')
-        : '',
+    said: translate(
+      ROW_SAID[entry.mode][isSmall ? 'small' : isOn ? 'on' : 'off'],
+      {
+        programName: name,
+        stopGrams: grams,
+        lagSeconds: seconds,
+        valueOrigin: hint.replaceAll(' · ', ', '),
+      },
+    ),
+    warn: isSmall
+      ? translate('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT')
+      : '',
     lag,
   };
 }

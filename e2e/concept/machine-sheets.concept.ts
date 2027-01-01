@@ -74,7 +74,7 @@ const SHEETS: Record<string, SheetCheck> = {
       card: 'ion-content .part',
       row: 'ion-content .part .bq-stepper-row',
       stepper: 'ion-content .part app-stepper',
-      lag: 'ion-content app-lag-card, ion-content .part:has(.stepper)',
+      lag: 'ion-content app-lag-card, ion-content .part:last-child',
       primary: 'ion-footer ion-button',
     },
     inFrame: {

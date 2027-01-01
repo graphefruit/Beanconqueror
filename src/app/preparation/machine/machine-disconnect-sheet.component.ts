@@ -81,6 +81,8 @@ export class MachineDisconnectSheetComponent {
 
   public readonly name = input.required<string>();
   public readonly link = input.required<Link>();
+  /** The app stops its shots; the lag for that is kept in any case. */
+  public readonly hasLag = input(false);
 
   private readonly bluetooth = computed(() => this.link() === 'bluetooth');
   protected readonly lines = computed(() =>
@@ -92,14 +94,18 @@ export class MachineDisconnectSheetComponent {
         ]
       : [
           'MACHINE_PAGE.STOPS_ASKING',
-          'PREPARATION_MACHINE_DISCONNECT_KEEPS_ADDRESS',
+          this.hasLag()
+            ? 'PREPARATION_MACHINE_DISCONNECT_KEEPS_ADDRESS'
+            : 'MACHINE_PAGE.DISCONNECT_KEEPS_ADDRESS_ALONE',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_BREWS',
         ],
   );
   protected readonly forgetHint = computed(() =>
     this.bluetooth()
       ? 'PREPARATION_MACHINE_FORGET_HINT_ID'
-      : 'PREPARATION_MACHINE_FORGET_HINT_ADDRESS',
+      : this.hasLag()
+        ? 'MACHINE_PAGE.FORGET_HINT_KEEPS_LAG'
+        : 'PREPARATION_MACHINE_FORGET_HINT_ADDRESS',
   );
 
   public constructor() {

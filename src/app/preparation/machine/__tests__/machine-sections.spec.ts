@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, Type } from '@angular/core';
+import { provideZonelessChangeDetection, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
@@ -284,7 +284,7 @@ describe('machine sections', () => {
       const getDoses = jasmine.createSpy('getDoses').and.resolveTo(null);
       const use = jasmine
         .createSpy('use')
-        .and.returnValue({ device: { getDoses } });
+        .and.returnValue({ device: { getDoses }, telemetry: () => undefined });
       TestBed.overrideProvider(SanremoMachines, { useValue: { use } });
       const fixture = TestBed.createComponent(MachineStopSectionComponent);
       fixture.componentRef.setInput(
@@ -362,6 +362,7 @@ describe('machine sections', () => {
         useValue: {
           use: () => ({
             device: { getDoses: () => Promise.resolve({ key1: 30 }) },
+            telemetry: () => undefined,
           }),
         },
       });
@@ -376,12 +377,101 @@ describe('machine sections', () => {
       ).toContain('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT');
     });
 
+    it('asks for the volumes again as the machine comes back, and keeps what it said before', async () => {
+      const telemetry = signal<object | undefined>(undefined);
+      const getDoses = jasmine.createSpy('getDoses').and.resolveTo(null);
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: { use: () => ({ device: { getDoses }, telemetry }) },
+      });
+      const preparation = method(PreparationDeviceType.SANREMO_YOU, {
+        stopAtWeightP1: 36,
+        brewStopAtWeightP1: 20,
+      });
+      const first = render(MachineStopSectionComponent, preparation);
+      const at = (element: HTMLElement, part: string) =>
+        element.querySelector(`#machine-stop-${part}`);
+      const settle = async (fixture: ComponentFixture<unknown>) => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      await settle(first.fixture);
+      expect(at(first.element, 'baristaP1 .warning')).toBeNull();
+      // The place of a warning that may come, only where one can.
+      expect(at(first.element, 'baristaP1 .room')).not.toBeNull();
+      expect(at(first.element, 'brewP1 .room')).not.toBeNull();
+      expect(at(first.element, 'baristaP2 .room')).toBeNull();
+
+      getDoses.and.resolveTo({ key1: 30 });
+      telemetry.set({});
+      await settle(first.fixture);
+      expect(at(first.element, 'baristaP1 .warning')).not.toBeNull();
+      expect(at(first.element, 'baristaP1 .room')).toBeNull();
+      // It does not go again once the volume turns out to be enough.
+      expect(at(first.element, 'brewP1 .room')).not.toBeNull();
+
+      getDoses.and.resolveTo(null);
+      telemetry.set(undefined);
+      await settle(first.fixture);
+      telemetry.set({});
+      await settle(first.fixture);
+      expect(at(first.element, 'baristaP1 .warning')).not.toBeNull();
+
+      // The next time the page knows it from the start, and keeps no empty line.
+      first.fixture.destroy();
+      telemetry.set(undefined);
+      const next = render(MachineStopSectionComponent, preparation);
+      expect(at(next.element, 'baristaP1 .warning')).not.toBeNull();
+      await settle(next.fixture);
+      expect(at(next.element, 'brewP1 .room')).toBeNull();
+    });
+
+    it('asks the machine at a new address, and forgets the volumes of the old one', async () => {
+      const doses: Record<string, object> = {
+        'http://a': { key1: 30 },
+        'http://b': { key1: 60 },
+      };
+      let url = 'http://a';
+      const release = jasmine.createSpy('release');
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: {
+          use: () => {
+            const answer = doses[url];
+            return {
+              device: { getDoses: () => Promise.resolve(answer) },
+              telemetry: () => undefined,
+              release,
+            };
+          },
+        },
+      });
+      const at = (address: string) => {
+        const preparation = method(PreparationDeviceType.SANREMO_YOU, {
+          stopAtWeightP1: 36,
+        });
+        preparation.connectedPreparationDevice.url = address;
+        return preparation;
+      };
+      const { fixture, element } = stopSection(at(url));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(element.querySelector('.warning')).not.toBeNull();
+
+      url = 'http://b';
+      fixture.componentRef.setInput('preparation', at(url));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('.warning')).toBeNull();
+    });
+
     it('opens a Sanremo program with the volume the machine is set to', async () => {
       const getDoses = jasmine
         .createSpy('getDoses')
         .and.resolveTo({ key1: 45, key2: 38, key3: 60 });
       TestBed.overrideProvider(SanremoMachines, {
-        useValue: { use: () => ({ device: { getDoses } }) },
+        useValue: {
+          use: () => ({ device: { getDoses }, telemetry: () => undefined }),
+        },
       });
       const { fixture, element, open } = stopSection(
         method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),

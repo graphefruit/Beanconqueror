@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -84,6 +84,17 @@ export class MachineStops {
   private readonly tablet = inject(TabletLayoutService);
   private readonly writes = inject(MachineWrites);
   private readonly choice = openChoice();
+  /** What each Sanremo YOU answered for the volumes of its programs, by its address. */
+  private readonly doses = signal<ReadonlyMap<string, unknown>>(new Map());
+
+  /** What the machine at `address` answered last since the app started, or null. */
+  public dosesAt(address: string): unknown {
+    return this.doses().get(address) ?? null;
+  }
+
+  public learnDoses(address: string, doses: unknown): void {
+    this.doses.update((known) => new Map(known).set(address, doses));
+  }
 
   /**
    * The parts of the machine of `preparation`; reads the stores' signals.

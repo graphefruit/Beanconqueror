@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { IonModalToken, NavController } from '@ionic/angular';
@@ -21,12 +22,16 @@ import { OpenRowComponent } from '../../../../components/ui/open-row/open-row.co
 import { SwitchRowComponent } from '../../../../components/ui/switch-row/switch-row.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { StopEntry } from '../../../../stores/preparations/machine-rules';
 import {
   programVolume,
   StopMode,
   XENIA_BREW_BY_WEIGHT_PARAM,
 } from '../../../../stores/preparations/stop-weight-rules';
-import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
+import {
+  SanremoMachine,
+  SanremoMachines,
+} from '../../../../stores/sanremo/sanremo-machines.service';
 import { MachineStops, ShownStop } from '../machine-stops';
 import { MachineWrites } from '../machine-writes';
 
@@ -81,6 +86,7 @@ import { MachineWrites } from '../machine-writes';
             [value]="stop.texts.value"
             [hint]="stop.texts.hint"
             [warning]="stop.texts.warn"
+            [warningRoom]="keepsRoom() && mayWarn(stop.entry)"
             [said]="stop.texts.said"
             (opened)="open(stop)"
           />
@@ -117,8 +123,6 @@ export class MachineStopSectionComponent {
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** False while the phone keeps the app from the machine. */
   public readonly reachable = input(true);
-  private asked = false;
-
   protected readonly sanremo = computed(
     () =>
       this.preparation().connectedPreparationDevice.type ===
@@ -140,26 +144,66 @@ export class MachineStopSectionComponent {
   protected readonly statistics = computed(
     () => this.sanremo() && !this.hostModal,
   );
-  /** What the Sanremo YOU answered for its programs' volumes; null when not. */
-  private readonly doses = signal<unknown>(null);
+  private readonly address = computed(
+    () => this.preparation().connectedPreparationDevice.url,
+  );
+  /** What the Sanremo YOU answered last for its programs' volumes. */
+  private readonly doses = computed(() => this.stops.dosesAt(this.address()));
+  /**
+   * The volumes were not known as the page opened: a warning about one comes only once the
+   * machine answers, and must not push down what is below it.
+   */
+  protected readonly keepsRoom = signal(true);
+  private readonly machine = signal<SanremoMachine | undefined>(undefined);
+  private readonly isOnline = computed(
+    () => this.machine()?.telemetry() !== undefined,
+  );
 
   public constructor() {
     addIcons({ flashOutline });
-    effect(() => this.askMachine());
+    let connected: string | undefined;
+    effect(() => {
+      const address = this.address();
+      if (!this.sanremo() || !this.reachable() || address === connected) {
+        return;
+      }
+      connected = address;
+      untracked(() => this.connect(address));
+    });
+    // At once, and again as the machine comes back: while it is away it does not answer.
+    let asked: SanremoMachine | undefined;
+    effect(() => {
+      const machine = this.machine();
+      if (machine && (this.isOnline() || machine !== asked)) {
+        asked = machine;
+        void this.readDoses(machine, untracked(this.address));
+      }
+    });
   }
 
-  /** Once: a machine that is away does not answer sooner when asked again. */
-  private askMachine(): void {
-    if (this.asked || !this.sanremo() || !this.reachable()) {
-      return;
-    }
-    this.asked = true;
-    const machine = this.machines.use(
-      this.preparation().config.uuid,
-      this.destroyRef,
+  /** A new address is another machine. */
+  private connect(address: string): void {
+    this.keepsRoom.set(this.stops.dosesAt(address) === null);
+    this.machine()?.release();
+    this.machine.set(
+      this.machines.use(this.preparation().config.uuid, this.destroyRef),
     );
-    // The device logs a failure and answers null; the sheet then has no volume.
-    void machine?.device.getDoses().then((doses) => this.doses.set(doses));
+  }
+
+  /** The device logs a failure and answers null: what it said before stays. */
+  private async readDoses(
+    machine: SanremoMachine,
+    address: string,
+  ): Promise<void> {
+    const doses = await machine.device.getDoses();
+    if (doses) {
+      this.stops.learnDoses(address, doses);
+    }
+  }
+
+  /** It stops at a weight, and has a volume that may end its shot before. */
+  protected mayWarn({ program, weight }: StopEntry): boolean {
+    return this.sanremo() && weight > 0 && program !== 'M';
   }
 
   protected introKey(mode: StopMode): string {

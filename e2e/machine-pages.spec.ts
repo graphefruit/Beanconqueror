@@ -3,11 +3,14 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { axe, settle } from './support/axe';
 import {
+  BELOW_MACHINE,
   machineDataSet,
   machinePage,
   machineState,
   openMachinePage,
+  pageBelowMachine,
   scrollThroughMachinePage,
+  showRoute,
   standInMachines,
   topsOfCards,
   type Machine,
@@ -47,6 +50,10 @@ const STATES: Record<Machine, string> = {
   GAGGIMATE: 'saved',
   GAGGIUINO: 'saved',
 };
+
+/** The words of the row; the sentence for a screen reader has them at its end as well. */
+const smallVolumes = (page: Page) =>
+  page.getByText('volume too small', { exact: true });
 
 interface RadioWindow {
   toldRadio?: string[];
@@ -129,8 +136,15 @@ test.describe('a machine that comes and goes', () => {
     }) => {
       await page.setViewportSize({ width, height });
       const log = await standInMachines(page, false);
+      // In both modes one that ends by its volume before, one that does not and one without the stop.
       await openMachinePage(page, 'SANREMO_YOU', {
-        params: { firmware: 'custom', stopAtWeightP1: 36 },
+        params: {
+          firmware: 'custom',
+          stopAtWeightP1: 36,
+          stopAtWeightP3: 36,
+          brewStopAtWeightP1: 36,
+          brewStopAtWeightP3: 36,
+        },
       });
       await expect(machineState(page)).toHaveText('unreachable');
       await expect(page.getByText('YOUmod not detected yet')).toHaveCount(0);
@@ -146,6 +160,7 @@ test.describe('a machine that comes and goes', () => {
       await expect(machineState(page)).toHaveText('on');
       await expect(page.getByText('YOUmod detected')).toBeVisible();
       await expect(page.getByText(/^Set 93\.0 · now 93\.1/)).toBeVisible();
+      await expect(smallVolumes(page)).toHaveCount(2);
       const there = await topsOfCards(page);
       for (const [at, top] of there.entries()) {
         expect(Math.abs(top - away[at]!)).toBeLessThanOrEqual(1);
@@ -153,6 +168,26 @@ test.describe('a machine that comes and goes', () => {
       expect(log.commands()).toEqual([]);
     });
   }
+
+  test('warns of a volume that it was told after it had been away', async ({
+    page,
+  }) => {
+    const log = await standInMachines(page);
+    await openMachinePage(page, 'SANREMO_YOU', {
+      params: { firmware: 'custom', stopAtWeightP1: 36 },
+    });
+    await expect(page.getByText('YOUmod detected')).toBeVisible();
+    await expect(smallVolumes(page)).toHaveCount(0);
+
+    log.answers(false);
+    await expect(machineState(page)).toHaveText('unreachable');
+    log.volumes({ key1: 30, key2: 60, key3: 60 });
+    log.answers(true);
+    await machinePage(page)
+      .getByRole('button', { name: /^Connect again/ })
+      .click();
+    await expect(smallVolumes(page)).toBeVisible();
+  });
 });
 
 test('the switch of a Xenia for its lag stores that alone', async ({
@@ -206,6 +241,29 @@ test('a locked row says why, and a fault of the machine is told on top', async (
   );
   expect(log.commands()).toEqual([]);
 });
+
+for (const [name, path] of Object.entries({
+  schedule: 'machine/schedule',
+  'list of profiles': 'sanremo/profiles',
+  profile: 'sanremo/profiles/builtin-1',
+})) {
+  test(`the ${name} of a machine is accessible and only reads`, async ({
+    page,
+  }) => {
+    const log = await standInMachines(page);
+    const uuid = await openMachinePage(page, 'SANREMO_YOU', {
+      params: { firmware: 'custom' },
+    });
+    await showRoute(page, `/home/profile/preparations/${uuid}/${path}`);
+    const below = pageBelowMachine(page);
+    await expect(below.getByRole('heading', { level: 2 })).not.toHaveCount(0);
+    await expect(below.getByRole('heading', { level: 3 })).toHaveCount(0);
+    await settle(page);
+    const results = await axe(page).include(BELOW_MACHINE).analyze();
+    expect(results.violations.map(({ id, nodes }) => [id, nodes])).toEqual([]);
+    expect(log.commands()).toEqual([]);
+  });
+}
 
 test('a machine in the start view opens its page', async ({ page }) => {
   await standInMachines(page);

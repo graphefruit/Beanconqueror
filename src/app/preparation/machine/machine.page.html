@@ -54,7 +54,9 @@
         "
         (click)="act()"
       >
-        {{ button.label | translate }}
+        @if (!button.action) {
+        <ion-spinner class="bq-ring" name="crescent" aria-hidden="true" />
+        } {{ button.label | translate }}
       </button>
     </div>
     } @else if (now.note) {

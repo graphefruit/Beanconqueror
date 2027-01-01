@@ -1,4 +1,4 @@
-@use 'connect' as *;
+@use '../../equipment/connect' as *;
 
 ion-content {
   --background: var(--bq-surface-page);
@@ -54,11 +54,23 @@ ion-content {
     max-width: 30rem;
   }
 
+  // Before its words, which do not get taller by it.
+  .bq-ring {
+    margin-inline-end: var(--bq-space-2);
+    margin-block: calc(var(--bq-space-1) * -1);
+    vertical-align: middle;
+  }
+
   .main {
     border-color: transparent;
     background: var(--bq-action-primary);
     color: var(--bq-action-primary-contrast);
   }
+}
+
+// It tells by turning; without that the words do.
+:host-context([data-pref-reduce-motion='true']) .switch .bq-ring {
+  display: none;
 }
 
 .note-below {
@@ -69,7 +81,8 @@ ion-content {
   hyphens: manual;
 }
 
-app-machine-problem,
+// The notice brings the margins that it has on a page without a gutter.
+.page app-machine-problem,
 .report {
   margin-inline: 0;
 }

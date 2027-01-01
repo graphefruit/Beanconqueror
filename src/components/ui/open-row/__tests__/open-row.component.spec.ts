@@ -25,6 +25,7 @@ import { OpenRowComponent } from '../open-row.component';
       [value]="value()"
       [hint]="hint()"
       [warning]="warning()"
+      [warningRoom]="warningRoom()"
       [strong]="strong()"
       [adds]="adds()"
       [still]="still()"
@@ -40,6 +41,7 @@ class HostComponent {
   public readonly value = signal<Sentence>('');
   public readonly hint = signal<string | string[]>('');
   public readonly warning = signal('');
+  public readonly warningRoom = signal(false);
   public readonly strong = signal(false);
   public readonly adds = signal(false);
   public readonly still = signal(false);
@@ -144,19 +146,33 @@ describe('OpenRowComponent', () => {
     expect(host.opened).toBe(1);
   });
 
-  it('is heard in words of its own where what it shows reads badly, its warning included', async () => {
+  it('is heard in one sentence of its own where what it shows reads badly', async () => {
     create();
-    host.said.set('P1 of the brew, stops at 36 grams');
+    host.said.set('P1 of the brew, stops at 36 grams, volume too small');
     host.warning.set('Volume too small');
     await fixture.whenStable();
 
     expect(words(key().querySelector('.visually-hidden'))).toBe(
-      'P1 of the brew, stops at 36 grams, Volume too small',
+      'P1 of the brew, stops at 36 grams, volume too small',
     );
     expect(key().querySelector('.shown').getAttribute('aria-hidden')).toBe(
       'true',
     );
     expect(key().hasAttribute('aria-label')).toBeFalse();
+  });
+
+  it('can keep the place of a warning that may come later', async () => {
+    create();
+    host.hint.set('learned from 14 shots');
+    host.warningRoom.set(true);
+    await fixture.whenStable();
+    const height = box('.row').height;
+    expect(words(key())).toBe('P1 learned from 14 shots');
+
+    host.warning.set('Volume too small');
+    await fixture.whenStable();
+    expect(row.querySelector('.room')).toBeNull();
+    expect(Math.abs(box('.row').height - height)).toBeLessThan(0.5);
   });
 
   it('has a plus and no arrow where it adds something', async () => {

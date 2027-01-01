@@ -37,10 +37,10 @@ describe('lagTexts', () => {
 
     expect(texts.label).toBe('PREPARATION_MACHINE_PROGRAM_P1');
     expect(texts.seconds).toBe('0,90\u00a0s');
-    expect(texts.title).toBe(
-      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0,90\u00a0s","state":"PREPARATION_MACHINE_LAG_SETTLED"}',
+    expect(texts.title).toBe('0,90\u00a0s · PREPARATION_MACHINE_LAG_SETTLED');
+    expect(texts.origin).toBe(
+      'MACHINE_STOP.BARISTA_LEARNED_FROM_OTHER {"count":6}',
     );
-    expect(texts.origin).toBe('PREPARATION_MACHINE_LAG_FROM_OTHER {"count":6}');
     expect(texts.alt).toBe(
       'PREPARATION_MACHINE_LAG_ALT_OTHER {"count":6,"within":6,"mean":"+0,1\u00a0g"}',
     );
@@ -64,7 +64,7 @@ describe('lagTexts', () => {
   it('says one shot in the singular and counts at most ten', () => {
     expect(
       lagTexts(entry({ misses: [0.6] }), translate, 'en').origin,
-    ).toContain('PREPARATION_MACHINE_LAG_FROM_ONE {"count":1}');
+    ).toContain('MACHINE_STOP.BARISTA_LEARNED_FROM_ONE {"count":1}');
     const many = lagTexts(
       entry({ misses: Array.from({ length: 12 }, () => -0.6) }),
       translate,
@@ -83,23 +83,19 @@ describe('lagTexts', () => {
     );
 
     // The row says the same short state.
-    expect(texts.title).toBe(
-      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0,90\u00a0s","state":"PREPARATION_MACHINE_LAG_LEARNING"}',
-    );
+    expect(texts.title).toBe('0,90\u00a0s · PREPARATION_MACHINE_LAG_LEARNING');
     expect(texts.origin).toBe(
-      'PREPARATION_MACHINE_LAG_FROM_OTHER {"count":5} · PREPARATION_MACHINE_LAG_PROGRESS_OTHER {"within":2,"count":5}',
+      'MACHINE_STOP.BARISTA_LEARNED_FROM_OTHER {"count":5} · PREPARATION_MACHINE_LAG_PROGRESS_OTHER {"within":2,"count":5}',
     );
     expect(lagTexts(entry({ misses: [0.8] }), translate, 'en').origin).toBe(
-      'PREPARATION_MACHINE_LAG_FROM_ONE {"count":1} · PREPARATION_MACHINE_LAG_PROGRESS_ONE {"within":0,"count":1}',
+      'MACHINE_STOP.BARISTA_LEARNED_FROM_ONE {"count":1} · PREPARATION_MACHINE_LAG_PROGRESS_ONE {"within":0,"count":1}',
     );
   });
 
   it('says below the title that a learned lag has no shot stopped by weight yet', () => {
     const texts = lagTexts(entry({}), translate, 'en');
 
-    expect(texts.title).toBe(
-      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0.90\u00a0s","state":"PREPARATION_MACHINE_LAG_LEARNING"}',
-    );
+    expect(texts.title).toBe('0.90\u00a0s · PREPARATION_MACHINE_LAG_LEARNING');
     expect(texts.origin).toBe('PREPARATION_MACHINE_LAG_NO_SHOT');
   });
 
@@ -190,14 +186,26 @@ describe('stopTexts', () => {
     expect(
       stopTexts(stop({ weight: 40 }), translate, 'en', { volume: 45 }).warn,
     ).toBe('');
+    // Heard in one sentence of its own, with all that the row says.
+    for (const mode of ['brew', 'barista'] as const) {
+      expect(
+        stopTexts(stop({ weight: 40, mode }), translate, 'en', { volume: 38 })
+          .said,
+      ).toMatch(
+        new RegExp(
+          `^MACHINE_STOP\\.${mode.toUpperCase()}_ROW_SMALL_VOLUME_SCREEN_READER .*"stopGrams":"40".*"valueOrigin"`,
+        ),
+      );
+    }
   });
 
   it('says only "off" for a program that does not stop, and what its shot does then', () => {
     const off = (program: StopEntry['program'], volume?: number) =>
       stopTexts(stop({ weight: 0, program }), translate, 'en', { volume });
     expect(off('P1').value).toBe('PREPARATION_MACHINE_STOP_OFF');
+    expect(off('P1').hint).toBe('MACHINE_STOP.RUNS_THROUGH');
     expect(off('P1', 60).hint).toBe(
-      'PREPARATION_MACHINE_STOP_OFF_VOLUME {"program":"P1","ml":60}',
+      'MACHINE_STOP.RUNS_THROUGH_TO_VOLUME {"volumeMillilitres":60}',
     );
     expect(off('P1', 60).warn).toBe('');
     expect(off('M').hint).toBe('MACHINE_STOP.RUNS_UNTIL_STOPPED');

@@ -42,6 +42,8 @@ export interface MachineLog {
   asked(): number;
   /** Lets a machine on the Wi-Fi answer, or not. */
   answers(on: boolean): void;
+  /** What the programs are set to, in ml; 60 for the first two and 30 by default. */
+  volumes(ml: Record<string, number>): void;
   /** Sends what the socket of a Sanremo YOU reports, e.g. a fault. */
   report(values: Record<string, unknown>): void;
 }
@@ -64,8 +66,6 @@ function answerOf(path: string): unknown {
       return SCHEDULE;
     case '/api/id':
       return { fwBoard: '1.41' };
-    case '/api/doses':
-      return { key1: 60, key2: 60, key3: 30 };
     case '/api/v2/overview':
       return { MA_STATUS: 1, BG_SENS_TEMP_A: 92, PU_SENS_PRESS: 0.1 };
     default:
@@ -82,12 +82,16 @@ export async function standInMachines(
 ): Promise<MachineLog> {
   const all: string[] = [];
   let answering = isOn;
+  let volumes: Record<string, number> = { key1: 60, key2: 60, key3: 30 };
   await page.route(/^http:\/\/\w+\.test\//, (route) => {
     const request = route.request();
     all.push(`${request.method()} ${request.url()}`);
     const { pathname } = new URL(request.url());
     return answering
-      ? route.fulfill({ status: 200, json: answerOf(pathname) })
+      ? route.fulfill({
+          status: 200,
+          json: pathname === '/api/doses' ? volumes : answerOf(pathname),
+        })
       : route.abort('connectionrefused');
   });
   const ON = {
@@ -130,6 +134,9 @@ export async function standInMachines(
         }
       }
     },
+    volumes: (ml) => {
+      volumes = ml;
+    },
     report: (values) => {
       frame = { ...ON, ...values };
       for (const socket of sockets) {
@@ -144,12 +151,14 @@ export interface MachineSetUp {
   /** The name of the method; by default that of its machine. */
   readonly name?: string;
   readonly settings?: Record<string, unknown>;
+  /** The name of a second method with such a machine at an address of its own. */
+  readonly second?: string;
 }
 
 /** Data with one method on this machine, and the shots of the barista mode for a Sanremo YOU. */
 export function machineDataSet(
   machine: Machine,
-  { params = {}, name, settings = {} }: MachineSetUp = {},
+  { params = {}, name, settings = {}, second }: MachineSetUp = {},
 ): { readonly data: object; readonly uuid: string } {
   const data = createPreparationDataSet();
   const method = seededPreparation(data, PREPARATIONS.espresso);
@@ -161,6 +170,14 @@ export function machineDataSet(
     bluetoothName: machine === 'MOVE2' ? 'MOVE2-4F1A' : '',
     customParams: params,
   };
+  if (second) {
+    const other = seededPreparation(data, PREPARATIONS.v60);
+    other.name = second;
+    other.connectedPreparationDevice = {
+      ...method.connectedPreparationDevice,
+      url: 'http://second.test',
+    };
+  }
   Object.assign(data.SETTINGS[0], settings);
   const { BARISTAMODE_BREWS } = createShotDataSet();
   return {
@@ -178,7 +195,6 @@ export function machineDataSet(
 
 /** Shows a page the way the router does, without the list and the detail on the way to it. */
 export async function showRoute(page: Page, path: string): Promise<void> {
-  await expect(page).toHaveURL(/\/home\/dashboard$/);
   await page.evaluate((route) => {
     history.pushState({}, '', route);
     dispatchEvent(new PopStateEvent('popstate'));
@@ -193,6 +209,7 @@ export async function openMachinePage(
 ): Promise<string> {
   const { data, uuid } = machineDataSet(machine, setUp);
   await startAppWith(page, data);
+  await expect(page).toHaveURL(/\/home\/dashboard$/);
   await showRoute(page, `/home/profile/preparations/${uuid}/machine`);
   await expect(machineState(page)).toBeVisible();
   return uuid;
@@ -201,6 +218,14 @@ export async function openMachinePage(
 export function machinePage(page: Page): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
   return page.locator('app-machine-page');
+}
+
+/** Its schedule, its list of profiles and a profile. */
+export const BELOW_MACHINE =
+  'app-sanremo-schedule-page, app-sanremo-profiles-page, app-sanremo-profile-page';
+
+export function pageBelowMachine(page: Page): Locator {
+  return page.locator(BELOW_MACHINE);
 }
 
 /** The word for how the machine stands, in the head of its page. */

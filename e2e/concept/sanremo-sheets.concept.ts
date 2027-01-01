@@ -127,7 +127,7 @@ const SHEETS: Record<string, SheetCheck> = {
     app: {
       intro: `${APP_BODY} .sr-text`,
       primary: APP_PRIMARY,
-      secondary: 'ion-footer .bq-secondary',
+      secondary: 'ion-footer .quiet',
     },
     inFrame: {
       intro: `${FRAME_BODY} .k9-sheettext`,
