@@ -42,7 +42,9 @@
       <span
         class="figure"
         [class.bq-figure]="!words()"
+        [class.taken]="flashes()"
         [attr.data-text]="typedText()"
+        (animationend)="flashes.set(false)"
       >
         @if (suggest(); as suggest) {
           <app-typeahead
@@ -70,6 +72,11 @@
           [attr.aria-label]="scaleLabel() | translate"
           (click)="scalePressed.emit()"
         >
+          @if (scaleShows(); as reading) {
+            <span class="reading" aria-hidden="true"
+              ><bdi>{{ reading }}</bdi></span
+            >
+          }
           <ion-icon name="beanconqueror-nodo-kitchen-scale" aria-hidden="true" />
         </button>
       }
@@ -138,9 +145,9 @@
       [placeholder]="placeholder()"
       [id]="id"
       [attr.inputmode]="keyboard()"
-      [attr.autocapitalize]="literal() ? 'none' : null"
-      [attr.autocorrect]="literal() ? 'off' : null"
-      [attr.spellcheck]="literal() ? false : null"
+      [attr.autocapitalize]="capitals()"
+      [attr.autocorrect]="corrected() ? null : 'off'"
+      [attr.spellcheck]="corrected() ? null : false"
       [value]="oneLine()"
       [attr.enterkeyhint]="enterKeyHint()"
       [attr.aria-labelledby]="labelledBy()"

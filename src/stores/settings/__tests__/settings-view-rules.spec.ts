@@ -1,5 +1,6 @@
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { ratingAsStars } from '../rating-as-stars';
 import { withPatch } from '../settings-rules';
 import {
   msDigitsOf,
@@ -8,7 +9,6 @@ import {
   offStepperState,
   offStepperStates,
   RATING_SCALES,
-  ratingAsStars,
   ratingBounds,
   ratingDisplay,
   ratingPatch,

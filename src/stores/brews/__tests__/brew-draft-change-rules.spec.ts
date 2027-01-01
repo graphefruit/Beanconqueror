@@ -353,6 +353,30 @@ describe('grind size, speed and timer after a choice', () => {
     );
   });
 
+  it('stay with the first bean where another one of several goes', () => {
+    const next = changeBean(
+      espresso(TAKEN, { grind_size: '15', grind_weight: 18 }),
+      { bean: 'kenya', grind_weight: 10 },
+      sources(),
+    );
+
+    expect(next.values.grind_size).toBe('15');
+    expect(next.change.fields.map(({ field }) => field)).toEqual([
+      'grind_weight',
+    ]);
+  });
+
+  it('leave a dose that nobody has entered for the bean that stays as empty as it was', () => {
+    const next = changeBean(
+      espresso(TAKEN, { grind_weight: 18 }),
+      { bean: 'brazil', grind_weight: 0, bean_weight_in: 18.4 },
+      sources(),
+    );
+
+    expect(next.origins.grind_weight).toBeUndefined();
+    expect(next.origins.bean_weight_in).toEqual({ kind: 'own' });
+  });
+
   it('follow the burrs named, else those in the grinder', () => {
     const named = { mill: 'df64', mill_burr: 'df64' };
 
@@ -476,6 +500,30 @@ describe('the other fields after another preparation', () => {
       jasmine.objectContaining({ rule: 'preparation', brew: 'v60-brazil' }),
     );
     expect(next.values.bean).toBe('ethiopia');
+  });
+
+  it('name the brew that they were looked up in, also where that has none of them', () => {
+    const fromOf = ({ change }: BrewDraft) => change.from;
+    const V60_OF_KENYA = {
+      rule: 'group-preparation',
+      brew: 'v60-kenya',
+      at: 30,
+    } as const;
+
+    expect(fromOf(after('preparation', 'new', TAKEN))).toEqual(V60_OF_KENYA);
+    expect(fromOf(after('preparation', 'new', OWN))).toEqual(V60_OF_KENYA);
+
+    // Nobody has made one, or nothing is looked up.
+    const unused = changePreparation(espresso(TAKEN), 'aeropress', sources());
+    expect(fromOf(unused)).toBeUndefined();
+    for (const kind of ['off', 'repeat', 'edit', 'started'] as const) {
+      expect(fromOf(after('preparation', kind, TAKEN)))
+        .withContext(kind)
+        .toBeUndefined();
+    }
+    for (const choice of ['bean', 'grinder', 'burrs'] as const) {
+      expect(fromOf(after(choice, 'new', TAKEN))).toBeUndefined();
+    }
   });
 
   it('are emptied when the preparation was never used or its brew has no value', () => {
@@ -872,7 +920,7 @@ describe('another earlier brew to fill from', () => {
   });
 
   it('brings all that was taken over from the one before', () => {
-    const { values, origins } = changeSource(
+    const { values, origins, change } = changeSource(
       espresso(TAKEN),
       YESTERDAY,
       from(),
@@ -895,6 +943,11 @@ describe('another earlier brew to fill from', () => {
       at: 8,
     });
     expect(origins.mill_timer).toBeUndefined();
+    expect(change.from).toEqual({
+      rule: 'chosen',
+      brew: 'espresso-yesterday',
+      at: 8,
+    });
   });
 
   it('is what a brew opened with it would have', () => {
@@ -1527,9 +1580,12 @@ describe('undoChange', () => {
     );
   });
 
-  it('leaves a brew that has started alone', () => {
+  it('leaves a brew that has started alone, but for what was put right in it since', () => {
     const started = { ...after('grinder', 'new', TAKEN), brewed: true };
-
     expect(undoChange(started, everything)).toBe(started);
+
+    const putRight = after('preparation', 'started', TAKEN);
+    expect(putRight.values.method_of_preparation_tools).toEqual([]);
+    expect(undoChange(putRight, everything)).toBe(putRight.change.before);
   });
 });

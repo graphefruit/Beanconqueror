@@ -1,5 +1,7 @@
-import { Provider } from '@angular/core';
+import { ComponentRef, Provider, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import type { ViewDidEnter } from '@ionic/angular';
 
 import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
@@ -25,7 +27,7 @@ import { UIPreparationHelper } from '../services/uiPreparationHelper';
 import { VisualizerService } from '../services/visualizerService/visualizer-service.service';
 import { BrewActionRunner } from '../stores/brews/brew-action-runner';
 import { jsonCopy } from '../stores/core/read-only';
-import type { BrewFormPage } from './brew-form-page';
+import type { BrewFormClass, BrewFormPage } from './brew-form-page';
 import { BrewForm } from './brew-screen-drivers';
 import { advance, settle } from './fake-clock';
 import { withUuid } from './stored-entries';
@@ -88,6 +90,8 @@ export class BrewSaveHarness {
   /** Changed before `start()`. */
   public readonly settings = new Settings();
   public readonly preparation = new Preparation();
+  /** The grams in the package of each bean, changed before `start()`. */
+  public readonly packages = { kenya: 20, brazil: 250 };
   /** When the caffeine was taken, for each entry of `caffeine`. */
   public readonly caffeineAt: Date[] = [];
   /** The note as Visualizer got it, for each entry of `visualizer`. */
@@ -103,10 +107,12 @@ export class BrewSaveHarness {
     statistics: [],
   };
   private machine: MachineStub | undefined;
+  private changesOfLast: object = {};
   private fixture: ComponentFixture<unknown> | undefined;
   private form: BrewFormPage | undefined;
 
-  constructor() {
+  /** With the form that the app opens, or with that of a spec for this one alone. */
+  constructor(private readonly driver: BrewFormClass = BrewForm) {
     Object.assign(this.settings, {
       visualizer_active: true,
       visualizer_upload_automatic: true,
@@ -122,9 +128,16 @@ export class BrewSaveHarness {
     this.preparation.config.uuid = 'lever';
   }
 
-  /** Stores the data and reads it, as the app does at its start. */
-  public async start(): Promise<void> {
-    await this.around.setUp(this.stored(), this.outside());
+  /**
+   * Stores the data and reads it, as the app does at its start. `instead` takes the place of
+   * what is left out around the form.
+   */
+  public async start(instead: readonly Provider[] = []): Promise<void> {
+    await this.around.setUp(this.stored(), [
+      ...this.driver.providers(this.around),
+      ...this.outside(),
+      ...instead,
+    ]);
     this.listen();
   }
 
@@ -154,17 +167,27 @@ export class BrewSaveHarness {
     return this.db.entries<IBrew>('BREWS');
   }
 
-  /** The form of a new brew, or of one that repeats the brew "last". */
-  public async openNew(way: 'new' | 'repeat' = 'new'): Promise<void> {
-    await this.show(
-      BrewForm.ofNew,
-      way === 'repeat' ? { brew_template: this.lastBrew() } : {},
-    );
+  /**
+   * The form of a new brew, of one that repeats the brew "last", or of one that a link has
+   * brought a curve for.
+   */
+  public async openNew(way: 'new' | 'repeat' | 'link' = 'new'): Promise<void> {
+    const inputs = {
+      new: () => ({}),
+      repeat: () => ({ brew_template: this.lastBrew() }),
+      link: () => ({ brew_flow_preset: recordedFlow() }),
+    };
+    await this.show(this.driver.ofNew, inputs[way]());
   }
 
   /** The form of the brew "last". */
   public async openEdit(): Promise<void> {
-    await this.show(BrewForm.ofStored, { brew: this.lastBrew() });
+    await this.show(this.driver.ofStored, { brew: this.lastBrew() });
+  }
+
+  /** Something of the page that is open, such as a class that only it provides. */
+  public get<T>(token: Type<T>): T {
+    return this.fixture.debugElement.injector.get(token);
   }
 
   /** Puts a graph into the open form, as a connected scale does. */
@@ -227,9 +250,16 @@ export class BrewSaveHarness {
   }
 
   public formClosed(): boolean {
-    return [BrewForm.ofNew, BrewForm.ofStored].some(({ COMPONENT_ID }) =>
+    const { ofNew, ofStored } = this.driver;
+    return [ofNew, ofStored].some(({ COMPONENT_ID }) =>
       this.around.closed.includes(COMPONENT_ID),
     );
+  }
+
+  /** How often the app itself has opened the form of a new brew, as with "+". */
+  public formsOpened(): number {
+    const { COMPONENT_ID } = this.driver.ofNew;
+    return this.around.opened.filter((id) => id === COMPONENT_ID).length;
   }
 
   /** Connects a machine to the preparation, with which "last" was brewed, before `start()`. */
@@ -243,9 +273,14 @@ export class BrewSaveHarness {
     machine.install();
   }
 
+  /** The brew "last" is another one in these values, before `start()`. */
+  public lastBrewHas(values: object): void {
+    this.changesOfLast = values;
+  }
+
   /** Shows a form as a dialog; resolves once it has filled itself in. */
   private async show(
-    form: typeof BrewForm.ofNew,
+    form: BrewFormClass['ofNew'],
     inputs: Readonly<Record<string, unknown>>,
   ): Promise<void> {
     const fixture = TestBed.createComponent(form);
@@ -257,7 +292,9 @@ export class BrewSaveHarness {
       form.COMPONENT_ID,
       fixture.nativeElement as HTMLElement,
     );
-    this.form = new BrewForm(fixture.componentRef);
+    this.form = new this.driver(fixture.componentRef as ComponentRef<never>);
+    // As Ionic tells it once the form has come in.
+    (fixture.componentInstance as Partial<ViewDidEnter>).ionViewDidEnter?.();
     await until(() => this.form.filled());
   }
 
@@ -274,10 +311,13 @@ export class BrewSaveHarness {
         withUuid(new Bean(), 'kenya', {
           name: 'Kenya',
           roaster: 'Roaster',
-          weight: 20,
+          weight: this.packages.kenya,
           qr_code: 'scanned',
         }),
-        withUuid(new Bean(), 'brazil', { name: 'Brazil', weight: 250 }),
+        withUuid(new Bean(), 'brazil', {
+          name: 'Brazil',
+          weight: this.packages.brazil,
+        }),
       ],
       BREWS: [
         withUuid(new Brew(), 'last', {
@@ -296,6 +336,7 @@ export class BrewSaveHarness {
               params: this.machine.brewParams,
             },
           }),
+          ...this.changesOfLast,
         }),
       ],
     });
@@ -311,10 +352,10 @@ export class BrewSaveHarness {
       machine.push(brew.config.uuid);
       return Promise.resolve();
     });
-    spyOn(TestBed.inject(BeanArchiveFlow), 'archiveEmpty').and.callFake(
-      (bean) => {
-        asked.push(bean.name);
-        return Promise.resolve(false);
+    spyOn(TestBed.inject(BeanArchiveFlow), 'archiveEmptied').and.callFake(
+      (bags) => {
+        asked.push(...bags.map(({ bean }) => bean.name));
+        return Promise.resolve();
       },
     );
   }

@@ -91,7 +91,8 @@ describe('the page of a new brew', () => {
     openedWith();
     await form.filled();
 
-    expect(form.all('h1').map(({ textContent }) => textContent)).toEqual([
+    const headings = form.all('h1').filter((h1) => !h1.closest('[inert]'));
+    expect(headings.map(({ textContent }) => textContent)).toEqual([
       'New brew',
     ]);
     expect(form.tracked).toEqual(['ADD']);

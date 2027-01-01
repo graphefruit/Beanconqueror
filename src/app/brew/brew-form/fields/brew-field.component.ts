@@ -12,7 +12,7 @@ import {
 } from '../../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../../stores/brews/field-view';
 import type { Told } from '../told';
-import { FieldAmountComponent } from './field-amount.component';
+import { FieldAmountComponent, hasToolKeys } from './field-amount.component';
 import { FieldCellComponent } from './field-cell.component';
 import { FieldChoiceComponent } from './field-choice.component';
 import { FieldClockComponent } from './field-clock.component';
@@ -60,7 +60,9 @@ export class BrewFieldComponent {
   public readonly view = input.required<FieldView>();
   public readonly told = output<Told>();
 
-  protected readonly part = computed<Part>(
-    () => PARTS[BREW_FIELDS[this.view().key].kind] ?? 'cell',
-  );
+  protected readonly part = computed<Part>(() => {
+    const { key } = this.view();
+    const part = PARTS[BREW_FIELDS[key].kind];
+    return part ?? (hasToolKeys(key) ? 'amount' : 'cell');
+  });
 }

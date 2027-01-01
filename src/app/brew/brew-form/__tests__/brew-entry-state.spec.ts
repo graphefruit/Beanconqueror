@@ -518,6 +518,51 @@ describe('a choice in the form of a brew', () => {
     });
   });
 
+  it('is still to be told of, until somebody has seen what it has changed', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    const isUntold = () => brew.state.isUntold();
+    expect(isUntold()).toBeFalse();
+
+    brew.editor.chooseBean('brazil');
+    brew.editor.type('grind_weight', '18,5');
+    expect(isUntold()).toBeTrue();
+    brew.editor.choiceTold();
+    expect(isUntold()).toBeFalse();
+
+    // The one before was told already.
+    brew.editor.chooseMethod('v60');
+    expect(isUntold()).toBeTrue();
+    brew.editor.undoChoice();
+    expect(brew.state.entry().draft.change?.of).toBe('bean_type');
+    expect(isUntold()).toBeFalse();
+
+    brew.editor.chooseMethod('v60');
+    brew.session.start('scaleWeight');
+    expect(isUntold()).toBeFalse();
+  });
+
+  it('put right after the shot can be taken back like any other', () => {
+    const stand = { name: 'stand', archived: false, config: { uuid: 'stand' } };
+    const methods = [espresso(), v60({ tools: [stand] } as never)];
+    const brew = new HeldBrew(
+      { by: 'method', method: 'v60' },
+      kitchen({ methods }),
+    );
+    brew.editor.put('method_of_preparation_tool', {
+      method_of_preparation_tools: ['stand'],
+    });
+    brew.brews({ water: 250 });
+
+    brew.editor.chooseMethod('espresso');
+    expect(changed(brew)).toBe('method: method_of_preparation_tool emptied');
+
+    expect(brew.editor.undoChoice()).toBeTrue();
+    const { values } = brew.state.entry().draft;
+    expect(values.method_of_preparation).toBe('v60');
+    expect(values.method_of_preparation_tools).toEqual(['stand']);
+    expect(brew.text('brew_quantity')).toBe('250');
+  });
+
   it('of several beans changes the first one, or only the one of its place', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
 
@@ -538,13 +583,36 @@ describe('a choice in the form of a brew', () => {
     expect(written(brew.state.entry())).toBe(
       'brazil, espresso, niche: 13, 8 g, 93 °C',
     );
-    expect(changed(brew)).toBe('bean: grind_size changed');
+    expect(changed(brew)).toBe(
+      'bean: grind_size changed, grind_weight changed',
+    );
 
     // Nothing follows a second bean, so the last choice is not that of the first any more.
     brew.editor.addBean('kenya');
     expect(changed(brew)).toBeUndefined();
     brew.editor.undoChoice();
     expect(brew.state.entry().draft.values.bean).toBe('brazil');
+  });
+
+  it('of several beans takes one out, whose dose is back with "Undo"', () => {
+    for (const [at, without] of [
+      [0, 'brazil, espresso, niche: 13, 8 g, 93 °C'],
+      [1, 'kenya, espresso, niche: 14, 10 g, 93 °C'],
+    ] as const) {
+      const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+      brew.editor.addBean('brazil');
+      brew.editor.type('grind_weight', '10', 0);
+      brew.editor.type('grind_weight', '8', 1);
+      const both = written(brew.state.entry());
+
+      brew.editor.removeBean(at);
+      expect(written(brew.state.entry())).toBe(without);
+      expect(changed(brew)).toContain('grind_weight changed');
+
+      brew.editor.undoChoice();
+      expect(written(brew.state.entry())).toBe(both);
+      TestBed.resetTestingModule();
+    }
   });
 });
 
@@ -644,6 +712,34 @@ describe('what a brew has at its machine', () => {
     expect(brew.state.entry().machine?.params).toEqual(
       jasmine.objectContaining({ stopAtWeight: 36 }),
     );
+  });
+
+  it('has its own weight back with the choice that has offered another one', () => {
+    const { PROFILE_P1_CONTROLLING, PROFILE_P2_CONTROLLING } = SanremoYOUMode;
+    const P1 = { selectedMode: PROFILE_P1_CONTROLLING, stopAtWeight: 36 };
+    const brew = openedAt(SANREMO_YOU, P1);
+    const expectChosen = (params: object, stopFrom: string) => {
+      const { machine: at, stopFrom: from } = brew.state.entry();
+      expect(at?.params).toEqual(jasmine.objectContaining(params));
+      expect(from).toBe(stopFrom as typeof from);
+    };
+    brew.editor.setTarget('40');
+
+    brew.editor.chooseBean('brazil');
+    expectChosen({ ...P1, stopAtWeight: 40 }, 'own');
+    brew.editor.takeStartStop();
+    expectChosen(P1, 'last');
+    brew.editor.undoChoice();
+    expectChosen({ ...P1, stopAtWeight: 40 }, 'own');
+
+    // What was chosen at the machine since stays.
+    brew.editor.chooseBean('brazil');
+    const P2 = { ...P1, selectedMode: PROFILE_P2_CONTROLLING };
+    brew.editor.setParams({ ...P2, stopAtWeight: 40 } as never);
+    brew.editor.takeStartStop();
+    const { machine: taken } = brew.state.entry();
+    brew.editor.undoChoice();
+    expect(brew.state.entry().machine).toEqual(taken);
   });
 
   it('is none where the webhook ends the shot, whose weight goes by itself', () => {

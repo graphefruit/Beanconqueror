@@ -18,6 +18,7 @@ import {
   changeSource,
   EarlierBrewSources,
   PreparationSources,
+  type ChosenBeans,
 } from './brew-draft-change-rules';
 import { takenMill } from './brew-draft-mill-rules';
 import { filledFields } from './brew-draft-rules';
@@ -119,7 +120,11 @@ export function firstChoice(sources: ChoiceSources): Choice {
 /** The fields of a brew with this method and grinder; with none yet it has all of a grinder. */
 export function fieldsWith(
   { method_of_preparation, mill }: Partial<Choice>,
-  { settings, methods, mills }: ChoiceSources,
+  {
+    settings,
+    methods,
+    mills,
+  }: Pick<ChoiceSources, 'settings' | 'methods' | 'mills'>,
 ): BrewFieldKey[] {
   return shownFields(
     settings,
@@ -175,7 +180,7 @@ function withItsFields(
  */
 export function chooseBean(
   draft: BrewDraft,
-  beans: Pick<DraftValues, 'bean' | 'bean_parts'>,
+  beans: ChosenBeans,
   sources: ChoiceSources,
 ): BrewDraft {
   return withItsFields(draft, sources, (asks) =>

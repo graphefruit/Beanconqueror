@@ -1,0 +1,9 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+}
+
+button {
+  align-self: flex-start;
+}

@@ -5,6 +5,7 @@ import {
   withBeanAt,
   withBeanWeight,
   withoutBean,
+  type ChooseBeans,
 } from '../brew-entry-beans-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import { draftWith, TAKEN } from './played-brew';
@@ -30,8 +31,8 @@ const BLEND = {
 };
 
 const chooseIn =
-  (draft: ReturnType<typeof draftWith>) =>
-  (beans: Pick<DraftValues, 'bean' | 'bean_parts'>) =>
+  (draft: ReturnType<typeof draftWith>): ChooseBeans =>
+  (beans) =>
     changeBean(draft, beans, {
       index: () => prefillIndex([]),
       openMill: () => undefined,
@@ -107,6 +108,7 @@ describe('the beans of a brew in its form', () => {
     ]);
     // The grind size goes by the first one.
     expect(first.change.of).toBe('bean_type');
+    expect(first.change.entered).toEqual([]);
   });
 
   it('are one with both weights where the same is chosen twice', () => {
@@ -133,25 +135,36 @@ describe('the beans of a brew in its form', () => {
     });
   });
 
-  it('are less with one that is taken out, whose dose goes', () => {
-    const draft = draftWith(BLEND);
+  it('are less with one that is taken out, and its dose goes along with the choice', () => {
+    for (const [at, bean, grams] of [
+      [1, 'kenya', 10],
+      [0, 'brazil', 8],
+    ] as const) {
+      const draft = draftWith(BLEND, { grind_weight: TAKEN });
 
-    expect(beansOf(withoutBean(draft, 1, never).values)).toEqual({
-      bean: 'kenya',
-      bean_parts: undefined,
-      grind_weight: 10,
-      bean_weight_in: 0,
-    });
+      const next = withoutBean(draft, at, chooseIn(draft));
 
-    const { values, change } = withoutBean(draft, 0, chooseIn(draft));
-
-    expect(beansOf(values)).toEqual({
-      bean: 'brazil',
-      bean_parts: undefined,
-      grind_weight: 8,
-      bean_weight_in: 0,
-    });
-    expect(change.of).toBe('bean_type');
+      expect(beansOf(next.values)).toEqual({
+        bean,
+        bean_parts: undefined,
+        grind_weight: grams,
+        bean_weight_in: 0,
+      });
+      expect(next.change).toEqual({
+        of: 'bean_type',
+        fields: [
+          {
+            field: 'grind_weight',
+            became: 'changed',
+            before: { grind_weight: 18 },
+            after: { grind_weight: grams },
+          },
+        ],
+        entered: [],
+        before: draft,
+      });
+      expect(next.origins.grind_weight).toEqual({ kind: 'own' });
+    }
     // A brew does not go without any.
     const single = draftWith({ bean: 'kenya' });
     expect(withoutBean(single, 0, never)).toBe(single);

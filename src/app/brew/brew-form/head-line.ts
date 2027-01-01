@@ -18,12 +18,24 @@ export interface HeadLine extends SourceLine {
   readonly isRecording?: boolean;
 }
 
+/** What a form waits for as it saves its brew: the log of the machine, or the storage. */
+export type SaveWait = 'log' | 'storage';
+
+export const SAVE_WAITS: Readonly<Record<SaveWait, string>> = {
+  log: 'BREW_SAVE.READS_LOG',
+  storage: 'BREW_SAVE.RUNS',
+};
+
 export interface HeadLineFacts {
   readonly entry: BrewEntry;
   readonly state: BrewState;
   /** Those that the brew has, see `shownFields()`. */
   readonly fields: readonly BrewFieldKey[];
   readonly isLiveOpen: boolean;
+  /** There is an earlier brew with its method, whose values it could have. */
+  readonly hasEarlier: boolean;
+  /** What it waits for as it is saved, once that takes some time. */
+  readonly waitsFor?: SaveWait;
   /** When the brew was put aside as a draft, in unix seconds. */
   readonly keptAt?: number;
 }
@@ -43,11 +55,17 @@ const DOING: Readonly<
 
 /**
  * Before the brew where the values come from; as long as it is under way what goes on, and the way
- * into its live view; and afterwards when it was made, which can be put right for a stored one.
- * Empty where there is nothing to say.
+ * into its live view; and afterwards when it was made, which can be put right for a stored one. As
+ * it is saved what that waits for. Empty where there is nothing to say.
  */
 export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
-  const { entry, state, isLiveOpen, keptAt } = facts;
+  const { entry, state, isLiveOpen, waitsFor, keptAt } = facts;
+  if (waitsFor) {
+    return {
+      text: words.t(SAVE_WAITS[waitsFor]),
+      ...(waitsFor === 'log' && { short: words.t('BREW_SAVE.READS_LOGS') }),
+    };
+  }
   const doing = DOING[state.phase === 'waiting' ? state.for : state.phase];
   if (doing) {
     return isLiveOpen ? {} : liveLine(doing, state.phase === 'running', words);
@@ -63,9 +81,13 @@ export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
     return madeAt ? { text: whenText(madeAt, words) } : {};
   }
   const line = sourceLine(entry, words, keptAt);
-  return line.text || line.without
+  if (!line.text && !line.without) {
+    return {};
+  }
+  // Without a text nothing was filled in that could be cleared.
+  return line.text || facts.hasEarlier
     ? { ...line, leadsTo: { do: 'open', sheet: 'sources' } }
-    : {};
+    : line;
 }
 
 function liveLine(

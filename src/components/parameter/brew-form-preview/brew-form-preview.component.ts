@@ -16,7 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
-import { CARD_HEADS } from '../../../stores/brews/brew-card-heads';
+import { cardHead } from '../../../stores/brews/brew-card-heads';
 import { boxLabel, shownFields } from '../../../stores/brews/brew-field-rules';
 import {
   BREW_FIELDS,
@@ -28,7 +28,7 @@ import { formPreview } from '../../../stores/brews/brew-form-preview-rules';
 import { TakeOver } from '../../../stores/brews/brew-takeover-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
-import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { StarRatingComponent } from '../../ui/star-rating/star-rating.component';
 import { exampleSaid, FieldExample, presetText } from '../brew-field-examples';
@@ -129,7 +129,7 @@ export class BrewFormPreviewComponent {
       head: head.map((row) => row.map(boxOf)),
       cards: cards.map(({ card, fields }) => ({
         id: `brew-field-preview-${card}`,
-        ...CARD_HEADS[card],
+        ...cardHead(card, fields),
         rating: fields.includes('rating')
           ? { ...boxOf('rating'), stars: Number(exampleOf('rating').value) }
           : undefined,

@@ -967,6 +967,34 @@ describe('UIToast', () => {
       expect(dismiss).not.toHaveBeenCalled();
     });
 
+    it('stands above what is there as it is shown, where a function says so', async () => {
+      const uiToast = createService();
+      const foot = (height: number) => {
+        const element = document.createElement('div');
+        element.style.cssText = `position: fixed; inset: auto 0 0; height: ${height}px`;
+        document.body.append(element);
+        return element;
+      };
+      const before = foot(150);
+      let now = before;
+
+      try {
+        void uiToast.showUndoToast('RESET_DONE', undefined, {
+          above: () => now,
+        });
+        // The page draws its foot anew right after the call.
+        now = foot(210);
+        await drainMicrotasks();
+
+        expect(toasts[0].style.getPropertyValue('--bq-toast-bottom')).toBe(
+          '222px',
+        );
+      } finally {
+        before.remove();
+        now.remove();
+      }
+    });
+
     it('shows no toast for a screen that is already closed', async () => {
       const uiToast = createService();
       const injector = createEnvironmentInjector(

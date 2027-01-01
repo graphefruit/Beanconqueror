@@ -23,6 +23,7 @@ import { StepperComponent } from '../stepper.component';
   template: `<div [style.width.px]="width()" [dir]="dir()">
     <app-stepper
       [big]="big()"
+      [holds]="holds()"
       label="Stopp bei Gewicht"
       [source]="source()"
       unit="g"
@@ -45,6 +46,7 @@ class HostComponent {
   public readonly width = signal(358);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly big = signal(true);
+  public readonly holds = signal(false);
   public readonly source = signal('Je Bohne · P1');
   public readonly weight = signal<number | null>(36);
   public readonly off = signal<boolean | null>(null);
@@ -139,7 +141,10 @@ describe('StepperComponent large', () => {
       box,
     );
     expect(find('.name').textContent.trim()).toBe('Stopp bei Gewicht');
-    expect(find('.source').textContent.trim()).toBe('Je Bohne · P1');
+    // The dot is drawn, and heard as a comma.
+    expect(find('.source').textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Je Bohne, P1',
+    );
     expect(name.top).toBeGreaterThanOrEqual(number.bottom);
     expect(source.top).toBeGreaterThanOrEqual(name.bottom - 1);
     // All of it in the middle between the two keys.
@@ -147,6 +152,25 @@ describe('StepperComponent large', () => {
     for (const part of [number, name, source]) {
       expect(middle(part)).toBeCloseTo(middle(box('app-stepper')), 0);
     }
+  });
+
+  it('has no dot at the end of a line where the source takes two', async () => {
+    const [first, second] = [...find('.source').querySelectorAll('.part')].map(
+      (part) => part.getBoundingClientRect(),
+    );
+    expect(second.top).toBe(first.top);
+
+    document.documentElement.style.fontSize = '200%';
+    host.width.set(288);
+    host.source.set('Wie zuletzt · Platz 12');
+    await render();
+    const [above, below] = [...find('.source').querySelectorAll('.part')].map(
+      (part) => part.getBoundingClientRect(),
+    );
+    expect(below.top).toBeGreaterThan(above.top);
+    // Each of the two in the middle, so nothing stands behind the first.
+    const middle = ({ left, width }: DOMRect) => left + width / 2;
+    expect(Math.abs(middle(above) - middle(below))).toBeLessThan(12);
   });
 
   it('leaves the source out where nobody says it', async () => {
@@ -160,9 +184,11 @@ describe('StepperComponent large', () => {
   it('says name, unit and source with the field, and a tap on the name goes into it', () => {
     expect(field().getAttribute('aria-label')).toBe('Stopp bei Gewicht, Gramm');
     expect(
-      document.getElementById(field().getAttribute('aria-describedby'))
-        .textContent,
-    ).toBe('Je Bohne · P1');
+      document
+        .getElementById(field().getAttribute('aria-describedby'))
+        .textContent.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('Je Bohne, P1');
     expect(keys()[1].getAttribute('aria-label')).toBe(
       'Stopp bei Gewicht 36 Gramm, erhöhen',
     );
@@ -411,6 +437,23 @@ describe('StepperComponent large', () => {
     uninstallFakeClock();
   });
 
+  it('goes on while a key is held down also in a row, where its scale is long', async () => {
+    host.big.set(false);
+    host.holds.set(true);
+    host.weight.set(198);
+    await render();
+    installFakeClock();
+    keys()[1].dispatchEvent(
+      new PointerEvent('pointerdown', { isPrimary: true, button: 0 }),
+    );
+    await advance(2000);
+    keys()[1].dispatchEvent(new PointerEvent('pointerup'));
+    await advance(0);
+    uninstallFakeClock();
+
+    expect(host.weight()).toBe(200);
+  });
+
   it('is the stepper of every other place without it', async () => {
     host.big.set(false);
     await render();
@@ -447,6 +490,7 @@ const CLOCK: StepperNotation = {
   template: `<app-stepper
     big
     label="nach dem Start"
+    [said]="said()"
     [notation]="clock"
     [min]="1"
     [max]="600"
@@ -460,6 +504,7 @@ const CLOCK: StepperNotation = {
 })
 class TimeHostComponent {
   protected readonly clock = CLOCK;
+  public readonly said = signal<string | undefined>(undefined);
   public readonly time = signal<number | null>(59);
   public readonly start = signal<number | null>(null);
   public readonly off = signal<boolean | null>(null);
@@ -515,6 +560,21 @@ describe('StepperComponent with a notation of its own', () => {
     expect(field().value).toBe('1:00');
     expect(fixture.componentInstance.heard).toEqual([
       'nach dem Start 60 Sekunden',
+    ]);
+  });
+
+  it('has another name for a screen reader, where the shown one goes on from a title', async () => {
+    fixture.componentInstance.said.set('Erster Tropfen');
+    await render();
+    const more = element().querySelectorAll('button')[1];
+    expect(more.ariaLabel).toBe('Erster Tropfen 59 Sekunden, erhöhen');
+    expect(field().ariaLabel).toBe('Erster Tropfen');
+    expect(element().querySelector('.name').textContent).toBe('nach dem Start');
+
+    more.click();
+    await render();
+    expect(fixture.componentInstance.heard).toEqual([
+      'Erster Tropfen 60 Sekunden',
     ]);
   });
 

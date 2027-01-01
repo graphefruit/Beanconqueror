@@ -142,6 +142,9 @@ export async function openChosen<T>(
     />
     <ion-content>
       <app-sheet-edge />
+      @if (intro()) {
+        <p class="intro">{{ intro() | translate }}</p>
+      }
       <ion-radio-group
         [value]="value()"
         [attr.aria-label]="title()"
@@ -210,6 +213,14 @@ export async function openChosen<T>(
       display: block;
     }
 
+    .intro {
+      margin: 0;
+      padding: var(--bq-space-2) var(--bq-gutter);
+      line-height: var(--bq-leading-caption);
+      hyphens: manual;
+      color: var(--bq-text-secondary);
+    }
+
     /* A sheet keeps its rows 12 below its head, a page 16. */
     ion-radio-group > div:first-child > ion-list.bq-rows {
       margin-top: var(--bq-space-3);
@@ -239,6 +250,8 @@ export class ChoiceSheetComponent<T> {
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** The chosen value. */
   public readonly value = input<T>();
+  /** What there is to know before one chooses; a text key or text. */
+  public readonly intro = input('');
   /** A row below the values that closes the sheet with `LINK_ROLE`. */
   public readonly link = input<ChoiceLink>();
 

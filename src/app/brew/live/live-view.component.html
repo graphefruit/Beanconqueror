@@ -1,0 +1,89 @@
+<ng-template #numbers let-brief>
+  <app-live-plate
+    [brief]="brief"
+    [layout]="layout()"
+    [sources]="sources()"
+    [state]="state()"
+    [target]="target()"
+    [dose]="dose()"
+    [result]="result()"
+    [names]="names()"
+    [curves]="curves()"
+    [warnings]="warnings()"
+    [offers]="offers()"
+    (pressed)="told.emit({ do: 'press', action: $event })"
+  />
+</ng-template>
+<div class="ground" aria-hidden="true"></div>
+<app-header [title]="title()">
+  <app-header-button
+    header-slot="start"
+    icon="chevron-back-outline"
+    buttonClass=""
+    [ariaLabel]="'LIVE.BACK' | translate"
+    (clicked)="closed.emit()"
+  />
+  @if (parts() !== 'clock') {
+    <app-header-button
+      header-slot="end"
+      icon="options-outline"
+      buttonClass=""
+      hasPopup="dialog"
+      [ariaLabel]="'LIVE.VIEW' | translate"
+      (clicked)="told.emit({ do: 'open', sheet: 'view' })"
+    />
+  }
+  @if (parts() === 'chart') {
+    <ng-container
+      ngProjectAs="[header-line]"
+      [ngTemplateOutlet]="numbers"
+      [ngTemplateOutletContext]="{ $implicit: true }"
+    />
+  }
+</app-header>
+@if (parts() !== 'chart') {
+  <div #panel class="panel bq-on-head">
+    <ng-container
+      [ngTemplateOutlet]="numbers"
+      [ngTemplateOutletContext]="{ $implicit: false }"
+    />
+  </div>
+}
+@if (hasChart()) {
+  <div class="graph" [class.beside-camera]="camera()">
+    <app-live-chart
+      [buffer]="buffer()"
+      [reference]="reference()"
+      [marks]="marks()"
+      [viewport]="viewport()"
+      [suppliers]="suppliers()"
+      [method]="method()"
+      [(switched)]="switched"
+      [paused]="rests()"
+      (click)="told.emit({ do: 'graphOnly' })"
+    />
+    @if (asksForReference()) {
+      <button
+        type="button"
+        class="reference bq-outline-pill bq-outline-pill-words"
+        aria-haspopup="dialog"
+        (click)="told.emit({ do: 'open', sheet: 'reference' })"
+      >
+        <span>{{ 'CHOOSE_REFERENCE_GRAPH' | translate }}</span
+        ><ion-icon
+          name="chevron-forward-outline"
+          aria-hidden="true"
+          [flipRtl]="true"
+        />
+      </button>
+    }
+    @if (camera()) {
+      <div
+        class="camera"
+        role="img"
+        [id]="cameraPlace"
+        [attr.aria-label]="'LIVE.CAMERA_PICTURE' | translate"
+      ></div>
+    }
+  </div>
+}

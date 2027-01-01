@@ -151,6 +151,17 @@ describe('ChoiceSheetComponent', () => {
     expect(element().querySelectorAll('ion-radio-group').length).toBe(1);
   });
 
+  it('says first what there is to know, and only where there is something', () => {
+    expect(element().querySelector('.intro')).toBeNull();
+
+    fixture.componentRef.setInput('intro', 'HINT_KEY');
+    fixture.detectChanges();
+
+    expect(element().querySelector('.intro')?.textContent.trim()).toBe(
+      'Easy on the eyes',
+    );
+  });
+
   it('shows no row below the values without a link', () => {
     expect(element().querySelectorAll('ion-list').length).toBe(1);
   });

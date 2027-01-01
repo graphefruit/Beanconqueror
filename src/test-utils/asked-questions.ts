@@ -12,7 +12,10 @@ interface Asked {
  * The questions that a form asks in a sheet, in the place of Ionic's ModalController: each stands
  * until it is answered, closed, or over. Any other sheet closes at once with what is `chosen`.
  */
-export class AskedQuestions implements Pick<ModalController, 'create'> {
+export class AskedQuestions implements Pick<
+  ModalController,
+  'create' | 'getTop'
+> {
   private open: Asked | undefined;
 
   /** The other sheets, as they were opened. */
@@ -37,6 +40,15 @@ export class AskedQuestions implements Pick<ModalController, 'create'> {
     return this.open?.options;
   }
 
+  /** The next of the other sheets. The file of one loads with the first tap on its key. */
+  public async nextSheet(): Promise<ModalOptions> {
+    const before = this.sheets.length;
+    for (let i = 0; i < 40 && this.sheets.length === before; i++) {
+      await this.heard();
+    }
+    return this.sheets[before];
+  }
+
   /** By the text of the answer. */
   public answer(text: string): Promise<void> {
     const answers = this.open?.question.answers ?? [];
@@ -53,6 +65,11 @@ export class AskedQuestions implements Pick<ModalController, 'create'> {
   public close(): Promise<void> {
     this.open.close();
     return this.heard();
+  }
+
+  /** A question goes by itself, so none is told here. */
+  public getTop(): Promise<HTMLIonModalElement | undefined> {
+    return Promise.resolve(undefined);
   }
 
   public create(options: ModalOptions): Promise<HTMLIonModalElement> {

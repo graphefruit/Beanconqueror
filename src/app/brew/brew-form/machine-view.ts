@@ -1,12 +1,8 @@
 import type { BrewBarLabel } from '../../../interfaces/brew/brew-bar';
-import type { BrewEntry } from '../../../stores/brews/brew-entry';
+import { sentenceText, type Sentence } from '../../../interfaces/i18n/sentence';
 import type { DeviceWords } from '../../../stores/brews/device-text';
-import type {
-  MachineFace,
-  MachineFacts,
-  MachineLine,
-} from '../machines/machine-face';
-import { MACHINE_FACES } from '../machines/machine-faces';
+import type { ChosenLine, MachineLine } from '../machines/machine-face';
+import { isAway, type ShownMachine } from './shown-machine';
 
 /** What the machine of a brew shows in the form, each left out where it shows nothing. */
 export interface MachineView {
@@ -17,24 +13,59 @@ export interface MachineView {
   readonly startLabel?: BrewBarLabel;
 }
 
-/**
- * By the kind of machine that the brew has chosen something at, which can be another one than its
- * method has by now.
- */
-export function machineView(
-  { machine }: Pick<BrewEntry, 'machine'>,
-  at: MachineFacts,
-  words: DeviceWords,
-): MachineView {
-  const face = MACHINE_FACES[machine?.type as keyof typeof MACHINE_FACES] as
-    Partial<MachineFace<unknown>> | undefined;
-  const params: unknown = machine?.params;
-  const line = face?.line?.(params, at, words);
-  const title = face?.title?.(params, at, words);
-  const startLabel = face?.startWord?.(params, at);
+/** The same for each kind of machine, with what is special to it from its face. */
+export function machineView(at: ShownMachine, words: DeviceWords): MachineView {
+  const { chosen, name, face, methodName, facts } = at;
+  if (!name) {
+    return {};
+  }
+  const program =
+    chosen && !isAway(at)
+      ? face.program?.(chosen.params, facts, words)
+      : undefined;
+  const startLabel =
+    chosen && facts.connected
+      ? face.startWord?.(chosen.params, facts)
+      : undefined;
   return {
-    ...(line && { line }),
-    ...(title && { title }),
+    line: lineOf(at, words),
+    ...(program && { title: `${methodName} · ${program}` }),
     ...(startLabel && { startLabel }),
   };
+}
+
+function lineOf(at: ShownMachine, words: DeviceWords): MachineLine {
+  const { name, stands } = at;
+  const { title, below } = chosenLine(at, words);
+  const state = stands?.state ?? '';
+  return {
+    title,
+    below,
+    state,
+    warn: isAway(at),
+    // Whose row it is, and then the words of that in one piece.
+    said: spoken([title === name ? '' : name, title, below, state]),
+  };
+}
+
+function chosenLine(at: ShownMachine, words: DeviceWords): ChosenLine {
+  const { chosen, name, face, facts } = at;
+  if (isAway(at)) {
+    return { title: name, below: words.t('BREW_MACHINE.BY_HAND') };
+  }
+  return (
+    (chosen && face.line?.(chosen.params, facts, words)) ?? {
+      title: name,
+      below: '',
+    }
+  );
+}
+
+/** A dot is not heard, so there is a comma for each. */
+function spoken(parts: readonly Sentence[]): string {
+  return parts
+    .map(sentenceText)
+    .filter((text) => text !== '')
+    .join(', ')
+    .replaceAll(' · ', ', ');
 }

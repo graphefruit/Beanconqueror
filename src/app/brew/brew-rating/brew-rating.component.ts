@@ -37,7 +37,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIHelper } from '../../../services/uiHelper';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { rangePin } from '../../../stores/core/number-text';
-import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({

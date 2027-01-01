@@ -26,6 +26,7 @@ describe('A brew repeated in its form and saved', () => {
       roaster: [{ brew_id: config.uuid, bean: 'Kenya' }],
       asked: ['Kenya'],
       statistics: [
+        'ADD',
         'CUSTOM_PARAMETERS',
         'PARAMETER_USED_Lever',
         'ADD_FINISH',

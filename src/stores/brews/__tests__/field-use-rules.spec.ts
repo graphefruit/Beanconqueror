@@ -179,21 +179,27 @@ describe('what helps to fill in a field', () => {
     }
   });
 
-  it('is the refractometer once the brew is over', () => {
+  it('is the refractometer once the brew is over, or before one that nobody weighs', () => {
     for (const state of [DONE, LOADED]) {
-      expect(offering('refractometer', { inReach, state })).toEqual(['tds']);
+      expect(
+        offering('refractometer', { inReach, state, sources: WEIGHED }),
+      ).toEqual(['tds']);
       expect(offering('refractometer', { state })).toEqual([]);
     }
-    expect(offering('refractometer', { inReach })).toEqual([]);
+    // Whoever writes a brew down by hand never taps "Start".
+    expect(offering('refractometer', { inReach })).toEqual(['tds']);
+    expect(offering('refractometer', { inReach, sources: WEIGHED })).toEqual(
+      [],
+    );
   });
 
-  it('are the calculators for the result, once there is one or where nobody weighs it', () => {
-    for (const [tool, key] of [
+  it('are the calculators and the units for the result, once there is one or where nobody weighs it', () => {
+    for (const [tool, ...keys] of [
       ['brixCalculator', 'tds'],
-      ['amountCalculator', 'brew_beverage_quantity'],
+      ['amounts', 'brew_quantity', 'brew_beverage_quantity'],
     ] as const) {
-      expect(offering(tool, { state: DONE, sources: WEIGHED })).toEqual([key]);
-      expect(offering(tool, {})).toEqual([key]);
+      expect(offering(tool, { state: DONE, sources: WEIGHED })).toEqual(keys);
+      expect(offering(tool, {})).toEqual(keys);
       expect(offering(tool, { sources: WEIGHED })).toEqual([]);
       expect(offering(tool, { state: RUNNING })).toEqual([]);
     }
