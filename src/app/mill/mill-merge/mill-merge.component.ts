@@ -36,6 +36,7 @@ import { map } from 'rxjs';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
@@ -89,7 +90,7 @@ interface Row {
 @Component({
   selector: 'app-mill-merge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   imports: [
     BusyMarkComponent,
     OneLineDirective,
@@ -204,7 +205,7 @@ interface Row {
           }
         }
         @case (3) {
-          <div class="bq-card result">
+          <div class="bq-card bq-form-card result">
             <ul role="list" class="preview">
               @for (line of preview(); track $index) {
                 <li>{{ line }}</li>
@@ -212,17 +213,19 @@ interface Row {
             </ul>
             <p class="lead">{{ 'MILL_MERGE_BACKUP_NOTE' | translate }}</p>
           </div>
-          <div role="status">
-            @if (busy()) {
-              <p class="bq-card bq-busy-line busy">
-                <app-busy-mark />
-                {{ 'MILL_MERGE_BUSY' | translate }}
-              </p>
+          <div class="outcome">
+            <div role="status">
+              @if (busy()) {
+                <p class="bq-card bq-form-card bq-busy-line busy">
+                  <app-busy-mark />
+                  {{ 'MILL_MERGE_BUSY' | translate }}
+                </p>
+              }
+            </div>
+            @if (failure(); as key) {
+              <p class="lead failure" role="alert">{{ key | translate }}</p>
             }
           </div>
-          @if (failure(); as key) {
-            <p class="lead failure" role="alert">{{ key | translate }}</p>
-          }
         }
       }
     </ion-content>
@@ -261,6 +264,7 @@ export class MillMergeComponent {
   /** The grinder the wizard was opened from: preselected as main grinder. */
   public readonly target = input<string | undefined>(undefined);
 
+  protected readonly large = largeTextOfApp();
   protected readonly step = signal<Step>(1);
   private readonly picked = signal<string | undefined>(undefined);
   /** The ticked grinders, each with the name of its burrs. */

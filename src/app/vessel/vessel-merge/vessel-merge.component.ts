@@ -24,6 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import {
   setSheetDismissible,
@@ -87,7 +88,14 @@ interface Row {
       color: var(--bq-text-secondary);
     }
 
-    .into {
+    /* The room of ×, which goes while it merges, or the lines would break anew. */
+    .busy-head {
+      padding-inline-end: calc(
+        var(--bq-touch-target) + var(--bq-space-1) * 2.5
+      );
+    }
+
+    .into:not(.lead) {
       margin: 0;
     }
 
@@ -99,6 +107,11 @@ interface Row {
 
     .lead {
       margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+    }
+
+    /* As high as the line with the bean, which comes in its place. */
+    .preview {
+      min-height: var(--bq-row-height);
     }
 
     .lead.failure {
@@ -127,13 +140,21 @@ interface Row {
   template: `
     <app-sheet-head
       [title]="'VESSEL.MERGE' | translate"
+      [class.busy-head]="busy()"
       [closable]="!busy()"
       (closed)="close()"
     >
-      <p class="into">{{ into() }}</p>
+      @if (!large()) {
+        <p class="into">{{ into() }}</p>
+      }
     </app-sheet-head>
     <ion-content>
       <app-sheet-edge />
+      <!-- At large text a long name and the note would leave no room for the list
+           between them, so they roll with it. -->
+      @if (large()) {
+        <p class="lead into">{{ into() }}</p>
+      }
       <h2 id="vessel-merge-sources" class="question">{{ question() }}</h2>
       <p class="lead">{{ 'VESSEL.MERGE_SOURCES_HINT' | translate }}</p>
       <ion-list
@@ -170,14 +191,19 @@ interface Row {
       @if (failure(); as key) {
         <p class="lead failure" role="alert">{{ key | translate }}</p>
       }
+      @if (large()) {
+        <p class="lead note">{{ 'VESSEL.MERGE_NOTE' | translate }}</p>
+      }
     </ion-content>
     <ion-footer class="ion-no-border">
       <div class="bq-btnline">
-        <app-button-hint
-          class="lead"
-          button="vessel-merge-go"
-          [text]="'VESSEL.MERGE_NOTE' | translate"
-        />
+        @if (!large()) {
+          <app-button-hint
+            class="lead"
+            button="vessel-merge-go"
+            [text]="'VESSEL.MERGE_NOTE' | translate"
+          />
+        }
         <ion-button
           id="vessel-merge-go"
           class="bq-primary"
@@ -202,6 +228,7 @@ export class VesselMergeComponent {
   /** The vessel the sheet was opened from: it stays. */
   public readonly target = input.required<string>();
 
+  protected readonly large = largeTextOfApp();
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly busy = signal(false);
   protected readonly failure = signal<string | undefined>(undefined);

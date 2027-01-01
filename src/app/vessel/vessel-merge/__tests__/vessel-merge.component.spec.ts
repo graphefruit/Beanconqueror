@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
@@ -262,6 +263,22 @@ describe('VesselMergeComponent', () => {
         .querySelector('ion-footer app-button-hint.lead')
         ?.getAttribute('aria-hidden'),
     ).toBe('true');
+  });
+
+  it('lets the name and the note roll with the list at large text, so that it has room', async () => {
+    try {
+      document.documentElement.style.fontSize = '200%';
+      refreshTextScale(document);
+      await show();
+
+      expect(text('ion-content .into')).toMatch(/^Carafe · 238\s?g$/);
+      expect(element().querySelector('app-sheet-head .into')).toBeNull();
+      expect(text('ion-content .note')).toBe('VESSEL.MERGE_NOTE');
+      expect(text('ion-footer')).toBe('VESSEL.MERGE_GO');
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('closes without merging', async () => {
