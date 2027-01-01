@@ -1,12 +1,20 @@
 import {
+  afterNextRender,
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   input,
+  signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
 
+import { refitOnResize } from '../../../classes/angular/refit-on-resize';
+import { appTextScale } from '../../../classes/angular/text-scale';
 import { largeTextOfApp } from '../cell-grid/large-text';
 
 let nextId = 0;
@@ -16,7 +24,7 @@ let nextId = 0;
  * heading, "Rezept" or "Mahlen", with a sign before the words if given: a region named by
  * the heading, so a screen reader can jump from group to group. What it holds as `rows`
  * goes from edge to edge below a line and brings its own padding. A `single` value stands at
- * the end of the line of the heading, or below it where both do not fit.
+ * the end of the line of the heading; where both do not fit it is a group as any other.
  */
 @Component({
   selector: 'app-detail-group',
@@ -25,7 +33,7 @@ let nextId = 0;
   host: {
     '[class.bq-large]': 'large()',
     '[class.rows]': 'rows()',
-    '[class.single]': 'single()',
+    '[class.single]': 'single() && !wraps()',
   },
   styles: `
     /* The values it holds stand 14 below each other, a text 16/600, a number 19/600 and
@@ -84,14 +92,14 @@ let nextId = 0;
     }
   `,
   template: `
-    <section class="bq-section-card" [attr.aria-labelledby]="headingId">
+    <section #card class="bq-section-card" [attr.aria-labelledby]="headingId">
       <h3 class="bq-section-head" [id]="headingId">
         @if (icon()) {
           <ion-icon [name]="icon()" aria-hidden="true" />
         }
         <span>{{ heading() }}</span>
       </h3>
-      <div [class.bq-section-body]="!rows()"><ng-content /></div>
+      <div #body [class.bq-section-body]="!rows()"><ng-content /></div>
     </section>
   `,
 })
@@ -105,4 +113,42 @@ export class DetailGroupComponent {
   protected readonly large = largeTextOfApp();
 
   protected readonly headingId = `detail-group-${nextId++}`;
+
+  private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+  private readonly textScale = appTextScale();
+  /** The single value did not fit beside the heading when last measured. */
+  protected readonly wraps = signal(false);
+
+  public constructor() {
+    const fit = () => this.fit();
+    afterRenderEffect(() => {
+      this.heading();
+      this.single();
+      this.textScale();
+      untracked(fit);
+    });
+    refitOnResize(this.card, fit);
+    // The value it holds may change too.
+    refitOnResize(this.body, fit);
+    afterNextRender(() => {
+      void document.fonts?.ready.then(fit);
+    });
+  }
+
+  private fit(): void {
+    if (!this.single()) {
+      return;
+    }
+    const card = this.card().nativeElement;
+    const host = card.parentElement;
+    const wasSingle = host.classList.contains('single');
+    host.classList.add('single');
+    const heading = card.firstElementChild.getBoundingClientRect();
+    const wraps =
+      heading.height > 0 &&
+      this.body().nativeElement.getBoundingClientRect().top >= heading.bottom;
+    host.classList.toggle('single', wasSingle);
+    this.wraps.set(wraps);
+  }
 }
