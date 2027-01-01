@@ -17,13 +17,13 @@ import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { StepButtonsComponent } from '../../../../components/ui/step-buttons/step-buttons.component';
 import type { Told } from '../told';
 import { EarlierGrindsComponent } from './earlier-grinds.component';
 import type { GrindView } from './grind-view';
 import { hasEarlier, typedGrind } from './grind-view-rules';
 import { isMissing } from './plate-number-rules';
 import { PlateValueComponent } from './plate-value.component';
-import { StepButtonsComponent } from './step-buttons.component';
 
 let nextId = 0;
 

@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Agrega un nombre",
             "NOTES": "Agrega notas a tu molino"
         }
     },
@@ -1744,5 +1743,6 @@
         "PREDICTIVE_MODE_TOOLTIP": "En lugar deparar la extracción exactamente en el peso objetivo, la aplicación estima parar ligeramente antes para compensar el goteo. El tiempo de anticipación se aprende automáticamente a lo largo de los disparos: si se establece en 36 g, el primer disparo lanza 38 g, el siguiente unos 37 g, y así sucesivamente hasta finalmente conseguir los 36 g."
     },
     "PREPARATION_LIST_DATE": "D\u00a0MMM",
-    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY",
+    "FORM_NAME_PLACEHOLDER": "Agrega un nombre"
 }

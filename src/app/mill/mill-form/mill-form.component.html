@@ -1,143 +1,161 @@
 <ion-header>
-  <ion-toolbar class="bq-head">
-    <ion-buttons slot="start">
-      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-    <!-- Not ion-title: the title may wrap. -->
-    <div class="bq-form-title centred">
-      <span id="mill-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ (mill() ? 'EDIT_MILL' : 'MILL_FORM_NEW') | translate }}</span>
-    </div>
-    <ion-buttons slot="end">
-      <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
-    </ion-buttons>
-  </ion-toolbar>
+  <app-header
+    [title]="title() | translate"
+    titleId="mill-form-title"
+    [inPane]="inPane"
+    [class.bq-head-goes-on]="!head().rolled()"
+    [rolled]="head().rolled()"
+    [runningName]="name() || (title() | translate)"
+    (runningPressed)="toTop()"
+  >
+    <ion-button header-slot="start" [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+      <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+    </ion-button>
+    <app-head-save header-slot="end" [busy]="saving()" [done]="saved()" (save)="save()" />
+  </app-header>
 </ion-header>
-<ion-content>
-  <!-- Photos, model and name in one card, each field with its name in it. -->
-  <div class="bq-card top">
-    <photo-add [(data)]="photos" [name]="millForm.name().value()" />
-    <div class="bq-field-group">
-      <button
-        type="button"
-        class="bq-pick"
-        aria-haspopup="dialog"
-        [id]="modelRowId"
-        [attr.aria-label]="('MILL_MODEL' | translate) + ', ' + modelName()"
-        [attr.aria-describedby]="modelTaken() ? 'mill-form-model-taken' : null"
-        (click)="chooseModel()"
-      >
-        <span class="bq-pick-label" aria-hidden="true">{{ 'MILL_MODEL' | translate }}</span>
-        <span class="bq-pick-line" aria-hidden="true">
-          <span class="bq-pick-value">{{ modelName() }}</span>
-        </span>
-        <ion-icon name="chevron-down-outline" aria-hidden="true" />
-      </button>
-      @if (modelTaken()) {
-        <span class="taken" id="mill-form-model-taken">{{ 'MILL_MODEL_TAKEN' | translate }}</span>
-      }
-    </div>
-      <ion-textarea
-        appOneLine
-        labelPlacement="stacked"
-        [label]="'NAME' | translate"
-        class="bq-field"
-        [formField]="millForm.name"
-        [placeholder]="'MILL.PLACE_HOLDER.NAME' | translate"
-        [errorText]="'NAME_REQUIRED' | translate"
-        spellcheck="false"
-        autocapitalize="sentences"
-        required
-      />
-  </div>
-
-  <app-mill-scale
-    #scale
-    [scale]="draft().grind_scale"
-    [fit]="fit()"
-    [dialLabel]="draft().name"
-    [model]="model()"
-    (scaleChange)="setScale($event)"
-    (showUnfit)="showUnfit()"
-  />
-
-  <h2 class="bq-section-title">{{ 'MILL_WHILE_BREWING' | translate }}</h2>
-  <ion-list class="bq-rows" inset>
-    <ion-item>
-      <ion-toggle id="mill-form-speed" justify="space-between" [formField]="millForm.has_adjustable_speed">{{
-        'MILL_SPEED_ADJUSTABLE' | translate
-      }}</ion-toggle>
-    </ion-item>
-    @if (draft().has_adjustable_speed) {
-      <ion-item>
-        <div class="bq-stepper-row">
-          <span class="bq-stepper-label">{{ 'MILL_SPEED_FROM' | translate }}</span>
-          <app-stepper
-            [label]="'MILL_SPEED_FROM' | translate"
-            [value]="draft().speed_range.min"
-            [min]="0"
-            [max]="draft().speed_range.max"
-            [longest]="maxSpeed"
-            [step]="draft().speed_range.step"
-            [unit]="'MILL_SPEED_UNIT' | translate"
-            [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
-            (valueChange)="setSpeed('min', $event)"
-            (announce)="announce($event)"
-          />
-        </div>
-      </ion-item>
-      <ion-item>
-        <div class="bq-stepper-row">
-          <span class="bq-stepper-label">{{ 'MILL_SPEED_TO' | translate }}</span>
-          <app-stepper
-            [label]="'MILL_SPEED_TO' | translate"
-            [value]="draft().speed_range.max"
-            [min]="draft().speed_range.min"
-            [max]="maxSpeed"
-            [step]="draft().speed_range.step"
-            [unit]="'MILL_SPEED_UNIT' | translate"
-            [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
-            (valueChange)="setSpeed('max', $event)"
-            (announce)="announce($event)"
-          />
-        </div>
-      </ion-item>
+<ion-content appHeadTyping #words="headTyping">
+  <app-detail-head ofForm [name]="name() || modelName()" [quiet]="!name()" [lines]="headLines()" [lineRoom]="headRoom()" [typing]="words.typing()">
+    <!-- A new picture is a new element, so that it fades in. -->
+    @for (picture of [cover() ?? drawing()]; track picture) {
+      <app-thumb bqLead class="bq-form-picture" size="form" [icon]="drawing()" [photo]="cover()" />
     }
-    <ion-item>
-      <ion-toggle id="mill-form-timer" justify="space-between" [formField]="millForm.has_timer">{{
-        'MILL_TIMER' | translate
-      }}</ion-toggle>
-    </ion-item>
-  </ion-list>
+  </app-detail-head>
+  <div class="bq-form-sheet">
+    <section class="bq-form-section" aria-labelledby="mill-form-name-title">
+      <h2 class="visually-hidden" id="mill-form-name-title" [attr.aria-level]="sectionLevel">{{ 'BREW_DATA_MILL' | translate }}</h2>
+      <div class="bq-photo-lead">
+        <photo-add [(data)]="photos" [name]="name()" (changed)="cover.set($event[0])" />
+        <button
+          type="button"
+          class="bq-pick"
+          aria-haspopup="dialog"
+          [id]="modelRowId"
+          [attr.aria-label]="'MILL_FORM_MODEL_SCREEN_READER' | translate: { modelName: modelName() }"
+          [attr.aria-describedby]="modelTaken() ? 'mill-form-model-taken' : null"
+          (click)="chooseModel()"
+        >
+          <span class="bq-pick-label" aria-hidden="true">{{ 'MILL_MODEL' | translate }}</span>&ngsp;
+          <span class="bq-pick-line" aria-hidden="true"><span class="bq-pick-value">{{ modelName() }}</span></span>
+          <ion-icon name="chevron-down-outline" aria-hidden="true" />
+        </button>
+      </div>
+      @if (modelTaken()) {
+        <p class="taken" id="mill-form-model-taken">{{ 'MILL_MODEL_TAKEN' | translate }}</p>
+      }
+      <app-cell
+        id="mill-form-name"
+        label="NAME"
+        kind="text"
+        [terms]="true"
+        [placeholder]="'FORM_NAME_PLACEHOLDER' | translate"
+        [error]="nameMissing() ? 'NAME_REQUIRED' : ''"
+        [formField]="millForm.name"
+      />
+    </section>
 
-  @if (showBurrs()) {
-    <h2 class="bq-section-title" id="mill-burrs-title" tabindex="-1">{{ 'MILL_BURRS' | translate }}</h2>
-    <app-mill-burrs
-      [mill]="burrMill()"
-      [storedIds]="storedIds()"
-      [uses]="uses()"
-      [hasBrews]="hasBrews()"
-      [opened]="openedBurr()"
-      (burrsChange)="setBurrs($event)"
+    <app-mill-scale
+      #scale
+      [scale]="draft().grind_scale"
+      [fit]="fit()"
+      [model]="model()"
+      [editing]="!!mill()"
+      [headingLevel]="sectionLevel"
+      (scaleChange)="setScale($event)"
+      (showUnfit)="showUnfit()"
     />
-  } @else if (mill()) {
-    <div class="bq-card more">
-      <app-more-row label="MILL_MORE_FIELDS" [summary]="['MILL_BURRS' | translate]" (expandedChange)="showMore()" />
-    </div>
-  }
 
-  <h2 class="bq-section-title">{{ 'MILL_NOTE' | translate }}</h2>
-  <div class="bq-card">
-    <ion-textarea
-      class="bq-field"
-      [attr.aria-label]="'MILL_NOTE' | translate"
-      [formField]="millForm.note"
-      [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
-      autocapitalize="sentences"
-      spellcheck="true"
-      [autoGrow]="true"
-      rows="3"
-    />
+    <section class="bq-form-section" aria-labelledby="mill-form-brewing-title">
+      <h2 class="bq-form-section-head" id="mill-form-brewing-title" [attr.aria-level]="sectionLevel">
+        <ion-icon name="beanconqueror-nodo-coffee" aria-hidden="true" />{{ 'MILL_WHILE_BREWING' | translate }}
+      </h2>
+      <div class="bq-rows">
+        <ion-item>
+          <ion-toggle class="bq-form-toggle" id="mill-form-speed" justify="space-between" [formField]="millForm.has_adjustable_speed">{{
+            'MILL_SPEED_ADJUSTABLE' | translate
+          }}</ion-toggle>
+        </ion-item>
+        @if (draft().has_adjustable_speed) {
+          <ion-item>
+            <div class="bq-stepper-row">
+              <span class="bq-stepper-label">{{ 'MILL_SPEED_FROM' | translate }}</span>
+              <app-stepper
+                [label]="'MILL_SPEED_FROM' | translate"
+                [value]="draft().speed_range.min"
+                [min]="0"
+                [max]="draft().speed_range.max"
+                [longest]="maxSpeed"
+                [step]="draft().speed_range.step"
+                [unit]="'MILL_SPEED_UNIT' | translate"
+                [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
+                (valueChange)="setSpeed('min', $event)"
+                (announce)="announce($event)"
+              />
+            </div>
+          </ion-item>
+          <ion-item>
+            <div class="bq-stepper-row">
+              <span class="bq-stepper-label">{{ 'MILL_SPEED_TO' | translate }}</span>
+              <app-stepper
+                [label]="'MILL_SPEED_TO' | translate"
+                [value]="draft().speed_range.max"
+                [min]="draft().speed_range.min"
+                [max]="maxSpeed"
+                [step]="draft().speed_range.step"
+                [unit]="'MILL_SPEED_UNIT' | translate"
+                [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
+                (valueChange)="setSpeed('max', $event)"
+                (announce)="announce($event)"
+              />
+            </div>
+          </ion-item>
+        }
+        <ion-item>
+          <ion-toggle class="bq-form-toggle" id="mill-form-timer" justify="space-between" [formField]="millForm.has_timer">{{
+            'MILL_TIMER' | translate
+          }}</ion-toggle>
+        </ion-item>
+      </div>
+    </section>
+
+    @if (showBurrs()) {
+      <section class="bq-form-section" aria-labelledby="mill-burrs-title">
+        <h2 class="bq-form-section-head" id="mill-burrs-title" tabindex="-1" [attr.aria-level]="sectionLevel">
+          <ion-icon name="beanconqueror-nodo-coffee-grinder" aria-hidden="true" />{{ 'MILL_BURRS' | translate }}
+        </h2>
+        <app-mill-burrs
+          class="bq-rows"
+          [mill]="burrMill()"
+          [storedIds]="storedIds()"
+          [uses]="uses()"
+          [hasBrews]="hasBrews()"
+          [opened]="openedBurr()"
+          [headingLevel]="sectionLevel && sectionLevel + 1"
+          (burrsChange)="setBurrs($event)"
+        />
+      </section>
+    } @else if (mill()) {
+      <div class="bq-form-section">
+        <div class="bq-rows">
+          <app-more-row label="MILL_MORE_FIELDS" [summary]="['MILL_BURRS' | translate]" (expandedChange)="showMore()" />
+        </div>
+      </div>
+    }
+
+    <section class="bq-form-section" aria-labelledby="mill-form-note-title">
+      <h2 class="bq-form-section-head" id="mill-form-note-title" [attr.aria-level]="sectionLevel">
+        <ion-icon name="document-text-outline" aria-hidden="true" />{{ 'MILL_NOTE' | translate }}
+      </h2>
+      <ion-textarea
+        class="bq-field"
+        [attr.aria-label]="'MILL_NOTE' | translate"
+        [formField]="millForm.note"
+        [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
+        autocapitalize="sentences"
+        spellcheck="true"
+        [autoGrow]="true"
+        rows="3"
+      />
+    </section>
   </div>
 </ion-content>

@@ -66,7 +66,9 @@ describe('MillModelSheetComponent', () => {
     expect(radios().length).toBe(MILL_MODELS.length + 1);
     expect(radios()[0].textContent).toContain('MILL_MODEL_OTHER_GRINDER');
     expect(
-      [...element().querySelectorAll('h2')].map((head) => head.textContent),
+      [...element().querySelectorAll('h2')].map((head) =>
+        head.textContent?.trim(),
+      ),
     ).toContain('Comandante');
     const c40 = radios().find((radio) =>
       radio.textContent?.includes('C40 MK4'),
