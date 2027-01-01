@@ -48,6 +48,7 @@ const WATER = row(
 /** From an espresso to a V60, whose last brew had another grinder. */
 const FILTER: ChangeView = {
   title: 'Zubereitung gewechselt',
+  besides: [],
   tiles: [
     { picture: { icon: 'cafe-outline' }, name: 'V60', instead: 'statt YOU' },
     {
@@ -78,7 +79,7 @@ const FILTER: ChangeView = {
   // Ionic lays its own element out over the whole window once another spec has loaded it.
   template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
     <ion-modal style="display: contents">
-      <app-change-sheet [change]="change" [take]="take" />
+      <app-change-sheet [change]="change" [take]="take" [asks]="asks()" />
     </ion-modal>
   </div>`,
 })
@@ -86,6 +87,7 @@ class HostComponent {
   public readonly width = signal(390);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly change = signal<ChangeView | undefined>(FILTER);
+  public readonly asks = signal(false);
   public readonly taken: ChangedOf[] = [];
   public readonly take = (of: ChangedOf) => {
     this.taken.push(of);
@@ -206,6 +208,23 @@ describe('ChangeSheetComponent', () => {
     );
   });
 
+  it('asks before anything is changed, and only its main key says yes', async () => {
+    page.host.asks.set(true);
+    page.host.change.update((view) => ({
+      ...view,
+      besides: ['Die Sanremo YOU wird getrennt.'],
+    }));
+    await page.drawn();
+    expect(texts('.from')[0]).toBe('Die Sanremo YOU wird getrennt.');
+
+    const [cancel, apply] = keys();
+    expect(apply.classList).toContain('main');
+    cancel.click();
+    page.find('app-sheet-head button').click();
+    apply.click();
+    expect(closed).toEqual(['cancel', 'cancel', 'apply']);
+  });
+
   it('closes by itself once nothing is left to tell of, and leaves as it was', async () => {
     page.host.change.set(undefined);
     await page.drawn();
@@ -249,6 +268,7 @@ describe('ChangeSheetComponent', () => {
     const { title, tiles } = FILTER;
     page.host.change.set({
       title,
+      besides: [],
       tiles: tiles.slice(0, 1),
       from: [],
       rows: [],

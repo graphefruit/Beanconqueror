@@ -163,16 +163,13 @@ describe('what the parts of the form are given', () => {
     expect(view.isLocked()).toBeTrue();
   });
 
-  it('marks what a choice has brought along only once somebody was told of it', async () => {
+  it('marks what a choice has brought along', async () => {
     const view = await opened('espresso');
     const editor = form.get(BrewEntryEditor);
     const mill = () => [view.mill().name, view.mill().fresh];
     expect(mill()).toEqual(['niche', false]);
 
     editor.chooseMethod('v60');
-    expect(mill()).toEqual(['comandante', false]);
-
-    editor.choiceTold();
     expect(mill()).toEqual(['comandante', true]);
   });
 

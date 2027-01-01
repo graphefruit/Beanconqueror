@@ -1,4 +1,4 @@
-import { isEqual, omit } from 'lodash';
+import { isEqual } from 'lodash';
 
 import {
   inMilliseconds,
@@ -37,6 +37,32 @@ import { machineChoice } from './machine-choice-rules';
  * of the last one. Undefined while the brew is under way: what it is made with cannot be chosen
  * then, though a chooser can still be open that was there before the scale has begun it.
  */
+
+/** What somebody chooses for a brew that can bring other values along. */
+export type Choice =
+  | { readonly of: 'bean'; readonly uuid: string; readonly at: number }
+  | { readonly of: 'method'; readonly uuid: string }
+  | ({ readonly of: 'mill' } & Pick<DraftValues, 'mill' | 'mill_burr'>)
+  | { readonly of: 'source'; readonly brew: object };
+
+export function withChosen(
+  held: HeldEntry,
+  choice: Choice,
+  sources: HeldSources,
+): NextHeld | undefined {
+  switch (choice.of) {
+    case 'bean':
+      return chosenBean(held, choice.uuid, choice.at, sources);
+    case 'method':
+      return chosenMethod(held, choice.uuid, sources);
+    case 'mill': {
+      const { mill, mill_burr } = choice;
+      return chosenMill(held, { mill, mill_burr }, sources);
+    }
+    case 'source':
+      return chosenSource(held, choice.brew, sources);
+  }
+}
 
 /** The bean in a place of the brew, the first one unless there are several. */
 export function chosenBean(
@@ -151,7 +177,6 @@ function withOther(
         changed && dropsTime
           ? { ...after, changed: { ...changed, time } }
           : after,
-      untold: entry.draft,
       ...(isOtherMethod && { isChoiceGone: false }),
     },
     ...clockAfter(entry, after, undefined),
@@ -204,14 +229,4 @@ export function withoutChoice(
     ...(now.phase === 'before' &&
       clockAfter(entry, after, entry.changed?.time)),
   };
-}
-
-/** Whether the last choice is still to be told of; one before it that comes back was told. */
-export function isUntold({ entry, untold }: HeldEntry): boolean {
-  return untold !== undefined && entry.draft.change?.before === untold;
-}
-
-/** Somebody has seen what the last choice has changed. */
-export function choiceTold(held: HeldEntry): NextHeld {
-  return { held: omit(held, 'untold') };
 }

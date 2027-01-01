@@ -113,7 +113,6 @@ describe('the grind sizes of a bean over the form of a brew', () => {
   it('are those of the burrs that were chosen, whichever were used last', async () => {
     await open();
     form.get(BrewEntryEditor).chooseMill('niche', 'ssp');
-    form.get(BrewEntryEditor).choiceTold();
     await form.drawn();
     await form.get(BrewFormSheets).open('grindHistory');
 

@@ -1,8 +1,5 @@
-import { inject } from '@angular/core';
-
-import { EntityChooser } from '../../../services/entity-chooser';
-import { BrewEntryEditor } from '../brew-form/brew-entry-editor';
-import { BrewEntryState } from '../brew-form/brew-entry-state';
+import { askFor } from './ask-for';
+import { injectChoose } from './choosing';
 import { setUpFirst } from './first-one';
 import type { SheetOpener } from './sheet-opener';
 
@@ -11,20 +8,18 @@ export const open: SheetOpener = async ({ above }) => {
   const first = setUpFirst('method');
   if (first) {
     await first;
-    return;
+    return false;
   }
-  const editor = inject(BrewEntryEditor);
-  const chooser = inject(EntityChooser);
-  const { draft, stored } = inject(BrewEntryState).entry();
-  const chosen = await chooser.choose(
+  const choose = injectChoose(above);
+  const chosen = await askFor(
     'preparation',
-    {
-      selectedValues: [draft.values.method_of_preparation],
-      showFinished: stored !== undefined,
-    },
     above,
+    ({ method_of_preparation }, showFinished) => ({
+      selectedValues: [method_of_preparation],
+      showFinished,
+    }),
   );
-  if (chosen?.uuids[0]) {
-    editor.chooseMethod(chosen.uuids[0]);
-  }
+  return chosen?.uuids[0]
+    ? choose({ of: 'method', uuid: chosen.uuids[0] })
+    : false;
 };

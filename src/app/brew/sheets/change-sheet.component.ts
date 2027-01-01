@@ -31,11 +31,13 @@ import type { ChangeView } from './change-view';
 
 /** The role that the sheet closes with where the choice is to be taken back. */
 export const UNDO_ROLE = 'undo';
+/** And where it is to be made. */
+export const APPLY_ROLE = 'apply';
 
-type Press = 'undo' | 'close';
+type Press = 'undo' | 'close' | 'apply';
 
 /**
- * What the last choice in a brew has changed: old and new of each value, where the new ones come
+ * What another bean, method or grinder changes in a brew, before or after that: old and new of each value, where the new ones come
  * from, and what stays as it was entered, with the other value to be had. It goes on with the
  * brew, so a value that is taken over moves up, and it closes once nothing is left to tell of.
  */
@@ -58,6 +60,8 @@ type Press = 'undo' | 'close';
 export class ChangeSheetComponent {
   /** As it stands at any moment, so it comes as a signal of its own. */
   public readonly change = input.required<Signal<ChangeView | undefined>>();
+  /** Nothing is changed yet: it asks. */
+  public readonly asks = input(false);
   /** Takes the other value of something that was entered. */
   public readonly take = input.required<(of: ChangedOf) => void>();
 
@@ -79,10 +83,21 @@ export class ChangeSheetComponent {
   protected readonly scrolls = computed(
     () => !this.edge().isAtStart() || !this.foot().isAtEnd(),
   );
-  protected readonly keys = computed<readonly SheetKey<Press>[]>(() => [
-    { press: 'undo', text: this.text('TOAST_UNDO_BUTTON') },
-    { press: 'close', text: this.text('CLOSE') },
-  ]);
+  protected readonly keys = computed<readonly SheetKey<Press>[]>(() =>
+    this.asks()
+      ? [
+          { press: 'close', text: this.text('CANCEL') },
+          {
+            press: 'apply',
+            text: this.text('BREW_CHANGE.APPLY'),
+            isMain: true,
+          },
+        ]
+      : [
+          { press: 'undo', text: this.text('TOAST_UNDO_BUTTON') },
+          { press: 'close', text: this.text('CLOSE') },
+        ],
+  );
 
   public constructor() {
     addIcons({ warningOutline });
@@ -94,7 +109,8 @@ export class ChangeSheetComponent {
   }
 
   protected press(press: Press): void {
-    this.close(press === 'undo' ? UNDO_ROLE : undefined);
+    const roles = { undo: UNDO_ROLE, apply: APPLY_ROLE, close: undefined };
+    this.close(roles[press]);
   }
 
   protected close(role?: string): void {

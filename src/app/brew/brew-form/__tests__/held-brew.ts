@@ -1,5 +1,7 @@
-import { DestroyRef, signal } from '@angular/core';
+import { DestroyRef, ElementRef, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
 
 import type { Measured } from '../../../../brew-session/brew-session';
 import { storedBrewTexts } from '../../../../brew-session/rules/brewSuggestions';
@@ -21,9 +23,24 @@ import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
 import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewEntryState } from '../brew-entry-state';
+import { BrewFormChange } from '../brew-form-change';
 import { BrewFormSources, FormSources } from '../brew-form-sources';
+import { FormFocus } from '../form-focus';
 
 type Settings = ReturnType<FormSources['settings']>;
+
+/** For a sheet on a brew without its page: a choice is made at once, and nobody is told. */
+export function provideQuietChoices(): Provider[] {
+  return [
+    { provide: ElementRef, useValue: new ElementRef(document.body) },
+    { provide: FormFocus, useValue: { leadTo: () => undefined } },
+    { provide: ModalController, useValue: {} },
+    {
+      provide: BrewFormChange,
+      useValue: { told: () => undefined, wouldBe: () => undefined },
+    },
+  ];
+}
 
 /** What the rules ask, from a kitchen in place of the stores; times have tenths. */
 export function formSources(

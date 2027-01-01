@@ -6,6 +6,8 @@ import type { ListPicture } from '../../../stores/core/list-picture';
 export interface ChangeView {
   /** "Preparation changed". */
   readonly title: string;
+  /** What becomes of the machines, and what a shot keeps. */
+  readonly besides: readonly string[];
   /** What was chosen, and a grinder that came along with it. */
   readonly tiles: readonly ChangeTile[];
   /** Where the new values come from, or why there is none; '' where there is nothing to say. */

@@ -55,21 +55,17 @@ test('another earlier brew shows what it has changed, and goes with "Undo"', asy
   await expectNoFault(page);
   await page.getByRole('radio', { name: /Dose 17 grams/ }).click();
 
-  await expect(title(page, 'Preset changed')).toBeFocused();
+  // It is done at once, and a line tells what it has changed.
   await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(dose(page)).toHaveValue('17');
+  await expect(line(page)).toBeFocused();
+  const changed = page.getByRole('button', { name: /: 2 new values$/ });
+  await changed.click();
+  await expect(title(page, 'Preset changed')).toBeFocused();
   await expect(page.getByRole('listitem')).toHaveText(
     /18 grams before, now 17/,
   );
   await expectNoFault(page);
-  // ✕ is called so as well.
-  await key(page, 'Close').last().click();
-
-  // The line of the change opens it again.
-  const changed = page.getByRole('button', { name: /: 2 new values$/ });
-  await expect(changed).toBeFocused();
-  await expect(dose(page)).toHaveValue('17');
-  await changed.click();
-  await expect(title(page, 'Preset changed')).toBeFocused();
   await key(page, 'Undo').click();
 
   await expect(dose(page)).toHaveValue('18');

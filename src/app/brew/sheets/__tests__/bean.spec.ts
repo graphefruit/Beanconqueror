@@ -16,7 +16,10 @@ import {
   kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
-import { HeldBrew } from '../../brew-form/__tests__/held-brew';
+import {
+  HeldBrew,
+  provideQuietChoices,
+} from '../../brew-form/__tests__/held-brew';
 import { FormFocus } from '../../brew-form/form-focus';
 import { open as openAnotherBean } from '../another-bean';
 import { open as openBean } from '../bean';
@@ -36,6 +39,7 @@ describe('the beans of a brew in their sheet', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        provideQuietChoices(),
         { provide: ElementRef, useValue: new ElementRef(page) },
         { provide: FormFocus, useValue: { leadTo } },
         {

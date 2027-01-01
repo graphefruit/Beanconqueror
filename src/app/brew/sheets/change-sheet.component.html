@@ -28,6 +28,9 @@
           </div>
         }
       </div>
+      @for (besides of view.besides; track $index) {
+        <p class="from">{{ besides }}</p>
+      }
       @if (view.from.length > 0) {
         <p class="from"><app-sentence [text]="view.from" /></p>
       }

@@ -28,16 +28,14 @@ import {
   type ReadAs,
   type SeenChange,
 } from '../../../stores/brews/changed-value-rules';
-import {
-  chosenKind,
-  type ChosenKind,
-} from '../../../stores/brews/chosen-kind-rules';
+import { chosenKind } from '../../../stores/brews/chosen-kind-rules';
 import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
 import { listText } from '../../../stores/core/list-text';
 import { NO_VALUE } from '../../../stores/core/number-text';
 import { shownBurrName } from '../../../stores/mills/burr-rules';
 import { changedView, type ChangedView } from '../brew-form/cards/changed-view';
 import { changeTiles, type TileSources } from './change-tiles';
+import { besidesOf, titleKey, type ChangeAsked } from './change-title-rules';
 import type { ChangedRow, ChangeView, KeptRow } from './change-view';
 
 /**
@@ -63,15 +61,6 @@ interface MadeWith {
   /** The name of its bean where the sheet shows another one, which has gone. */
   readonly bean?: string;
 }
-
-const TITLES: Readonly<Record<ChosenKind, string>> = {
-  bean: 'BREW_CHANGE.BEAN',
-  beanGone: 'BREW_CHANGE.BEAN_GONE',
-  method: 'BREW_CHANGE.METHOD',
-  mill: 'BREW_CHANGE.GRINDER',
-  burrs: 'BREW_CHANGE.BURRS',
-  source: 'BREW_CHANGE.SOURCE',
-};
 
 /** As the page of the machine calls what a new brew begins with. */
 const STARTS = {
@@ -255,6 +244,7 @@ function rowsOf(
 export function toldChange(
   facts: ChangeFacts,
   sources: ChangeViewSources,
+  asked: ChangeAsked = { isAsked: false, isOver: false },
 ): ToldChange | undefined {
   const seen = seenChange(facts);
   if (!seen) {
@@ -277,7 +267,8 @@ export function toldChange(
   );
   return {
     view: {
-      title: t(TITLES[kind]),
+      title: t(titleKey(kind, asked)),
+      besides: besidesOf(asked, t),
       tiles,
       from: joinedSentence(from),
       ...rowsOf(seen, t),

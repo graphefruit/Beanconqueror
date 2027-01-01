@@ -49,10 +49,7 @@ export class BrewFormChoices {
   private readonly shownMachine = shownMachine();
 
   private readonly values = computed(() => this.brew.entry().draft.values);
-  /** What it has changed is marked once somebody has been told of it. */
-  private readonly change = computed(() =>
-    this.brew.isUntold() ? undefined : this.brew.entry().draft.change,
-  );
+  private readonly change = computed(() => this.brew.entry().draft.change);
 
   /** One for each bean, as it is called and stands. */
   public readonly beans = computed(() => this.facts.beans());

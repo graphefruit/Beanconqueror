@@ -52,10 +52,7 @@ export class BrewFormActions {
     target: ({ text }) => this.editor.setTarget(text),
     step: ({ by }) => this.takes.step(by),
     open: ({ sheet, field, bean }) => this.sheets.open(sheet, { field, bean }),
-    removeBean: ({ bean }) => {
-      this.editor.removeBean(bean);
-      return this.sheets.tellOfChoice();
-    },
+    removeBean: ({ bean }) => this.editor.removeBean(bean),
     clock: ({ field, press }) => this.editor.pressClock(field, press),
     press: ({ action }) =>
       this.needs.stops(action) || this.session.press(action),

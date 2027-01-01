@@ -12,7 +12,10 @@ import {
   kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
-import { HeldBrew } from '../../brew-form/__tests__/held-brew';
+import {
+  HeldBrew,
+  provideQuietChoices,
+} from '../../brew-form/__tests__/held-brew';
 import { open as openMethod } from '../method';
 import { open as openMill } from '../mill';
 import type { SheetOpener } from '../sheet-opener';
@@ -35,6 +38,7 @@ describe('what a brew is made with, in its sheets', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        provideQuietChoices(),
         {
           provide: EntityChooser,
           useValue: {
