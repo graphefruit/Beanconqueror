@@ -26,6 +26,7 @@ import { MachineLink } from '../../../services/machine-link.service';
 import {
   BluetoothValues,
   MachineReading,
+  TEMPERATURE_MS,
 } from '../../../services/move2-reading';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -42,9 +43,6 @@ const READING_KEYS: Record<MachineReport, string> = {
   profiles: 'PREPARATION_MACHINE_TEST_PROFILES',
   shot: 'PREPARATION_MACHINE_TEST_LAST_SHOT',
 };
-
-/** How long the temperature of a Bluetooth machine is waited for after its pressure. */
-const TEMPERATURE_MS = 2000;
 
 const STATE_KEYS: Record<TestStepState, string> = {
   waiting: 'PREPARATION_MACHINE_STEP_WAITING',
@@ -174,7 +172,15 @@ export class MachineTestSheetComponent {
   }
 
   private notReached(): void {
+    const { type } = this.preparation().connectedPreparationDevice;
     this.reach.set('failed');
+    this.reachDetail.set(
+      this.text(
+        machinePageSections(type).link === 'bluetooth'
+          ? 'MACHINE_CONNECT.TEST_ON_AND_NEARBY'
+          : 'MACHINE_CONNECT.TEST_ON_AND_SAME_WIFI',
+      ),
+    );
     this.say('PREPARATION_MACHINE_TEST_FAILED_REACH');
   }
 

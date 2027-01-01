@@ -29,8 +29,8 @@ export type BluetoothMachineState =
 
 /**
  * The connection of the wizard to a machine over Bluetooth. It only reads. The
- * machine is free again once it is let go, the wizard ends or the app goes to
- * the background; back in the app it connects anew. Nothing is stored here.
+ * machine is free again once it is let go, the wizard ends, or the app or the
+ * page with the wizard is left; back there it connects anew. Nothing is stored here.
  */
 @Injectable()
 export class BluetoothMachine {
@@ -48,21 +48,29 @@ export class BluetoothMachine {
   /** Connects to the chosen machine once more. */
   private again: () => void = () => undefined;
   private wasThere = false;
+  /** What of it is out of sight; only with nothing of it the machine is connected. */
+  private readonly away = new Set<'app' | 'page'>();
+  private isInterrupted = false;
 
   public constructor() {
     const { pause, resume } = inject(Platform);
-    let isAway = false;
-    pause.pipe(takeUntilDestroyed()).subscribe(() => {
-      isAway = !!this.reading;
-      this.rest();
-    });
-    resume.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (isAway) {
-        isAway = false;
-        this.again();
-      }
-    });
+    pause.pipe(takeUntilDestroyed()).subscribe(() => this.leave('app'));
+    resume.pipe(takeUntilDestroyed()).subscribe(() => this.comeBack('app'));
     inject(DestroyRef).onDestroy(() => this.rest());
+  }
+
+  /** The user looks at something else: the machine is free until they are back. */
+  public leave(what: 'app' | 'page'): void {
+    this.away.add(what);
+    this.isInterrupted ||= !!this.reading;
+    this.rest();
+  }
+
+  public comeBack(what: 'app' | 'page'): void {
+    this.away.delete(what);
+    if (this.isInterrupted && this.away.size === 0) {
+      this.again();
+    }
   }
 
   /** `connection` is what the method would store of this machine. */
@@ -77,6 +85,10 @@ export class BluetoothMachine {
       this.rest();
       this.reported.set(undefined);
       this.now.set('connecting');
+      this.isInterrupted = this.away.size > 0;
+      if (this.isInterrupted) {
+        return;
+      }
       // It can tell how it went before it has returned.
       const reading = new Subscription();
       this.reading = reading;
@@ -99,6 +111,7 @@ export class BluetoothMachine {
     this.rest();
     this.again = () => undefined;
     this.wasThere = false;
+    this.isInterrupted = false;
     this.chosen.set(undefined);
     this.reported.set(undefined);
     this.now.set('none');

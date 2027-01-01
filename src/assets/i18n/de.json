@@ -5487,7 +5487,9 @@
         "WAITS_FOR_IT": "wartet, ob sich die Maschine meldet",
         "WIFI_PROGRESS_SCREEN_READER": "Suche im WLAN, {{checkedAddresses}} von {{allAddresses}} Adressen geprüft",
         "WIFI_AGAIN": "Nochmal im WLAN suchen",
-        "SET_UP": "{{name}} eingerichtet"
+        "SET_UP": "{{name}} eingerichtet",
+        "TEST_ON_AND_NEARBY": "Ist sie an und in der Nähe?",
+        "TEST_ON_AND_SAME_WIFI": "Ist sie an und im selben WLAN?"
     },
     "SCALE_SEARCH": {
         "SEARCHING": "sucht …",

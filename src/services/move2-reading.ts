@@ -10,6 +10,8 @@ import { Move2Device } from '../classes/preparationDevice/move2/move2Device';
 export const BLUETOOTH_CONNECT_MS = 20_000;
 /** How long it may take after that until it has reported its pressure. */
 export const BLUETOOTH_SILENCE_MS = 5000;
+/** How long its temperature is waited for after the pressure before that is said. */
+export const TEMPERATURE_MS = 2000;
 const READ_EVERY_MS = 250;
 
 /** What a Bluetooth machine reports. */

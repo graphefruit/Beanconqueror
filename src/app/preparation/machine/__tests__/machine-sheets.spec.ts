@@ -377,6 +377,7 @@ describe('machine sheets', () => {
 
       const steps = stepTexts(fixture.nativeElement as HTMLElement);
       expect(steps[0]).toContain('PREPARATION_MACHINE_STEP_FAILED');
+      expect(steps[0]).toContain('MACHINE_CONNECT.TEST_ON_AND_SAME_WIFI');
       expect(steps[1]).toContain('PREPARATION_MACHINE_STEP_WAITING');
       expect(link.lastShotReadable.calls.count()).toBe(0);
       expect(announce).toHaveBeenCalledWith(

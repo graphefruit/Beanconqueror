@@ -18,6 +18,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { Sentence } from '../../../interfaces/i18n/sentence';
@@ -39,7 +40,7 @@ export interface ConnectedText {
 export interface ReportRow {
   readonly key: string;
   readonly value: Sentence;
-  /** The key of a line below. */
+  /** The key of a line below; empty for one that only keeps its room. */
   readonly hint?: string;
 }
 
@@ -73,6 +74,7 @@ const SETTINGS: readonly {
 @Component({
   selector: 'app-machine-done',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.large-text]': 'largeText()' },
   imports: [
     TranslatePipe,
     IonIcon,
@@ -117,6 +119,8 @@ const SETTINGS: readonly {
             </span>
             @if (row.hint) {
               <span class="hint">{{ row.hint | translate }}</span>
+            } @else if (row.hint === '') {
+              <span class="hint">&nbsp;</span>
             }
           </div>
         }
@@ -172,7 +176,7 @@ const SETTINGS: readonly {
         [heading]="'PREPARATION_MACHINE_TURN_ON_FOR' | translate"
       >
         @for (row of settingRows(); track row.key) {
-          <div class="entry">
+          <div class="entry switch">
             <ion-toggle
               labelPlacement="start"
               [attr.alignment]="row.hint ? 'start' : 'center'"
@@ -215,6 +219,7 @@ export class MachineDoneComponent {
     on: boolean;
   }>();
 
+  protected readonly largeText = largeTextOfApp();
   protected readonly firmwareShown = computed(() =>
     firmwareState(this.firmware().choice, !!this.firmware().isDetected),
   );

@@ -5,6 +5,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -184,6 +185,7 @@ export class PreparationPage {
   public readonly paneTitle = PREPARATION_PANE_TITLE;
   /** The uuid of the method whose machine is being connected in the column. */
   private readonly toConnect = signal<string | null>(null);
+  private readonly wizard = viewChild(MachineWizardComponent);
   /** The terms searched last, on this device only. */
   public readonly recent = new RecentSearches('preparation');
   /** The search is used: the "+" makes room. */
@@ -335,10 +337,24 @@ export class PreparationPage {
   });
 
   public constructor() {
+    // Without its column, or with another method in it, the wizard has ended.
+    effect(() => {
+      if (!this.split() || !this.connecting()) {
+        this.toConnect.set(null);
+      }
+    });
     const destroyRef = this.destroyRef;
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
     );
+  }
+
+  public ionViewWillLeave(): void {
+    this.wizard()?.rest();
+  }
+
+  public ionViewWillEnter(): void {
+    this.wizard()?.comeBack();
   }
 
   public search(query: string): void {

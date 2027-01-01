@@ -206,7 +206,7 @@ export const DISCOVER_SERVICES = new InjectionToken('DiscoverServices', {
         [address]="address()"
         (taken)="taken.emit($event)"
       />
-      @if (mode() === 'manual') {
+      @if (mode() === 'manual' && !busy()) {
         <div class="keys">
           <button
             type="button"

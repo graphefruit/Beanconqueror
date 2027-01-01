@@ -140,14 +140,30 @@ describe('MachineWizardComponent with a Move 2', () => {
     await go(250);
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
     expect(values()).toEqual(['0.0 bar', '–']);
-    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeTrue();
 
     move2.reportPressure(2.4);
     move2.reportTemperature(93);
     await go(250);
     expect(values()).toEqual(['2.4 bar', '93 °C']);
+    await go(5000);
     expect(shows('MACHINE_CONNECT.NOT_YET')).toBeFalse();
     expect(connection).not.toHaveBeenCalled();
+  });
+
+  it('says that the temperature is not there yet only after a moment, and then moves nothing as it comes', async () => {
+    await connected();
+    const height = () =>
+      element.querySelector('app-machine-done').getBoundingClientRect().height;
+    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeFalse();
+    await go(2000);
+    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeTrue();
+
+    const before = height();
+    move2.reportTemperature(93);
+    await go(250);
+    expect(values()[1]).toBe('93 °C');
+    expect(shows('MACHINE_CONNECT.NOT_YET')).toBeFalse();
+    expect(height()).toBe(before);
   });
 
   it('lets go of it before it is stored, and has sent it nothing', async () => {
@@ -268,6 +284,10 @@ describe('MachineWizardComponent with a Move 2', () => {
     },
     { way: 'the end of the wizard', leave: () => fixture.destroy() },
     { way: 'the app in the background', leave: () => platform.pause.next() },
+    {
+      way: 'its page is left for another',
+      leave: () => fixture.componentInstance.rest(),
+    },
   ]) {
     it(`is free after ${way}, with nothing stored and nothing sent`, async () => {
       await connected();
@@ -293,5 +313,35 @@ describe('MachineWizardComponent with a Move 2', () => {
 
     expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
     expect(move2.connects).toBe(2);
+  });
+
+  it('connects it again on its page only, also where the app comes back before', async () => {
+    await connected();
+    fixture.componentInstance.rest();
+    platform.pause.next();
+    platform.resume.next();
+    await go(1000);
+    expect(move2.connects).toBe(1);
+
+    fixture.componentInstance.comeBack();
+    await go();
+    move2.reportPressure(0);
+    await go(250);
+    expect(shows('PREPARATION_MACHINE_CONNECTED')).toBeTrue();
+    expect(move2.connects).toBe(2);
+  });
+
+  it('leaves the connection to a brew that has taken it over', async () => {
+    await connected();
+    const brew = move2.heldByBrew();
+    await go(1000);
+    move2.links.length = 0;
+    fixture.componentInstance.rest();
+    await go(1000);
+    expect(move2.links).toEqual([]);
+    move2.reportPressure(4);
+    expect(brew.getPressure()).toBe(4);
+    brew.destroy();
+    expect(move2.isFree).toBeTrue();
   });
 });

@@ -5487,7 +5487,9 @@
         "WAITS_FOR_IT": "waiting for the machine to report",
         "WIFI_PROGRESS_SCREEN_READER": "Searching the Wi-Fi, {{checkedAddresses}} of {{allAddresses}} addresses checked",
         "WIFI_AGAIN": "Search the Wi-Fi again",
-        "SET_UP": "{{name}} set up"
+        "SET_UP": "{{name}} set up",
+        "TEST_ON_AND_NEARBY": "Is it on and nearby?",
+        "TEST_ON_AND_SAME_WIFI": "Is it on and in the same Wi-Fi?"
     },
     "SCALE_SEARCH": {
         "SEARCHING": "searching …",

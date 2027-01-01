@@ -18,9 +18,10 @@ import { addIcons } from 'ionicons';
 import { bluetoothOutline, chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
+import { retry, Subscription, takeUntil, timer } from 'rxjs';
 
 import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
@@ -35,6 +36,11 @@ import { pluralKey } from '../../../stores/core/plural-key';
 import { SearchBlocked } from '../../../stores/settings/search-blocked-rules';
 import { BluetoothMachineState } from './bluetooth-machine';
 import { MachineProblemComponent } from './machine-problem.component';
+
+/** How long the machines are searched for, also where other searches come between. */
+const SEARCH_MS = 60_000;
+/** How long another search that took over the scan keeps it at least. */
+const SEARCH_ON_MS = 3000;
 
 /**
  * Step 2 of the wizard for a machine over Bluetooth: the search, the machines
@@ -115,7 +121,9 @@ import { MachineProblemComponent } from './machine-problem.component';
                     [attr.data-device]="device.id"
                     (click)="pick(device)"
                   >
-                    <ion-icon name="bluetooth-outline" aria-hidden="true" />
+                    @if (!largeText()) {
+                      <ion-icon name="bluetooth-outline" aria-hidden="true" />
+                    }
                     <span class="words">
                       <span class="name">{{ device.name || device.id }}</span>
                       <span class="hint">{{ machineName() }}</span>
@@ -218,6 +226,7 @@ export class MachineNearbyComponent implements OnInit {
   /** What had the focus is gone; the title of the page takes it. */
   public readonly focusLost = output();
 
+  protected readonly largeText = largeTextOfApp();
   /** Its hyphens are no places to break it. */
   protected readonly wholeName = computed(() =>
     this.name().replaceAll('-', '\u2011'),
@@ -232,6 +241,7 @@ export class MachineNearbyComponent implements OnInit {
   private search?: Subscription;
   /** Counts the searches, so one asked before a close or a newer search does not start. */
   private searchRun = 0;
+  private isInterrupted = false;
 
   private readonly listShown = computed(
     () => !['connecting', 'failed', 'silent'].includes(this.state()),
@@ -319,18 +329,25 @@ export class MachineNearbyComponent implements OnInit {
       this.blocked.set(this.access.told(problem));
       return;
     }
-    this.search = this.link.searchMachines().subscribe({
-      next: (machine) => {
-        this.found.update((found) => [...found, machine]);
-        this.announceFound();
-      },
-      // Another search took over the scan: that says nothing about the machine.
-      error: () => this.searching.set(false),
-      complete: () => this.endSearch(),
-    });
+    this.search = this.link
+      .searchMachines()
+      .pipe(
+        // Another search took over the scan: this one goes on after it.
+        retry({ delay: SEARCH_ON_MS }),
+        takeUntil(timer(SEARCH_MS)),
+      )
+      .subscribe({
+        next: (machine) => this.add(machine),
+        complete: () => this.endSearch(),
+      });
   }
 
-  private announceFound(): void {
+  private add(machine: FoundMachine): void {
+    // A search that goes on finds it again.
+    if (this.found().some(({ id }) => id === machine.id)) {
+      return;
+    }
+    this.found.update((found) => [...found, machine]);
     const count = this.found().length;
     const language = this.translate.getCurrentLang() ?? 'en';
     this.announcer.announce(
@@ -364,6 +381,19 @@ export class MachineNearbyComponent implements OnInit {
       this.blocked.set(this.access.told(problem));
     } else {
       await this.look();
+    }
+  }
+
+  /** Out of sight it would take the scan from what is in sight. */
+  public rest(): void {
+    this.isInterrupted = this.searching();
+    this.stopSearch();
+  }
+
+  public comeBack(): void {
+    if (this.isInterrupted) {
+      this.isInterrupted = false;
+      void this.look();
     }
   }
 

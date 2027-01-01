@@ -61,6 +61,7 @@ import {
 import {
   BLUETOOTH_CONNECT_MS,
   BluetoothValues,
+  TEMPERATURE_MS,
 } from '../../../services/move2-reading';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
@@ -247,7 +248,8 @@ export class MachineWizardComponent {
     () => this.machine() === PreparationDeviceType.SANREMO_YOU,
   );
   protected readonly sanremoInfo = signal<SanremoInfo | undefined>(undefined);
-  protected readonly reading = signal(false);
+  /** The address that is asked now. */
+  private readonly asking = signal<string | undefined>(undefined);
   protected readonly firmware = signal<SanremoFirmware>('standard');
   protected readonly firmwareQuestion = computed<FirmwareQuestion | undefined>(
     () => {
@@ -258,7 +260,7 @@ export class MachineWizardComponent {
       return {
         choice: this.firmware(),
         isDetected: info && info.youmod,
-        isAsking: this.reading(),
+        isAsking: this.asking() !== undefined,
         standardLine: [
           this.text('SANREMO_MACHINE_FIRMWARE_STANDARD_HINT'),
           this.board(),
@@ -299,6 +301,8 @@ export class MachineWizardComponent {
 
   private readonly link$ = signal<ChosenLink>({});
   private readonly wifiReport = signal<WifiReport>({});
+  /** The temperature did not come right after the pressure; stays so once it has come. */
+  private readonly isTemperatureLate = signal(false);
   /** The machine pressed in the search, as the phone names it. */
   protected readonly deviceName = computed(() => {
     const device = this.radio.machine();
@@ -380,6 +384,7 @@ export class MachineWizardComponent {
 
   private readonly address = viewChild(MachineAddressComponent);
   private readonly wifiSearch = viewChild(MachineWifiSearchComponent);
+  private readonly nearby = viewChild(MachineNearbyComponent);
   protected readonly head = viewChild(DetailHeadComponent);
   private readonly content = viewChild.required(IonContent);
   private readonly footLine = viewChild<
@@ -413,6 +418,22 @@ export class MachineWizardComponent {
       this.step();
       this.focusTitle();
     });
+    const waitsForTemperature = computed(
+      () =>
+        this.radio.state() === 'connected' &&
+        this.radio.values()?.temperature === undefined,
+    );
+    effect((onCleanup) => {
+      if (this.radio.state() !== 'connected') {
+        this.isTemperatureLate.set(false);
+      } else if (waitsForTemperature()) {
+        const late = setTimeout(
+          () => this.isTemperatureLate.set(true),
+          TEMPERATURE_MS,
+        );
+        onCleanup(() => clearTimeout(late));
+      }
+    });
     // The machine pressed in the search is there: the last step.
     effect(() => {
       if (this.radio.state() === 'connected' && this.step() === 'connect') {
@@ -443,6 +464,18 @@ export class MachineWizardComponent {
     return role === 'done';
   }
 
+  /** The page with the wizard is left: nothing searches or stays connected behind it. */
+  public rest(): void {
+    this.radio.leave('page');
+    this.nearby()?.rest();
+  }
+
+  /** The user is back at the wizard. */
+  public comeBack(): void {
+    this.radio.comeBack('page');
+    this.nearby()?.comeBack();
+  }
+
   protected choose(type: PreparationDeviceType): void {
     this.chosen.set(type);
     this.next();
@@ -471,6 +504,7 @@ export class MachineWizardComponent {
   protected taken({ url, answered, name }: TakenAddress): void {
     this.link$.set({ url, isUnanswered: !answered, name });
     this.sanremoInfo.set(undefined);
+    this.firmware.set('standard');
     this.wifiReport.set({});
     this.next();
     if (this.sanremo()) {
@@ -511,12 +545,19 @@ export class MachineWizardComponent {
   /** Asks the machine for its name, board and YOUmod; the first answer proposes the firmware. */
   protected async readSanremo(propose = false): Promise<void> {
     const url = this.link$().url;
-    if (!url || this.reading()) {
+    if (!url || this.asking() === url) {
       return;
     }
-    this.reading.set(true);
+    this.asking.set(url);
     const info = await readSanremoInfo(url);
-    this.reading.set(false);
+    // Another machine has been taken and asked meanwhile.
+    if (this.asking() !== url) {
+      return;
+    }
+    this.asking.set(undefined);
+    if (!this.sanremo() || this.link$().url !== url) {
+      return;
+    }
     this.sanremoInfo.set(info);
     if (propose) {
       this.firmware.set(suggestedFirmware(info.youmod));
@@ -577,13 +618,21 @@ export class MachineWizardComponent {
       {
         key: 'MACHINE_CONNECT.TEMPERATURE',
         value: this.figure(values?.temperature, '°C'),
-        // It comes apart from the pressure, and later.
-        ...(values &&
-          values.temperature === undefined && {
-            hint: 'MACHINE_CONNECT.NOT_YET',
-          }),
+        hint: this.temperatureHint(values),
       },
     ];
+  }
+
+  /** The line, once shown, keeps its room, so nothing moves as the temperature comes. */
+  private temperatureHint(values?: BluetoothValues): string | undefined {
+    const isLate = !this.bluetooth() || this.isTemperatureLate();
+    if (!values || !isLate) {
+      return undefined;
+    }
+    if (values.temperature === undefined) {
+      return 'MACHINE_CONNECT.NOT_YET';
+    }
+    return this.bluetooth() ? '' : undefined;
   }
 
   private figure(

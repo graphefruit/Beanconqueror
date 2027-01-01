@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
@@ -13,10 +14,14 @@ import { PREPARATION_ACTION } from '../../../enums/preparations/preparationActio
 import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
+import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { LocalNetworkAccess } from '../../../services/local-network-access.service';
+import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -27,6 +32,9 @@ import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { FakeBluetoothAccess } from '../../../test-utils/fake-bluetooth-access';
+import { drainMicrotasks } from '../../../test-utils/fake-clock';
+import { MachineWrites } from '../machine/machine-writes';
 import { PreparationMenu } from '../preparation-menu';
 import { PreparationPage } from '../preparation.page';
 
@@ -57,6 +65,7 @@ describe('PreparationPage', () => {
   let uiAlert: jasmine.SpyObj<UIAlert>;
   let toast: jasmine.SpyObj<UIToast>;
   let fixture: ComponentFixture<PreparationPage>;
+  const search = new Subject<never>();
 
   beforeEach(() => {
     entries.set([
@@ -126,6 +135,13 @@ describe('PreparationPage', () => {
         },
         { provide: ReducedMotion, useValue: { on: signal(false) } },
         { provide: Announcer, useValue: { announce } },
+        { provide: MachineLink, useValue: { searchMachines: () => search } },
+        {
+          provide: CoffeeBluetoothDevicesService,
+          useValue: new FakeBluetoothAccess(),
+        },
+        { provide: LocalNetworkAccess, useValue: {} },
+        { provide: MachineWrites, useValue: {} },
       ],
     });
     fixture = TestBed.createComponent(PreparationPage);
@@ -937,6 +953,48 @@ describe('PreparationPage', () => {
         expect(page().narrowed()).toBeFalse();
         expect(cards()).toEqual(['Espresso', 'V60']);
         expect(document.activeElement?.matches('ion-button.filter')).toBe(true);
+      });
+    });
+
+    describe('a machine connected beside the list', () => {
+      beforeEach(() => {
+        entries.set(
+          ['Move 2', 'V60'].map((name) => ({
+            ...preparation(name),
+            type: PREPARATION_TYPES.MOVE2,
+          })),
+        );
+        split.set(true);
+      });
+
+      it('has ended once the column is gone, and does not begin again with it', async () => {
+        await page().openMachine(entries()[1]);
+        expect(page().connecting()?.name).toBe('V60');
+        split.set(false);
+        await settle();
+        split.set(true);
+        expect(page().connecting()).toBeUndefined();
+      });
+
+      it('has ended once a search hides its method', async () => {
+        await page().openMachine(entries()[0]);
+        page().search('Chemex');
+        await settle();
+        page().search('');
+        expect(page().connecting()).toBeUndefined();
+      });
+
+      it('is searched for only while the page is in sight', async () => {
+        await page().openMachine(entries()[0]);
+        await settle();
+        await drainMicrotasks();
+        expect(search.observed).toBeTrue();
+        page().ionViewWillLeave();
+        expect(search.observed).toBeFalse();
+        page().ionViewWillEnter();
+        await settle();
+        await drainMicrotasks();
+        expect(search.observed).toBeTrue();
       });
     });
 
