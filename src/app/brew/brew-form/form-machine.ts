@@ -1,16 +1,20 @@
 import { InjectionToken, linkedSignal, type Signal } from '@angular/core';
 
 import type { MachineAtHand } from '../../../brew-session/brew-session';
-import type { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
+import type { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { MachineTold } from '../machines/machine-face';
 
 /** The machine of the method, with the names of what it has. */
 export interface MachineOfBrew extends MachineAtHand {
   readonly names?: Signal<MachineTold['names']>;
+  /** It answers, but is switched off; false also of one that does not tell that. */
+  readonly isOff?: Signal<boolean>;
+  /** Also where it is looked for once more, and was in vain before. */
+  readonly isLookedFor?: Signal<boolean>;
 }
 
-/** Undefined as long as nobody connects the machine of a method for the form. */
-export const MACHINE_OF_BREW = new InjectionToken<MachineOfBrew | undefined>(
+export const MACHINE_OF_BREW = new InjectionToken<MachineOfBrew>(
   'machine of the brew in a form',
 );
 
@@ -38,4 +42,22 @@ export function toldBy(
     computation: (told, before) =>
       told.connected === false && before?.value.connected ? before.value : told,
   });
+}
+
+/**
+ * Reads what the machine at hand has noted down of a brew that was made at such a one, `madeAt`,
+ * where its user wants that in the note. Only a Xenia notes anything.
+ */
+export function logReaderOf(
+  machine: MachineAtHand | undefined,
+  madeAt: PreparationDeviceType | undefined,
+): (() => Promise<unknown>) | undefined {
+  const { type, driver } = machine?.connection() ?? {};
+  if ([type, madeAt].some((one) => one !== PreparationDeviceType.XENIA)) {
+    return undefined;
+  }
+  const xenia = driver as XeniaDevice | undefined;
+  return xenia?.getSaveLogfilesFromMachine()
+    ? () => xenia.getLogs()
+    : undefined;
 }

@@ -31,6 +31,11 @@
   white-space: normal;
 }
 
+// Without a device the card keeps off the head as the first one of a list.
+.known-empty {
+  margin-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
 // A note at the end of a page, e.g. which devices are supported: small and
 // quiet, clear of the card above.
 .note {

@@ -10,7 +10,7 @@ import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanr
 import type { MachineParams, MachineTold } from '../machine-face';
 import { MACHINE_FACES } from '../machine-faces';
 import { pauseSeconds } from '../move2/move2-face';
-import { withSanremoMode } from '../sanremo/sanremo-face';
+import { withSanremoMode } from '../sanremo/sanremo-mode';
 import { withStartScript } from '../xenia/xenia-face';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE } =

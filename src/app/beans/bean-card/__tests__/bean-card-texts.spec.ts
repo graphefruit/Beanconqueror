@@ -30,13 +30,14 @@ function rest(
 }
 
 describe('beanRestLine', () => {
-  it('shows four segments and the rest of the weight, the rest in bold, said after "Rest"', () => {
+  it('shows the share and the rest of the weight, the rest as an amount, said after "Rest"', () => {
     expect(rest(250, 37)).toEqual({
-      fills: [1, 1, 1, 0.41],
+      share: 0.852,
       low: false,
       portions: false,
       dot: false,
       strong: `213${_}g`,
+      figure: { number: '213', unit: 'g' },
       quiet: `von 250${_}g`,
       spoken: 'Rest 213 von 250 Gramm',
     });
@@ -44,7 +45,7 @@ describe('beanRestLine', () => {
 
   it('turns red from a quarter left and shows any rest', () => {
     const line = rest(1000, 999.5);
-    expect(line.fills).toEqual([0.1, 0, 0, 0]);
+    expect(line.share).toBe(0.025);
     expect(line.low).toBeTrue();
     expect(line.strong).toBe(`0,5${_}g`);
   });
@@ -52,7 +53,7 @@ describe('beanRestLine', () => {
   it('calls an empty bag empty, with the size of the bag but in compact', () => {
     expect(rest(250, 250)).toEqual(
       jasmine.objectContaining({
-        fills: [0, 0, 0, 0],
+        share: 0,
         low: true,
         strong: 'leer',
         quiet: `Beutel 250${_}g`,
@@ -114,10 +115,9 @@ describe('beanRestLine', () => {
     );
   });
 
-  it('shows the segments of one frozen portion, none for a bag of several', () => {
-    // 232 g left of a portion of 250 g: three full, the fourth 71 %.
+  it('shows the share of one frozen portion, none for a bag of several', () => {
     expect(rest(250, 18, { portions: { count: 1, grams: 232 } })).toEqual({
-      fills: [1, 1, 1, 0.71],
+      share: 0.928,
       low: false,
       portions: true,
       dot: true,
@@ -127,26 +127,27 @@ describe('beanRestLine', () => {
     });
     expect(rest(50, 45, { portions: { count: 1, grams: 5 } }).low).toBeTrue();
     expect(
-      rest(250, 0, { portions: { count: 3, grams: 750 } }).fills,
+      rest(250, 0, { portions: { count: 3, grams: 750 } }).share,
     ).toBeUndefined();
     expect(
-      rest(0, 0, { portions: { count: 1, grams: 0 } }).fills,
+      rest(0, 0, { portions: { count: 1, grams: 0 } }).share,
     ).toBeUndefined();
   });
 
-  it('leads a frozen bean with a snowflake and shows only what is left of it', () => {
+  it('marks a frozen bean and shows only what is left of it', () => {
     expect(rest(250, 50, { frozen: true })).toEqual({
       low: false,
       portions: false,
       dot: false,
       strong: `200${_}g`,
+      figure: { number: '200', unit: 'g' },
       quiet: '',
       spoken: 'Rest 200 Gramm',
       frozen: true,
     });
     expect(rest(250, 250, { frozen: true, compact: true })).toEqual(
       jasmine.objectContaining({
-        fills: undefined,
+        share: undefined,
         strong: 'leer',
         quiet: `Beutel 250${_}g`,
         frozen: true,
@@ -252,6 +253,7 @@ describe('beanCardView', () => {
         ],
         more: ['beanMix', 'cost', 'aromatics'],
       },
+      chosen: [],
       value: (key) => cell(key, values),
       facts: FACTS,
       note: '',
@@ -273,16 +275,10 @@ describe('beanCardView', () => {
     expect(shown.more).toEqual([]);
   });
 
-  it('marks a value the bean lacks with "–" at its place, said not recorded', () => {
+  it('leaves out a value the bean lacks', () => {
     const shown = view({}, { bean_roasting_type: 'Filter' });
     expect(shown.rating).toBeUndefined();
-    expect(shown.cells[0]).toEqual(
-      jasmine.objectContaining({
-        key: 'roastingDate',
-        shown: '–',
-        spoken: 'nicht erfasst',
-      }),
-    );
+    expect(keysOf(shown.cells)).toEqual(['bean_roasting_type']);
   });
 
   it('opens with the further values first, brews and the long texts last, without the roast date and the note', () => {

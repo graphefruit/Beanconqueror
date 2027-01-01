@@ -27,6 +27,12 @@ const APP_CARD: Record<List, string> = {
   beans: 'app-bean-card app-list-row',
 };
 
+// A bean card has its heart to tap, a brew card only looks at it.
+const APP_HEART: Record<List, string> = {
+  brews: 'app-card-favourite-mark',
+  beans: '.heart',
+};
+
 function appTargets(list: List): Targets {
   const card = APP_CARD[list];
   return {
@@ -35,7 +41,7 @@ function appTargets(list: List): Targets {
     title: `${card} .title`,
     sub: `${card} .sub`,
     marks: `${card} .marks`,
-    heart: `${card} .marks app-card-favourite-mark`,
+    heart: `${card} .marks ${APP_HEART[list]}`,
     chevron: `${card} .marks .chevron`,
     line: `${card} .rule`,
     grid: `${card} app-card-values dl`,

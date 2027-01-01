@@ -98,6 +98,16 @@ describe('SegmentComponent', () => {
     expect(document.activeElement).toBe(options()[2]);
   });
 
+  it('gives the focus to the option Tab reaches', async () => {
+    fixture.componentInstance.focus();
+    expect(document.activeElement).toBe(options()[0]);
+
+    fixture.componentRef.setInput('value', 'omni');
+    await render();
+    fixture.componentInstance.focus();
+    expect(document.activeElement).toBe(options()[2]);
+  });
+
   it('explains the chosen option below it', async () => {
     fixture.componentRef.setInput('value', 'omni');
     await render();

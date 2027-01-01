@@ -278,7 +278,7 @@ test('an empty list says that no water was added and adds the first', async ({
   await expect(page.getByText('No water yet.')).toBeVisible();
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   // The first water is added right from the empty list.
-  await page.getByRole('button', { name: 'Add the first water' }).click();
+  await page.getByRole('button', { name: 'Add water' }).click();
   await expect(
     page.getByRole('heading', { name: 'New water', level: 1 }),
   ).toBeVisible();

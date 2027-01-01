@@ -223,9 +223,7 @@ describe('BeansDetailComponent', () => {
     expect(readable(head.querySelector('.rest .visually-hidden'))).toContain(
       '213',
     );
-    // Large: the four segments share the width of the head.
-    const segment = head.querySelector('app-bean-rest .bars i');
-    expect(getComputedStyle(segment).flexGrow).toBe('1');
+    expect(head.querySelector('app-rest-bar').classList).toContain('large');
 
     expect(headings(element)).toEqual([
       'Freshness',
@@ -441,19 +439,21 @@ describe('BeansDetailComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
-      'Portion 3 ·, K1-3 ·, Self-roasted',
+      'Frozen ·, Portion 3 ·, K1-3 ·, Self-roasted',
     );
-    // Snowflake and flame among the marks, as on the card; "Frozen" is said
-    // there, as the line names the portion instead.
-    const signs = [...element.querySelectorAll('.marks app-card-sign')];
+    const signs = element.querySelectorAll<HTMLElement & { name: string }>(
+      'app-detail-head app-card-sign ion-icon',
+    );
+    expect([...signs].map((sign) => sign.name)).toEqual([
+      'beanconqueror-nodo-snowflake',
+      'beanconqueror-nodo-flame',
+    ]);
+    // One portion shows the bar of what is left of it, in the colour of ice.
     expect(
-      signs.map((sign) => sign.querySelector('ion-icon').getAttribute('name')),
-    ).toEqual(['beanconqueror-nodo-snowflake', 'beanconqueror-nodo-flame']);
-    expect(signs.map((sign) => readable(sign))).toEqual([en.FROZEN_BEANS, '']);
-    // One portion shows the bar of what is left of it.
-    expect(
-      element.querySelectorAll('app-detail-head app-bean-rest .bars i').length,
-    ).toBe(4);
+      element
+        .querySelector('app-detail-head app-rest-bar')
+        .getAttribute('data-tone'),
+    ).toBe('frozen');
     expect(cells(element, 'roastLog')).toContain([
       'Whole roast',
       '250 g → 212 g · 3 portions',

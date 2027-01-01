@@ -1,4 +1,11 @@
-import { effect, ElementRef, inject, Injector, untracked } from '@angular/core';
+import {
+  effect,
+  ElementRef,
+  inject,
+  Injectable,
+  Injector,
+  untracked,
+} from '@angular/core';
 
 import { IonModalToken, ModalController } from '@ionic/angular';
 
@@ -25,8 +32,8 @@ import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
-import { BrewFormSheets } from './brew-form-sheets';
 import { BrewFormSources } from './brew-form-sources';
+import { injectBarInUse } from './form-foot';
 import { KeptDraft } from './kept-draft';
 import { questionOf } from './leave-words';
 import { LiveLayer } from './live-layer';
@@ -37,8 +44,9 @@ const CLOSES: ReadonlySet<Leaving> = new Set<Leaving>(['closes', 'drops']);
 /**
  * The ways out of the form of a brew that is not saved: ✕, back, Escape, and on to a page that
  * would open below it. What becomes of the brew says `leavingOf()`; here it is asked, put aside or
- * given up, and the form closes. Made in the injection context of the page.
+ * given up, and the form closes.
  */
+@Injectable()
 export class BrewLeaving {
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -54,7 +62,7 @@ export class BrewLeaving {
   private readonly draft = inject(KeptDraft);
   private readonly drafts = inject(BrewDrafts);
   private readonly live = inject(LiveLayer);
-  private readonly sheets = inject(BrewFormSheets);
+  private readonly barInUse = injectBarInUse();
 
   private readonly guard = injectDiscardGuard({
     beforehand: () => this.settle(),
@@ -165,19 +173,23 @@ export class BrewLeaving {
       },
       { injector: this.injector },
     );
-    const answer = await QuestionSheetComponent.ask(
-      this.modals,
-      questionOf(question, {
-        ...this.facts.dayWords(),
-        beanName: (uuid) => storedOne(this.stored.choice().beans, uuid)?.name,
-      }),
-      {
-        tablet: this.tablet(),
-        end: over.signal,
-        above: this.sheets.barInUse(),
-      },
-    );
-    watch.destroy();
+    let answer: LeaveAnswer | undefined;
+    try {
+      answer = await QuestionSheetComponent.ask(
+        this.modals,
+        questionOf(question, {
+          ...this.facts.dayWords(),
+          beanName: (uuid) => storedOne(this.stored.choice().beans, uuid)?.name,
+        }),
+        {
+          tablet: this.tablet(),
+          end: over.signal,
+          above: this.barInUse(),
+        },
+      );
+    } finally {
+      watch.destroy();
+    }
     if (!isStillIt()) {
       focusWhenShown(this.find('app-brew-bar .main'));
       return 'stay';

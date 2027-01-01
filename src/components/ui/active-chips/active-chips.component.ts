@@ -29,8 +29,8 @@ export interface ActiveChip {
  * value, which removes it, and "Reset filters" at its end from two chips on,
  * or from one where the list asks for it.
  * The line never wraps, so the list keeps its place however much is set; it
- * scrolls sideways and fades out where it runs on. Under it how many entries
- * show, "4 of 11 methods", alone while only a search narrows. The page says
+ * scrolls sideways and fades out where it runs on. Beside it, or below where it is too
+ * long, how many entries show, "4 of 11 methods", alone while only a search narrows. The page says
  * the count when it changes.
  */
 @Component({

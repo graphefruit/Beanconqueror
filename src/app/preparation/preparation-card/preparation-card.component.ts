@@ -56,6 +56,7 @@ const MACHINE_STATE_KEYS = {
   imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
   template: `
     <app-list-row
+      leadFill
       [title]="preparation().name"
       [subtitle]="subtitle()"
       [said]="said()"
@@ -67,6 +68,7 @@ const MACHINE_STATE_KEYS = {
     >
       <app-thumb
         bqLead
+        size="edge"
         [icon]="facts().picture.icon"
         [image]="facts().picture.image"
         [photo]="facts().picture.photo"

@@ -74,12 +74,20 @@ describe('the recipe on the plate of a form', () => {
 
   const stop = () => form.number('Stop at weight');
   const isNew = () => stop().closest('.fresh') !== null;
+  /** What it has changed is marked once somebody has seen the sheet for that. */
+  const chosen = async (choose: (editor: BrewEntryEditor) => void) => {
+    const editor = form.get(BrewEntryEditor);
+    choose(editor);
+    await form.drawn();
+    expect(isNew()).toBeFalse();
+    editor.choiceTold();
+    await form.drawn();
+  };
 
   it('underlines the weight to stop at that another bean has brought, until somebody types one', async () => {
     expect([stop().value, isNew()]).toEqual(['36', false]);
 
-    form.get(BrewEntryEditor).chooseBean('brazil');
-    await form.drawn();
+    await chosen((editor) => editor.chooseBean('brazil'));
     expect([stop().value, isNew()]).toEqual(['40', true]);
 
     form.get(BrewEntryEditor).setTarget('41');
@@ -92,8 +100,7 @@ describe('the recipe on the plate of a form', () => {
       ['lever', '30'],
       ['espresso', '36'],
     ] as const) {
-      form.get(BrewEntryEditor).chooseMethod(method);
-      await form.drawn();
+      await chosen((editor) => editor.chooseMethod(method));
       expect([stop().value, isNew()]).toEqual([grams, true]);
     }
   });

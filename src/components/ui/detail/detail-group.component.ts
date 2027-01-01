@@ -12,11 +12,10 @@ import { largeTextOfApp } from '../cell-grid/large-text';
 let nextId = 0;
 
 /**
- * A group of the values of a detail as a card under its heading
- * ("Rezept", "Mahlen"): a region named by the heading, so a screen reader
- * can jump from group to group. A sign may stand before the heading. Where it
- * holds `rows`, they go from edge to edge below a line and bring their own
- * padding.
+ * A group of the values of a detail as a card of its own (`.bq-section-card`) under its
+ * heading, "Rezept" or "Mahlen", with a sign before the words if given: a region named by
+ * the heading, so a screen reader can jump from group to group. What it holds as `rows`
+ * goes from edge to edge below a line and brings its own padding.
  */
 @Component({
   selector: 'app-detail-group',
@@ -24,74 +23,57 @@ let nextId = 0;
   imports: [IonIcon],
   host: { '[class.bq-large]': 'large()', '[class.rows]': 'rows()' },
   styles: `
-    /* The values it holds stand 14 below each other. */
+    /* The values it holds stand 14 below each other, a text 16/600, a number 19/600 and
+       its unit 13/500, so none reads as its label. */
     :host {
       --bq-values-gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+      --bq-values-weight: 600;
+      --bq-values-figure: 1.1875rem;
+      --bq-values-unit: var(--bq-type-label);
+      --bq-values-unit-weight: 500;
 
       display: block;
-      margin-block-start: var(--bq-card-gap);
-      padding: var(--bq-section-before) var(--bq-section-pad)
-        var(--bq-section-after);
-      border-radius: var(--bq-radius-card);
-      background: var(--bq-surface-card);
-      box-shadow:
-        var(--bq-shadow-card),
-        inset 0 0 0 1px var(--bq-border-card);
     }
 
     :host(.rows) {
-      padding: 0;
-      overflow: hidden;
+      section {
+        overflow: hidden;
+      }
 
       h3 {
-        margin: 0;
-        padding: var(--bq-section-before) var(--bq-section-pad)
-          var(--bq-space-3);
+        padding-block-end: var(--bq-space-3);
         border-block-end: 1px solid var(--bq-card-line);
       }
     }
 
     /* A sheet is no ground for cards: its parts follow each other on it. */
     :host-context(ion-modal.bq-sheet) {
-      background: none;
-      box-shadow: none;
-      border-radius: 0;
+      section {
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+      }
 
       h3 {
         font-size: 1.0625rem;
       }
     }
-
-    h3 {
-      display: flex;
-      align-items: center;
-      gap: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
-      margin: 0;
-      margin-block-end: var(--bq-space-3);
-      font-size: var(--bq-type-section);
-      font-weight: 700;
-      line-height: var(--bq-leading-heading);
-      color: var(--bq-text-primary);
-      overflow-wrap: anywhere;
-    }
-
-    ion-icon {
-      flex: none;
-      font-size: 1.375rem;
-      color: var(--bq-brass);
-    }
   `,
   template: `
-    <section [attr.aria-labelledby]="headingId">
-      <!-- prettier-ignore -->
-      <h3 [id]="headingId">@if (icon() && !large()) {<ion-icon [name]="icon()" aria-hidden="true" />}{{ heading() }}</h3>
-      <ng-content />
+    <section class="bq-section-card" [attr.aria-labelledby]="headingId">
+      <h3 class="bq-section-head" [id]="headingId">
+        @if (icon()) {
+          <ion-icon [name]="icon()" aria-hidden="true" />
+        }
+        <span>{{ heading() }}</span>
+      </h3>
+      <div [class.bq-section-body]="!rows()"><ng-content /></div>
     </section>
   `,
 })
 export class DetailGroupComponent {
   public readonly heading = input.required<string>();
-  /** The name of a registered sign; none when empty. */
+  /** The sign before the heading, an icon name; none without. */
   public readonly icon = input('');
   public readonly rows = input(false, { transform: booleanAttribute });
 

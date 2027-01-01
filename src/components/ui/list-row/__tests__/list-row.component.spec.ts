@@ -292,13 +292,14 @@ describe('ListRowComponent', () => {
     expect(head().getAttribute('aria-current')).toBe('true');
     const row = element().querySelector('app-list-row');
     expect(row.classList.contains('current')).toBeTrue();
-    // Frame and fill (Brain 2.2): the fill of a chosen row.
     document.documentElement.style.setProperty(
-      '--bq-surface-icon',
+      '--bq-selected-fill',
       'rgb(1, 2, 3)',
     );
-    expect(getComputedStyle(row).backgroundColor).toBe('rgb(1, 2, 3)');
-    document.documentElement.style.removeProperty('--bq-surface-icon');
+    const frame = getComputedStyle(row, '::after');
+    expect(frame.border).toBe('2px solid rgb(1, 2, 3)');
+    expect(frame.pointerEvents).toBe('none');
+    document.documentElement.style.removeProperty('--bq-selected-fill');
   });
 
   it('shows the parts of the line below the title as whole parts', async () => {
@@ -333,10 +334,10 @@ describe('ListRowComponent', () => {
     const values = element().querySelector('.values');
     expect(getComputedStyle(values).display).toBe('none');
     expect(getComputedStyle(head()).alignItems).toBe('center');
-    expect(getComputedStyle(head()).minHeight).toBe('56px');
-    expect(getComputedStyle(row).paddingTop).toBe('8px');
-    expect(getComputedStyle(row).paddingBottom).toBe('8px');
-    expect(getComputedStyle(row).paddingInlineStart).toBe('16px');
+    expect(getComputedStyle(head()).minHeight).toBe('48px');
+    expect(getComputedStyle(row).paddingTop).toBe('12px');
+    expect(getComputedStyle(row).paddingBottom).toBe('12px');
+    expect(getComputedStyle(row).paddingInlineStart).toBe('12px');
     expect(getComputedStyle(head().querySelector('.chevron')).alignSelf).toBe(
       'center',
     );
@@ -436,7 +437,7 @@ describe('ListRowComponent', () => {
         (toggled)="open.set(!open())"
       >
         <span bqLead class="lead-tile">Bild</span>
-        <span bqMarks class="stars">★ 4</span>
+        <span bqRating class="stars">★ 4</span>
         <!-- A card lets its own buttons among the marks take taps. -->
         <button
           bqMarks
@@ -471,22 +472,24 @@ describe('ListRowComponent', () => {
       await card.whenStable();
     });
 
-    it('sets rating and heart at the end of the head, the arrow below them, outside the button', () => {
+    it('sets the heart and the arrow at the end of the title and the rating below them, outside the button', () => {
       const button = root().querySelector('button.head');
       const marks = root().querySelector('.marks');
       expect(marks.querySelector('.stars')).not.toBeNull();
       expect(marks.querySelector('.heart')).not.toBeNull();
-      expect(marks.lastElementChild.classList).toContain('chevron');
       expect(button.contains(marks)).toBeFalse();
       expect(button.querySelector('.chevron')).toBeNull();
       expect(button.getAttribute('aria-expanded')).toBe('false');
-      // The arrow lies below the marks, at the same end.
-      expect(box('.marks .chevron').top).toBeGreaterThanOrEqual(
-        box('.marks .heart').bottom - 0.5,
+      expect(box('.marks .chevron').left).toBeGreaterThanOrEqual(
+        box('.marks .heart').right,
       );
+      expect(box('.stars').top).toBeGreaterThanOrEqual(
+        box('.marks .chevron').bottom - 0.5,
+      );
+      expect(box('.stars').right).toBeCloseTo(box('.marks').right, 0);
       expect(box('.marks .chevron').right).toBeCloseTo(box('.marks').right, 0);
       expect(box('.marks').right).toBeCloseTo(
-        box('app-list-row').right - 16,
+        box('app-list-row').right - 12,
         0,
       );
     });
@@ -530,21 +533,13 @@ describe('ListRowComponent', () => {
       expect(arrow.top).toBeLessThan(title.bottom);
     });
 
-    it('keeps the arrow 8 below the 44 of a heart tap that starts at the edge of the card', () => {
-      // 12 of padding and 32 of the tap below it, then 8.
-      expect(box('.marks .chevron').top - box('app-list-row').top).toBeCloseTo(
-        52,
-        0,
-      );
-    });
-
     it('draws one neutral line of 1 px between head and values, from padding edge to padding edge', () => {
       const rule = root().querySelector('.rule');
       expect(rule.getAttribute('aria-hidden')).toBe('true');
       const host = box('app-list-row');
       expect(box('.rule').height).toBe(1);
-      expect(box('.rule').left).toBeCloseTo(host.left + 16, 0);
-      expect(box('.rule').right).toBeCloseTo(host.right - 16, 0);
+      expect(box('.rule').left).toBeCloseTo(host.left + 12, 0);
+      expect(box('.rule').right).toBeCloseTo(host.right - 12, 0);
       expect(box('.rule').top).toBeGreaterThan(box('.top').bottom);
       expect(box('.rule').bottom).toBeLessThan(box('.values').top);
       expect(getComputedStyle(rule).backgroundColor).toBe(
@@ -589,9 +584,9 @@ describe('ListRowComponent', () => {
       expect(root().querySelector('.rule')).toBeNull();
     });
 
-    it('sets the title 17/700 and keeps 12 above the head', () => {
+    it('sets the title 17/600 and keeps 12 above the head', () => {
       const title = root().querySelector('.title');
-      expect(getComputedStyle(title).fontWeight).toBe('700');
+      expect(getComputedStyle(title).fontWeight).toBe('600');
       expect(getComputedStyle(title).fontSize).toBe('17px');
       expect(box('.top').top - box('app-list-row').top).toBeCloseTo(12, 0);
     });

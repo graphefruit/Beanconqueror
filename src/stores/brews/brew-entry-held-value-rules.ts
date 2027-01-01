@@ -26,6 +26,7 @@ import {
   type FieldWriting,
   type TypedField,
 } from './field-text-rules';
+import { isUnderWay } from './field-use-rules';
 import {
   steppedInBrew,
   type CountedGrind,
@@ -33,9 +34,11 @@ import {
 } from './grind-step-rules';
 import type { BrewTarget } from './live-view-rules';
 import {
+  machineStop,
   withMachineParams,
   withStartStop,
   withStop,
+  withStopOn,
 } from './machine-choice-rules';
 
 /**
@@ -221,15 +224,45 @@ export function withWebhookGrams(entry: BrewEntry, grams: number): BrewEntry {
   return { ...entry, webhookGrams: grams > 0 ? grams : undefined };
 }
 
-/** The weight to be had for the machine in the place of one that was typed. */
+/**
+ * The weight to be had for the machine in the place of one that was typed. Beside the last choice
+ * it is a suggestion like that for a field, and goes back with that.
+ */
 export function withStartStopTaken(
   held: HeldEntry,
   sources: HeldSources,
 ): NextHeld {
   const { entry } = held;
+  // A sheet can still offer it as the brew begins.
+  if (entry.draft.brewed || isUnderWay(sources.now)) {
+    return { held };
+  }
+  const { faces } = sources;
+  const next = withStartStop(entry, askedFor(held, entry.draft, sources));
+  const { stopFrom, changed } = next;
+  const gramsOf = ({ machine }: BrewEntry) =>
+    machineStop(machine, faces)?.now?.weight;
+  const isOfChoice =
+    changed &&
+    entry.stopFrom === changed.after.stopFrom &&
+    gramsOf(entry) === gramsOf(changed.after);
+  if (!isOfChoice) {
+    return withEntry(held, next);
+  }
+  // Only the weight, as something else can have been set at the machine since.
+  const after = withStop(changed.after, gramsOf(next), faces);
+  return withEntry(held, {
+    ...next,
+    changed: { ...changed, after: { ...after, stopFrom } },
+  });
+}
+
+/** The machine is stopped at a weight again, after that was switched off. */
+export function withStopAgain(held: HeldEntry, sources: HeldSources): NextHeld {
+  const { entry } = held;
   return withEntry(
     held,
-    withStartStop(entry, askedFor(held, entry.draft, sources)),
+    withStopOn(entry, askedFor(held, entry.draft, sources)),
   );
 }
 

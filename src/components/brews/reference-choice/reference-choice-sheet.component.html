@@ -79,12 +79,10 @@
     />
     @if (empty(); as none) {
       <app-empty-state
-        icon="search-outline"
         [text]="none.text"
         [note]="none.note"
         [action]="none.action"
         [live]="true"
-        [main]="true"
         (acted)="showArchive()"
       />
     }

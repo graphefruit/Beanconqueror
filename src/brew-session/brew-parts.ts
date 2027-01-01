@@ -168,6 +168,7 @@ export class BrewParts {
   public readonly triggers = computed(() =>
     startTriggers({
       machine: this.machineLink.chosen(),
+      machineAway: this.sources().machineMissing,
       looksForMachine: holdsUpStart(this.options.machine?.connection()),
       barista: this.isSeries(),
       espresso: this.isEspresso(),

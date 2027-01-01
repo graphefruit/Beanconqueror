@@ -244,12 +244,12 @@ import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { ratingAsStars } from '../../../stores/settings/rating-as-stars';
 import {
   differentRoles,
   readSetups,
 } from '../../../stores/settings/scale-role-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
-import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   beverageFromScale,

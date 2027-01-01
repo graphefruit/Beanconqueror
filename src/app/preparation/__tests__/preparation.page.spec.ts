@@ -391,8 +391,7 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
       note: '',
-      action: 'PREPARATION_LIST_ADD_FIRST',
-      main: false,
+      action: 'ADD_PREPARATION',
       live: false,
     });
     await page().emptyAction();
@@ -410,8 +409,7 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
       note: '',
-      action: 'PREPARATION_LIST_ADD_FIRST',
-      main: false,
+      action: 'ADD_PREPARATION',
       live: false,
     });
     await page().emptyAction();
@@ -424,7 +422,6 @@ describe('PreparationPage', () => {
       text: 'PREPARATION_LIST_NO_HITS',
       note: '',
       action: 'LIST_FILTER_RESET_ALL',
-      main: true,
       live: true,
     });
     await page().emptyAction();
@@ -463,7 +460,6 @@ describe('PreparationPage', () => {
       text: 'PREPARATION_LIST_NONE_SHOWN',
       note: 'PREPARATION_LIST_ARCHIVE_MATCHES_ONE',
       action: 'LIST_FILTER_RESET_ALL',
-      main: true,
       live: true,
     });
 
@@ -681,16 +677,16 @@ describe('PreparationPage', () => {
         expect(document.activeElement?.matches('ion-button.filter')).toBe(true);
       });
 
-      it('goes to the add button where no method is left', async () => {
+      it('goes to the button of the empty list where no method is left', async () => {
         entries.set([preparation('V60')]);
         await render();
+        const focus = spyOn(HTMLElement.prototype, 'focus');
 
         await page().more(entries()[0]);
         await settle();
 
-        expect(
-          document.activeElement?.closest('app-add-button'),
-        ).not.toBeNull();
+        const target = focus.calls.first().object as HTMLElement;
+        expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
       });
 
       it('moves on from an archived hit of a search among all cards shown', async () => {
@@ -765,7 +761,6 @@ describe('PreparationPage', () => {
           text: 'PREPARATION_LIST_NONE_SHOWN',
           note: '',
           action: 'LIST_FILTER_RESET_ALL',
-          main: true,
           live: true,
         });
       });

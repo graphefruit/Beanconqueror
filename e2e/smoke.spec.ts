@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { completeFirstRun, homeStartButton } from './support/first-run';
 
 test('a new user can finish onboarding and move between the main sections', async ({
   page,
@@ -12,7 +12,7 @@ test('a new user can finish onboarding and move between the main sections', asyn
     'aria-selected',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
+  await expect(homeStartButton(page)).toBeVisible();
 
   await page.getByRole('tab', { name: 'Beans' }).click();
 

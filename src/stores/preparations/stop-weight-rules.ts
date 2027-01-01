@@ -30,6 +30,9 @@ export const STOP_START_PARAM = 'stopWeightStart';
 /** What a machine connected from now on starts from; stored ones keep theirs. */
 export const NEW_STOP_START: StopStart = 'bean';
 
+/** Where the weight begins as "Stop at weight" is switched on: a double espresso. */
+export const SWITCHED_ON_GRAMS = 36;
+
 /** The machines whose shots the app stops at a weight, and their modes. */
 const MODES: Partial<Record<PreparationDeviceType, readonly StopMode[]>> = {
   [PreparationDeviceType.SANREMO_YOU]: ['barista', 'brew'],

@@ -8,6 +8,8 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 
+import { GroupHeadComponent } from '../group-head/group-head.component';
+
 /** A type as a tile: its picture over its name, a machine with how it is reached. */
 export interface TypeTile {
   readonly value: string;
@@ -22,6 +24,8 @@ export interface TypeTile {
 /** A group of the grid under its heading. */
 export interface TypeGridGroup {
   readonly title: string;
+  /** The heading said with how many types there are. */
+  readonly said: string;
   readonly tiles: readonly TypeTile[];
 }
 
@@ -34,10 +38,15 @@ export interface TypeGridGroup {
 @Component({
   selector: 'app-type-grid',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon],
+  imports: [IonIcon, GroupHeadComponent],
   template: `
     @for (group of shown(); track group.title) {
-      <h2 class="bq-section-title">{{ group.title }}</h2>
+      <app-group-head
+        strong
+        [label]="group.title"
+        [count]="group.tiles.length"
+        [say]="group.said"
+      />
       <div class="grid" role="group" [attr.aria-label]="group.title">
         @for (tile of group.tiles; track tile.value) {
           <button
@@ -85,6 +94,7 @@ export class TypeGridComponent {
     const selected = this.selected();
     return this.groups().map((group) => ({
       title: group.title,
+      said: group.said,
       tiles: group.tiles.map((tile) => ({
         ...tile,
         say: tile.sub

@@ -19,6 +19,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { suggestionCountAnnouncer } from '../../services/a11y/suggestion-count';
 import {
+  matchSuggestions,
+  splitAtMatch,
+} from '../../stores/core/text-suggestions';
+import {
   comboboxField,
   comboboxKeydown,
   markCombobox,
@@ -34,57 +38,6 @@ import {
  * the list stays this long after the field lost focus.
  */
 const CLOSE_AFTER_BLUR_MS = 150;
-
-/** The values of `pool` that contain `query`, ignoring case, in their order. */
-export function matchSuggestions(
-  pool: readonly string[],
-  query: string,
-  limit = SUGGESTION_LIMIT,
-): string[] {
-  const needle = query.toLowerCase();
-  const hits: string[] = [];
-  if (needle === '') {
-    return hits;
-  }
-  for (const value of pool) {
-    if (value.toLowerCase().includes(needle)) {
-      hits.push(value);
-      if (hits.length === limit) {
-        break;
-      }
-    }
-  }
-  return hits;
-}
-
-/** A suggestion split around the first place it contains the query. */
-export interface SuggestionParts {
-  before: string;
-  match: string;
-  after: string;
-}
-
-export function splitAtMatch(
-  suggestion: string,
-  query: string,
-): SuggestionParts {
-  const lower = suggestion.toLowerCase();
-  const needle = query.toLowerCase();
-  // Lower case can change the length of a text (e.g. "İ"); its positions would not fit.
-  const start =
-    needle !== '' && lower.length === suggestion.length
-      ? lower.indexOf(needle)
-      : -1;
-  if (start < 0) {
-    return { before: suggestion, match: '', after: '' };
-  }
-  const end = start + needle.length;
-  return {
-    before: suggestion.slice(0, start),
-    match: suggestion.slice(start, end),
-    after: suggestion.slice(end),
-  };
-}
 
 let nextListId = 0;
 
@@ -195,7 +148,7 @@ export class SuggestionListComponent implements AfterContentInit {
     // A space typed first is dropped; one after the text still narrows the
     // suggestions to those with a following word.
     this.query.set(typeof value === 'string' ? value.trimStart() : '');
-    this.show(matchSuggestions(this.pool, this.query()));
+    this.show(matchSuggestions(this.pool, this.query(), SUGGESTION_LIMIT));
   }
 
   public onBlur(event: Event): void {

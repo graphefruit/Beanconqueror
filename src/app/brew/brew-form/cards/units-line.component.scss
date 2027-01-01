@@ -1,0 +1,29 @@
+@use '../../../../theme/leads-on';
+
+// 8 below the boxes and 4 above the edge of the card, as it is high enough to be its end.
+:host {
+  display: block;
+  margin: calc(var(--bq-space-1) * -1.25) var(--bq-card-pad) 0;
+  padding-block-end: var(--bq-space-1);
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+button {
+  width: 100%;
+  padding: calc(var(--bq-space-1) * 1.5) 0;
+  @include leads-on.key(1.35);
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.text {
+  @include leads-on.text;
+}
+
+.arrow {
+  @include leads-on.arrow;
+  color: var(--bq-text-secondary);
+}

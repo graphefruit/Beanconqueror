@@ -4,6 +4,11 @@
     var(--bq-clear-of-add);
 }
 
+// The column keeps its first block off the bar.
+.column app-list-head {
+  margin: 0;
+}
+
 // Named with the column, so it outweighs the margin of every card of rows.
 .column .customize-list {
   margin-block-start: var(--bq-section-gap);

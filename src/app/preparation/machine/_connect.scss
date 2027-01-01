@@ -91,7 +91,7 @@ li + li > button.entry {
 }
 
 // Alone below the heading, whose card has its own padding.
-app-detail-group:not(.rows) > .part {
+app-detail-group:not(.rows) .part {
   padding: 0;
 }
 

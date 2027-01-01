@@ -1,4 +1,5 @@
 import type { DraftField } from '../../../stores/brews/brew-draft';
+import type { BrewSheet } from '../brew-form/told';
 
 /** What somebody has tapped to open a sheet, and what it ends above. */
 export interface SheetAsked {
@@ -7,6 +8,8 @@ export interface SheetAsked {
   readonly bean?: number;
   /** The bar of a brew that is under way, which stays in use; see openSheet(). */
   readonly above?: HTMLElement;
+  /** Opens another one over it. */
+  readonly leadTo: (sheet: BrewSheet) => void;
 }
 
 /**

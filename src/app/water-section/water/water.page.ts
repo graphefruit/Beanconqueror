@@ -9,7 +9,6 @@ import {
 
 import {
   IonBackButton,
-  IonButton,
   IonContent,
   IonHeader,
   ModalController,
@@ -77,7 +76,6 @@ type WaterEntry = DeepReadonly<IWater>;
     DetailBarComponent,
     IonHeader,
     IonBackButton,
-    IonButton,
     IonContent,
     BarTitleComponent,
     ListHeadComponent,

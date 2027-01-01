@@ -14,8 +14,10 @@ import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { BeanCommands } from '../beans/bean-commands';
+import type { PhotoOwner } from '../photo-rules';
 import { SettingsStore } from '../settings/settings.store';
 import { addedBrewEvents, editedBrewEvents } from './brew-save-events';
+import { OpenQuestions } from './open-questions';
 
 /** A brew that was stored. */
 export interface SavedBrew {
@@ -27,6 +29,8 @@ export interface SavedBrew {
   readonly machineLogLost?: boolean;
   /** Who has measured a new one, where it comes from its form. */
   readonly suppliers?: Suppliers;
+  /** Whose photos the form of an edited one has changed, where that is not `brew` itself. */
+  readonly photos?: PhotoOwner;
 }
 
 /** How a brew came to be stored. */
@@ -128,6 +132,7 @@ function brewedAt(brew: Brew): Date {
 export class BrewFollowUps {
   private readonly settings = inject(SettingsStore).settings;
   private readonly beanCommands = inject(BeanCommands);
+  private readonly questions = inject(OpenQuestions);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiBrewHelper = inject(UIBrewHelper);
@@ -142,8 +147,8 @@ export class BrewFollowUps {
   private readonly steps: Readonly<
     Record<FollowUp, (saved: SavedBrew) => unknown>
   > = {
-    'deleting the removed photos': ({ brew }) =>
-      this.uiImage.deleteRemovedPhotos(brew),
+    'deleting the removed photos': ({ brew, photos = brew }) =>
+      this.uiImage.deleteRemovedPhotos(photos),
     'telling the machine': ({ brew }) =>
       this.uiPreparationHelper.doMachineSpecificSyncs(brew),
     'uploading to Visualizer': (saved) => this.upload(saved),
@@ -163,16 +168,34 @@ export class BrewFollowUps {
 
   /**
    * Each step runs whether or not another failed: first what needs no user,
-   * then what the user is told and asked.
+   * then what the user is told and asked, which waits until a form that closes
+   * first is gone, `closed`. The next brew waits for the answers.
    */
-  public async run(saved: SavedBrew, way: SaveWay): Promise<void> {
-    const { steps, toast, asksAboutPackages } = FOLLOW_UPS[way];
+  public run(
+    saved: SavedBrew,
+    way: SaveWay,
+    closed?: Promise<unknown>,
+  ): Promise<void> {
+    const followUps = FOLLOW_UPS[way];
+    const followed = this.follow(saved, followUps, closed);
+    if (followUps.asksAboutPackages) {
+      this.questions.hold(followed);
+    }
+    return followed;
+  }
+
+  private async follow(
+    saved: SavedBrew,
+    { steps, toast, asksAboutPackages }: FollowUps,
+    closed: Promise<unknown> | undefined,
+  ): Promise<void> {
     for (const name of steps) {
       const step = this.step(name, () => this.steps[name](saved));
       if (!NOT_AWAITED.has(name)) {
         await step;
       }
     }
+    await closed;
     void this.uiToast.showInfoToast(toast);
     if (saved.machineLogLost) {
       void this.uiToast.showErrorToast(
@@ -194,7 +217,7 @@ export class BrewFollowUps {
     }
     if (asksAboutPackages) {
       await this.step('asking about empty packages', () =>
-        this.askAboutPackages(saved),
+        this.uiBrewHelper.askAboutEmptiedBags(saved.brew.getBeans()),
       );
     }
   }
@@ -235,14 +258,6 @@ export class BrewFollowUps {
       if (bean && !bean.openDate) {
         await this.beanCommands.setOpenDate(bean.config.uuid, openDate);
       }
-    }
-  }
-
-  private async askAboutPackages({ brew }: SavedBrew): Promise<void> {
-    for (const bean of brew.getBeans()) {
-      await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-        bean,
-      );
     }
   }
 }

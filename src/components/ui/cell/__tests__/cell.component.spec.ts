@@ -17,6 +17,7 @@ import { CellComponent } from '../cell.component';
     [kind]="kind()"
     [multiline]="multiline()"
     [literal]="literal()"
+    [terms]="terms()"
     [unit]="unit()"
     [unitSaid]="unitSaid()"
     [labelSaid]="labelSaid()"
@@ -40,6 +41,7 @@ class HostComponent {
   public readonly kind = signal<'decimal' | 'text' | 'url'>('decimal');
   public readonly multiline = signal(false);
   public readonly literal = signal(false);
+  public readonly terms = signal(false);
   public readonly unit = signal('g');
   public readonly unitSaid = signal('');
   public readonly labelSaid = signal('');
@@ -237,28 +239,71 @@ describe('CellComponent', () => {
     expect(help()).toEqual(['none', 'off', 'false']);
   });
 
-  it('keeps any other text on one line, a web address with its keyboard', async () => {
+  it('keeps any other text free of line breaks, a web address with its keyboard', async () => {
     host.kind.set('text');
     host.value.set('Kiambu AA');
     await render();
 
-    expect(field().tagName).toBe('INPUT');
     expect(field().value).toBe('Kiambu AA');
     expect(field().getAttribute('inputmode')).toBeNull();
 
+    // Pasted with a break in it.
+    field().value = 'Kiambu\nAA';
+    field().dispatchEvent(new Event('input'));
+    await render();
+    expect([field().value, host.value()]).toEqual(['Kiambu AA', 'Kiambu AA']);
+
     host.kind.set('url');
     await render();
-    expect(field().tagName).toBe('INPUT');
     expect(field().getAttribute('inputmode')).toBe('url');
     expect(field().getAttribute('autocapitalize')).toBeNull();
 
+    // What is typed as it is stays on its line.
     host.literal.set(true);
     await render();
+    expect(field().tagName).toBe('INPUT');
     expect(
       ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
         field().getAttribute(name),
       ),
     ).toEqual(['none', 'off', 'false']);
+  });
+
+  it('begins names and terms with a capital, but lets the phone correct none of them', async () => {
+    host.kind.set('text');
+    host.terms.set(true);
+    await render();
+
+    expect(
+      ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
+        field().getAttribute(name),
+      ),
+    ).toEqual(['sentences', 'off', 'false']);
+  });
+
+  it('ends a name with Enter, as in every form, and breaks a note', async () => {
+    const enter = (init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      field().focus();
+      field().dispatchEvent(event);
+      return [event.defaultPrevented, document.activeElement === field()];
+    };
+    host.kind.set('text');
+    await render();
+    expect(field().getAttribute('enterkeyhint')).toBe('done');
+    // A keyboard that still puts a word together.
+    expect(enter({ isComposing: true })).toEqual([false, true]);
+    expect(enter()).toEqual([true, false]);
+
+    host.multiline.set(true);
+    await render();
+    expect(field().getAttribute('enterkeyhint')).toBeNull();
+    expect(enter()).toEqual([false, true]);
   });
 
   it('shows a stored line break as a space and keeps it until the text is typed in', async () => {

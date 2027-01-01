@@ -155,15 +155,19 @@ describe('GreenBeansPage', () => {
     expect(names(shown)).not.toContain('Peru');
   });
 
-  it('says what is missing without a card, and its button adds or shows the archive', async () => {
+  it('says what is missing without a card, and its buttons add and show the archive', async () => {
     entries.set([green('Peru', { finished: true })]);
     const shown = page();
-    expect(shown.empty()?.action).toBe('Show archive');
-    await shown.emptyAction();
+    expect(shown.empty()?.action).toBe('Add green bean');
+    expect(shown.empty()?.second).toBe('Show archive');
+    expect(shown.empty()?.adds).toBeTrue();
+    shown.setArchive(true);
     expect(names(shown)).toEqual(['Peru']);
+    expect(shown.empty()).toBeUndefined();
 
     entries.set([]);
     expect(shown.empty()?.text).toBe('No green beans added yet.');
+    expect(shown.empty()?.second).toBe('');
     await shown.emptyAction();
     expect(helper.addGreenBean.calls.any()).toBeTrue();
   });

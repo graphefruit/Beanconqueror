@@ -1,0 +1,29 @@
+// Room at the end of the sheet, above the home bar.
+ion-content {
+  --padding-bottom: calc(var(--bq-space-6) + var(--bq-sheet-inset));
+}
+
+p {
+  margin: 0;
+  padding: 0 var(--bq-gutter) calc(var(--bq-space-1) * 2.5);
+  font-size: var(--bq-type-group);
+  line-height: 1.4;
+  color: var(--bq-text-secondary);
+}
+
+// Its words and lines grow with the sheet and not with the size of the text: what it says stands
+// above it, and larger words would lie over each other.
+app-extraction-chart {
+  --bq-chart-tick: 12px;
+  --bq-chart-title: 14px;
+  --bq-chart-grid: var(--bq-card-line);
+  --bq-chart-halo: var(--bq-surface-card);
+  height: auto;
+  max-width: 420px;
+  margin-inline: auto;
+  padding-inline: var(--bq-gutter);
+}
+
+.off {
+  padding-block: var(--bq-space-2) 0;
+}

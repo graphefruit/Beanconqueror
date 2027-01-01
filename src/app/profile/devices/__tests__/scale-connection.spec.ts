@@ -92,13 +92,14 @@ describe('A scale known only by its type that connects', () => {
         useValue: {
           create: ({ message }: { message: string }) => {
             shown.push(message);
-            const present = () => Promise.resolve();
+            // Ionic is there only where another spec has brought it.
+            const toast = {
+              present: () => Promise.resolve(),
+              dismiss: () => Promise.resolve(true),
+              onDidDismiss: () => new Promise(() => undefined),
+            };
             return Promise.resolve(
-              Object.assign(document.createElement('ion-toast'), {
-                present,
-                // Its own only once Ionic has defined the element, which other specs do.
-                onDidDismiss: () => new Promise<never>(() => undefined),
-              }),
+              Object.assign(document.createElement('ion-toast'), toast),
             );
           },
         },

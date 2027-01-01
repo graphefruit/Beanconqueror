@@ -792,7 +792,9 @@ describe('BeanFormComponent', () => {
     it('reads typed weight and cost with the grouping of the app language', async () => {
       const { page, element, render } = await harness.open({});
       const type = (id: string, text: string) => {
-        const field = element.querySelector<HTMLInputElement>(`#${id} input`);
+        const field = element.querySelector<
+          HTMLInputElement | HTMLTextAreaElement
+        >(`#${id} input, #${id} textarea`);
         field.value = text;
         field.dispatchEvent(new Event('input', { bubbles: true }));
       };
@@ -1035,7 +1037,7 @@ describe('BeanFormComponent', () => {
     pages.remove();
   });
 
-  it('keeps name, web address and the other short texts on one line, notes and taste over several', async () => {
+  it('wraps name and roast type without breaks, keeps web address and code on one line, notes and taste with theirs', async () => {
     withSwitches(true, true);
     const { element } = await openStored({
       bean: ingestBean(
@@ -1055,7 +1057,7 @@ describe('BeanFormComponent', () => {
       ['name', 'url', 'ean_article_number', 'roast_custom'].map(
         (key) => field(key)?.tagName,
       ),
-    ).toEqual(['INPUT', 'INPUT', 'INPUT', 'INPUT']);
+    ).toEqual(['TEXTAREA', 'INPUT', 'INPUT', 'TEXTAREA']);
     expect(field('url').getAttribute('inputmode')).toBe('url');
     // Typed as they are: no capitals, corrections or spelling marks.
     expect(

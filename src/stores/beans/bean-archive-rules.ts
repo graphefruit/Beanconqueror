@@ -8,6 +8,15 @@ export interface ArchivedValues {
   readonly note: string;
 }
 
+/** A bean that has gone to the archive, for its undo. */
+export interface ArchivedBean {
+  readonly uuid: string;
+  readonly name: string;
+  readonly before: ArchivedValues;
+  /** What archiving wrote. */
+  readonly after: ArchivedValues;
+}
+
 /** What the archive sheet asks: the fields the bean form shows. */
 export interface ArchiveAsks {
   readonly rating: boolean;
@@ -73,6 +82,12 @@ export function emptyBagLeft(weight: number, used: number): number | undefined {
   }
   const left = weight - used;
   return left <= EMPTY_BAG_GRAMS ? Math.max(0, +left.toFixed(1)) : undefined;
+}
+
+/** A bean whose bag a brew has emptied but for `left` grams (`emptyBagLeft`). */
+export interface EmptiedBag<B> {
+  readonly bean: B;
+  readonly left: number;
 }
 
 /**

@@ -26,10 +26,13 @@
 </ion-header>
 
 <ion-content>
-  <app-detail-head dark [name]="headName()" [lines]="headLines()">
-    <span bqLead class="picture">
-      <app-thumb fill [icon]="picture().icon" [image]="picture().image" />
-    </span>
+  <app-detail-head [name]="headName()" [lines]="headLines()">
+    <app-thumb
+      bqLead
+      size="head"
+      [icon]="picture().icon"
+      [image]="picture().image"
+    />
   </app-detail-head>
   <div class="page">
     @switch (step()) {

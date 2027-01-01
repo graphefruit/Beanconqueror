@@ -22,14 +22,6 @@ ion-content {
   }
 }
 
-.picture {
-  display: block;
-  width: calc(var(--bq-space-1) * 24);
-  height: calc(var(--bq-space-1) * 24);
-  overflow: hidden;
-  border-radius: var(--bq-radius-tile);
-}
-
 ion-footer {
   background: var(--bq-surface-page);
 }

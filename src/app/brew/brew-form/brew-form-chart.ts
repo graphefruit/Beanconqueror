@@ -1,9 +1,14 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedNumber } from '../../../classes/storedFields';
 import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
-import { liveMarks } from '../../../components/brews/live/live-chart/live-chart-rules';
+import type { GraphCurve } from '../../../components/brews/graph/graph-curves';
+import {
+  liveMarks,
+  withLineSwitched,
+  type SwitchedLines,
+} from '../../../components/brews/live/live-chart/live-chart-rules';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewTarget } from '../../../stores/brews/live-view-rules';
 import { BrewEntryState } from './brew-entry-state';
@@ -25,6 +30,11 @@ export class BrewFormChart {
   public readonly buffer = inject(FlowSeriesBuffer);
   /** The curve to brew against; its file is read once somebody has chosen it. */
   public readonly reference = computed<FlowSeriesBuffer | null>(() => null);
+
+  /** The lines that somebody has switched on or off: all graphs of the brew show the same. */
+  public readonly switched = signal<SwitchedLines>(new Map());
+  /** The lines of the live view, as that tells them. */
+  public readonly curves = signal<readonly GraphCurve[]>([]);
 
   public readonly marks = keptView(() =>
     liveMarks(
@@ -53,6 +63,14 @@ export class BrewFormChart {
 
   /** What stands over the live view: the program of the machine, else the method. */
   public readonly title = computed(
-    () => this.view.machine().title ?? this.facts.method()?.name ?? '',
+    () => this.view.machineNow().title ?? this.facts.method()?.name ?? '',
   );
+
+  /** Shows the line `key` of `curves`, or hides it. */
+  public toggleCurve(key: string): void {
+    const curve = this.curves().find((one) => one.key === key);
+    if (curve) {
+      this.switched.update((lines) => withLineSwitched(lines, curve));
+    }
+  }
 }

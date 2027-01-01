@@ -243,7 +243,7 @@ export async function openFirstBeanCard(page: Page): Promise<Locator> {
     .getByRole('button', { name: /^More actions for / });
 }
 
-/** The icons of the signs in the head of a bean card: "beanconqueror-nodo-snowflake", "beanconqueror-nodo-flame". */
+/** The icons of the signs in the line below the name of a bean card, "beanconqueror-nodo-snowflake". */
 export function beanCardSigns(card: Locator): Promise<string[]> {
   return card.evaluate((element) =>
     [...element.querySelectorAll('app-card-sign ion-icon')].map(
@@ -252,22 +252,14 @@ export function beanCardSigns(card: Locator): Promise<string[]> {
   );
 }
 
-/** The symbols that lead the rest of the bag below the head of a bean card, e.g. a snowflake. */
-export function beanRestSigns(card: Locator): Promise<string[]> {
-  return card.evaluate((element) =>
-    [...element.querySelectorAll('app-bean-rest ion-icon')].map(
-      (icon) => icon.getAttribute('name') ?? '',
-    ),
-  );
-}
-
-/** How full each segment of the rest of the bag below the head of a bean card is drawn, 0–1. */
-export function beanRestFills(card: Locator): Promise<number[]> {
-  return card.evaluate((element) =>
-    [...element.querySelectorAll<HTMLElement>('app-bean-rest .bars b')].map(
-      (bar) => Number(bar.style.getPropertyValue('--fill')),
-    ),
-  );
+/** The share of the bag that is left as its bar shows it below the head of a bean card, 0 to 1; null without a bar. */
+export function beanRestShare(card: Locator): Promise<number | null> {
+  return card.evaluate((element) => {
+    const bar = element.querySelector<HTMLElement>(
+      'app-bean-rest app-rest-bar',
+    );
+    return bar ? Number(bar.style.getPropertyValue('--bq-rest')) : null;
+  });
 }
 
 /** The head of the card of `name`, which opens and closes it. */

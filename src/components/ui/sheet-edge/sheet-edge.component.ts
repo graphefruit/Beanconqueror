@@ -20,5 +20,6 @@ import { isInSight } from '../sheet/in-sight';
 export class SheetEdgeComponent {
   private readonly edge = viewChild.required<ElementRef<HTMLElement>>('edge');
 
-  protected readonly isAtStart = isInSight(() => this.edge().nativeElement);
+  /** Nothing of the content lies above it. */
+  public readonly isAtStart = isInSight(() => this.edge().nativeElement);
 }

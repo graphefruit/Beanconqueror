@@ -247,6 +247,15 @@ describe('the line below the title', () => {
     });
   }
 
+  it('has its time in the digits of values where it stands in a sheet', () => {
+    expect(whenSentence(at('2026-12-24T07:42'), GERMAN)).toEqual([
+      'heute',
+      ', ',
+      { number: '07:42', unit: '' },
+    ]);
+    expect(whenSentence(at('2026-12-22T15:20'), GERMAN)).toBe('22.12.');
+  });
+
   it('says the same of a brew that is repeated', () => {
     const time = '2026-12-23T15:20';
 
