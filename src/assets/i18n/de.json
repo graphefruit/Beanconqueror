@@ -5610,7 +5610,7 @@
         "TROUBLE": "Fehlersuche",
         "TROUBLE_HINT": "Tipps, Bluetooth-Logfile",
         "TIP_ON": "Ist die Mühle an und höchstens ein paar Meter entfernt?",
-        "TIP_OTHER": "Ist sie noch mit einer anderen App oder einem anderen Telefon verbunden?",
+        "TIP_OTHER_APP": "Ist sie noch mit einer anderen App oder einem anderen Telefon verbunden?",
         "TIP_AGAIN": "Hilft beides nicht: Gerät vergessen und neu verbinden.",
         "ARCHIVED_TEXT": "Die Mühle ist archiviert. Die App verbindet sie nicht und gleicht nichts ab.",
         "BRING_BACK": "Mühle zurückholen",

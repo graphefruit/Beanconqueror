@@ -249,7 +249,7 @@ export class GrinderPage implements OnInit {
   protected readonly inModal = !!this.hostModal;
   protected readonly tips = [
     'GRINDER.TIP_ON',
-    'GRINDER.TIP_OTHER',
+    'GRINDER.TIP_OTHER_APP',
     'GRINDER.TIP_AGAIN',
   ];
   protected readonly troubleShown = signal(false);

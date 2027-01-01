@@ -5610,7 +5610,7 @@
         "TROUBLE": "Troubleshooting",
         "TROUBLE_HINT": "Tips, Bluetooth log file",
         "TIP_ON": "Is the grinder on and within a few metres?",
-        "TIP_OTHER": "Is it still connected to another app or phone?",
+        "TIP_OTHER_APP": "Is it still connected to another app or phone?",
         "TIP_AGAIN": "If neither helps: forget the device and connect it again.",
         "ARCHIVED_TEXT": "The grinder is archived. The app does not connect it and syncs nothing.",
         "BRING_BACK": "Restore grinder",
