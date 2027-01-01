@@ -39,6 +39,15 @@ class HostComponent {
   public edits = 0;
 }
 
+/** A picture that opens the photos of its entry. */
+@Component({
+  imports: [DetailHeadComponent],
+  template: `<app-detail-head name="DF64">
+    <button bqLead type="button">Photos</button>
+  </app-detail-head>`,
+})
+class PhotoHostComponent {}
+
 /** The bar in the header of a page, the head of the entry in its content. */
 @Component({
   imports: [DetailBarComponent, DetailHeadComponent],
@@ -289,5 +298,31 @@ describe('detail building blocks', () => {
     expect(
       element.querySelector('h3 ion-icon').getAttribute('aria-hidden'),
     ).toBe('true');
+  });
+
+  it('takes the level its page gives the heading of a group, and a line below it only where rows follow at once', async () => {
+    const fixture = TestBed.createComponent(DetailGroupComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    element.style.setProperty('--bq-card-line', 'gray');
+    const line = (level: string) =>
+      getComputedStyle(element.querySelector(level)).borderBottomWidth;
+    fixture.componentRef.setInput('heading', 'Burrs');
+    fixture.componentRef.setInput('headingLevel', 2);
+    fixture.componentRef.setInput('rows', true);
+    await fixture.whenStable();
+    expect(line('h2')).toBe('1px');
+
+    fixture.componentRef.setInput('lined', false);
+    await fixture.whenStable();
+    expect(line('h2')).toBe('0px');
+  });
+
+  it('lets a button in the place of the picture be found by a screen reader', async () => {
+    const fixture = TestBed.createComponent(PhotoHostComponent);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'button',
+    );
+    expect(button.closest('[aria-hidden="true"]')).toBeNull();
   });
 });

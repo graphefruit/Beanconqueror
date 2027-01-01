@@ -129,17 +129,17 @@ export interface StatSection {
 }
 
 /**
- * The statistics of `preparation` ('' for all) in sections: one for a
+ * The statistics of `preparation` (undefined for all, '' for brews without one) in sections: one for a
  * grinder with fewer than two burrs, else one per burr, so values of
  * different burrs are never set side by side. Rows of archived and deleted
- * beans are left out. Archived burrs only show with rows, and so do all while
+ * beans are left out. The installed burrs come first. Archived burrs only show with rows, and so do all while
  * a preparation is chosen.
  */
 export function statSections(
   stats: Pick<MillGrindStats, 'rows'>,
   mill: BurrMill,
   options: {
-    readonly preparation: string;
+    readonly preparation: string | undefined;
     readonly stateOf: StateOf;
     /** Uuid of the installed burrs. */
     readonly installed: string | undefined;
@@ -147,7 +147,7 @@ export function statSections(
 ): StatSection[] {
   const { preparation, stateOf, installed } = options;
   const visible = visibleRows(stats.rows, stateOf).filter(
-    (row) => preparation === '' || row.preparation === preparation,
+    (row) => preparation === undefined || row.preparation === preparation,
   );
   const parts = (own: (row: GrindStatRow) => boolean) => {
     const rows = visible.filter(own);
@@ -180,10 +180,11 @@ export function statSections(
       installed: burr.config.uuid === installed,
       ...parts((row) => row.burr === burr.config.uuid),
     }))
+    .sort((a, b) => Number(b.installed) - Number(a.installed))
     .filter(
       (section) =>
         section.open.length + section.frozen.length > 0 ||
-        (preparation === '' && !section.archived),
+        (preparation === undefined && !section.archived),
     );
   const first = sections.find((section) => section.installed) ?? sections[0];
   return sections.map((section) => ({

@@ -274,6 +274,18 @@ describe('ValueRowComponent in the dark head', () => {
     });
   }
 
+  it('puts the labels right below the numbers at 320, also beside a date', async () => {
+    const host = await show(320, [
+      { label: 'Brühungen', value: '187' },
+      { label: 'Zuletzt', value: 'Heute', date: true },
+    ]);
+    const [number] = boxes(host, '.value');
+    const [label] = boxes(host, '.label');
+
+    expect(label.top - number.top).toBeCloseTo(1.15 * 23, 0);
+    host.remove();
+  });
+
   /** The right edge of each text, and where the room for it ends. */
   const textEdges = (host: HTMLElement) => {
     const [row] = boxes(host, 'app-value-row');
@@ -383,6 +395,41 @@ describe('ValueRowComponent in the dark head', () => {
       getComputedStyle(host.querySelectorAll('.pair')[1])
         .borderInlineStartWidth,
     ).toBe('0px');
+    host.remove();
+  });
+
+  const noted: readonly ValuePair[] = [
+    { label: 'GH', value: '187' },
+    {
+      label: 'KH',
+      value: '14,5',
+      note: { shown: '900 rpm', said: '900 revolutions per minute' },
+    },
+  ];
+
+  it('sets a note below the label of its value', async () => {
+    const host = await show(390, noted);
+    const note = () => host.querySelector('.note');
+    expect(note().querySelector('.visually-hidden').textContent).toBe(
+      '900 revolutions per minute',
+    );
+    expect(boxes(host, '.note')[0].top).toBeGreaterThanOrEqual(
+      boxes(host, '.label')[1].bottom,
+    );
+    expect(boxes(host, '.value')[0].top).toBe(boxes(host, '.value')[1].top);
+    // The line between the two is as high with the note as without one.
+    expect(boxes(host, '.pair')[0].height).toBe(boxes(host, '.pair')[1].height);
+    host.remove();
+  });
+
+  it('sets a note behind or below its value at large text', async () => {
+    document.documentElement.style.fontSize = '200%';
+    const host = await show(390, noted);
+    const [, value] = boxes(host, '.value');
+    const [below] = boxes(host, '.note');
+    expect(
+      below.top >= value.bottom - 1 || below.left >= value.right - 1,
+    ).toBeTrue();
     host.remove();
   });
 });
