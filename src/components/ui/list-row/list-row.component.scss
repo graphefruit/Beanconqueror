@@ -1,3 +1,5 @@
+@use '../../../theme/lamp';
+
 // The object card: head with the arrow at its end, the values, then
 // what an open card adds and its actions as the last line, each group 16
 // below the one before; 12 apart, 12 inside, on the page gutter, no
@@ -8,6 +10,7 @@
   --chevron-size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
   // The title 17/600.
   --title-size: 1.0625rem;
+  --title-leading: var(--bq-leading-caption);
 
   position: relative;
   display: flex;
@@ -109,6 +112,10 @@
   transform: rotate(180deg);
 }
 
+.forward:dir(rtl) {
+  transform: scaleX(-1);
+}
+
 .lead {
   flex: none;
 
@@ -137,7 +144,7 @@
 
 .title {
   font-size: var(--title-size);
-  line-height: var(--bq-leading-caption);
+  line-height: var(--title-leading);
   font-weight: 600;
   overflow-wrap: anywhere;
   hyphenate-limit-chars: 6 3 3;
@@ -156,6 +163,24 @@
 .word {
   display: inline-block;
   max-width: 100%;
+}
+
+// An amount at the end of the line below the title, which both stand on.
+.text.with-amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--bq-space-2);
+
+  > :not(.sub, .amount) {
+    grid-column: 1 / -1;
+  }
+}
+
+.amount {
+  grid-column: 2;
+  font-size: var(--bq-type-card-value);
+  color: var(--bq-text-primary);
 }
 
 .side,
@@ -233,12 +258,26 @@
   }
 }
 
-// On a brew card a part wider than its line (a long name of a method)
-// wraps inside, its next lines at the start of the line, not under the
-// cut-off dot.
-:host(.bare) .part {
+// A part wider than its line (a long name of a method or of burrs) wraps
+// inside, its next lines at the start of the line, not in the margin cut off
+// with the dot. Parts that fit themselves keep one line.
+:host(:is(.bare, :not(.fit-sub))) .part {
+  box-sizing: border-box;
   padding-inline-start: 1em;
   text-indent: -1em;
+}
+
+.lamp {
+  // Grows with the word beside it.
+  @include lamp.lamp(0.8125rem, 0.125rem);
+  display: inline-block;
+  vertical-align: -0.1em;
+  margin-inline-end: calc(var(--bq-space-1) * 1.5);
+}
+
+.lit {
+  color: var(--bq-text-primary);
+  font-weight: 600;
 }
 
 // The rest of a bag below the head: 6 below it, as the line of the head
@@ -277,9 +316,17 @@
 // ── A card whose picture fills its edge ───────────────────────────────────
 // The picture stands beside the closed part, the words 10 off it; what an open
 // card adds goes below it over the whole width.
-:host(.lead-fill) {
+:host(.edge-card) {
   --title-size: 1rem;
+  --title-leading: var(--bq-leading-subhead);
 
+  // What opens is set apart from edge to edge, with the picture or, at large text, without.
+  > .rule {
+    margin-inline: calc(-1 * var(--bq-card-pad));
+  }
+}
+
+:host(.lead-fill) {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: auto minmax(0, 1fr);
@@ -302,12 +349,20 @@
     gap: 0;
   }
 
+  // Values stand right below the words, without room for a line that is not there.
+  > .top:has(~ .values:not(:empty)) .head {
+    min-height: 0;
+  }
+
   .text {
     gap: calc(var(--bq-space-1) / 2);
   }
 
-  .title {
-    line-height: var(--bq-leading-subhead);
+  // Below the arrow, up to where that ends to be seen.
+  .amount.to-edge {
+    margin-inline-end: calc(
+      var(--bq-space-1) - min(1.25rem, var(--bq-space-8))
+    );
   }
 
   // Its symbol has room of its own at both sides, so it stands right after the words.
@@ -323,7 +378,7 @@
     margin-block: calc(var(--bq-stack) - var(--bq-card-pad)) var(--bq-card-pad);
   }
 
-  // What opens is set apart from edge to edge, so the picture does not end in the card.
+  // Right below the picture, so that does not end in the card.
   > .rule {
     grid-column: 1 / -1;
     margin: 0;
@@ -364,6 +419,10 @@
   }
 }
 
+:host(.beside) .edge {
+  width: 60px;
+}
+
 :host(.dense) .edge {
   width: 56px;
 }
@@ -394,7 +453,8 @@
 
     .text,
     .line,
-    .side {
+    .side,
+    .amount {
       display: block;
     }
 
@@ -454,8 +514,7 @@
     position: absolute;
     top: calc(
       var(--bq-space-2) +
-        (var(--title-size) * var(--bq-leading-caption) - var(--chevron-size)) /
-        2
+        (var(--title-size) * var(--title-leading) - var(--chevron-size)) / 2
     );
     inset-inline-end: var(--bq-card-pad);
     padding-inline: 0;

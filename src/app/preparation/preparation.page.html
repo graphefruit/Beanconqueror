@@ -14,7 +14,7 @@
     (recentCleared)="recent.clear()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
-    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [absent]="empty()?.live === false" [typing]="typing()" (pressed)="add()" />
+    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [absent]="empty()?.button === 'add'" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
 </ng-template>
 
@@ -38,7 +38,7 @@
     <ion-content>
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
-      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="116">
+      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="106">
         @if (narrowed()) {
           <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
         }
@@ -48,8 +48,10 @@
             [text]="empty.text"
             [note]="empty.note"
             [action]="empty.action"
+            [second]="empty.second"
             [live]="empty.live"
             (acted)="emptyAction()"
+            (secondActed)="showArchive()"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>

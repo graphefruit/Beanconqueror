@@ -60,8 +60,9 @@ describe('ArchiveRowComponent', () => {
       );
       expect(icon.width).toBe(20);
       expect(text.left - icon.right).toBe(12);
-      // 16 in the column of 24 of the arrow ⌄.
+      // 20 in the column of 24 of the arrow ⌄, as on the cards above.
       expect(chevron.getBoundingClientRect().width).toBe(24);
+      expect(getComputedStyle(chevron).fontSize).toBe('20px');
     } finally {
       for (const name of Object.keys(tokens)) {
         document.documentElement.style.removeProperty(name);

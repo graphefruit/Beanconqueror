@@ -10,6 +10,7 @@ import {
   millCards,
   millFacts,
   millNames,
+  millPlaces,
   MILLS,
   millSubline,
   startWithMills,
@@ -17,12 +18,14 @@ import {
 import { mainNavItem } from './support/navigation';
 
 /**
- * The grinder page: the current grinders as two-line rows, the
- * archive as the last row while grinders are archived, and per grinder a
- * card that is one button and shows its values once opened.
+ * The grinder page: the current grinders as cards with brews and last grind
+ * size at fixed places, the archive as the last row while grinders are
+ * archived, and per grinder a card that is one button and shows more once
+ * opened.
  */
 
 const subline = (page: Page, name: string) => millSubline(millCard(page, name));
+const places = (page: Page, name: string) => millPlaces(millCard(page, name));
 const facts = (page: Page, name: string) => millFacts(millCard(page, name));
 
 test('the grinder page lists the current grinders by name with their last use', async ({
@@ -38,15 +41,15 @@ test('the grinder page lists the current grinders by name with their last use', 
   ]);
   await expectScreenContract(page, { heading: 'Grinders' });
 
-  // Without a model the kind is not known: the brews only; the last use is
-  // a value of the opened card.
-  expect(await subline(page, MILLS.electric)).toEqual(['1 brew']);
-  expect(await subline(page, MILLS.hand)).toEqual(['5 brews']);
-  expect(await subline(page, MILLS.unused)).toEqual([]);
+  // Without a model the kind is not known: no line below the name.
+  expect(await subline(page, MILLS.hand)).toEqual([]);
+  expect(await places(page, MILLS.electric)).toEqual(['Brew: 1', 'Grind: 2.5']);
+  expect(await places(page, MILLS.hand)).toEqual(['Brews: 5', 'Grind: 14']);
+  expect(await places(page, MILLS.unused)).toEqual([]);
 
-  // A card is one button; its name says the line below the name in words.
+  // A card is one button; its name says its places in words.
   await expect(millCardButton(page, MILLS.hand)).toHaveAccessibleName(
-    new RegExp(`^${MILLS.hand} ?, 5 brews$`),
+    new RegExp(`^${MILLS.hand} ?, 5 brews, Last grind size 14$`),
   );
   await expect(millCardButton(page, MILLS.hand)).toHaveAttribute(
     'aria-expanded',
@@ -69,15 +72,15 @@ test('an opened card shows the bar, and each card opens on its own', async ({
   const bar = hand.getByRole('group', {
     name: `Actions for ${MILLS.hand}`,
   });
-  await expect(bar.getByRole('button')).toHaveText(['Edit', 'Details', '']);
+  await expect(bar.getByRole('button')).toHaveText(['All details', 'Edit', '']);
   expect(await facts(page, MILLS.hand)).toEqual([
     'Kind of scale: Free text',
-    'Last grind setting: 14',
     'Last used: Feb 26',
+    expect.stringMatching(/^Last used with: \S/),
   ]);
   // The bar is the last line of the card, below the values.
   const values = (await hand
-    .getByText('Last grind setting', { exact: true })
+    .getByText('Last used with', { exact: true })
     .boundingBox())!;
   expect((await bar.boundingBox())!.y).toBeGreaterThan(
     values.y + values.height,
@@ -97,6 +100,9 @@ test('an opened card shows the bar, and each card opens on its own', async ({
     'true',
   );
   await expect(bar).toBeVisible();
+  // The speed of the brew with the last grind size.
+  expect(await facts(page, MILLS.electric)).toContain('Speed: 800 rpm');
+  await expectScreenContract(page, { heading: 'Grinders' });
 
   await millCardButton(page, MILLS.hand).click();
   await expect(millCardButton(page, MILLS.hand)).toHaveAttribute(
@@ -153,7 +159,7 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
   await expect
     .poll(async () => (await facts(page, MILLS.archived))[0])
     .toMatch(/^Kind of scale: /);
-  expect((await facts(page, MILLS.archived))[1]).toBe('Last grind setting: 18');
+  expect(await places(page, MILLS.archived)).toContain('Grind: 18');
 
   // Back is named after where it goes: the current grinders first.
   await page.getByRole('button', { name: 'Back to Grinders' }).click();
@@ -200,7 +206,9 @@ test('with archived grinders not shown, there is no archive row', async ({
   ]);
 });
 
-test('an empty list says that no grinder was added', async ({ page }) => {
+test('a list of archived grinders only says so and leads to the archive', async ({
+  page,
+}) => {
   const data = createMillDataSet();
   await startWithMills(page, {
     ...data,
@@ -211,8 +219,27 @@ test('an empty list says that no grinder was added', async ({ page }) => {
   await expect(millCards(page)).toHaveCount(0);
   await expect(page.getByText('No grinder yet.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
-  await archiveRow(page).click();
+  await expectScreenContract(page, { heading: 'Grinders' });
+  // The card leads there, not the row below the list.
+  await expect(archiveRow(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show archive' }).click();
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
+  await expect(millCardButton(page, MILLS.archived)).toBeFocused();
+});
+
+test('an archived grinder is restored by the key of its card', async ({
+  page,
+}) => {
+  await startWithMills(page);
+  await archiveRow(page).click();
+  await millCardButton(page, MILLS.archived).click();
+  await millCard(page, MILLS.archived)
+    .getByRole('button', { name: 'Restore', exact: true })
+    .click();
+
+  // The archive is empty: the current grinders show.
+  await expect.poll(() => millNames(page)).toContain(MILLS.hand);
+  expect(await millNames(page)).toContain(MILLS.archived);
 });
 
 test('the search finds grinders by a word of the name', async ({ page }) => {

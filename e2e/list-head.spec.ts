@@ -165,7 +165,7 @@ test.describe('the head of a list', () => {
     await expect.poll(() => movedFrom(page, before)).toBeLessThanOrEqual(1);
 
     await brewSearch(page).fill('zzz');
-    await expect(page.getByText('No hits for “zzz”.')).toBeVisible();
+    await expect(page.getByText('No brew matches “zzz”.')).toBeVisible();
     // So few hits bring the list back to its top; the search stays open.
     await expect(brewSearch(page)).toBeFocused();
     await expect(brewSearch(page)).toHaveValue('zzz');
@@ -199,7 +199,7 @@ test.describe('the head of a list', () => {
     await page.getByRole('button', { name: 'Search brews' }).click();
     await expect(brewSearch(page)).toBeFocused();
     await brewSearch(page).fill('zzz');
-    await expect(page.getByText('No hits for “zzz”.')).toBeVisible();
+    await expect(page.getByText('No brew matches “zzz”.')).toBeVisible();
     await page.getByRole('button', { name: 'Close search' }).click();
     await expect.poll(() => movedFrom(page, before)).toBeLessThanOrEqual(1);
   });

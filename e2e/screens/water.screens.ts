@@ -39,7 +39,7 @@ test('water page and dialogs', async ({ page }) => {
   await shot(page, 'card-menu');
   await closeDialog(page);
 
-  await waterBarAction(page, WATERS.tap, 'Details');
+  await waterBarAction(page, WATERS.tap, 'All details');
   await expect(
     waterDetailPage(page).getByRole('heading', { level: 2, name: WATERS.tap }),
   ).toBeVisible();

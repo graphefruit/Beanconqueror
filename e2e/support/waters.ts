@@ -6,6 +6,7 @@ import {
   cardAction,
   cardBarAction,
   cardFacts,
+  cardPlaces,
   cardSubline,
   listCard,
   listCardButton,
@@ -212,6 +213,7 @@ export const openWaterMenu = openCardMenu;
 export const waterAction = cardAction;
 export const waterBarAction = cardBarAction;
 
+export const waterPlaces = cardPlaces;
 export const waterFacts = cardFacts;
 
 /** The last row of the list, "Archive · 1 water", there only while waters are archived. */

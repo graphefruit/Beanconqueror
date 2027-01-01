@@ -16,11 +16,16 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmark, chevronDownOutline } from 'ionicons/icons';
+import {
+  checkmark,
+  chevronDownOutline,
+  chevronForwardOutline,
+} from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { LongPressDirective } from '../../../directive/long-press.directive';
+import type { ValueFigure } from '../../../interfaces/i18n/sentence';
 import {
   CardSignComponent,
   CardSignKind,
@@ -50,6 +55,8 @@ export interface SublineGroup {
   readonly short?: string;
   /** A state of the bean, whose sign leads its word. */
   readonly sign?: CardSignKind;
+  /** The state of a device: a dot before its word, filled and the word stronger while on. */
+  readonly lamp?: boolean;
   /** Left out first where the line is tight even so (a roaster). */
   readonly yields?: boolean;
 }
@@ -69,8 +76,8 @@ export interface SublineGroup {
  * the values a list of their own. A line in the head below the title
  * (`[bqLine]`) belongs to the name of the button, as does one below the
  * whole head (`[bqBelow]`, the rest of a bag). Beside a detail on a wide
- * tablet (`current` set), the button chooses the entry instead and marks the
- * chosen one (aria-current). In a chooser of several (`checked` set), the
+ * tablet (`current` set), the button chooses the entry instead, with an arrow
+ * towards the detail, and marks the chosen one (aria-current). In a chooser of several (`checked` set), the
  * button is a box to tick, with a box in place of the arrow.
  */
 @Component({
@@ -90,7 +97,9 @@ export interface SublineGroup {
     '[class.one-line]': 'titleLines() === 1',
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
+    '[class.edge-card]': 'leadFill()',
     '[class.lead-fill]': 'leadFills()',
+    '[class.beside]': 'current() !== undefined',
     '[class.flow]': 'flow()',
     '[class.large]': 'flow() && isLarge()',
     '[class.large-text]': 'largeText()',
@@ -131,7 +140,7 @@ export interface SublineGroup {
             ><ng-container [ngTemplateOutlet]="lead"
           /></span>
         }
-        <span class="text">
+        <span class="text" [class.with-amount]="!!amount()">
           <span class="line">
             <!-- Words apart, so that only one wider than its line is
                  hyphenated; a line break here would add a space. -->
@@ -151,19 +160,26 @@ export interface SublineGroup {
               ><span class="parts">
                 @for (part of parts(); track $index) {
                   <!-- prettier-ignore -->
-                  <span class="part" [class.signed]="!!part.sign" [class.yields]="!!part.yields">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
+                  <span class="part" [class.signed]="!!part.sign || part.lamp !== undefined" [class.lit]="!!part.lamp" [class.yields]="!!part.yields">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}@if (part.lamp !== undefined) {<span class="lamp" [class.on]="part.lamp"></span>}@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
                 }
               </span></span
             >
           }
+          @if (amount(); as amount) {
+            <!-- prettier-ignore -->
+            <span class="amount bq-figure" aria-hidden="true" [class.to-edge]="checked() === undefined">{{ amount.number }}<small>&nbsp;{{ amount.unit }}</small></span>
+          }
           <ng-content select="[bqLine]" />
         </span>
-        @if (
-          current() === undefined && checked() === undefined && !objectCard()
-        ) {
+        @if (checked() === undefined && !objectCard()) {
           <ion-icon
             class="chevron"
-            name="chevron-down-outline"
+            [class.forward]="current() !== undefined"
+            [name]="
+              current() === undefined
+                ? 'chevron-down-outline'
+                : 'chevron-forward-outline'
+            "
             aria-hidden="true"
           />
         }
@@ -223,6 +239,8 @@ export class ListRowComponent {
   public readonly subtitle = input<readonly (string | SublineGroup)[]>([]);
   /** Short text at the end of the title line, e.g. "Archived". */
   public readonly side = input('');
+  /** What an entry is told by, large at the end of the line below the title: a weight. */
+  public readonly amount = input<ValueFigure | undefined>(undefined);
   /** Said after the title, starting with ', '. */
   public readonly said = input('');
   public readonly expanded = input(false);
@@ -255,7 +273,7 @@ export class ListRowComponent {
    */
   public readonly tileAtLargeText = input(true);
   /**
-   * The picture fills the card from its edge, 84 wide, 60 on a narrow card and 56
+   * The picture fills the card from its edge, 84 wide, 60 on a narrow card and beside a detail, 56
    * in the compact view; from large text on there is none.
    */
   public readonly leadFill = input(false, { transform: booleanAttribute });
@@ -305,7 +323,7 @@ export class ListRowComponent {
   });
 
   public constructor() {
-    addIcons({ checkmark, chevronDownOutline });
+    addIcons({ checkmark, chevronDownOutline, chevronForwardOutline });
     afterRenderEffect({
       earlyRead: () => {
         this.parts();
