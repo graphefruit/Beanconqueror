@@ -333,11 +333,9 @@ export function fieldView(
     from: text === '' && from !== 'computed' ? 'empty' : from,
     state: fieldState(key, facts),
     ...(isTypedField(key) && { keyboard: fieldKeyboard(key, words) }),
-    fresh:
-      !facts.isUntold &&
-      (facts.entry.draft.change?.fields ?? []).some(
-        ({ field, became }) => field === key && became === 'changed',
-      ),
+    fresh: (facts.entry.draft.change?.fields ?? []).some(
+      ({ field, became }) => field === key && became === 'changed',
+    ),
     tools: fieldTools(key, text, facts),
   };
 }

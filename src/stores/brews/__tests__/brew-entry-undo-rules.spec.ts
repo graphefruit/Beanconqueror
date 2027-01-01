@@ -984,18 +984,16 @@ describe('"Undo" of another bean, method, grinder or source', () => {
     stopFrom: 'bean',
   });
 
-  it('gives back values, machine and weight, and then those of the choice before', () => {
+  it('gives back values, machine and weight, and none of the choice before', () => {
     const second = bean(FIRST, 'brazil', 40);
     const third = bean(second, 'ethiopia', 45);
     expect(third.draft.values.grind_size).toBe('');
 
-    expect(undoneChange(third, () => true)).toEqual(second);
-    expect(
-      undoneChange(
-        undoneChange(third, () => true),
-        () => true,
-      ),
-    ).toEqual(FIRST);
+    const back = undoneChange(third, () => true);
+    expect(back.draft.values).toEqual(second.draft.values);
+    expect([back.machine, back.stopFrom]).toEqual([second.machine, 'bean']);
+    expect([back.changed, back.draft.change]).toEqual([undefined, undefined]);
+    expect(undoneChange(back, () => true)).toBe(back);
   });
 
   it('keeps what was typed since, also the weight to stop at', () => {

@@ -74,13 +74,8 @@ describe('the recipe on the plate of a form', () => {
 
   const stop = () => form.number('Stop at weight');
   const isNew = () => stop().closest('.fresh') !== null;
-  /** What it has changed is marked once somebody has seen the sheet for that. */
   const chosen = async (choose: (editor: BrewEntryEditor) => void) => {
-    const editor = form.get(BrewEntryEditor);
-    choose(editor);
-    await form.drawn();
-    expect(isNew()).toBeFalse();
-    editor.choiceTold();
+    choose(form.get(BrewEntryEditor));
     await form.drawn();
   };
 
