@@ -7,7 +7,7 @@
   }
 
   .detail {
-    padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-4);
+    padding: calc(var(--bq-space-1) / 2) var(--bq-gutter) var(--bq-space-4);
   }
 
   // A note keeps its line breaks; a long line still wraps.

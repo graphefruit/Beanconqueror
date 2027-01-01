@@ -10,6 +10,7 @@ import {
   brewBar,
   brewField,
   doneButton,
+  endShotByItself,
   fillBrewField,
   finishBrew,
   liveViewButton,
@@ -168,7 +169,8 @@ test.describe('a sheet over the live view', () => {
     await page
       .getByRole('textbox', { name: 'First drip', exact: true })
       .fill('0:03');
-    await page.clock.runFor(30_000);
+    await endShotByItself(page);
+    await page.clock.runFor(1000);
 
     await expect(sheet(page, 'First drip')).toHaveCount(0);
     await expect(liveView(page)).toHaveCount(0);

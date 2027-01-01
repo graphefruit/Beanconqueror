@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 
 import { deviceOfMethod } from '../classes/preparationDevice';
+import { BluetoothPreparationDevice } from '../classes/preparationDevice/bluetoothPreparationDevice';
+import { LocalNetworkAccess } from '../services/local-network-access.service';
 import { UILog } from '../services/uiLog';
 import { sanremoPlaceNames } from '../stores/brews/sanremo-brew-rules';
 import {
@@ -53,6 +55,7 @@ export class MachineConnections {
     const { entries } = inject(PreparationStore);
     const http = inject(HttpClient);
     const uiLog = inject(UILog);
+    const network = inject(LocalNetworkAccess);
     const machine = new MethodMachine({
       method: computed(() => {
         const uuid = method();
@@ -62,6 +65,14 @@ export class MachineConnections {
       driverOf: (preparation) => deviceOfMethod(http, preparation),
       toLegacy: toLegacyPreparation,
       shared: this.shared,
+      mayConnect: ({ method: wanted, driver }, ask, isWanted) =>
+        driver instanceof BluetoothPreparationDevice
+          ? Promise.resolve(true)
+          : network.allowedOrTold(
+              wanted.connectedPreparationDevice.url,
+              ask,
+              isWanted,
+            ),
       log: (message, error) => uiLog.error(message, error),
     });
     // Not an effect of the page: Ionic stops those of one that is in the background.

@@ -171,7 +171,6 @@ describe('formProblem', () => {
         'src/app/brew/machines/machine-face.ts',
         'src/app/brew/sheets/change-sheet.component.ts',
         'src/components/brews/live/live-chart/live-chart.component.ts',
-        'src/test-utils/played-brew/played-session.ts',
       ].filter((part) => passes(part, today, TODAY)),
       [],
     );

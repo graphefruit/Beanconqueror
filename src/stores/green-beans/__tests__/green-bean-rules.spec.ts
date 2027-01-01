@@ -170,7 +170,7 @@ describe('green bean rules', () => {
       expect(greenBeanStock(1000, 749).low).toBeFalse();
       expect(greenBeanStock(1000, 750)).toEqual({
         level: 1,
-        fills: [1, 0, 0, 0],
+        share: 0.25,
         grams: 250,
         over: 0,
         low: true,
@@ -180,7 +180,7 @@ describe('green bean rules', () => {
     it('shows nothing left and how much more was roasted than recorded', () => {
       expect(greenBeanStock(3000, 3200)).toEqual({
         level: 0,
-        fills: [0, 0, 0, 0],
+        share: 0,
         grams: 0,
         over: 200,
         low: true,
@@ -190,7 +190,7 @@ describe('green bean rules', () => {
     it('has no bar without a weight', () => {
       expect(greenBeanStock(0, 300)).toEqual({
         level: undefined,
-        fills: [],
+        share: undefined,
         grams: 0,
         over: 0,
         low: false,

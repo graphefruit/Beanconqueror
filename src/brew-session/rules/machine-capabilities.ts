@@ -54,6 +54,8 @@ export interface MachineCapabilities {
   readonly live: readonly MachineReading[];
   /** What it tells only as its shot begins: no value of the shot itself. */
   readonly atStart: readonly MachineReading[];
+  /** No thermometer measures beside it, though it sends no temperature itself. */
+  readonly withoutThermometer: boolean;
   /** It tells that its shot began, also one that was started at the machine. */
   readonly reportsShot: boolean;
   /** Whether "Start" in the app starts its shot. */
@@ -87,6 +89,7 @@ export interface MachineCapabilities {
 const IMPORT_ONLY: MachineCapabilities = {
   live: [],
   atStart: [],
+  withoutThermometer: false,
   reportsShot: false,
   startedByApp: () => false,
   stoppedByApp: false,
@@ -104,6 +107,7 @@ export const MACHINE_CAPABILITIES: Readonly<
   [PreparationDeviceType.SANREMO_YOU]: {
     live: ['pressure', 'temperature', 'water'],
     atStart: [],
+    withoutThermometer: false,
     reportsShot: true,
     startedByApp: ({ selectedMode }) => sanremoControls(selectedMode),
     stoppedByApp: true,
@@ -119,6 +123,7 @@ export const MACHINE_CAPABILITIES: Readonly<
   [PreparationDeviceType.METICULOUS]: {
     live: ['weight', 'flow', 'pressure'],
     atStart: [],
+    withoutThermometer: true,
     reportsShot: true,
     startedByApp: ({ chosenProfileId }) => !!chosenProfileId,
     stoppedByApp: false,
@@ -131,6 +136,7 @@ export const MACHINE_CAPABILITIES: Readonly<
   [PreparationDeviceType.XENIA]: {
     live: ['pressure', 'temperature'],
     atStart: [],
+    withoutThermometer: false,
     reportsShot: false,
     startedByApp: ({ scriptStartId }) => scriptStartId > 0,
     stoppedByApp: true,
@@ -151,6 +157,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     live: ['pressure'],
     // It drops while water leaves the boiler.
     atStart: ['temperature'],
+    withoutThermometer: false,
     reportsShot: false,
     startedByApp: () => true,
     stoppedByApp: true,

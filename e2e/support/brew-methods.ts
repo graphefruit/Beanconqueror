@@ -158,6 +158,40 @@ export async function connectSanremo(
 }
 
 /**
+ * The Sanremo YOU of `addSanremo` with what it reports in a brew. `brews` says whether a shot runs
+ * there, as if somebody had started or ended it at the machine. Call before the brew begins.
+ */
+export async function reportSanremoShots(
+  page: Page,
+): Promise<{ brews: (isBrewing: boolean) => void }> {
+  let isBrewing = false;
+  await connectSanremo(page, 'on');
+  await page.routeWebSocket(
+    `${SANREMO_URL.replace('http', 'ws')}:81/`,
+    (socket) => {
+      const reports = setInterval(
+        () =>
+          socket.send(
+            JSON.stringify({
+              status: 1,
+              groupStatus: isBrewing ? 1 : 0,
+              statusPhase: isBrewing ? 1 : 0,
+              counterVol: 0,
+              realtimeFlow: isBrewing ? 20 : 0,
+              pumpPress: isBrewing ? 90 : 0,
+              tempBoilerCoffe: 93,
+              doses: { key1: 40, key2: 60, key3: 80, keyTea: 40 },
+            }),
+          ),
+        300,
+      );
+      socket.onClose(() => clearInterval(reports));
+    },
+  );
+  return { brews: (now) => (isBrewing = now) };
+}
+
+/**
  * Picks a method in the brew form's method chooser by its radio, which is named after the
  * method, then its connected machine if it has one. Pass `radioName` to expect that full name.
  */

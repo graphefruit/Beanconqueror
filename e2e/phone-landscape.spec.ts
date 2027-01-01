@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { startWithFirstBrew } from './support/first-brew';
-import { startWithSkippedFirstRun } from './support/first-run';
+import { homeStartButton, startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
@@ -17,7 +17,7 @@ test('home keeps the phone layout instead of the tablet column', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
-  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
+  await expect(homeStartButton(page)).toBeVisible();
   await waitForAnimations(page);
 
   const layout = await measureLayout(page);

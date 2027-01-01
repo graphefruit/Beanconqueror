@@ -11,9 +11,8 @@
 </ion-header>
 <ion-content>
   @if (loaded()) {
-    <div class="detail">
       <app-detail-head [name]="name()" [lines]="lines()">
-        <app-thumb bqLead [icon]="picture().icon" [image]="picture().image" />
+        <app-thumb bqLead size="head" [icon]="picture().icon" [image]="picture().image" />
         @if (best()) {
           <span bqMarks class="best">
             <ion-icon name="trophy" aria-hidden="true" />
@@ -21,7 +20,7 @@
           </span>
         }
         @if (rating(); as shown) {
-          <app-card-rating bqMarks [rating]="shown" />
+          <app-card-rating bqRating [rating]="shown" />
         }
         <app-card-heart
           bqMarks
@@ -30,6 +29,7 @@
           (toggled)="toggleFavourite()"
         />
       </app-detail-head>
+    <div class="detail">
       @for (group of groups(); track group.id) {
         <app-detail-group [heading]="group.heading" [attr.data-group]="group.id">
           @switch (group.id) {

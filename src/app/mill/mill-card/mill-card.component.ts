@@ -61,6 +61,7 @@ interface Fact {
   imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
   template: `
     <app-list-row
+      leadFill
       [title]="mill().name"
       [subtitle]="subtitle()"
       [said]="said()"
@@ -70,7 +71,7 @@ interface Fact {
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
-      <app-thumb bqLead [icon]="illustration()" [photo]="photo()" />
+      <app-thumb bqLead size="edge" [icon]="illustration()" [photo]="photo()" />
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (expanded()) {

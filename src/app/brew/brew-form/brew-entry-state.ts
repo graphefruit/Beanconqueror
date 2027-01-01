@@ -41,7 +41,11 @@ import type {
   BrewWay,
   KeptEntry,
 } from '../../../stores/brews/brew-entry-open-rules';
-import { isBegun, shownValues } from '../../../stores/brews/brew-entry-rules';
+import {
+  hasStoredShot,
+  isBegun,
+  shownValues,
+} from '../../../stores/brews/brew-entry-rules';
 import {
   besideBrew,
   brewOf,
@@ -92,6 +96,10 @@ export class BrewEntryState {
   /** The uuid of its method. Machine and session go by it, so none of what they tell is in it. */
   public readonly method = computed(
     () => this.held().entry.draft.values.method_of_preparation,
+  );
+  /** The one whose machine the brew needs: none where its shot is stored, until it is recorded anew. */
+  public readonly methodToBrew = computed(() =>
+    hasStoredShot(this.held().entry) ? undefined : this.method(),
   );
   private readonly storedMethod = computed(() =>
     storedOne(this.stored.choice().methods, this.method()),

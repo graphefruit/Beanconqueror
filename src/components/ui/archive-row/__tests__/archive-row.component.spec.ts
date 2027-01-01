@@ -34,14 +34,15 @@ describe('ArchiveRowComponent', () => {
     expect(opened).toBe(1);
   });
 
-  it('lies in the raster of the rows: 48 high, symbol in the picture column, text at the text edge', () => {
+  it('is a row of 52 with its symbol of 20 at the start, set as the name of a card', () => {
     const tokens: Record<string, string> = {
       '--bq-space-1': '4px',
       '--bq-space-2': '8px',
       '--bq-space-4': '16px',
       '--bq-space-6': '24px',
       '--bq-space-8': '32px',
-      '--bq-space-12': '48px',
+      '--bq-row-height': '52px',
+      '--bq-space-3': '12px',
     };
     for (const [name, value] of Object.entries(tokens)) {
       document.documentElement.style.setProperty(name, value);
@@ -51,10 +52,14 @@ describe('ArchiveRowComponent', () => {
         'button',
       );
       const [symbol, chevron] = [...button.querySelectorAll('ion-icon')];
-      expect(getComputedStyle(button).minHeight).toBe('48px');
+      expect(getComputedStyle(button).minHeight).toBe('52px');
+      expect(getComputedStyle(button).fontWeight).toBe('600');
       expect(getComputedStyle(button).paddingInlineStart).toBe('16px');
-      // 20 in the middle of the column of 40 of the pictures.
-      expect(symbol.getBoundingClientRect().width).toBe(40);
+      const [icon, text] = [symbol, button.querySelector('.text')].map((part) =>
+        part.getBoundingClientRect(),
+      );
+      expect(icon.width).toBe(20);
+      expect(text.left - icon.right).toBe(12);
       // 16 in the column of 24 of the arrow ⌄.
       expect(chevron.getBoundingClientRect().width).toBe(24);
     } finally {
