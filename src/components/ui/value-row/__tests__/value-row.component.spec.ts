@@ -1,5 +1,5 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -185,14 +185,30 @@ class HeadHostComponent {
 }
 
 describe('ValueRowComponent in the dark head', () => {
-  async function show(width: number): Promise<HTMLElement> {
+  let fixture: ComponentFixture<HeadHostComponent>;
+
+  async function show(
+    width: number,
+    values?: readonly ValuePair[],
+  ): Promise<HTMLElement> {
     refreshTextScale(document);
     TestBed.configureTestingModule({ providers: [provideTranslateService()] });
-    const fixture = TestBed.createComponent(HeadHostComponent);
+    fixture = TestBed.createComponent(HeadHostComponent);
     fixture.componentInstance.width.set(width);
+    if (values) {
+      fixture.componentInstance.values.set(values);
+    }
     document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
+  }
+
+  /** A change of the width is heard after the layout. */
+  async function nextFrames(): Promise<void> {
+    for (let frame = 0; frame < 2; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    await fixture.whenStable();
   }
 
   const boxes = (host: HTMLElement, selector: string) =>
@@ -257,6 +273,101 @@ describe('ValueRowComponent in the dark head', () => {
       host.remove();
     });
   }
+
+  /** The right edge of each text, and where the room for it ends. */
+  const textEdges = (host: HTMLElement) => {
+    const [row] = boxes(host, 'app-value-row');
+    const pairs = boxes(host, '.pair');
+    return [...host.querySelectorAll('.label, .value')].map((part) => {
+      const range = document.createRange();
+      range.selectNodeContents(part.querySelector('[aria-hidden]') ?? part);
+      const { top, right } = range.getBoundingClientRect();
+      const column = part.closest('.pair').getBoundingClientRect();
+      const next = pairs.find(
+        (pair) => pair.left > column.left + 1 && pair.top < top + 1,
+      );
+      return { text: part.textContent, right, end: next?.left ?? row.right };
+    });
+  };
+  const sideBySide = (host: HTMLElement) =>
+    new Set(boxes(host, '.pair').map(({ top }) => top)).size === 1;
+
+  const WATER: readonly ValuePair[] = [
+    { label: 'Gesamthärte', value: '8,5', unit: '°dH' },
+    { label: 'Karbonathärte', value: '5', unit: '°dH' },
+    { label: 'Gelöste Stoffe', value: '150', unit: 'ppm' },
+  ];
+  const MILL: readonly ValuePair[] = [
+    { label: 'Brühungen', value: '187' },
+    { label: 'Letzter Mahlgrad', value: '14,5' },
+    { label: 'Zuletzt verwendet', value: '26.02.2026', date: true },
+  ];
+  for (const [width, percent] of [
+    [320, 115],
+    [360, 130],
+    [360, 150],
+    [390, 150],
+    [390, 180],
+  ]) {
+    it(`lets no text run into the next or over the edge at ${width}px and ${percent} %`, async () => {
+      document.documentElement.style.fontSize = `${percent}%`;
+      for (const values of [WATER, MILL]) {
+        const host = await show(width, values);
+        for (const { text, right, end } of textEdges(host)) {
+          expect(right)
+            .withContext(text)
+            .toBeLessThanOrEqual(end + 0.5);
+        }
+        host.remove();
+        TestBed.resetTestingModule();
+      }
+    });
+  }
+
+  it('goes back into a row once there is room, and asks again for other values', async () => {
+    const wide = WATER.map((pair) => ({
+      ...pair,
+      label: pair.label.repeat(2),
+    }));
+    const host = await show(390, wide);
+    expect(sideBySide(host)).toBeFalse();
+
+    fixture.componentInstance.width.set(780);
+    fixture.detectChanges();
+    await nextFrames();
+    expect(sideBySide(host)).toBeTrue();
+
+    fixture.componentInstance.width.set(390);
+    fixture.detectChanges();
+    await nextFrames();
+    expect(sideBySide(host)).toBeFalse();
+
+    fixture.componentInstance.values.set(WATER);
+    await fixture.whenStable();
+    expect(sideBySide(host)).toBeTrue();
+    host.remove();
+  });
+
+  it('asks again in another language, whose labels are longer', async () => {
+    const host = await show(390, [
+      { label: 'GH', value: '8,5' },
+      { label: 'KH', value: '5' },
+      { label: 'TDS', value: '150' },
+    ]);
+    expect(sideBySide(host)).toBeTrue();
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('fi', {
+      GH: 'Kokonaiskovuusarvo',
+      KH: 'Karbonaattikovuusarvo',
+      TDS: 'Kokonaissuolapitoisuus',
+    });
+    translate.use('fi');
+    await fixture.whenStable();
+    await nextFrames();
+    expect(sideBySide(host)).toBeFalse();
+    host.remove();
+  });
 
   it('puts one below the other at large text, the value behind its label', async () => {
     document.documentElement.style.fontSize = '200%';

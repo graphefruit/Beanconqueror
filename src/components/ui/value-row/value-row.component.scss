@@ -58,8 +58,10 @@
   gap: 0;
   margin-block-start: var(--bq-space-3);
 
+  // Never narrower than its words, so a row too wide for the head can be told.
   .pair {
     row-gap: 0;
+    min-width: auto;
   }
 
   .pair + .pair {
@@ -67,9 +69,14 @@
     border-inline-start: 1px solid var(--bq-card-line);
   }
 
+  // Clear of the line that follows.
+  .label,
+  .value {
+    padding-inline-end: var(--bq-space-1);
+  }
+
   .label {
     grid-row: 2;
-    padding-inline-end: var(--bq-space-1);
     font-size: var(--bq-type-label);
   }
 
@@ -103,7 +110,8 @@
   }
 }
 
-// At large text one per line, the value behind its label.
+// At large text, or where a word is wider than its column, one per line, the value behind its
+// label.
 :host(.head.large) {
   display: block;
 
@@ -117,7 +125,8 @@
     border: 0;
   }
 
-  .label {
+  .label,
+  .value {
     padding: 0;
   }
 
