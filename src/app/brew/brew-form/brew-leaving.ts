@@ -179,6 +179,7 @@ export class BrewLeaving {
         this.modals,
         questionOf(question, {
           ...this.facts.dayWords(),
+          machineRunsOn: this.machineRuns(),
           beanName: (uuid) => storedOne(this.stored.choice().beans, uuid)?.name,
         }),
         {
@@ -207,6 +208,12 @@ export class BrewLeaving {
       );
     }
     return answer ?? 'stay';
+  }
+
+  /** One that is away may run as well, but nobody knows that. */
+  private machineRuns(): boolean {
+    const { machine, away } = this.session.sources();
+    return machine !== null && !away.includes('machine');
   }
 
   private find(selector: string): HTMLElement | null {

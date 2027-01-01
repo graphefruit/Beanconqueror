@@ -1,6 +1,7 @@
 import { signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import { UIImage } from '../../../../services/uiImage';
 import {
@@ -12,6 +13,7 @@ import {
 import type { KeptEntry } from '../../../../stores/brews/brew-entry-open-rules';
 import type { TypedField } from '../../../../stores/brews/field-text-rules';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { sourcesWith } from '../../../../test-utils/sources-with';
 import { shotOf } from '../../../../test-utils/stand-in-session';
 import { tap } from '../../../../test-utils/tap';
 import { AutomaticSave } from '../automatic-save';
@@ -702,6 +704,26 @@ describe('leaving the form of a brew', () => {
       await form.questions.answer('Keep editing');
       expect(await staying).toBeFalse();
       expect(opened).toBe(1);
+    });
+
+    it('says of a shot that is left that its machine runs on, as long as that answers', async () => {
+      const machine = PreparationDeviceType.SANREMO_YOU;
+      for (const machineAway of [false, true]) {
+        await openNew();
+        form.session.start();
+        form.session.sources.set(sourcesWith({ machine, machineAway }));
+        tap(form.find('app-form-head'), 'Close');
+        await heard();
+
+        expect(form.questions.text.includes('The machine runs on.')).toBe(
+          !machineAway,
+        );
+        await form.questions.answer('Discard');
+        if (!machineAway) {
+          form.close();
+          TestBed.resetTestingModule();
+        }
+      }
     });
 
     it('saves a shot or the changes of a stored brew where somebody wants that, and closes then alone', async () => {

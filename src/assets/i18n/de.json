@@ -1836,6 +1836,7 @@
         "RECORDING_TITLE": "Aufnahme läuft noch",
         "RECORDING_TEXT": "Beim Verlassen endet die Aufnahme, die Kurve geht verloren.",
         "RECORDING_ANEW_TEXT": "Die neue Aufnahme geht sonst verloren. Die gespeicherte Brühung bleibt, wie sie war.",
+        "MACHINE_RUNS_ON": "Die Maschine läuft weiter.",
         "GO_ON": "Weiter aufnehmen",
         "SHOT_TITLE": "Brühung noch nicht gespeichert",
         "SHOT_TEXT": "Ohne Speichern gehen Kurve und Werte verloren.",

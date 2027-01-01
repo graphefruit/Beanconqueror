@@ -1836,6 +1836,7 @@
         "RECORDING_TITLE": "Still recording",
         "RECORDING_TEXT": "Leaving ends the recording, and its curve is lost.",
         "RECORDING_ANEW_TEXT": "If you leave now, the new recording is lost. The saved brew stays as it was.",
+        "MACHINE_RUNS_ON": "The machine runs on.",
         "GO_ON": "Keep recording",
         "SHOT_TITLE": "Brew not saved yet",
         "SHOT_TEXT": "Without saving, curve and values are lost.",

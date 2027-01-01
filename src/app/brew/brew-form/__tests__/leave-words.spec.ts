@@ -21,6 +21,7 @@ const IN_ALL = {
   formats: { date: 'DD.MM.', withYear: 'DD.MM.YYYY' },
   now: moment('2026-12-24T18:00'),
   beanName: (uuid: string) => NAMES[uuid],
+  machineRunsOn: false,
 };
 const GERMAN: LeaveWords = { ...IN_ALL, t: fileTranslator(de), language: 'de' };
 const ENGLISH: LeaveWords = {
@@ -62,6 +63,15 @@ describe('the words of a question on leaving a brew', () => {
       'Die Brühung bleibt, wie sie gespeichert ist.',
       'Speichern · Verwerfen · Weiter bearbeiten',
     ]);
+  });
+
+  it('say that the machine runs on, which nobody stops with the form', () => {
+    const words = { ...GERMAN, machineRunsOn: true };
+
+    expect(said({ about: 'recording' }, words)[1]).toBe(
+      'Beim Verlassen endet die Aufnahme, die Kurve geht verloren. Die Maschine läuft weiter.',
+    );
+    expect(said({ about: 'shot' }, words)[1]).not.toContain('Maschine');
   });
 
   it('are plain English, too, as most other languages show that until they are translated', () => {

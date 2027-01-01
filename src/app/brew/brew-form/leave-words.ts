@@ -17,6 +17,8 @@ export type BrewLeaveAnswer = LeaveAnswer | 'save';
 export interface LeaveWords extends SourceWords {
   /** Undefined for a bean that was deleted. */
   readonly beanName: (uuid: string) => string | undefined;
+  /** Its machine brews on, as nobody stops that with the form. */
+  readonly machineRunsOn: boolean;
 }
 
 interface Texts {
@@ -65,9 +67,20 @@ export function questionOf(
     text:
       question.about === 'draft' && question.replaces
         ? replacesText(question.replaces, words)
-        : t(text),
+        : textOf(question, t(text), words),
     answers: answersTo(question, t(stay), t),
   };
+}
+
+function textOf(
+  { about }: LeaveQuestion,
+  text: string,
+  { t, machineRunsOn }: LeaveWords,
+): string {
+  const isRecorded = about === 'recording' || about === 'newRecording';
+  return isRecorded && machineRunsOn
+    ? `${text} ${t('BREW_LEAVE.MACHINE_RUNS_ON')}`
+    : text;
 }
 
 /** First what loses nothing and is best done in most cases. Then what gives the brew up. */
