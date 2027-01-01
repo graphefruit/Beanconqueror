@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -35,7 +36,8 @@ export interface DetailHeadPart {
  * nach Röstung"), the rating (`[bqRating]`) and the marks at the end (`[bqMarks]`: heart,
  * trophy); what follows (`[bqBelow]`, the rest of a bag) spans it. It stands before the
  * column of the page, from edge to edge. The name is never cut: it wraps between words, and
- * where one word does not fit beside the picture, or at large text, the picture goes. Only
+ * where one word does not fit beside the picture, or at large text, the picture goes; with
+ * `keepsLead` only at large text, and such a word breaks. Only
  * while it is typed (`typing`) it keeps one line, so the page does not move under the
  * finger.
  */
@@ -47,6 +49,7 @@ export interface DetailHeadPart {
   host: {
     class: 'bq-on-head',
     '[class.bare]': 'bare()',
+    '[class.breaks]': 'tooLong()',
     '[class.typing]': 'typing()',
   },
   template: `
@@ -90,6 +93,8 @@ export class DetailHeadComponent {
   >([]);
   /** The name follows what is typed: one line with "…". */
   public readonly typing = input(false);
+  /** The picture tells something of its own and stays beside a long word. */
+  public readonly keepsLead = input(false, { transform: booleanAttribute });
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
 
@@ -117,9 +122,11 @@ export class DetailHeadComponent {
       .filter((word) => word !== ''),
   );
   /** A word did not fit beside the picture when last measured. */
-  private readonly tooLong = signal(false);
+  protected readonly tooLong = signal(false);
   /** Whether the picture had to go, and with it what a tap on it does. */
-  public readonly bare = computed(() => this.tooLong() || this.large());
+  public readonly bare = computed(
+    () => this.large() || (this.tooLong() && !this.keepsLead()),
+  );
 
   public constructor() {
     afterRenderEffect(() => {

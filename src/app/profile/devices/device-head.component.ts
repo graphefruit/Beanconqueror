@@ -44,7 +44,7 @@ export interface DeviceKey {
   ],
   styleUrl: './device-head.component.scss',
   template: `
-    <app-detail-head [name]="name()" [lines]="[details()]">
+    <app-detail-head keepsLead [name]="name()" [lines]="[details()]">
       <span bqLead class="tile" [attr.data-state]="state()"
         ><ion-icon [name]="icon()"
       /></span>

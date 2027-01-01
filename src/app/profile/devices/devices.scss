@@ -19,6 +19,7 @@
 
 // Without a device the card keeps off the head as the first one of a list.
 .known-empty {
+  --empty-note-size: var(--bq-type-caption);
   margin-block-start: var(--bq-space-3);
 }
 
@@ -26,7 +27,7 @@
 // quiet, clear of the card above.
 .note {
   margin: 0;
-  padding: var(--bq-space-4) var(--bq-space-4) 0;
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

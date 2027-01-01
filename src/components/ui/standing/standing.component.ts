@@ -32,10 +32,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     }
 
     .lamp {
+      --lamp: var(--standing-lamp, calc(var(--bq-space-1) * 3.25));
       flex: none;
+      align-self: flex-start;
       box-sizing: border-box;
-      width: var(--standing-lamp, calc(var(--bq-space-1) * 3.25));
-      height: var(--standing-lamp, calc(var(--bq-space-1) * 3.25));
+      width: var(--lamp);
+      height: var(--lamp);
+      /* In the middle of the first line, also where the word wraps. */
+      margin-block-start: calc((1lh - var(--lamp)) / 2);
       border: calc(var(--bq-space-1) / 2) solid currentColor;
       border-radius: 50%;
     }

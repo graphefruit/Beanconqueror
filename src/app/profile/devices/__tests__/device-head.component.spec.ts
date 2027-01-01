@@ -189,4 +189,44 @@ describe('DeviceHeadComponent', () => {
     expect(first.width).toBe(288);
     expect(host.scrollWidth).toBe(320);
   });
+
+  it('keeps its ground beside a long name at 320, and breaks only a word wider than its column', async () => {
+    await show('connected', {
+      name: 'Waage in der Büroküche neben der Siebträgermaschinenwaage',
+    });
+    const words = [...host.querySelectorAll<HTMLElement>('.name .word')];
+    const lines = (word: HTMLElement) =>
+      Math.round(word.getBoundingClientRect().height / 26.4);
+
+    expect(tile().getBoundingClientRect().width).toBe(76);
+    expect(words.map((word) => [word.textContent, lines(word)])).toEqual([
+      ['Waage', 1],
+      ['in', 1],
+      ['der', 1],
+      ['Büroküche', 1],
+      ['neben', 1],
+      ['der', 1],
+      ['Siebträgermaschinenwaage', 2],
+    ]);
+    expect(host.scrollWidth).toBe(320);
+  });
+
+  it('keeps the dot of its state at the first line of a word that wraps', async () => {
+    await show('no access');
+    const middle = () => {
+      const { top, height } = lamp().getBoundingClientRect();
+      return (
+        top +
+        height / 2 -
+        host.querySelector('app-standing').getBoundingClientRect().top
+      );
+    };
+    const onOneLine = middle();
+    host.querySelector<HTMLElement>('app-standing').style.width = '90px';
+
+    expect(
+      host.querySelector('app-standing').getBoundingClientRect().height,
+    ).toBeGreaterThan(40);
+    expect(middle()).toBeCloseTo(onOneLine, 0);
+  });
 });

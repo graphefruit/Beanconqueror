@@ -906,6 +906,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       white-space: normal;
     }
 
+    ion-toggle::part(label) {
+      margin-inline-end: var(--bq-space-3);
+    }
+
     .field-label {
       margin: 0;
       font-weight: 500;
@@ -1190,6 +1194,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     ) {
     &:first-child {
       padding-block-start: var(--bq-space-1);
+
+      // 14, as the pages below it, so its cards stay in place between them.
+      &:has(app-devices-overview) {
+        padding-block-start: calc(var(--bq-space-1) / 2);
+      }
     }
 
     &:last-child {

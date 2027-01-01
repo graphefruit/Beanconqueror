@@ -71,17 +71,20 @@ p {
   margin-block-start: var(--bq-space-1);
 }
 
+// A word goes to the next line whole and breaks only where it is wider than one.
+:host(:is(.bare, .breaks)) .word {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+}
+
 // Too narrow for a word of the name: the name takes the width.
 :host(.bare) {
   .lead {
     display: none;
-  }
-
-  .word {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    hyphens: auto;
-    hyphenate-limit-chars: 6 3 3;
   }
 
   // The sign of a state goes down with its word; the others fill the line.
@@ -108,6 +111,7 @@ p {
   }
 
   .word {
+    max-width: none;
     white-space: nowrap;
   }
 }

@@ -59,7 +59,7 @@ export class KnownDevicesComponent {
   public readonly heading = input('BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES');
   /** The sign before the heading; the page of all kinds gives that of the kind. */
   public readonly icon = input('albums-outline');
-  /** On the page of the kind: its status card names the state of the device in use. */
+  /** On the page of the kind: its head names the device in use. */
   public readonly quiet = input(false);
 
   private readonly translate = inject(TranslateService);

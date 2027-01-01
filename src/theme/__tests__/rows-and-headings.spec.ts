@@ -137,6 +137,16 @@ describe('a card of rows and the heading above it', () => {
       ]);
     });
 
+    it('leaves a switch 12 off its name', async () => {
+      const host = await show(
+        '<div class="bq-page"><section class="bq-section-card"><ion-list class="bq-rows"><ion-item><ion-toggle justify="space-between">Stay connected</ion-toggle></ion-item></ion-list></section></div>',
+      );
+      const name = host
+        .querySelector('ion-toggle')
+        .shadowRoot.querySelector('.label-text-wrapper');
+      expect(getComputedStyle(name).marginInlineEnd).toBe('12px');
+    });
+
     it('draws a line below the heading and between two rows, none below the last', async () => {
       const host = await show(CARD);
       const widths = [...host.querySelectorAll('ion-item')].map((item) =>

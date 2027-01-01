@@ -963,7 +963,7 @@ describe('known Bluetooth devices', () => {
       expect(knownRowWord(row, { quiet: true })).toBe(undefined);
       expect(
         knownRowWord({ status: 'connected', active: true }, { quiet: true }),
-      ).toBe(undefined);
+      ).toBe('connected');
       expect(
         knownRowWord(
           { status: 'connected', active: false },
