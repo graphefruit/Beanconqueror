@@ -1,0 +1,52 @@
+@use '../../../../components/ui/detail/detail-page';
+
+@include detail-page.page;
+
+:host {
+  display: block;
+}
+
+// Three places of the same width.
+app-value-row.values {
+  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+}
+
+// Where the alkalinity stands, a line of the head below its values.
+p.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--bq-space-2) - var(--bq-space-1) / 4);
+  margin: var(--bq-space-2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  hyphens: manual;
+
+  ion-icon {
+    flex: none;
+    width: 1.1875rem;
+    height: 1.1875rem;
+  }
+}
+
+// Breaks only where it is wider than the line.
+.range {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.missing {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  color: var(--bq-text-secondary);
+  overflow-wrap: break-word;
+}
+
+app-card-values + .missing {
+  margin-block-start: var(--bq-space-2);
+}
+
+.note {
+  user-select: text;
+}

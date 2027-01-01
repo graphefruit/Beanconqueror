@@ -1,42 +1,76 @@
-@use '../../../../theme/amount-row';
-
-// A row for the unit of the group, then each value on a line of its own:
-// its name on the start side, a short field and its unit at the end, the
-// rows apart by a hairline (V4 K3 C2).
-.amounts {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-}
-
-// On a wide tablet name and field stay close to each other, within 480 at
-// 100 % text; the hairline spans the card.
-.unit-row,
-.amount {
-  padding: var(--bq-space-2) max(var(--bq-card-pad), calc(100% - 30rem))
-    var(--bq-space-2) var(--bq-card-pad);
-}
+@use '../../../../theme/paper-card';
+@use '../../../../theme/hyphens';
 
 // The message about converted values lies over the end of the page.
-.amount-in ion-input {
+app-cell {
   scroll-margin-block-end: min(6.5rem, 40vh + 1rem);
 }
 
-:is(.unit-row, .amount) + .amount {
-  border-block-start: 1px solid var(--bq-border-subtle);
+// As much of the field as leaves the first converted value clear of the message.
+.bq-pick-value {
+  scroll-margin-block-start: 0.75rem;
 }
 
+// Where the alkalinity stands against the SCA recommendation; words are not
+// hyphenated, the range breaks only where it is wider than the line.
 .hint {
-  max-width: 480px;
-  padding: 0 var(--bq-card-pad) var(--bq-space-2);
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--bq-space-1) * 1.5);
+  margin: calc(-1 * var(--bq-space-1)) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  color: var(--bq-text-secondary);
+  hyphens: manual;
+
+  ion-icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
 }
 
-.unit-row {
+.range {
+  display: inline-block;
+  max-width: 100%;
+}
+
+// Takes the calculated hardness, right below the values. Its class counts more than once,
+// for more than the text links of the theme.
+:host .calc.calc.calc {
+  align-self: flex-start;
+  margin-block: calc(-1 * var(--bq-field-gap)) calc(-1 * var(--bq-space-1));
+  font-size: var(--bq-type-group);
+  line-height: 1.35;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.same {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  color: var(--bq-text-secondary);
+}
+
+// The profiles to start from, a card for each group.
+.presets {
+  @include paper-card.surface;
+  margin-inline: var(--bq-gutter);
+  overflow: hidden;
+}
+
+app-group-head {
+  --bq-group-above: 0px;
+}
+
+.preset {
   display: flex;
   align-items: center;
-  gap: var(--bq-space-2);
+  gap: var(--bq-space-3);
   width: 100%;
-  min-height: var(--bq-touch-target);
+  min-height: var(--bq-row-height);
+  padding: var(--bq-space-3) var(--bq-section-pad);
   border: 0;
   background: transparent;
   color: var(--bq-text-primary);
@@ -44,8 +78,14 @@
   text-align: start;
   cursor: pointer;
 
-  ion-icon {
+  + .preset {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+
+  > ion-icon {
     flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
     color: var(--bq-text-secondary);
   }
 
@@ -56,140 +96,39 @@
   }
 }
 
-// The name, the unit below it, the arrow at the end (V4 C2).
-.unit-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--bq-text-gap);
-  min-width: 0;
-}
-
-// Names are not hyphenated (V5 3.2).
-.unit-label {
-  font-weight: 600;
-  line-height: var(--bq-leading-heading);
-  hyphens: manual;
-}
-
-.unit-value {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-  overflow-wrap: anywhere;
-  // As much of the row as leaves the first converted value clear of the message.
-  scroll-margin-block-start: 0.75rem;
-}
-
-// The text button below the hardness (.bq-textlink).
-.calc {
-  align-self: flex-start;
-  margin: 0 var(--bq-card-pad) var(--bq-space-2);
-}
-
-// Where the alkalinity stands against the SCA recommendation (V4 K3); words
-// are not hyphenated, the range breaks only where it is wider than the line.
-.hint {
-  display: flex;
-  hyphens: manual;
-  align-items: flex-start;
-  gap: var(--bq-space-2);
-  margin: 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-primary);
-
-  ion-icon {
-    flex: none;
-    width: 1.25rem;
-    height: 1.25rem;
-    color: var(--bq-text-secondary);
-  }
-}
-
-.range {
-  display: inline-block;
-  max-width: 100%;
-}
-
-.presets-search {
-  padding-inline: var(--bq-gutter);
-}
-
-.presets-none {
-  margin: var(--bq-space-4) var(--bq-gutter);
-  color: var(--bq-text-secondary);
-}
-
-// The profiles to start from: a row each, picture, name and its values.
-.presets {
-  margin: 0 var(--bq-gutter);
-  overflow: hidden;
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-}
-
-.presets:first-child {
-  margin-top: var(--bq-space-2);
-}
-
-.preset {
-  position: relative;
-  display: flex;
-  // The picture on the middle of the block (V4 C1).
-  align-items: center;
-  gap: var(--bq-space-3);
-  width: 100%;
-  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
-  padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-2)
-    var(--bq-space-4);
-  border: 0;
-  background: transparent;
-  color: var(--bq-text-primary);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-
-  > ion-icon {
-    flex: none;
-    color: var(--bq-text-secondary);
-  }
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: calc(-1 * var(--bq-focus-ring-width));
-  }
-}
-
-// A hairline between the rows from the text to the edge (V4 C1).
-.preset + .preset::before {
-  content: '';
-  position: absolute;
-  inset-block-start: 0;
-  // The padding, the picture of 40 and the gap after it.
-  inset-inline: calc(
-      var(--bq-space-4) + var(--bq-space-8) + var(--bq-space-2) +
-        var(--bq-space-3)
-    )
-    0;
-  border-block-start: 1px solid var(--bq-border-subtle);
-}
-
 .preset-text {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: var(--bq-text-gap);
   min-width: 0;
+}
+
+.preset-name,
+.preset-line {
+  display: block;
 }
 
 .preset-name {
+  font-size: var(--bq-type-body);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  line-height: 1.3;
+  @include hyphens.long-words;
+  overflow-wrap: break-word;
 }
 
 .preset-line {
   font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+  line-height: 1.35;
   color: var(--bq-text-secondary);
+
+  .preset-name + & {
+    margin-block-start: calc(var(--bq-space-1) / 2);
+  }
+}
+
+app-empty-state {
+  display: block;
+  margin-block-start: var(--bq-card-gap);
+}
+
+.end {
+  height: var(--bq-space-4);
 }

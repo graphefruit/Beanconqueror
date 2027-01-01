@@ -16,6 +16,12 @@ ion-list.bq-rows ion-item {
   }
 }
 
+ion-item > ion-icon[slot='start'] {
+  margin-inline-end: var(--bq-space-3);
+  font-size: 1.25rem;
+  color: var(--bq-text-secondary);
+}
+
 ion-label {
   margin-block: var(--bq-space-3);
   white-space: normal;
@@ -74,8 +80,14 @@ ion-label p.hint {
   display: block;
   margin: calc(var(--bq-space-1) / 2) 0 0;
   font-size: var(--bq-type-caption);
+  font-weight: 400;
   line-height: 1.35;
   color: var(--bq-text-secondary);
+}
+
+// How many there are, at the end of the line.
+.entry > .bq-figure {
+  font-size: var(--bq-type-lead);
 }
 
 // A part of a line stays together.
@@ -93,6 +105,10 @@ ion-label p.hint {
 }
 
 :host(.large) {
+  ion-item > ion-icon[slot='start'] {
+    display: none;
+  }
+
   .entry {
     flex-wrap: wrap;
     gap: var(--bq-space-1) var(--bq-space-3);

@@ -54,6 +54,7 @@ import { ListSearchComponent } from './list-search.component';
         #heading
         tabindex="-1"
         [id]="titleId()"
+        [attr.aria-level]="inPane() ? 2 : null"
         [class.small]="small()"
         [class.wraps]="!head?.searchable()"
       >
@@ -113,6 +114,8 @@ import { ListSearchComponent } from './list-search.component';
 export class BarTitleComponent {
   public readonly title = input.required<string>();
   public readonly titleId = input.required<string>();
+  /** Beside a list, whose title is the heading of the page. */
+  public readonly inPane = input(false);
 
   private readonly injector = inject(Injector);
   private readonly host =

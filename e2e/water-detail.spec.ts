@@ -1,6 +1,11 @@
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
-import { detailBarButton, detailTitle } from './support/details';
+import {
+  detailBarButton,
+  detailDefinition,
+  detailTitle,
+} from './support/details';
 import { sheetEntryNames } from './support/list-cards';
 import {
   createWaterDataSet,
@@ -26,7 +31,7 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
     waterDetailPage(page).getByRole('heading', { level: 2, name: WATERS.tap }),
   ).toBeVisible();
   // They are on the card of the list in the stack, too.
-  for (const value of ['8.5 °dH', '5 °dH']) {
+  for (const value of ['8.5\u00a0°dH', '5\u00a0°dH']) {
     await expect(
       waterDetailPage(page).getByText(value, { exact: true }),
     ).toBeVisible();
@@ -41,8 +46,14 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
   // Values, not buttons: they change through Edit.
   await expect(page.getByRole('button', { name: /^Calcium/ })).toHaveCount(0);
   await expect(
-    page.getByText('Calcium, 40 milligrams per litre', { exact: true }),
-  ).toBeAttached();
+    detailDefinition(page, 'Calcium', waterDetailPage(page)),
+  ).toContainText('40 milligrams per litre');
+  // One brew with 250 g of water.
+  await expect(
+    page.getByRole('button', { name: /^Brews ?, last used .+, 1$/ }),
+  ).toBeVisible();
+  await expect(page.getByText(/0\.3\u00a0l used$/)).toBeVisible();
+  await expectNoAxeViolations(page);
 
   // The bar of all details: the kind as its title, Edit named with it.
   await expect(detailTitle(page, waterDetailPage(page))).toHaveText('Water');
@@ -52,14 +63,14 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
   await dialogsClosed(page);
 });
 
-test('"Brews with this water" lists its brews, and the sheet has no details', async ({
+test('"Brews" lists the brews with the water, and the sheet has no details', async ({
   page,
 }) => {
   await startWithWaters(page);
   await waterBarAction(page, WATERS.bottled, 'All details');
 
   await page
-    .getByRole('button', { name: /^Brews with this water, 3 brews/ })
+    .getByRole('button', { name: /^Brews ?, last used .+, 3$/ })
     .click();
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -102,12 +113,22 @@ test('archiving from the page goes back to the list', async ({ page }) => {
   ).toBeVisible();
 });
 
-test('the first photo is shown above the name', async ({ page, baseURL }) => {
+test('the first photo is shown in the head, and else can be added', async ({
+  page,
+  baseURL,
+}) => {
   const data = createWaterDataSet();
   data.WATER.find((water) => water.name === WATERS.tap)!.attachments = [
     `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
   ];
   await startWithWaters(page, data);
+  await waterBarAction(page, WATERS.bottled, 'All details');
+  // The pack of its profile is no photo of its own.
+  await expect(
+    waterDetailPage(page).getByRole('button', { name: 'Add Photo' }),
+  ).toBeVisible();
+  await detailBarButton(page, 'Back', waterDetailPage(page)).click();
+
   await waterBarAction(page, WATERS.tap, 'All details');
 
   await expect(
@@ -115,4 +136,7 @@ test('the first photo is shown above the name', async ({ page, baseURL }) => {
       name: `Photo 1 of 1 of the water ${WATERS.tap}, show full screen`,
     }),
   ).toBeVisible();
+  await expect(
+    waterDetailPage(page).getByRole('button', { name: 'Add Photo' }),
+  ).toHaveCount(0);
 });

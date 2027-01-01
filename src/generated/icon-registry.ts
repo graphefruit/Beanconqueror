@@ -167,6 +167,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-nodo-layers.svg',
   },
   {
+    name: 'beanconqueror-nodo-measuring-cup',
+    path: 'beanconqueror-nodo-measuring-cup.svg',
+  },
+  {
     name: 'beanconqueror-nodo-moka-pot',
     path: 'beanconqueror-nodo-moka-pot.svg',
   },

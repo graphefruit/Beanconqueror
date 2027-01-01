@@ -407,7 +407,7 @@ describe('PreparationDetailViewComponent', () => {
     fixture.componentInstance.manageTools.subscribe(manage);
     fixture.componentInstance.fields.subscribe(fields);
 
-    expect(all(root, 'li.tool')).toEqual(['Paper 02, 2 brews']);
+    expect(all(root, 'app-brew-shares li')).toEqual(['Paper 02, 2 brews']);
     expect(text(root.querySelector('p.note'))).toBe(
       'Rinse the paper. Stir twice.',
     );
@@ -442,18 +442,18 @@ describe('PreparationDetailViewComponent', () => {
       await render(v60({ tools: ['metal', 'paper', 'new'].map(tool) }))
     ).nativeElement as HTMLElement;
     const shares = () =>
-      [...root.querySelectorAll<HTMLElement>('.tool app-rest-bar')].map((bar) =>
-        bar.style.getPropertyValue('--bq-rest'),
-      );
+      [
+        ...root.querySelectorAll<HTMLElement>('app-brew-shares app-rest-bar'),
+      ].map((bar) => bar.style.getPropertyValue('--bq-rest'));
 
-    expect(all(root, 'li.tool')).toEqual([
+    expect(all(root, 'app-brew-shares li')).toEqual([
       'metal, 1 brew',
       'paper, 4 brews',
       'new, 0 brews',
     ]);
     expect(shares()).toEqual(['0.25', '1', '0']);
     expect(
-      [...root.querySelectorAll('.tool app-rest-bar')].every(
+      [...root.querySelectorAll('app-brew-shares app-rest-bar')].every(
         (bar) => bar.getAttribute('aria-hidden') === 'true',
       ),
     ).toBeTrue();
@@ -505,7 +505,7 @@ describe('PreparationDetailViewComponent', () => {
     expect(root.querySelector('.used')).toBeNull();
     expect(group(root, 'success')).toBeNull();
     expect(root.querySelector('p.note')).toBeNull();
-    expect(root.querySelector('li.tool')).toBeNull();
+    expect(root.querySelector('app-brew-shares li')).toBeNull();
     expect(text(root.querySelector('.fields .hint'))).toMatch(
       /^\d+ fields · none preset$/,
     );

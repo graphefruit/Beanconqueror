@@ -56,9 +56,9 @@ test('water page and dialogs', async ({ page }) => {
   await closeDialog(page);
 
   await page.getByRole('button', { name: 'Add water', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'New water' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add water' })).toBeVisible();
   await shot(page, 'add-profiles');
-  await page.getByRole('button', { name: /^Custom water,/ }).click();
+  await page.getByRole('button', { name: /^Custom water ?,/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await shot(page, 'add-without-name');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
