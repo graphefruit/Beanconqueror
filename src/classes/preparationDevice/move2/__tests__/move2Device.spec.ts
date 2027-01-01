@@ -283,6 +283,27 @@ describe('Move2Device on the wire', () => {
       expect(await device.deviceConnected()).toBeTrue();
     });
 
+    it('sends nothing, neither as it comes nor as it goes, for one who only reads', async () => {
+      device.readOnly = true;
+      connect();
+      await advance(500);
+      expect(called).toEqual(['connected']);
+      expect(ble.hears(PRESSURE)).toBeTrue();
+      device.destroy();
+
+      expect(ble.hears(PRESSURE)).toBeFalse();
+      expect(written).toEqual([]);
+    });
+
+    it('needs no search for a machine the phone has just seen', async () => {
+      Move2Device.markSeen(`wire-${machines}`);
+      connect();
+      await advance();
+
+      expect(called).toEqual(['connected']);
+      expect(searches).toBe(0);
+    });
+
     it('needs no search for a machine it has found before', async () => {
       await connected();
       device.destroy();

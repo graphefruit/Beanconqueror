@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import { BluetoothTypes } from '../classes/devices';
 import { BluetoothPreparationDevice } from '../classes/preparationDevice/bluetoothPreparationDevice';
@@ -26,6 +26,7 @@ import {
   AskForAccess,
   LocalNetworkAccess,
 } from './local-network-access.service';
+import { MachineReading, readMove2 } from './move2-reading';
 import { UILog } from './uiLog';
 import { UIPreparationHelper } from './uiPreparationHelper';
 
@@ -52,9 +53,9 @@ const TIMED_OUT = Symbol('timed out');
 /**
  * Talks to the machine of a method for its page and the wizard: is it
  * reachable, is it on, what does it report. Every call ends after
- * {@link MACHINE_ANSWER_MS} at the latest and never throws: a machine is
- * reached over the network or Bluetooth, which can fail at any time. Nothing
- * here stores anything.
+ * {@link MACHINE_ANSWER_MS} at the latest, but {@link MachineLink.connectToRead},
+ * and never throws: a machine is reached over the network or Bluetooth, which
+ * can fail at any time. Nothing here stores anything.
  */
 @Injectable({ providedIn: 'root' })
 export class MachineLink {
@@ -99,7 +100,7 @@ export class MachineLink {
     );
   }
 
-  /** Whether the machine answers: over Bluetooth it connects and leaves again. */
+  /** Whether a machine on the Wi-Fi answers; for one over Bluetooth see {@link connectToRead}. */
   public async reachable(
     preparation: DeepReadonly<IPreparation>,
     connection?: DeepReadonly<IConnectedPreparationDevice>,
@@ -107,24 +108,6 @@ export class MachineLink {
     const device = this.device(preparation, connection);
     if (!device) {
       return 'failed';
-    }
-    if (device instanceof BluetoothPreparationDevice) {
-      return this.answer(async () => {
-        // A machine the brew holds answers; leaving it would cut the brew off.
-        if (await device.deviceConnected()) {
-          return;
-        }
-        const connected = await new Promise<boolean>((resolve) => {
-          void device.connect(
-            () => resolve(true),
-            () => resolve(false),
-          );
-        });
-        await device.disconnect();
-        if (!connected) {
-          throw new Error('Bluetooth machine did not connect');
-        }
-      });
     }
     if (!(await this.allowed(preparation, 'always', connection))) {
       return 'blocked';
@@ -181,8 +164,9 @@ export class MachineLink {
   /** Pressure and temperature as the machine reports them now; none without an answer. */
   public async readValues(
     preparation: DeepReadonly<IPreparation>,
+    connection?: DeepReadonly<IConnectedPreparationDevice>,
   ): Promise<MachineValues | undefined> {
-    const device = this.device(preparation);
+    const device = this.device(preparation, connection);
     let values: MachineValues | undefined;
     await this.answer(async () => {
       if (device instanceof SanremoYOUDevice) {
@@ -201,8 +185,6 @@ export class MachineLink {
           pressure: device.getPressure(),
           temperature: device.getTemperature(),
         };
-      } else if (device instanceof Move2Device) {
-        values = await this.move2Values(device);
       }
     });
     // A machine that answered without its values sent nothing to show.
@@ -213,47 +195,23 @@ export class MachineLink {
       : undefined;
   }
 
-  /**
-   * Over Bluetooth: connect, listen shortly, leave again. A machine the brew
-   * holds is only read, so its brew keeps the connection and the values.
-   */
-  private async move2Values(
-    device: Move2Device,
-  ): Promise<MachineValues | undefined> {
-    if (await device.deviceConnected()) {
-      return this.move2Reading(device);
-    }
-    const connected = await new Promise<boolean>((resolve) => {
-      void device.connect(
-        () => resolve(true),
-        () => resolve(false),
-      );
-    });
-    if (!connected) {
-      return undefined;
-    }
-    try {
-      device.enableValueTransmission();
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      return this.move2Reading(device);
-    } finally {
-      await device.disableValueTransmission().catch(() => undefined);
-      await device.disconnect();
-    }
-  }
-
-  private move2Reading(device: Move2Device): MachineValues | undefined {
-    const pressure = device.getPressure();
-    return typeof pressure === 'number'
-      ? { pressure, temperature: device.getTemperature() }
-      : undefined;
+  /** See {@link readMove2}, the one machine that is reached over Bluetooth. */
+  public connectToRead(
+    preparation: DeepReadonly<IPreparation>,
+    connection?: DeepReadonly<IConnectedPreparationDevice>,
+  ): Observable<MachineReading> {
+    const device = this.device(preparation, connection);
+    return device instanceof Move2Device
+      ? readMove2(device)
+      : of({ state: 'failed' });
   }
 
   /** Whether a machine that only imports gives its last shot. */
   public async lastShotReadable(
     preparation: DeepReadonly<IPreparation>,
+    connection?: DeepReadonly<IConnectedPreparationDevice>,
   ): Promise<boolean> {
-    const device = this.device(preparation);
+    const device = this.device(preparation, connection);
     let readable = false;
     await this.answer(async () => {
       if (device instanceof GaggimateDevice) {
@@ -268,8 +226,9 @@ export class MachineLink {
   /** How many profiles a Meticulous holds; none without an answer. */
   public async profileCount(
     preparation: DeepReadonly<IPreparation>,
+    connection?: DeepReadonly<IConnectedPreparationDevice>,
   ): Promise<number | undefined> {
-    const device = this.device(preparation);
+    const device = this.device(preparation, connection);
     let count: number | undefined;
     await this.answer(async () => {
       if (device instanceof MeticulousDevice) {
@@ -290,6 +249,11 @@ export class MachineLink {
     return this.bluetooth.scanForDevicesAndReport(
       BluetoothTypes.MACHINE,
     ) as Observable<FoundMachine>;
+  }
+
+  /** One the search has just found connects without being searched for again. */
+  public justFound(machine: FoundMachine): void {
+    BluetoothPreparationDevice.markSeen(machine.id);
   }
 
   /** Runs `work` with the time a machine has to answer; never throws. */

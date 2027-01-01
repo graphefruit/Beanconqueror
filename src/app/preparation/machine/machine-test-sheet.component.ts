@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   signal,
@@ -10,6 +11,7 @@ import {
 import { IonContent, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Subscription, timer } from 'rxjs';
 
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
@@ -21,8 +23,13 @@ import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
 import { MachineLink } from '../../../services/machine-link.service';
+import {
+  BluetoothValues,
+  MachineReading,
+} from '../../../services/move2-reading';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { machinePageSections } from '../../../stores/preparations/machine-rules';
 import { closeMachineSheet } from './machine-sheet';
 
 /** What the second step of the test reads: values, profiles or the last shot. */
@@ -35,6 +42,9 @@ const READING_KEYS: Record<TestReading, string> = {
   profiles: 'PREPARATION_MACHINE_TEST_PROFILES',
   shot: 'PREPARATION_MACHINE_TEST_LAST_SHOT',
 };
+
+/** How long the temperature of a Bluetooth machine is waited for after its pressure. */
+const TEMPERATURE_MS = 2000;
 
 const STATE_KEYS: Record<TestStepState, string> = {
   waiting: 'PREPARATION_MACHINE_STEP_WAITING',
@@ -126,8 +136,11 @@ export class MachineTestSheetComponent {
     ].map((step) => ({ ...step, stateKey: STATE_KEYS[step.state] })),
   );
 
+  private bluetooth?: Subscription;
+
   public constructor() {
     queueMicrotask(() => void this.run());
+    inject(DestroyRef).onDestroy(() => this.bluetooth?.unsubscribe());
   }
 
   /** Runs both steps; the second only when the machine answers. */
@@ -140,20 +153,34 @@ export class MachineTestSheetComponent {
     this.reachDetail.set('');
     this.read.set('waiting');
     this.reach.set('running');
+    const { type } = this.preparation().connectedPreparationDevice;
+    if (machinePageSections(type).link === 'bluetooth') {
+      this.readOverBluetooth();
+      return;
+    }
     const answer = await this.link.reachable(this.preparation());
     if (answer !== 'ok') {
-      this.reach.set('failed');
       if (answer === 'blocked') {
+        this.reach.set('failed');
         this.reachDetail.set(this.text('LOCAL_NETWORK_REFUSED_TITLE'));
         this.say('LOCAL_NETWORK_REFUSED_TITLE');
         return;
       }
-      this.say('PREPARATION_MACHINE_TEST_FAILED_REACH');
+      this.notReached();
       return;
     }
     this.reach.set('done');
     this.read.set('running');
-    const detail = await this.reportOf(this.reading());
+    this.reported(await this.reportOf(this.reading()));
+  }
+
+  private notReached(): void {
+    this.reach.set('failed');
+    this.say('PREPARATION_MACHINE_TEST_FAILED_REACH');
+  }
+
+  /** The end of the second step; undefined where nothing came. */
+  private reported(detail: string | undefined): void {
     if (detail === undefined) {
       this.read.set('failed');
       this.detail.set(this.text('PREPARATION_MACHINE_TEST_NOTHING'));
@@ -165,19 +192,52 @@ export class MachineTestSheetComponent {
     this.say('PREPARATION_MACHINE_TEST_PASSED');
   }
 
+  /**
+   * One connection for both steps. The temperature comes apart from the
+   * pressure, so it gets a moment more.
+   */
+  private readOverBluetooth(): void {
+    const reading = new Subscription();
+    this.bluetooth = reading;
+    let values: BluetoothValues | undefined;
+    const end = () => {
+      reading.unsubscribe();
+      this.reported(values && this.valuesText(values));
+    };
+    const follow = (now: MachineReading) => {
+      switch (now.state) {
+        case 'connecting':
+          return;
+        case 'linked':
+          this.reach.set('done');
+          this.read.set('running');
+          return;
+        case 'failed':
+          this.notReached();
+          return;
+        case 'connected':
+          if (!values) {
+            reading.add(timer(TEMPERATURE_MS).subscribe(end));
+          }
+          values = now.values;
+          if (values.temperature !== undefined) {
+            end();
+          }
+          return;
+        default:
+          end();
+      }
+    };
+    reading.add(this.link.connectToRead(this.preparation()).subscribe(follow));
+  }
+
   /** What the machine reported, as shown after the step; undefined for nothing. */
   private async reportOf(reading: TestReading): Promise<string | undefined> {
     const preparation = this.preparation();
-    const language = this.translate.getCurrentLang() || 'en';
     switch (reading) {
       case 'values': {
         const values = await this.link.readValues(preparation);
-        return values
-          ? this.text('PREPARATION_MACHINE_TEST_VALUES_SHOWN', {
-              pressure: `${numberText(values.pressure, language, { min: 1, max: 1 })}\u00a0bar`,
-              temperature: `${numberText(values.temperature, language, { max: 0 })}\u00a0°C`,
-            })
-          : undefined;
+        return values && this.valuesText(values);
       }
       case 'profiles': {
         const count = await this.link.profileCount(preparation);
@@ -186,6 +246,17 @@ export class MachineTestSheetComponent {
       default:
         return (await this.link.lastShotReadable(preparation)) ? '' : undefined;
     }
+  }
+
+  private valuesText({ pressure, temperature }: BluetoothValues): string {
+    const language = this.translate.getCurrentLang() || 'en';
+    return this.text('PREPARATION_MACHINE_TEST_VALUES_SHOWN', {
+      pressure: `${numberText(pressure, language, { min: 1, max: 1 })}\u00a0bar`,
+      temperature:
+        temperature === undefined
+          ? '–'
+          : `${numberText(temperature, language, { max: 0 })}\u00a0°C`,
+    });
   }
 
   private say(key: string): void {
