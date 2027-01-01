@@ -30,6 +30,7 @@ import { informationCircleOutline, warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { HeldKeyDirective } from '../../directive/held-key.directive';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { SHARE_PALETTES, SharePalette } from '../brew-share/share-palettes';
 import { chooseByKey } from '../ui/radio-keys/radio-keys';
@@ -93,6 +94,7 @@ export interface ShareSwitch {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    HeldKeyDirective,
     IonContent,
     IonFooter,
     IonButton,

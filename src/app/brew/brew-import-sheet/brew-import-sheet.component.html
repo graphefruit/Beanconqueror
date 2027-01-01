@@ -16,7 +16,7 @@
             <app-busy-mark />
             <app-sentence [text]="loadingText()" />
           </p>
-          <ion-button fill="outline" (click)="cancel()">{{ 'CANCEL' | translate }}</ion-button>
+          <ion-button class="bq-secondary quick" fill="outline" (click)="cancel()">{{ 'CANCEL' | translate }}</ion-button>
           <app-rest-bar [value]="share()" [waiting]="share() === undefined" />
         </div>
       }
@@ -24,7 +24,7 @@
         @let text = problem();
         <div class="message" role="alert">
           <p>{{ text?.key | translate: text?.params }}</p>
-          <ion-button fill="outline" (click)="load()">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
+          <ion-button class="bq-secondary" fill="outline" (click)="load()">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
         </div>
       }
       @default {
@@ -51,12 +51,12 @@
           <div class="message">
             <ion-icon class="empty-icon" name="download-outline" aria-hidden="true" />
             <p>{{ 'SHOT_IMPORT.EMPTY' | translate }}</p>
-            <ion-button fill="outline" (click)="load()">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
+            <ion-button class="bq-secondary" fill="outline" (click)="load()">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
           </div>
         }
         @if (more()) {
           <div class="more">
-            <ion-button fill="outline" [attr.aria-busy]="loadingMore() || null" (click)="loadMore()">
+            <ion-button class="bq-secondary quick" fill="outline" expand="block" [appHeldKey]="loadingMore()" [attr.aria-busy]="loadingMore() || null" (click)="loadMore()">
               @if (loadingMore()) {
                 <ion-spinner slot="start" class="bq-ring" name="crescent" aria-hidden="true" />
               }
@@ -79,7 +79,7 @@
         <div class="message" role="alert">
           <p>{{ loader().unreachableKey | translate }}</p>
           @if (entry) {
-            <ion-button fill="outline" (click)="choose(entry)">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
+            <ion-button class="bq-secondary" fill="outline" (click)="choose(entry)">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
           }
         </div>
       }

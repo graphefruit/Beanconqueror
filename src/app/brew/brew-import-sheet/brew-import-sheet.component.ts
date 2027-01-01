@@ -37,6 +37,7 @@ import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.compo
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import { HeldKeyDirective } from '../../../directive/held-key.directive';
 import { sentenceOf } from '../../../interfaces/i18n/sentence';
 import {
   findShotBean,
@@ -97,10 +98,11 @@ interface ListRow {
     IonList,
     IonSpinner,
     BusyMarkComponent,
+    HeldKeyDirective,
     RestBarComponent,
     SentenceComponent,
   ],
-  host: { '[class.large-text]': 'largeText()' },
+  host: { class: 'bq-page', '[class.large-text]': 'largeText()' },
   styleUrl: './brew-import-sheet.component.scss',
   templateUrl: './brew-import-sheet.component.html',
 })

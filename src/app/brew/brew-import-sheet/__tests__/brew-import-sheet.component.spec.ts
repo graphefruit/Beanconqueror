@@ -250,6 +250,11 @@ describe('BrewImportSheetComponent', () => {
       .createSpy('more')
       .and.returnValue(new Promise((resolve) => (arrive = resolve)));
     await open(Promise.resolve({ entries: [entry(shot(1))], more: older }));
+    // Ionic draws its buttons once they are in the page.
+    document.body.append(element());
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => setTimeout(resolve)),
+    );
     const key = () =>
       buttons('ion-button').find(
         (b) => b.textContent.trim() === 'Load older brews',
@@ -260,6 +265,9 @@ describe('BrewImportSheetComponent', () => {
     await settle();
     expect(key().querySelector('ion-spinner')).not.toBeNull();
     expect(key().getAttribute('aria-busy')).toBe('true');
+    const unavailable = () =>
+      key().shadowRoot.querySelector('button').getAttribute('aria-disabled');
+    expect(unavailable()).toBe('true');
     // It keeps the focus, so it is not switched off.
     expect((key() as HTMLIonButtonElement).disabled).toBeFalsy();
     key().click();
@@ -269,6 +277,8 @@ describe('BrewImportSheetComponent', () => {
     await settle();
     expect(key().querySelector('ion-spinner')).toBeNull();
     expect(key().hasAttribute('aria-busy')).toBeFalse();
+    expect(unavailable()).toBeNull();
+    element().remove();
   });
 
   it('shows that a single shot loads', async () => {

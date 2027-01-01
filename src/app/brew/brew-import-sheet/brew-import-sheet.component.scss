@@ -25,22 +25,12 @@ div.loading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--bq-space-3);
+  gap: 0 var(--bq-space-2);
   padding-block: calc(var(--bq-space-1) * 2.5) var(--bq-space-4);
 
   .bq-busy-line {
     flex: 1 1 0;
     min-width: 0;
-  }
-
-  ion-button {
-    min-height: var(--bq-touch-target);
-    margin: 0;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: normal;
-    --border-width: 1px;
-    --border-color: var(--bq-border-field);
   }
 
   app-rest-bar {
@@ -130,22 +120,29 @@ div.loading {
   margin-top: var(--bq-space-3);
 
   ion-button {
+    --border-radius: var(--bq-radius-pill);
     flex: 1 1 10rem;
     margin: 0;
   }
 }
 
-// Without a colour Ionic draws outline buttons in its primary, close to the
-// background in dark mode; they are pills in ink, as on the redesigned pages.
-ion-button[fill='outline'] {
-  --color: var(--bq-text-primary);
-  --border-color: var(--bq-text-primary);
-  --border-radius: var(--bq-radius-pill);
+// "Cancel" beside what is loaded and "Load older brews" below the list: a step
+// smaller than a main action.
+ion-button.bq-secondary.quick {
+  --padding-start: calc(var(--bq-space-1) * 2.5);
+  --padding-end: calc(var(--bq-space-1) * 2.5);
+  min-height: var(--bq-touch-target);
+  font-size: 0.9375rem;
+}
+
+// The room of the ring and what is off it, so that the words break alike with it.
+.more ion-button.bq-secondary.quick:not([aria-busy]) {
+  --padding-start: calc(var(--bq-space-1) * 5.75);
+  --padding-end: calc(var(--bq-space-1) * 5.75);
 }
 
 // A touch target that grows with its text, which wraps at large text sizes.
 .choice ion-button,
-.more ion-button,
 .foot ion-button {
   height: auto;
   min-height: var(--bq-touch-target);

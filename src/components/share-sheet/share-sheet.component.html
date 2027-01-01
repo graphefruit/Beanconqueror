@@ -118,7 +118,8 @@
     color="accent"
     expand="block"
     shape="round"
-    [attr.aria-busy]="busy()"
+    [appHeldKey]="busy()"
+    [attr.aria-busy]="busy() || null"
     (click)="share($event)"
   >
     @if (busy()) {

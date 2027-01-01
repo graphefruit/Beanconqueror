@@ -290,6 +290,9 @@ describe('settings sections of the general tab', () => {
       expect(key.querySelector('ion-spinner')).not.toBeNull();
       expect(key.querySelector('ion-icon')).toBeNull();
       expect(key.getAttribute('aria-busy')).toBe('true');
+      const unavailable = () =>
+        key.shadowRoot.querySelector('button').getAttribute('aria-disabled');
+      expect(unavailable()).toBe('true');
       await harness.call('checkConnection');
       expect(visualizer.checkConnection.calls.count()).toBe(1);
 
@@ -298,6 +301,7 @@ describe('settings sections of the general tab', () => {
       await harness.settle();
       expect(key.querySelector('ion-spinner')).toBeNull();
       expect(key.hasAttribute('aria-busy')).toBeFalse();
+      expect(unavailable()).toBeNull();
     });
 
     it('tells whether the server answers', async () => {

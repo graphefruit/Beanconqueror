@@ -7,6 +7,7 @@ import {
   TranslateService,
 } from '@ngx-translate/core';
 
+import { HeldKeyDirective } from '../../../directive/held-key.directive';
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { SHARE_PALETTES } from '../../brew-share/share-palettes';
 import {
@@ -25,7 +26,10 @@ describe('ShareSheetComponent', () => {
       .createSpy('shareElementAsImage')
       .and.resolveTo('shared');
     TestBed.overrideComponent(ShareSheetComponent, {
-      set: { imports: [TranslatePipe], schemas: [NO_ERRORS_SCHEMA] },
+      set: {
+        imports: [TranslatePipe, HeldKeyDirective],
+        schemas: [NO_ERRORS_SCHEMA],
+      },
     });
     TestBed.configureTestingModule({
       imports: [ShareSheetComponent],
@@ -200,6 +204,10 @@ describe('ShareSheetComponent', () => {
     expect(button().querySelector('ion-icon')).toBeNull();
     expect(button().textContent?.trim()).toBe('Share');
     expect(getComputedStyle(button()).opacity).toBe('1');
+    await rendered();
+    const unavailable = () =>
+      button().shadowRoot.querySelector('button').getAttribute('aria-disabled');
+    expect(unavailable()).toBe('true');
     await share();
     expect(shareElementAsImage).not.toHaveBeenCalled();
 
@@ -207,6 +215,7 @@ describe('ShareSheetComponent', () => {
     fixture.detectChanges();
     expect(button().querySelector('ion-spinner')).toBeNull();
     expect(button().querySelector('ion-icon')).not.toBeNull();
+    expect(unavailable()).toBeNull();
     let finish: (outcome: string) => void = () => undefined;
     shareElementAsImage.and.returnValue(
       new Promise((resolve) => (finish = resolve)),

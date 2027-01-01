@@ -31,6 +31,7 @@ import {
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { HeldKeyDirective } from '../../../directive/held-key.directive';
 import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -59,6 +60,7 @@ const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
     FormsModule,
     TranslatePipe,
     ControlDescriptionDirective,
+    HeldKeyDirective,
     ChoiceRowComponent,
     SectionTitleComponent,
     IonList,
