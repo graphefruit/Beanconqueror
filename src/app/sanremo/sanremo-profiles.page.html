@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header>
+  <app-header [title]="'SANREMO_PROFILE_PROFILES' | translate" [inPane]="way.inPane">
     <app-header-button
       header-slot="start"
       icon="chevron-back-outline"
@@ -7,101 +7,71 @@
       [ariaLabel]="'SANREMO_PROFILE_BACK_TO' | translate: { name: 'SANREMO_PROFILE_MACHINE' | translate }"
       (clicked)="back()"
     />
-    <app-bar-title header-title [title]="'SANREMO_PROFILE_PROFILES' | translate" titleId="sanremo-profiles-title" />
   </app-header>
 </ion-header>
 <ion-content>
-  <app-list-head
-    [searchName]="'SANREMO_PROFILE_SEARCH' | translate"
-    [filterLabel]="sortSaid()"
-    (filterPressed)="chooseOrder()"
-    [query]="query()"
-    (searched)="search($event)"
-  />
+  <div class="sr-page">
+    <ion-searchbar
+      class="bq-search"
+      [placeholder]="'SANREMO_PROFILE_NAME' | translate"
+      [searchName]="'SANREMO_PROFILE_SEARCH' | translate"
+      [value]="query()"
+      (ionInput)="search($event.detail.value)"
+    />
+    <div class="keys">
+      <button type="button" class="bq-outline-pill bq-outline-pill-key" (click)="addProfile()">
+        <ion-icon name="add-outline" aria-hidden="true" />
+        {{ 'SANREMO_PROFILE_NEW' | translate }}
+      </button>
+      <button
+        type="button"
+        class="sort bq-outline-pill bq-outline-pill-key"
+        aria-haspopup="dialog"
+        [attr.aria-label]="'MACHINE_PAGE.PROFILES_SORTED_SCREEN_READER' | translate: { order: order() }"
+        (click)="chooseOrder()"
+      >
+        {{ 'MACHINE_PAGE.PROFILES_SORTED' | translate: { order: order() } }}
+      </button>
+    </div>
 
-  @if (query().trim()) {
-    <h2 class="bq-section-title">
-      <span aria-hidden="true">{{ 'SANREMO_PROFILE_HITS' | translate }} · {{ hits().length }}</span>
-      <span class="visually-hidden">{{ 'SANREMO_PROFILE_HITS_SAID' | translate: { count: hits().length } }}</span>
-    </h2>
-    @if (hits().length > 0) {
-      <ion-list class="bq-rows" inset>
-        @for (hit of hits(); track hit.id) {
-          <ion-item button detail="true" (click)="open(hit.id)">
-            <ion-label><span class="sr-label">{{ hit.name }}</span></ion-label>
-          </ion-item>
+    @for (group of shown(); track group.kind) {
+      <app-detail-group rows [headingLevel]="2" [icon]="group.icon" [heading]="group.heading" [said]="group.said">
+        @for (row of group.rows; track row.id) {
+          <app-open-row
+            strong
+            opens="page"
+            [controlId]="'sanremo-profile-' + row.id"
+            [name]="row.name"
+            [hint]="row.line"
+            (opened)="group.kind === 'library' ? openGroup(row.id) : open(row.id)"
+          />
+        } @empty {
+          <p class="note">{{ 'SANREMO_PROFILE_NO_HITS' | translate }}</p>
         }
-      </ion-list>
-    } @else {
-      <p class="sr-note">{{ 'SANREMO_PROFILE_NO_HITS' | translate }}</p>
-    }
-  } @else {
-    <ion-list class="bq-rows first" inset>
-      <ion-item button class="sr-add" (click)="addProfile()">
-        <ion-icon slot="start" name="add-outline" aria-hidden="true" />
-        <ion-label><span class="sr-label">{{ 'SANREMO_PROFILE_NEW' | translate }}</span></ion-label>
-      </ion-item>
-      <ion-item button detail="true" aria-haspopup="dialog" (click)="importFile()">
-        <ion-label>
-          <span class="sr-label">{{ 'SANREMO_PROFILE_IMPORT_FILE' | translate }}</span>
-          <span class="sr-value">{{ 'SANREMO_PROFILE_IMPORT_FILE_HINT' | translate }}</span>
-        </ion-label>
-      </ion-item>
-    </ion-list>
-
-    @if (own().length > 0) {
-      <h2 class="bq-section-title">
-        <span aria-hidden="true">{{ 'SANREMO_PROFILE_OWN' | translate }} · {{ own().length }}</span>
-        <span class="visually-hidden">{{ 'SANREMO_PROFILE_OWN_SAID' | translate: { count: own().length } }}</span>
-      </h2>
-      <ion-list class="bq-rows" inset>
-        @for (row of own(); track row.id) {
-          <ion-item button detail="true" (click)="open(row.id)">
-            <ion-label>
-              <span class="sr-label">{{ row.name }}</span>
-              <span class="sr-value">{{ row.line }}</span>
-            </ion-label>
-          </ion-item>
+        @if (group.kind === 'builtin') {
+          <app-open-row
+            strong
+            opens="page"
+            controlId="sanremo-profiles-builtin"
+            [name]="'SANREMO_PROFILE_ALL_BUILTIN' | translate: { count: builtinCount() }"
+            (opened)="openGroup('builtin')"
+          />
         }
-      </ion-list>
+      </app-detail-group>
     }
-
-    @if (builtinCount() > 0) {
-      <h2 class="bq-section-title">
-        <span aria-hidden="true">{{ 'SANREMO_PROFILE_BUILTIN' | translate }} · {{ builtinCount() }}</span>
-        <span class="visually-hidden">{{ 'SANREMO_PROFILE_BUILTIN_SAID' | translate: { count: builtinCount() } }}</span>
-      </h2>
-      <ion-list class="bq-rows" inset>
-        @for (row of shownBuiltins(); track row.id) {
-          <ion-item button detail="true" (click)="open(row.id)">
-            <ion-label>
-              <span class="sr-label">{{ row.name }}</span>
-              <span class="sr-value">{{ row.line }}</span>
-            </ion-label>
-          </ion-item>
-        }
-        <ion-item button detail="true" (click)="openGroup('builtin')">
-          <ion-label><span class="sr-label">{{ 'SANREMO_PROFILE_ALL_BUILTIN' | translate: { count: builtinCount() } }}</span></ion-label>
-        </ion-item>
-      </ion-list>
+    @if (!query().trim()) {
+      <app-detail-group rows [headingLevel]="2" [heading]="'MACHINE_PAGE.PROFILES_BESIDES' | translate">
+        <app-open-row
+          strong
+          controlId="sanremo-profiles-import"
+          [name]="'SANREMO_PROFILE_IMPORT_FILE' | translate"
+          [hint]="'SANREMO_PROFILE_IMPORT_FILE_HINT' | translate"
+          (opened)="importFile()"
+        />
+      </app-detail-group>
+      @if (libraryCount() > 0) {
+        <p class="sr-note">{{ 'SANREMO_PROFILE_SHIPPED_NOTE' | translate: { builtin: builtinCount(), library: libraryCount() } }}</p>
+      }
     }
-
-    @if (libraryCount() > 0) {
-      <h2 class="bq-section-title">
-        <span aria-hidden="true">{{ 'SANREMO_PROFILE_LIBRARY' | translate }} · {{ libraryCount() }}</span>
-        <span class="visually-hidden">{{ 'SANREMO_PROFILE_LIBRARY_SAID' | translate: { count: libraryCount() } }}</span>
-      </h2>
-      <ion-list class="bq-rows" inset>
-        @for (group of groups(); track group.group) {
-          <ion-item button detail="true" (click)="openGroup(group.group)">
-            <ion-label>
-              <span class="sr-label">{{ group.name }}</span>
-              <span class="sr-value">{{ group.count }}</span>
-            </ion-label>
-          </ion-item>
-        }
-      </ion-list>
-      <p class="sr-note">{{ 'SANREMO_PROFILE_SHIPPED_NOTE' | translate: { builtin: builtinCount(), library: libraryCount() } }}</p>
-    }
-  }
+  </div>
 </ion-content>

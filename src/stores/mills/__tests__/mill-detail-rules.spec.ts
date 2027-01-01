@@ -176,7 +176,7 @@ describe('mill-detail-rules', () => {
       options: { preparation?: string; installed?: string } = {},
     ) =>
       statSections({ rows }, mill(burrs), {
-        preparation: '',
+        preparation: undefined,
         installed: undefined,
         stateOf: byName,
         ...options,
@@ -218,7 +218,7 @@ describe('mill-detail-rules', () => {
       expect(section.frozen).toEqual([frozen]);
     });
 
-    it('gives each burr its own section, never mixing them', () => {
+    it('gives each burr its own section, the installed ones first, never mixing them', () => {
       const burrs = [
         burr('df64', { name: 'Original' }),
         burr('ssp', { name: 'SSP MP' }),
@@ -241,22 +241,30 @@ describe('mill-detail-rules', () => {
 
       // Archived burrs only with rows to show.
       expect(sections.map((one) => one.name)).toEqual([
-        'Original',
         'SSP MP',
+        'Original',
         'Gen 1',
       ]);
-      expect(sections[1].open).toEqual([ssp]);
+      expect(sections[0].open).toEqual([ssp]);
       expect(sections[2].archived).toBeTrue();
       expect(sections.map((one) => one.installed)).toEqual([
-        false,
         true,
+        false,
         false,
       ]);
       expect(sections.map((one) => one.startsOpen)).toEqual([
-        false,
         true,
         false,
+        false,
       ]);
+    });
+
+    it('filters by brews that name no preparation as by any other', () => {
+      const unnamed = row({ preparation: '' });
+      const [section] = sectionsOf([row({}), unnamed], undefined, {
+        preparation: '',
+      });
+      expect(section.open).toEqual([unnamed]);
     });
 
     it('keeps active burrs without rows and tells whether they have brews', () => {

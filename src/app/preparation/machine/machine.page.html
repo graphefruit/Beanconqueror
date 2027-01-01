@@ -1,5 +1,13 @@
 <ion-header>
-  <app-header [title]="preparation() ? (machineName() | translate) : ''">
+  <app-header
+    [title]="preparation() ? ('PREPARATION_DETAIL_MACHINE_SETTINGS' | translate) : ''"
+    [titleId]="way.inPane ? paneTitle : undefined"
+    [inPane]="way.inPane"
+    [class.bq-head-goes-on]="head()?.rolled() === false"
+    [rolled]="head()?.rolled()"
+    [runningName]="machineName() | translate"
+    (runningPressed)="toTop()"
+  >
     <app-header-button
       header-slot="start"
       [icon]="inModal ? 'close-outline' : 'chevron-back-outline'"
@@ -14,114 +22,150 @@
   </app-header>
 </ion-header>
 <ion-content>
-  @if (preparation(); as method) {
-  <p class="m-sub">
-    {{ 'PREPARATION_MACHINE_SUBTITLE' | translate: { name: method.name, link:
-    linkKey() | translate } }}
-  </p>
-
-  <h2 class="bq-section-title">
-    {{ 'PREPARATION_MACHINE_CONNECTION' | translate }}
-  </h2>
-  <section
-    class="m-card"
-    [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
-  >
-    <app-device-row
-      [name]="machineName() | translate"
-      [role]="'PREPARATION_MACHINE_ROLE' | translate"
-      [state]="row().state | translate"
-      [warn]="row().warn"
-      [action]="row().actionLabel ? (row().actionLabel | translate) : ''"
-      [actionName]="
-          row().actionLabel
+  @if (preparation(); as method) { @let now = stand();
+  <app-detail-head [name]="machineName() | translate" [lines]="headLines()">
+    <app-thumb
+      bqLead
+      size="head"
+      [icon]="picture().icon"
+      [image]="picture().image"
+    />
+    <span bqRating class="state" [class.on]="now.isOn"
+      ><span class="lamp" aria-hidden="true"></span>{{ now.state | translate
+      }}</span
+    >
+    @if (now.button; as button) {
+    <div bqBelow class="switch">
+      <button
+        type="button"
+        id="machine-switch"
+        class="bq-outline-pill bq-outline-pill-key"
+        [class.main]="button.isMain"
+        [attr.aria-disabled]="button.action ? null : true"
+        [attr.aria-label]="
+          button.action
             ? ('PREPARATION_MACHINE_ACTION_FOR'
               | translate
                 : {
-                    action: row().actionLabel | translate,
+                    action: button.label | translate,
                     name: machineName() | translate,
                   })
-            : ''
+            : null
         "
-      (act)="act()"
+        (click)="act()"
+      >
+        @if (!button.action) {
+        <ion-spinner class="bq-ring" name="crescent" aria-hidden="true" />
+        } {{ button.label | translate }}
+      </button>
+    </div>
+    } @else if (now.note) {
+    <p bqBelow class="note-below">{{ now.note | translate }}</p>
+    }
+  </app-detail-head>
+  <div class="page">
+    @if (access() === 'blocked') {
+    <app-machine-problem
+      [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
+      [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
+      [action]="'SCAN_OPEN_SETTINGS' | translate"
+      (act)="openSettings()"
     />
-  </section>
-  @if (access() === 'blocked') {
-  <app-machine-problem
-    [title]="'LOCAL_NETWORK_REFUSED_TITLE' | translate"
-    [text]="'LOCAL_NETWORK_REFUSED_TEXT' | translate"
-    [action]="'SCAN_OPEN_SETTINGS' | translate"
-    (act)="openSettings()"
-  />
-  } @if (lost()) {
-  <app-machine-problem
-    [title]="'SANREMO_MACHINE_AWAY_TITLE' | translate"
-    [text]="'SANREMO_MACHINE_AWAY_CHECK' | translate"
-    [action]="'SANREMO_MACHINE_FIND' | translate"
-    (act)="findMachine()"
-  />
-  } @if (sections().address) {
-  <div class="m-card m-gap">
-    <button
-      type="button"
-      class="m-navrow"
-      aria-haspopup="dialog"
-      (click)="editAddress()"
+    } @if (report(); as shown) {
+    <app-note-card
+      warn
+      class="report"
+      [attr.role]="shown.alarm ? 'alert' : 'status'"
+      [heading]="
+        (shown.alarm
+          ? 'SANREMO_MACHINE_REPORT_ALARM'
+          : 'SANREMO_MACHINE_REPORT_WARNING'
+        ) | translate
+      "
     >
-      <span class="m-texts">
-        <span class="m-label"
-          >{{ 'PREPARATION_MACHINE_ADDRESS' | translate }}</span
+      @for (key of shown.keys; track key) {
+      <div>{{ key | translate }}</div>
+      }
+    </app-note-card>
+    }
+    <app-detail-group
+      rows
+      [icon]="
+        sections().link === 'bluetooth' ? 'bluetooth-outline' : 'wifi-outline'
+      "
+      [heading]="'PREPARATION_MACHINE_CONNECTION' | translate"
+    >
+      @if (sections().address) {
+      <div class="address">
+        <app-open-row
+          strong
+          controlId="machine-address"
+          [name]="'PREPARATION_MACHINE_ADDRESS' | translate"
+          [hint]="[
+            address(),
+            (lost()
+              ? 'MACHINE_PAGE.ON_AND_WIFI'
+              : 'PREPARATION_MACHINE_SAME_WIFI'
+            ) | translate,
+          ]"
+          [arrow]="!lost()"
+          (opened)="editAddress()"
+        />
+        @if (lost()) {
+        <button
+          type="button"
+          class="find bq-outline-pill bq-outline-pill-key"
+          aria-haspopup="dialog"
+          (click)="findMachine()"
         >
-        <span class="m-value">{{ address() }}</span>
-      </span>
-      <ion-icon
-        name="chevron-forward-outline"
-        [flipRtl]="true"
-        aria-hidden="true"
+          {{ 'SANREMO_MACHINE_FIND' | translate }}
+        </button>
+        }
+      </div>
+      }
+      <app-open-row
+        strong
+        controlId="machine-test"
+        [name]="'MACHINE_PAGE.CHECK' | translate"
+        [hint]="readsKey() | translate"
+        (opened)="test()"
       />
-    </button>
-  </div>
-  }
-  <div class="m-btnrow">
-    <button
-      type="button"
-      class="m-outline"
-      aria-haspopup="dialog"
-      (click)="test()"
-    >
-      {{ 'PREPARATION_MACHINE_TEST' | translate }}
-    </button>
-    <button
-      type="button"
-      class="m-outline"
-      aria-haspopup="dialog"
-      (click)="disconnect()"
-    >
-      {{ 'DISCONNECT' | translate }}
-    </button>
-  </div>
+      <app-open-row
+        strong
+        controlId="machine-disconnect"
+        [name]="'DISCONNECT' | translate"
+        [hint]="keepsKey() | translate"
+        (opened)="disconnect()"
+      />
+    </app-detail-group>
 
-  @if (sections().stop) {
-  <app-machine-stop-section
-    [preparation]="method"
-    [reachable]="access() === 'allowed'"
-  />
-  } @if (access() === 'allowed') { @switch (type()) { @case ('SANREMO_YOU') {
-  <app-machine-sanremo-section
-    [preparation]="method"
-    (reached)="sanremoReached($event)"
-  />
-  } @case ('METICULOUS') {
-  <app-machine-meticulous-section
-    [preparation]="method"
-    (reached)="silent.set(!$event)"
-  />
-  } @case ('XENIA') {
-  <app-machine-xenia-section [preparation]="method" />
-  } @case ('GAGGIMATE') {
-  <app-machine-gaggimate-section [preparation]="method" />
-  } } }
+    @if (sections().stop) {
+    <app-machine-stop-section
+      [preparation]="method"
+      [reachable]="access() === 'allowed'"
+    />
+    } @if (access() === 'allowed') { @switch (type()) { @case ('SANREMO_YOU') {
+    <app-machine-sanremo-section
+      [preparation]="method"
+      (reached)="sanremoReached($event)"
+      (reported)="report.set($event)"
+    />
+    } @case ('METICULOUS') {
+    <app-machine-meticulous-section
+      [preparation]="method"
+      (reached)="answers.set($event)"
+    />
+    } @case ('XENIA') {
+    <app-machine-xenia-section [preparation]="method" />
+    } @case ('GAGGIMATE') {
+    <app-machine-gaggimate-section [preparation]="method" />
+    } } }
 
-  <p class="m-intro last">{{ sections().foot | translate }}</p>
+    <p class="aside last">
+      @if (sanremoAway()) {
+      <span class="away">{{ 'SANREMO_MACHINE_AWAY_HINT' | translate }}</span>
+      } {{ sections().foot | translate }}
+    </p>
+  </div>
   }
 </ion-content>

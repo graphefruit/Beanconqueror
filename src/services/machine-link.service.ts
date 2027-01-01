@@ -207,6 +207,25 @@ export class MachineLink {
       : of({ state: 'failed' });
   }
 
+  /**
+   * Whether the phone holds a connection to a machine over Bluetooth, as an open brew does.
+   * It asks the phone alone: it neither connects nor sends anything.
+   */
+  public async isHeld(
+    preparation: DeepReadonly<IPreparation>,
+  ): Promise<boolean> {
+    const device = this.device(preparation);
+    try {
+      return (
+        device instanceof BluetoothPreparationDevice &&
+        (await device.deviceConnected())
+      );
+    } catch {
+      // Without Bluetooth nothing is held.
+      return false;
+    }
+  }
+
   /** Whether a machine that only imports gives its last shot. */
   public async lastShotReadable(
     preparation: DeepReadonly<IPreparation>,

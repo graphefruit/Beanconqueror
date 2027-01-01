@@ -31,7 +31,7 @@ export interface DetailHeadPart {
 
 /**
  * The head of a detail or of a form, which goes on below the dark bar of its page: the
- * picture (`[bqLead]`), the name as a heading, lines below it in parts ("Röster · Tag 16
+ * picture (`[bqLead]`, a thumb or a button that opens the photos), the name as a heading, lines below it in parts ("Röster · Tag 16
  * nach Röstung"), the rating (`[bqRating]`) and the marks at the end (`[bqMarks]`: heart,
  * trophy); what follows (`[bqBelow]`, the rest of a bag) spans it. It stands before the
  * column of the page, from edge to edge. The name is never cut: it wraps between words, and
@@ -51,9 +51,7 @@ export interface DetailHeadPart {
   },
   template: `
     <div #head class="head">
-      <span class="lead" aria-hidden="true"
-        ><ng-content select="[bqLead]"
-      /></span>
+      <span class="lead"><ng-content select="[bqLead]" /></span>
       <div class="words">
         <ng-template #called>
           <!-- prettier-ignore -->
@@ -120,7 +118,8 @@ export class DetailHeadComponent {
   );
   /** A word did not fit beside the picture when last measured. */
   private readonly tooLong = signal(false);
-  protected readonly bare = computed(() => this.tooLong() || this.large());
+  /** Whether the picture had to go, and with it what a tap on it does. */
+  public readonly bare = computed(() => this.tooLong() || this.large());
 
   public constructor() {
     afterRenderEffect(() => {

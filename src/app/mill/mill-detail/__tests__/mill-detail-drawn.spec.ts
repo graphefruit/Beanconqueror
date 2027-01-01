@@ -1,0 +1,193 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
+
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { Mill } from '../../../../classes/mill/mill';
+import { Settings } from '../../../../classes/settings/settings';
+import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIImage } from '../../../../services/uiImage';
+import { BeanStore } from '../../../../stores/beans/bean.store';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { MillStore } from '../../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { DrawnPart } from '../../../../test-utils/drawn-part';
+import { MillDetailComponent } from '../mill-detail.component';
+
+const LONG_NAME = 'Originalmahlscheibensatz mit Titannitridbeschichtung';
+const ONE_WORD = 'Donaudampfschifffahrtsmahlscheibe';
+const IN_WORDS = 'etwas feiner als beim letzten Mal';
+
+function burr(uuid: string, name: string): IMillBurr {
+  return { config: { uuid, unix_timestamp: 1 }, name, archived: false };
+}
+
+function grinder(): IMill {
+  const mill = new Mill();
+  mill.name = 'Mühle';
+  mill.config.uuid = 'mill';
+  mill.grind_scale = { kind: 'micron', step: 5, min: 0, max: 1000 };
+  mill.burrs = [burr('mill', LONG_NAME), burr('word', ONE_WORD)];
+  return JSON.parse(JSON.stringify(mill)) as IMill;
+}
+
+function brew(at: number, values: Record<string, unknown>) {
+  return {
+    config: { uuid: `brew${at}`, unix_timestamp: 1_700_000_000 + at },
+    mill: 'mill',
+    bean: 'house',
+    method_of_preparation: 'v60',
+    rating: 0,
+    ...values,
+  };
+}
+
+const BREWS = [
+  brew(1, { grind_size: IN_WORDS, rating: 5 }),
+  brew(2, { grind_size: '400', rating: 4, mill_burr: 'word' }),
+  brew(3, { grind_size: '1000', rating: 3 }),
+  brew(4, { grind_size: IN_WORDS }),
+];
+
+@Component({
+  imports: [MillDetailComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: `<div class="page" [lang]="lang()" [style.width.px]="width()">
+    <app-mill-detail [mill]="mill" />
+  </div>`,
+})
+class HostComponent {
+  public readonly width = signal(320);
+  /** A browser may know no hyphens for a language, or not yet. */
+  public readonly lang = signal('de');
+  public readonly mill = grinder();
+}
+
+describe('MillDetailComponent with long names and grind sizes in words', () => {
+  const part = new DrawnPart<HostComponent>();
+
+  async function resize(width: number, textSize: number): Promise<void> {
+    await part.resize(width, textSize);
+    refreshTextScale(document);
+    await part.drawn();
+  }
+
+  beforeEach(() =>
+    part.open(HostComponent, [
+      { provide: MillStore, useValue: { entries: signal([]) } },
+      {
+        provide: BrewUsageStore,
+        useValue: { byMill: () => new Map(), storedBrewsOf: () => BREWS },
+      },
+      {
+        provide: BeanStore,
+        useValue: {
+          entries: signal([
+            { config: { uuid: 'house' }, name: 'Hausmischung' },
+          ]),
+        },
+      },
+      {
+        provide: PreparationStore,
+        useValue: {
+          entries: signal([{ config: { uuid: 'v60' }, name: 'V60' }]),
+        },
+      },
+      {
+        provide: SettingsStore,
+        useValue: { settings: signal(new Settings()) },
+      },
+      { provide: UIImage, useValue: {} },
+      { provide: UIBrewHelper, useValue: {} },
+    ]),
+  );
+  afterEach(() => {
+    part.close();
+    refreshTextScale(document);
+  });
+
+  /** What of the text of an element leaves the card it is in. */
+  function beyondItsCard(element: HTMLElement): number {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const card = element.closest('section').getBoundingClientRect();
+    return range.getBoundingClientRect().right - card.right;
+  }
+
+  for (const [width, textSize] of [
+    [320, 100],
+    [390, 100],
+    [320, 200],
+    [390, 200],
+  ]) {
+    it(`gives a best brew with a grind size in words the width of the row, at ${width} and ${textSize} %`, async () => {
+      await resize(width, textSize);
+      const row = part.find('.best');
+      const [bean, grind] = ['.bean', '.bq-figure'].map((selector) =>
+        row.querySelector<HTMLElement>(selector),
+      );
+
+      expect(grind.textContent).toBe(IN_WORDS);
+      expect(part.place(grind).top).toBeGreaterThanOrEqual(
+        part.place(bean).bottom,
+      );
+      expect(beyondItsCard(grind)).toBeLessThan(0);
+      expect(bean.scrollWidth).toBeLessThanOrEqual(bean.clientWidth);
+      expect(getComputedStyle(grind).fontSize).toBe(
+        `${(16 * textSize) / 100}px`,
+      );
+      // A number stays beside the bean while there is room.
+      expect(part.all('.best:not(.wordy)').length).toBe(2);
+    });
+
+    for (const lang of ['de', 'zxx']) {
+      it(`shows the last grind size of burrs with a long name, at ${width} and ${textSize} %, in ${lang}`, async () => {
+        part.host.lang.set(lang);
+        await resize(width, textSize);
+        for (const row of part.all('ion-item.burr')) {
+          const last = row.querySelector<HTMLElement>('.last');
+          const words = row.querySelector('ion-label').getBoundingClientRect();
+
+          expect(last.getBoundingClientRect().right)
+            .withContext(row.textContent)
+            .toBeLessThanOrEqual(words.right);
+          expect(beyondItsCard(row.querySelector('.name'))).toBeLessThan(0);
+        }
+      });
+    }
+
+    it(`sets a last grind size in words below the name of its burrs, at ${width} and ${textSize} %`, async () => {
+      await resize(width, textSize);
+      const row = part
+        .all('ion-item.burr')
+        .find((item) => item.querySelector('.wordy'));
+      const [name, last] = ['.words', '.last'].map((selector) =>
+        part.place(row.querySelector(selector)),
+      );
+
+      expect(last.top).toBeGreaterThanOrEqual(name.bottom);
+    });
+  }
+
+  it('breaks long names with a hyphen, in the burrs, their part and the rows of beans', () => {
+    for (const selector of ['.burr .name', '.burrs .text', '.line .bean']) {
+      expect(getComputedStyle(part.find(selector)).hyphens)
+        .withContext(selector)
+        .toBe('auto');
+    }
+  });
+
+  it('draws one dot for what is installed, in the burrs and in their part', () => {
+    for (const selector of ['.on', '.note']) {
+      const dot = getComputedStyle(part.find(selector), '::before');
+      expect([dot.width, dot.height])
+        .withContext(selector)
+        .toEqual(['13px', '13px']);
+    }
+  });
+});

@@ -6,6 +6,8 @@ import {
   platformBrowserTesting,
 } from '@angular/platform-browser/testing';
 
+import { muteScrollOnceRemoved } from './test-utils/leftover-scroll';
+
 // First, initialize the Angular testing environment.
 getTestBed().initTestEnvironment(
   BrowserTestingModule,
@@ -51,3 +53,6 @@ document.head.append(noScrollbars);
 // Focus moves of earlier tests scroll the page; a test that needs its element
 // in view (an IntersectionObserver) would otherwise see it above the viewport.
 beforeEach(() => window.scrollTo(0, 0));
+
+// Runs before the teardown above.
+afterEach(() => muteScrollOnceRemoved());

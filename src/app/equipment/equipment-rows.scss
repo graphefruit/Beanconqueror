@@ -1,0 +1,116 @@
+@use '../../theme/hyphens';
+
+// Rows in a card of a detail: name 16/600 with a quiet line of 14 below it, a value at the
+// end, which moves below both at large text.
+ion-list.bq-rows ion-item {
+  --min-height: var(--bq-row-height);
+  // The edge of the card in the dark lies inside it.
+  --background: transparent;
+  --detail-icon-font-size: 1.25rem;
+  // Ionic moves the arrow 6 towards the edge; here it stands below those of other rows.
+  --inner-padding-end: calc(var(--bq-section-pad) + var(--bq-space-1) * 1.5);
+
+  // The edge of the card ends the last one.
+  &:last-child {
+    --border-width: 0;
+  }
+}
+
+ion-label {
+  margin-block: var(--bq-space-3);
+  white-space: normal;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+}
+
+// A value in so many words goes below the name.
+.entry.wordy {
+  flex-wrap: wrap;
+  gap: var(--bq-space-1) var(--bq-space-3);
+
+  > .words {
+    flex-basis: 100%;
+  }
+
+  .last {
+    flex: 1;
+  }
+}
+
+.words {
+  flex: 1;
+  min-width: min-content;
+}
+
+// A value keeps its line, so it goes below a name whose longest word leaves it no room.
+.entry:has(> .last) {
+  flex-wrap: wrap;
+  gap: var(--bq-space-1) var(--bq-space-3);
+
+  > .words {
+    min-width: 0;
+  }
+
+  &:not(.wordy) > .words {
+    flex-basis: min-content;
+  }
+}
+
+.name {
+  display: block;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.3;
+  @include hyphens.long-words;
+  overflow-wrap: break-word;
+}
+
+.hint,
+ion-label p.hint {
+  display: block;
+  margin: calc(var(--bq-space-1) / 2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  color: var(--bq-text-secondary);
+}
+
+// A part of a line stays together.
+.part {
+  white-space: nowrap;
+}
+
+// "last 14.5": the word quiet, the number in the digits of values.
+.last {
+  --bq-sentence-figure-color: var(--bq-text-primary);
+  --bq-sentence-figure: 1.125rem;
+  flex: none;
+  font-size: var(--bq-type-label);
+  color: var(--bq-text-secondary);
+}
+
+:host(.large) {
+  .entry {
+    flex-wrap: wrap;
+    gap: var(--bq-space-1) var(--bq-space-3);
+  }
+
+  .entry > .words {
+    flex-basis: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .name {
+    @include hyphens.long-words(6);
+  }
+
+  .part,
+  .last {
+    flex: 0 1 auto;
+    white-space: normal;
+  }
+}
