@@ -58,12 +58,13 @@ import {
   NearbyGrinder,
 } from '../../../services/grinder-link.service';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
+import { SearchAccess } from '../../../services/search-access.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { DeviceState } from '../../../stores/devices/device-state';
+import { DeviceState, problemOf } from '../../../stores/devices/device-state';
 import { NewBurr } from '../../../stores/mills/burr-rules';
 import {
   FoundGrinder,
@@ -134,6 +135,7 @@ const KIND = GrinderType.BOOKOO_MOTTO;
 })
 export class GrinderWizardComponent implements OnInit {
   private readonly link = inject(GrinderLink);
+  private readonly access = inject(SearchAccess);
   private readonly devices = inject(DeviceState);
   private readonly mills = inject(MillStore).entries;
   private readonly usage = inject(BrewUsageStore);
@@ -237,7 +239,18 @@ export class GrinderWizardComponent implements OnInit {
       return 'connected';
     }
     const search = this.devices.grinderSearch();
-    return search && search.state !== 'searching' ? 'silent' : 'connecting';
+    // Before the last step there is none only while the app is in the background.
+    const isConnecting = search
+      ? search.state === 'searching'
+      : this.step() === 'connect';
+    return isConnecting ? 'connecting' : 'silent';
+  });
+  /** What of the phone keeps it from being connected, once the user has asked for it. */
+  protected readonly stoppedBy = computed(() => {
+    const search = this.devices.grinderSearch();
+    const problem =
+      this.standing() === 'silent' ? search && problemOf(search) : undefined;
+    return problem && this.access.told(problem);
   });
   protected readonly said = computed((): ConnectedText => {
     const device = this.deviceName();
@@ -256,8 +269,10 @@ export class GrinderWizardComponent implements OnInit {
         };
       default:
         return {
-          title: this.text('MACHINE_CONNECT.LOST_TITLE'),
-          text: this.text('GRINDER.LOST_TEXT'),
+          title: this.text(
+            this.stoppedBy()?.title ?? 'MACHINE_CONNECT.LOST_TITLE',
+          ),
+          text: this.text(this.stoppedBy()?.text ?? 'GRINDER.LOST_TEXT'),
           sign: 'warning',
         };
     }
@@ -441,7 +456,7 @@ export class GrinderWizardComponent implements OnInit {
             text: this.text('GRINDER.TAKE_HERE'),
             isMain: true,
           },
-          { answer: 'cancel', text: this.text('CANCEL') },
+          { answer: 'cancel', text: this.text('CANCEL'), isQuiet: true },
         ],
       },
       { tablet: this.tablet() },
@@ -454,6 +469,12 @@ export class GrinderWizardComponent implements OnInit {
     if (device) {
       void this.link.pick(device);
     }
+  }
+
+  /** The button in the last step, which the connection takes away. */
+  protected tryAgain(): void {
+    this.reconnect();
+    this.focusTitle();
   }
 
   /** It is no longer the one to connect. */

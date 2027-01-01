@@ -74,6 +74,7 @@
             [waitsFor]="waitsFor"
             [noteOf]="ownerNote()"
             [state]="standing()"
+            [stoppedBy]="stoppedBy()"
             [name]="deviceName()"
             (picked)="pick($event)"
             (cancelled)="letGo()"
@@ -93,7 +94,7 @@
           <app-reported-values
             [rows]="report()"
             [isLost]="standing() === 'silent'"
-            (retried)="reconnect()"
+            (retried)="tryAgain()"
           >
             <p class="how below">{{ 'GRINDER.HOW_IT_WORKS' | translate }}</p>
           </app-reported-values>

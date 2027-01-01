@@ -204,6 +204,102 @@ describe('GrinderWizardComponent', () => {
       expect(screen.shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();
     });
 
+    for (const { what, stop, title, text, key } of [
+      {
+        what: 'Bluetooth is off by then',
+        stop: () => {
+          screen.radio.isOn = false;
+        },
+        title: 'SCALE_SEARCH.BLUETOOTH_OFF',
+        text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON',
+        key: 'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
+      },
+      {
+        what: 'the access is gone by then',
+        stop: () => screen.forbidBluetooth(),
+        title: 'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE',
+        text: 'PREPARATION_MACHINE_ERROR_PERMISSION_TEXT',
+        key: 'SCAN_OPEN_SETTINGS',
+      },
+    ]) {
+      it(`says so where ${what}, and not that the grinder is silent`, async () => {
+        await open(MOTTO, {}, { inModal: true, phone: 'android' });
+        stop();
+        await screen.press(NAME);
+        expect(screen.shows(title)).toBeTrue();
+        expect(screen.shows(text)).toBeTrue();
+        expect(screen.button(key)).toBeDefined();
+        expect(screen.shows('GRINDER.SILENT_TEXT')).toBeFalse();
+        expect(screen.button(NAME)).toBeUndefined();
+      });
+    }
+
+    it('is found again once Bluetooth is on', async () => {
+      await open(MOTTO);
+      screen.radio.isOn = false;
+      await screen.press(NAME);
+      screen.radio.isOn = true;
+      await screen.press('BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN');
+      await screen.press(NAME);
+      expect(screen.shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();
+    });
+
+    it('leads to the settings where the access is gone', async () => {
+      await open(MOTTO, {}, { inModal: true, phone: 'android' });
+      screen.forbidBluetooth();
+      await screen.press(NAME);
+      await screen.press('SCAN_OPEN_SETTINGS');
+      expect(screen.openSettings).toHaveBeenCalled();
+    });
+
+    it('can be connected again where Bluetooth went off in the last step', async () => {
+      await connected();
+      screen.radio.isOn = false;
+      screen.radio.lose(ID);
+      await screen.go(120_000);
+      expect(screen.shows('MACHINE_CONNECT.LOST_TITLE')).toBeTrue();
+      expect(screen.shows('GRINDER.CONNECTING_TO')).toBeFalse();
+
+      // Asked for now, so the user is told why not.
+      await screen.press('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN');
+      await screen.go(5000);
+      expect(
+        screen.shows('SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED'),
+      ).toBeTrue();
+
+      screen.radio.isOn = true;
+      await screen.press('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN');
+      expect(screen.values[0]).toBe('262 µm');
+    });
+
+    it('goes on connecting after a while in the background, with the focus on Cancel', async () => {
+      screen.radio.holdsConnect = true;
+      await open(MOTTO);
+      document.body.append(screen.element);
+      await screen.until(() => focused()?.id === 'grinder-wizard-title');
+      await screen.press(NAME);
+      await screen.until(() => focused()?.classList.contains('cancel'));
+      screen.background();
+      await screen.go();
+      expect(screen.shows('GRINDER.SILENT_TITLE')).toBeFalse();
+      screen.foreground();
+      await screen.go();
+      expect(screen.shows('GRINDER.CONNECTING_TO')).toBeTrue();
+      expect(focused().classList).toContain('cancel');
+    });
+
+    it('leaves the focus on the title as it is connected again in the last step', async () => {
+      await connected();
+      document.body.append(screen.element);
+      screen.radio.around.clear();
+      screen.radio.lose(ID);
+      await screen.go(60_000);
+      screen.button('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN').focus();
+      await screen.press('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN');
+      await screen.until(() => focused() !== document.body);
+      expect(focused().id).toBe('grinder-wizard-title');
+    });
+
     it('can be connected again where it was lost in the last step', async () => {
       await connected();
       screen.radio.around.clear();
@@ -386,7 +482,7 @@ describe('GrinderWizardComponent', () => {
       );
       expect(changes).toEqual([
         ['MILL_MODEL', 'GRINDER.MODEL_NONE Bookoo Motto 80'],
-        ['MILL_SCALE', 'MILL_SCALE_SUMMARY_TEXT µm 0 to 1000'],
+        ['MILL_SCALE', 'MILL_SCALE_SUMMARY_TEXT µm, 0 to 1,000'],
         ['MILL_SPEED', 'MILL_DETAIL_OFF 500–1,500 rpm'],
         ['BREW_FIELD.MILL_FEED', 'MILL_DETAIL_OFF MILL_DETAIL_ON'],
       ]);

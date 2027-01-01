@@ -143,7 +143,7 @@ export interface NearbyTexts {
           }
         }
         @default {
-          @if (found().length > 0) {
+          @if (foundRows().length > 0) {
             <ul
               [attr.aria-label]="'PREPARATION_MACHINE_FOUND_GROUP' | translate"
             >
@@ -182,7 +182,7 @@ export interface NearbyTexts {
               }
             </ul>
           }
-          @if (blocked(); as reason) {
+          @if (reason(); as reason) {
             <app-machine-problem
               plain
               [title]="reason.title | translate"
@@ -264,6 +264,8 @@ export class NearbyDevicesComponent<
   /** A line more for a device found, e.g. whose it is; none for ''. */
   public readonly noteOf = input<(device: D) => string>(() => '');
   public readonly state = input.required<NearbyState>();
+  /** With `silent`: what of the phone keeps the one that was pressed from being connected. */
+  public readonly stoppedBy = input<SearchBlocked>();
   /** The name of the device that the state is about. */
   public readonly name = input('');
   /** Connect this one. */
@@ -280,12 +282,18 @@ export class NearbyDevicesComponent<
   );
   protected readonly found = signal<readonly D[]>([]);
   protected readonly foundRows = computed((): FoundRow<D>[] => {
+    if (this.stoppedBy()) {
+      return [];
+    }
     const noteOf = this.noteOf();
     return this.found().map((device) => ({ device, note: noteOf(device) }));
   });
   protected readonly searching = signal(false);
   /** Why the search cannot run. */
   protected readonly blocked = signal<SearchBlocked | undefined>(undefined);
+  protected readonly reason = computed(
+    () => this.stoppedBy() ?? this.blocked(),
+  );
   protected readonly nothingFound = signal(false);
   private last?: D;
   private running?: Subscription;
@@ -297,6 +305,9 @@ export class NearbyDevicesComponent<
     this.state() === 'silent' ? this.texts().silent : this.texts().failed,
   );
   protected readonly shown = computed(() => {
+    if (this.stoppedBy()) {
+      return 'list';
+    }
     switch (this.state()) {
       case 'connecting':
         return 'connecting';
@@ -309,7 +320,7 @@ export class NearbyDevicesComponent<
   });
   protected readonly problemShown = computed(() =>
     this.shown() === 'list'
-      ? !!this.blocked() || this.nothingFound()
+      ? !!this.reason() || this.nothingFound()
       : this.shown() === 'problem',
   );
   /** Only the search or a reason stands by itself below the heading. */
@@ -426,6 +437,8 @@ export class NearbyDevicesComponent<
   protected act(blocked: SearchBlocked): void {
     if (blocked.action === 'settings') {
       void this.access.openSettings();
+    } else if (this.stoppedBy()) {
+      this.searchOther();
     } else {
       this.startSearch();
     }
