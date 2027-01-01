@@ -3593,6 +3593,7 @@
     "SCAN_CODE_UNKNOWN": "This is not a BeanConqueror code. Check the link or the 8 characters.",
     "SCAN_CODE_PASTE_EMPTY": "There is nothing to paste in the clipboard.",
     "NFC_WRITE_HOLD": "Hold your phone to the tag.",
+    "BEAN_CODE_NFC_WRITE_ENDED_BY_OTHER_ACTION_SCREEN_READER": "The NFC tag is no longer being written, because you chose another action. To write it, tap “Write NFC tag” again.",
     "NFC_WRITTEN": "NFC tag written",
     "NFC_WRITTEN_OPENS_APP": "From now on the tin opens the app: hold your unlocked phone to the tag.",
     "NFC_WRITTEN_OPEN_SCAN": "Open “Scan pack” and hold your phone to the tin.",

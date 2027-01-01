@@ -204,7 +204,13 @@ export class BeanInternalShareCodeGeneratorComponent {
     );
     if (chosen !== undefined && chosen !== this.action()) {
       // A tag gets the action that the sheet shows, and the outcome was for the old one.
-      this.write?.abort();
+      if (this.writing()) {
+        this.write?.abort();
+        this.say(
+          'BEAN_CODE_NFC_WRITE_ENDED_BY_OTHER_ACTION_SCREEN_READER',
+          'polite',
+        );
+      }
       this.written.set(undefined);
       this.action.set(chosen);
     }
