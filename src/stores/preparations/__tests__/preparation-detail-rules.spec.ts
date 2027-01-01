@@ -34,6 +34,7 @@ describe('preparationUsageFacts', () => {
       lastAt: 400,
       beans: 2,
       grams: 61,
+      drunk: 0,
       meanRating: 4.2,
     });
   });
@@ -44,6 +45,7 @@ describe('preparationUsageFacts', () => {
       lastAt: undefined,
       beans: 0,
       grams: 0,
+      drunk: 0,
       meanRating: undefined,
     });
   });
@@ -136,13 +138,14 @@ describe('showsNote and ownFieldSummary', () => {
 });
 
 describe('usageParts', () => {
-  it('names brews, the last brew, beans, kilograms and the mean rating', () => {
+  it('names brews, the last brew, beans, kilograms, litres and the mean rating', () => {
     expect(
       usageParts({
         brews: 412,
         lastAt: 400,
         beans: 23,
         grams: 6200,
+        drunk: 41_234,
         meanRating: 4.2,
       }),
     ).toEqual([
@@ -150,17 +153,19 @@ describe('usageParts', () => {
       { kind: 'last', value: 400 },
       { kind: 'beans', value: 23 },
       { kind: 'kg', value: 6.2 },
+      { kind: 'litres', value: 41.2 },
       { kind: 'rating', value: 4.2 },
     ]);
   });
 
-  it('leaves out kilograms that round to 0.0', () => {
+  it('leaves out kilograms and litres that round to 0.0', () => {
     expect(
       usageParts({
         brews: 1,
         lastAt: undefined,
         beans: 0,
         grams: 18,
+        drunk: 49,
         meanRating: undefined,
       }),
     ).toEqual([{ kind: 'brews', value: 1 }]);
@@ -173,6 +178,7 @@ describe('usageParts', () => {
         lastAt: -1,
         beans: 0,
         grams: 0,
+        drunk: 0,
         meanRating: undefined,
       }),
     ).toEqual([{ kind: 'brews', value: 2 }]);
@@ -182,6 +188,7 @@ describe('usageParts', () => {
         lastAt: undefined,
         beans: 0,
         grams: 0,
+        drunk: 0,
         meanRating: undefined,
       }),
     ).toEqual([{ kind: 'brews', value: 0 }]);
@@ -189,7 +196,7 @@ describe('usageParts', () => {
 });
 
 describe('successFacts', () => {
-  it('takes dose, water, ratio, time, grind size and rating of the brew', () => {
+  it('takes dose, water, time, grind size and rating of the brew', () => {
     expect(
       successFacts(
         storedBrew('b1', 300, {
@@ -209,9 +216,9 @@ describe('successFacts', () => {
       bean: 'kenia',
       dose: 15,
       water: 250,
-      ratio: 16.7,
       seconds: 165,
       grind: '24',
+      mill: '',
       rating: 4.5,
     });
   });
@@ -230,20 +237,40 @@ describe('successFacts', () => {
 
     expect(facts.bean).toBe('brazil');
     expect(facts.water).toBe(36);
-    expect(facts.ratio).toBe(2);
   });
 
-  it('has no ratio without dose or water, and no time for a brew without one', () => {
+  it('knows no water, and no time of a brew without them', () => {
     const facts = successFacts(
       storedBrew('b3', -5, { grind_weight: 15 }),
       false,
     );
 
-    expect(facts.ratio).toBeUndefined();
+    expect(facts.water).toBe(0);
     expect(facts.at).toBeUndefined();
     expect(facts.seconds).toBe(0);
     expect(facts.grind).toBe('');
     expect(facts.bean).toBeUndefined();
+  });
+
+  it('reads what older data keeps as text, and what is null or missing', () => {
+    const facts = successFacts(
+      storedBrew('b4', 300, {
+        grind_weight: '15',
+        brew_quantity: '250',
+        brew_time: null,
+        grind_size: 15,
+        mill: 'm1',
+        rating: '4',
+      }),
+      false,
+    );
+
+    expect(facts.dose).toBe(15);
+    expect(facts.water).toBe(250);
+    expect(facts.seconds).toBe(0);
+    expect(facts.grind).toBe('15');
+    expect(facts.mill).toBe('m1');
+    expect(facts.rating).toBe(4);
   });
 });
 

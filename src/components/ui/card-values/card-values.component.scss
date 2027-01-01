@@ -88,7 +88,11 @@
 // value too long for its place wraps there.
 :host(.places) {
   .bq-card-values {
-    grid-template-columns: repeat(var(--places), minmax(0, 1fr));
+    // A card of its own may share its width out by what stands there (`--bq-places`).
+    grid-template-columns: var(
+      --bq-places,
+      repeat(var(--places), minmax(0, 1fr))
+    );
     column-gap: 0;
   }
 

@@ -2,38 +2,39 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
-import { IonButton, IonIcon } from '@ionic/angular';
+import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline, star } from 'ionicons/icons';
+import {
+  basketOutline,
+  documentTextOutline,
+  optionsOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment';
 
-import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
+import { CardRatingComponent } from '../../../components/ui/card-marks/card-marks.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { DetailPhotoComponent } from '../../../components/ui/detail/detail-photo.component';
+import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.component';
 import {
   ValuePair,
   ValueRowComponent,
 } from '../../../components/ui/value-row/value-row.component';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { appLanguage, appText } from '../../../services/i18n/app-language';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIImage } from '../../../services/uiImage';
-import { BeanStore } from '../../../stores/beans/bean.store';
-import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { AppClock } from '../../../stores/core/app-clock';
-import { clockText } from '../../../stores/core/clock-text';
 import { countKey } from '../../../stores/core/count-key';
-import { languageTag, numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { lastUsedText } from '../../../stores/mills/mill-card-rules';
-import { spokenName } from '../../../stores/preparations/preparation-card-rules';
+import { countFigure } from '../../../stores/core/value-text';
 import {
   connectsMachine,
   detailMachine,
@@ -42,7 +43,6 @@ import {
   ownFieldSummary,
   preparationUsageFacts,
   showsNote,
-  successFacts,
   usageParts,
 } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
@@ -58,6 +58,8 @@ import {
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
+import { preparationDetailTexts } from './preparation-detail-texts';
+import { PreparationSuccessComponent } from './preparation-success.component';
 
 const STATE_KEYS = {
   on: 'PREPARATION_DETAIL_STATE_ON',
@@ -65,248 +67,254 @@ const STATE_KEYS = {
   offline: 'PREPARATION_DETAIL_STATE_OFFLINE',
 } as const;
 
-/** A part of the line of use: its text, and the stars of the mean rating. */
-interface UseText {
-  readonly kind: string;
-  readonly text: string;
-  readonly rating?: string;
+/** The parts of a translated line, which its dots set apart. */
+function partsOf(line: string): string[] {
+  return line.split(' · ');
 }
 
 /**
- * What the detail of a method shows below its head: its first photo, which
- * opens all of them, the title with the picture of its type, the line of use, the last success, the machine, the
- * accessories, the note and the fields. A page on a phone, the right column
- * on a wide tablet and a modal over a brew give it its head.
+ * What the detail of a method shows below its bar: the dark head with its first
+ * photo, which opens all of them, or the picture of its type, its name, its type
+ * and what its brews add up to; then a card each for the last success, the
+ * machine, the accessories and the note, and the way to its fields. A page on a
+ * phone, the right column on a wide tablet and a modal over a brew give it its bar.
  */
 @Component({
   selector: 'app-preparation-detail-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    IonButton,
+    CardRatingComponent,
+    DetailGroupComponent,
+    DetailHeadComponent,
+    DetailPhotoComponent,
     IonIcon,
+    IonItem,
+    IonLabel,
+    IonList,
+    PreparationSuccessComponent,
+    RestBarComponent,
     ValueRowComponent,
-    AsyncImageComponent,
   ],
-  styleUrl: './preparation-detail-view.component.scss',
+  host: { '[class.large]': 'large()' },
+  styleUrls: [
+    '../../equipment/equipment-head.scss',
+    '../../equipment/equipment-rows.scss',
+    './preparation-detail-view.component.scss',
+  ],
   template: `
-    @if (photo(); as path) {
-      <button
-        type="button"
-        class="photo bq-detail-photo"
-        [attr.aria-label]="photoSaid()"
-        (click)="showPhotos()"
-      >
-        <async-image class="cover" [filePath]="path" aria-hidden="true" />
-        @if (photoCount() > 1) {
-          <span class="count bq-detail-photo-count" aria-hidden="true"
-            >1 / {{ photoCount() }}</span
+    <app-detail-head
+      #head
+      [name]="preparation().name"
+      [lines]="lines()"
+      [titleId]="titleId() ?? null"
+    >
+      <app-detail-photo
+        bqLead
+        [icon]="picture().icon"
+        [image]="picture().image"
+        [photos]="photos()"
+        [label]="photoSaid()"
+        (opened)="showPhotos()"
+      />
+      @if (rating(); as mean) {
+        <span bqRating class="mean"
+          ><app-card-rating [rating]="mean" /><span aria-hidden="true">{{
+            'PREPARATION_DETAIL_MEAN' | translate
+          }}</span></span
+        >
+      }
+      @if (values().length > 0) {
+        <app-value-row bqBelow class="values" inHead [values]="values()" />
+      }
+      @if (drunk(); as line) {
+        <p bqBelow class="used">
+          <span aria-hidden="true">{{ line.shown }}</span><span
+            class="visually-hidden"
+            >{{ line.said }}</span
           >
-        }
-      </button>
-    }
-    <div class="top">
-      <span class="illu" aria-hidden="true">
-        @if (picture().image; as src) {
-          <img alt="" [src]="src" />
-        } @else {
-          <ion-icon [name]="picture().icon" />
-        }
-      </span>
-      <div class="titles">
-        <h2 class="title" tabindex="-1" [attr.id]="titleId() ?? null">
-          {{ preparation().name }}
-        </h2>
-        <p class="type">
-          <span aria-hidden="true">{{ typeLine() }}</span>
-          <span class="visually-hidden">{{ typeSaid() }}</span>
         </p>
-      </div>
-    </div>
-    <p class="use">
-      <span aria-hidden="true">
-        @for (part of use(); track part.kind) {
-          <span class="part"
-            >{{ part.text }}
-            @if (part.rating) {
-              <ion-icon class="star" name="star" /><b>{{ part.rating }}</b>
-            }
-          </span>
-        }
-      </span>
-      <span class="visually-hidden">{{ useSaid() }}</span>
-    </p>
-
-    @if (success(); as card) {
-      <h2 class="bq-section-title">
-        {{ 'PREPARATION_DETAIL_SUCCESS' | translate }}
-      </h2>
-      <!-- What is shown is not the name: a screen reader hears no "·". The
-        button covers the card and holds only its name. -->
-      <div class="success">
-        <span class="success-head" aria-hidden="true">
-          <ion-icon class="sil" [name]="picture().icon" />
-          <span class="success-titles">
-            <span class="success-bean">{{ card.bean }}</span>
-            <span class="success-when">{{ card.when }}</span>
-          </span>
-        </span>
-        <app-value-row aria-hidden="true" [values]="card.values" />
-        <button
-          type="button"
-          class="success-open"
-          (click)="openBrew(card.brew)"
-        >
-          <span class="visually-hidden">{{ card.said }}</span>
-        </button>
-      </div>
-    }
-
-    @if (machine(); as row) {
-      <h2 class="bq-section-title">
-        {{ 'PREPARATION_DETAIL_MACHINE' | translate }}
-      </h2>
-      <div class="rows">
-        <div class="row device">
-          <ion-icon
-            class="device-icon"
-            name="beanconqueror-nodo-coffee-maker"
-            aria-hidden="true"
-          />
-          <span class="device-text">
-            <span aria-hidden="true">
-              <span class="label">{{ row.name }}</span>
-              <span class="sub">{{ row.line }}</span>
-            </span>
-            <span class="visually-hidden">{{ row.said }}</span>
-          </span>
-          @if (row.switchOn) {
-            <ion-button
-              class="bq-secondary switch-on"
-              fill="outline"
-              [attr.aria-label]="
-                'PREPARATION_DETAIL_SWITCH_ON_SAY'
-                  | translate: { name: row.name }
-              "
-              (click)="switchOn.emit()"
-            >
-              {{ 'MACHINE_POWER_ON' | translate }}
-            </ion-button>
-          }
-        </div>
-      </div>
-      <div class="rows">
-        <button
-          type="button"
-          class="row navrow"
-          (click)="machineSettings.emit()"
-        >
-          <span class="navrow-text">
-            <span class="label">{{
-              'PREPARATION_DETAIL_MACHINE_SETTINGS' | translate
-            }}</span>
-            <span class="sub">{{
-              'PREPARATION_DETAIL_MACHINE_SETTINGS_HINT' | translate
-            }}</span>
-          </span>
-          <ion-icon
-            class="chevron"
-            name="chevron-forward-outline"
-            aria-hidden="true"
-          />
-        </button>
-      </div>
-    } @else if (connects()) {
-      <h2 class="bq-section-title">
-        {{ 'PREPARATION_DETAIL_MACHINE' | translate }}
-      </h2>
-      <div class="rows">
-        <button
-          type="button"
-          class="row navrow"
-          id="preparation-detail-connect"
-          (click)="machineSettings.emit()"
-        >
-          <span class="navrow-text">
-            <span class="label">{{
-              'PREPARATION_FORM_CONNECT' | translate
-            }}</span>
-            <span class="sub">{{
-              'PREPARATION_FORM_CONNECT_HINT' | translate
-            }}</span>
-          </span>
-          <ion-icon
-            class="chevron"
-            name="chevron-forward-outline"
-            aria-hidden="true"
-          />
-        </button>
-      </div>
-    }
-
-    @if (tools().length > 0) {
-      <div class="bq-section-title section-with-action">
-        <h2>{{ 'PREPARATION_DETAIL_TOOLS' | translate }}</h2>
-        <ion-button
-          class="bq-text"
-          fill="clear"
-          [attr.aria-label]="'PREPARATION_DETAIL_TOOLS_MANAGE_SAY' | translate"
-          (click)="manageTools.emit()"
-        >
-          {{ 'PREPARATION_DETAIL_TOOLS_MANAGE' | translate }}
-        </ion-button>
-      </div>
-      <ul
-        class="rows"
-        [attr.aria-label]="'PREPARATION_DETAIL_TOOLS' | translate"
-      >
-        @for (tool of tools(); track tool.uuid) {
-          <li class="row tool">
-            <span class="tool-name">{{ tool.name }}</span><span
-              class="visually-hidden"
-              >, </span
-            ><span class="value">{{ tool.brews }}</span>
-          </li>
-        }
-      </ul>
-    }
-
-    @if (note()) {
-      <h2 class="bq-section-title">
-        {{ 'PREPARATION_DETAIL_NOTE' | translate }}
-      </h2>
-      <div class="rows">
-        <p class="row note">{{ preparation().note }}</p>
-      </div>
-    }
-
-    <h2 class="bq-section-title">
-      {{ 'PREPARATION_DETAIL_FIELDS_SECTION' | translate }}
-    </h2>
-    <div class="rows">
-      <button type="button" class="row navrow" (click)="fields.emit()">
-        <span class="navrow-text">
-          <span class="label">{{
-            'PREPARATION_DETAIL_FIELDS' | translate
-          }}</span>
-          <span class="sub">{{ fieldsLine() }}</span>
-        </span>
-        <ion-icon
-          class="chevron"
-          name="chevron-forward-outline"
-          aria-hidden="true"
+      }
+      <!-- Without the picture its photos are opened by a word. -->
+      @if (photos().length > 0 && head.bare()) {
+        <app-detail-photo
+          bqBelow
+          [word]="true"
+          [label]="
+            'PREPARATION_DETAIL_PHOTOS_SCREEN_READER'
+              | translate: { preparationName: preparation().name }
+          "
+          (opened)="showPhotos()"
         />
-      </button>
+      }
+    </app-detail-head>
+
+    <div class="detail">
+      @if (success(); as brew) {
+        <app-preparation-success [preparation]="preparation()" [brew]="brew" />
+      }
+
+      @if (machine(); as row) {
+        <app-detail-group
+          rows
+          icon="beanconqueror-nodo-coffee-maker"
+          data-group="machine"
+          [headingLevel]="2"
+          [heading]="'PREPARATION_DETAIL_MACHINE' | translate"
+        >
+          <div
+            #machineRow
+            class="device"
+            role="group"
+            tabindex="-1"
+            [attr.aria-labelledby]="machineId()"
+          >
+            <div class="words" [id]="machineId()">
+              <span class="name">{{ row.name }}</span><span
+                class="visually-hidden"
+                >,
+              </span>
+              <span class="hint" [class.on]="row.state === 'on'">
+                @if (row.state) {
+                  <span
+                    class="lamp"
+                    aria-hidden="true"
+                    [class.on]="row.state === 'on'"
+                  ></span>
+                }
+                {{ row.line }}</span
+              >
+            </div>
+            @if (row.switchOn) {
+              <button
+                type="button"
+                class="switch-on bq-outline-pill bq-outline-pill-key"
+                [attr.aria-label]="
+                  'PREPARATION_DETAIL_SWITCH_ON_SAY'
+                    | translate: { name: row.name }
+                "
+                (click)="askSwitchOn()"
+              >
+                {{ 'MACHINE_POWER_ON' | translate }}
+              </button>
+            }
+          </div>
+          <ion-list class="bq-rows" lines="full">
+            <ion-item
+              button
+              detail="true"
+              class="settings"
+              (click)="machineSettings.emit()"
+            >
+              <ion-label>
+                <span class="name">{{
+                  'PREPARATION_DETAIL_MACHINE_SETTINGS' | translate
+                }}</span>
+                <span class="hint">{{
+                  'PREPARATION_DETAIL_MACHINE_SETTINGS_HINT' | translate
+                }}</span>
+              </ion-label>
+            </ion-item>
+          </ion-list>
+        </app-detail-group>
+      } @else if (connects()) {
+        <app-detail-group
+          rows
+          icon="beanconqueror-nodo-coffee-maker"
+          data-group="machine"
+          [headingLevel]="2"
+          [heading]="'PREPARATION_DETAIL_MACHINE' | translate"
+        >
+          <ion-list class="bq-rows" lines="full">
+            <ion-item
+              button
+              detail="true"
+              id="preparation-detail-connect"
+              (click)="machineSettings.emit()"
+            >
+              <ion-label>
+                <span class="name">{{
+                  'PREPARATION_FORM_CONNECT' | translate
+                }}</span>
+                <span class="hint">{{
+                  'PREPARATION_FORM_CONNECT_HINT' | translate
+                }}</span>
+              </ion-label>
+            </ion-item>
+          </ion-list>
+        </app-detail-group>
+      }
+
+      @if (tools().length > 0) {
+        <app-detail-group
+          icon="basket-outline"
+          data-group="tools"
+          [headingLevel]="2"
+          [heading]="'PREPARATION_DETAIL_TOOLS' | translate"
+        >
+          <button
+            bqAction
+            type="button"
+            class="manage"
+            [attr.aria-label]="
+              'PREPARATION_DETAIL_TOOLS_MANAGE_SAY' | translate
+            "
+            (click)="manageTools.emit()"
+          >
+            {{ 'PREPARATION_DETAIL_TOOLS_MANAGE' | translate }}
+          </button>
+          <ul
+            class="tools"
+            [attr.aria-label]="'PREPARATION_DETAIL_TOOLS' | translate"
+          >
+            @for (tool of tools(); track tool.uuid) {
+              <li class="tool">
+                <span class="tool-line">
+                  <span class="tool-name">{{ tool.name }}</span><span
+                    class="visually-hidden"
+                    >,
+                  </span>
+                  <!-- prettier-ignore -->
+                  <span class="bq-figure">{{ tool.brews.number }} <small>{{ tool.brews.unit }}</small></span>
+                </span>
+                <app-rest-bar whole [value]="tool.share" />
+              </li>
+            }
+          </ul>
+        </app-detail-group>
+      }
+
+      @if (note()) {
+        <app-detail-group
+          icon="document-text-outline"
+          data-group="note"
+          [headingLevel]="2"
+          [heading]="'PREPARATION_DETAIL_NOTE' | translate"
+        >
+          <p class="note">{{ preparation().note }}</p>
+        </app-detail-group>
+      }
+
+      <div class="bq-section-card" data-group="fields">
+        <ion-list class="bq-rows" lines="full">
+          <ion-item button detail="true" class="fields" (click)="fields.emit()">
+            <ion-icon slot="start" name="options-outline" aria-hidden="true" />
+            <ion-label>
+              <span class="name">{{
+                'PREPARATION_DETAIL_FIELDS_SECTION' | translate
+              }}</span>
+              <span class="hint">{{ fieldsLine() }}</span>
+            </ion-label>
+          </ion-item>
+        </ion-list>
+      </div>
     </div>
   `,
 })
 export class PreparationDetailViewComponent {
   private readonly usage = inject(BrewUsageStore);
-  private readonly today = inject(AppClock).today;
-  private readonly beans = inject(BeanStore);
   private readonly settings = inject(SettingsStore).settings;
-  private readonly t = appText();
-  private readonly uiBrewHelper = inject(UIBrewHelper);
+  private readonly texts = preparationDetailTexts();
   private readonly uiImage = inject(UIImage);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
@@ -320,8 +328,6 @@ export class PreparationDetailViewComponent {
   public readonly manageTools = output();
   public readonly fields = output();
 
-  private readonly language = appLanguage();
-
   private readonly brews = computed(() =>
     this.usage.storedBrewsOf(
       'method_of_preparation',
@@ -334,19 +340,18 @@ export class PreparationDetailViewComponent {
       this.brews(),
     ),
   );
-  private readonly espresso = computed(
-    () => styleOf(this.preparation()) === PREPARATION_STYLE_TYPE.ESPRESSO,
+  private readonly parts = computed(
+    () =>
+      new Map(usageParts(this.facts()).map((part) => [part.kind, part.value])),
   );
+  protected readonly large = largeTextOfApp();
 
-  protected readonly photoCount = computed(
-    () => this.preparation().attachments?.length ?? 0,
-  );
-  protected readonly photo = computed(() =>
-    this.photoCount() > 0 ? this.preparation().attachments[0] : undefined,
+  protected readonly photos = computed(
+    () => this.preparation().attachments ?? [],
   );
   protected readonly photoSaid = computed(() =>
-    this.t('PREPARATION_DETAIL_PHOTO_SAY', {
-      count: this.photoCount(),
+    this.texts.t('PREPARATION_DETAIL_PHOTO_SAY', {
+      count: this.photos().length,
       name: this.preparation().name,
     }),
   );
@@ -354,161 +359,131 @@ export class PreparationDetailViewComponent {
   protected readonly picture = computed(() =>
     preparationPicture(this.preparation().type),
   );
-  private readonly typeParts = computed(() => {
+
+  /** "Type: V60 · Pourover", and below it the last use, or that it was never used. */
+  protected readonly lines = computed((): string[][] => {
     const preparation = this.preparation();
-    return {
-      type: this.t(typeNameKey(preparation.type)),
-      style: this.t(styleKey(styleOf(preparation))),
-    };
+    const last = this.parts().get('last');
+    const type = this.texts.t('PREPARATION_DETAIL_TYPE', {
+      type: this.texts.t(typeNameKey(preparation.type)),
+      style: this.texts.t(styleKey(styleOf(preparation))),
+    });
+    return [
+      partsOf(type),
+      this.facts().brews === 0
+        ? [this.count('PREPARATION_DETAIL_BREWS', 0)]
+        : last === undefined
+          ? []
+          : [
+              this.texts.t('PREPARATION_DETAIL_LAST', {
+                when: this.texts.when(last, true),
+              }),
+            ],
+    ].filter((line) => line.length > 0);
   });
-  protected readonly typeLine = computed(() =>
-    this.t('PREPARATION_DETAIL_TYPE', this.typeParts()),
-  );
-  protected readonly typeSaid = computed(() => spokenName([this.typeLine()]));
 
-  protected readonly use = computed((): UseText[] =>
-    usageParts(this.facts()).map((part, index) => {
-      const dot = index === 0 ? '' : '· ';
-      switch (part.kind) {
-        case 'brews':
-          return {
-            kind: part.kind,
-            text: dot + this.count('PREPARATION_DETAIL_BREWS', part.value),
-          };
-        case 'last':
-          return {
-            kind: part.kind,
-            text: `${dot}${this.t('PREPARATION_DETAIL_LAST', { when: this.when(part.value, true) })}`,
-          };
-        case 'beans':
-          return {
-            kind: part.kind,
-            text: dot + this.count('PREPARATION_DETAIL_BEANS', part.value),
-          };
-        case 'kg':
-          return {
-            kind: part.kind,
-            text: `${dot}${this.t('PREPARATION_DETAIL_KG', { kg: this.number(part.value, 1) })}`,
-          };
-        default:
-          return {
-            kind: part.kind,
-            text: dot + this.t('PREPARATION_DETAIL_MEAN'),
-            rating: this.number(part.value, 1),
-          };
-      }
-    }),
-  );
-  protected readonly useSaid = computed(() =>
-    spokenName(
-      this.use().map((part) =>
-        part.rating === undefined
-          ? part.text
-          : this.t('PREPARATION_DETAIL_MEAN_SAY', {
-              rating: part.rating,
-              max: this.settings().brew_rating,
-            }),
-      ),
-    ),
-  );
+  /** The mean of its rated brews. */
+  protected readonly rating = computed(() => {
+    const mean = this.parts().get('rating');
+    return mean === undefined
+      ? undefined
+      : this.texts.stars(mean, 'PREPARATION_DETAIL_MEAN_SAY');
+  });
 
-  protected readonly success = computed(() => {
-    const brew = lastSuccess(this.brews(), this.settings().brew_rating);
-    if (!brew) {
+  /** Brews, beans and what was ground for them; nothing for a method never used. */
+  protected readonly values = computed((): ValuePair[] => {
+    const brews = this.facts().brews;
+    const [beans, kg] = [this.parts().get('beans'), this.parts().get('kg')];
+    if (brews === 0) {
+      return [];
+    }
+    return [
+      {
+        label: this.counted('PREPARATION_DETAIL_HEAD_BREWS', brews),
+        value: this.texts.number(brews, 0),
+      },
+      ...(beans === undefined
+        ? []
+        : [
+            {
+              label: this.counted('PREPARATION_DETAIL_HEAD_BEANS', beans),
+              value: this.texts.number(beans, 0),
+            },
+          ]),
+      ...(kg === undefined
+        ? []
+        : [
+            {
+              label: 'PREPARATION_DETAIL_HEAD_GROUND',
+              value: this.texts.number(kg, 1),
+              unit: 'kg',
+            },
+          ]),
+    ];
+  });
+
+  /** "41.2 l drunk", said "41.2 litres drunk". */
+  protected readonly drunk = computed(() => {
+    const litres = this.parts().get('litres');
+    if (litres === undefined) {
       return undefined;
     }
-    const facts = successFacts(brew, this.espresso());
-    const bean =
-      this.beans.entries().find((entry) => entry.config.uuid === facts.bean)
-        ?.name ?? '';
-    const when = [
-      facts.at === undefined ? '' : this.when(facts.at),
-      this.preparation().name,
-    ].filter((part) => part !== '');
-    const values: ValuePair[] = [
-      {
-        label: 'PREPARATION_DETAIL_DOSE_WATER',
-        value: `${this.grams(facts.dose)} · ${this.grams(facts.water)}`,
-      },
-      {
-        label: 'PREPARATION_DETAIL_RATIO',
-        value:
-          facts.ratio === undefined ? '–' : `1:${this.number(facts.ratio, 1)}`,
-      },
-      {
-        label: 'PREPARATION_DETAIL_TIME',
-        value:
-          facts.seconds > 0
-            ? this.t('PREPARATION_DETAIL_MINUTES', {
-                time: clockText(facts.seconds),
-              })
-            : '–',
-      },
-      { label: 'PREPARATION_DETAIL_GRIND', value: facts.grind || '–' },
-      {
-        label: 'PREPARATION_DETAIL_RATING',
-        value: this.number(facts.rating, 1),
-        star: true,
-      },
-    ];
-    const said = spokenName([
-      bean,
-      ...when,
-      ...values.map((pair) =>
-        pair.label === 'PREPARATION_DETAIL_RATING'
-          ? this.t('PREPARATION_DETAIL_RATING_SAY', {
-              rating: this.number(facts.rating, 1),
-              max: this.settings().brew_rating,
-            })
-          : `${this.t(pair.label)} ${pair.value}`,
-      ),
-    ]);
+    const number = this.texts.number(litres, 1);
     return {
-      brew,
-      bean,
-      when: when.join(' · '),
-      values,
-      said,
+      shown: this.texts.t('PREPARATION_DETAIL_DRUNK', {
+        amount: `${number}\u00a0l`,
+      }),
+      said: this.texts.t(
+        this.counted('PREPARATION_DETAIL_DRUNK_SCREEN_READER', litres),
+        { litres: number },
+      ),
     };
   });
+
+  /** The newest of its brews that was rated as a success. */
+  protected readonly success = computed(() =>
+    lastSuccess(this.brews(), this.settings().brew_rating),
+  );
 
   protected readonly machine = computed(() => {
     const row = detailMachine(this.preparation(), this.power());
     if (!row) {
       return undefined;
     }
-    const name = this.t(MACHINE_TYPE_KEYS[row.type]);
-    const line = [
-      this.t('PREPARATION_DETAIL_MACHINE_KIND'),
-      row.state
-        ? this.t(STATE_KEYS[row.state])
-        : this.t(
-            row.bluetooth
-              ? 'PREPARATION_DETAIL_BLUETOOTH'
-              : 'PREPARATION_DETAIL_WIFI',
-          ),
-    ].join(' · ');
     return {
       ...row,
-      name,
-      line,
-      said: spokenName([name, line]),
+      name: this.texts.t(MACHINE_TYPE_KEYS[row.type]),
+      line: this.texts.t(
+        row.state
+          ? STATE_KEYS[row.state]
+          : row.bluetooth
+            ? 'PREPARATION_DETAIL_BLUETOOTH'
+            : 'PREPARATION_DETAIL_WIFI',
+      ),
     };
   });
+  /** Id of its name and state, which name its row. */
+  protected readonly machineId = computed(
+    () => `preparation-machine-${this.preparation().config.uuid}`,
+  );
+  private readonly machineRow =
+    viewChild<ElementRef<HTMLElement>>('machineRow');
 
   /** A method without a machine that can have one: "Connect machine". */
   protected readonly connects = computed(() =>
     connectsMachine(this.preparation()),
   );
 
+  /** Its accessories, each with its share of the most used one. */
   protected readonly tools = computed(() => {
     const preparation = this.preparation();
-    return detailTools(preparation, toolUses(preparation, this.brews())).map(
-      (tool) => ({
-        ...tool,
-        brews: this.count('PREPARATION_DETAIL_BREWS', tool.brews),
-      }),
-    );
+    const tools = detailTools(preparation, toolUses(preparation, this.brews()));
+    const most = Math.max(...tools.map((tool) => tool.brews));
+    return tools.map((tool) => ({
+      ...tool,
+      share: most > 0 ? tool.brews / most : 0,
+      brews: this.brewsFigure(tool.brews),
+    }));
   });
 
   protected readonly note = computed(() => showsNote(this.preparation()));
@@ -517,10 +492,10 @@ export class PreparationDetailViewComponent {
   protected readonly fieldsLine = computed(() => {
     const summary = ownFieldSummary(this.preparation(), this.settings());
     if (summary === undefined) {
-      return this.t('PREPARATION_DETAIL_FIELDS_TEMPLATE');
+      return this.texts.t('PREPARATION_DETAIL_FIELDS_TEMPLATE');
     }
     const prefilled = summary.prefilled.length;
-    return this.t(
+    return this.texts.t(
       prefilled > 0
         ? 'PREPARATION_FORM_FIELDS_SUMMARY'
         : 'PREPARATION_FORM_FIELDS_SUMMARY_NONE',
@@ -529,45 +504,38 @@ export class PreparationDetailViewComponent {
   });
 
   public constructor() {
-    addIcons({ chevronForwardOutline, star });
+    addIcons({
+      basketOutline,
+      documentTextOutline,
+      optionsOutline,
+    });
+  }
+
+  /** The button goes once it is pressed: the focus stays at the machine. */
+  protected askSwitchOn(): void {
+    this.machineRow()?.nativeElement.focus({ preventScroll: true });
+    this.switchOn.emit();
   }
 
   protected async showPhotos(): Promise<void> {
     await this.uiImage.viewPhotos(toLegacyPreparation(this.preparation()));
   }
 
-  protected async openBrew(brew: Record<string, unknown>): Promise<void> {
-    await this.uiBrewHelper.detailBrew(toLegacyBrew(brew));
-  }
-
-  /**
-   * "Today 7:10", "Yesterday 7:10" or the date with the time; inside a
-   * sentence "last today 7:10".
-   */
-  private when(at: number, inSentence = false): string {
-    const day =
-      lastUsedText(
-        at,
-        this.settings().date_format,
-        (key) => this.t(key),
-        moment(this.today()),
-      ) ?? '';
-    const word = inSentence
-      ? day.toLocaleLowerCase(languageTag(this.language()))
-      : day;
-    return `${word} ${moment.unix(at).format('H:mm')}`.trim();
-  }
-
   private count(key: string, value: number): string {
-    const text = countKey(key, value, this.language());
-    return this.t(text.key, { count: this.number(value, 0) });
+    return this.texts.t(this.counted(key, value), {
+      count: this.texts.number(value, 0),
+    });
   }
 
-  private grams(value: number): string {
-    return `${this.number(value, 1)} g`;
+  /** The plural form of `key` for `value`. */
+  private counted(key: string, value: number): string {
+    return countKey(key, value, this.texts.language()).key;
   }
 
-  private number(value: number, max: number): string {
-    return numberText(value, this.language(), { max });
+  /** "312 brews": the number, and the word behind it. */
+  private brewsFigure(brews: number) {
+    const number = this.texts.number(brews, 0);
+    const text = this.count('PREPARATION_DETAIL_BREWS', brews);
+    return countFigure(text, number)?.figure ?? { number: text, unit: '' };
   }
 }
