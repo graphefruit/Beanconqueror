@@ -71,18 +71,29 @@ export function keepInPlace(element: Element | null | undefined): void {
   const until = performance.now() + SETTLES_MS;
   void content.getScrollElement().then((scroller) => {
     const hold = () => {
-      if (!element.isConnected) {
-        return;
-      }
       const moved = element.getBoundingClientRect().top - top;
-      if (Math.abs(moved) >= 0.5) {
+      if (element.isConnected && Math.abs(moved) >= 0.5) {
         scroller.scrollTop += moved;
       }
-      if (performance.now() < until) {
-        requestAnimationFrame(hold);
+    };
+    // Told of a new height before the page is painted with it.
+    const resized = new ResizeObserver(hold);
+    for (
+      let around = element.parentElement;
+      around && around !== content;
+      around = around.parentElement
+    ) {
+      resized.observe(around);
+    }
+    const follow = () => {
+      hold();
+      if (element.isConnected && performance.now() < until) {
+        requestAnimationFrame(follow);
+      } else {
+        resized.disconnect();
       }
     };
-    requestAnimationFrame(hold);
+    requestAnimationFrame(follow);
   });
 }
 

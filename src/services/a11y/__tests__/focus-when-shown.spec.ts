@@ -137,7 +137,9 @@ describe('keepInPlace', () => {
     tapped = document.createElement('button');
     const below = document.createElement('div');
     below.style.height = '900px';
-    scroller.append(above, tapped, below);
+    const page = document.createElement('div');
+    page.append(above, tapped, below);
+    scroller.append(page);
     content = document.createElement('ion-content');
     Object.assign(content, {
       getScrollElement: () => Promise.resolve(scroller),
@@ -169,6 +171,21 @@ describe('keepInPlace', () => {
       expect(tapped.getBoundingClientRect().top).toBeCloseTo(before, 0);
     });
   }
+
+  it('has scrolled by the time a change is painted that comes late in a frame', async () => {
+    scroller.scrollTop = 80;
+    const before = tapped.getBoundingClientRect().top;
+    keepInPlace(tapped);
+    await frames(2);
+
+    // Between two frames, so its turn comes after that of the page, as when Ionic draws.
+    await new Promise((later) => setTimeout(later));
+    await frames(1);
+    above.style.height = '180px';
+    await new Promise((painted) => setTimeout(painted));
+
+    expect(tapped.getBoundingClientRect().top).toBeCloseTo(before, 0);
+  });
 
   it('leaves the page alone where nothing was found', () => {
     expect(() => keepInPlace(null)).not.toThrow();
