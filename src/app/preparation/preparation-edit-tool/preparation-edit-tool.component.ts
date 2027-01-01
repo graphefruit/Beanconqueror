@@ -9,11 +9,12 @@ import {
   signal,
 } from '@angular/core';
 
-import { IonContent, IonTextarea, ModalController } from '@ionic/angular';
+import { IonContent, ModalController } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { CellComponent } from '../../../components/ui/cell/cell.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
@@ -22,12 +23,9 @@ import {
 } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
-import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
-import {
-  isBlank,
-  RequiredFields,
-} from '../../../services/a11y/required-fields.service';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { isBlank } from '../../../services/a11y/required-fields.service';
 import { appText } from '../../../services/i18n/app-language';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -51,16 +49,15 @@ interface StoredMethod {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    CellComponent,
     IonContent,
-    IonTextarea,
-    OneLineDirective,
     SheetEdgeComponent,
     SheetHeadComponent,
     SheetKeysComponent,
   ],
 })
 export class PreparationEditToolComponent {
-  private readonly requiredFields = inject(RequiredFields);
+  private readonly announcer = inject(Announcer);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
@@ -79,6 +76,11 @@ export class PreparationEditToolComponent {
 
   /** The name as typed. */
   public readonly name = linkedSignal(() => this.preparationTool()?.name ?? '');
+  private readonly refused = signal(false);
+  /** Said from the first attempt to save on, as long as nothing is typed. */
+  protected readonly nameMissing = computed(
+    () => this.refused() && isBlank(this.name()),
+  );
   private readonly saving = signal(false);
   protected readonly title = computed(() =>
     this.preparationTool()
@@ -121,7 +123,7 @@ export class PreparationEditToolComponent {
   /** A new one has nothing to read first: its name can be typed at once. */
   public ionViewDidEnter(): void {
     if (!this.preparationTool()) {
-      void this.host.querySelector('ion-textarea')?.setFocus();
+      this.focusName();
     }
   }
 
@@ -131,7 +133,9 @@ export class PreparationEditToolComponent {
       return;
     }
     if (isBlank(this.name())) {
-      await this.requiredFields.report(this.host);
+      this.refused.set(true);
+      this.announcer.announce(this.t('NAME_REQUIRED'));
+      this.focusName();
       return;
     }
     this.saving.set(true);
@@ -162,6 +166,10 @@ export class PreparationEditToolComponent {
       _stored ? 'saved' : undefined,
       PreparationEditToolComponent.COMPONENT_ID,
     );
+  }
+
+  private focusName(): void {
+    this.host.querySelector<HTMLElement>('app-cell textarea')?.focus();
   }
 
   private named(): IPreparationTool {

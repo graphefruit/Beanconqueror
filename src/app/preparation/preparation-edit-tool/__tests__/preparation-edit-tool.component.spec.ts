@@ -10,6 +10,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../../classes/preparation/preparationTool';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -469,8 +470,11 @@ describe('PreparationEditToolComponent changing a tool', () => {
   it('stores no accessory without a name', async () => {
     const { dialog, toolsInMemory } = await openDialog();
 
+    const announce = spyOn(TestBed.inject(Announcer), 'announce');
     dialog.name.set('  ');
     await dialog.save();
+
+    expect(announce).toHaveBeenCalledTimes(1);
 
     expect(toolsInMemory()).toEqual(['Paper filter', 'Kettle', 'Scale']);
     expect(device.writes).toEqual([]);

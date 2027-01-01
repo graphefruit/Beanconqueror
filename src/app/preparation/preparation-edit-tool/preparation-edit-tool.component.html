@@ -2,18 +2,14 @@
 <ion-content>
   <app-sheet-edge />
   <div class="field">
-  <ion-textarea
-    appOneLine
-    class="bq-field"
-    labelPlacement="stacked"
-    [label]="'NAME' | translate"
-    [value]="name()"
-    [errorText]="'NAME_REQUIRED' | translate"
-    required
-    spellcheck="false"
-    autocapitalize="sentences"
-    (ionInput)="name.set($event.detail.value ?? '')"
-  />
+    <app-cell
+      label="NAME"
+      kind="text"
+      [terms]="true"
+      [required]="true"
+      [error]="nameMissing() ? 'NAME_REQUIRED' : ''"
+      [(value)]="name"
+    />
   </div>
 </ion-content>
 <app-sheet-keys [keys]="keys()" (pressed)="save()" />
