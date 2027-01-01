@@ -1943,6 +1943,8 @@
         "ZERO_PRESSURE": "Druck auf null"
     },
     "BREW_DEVICE_UNUSED": {
+        "READ_AT_START": "{{value}} kommt von der {{machine}}, einmal beim Start gelesen",
+        "NO_THERMOMETER": "Neben der {{machine}} misst kein Thermometer",
         "FROM_MACHINE": "{{value}} kommt von der {{machine}}",
         "ESPRESSO_ONLY": "Druck wird nur bei Espresso aufgezeichnet",
         "FROM_NEXT_BREW": "Zählt ab der nächsten Brühung"

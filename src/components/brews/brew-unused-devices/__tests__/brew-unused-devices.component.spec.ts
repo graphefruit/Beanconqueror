@@ -72,6 +72,7 @@ describe('BrewUnusedDevicesComponent', () => {
     expect(await rowsOf({ machine: METICULOUS })).toEqual([
       ['Themis', 'Gewicht kommt von der Meticulous'],
       ['Bookoo Monitor', 'Druck kommt von der Meticulous'],
+      ['ThermaQ', 'Neben der Meticulous misst kein Thermometer'],
     ]);
   });
 

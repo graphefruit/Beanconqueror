@@ -1943,6 +1943,8 @@
         "ZERO_PRESSURE": "Zero pressure"
     },
     "BREW_DEVICE_UNUSED": {
+        "READ_AT_START": "{{value}} comes from the {{machine}}, read once at the start",
+        "NO_THERMOMETER": "No thermometer measures beside the {{machine}}",
         "FROM_MACHINE": "{{value}} comes from the {{machine}}",
         "ESPRESSO_ONLY": "Pressure is only recorded for espresso",
         "FROM_NEXT_BREW": "Counts from the next brew on"

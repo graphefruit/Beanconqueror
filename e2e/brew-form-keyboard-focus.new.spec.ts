@@ -1,34 +1,32 @@
 import { expect, test } from './fixtures';
 import {
-  BREW_TEST_START,
   brewField,
-  fillBrewField,
+  doneButton,
   openAddBrew,
   resumeButton,
-  startBrew,
 } from './support/brew-form';
+import { addSanremo, reportSanremoShots } from './support/brew-methods';
 import { startWithFirstBrew } from './support/first-brew';
 
 test('a note that somebody types as the shot ends by itself keeps its field and its text', async ({
   page,
 }) => {
-  await page.clock.install({ time: BREW_TEST_START });
-  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
-    data.PREPARATION[0].style_type = 'ESPRESSO';
-    const webhook = data.SETTINGS[0].brew_by_weight_webhook;
-    webhook.active = true;
-    webhook.url = 'http://plug.local';
+  const machine = await reportSanremoShots(page);
+  await startWithFirstBrew(page, new Date(), (data) => {
+    data.BREWS[0].method_of_preparation = addSanremo(data).config.uuid;
+    // A brew goes on until nothing drips any more, and the weight of a browser never stops rising.
+    data.SETTINGS[0].bluetooth_scale_espresso_stop_on_no_weight_change_min_flow = 1000;
   });
   await openAddBrew(page);
-  await fillBrewField(page, /^Stop at weight/, '10');
-  await startBrew(page);
+  await page.getByRole('button', { name: /^Wait for the machine/ }).click();
+  machine.brews(true);
+  await expect(doneButton(page)).toBeVisible();
   const note = brewField(page, 'Notes');
   await note.click();
   await page.keyboard.type('sweet');
 
-  await page.clock.runFor(16_000);
-
-  await expect(resumeButton(page)).toBeVisible();
+  machine.brews(false);
+  await expect(resumeButton(page)).toBeVisible({ timeout: 15_000 });
   // WebKit tells nothing of a field that is moved or taken away with the focus in it.
   await expect(note).toBeFocused();
   await expect(page.getByRole('group', { name: 'Recipe' })).toBeVisible();

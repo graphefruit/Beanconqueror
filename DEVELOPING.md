@@ -281,9 +281,8 @@ has no switch, and nothing of the swap is left once the form of today goes (R6).
 | run the unit tests of whole brews and of the form on it | `pnpm test:new-brew`                                            |
 | put it on a phone or measure it                         | `pnpm run build:new-brew:release`, which writes into `www`, too |
 
-As long as no brew session runs a brew, these builds play a recorded espresso or pour over to their
-screens (`src/test-utils/played-brew/`), so there is something to look at. The devices that they
-play count as connected.
+In a browser, which has no Bluetooth, a brew is recorded with readings that are made up
+(`src/brew-session/made-up-readings.ts`), and these devices count as connected.
 
 A new part of the form is a component with data as its inputs and `told` as its output, the rule
 that makes this data in a file beside it, one line in `BrewFormView` and its place in

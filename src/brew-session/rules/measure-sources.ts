@@ -49,7 +49,11 @@ export type UnusedReason =
   /** A pressure that no machine measures counts for espresso only. */
   | 'espressoOnly'
   /** A machine is followed only by a brew that began with it. */
-  | 'afterStart';
+  | 'afterStart'
+  /** The machine has told the temperature as its shot began, and nothing takes its place. */
+  | 'readAtStart'
+  /** No thermometer measures beside that machine. */
+  | 'notBeside';
 
 /**
  * For the hint that nothing is taken from a role of a connected device. It says
@@ -159,6 +163,9 @@ export function recordingSources(
     return measures ? before : (joining[value] ?? before);
   };
   const weight = supplierOf('weight');
+  // It was away from the start on, and still is.
+  const isMissing =
+    now.machineUnreachable === true || (held.machineMissing && now.machineAway);
   return sourcesFrom(
     {
       kind,
@@ -167,7 +174,10 @@ export function recordingSources(
       weight,
       secondWeight: held.secondWeight ?? onSecondCell(weight, kind, now),
       pressure: supplierOf('pressure'),
-      temperature: supplierOf('temperature'),
+      // Also what joins later neither covers the value of the start nor measures beside it.
+      temperature: whyNoThermometer(machine, isMissing)
+        ? held.temperature
+        : supplierOf('temperature'),
       water,
     },
     now,
@@ -227,9 +237,10 @@ function suppliersOf(kind: BrewKind, now: BrewDevices): Held {
       'pressureSensor',
       now.pressureSensor && kind.espresso,
     ),
-    temperature:
-      from('temperature', 'thermometer', now.thermometer) ??
-      startTemperatureOf(now.machine),
+    temperature: whyNoThermometer(now.machine, now.machineAway)
+      ? startTemperatureOf(now.machine)
+      : (from('temperature', 'thermometer', now.thermometer) ??
+        startTemperatureOf(now.machine)),
     water: live.includes('water') ? 'machine' : null,
   };
 }
@@ -241,7 +252,26 @@ function followed(
   return machine && readingsOf(machine).length > 0 ? machine : null;
 }
 
-/** It stands for the temperature of the shot only until a thermometer measures one. */
+/**
+ * Why nobody measures the temperature beside a machine that does not send it all the time.
+ * Undefined where a thermometer counts, as in the place of one that is missing from the start on.
+ */
+export function whyNoThermometer(
+  machine: PreparationDeviceType | null | undefined,
+  isMissing: boolean,
+): Extract<UnusedReason, 'readAtStart' | 'notBeside'> | undefined {
+  if (!machine || isMissing) {
+    return undefined;
+  }
+  if (startTemperatureOf(machine)) {
+    return 'readAtStart';
+  }
+  return MACHINE_CAPABILITIES[machine]?.withoutThermometer
+    ? 'notBeside'
+    : undefined;
+}
+
+/** Of the boiler as the shot begins: it drops while water leaves that. */
 function startTemperatureOf(
   machine: PreparationDeviceType | undefined,
 ): 'machine' | null {
@@ -317,7 +347,10 @@ function unusedDevices(
     });
   }
   if (now.thermometer && temperature !== 'thermometer') {
-    unused.push({ device: 'thermometer', why: 'machineMeasures' });
+    unused.push({
+      device: 'thermometer',
+      why: whyNoThermometer(machine, false) ?? 'machineMeasures',
+    });
   }
   return unused;
 }

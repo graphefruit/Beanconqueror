@@ -19,10 +19,12 @@ export class StandInMachine implements MachineOfBrew {
   public readonly names = signal<MachineTold['names']>(undefined);
   /** False also of one that does not tell it, as the brew session gives it. */
   public readonly isOff = signal(false);
+  /** Beyond the first search for it, which its connection tells. */
+  public readonly isLookedFor = signal(false);
   public readonly moments$ = new Subject<MachineMoment>();
 
   /** The first search for it runs. */
-  public isLookedFor(type: PreparationDeviceType): void {
+  public searches(type: PreparationDeviceType): void {
     this.connection.set({
       type,
       connected: undefined,

@@ -33,7 +33,7 @@ describe('a shot that was thrown away in the form of a brew', () => {
       useValue: { announce: (text: string) => said.push(text) },
     });
     machine = new StandInMachine();
-    machine.isLookedFor(type);
+    machine.searches(type);
     TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
     form = new OpenedForm(
       BrewNewPage,
