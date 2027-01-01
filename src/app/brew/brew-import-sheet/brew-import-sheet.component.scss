@@ -25,7 +25,7 @@ div.loading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--bq-space-2);
+  gap: 0 var(--bq-space-3);
   padding-block: calc(var(--bq-space-1) * 2.5) var(--bq-space-4);
 
   .bq-busy-line {

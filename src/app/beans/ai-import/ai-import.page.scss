@@ -148,25 +148,13 @@ ion-button.add.bq-secondary {
   }
 }
 
-// The buttons of the empty page alike, 20 wide at most, 12 apart, centred;
-// the empty state keeps no room for an add button here.
-app-empty-state,
-.ways {
-  max-width: calc(20rem + 2 * var(--bq-gutter));
-  margin-inline: auto;
-}
-
+// The clipboard is the quiet way, right below the card.
 app-empty-state {
-  padding-block-end: 0;
+  padding-block-end: var(--bq-space-2);
 }
 
-.ways {
-  margin-block-start: var(--bq-space-3);
+.paste {
   padding: 0 var(--bq-gutter);
-
-  ion-button {
-    margin: 0;
-  }
 }
 
 .page {

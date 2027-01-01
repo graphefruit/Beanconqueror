@@ -364,7 +364,7 @@ describe('AiImportPage', () => {
 
       expect(text('app-empty-state')).toContain('No photo yet.');
       expect(text('app-empty-state ion-button')).toBe('Take photo');
-      expect(text('.ways ion-button')).toBe('Choose from photos');
+      expect(text('app-empty-state .second')).toBe('Choose from photos');
       const start = element().querySelector('.foot ion-button.start');
       // Ionic hands aria-disabled on to the button inside.
       expect(
@@ -429,7 +429,7 @@ describe('AiImportPage', () => {
       await open([]);
 
       element()
-        .querySelector('.ways ion-button')
+        .querySelector('app-empty-state .second')
         ?.dispatchEvent(new Event('click'));
       await settle();
 
@@ -440,7 +440,7 @@ describe('AiImportPage', () => {
     it('takes the first photo from the clipboard', async () => {
       await open([]);
       const paste = [
-        ...element().querySelectorAll<HTMLElement>('.ways ion-button'),
+        ...element().querySelectorAll<HTMLElement>('.paste ion-button'),
       ].find((key) => key.textContent?.trim() === 'Clipboard');
       expect(paste).toBeDefined();
 
@@ -456,9 +456,7 @@ describe('AiImportPage', () => {
       uiImage.photoFromClipboard.and.resolveTo([]);
       await open([]);
 
-      element()
-        .querySelector<HTMLElement>('.ways ion-button:last-child')
-        ?.click();
+      element().querySelector<HTMLElement>('.paste ion-button')?.click();
       await settle();
 
       expect(uiImage.photoFromClipboard).toHaveBeenCalledTimes(1);
@@ -473,10 +471,9 @@ describe('AiImportPage', () => {
       uiImage.photoFromClipboard.and.rejectWith(denied);
       await open([]);
 
-      element()
-        .querySelector('app-empty-state ion-button')
-        ?.dispatchEvent(new Event('click'));
-      for (const key of element().querySelectorAll('.ways ion-button')) {
+      for (const key of element().querySelectorAll(
+        'app-empty-state ion-button, .paste ion-button',
+      )) {
         key.dispatchEvent(new Event('click'));
       }
       await settle();

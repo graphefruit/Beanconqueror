@@ -41,7 +41,7 @@ const PHOTO_APP: Targets = {
   emptyIcon: 'app-ai-import app-empty-state .picture',
   emptyText: 'app-ai-import app-empty-state h2',
   take: 'app-ai-import app-empty-state ion-button',
-  choose: 'app-ai-import .ways ion-button',
+  choose: 'app-ai-import app-empty-state .second',
   photosTitle: '#ai-import-photos',
   grid: 'app-ai-import .photos ul',
   tile: 'app-ai-import li.tile',

@@ -34,10 +34,11 @@
           icon="camera-outline"
           [text]="'AI_IMPORT_NO_PHOTO' | translate"
           [action]="'AI_IMPORT_TAKE_PHOTO' | translate"
+          [second]="'AI_IMPORT_CHOOSE_PHOTOS' | translate"
           (acted)="take()"
+          (secondActed)="choose()"
         />
-        <div class="ways">
-          <ion-button class="bq-secondary" fill="outline" expand="block" (click)="choose()">{{ 'AI_IMPORT_CHOOSE_PHOTOS' | translate }}</ion-button>
+        <div class="paste">
           <ion-button class="bq-text" fill="clear" expand="block" (click)="paste()">{{ 'CLIPBOARD' | translate }}</ion-button>
         </div>
       }
