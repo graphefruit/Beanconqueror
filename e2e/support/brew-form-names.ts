@@ -22,7 +22,7 @@ interface BrewFormNames {
   /** Fields whose name in the form of today has the unit in it. */
   readonly fields: Readonly<Record<string, string>>;
   /** What the key of its method is called before the name of the method. */
-  readonly method: string;
+  readonly method: (name: string) => string | RegExp;
   /** The bean of the brew and its chooser. */
   readonly bean: {
     /** The part of the form that holds its key, the first one with this name. */
@@ -46,7 +46,7 @@ const TODAY: BrewFormNames = {
   leave: 'Back',
   live: 'Maximize flow graph',
   fields: {},
-  method: 'Preparation, ',
+  method: (name) => `Preparation, ${name}`,
   bean: {
     place: 'brew-add',
     key: /^Bean Type, /,
@@ -72,9 +72,9 @@ const ANEW: BrewFormNames = {
     'Total dissolved solids %': 'TDS',
     'Extraction Yield %': 'Extraction yield',
   },
-  method: 'Preparation: ',
+  method: (name) => new RegExp(`^Preparation ${name}( |$)`),
   bean: {
-    place: 'app-brew-strip',
+    place: 'app-brew-choices',
     key: /./,
     chooser: 'app-bean-chooser',
     name: '.name',

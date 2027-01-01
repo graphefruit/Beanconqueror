@@ -54,6 +54,21 @@ app-note-line {
   padding-inline: var(--bq-card-pad);
 }
 
+.made-with {
+  @include paper-card.surface;
+  overflow: hidden;
+
+  h2 {
+    @include paper-card.heading;
+  }
+
+  app-brew-choices {
+    --brew-rows-corner: 0;
+
+    margin-block-start: var(--bq-space-2);
+  }
+}
+
 /* On a phone that lies on its side the bar ends beside the chart of the live view, which has the
    whole height there. */
 @media (orientation: landscape) and (max-height: 500px) {

@@ -1,5 +1,4 @@
 @let view = grind();
-<div #room class="room"></div>
 <div
   class="row"
   role="group"
@@ -7,7 +6,6 @@
   [class.empty]="isEmpty()"
   [class.counted]="view.size.isNamedByUnit"
   [attr.aria-label]="view.size.label | translate"
-  (input)="fitWhatIsTyped()"
 >
   <app-plate-value
     class="size"
@@ -27,30 +25,11 @@
   } @else if (hasEarlier()) {
     <app-earlier-grinds [grinds]="view" (told)="told.emit($event)" />
   }
-  @if (view.mill; as mill) {
-    <button
-      type="button"
-      class="mill"
-      [class.alone]="!view.hint && !hasEarlier()"
-      [class.with-burrs]="mill.detail"
-      [attr.aria-haspopup]="locked() ? null : 'dialog'"
-      [attr.aria-disabled]="locked() || null"
-      [attr.aria-describedby]="note() ? noteId : null"
-      (click)="chooseMill()"
-    >
-      <span class="visually-hidden">{{ 'BREW_DATA_MILL' | translate }}:</span>
-      <app-chosen-name [names]="millNames()" [fresh]="mill.fresh" [locked]="locked()" />
-    </button>
-  }
   @if (view.finer || view.coarser) {
     <app-step-buttons
       [finer]="view.finer"
       [coarser]="view.coarser"
       (stepped)="told.emit({ do: 'step', by: $event })"
     />
-  }
-  @if (note(); as note) {
-    <!-- Read with the grinder, and not once more behind it. -->
-    <span hidden [id]="noteId">{{ note | translate }}</span>
   }
 </div>

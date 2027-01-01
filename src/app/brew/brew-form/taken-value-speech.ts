@@ -21,11 +21,11 @@ export class TakenValueSpeech {
     this.announcer.announce(note ? `${value}, ${note}` : value);
   }
 
-  /** A weight, also aloud where somebody has the app speak. */
-  public sayWeight(view: FieldView): void {
+  /** A weight, also aloud where somebody has the app speak; `note` as in say(). */
+  public sayWeight(view: FieldView, note?: string): void {
     const settings = this.settings();
     if (!settings.text_to_speech_active || !this.speech.available) {
-      this.say(view);
+      this.say(view, note);
       return;
     }
     const weight = spokenWeight(view.number, settings);

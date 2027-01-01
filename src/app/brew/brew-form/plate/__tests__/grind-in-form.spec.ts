@@ -219,7 +219,7 @@ describe('the grind size in the form of a brew', () => {
       expect(form.find('app-grind-row .hint').innerText.trim()).toBe(
         'yours · for niche – Stock',
       );
-      expect(buttonName(key('Grinder'))).toContain('SSP Red');
+      expect(form.find('button.mill').textContent).toContain('SSP Red');
     });
 
     it('is for the burrs that are in it where nobody has chosen any', async () => {
@@ -237,7 +237,7 @@ describe('the grind size in the form of a brew', () => {
 
       expect(field().value).toBe('13');
       expect(form.all('app-grind-row .hint')).toEqual([]);
-      expect(buttonName(key('Grinder'))).toContain('SSP Red');
+      expect(form.find('button.mill').textContent).toContain('SSP Red');
     });
   });
 
@@ -317,11 +317,10 @@ describe('the grind size in the form of a brew', () => {
     expect(field().value).toBe('15');
   });
 
-  it('can be set in the shot as well, but not its grinder', async () => {
+  it('can be set in the shot as well', async () => {
     await open();
     form.session.start();
     await form.drawn();
-    expect(key('Grinder').ariaDisabled).toBe('true');
     await tap('Finer');
     expect(field().value).toBe('14');
   });

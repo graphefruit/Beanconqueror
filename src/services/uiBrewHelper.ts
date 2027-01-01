@@ -10,6 +10,7 @@ import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-pr
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import {
   asksToKeep,
+  needsSetup,
   newBrewPage,
   storedBrewPage,
 } from '../app/brew/brew-screens';
@@ -163,10 +164,7 @@ export class UIBrewHelper {
   }
 
   public canBrew(): boolean {
-    if (this.canBrewBoolean === undefined || this.canBrewBoolean === false) {
-      this.canBrewBoolean = this.missing().length === 0;
-    }
-
+    this.canBrewBoolean ||= this.missing().length === 0;
     return this.canBrewBoolean;
   }
 
@@ -423,10 +421,14 @@ export class UIBrewHelper {
     }
   }
 
-  /** Whether a brew can begin; asked after the answers, which can archive the last bean. */
-  private async canBeginBrew(): Promise<boolean> {
+  /**
+   * Whether a brew can begin; asked after the answers, which can archive the last bean. A method
+   * that is chosen first has to be there, whatever else its form can do without.
+   */
+  private async canBeginBrew(choosesMethod = false): Promise<boolean> {
     await this.untilAnswered();
-    return this.canBrewIfNotShowMessage();
+    const lacksMethod = choosesMethod && !this.hasUsablePreparationMethods();
+    return !(needsSetup || lacksMethod) || this.canBrewIfNotShowMessage();
   }
 
   /** Resolves to false when the form was not opened. */
@@ -508,7 +510,7 @@ export class UIBrewHelper {
     internalBeanShareCode: string,
   ) {
     const bean = this.findBeanByInternalShareCode(internalBeanShareCode);
-    if (bean && (await this.canBeginBrew())) {
+    if (bean && (await this.canBeginBrew(true))) {
       await this.choosePreparationMethodAndStartBrew(bean);
     }
   }
@@ -542,7 +544,7 @@ export class UIBrewHelper {
     await this.openBrewForm({ brew_template: _brew });
   }
   public async longPressAddBrew() {
-    if (await this.canBeginBrew()) {
+    if (await this.canBeginBrew(true)) {
       await this.choosePreparationMethodAndStartBrew();
     }
   }
