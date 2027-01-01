@@ -11,6 +11,7 @@ import {
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { buttonsIn, tap } from '../../../../test-utils/tap';
 import { BrewAnew } from '../brew-anew';
+import { BrewFormSave } from '../brew-form-save';
 import { BrewNewPage } from '../brew-new.page';
 import { BrewStoredPage } from '../brew-stored.page';
 import { OpenedForm } from './opened-form';
@@ -101,6 +102,17 @@ describe('the photos of a brew in its form', () => {
     await form.messages.timeOut();
 
     expect(photos()).toEqual(['two.jpg']);
+    expect(form.files.deleted).toEqual(['one.jpg']);
+  });
+
+  it('cannot come back any more once the brew is being saved without them', async () => {
+    await open();
+    await add('one.jpg', 'two.jpg');
+    await view(0, 'delete');
+
+    await form.get(BrewFormSave).save();
+
+    expect(form.messages.texts).not.toContain(REMOVED);
     expect(form.files.deleted).toEqual(['one.jpg']);
   });
 

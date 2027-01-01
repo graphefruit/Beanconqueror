@@ -10,11 +10,13 @@ import {
 
 import { IonModalToken } from '@ionic/angular';
 
+import { PHOTO_REMOVED } from '../../../components/photo-add/photo-add.component';
 import type { SaveProgress } from '../../../interfaces/brew/brew-bar';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { appText } from '../../../services/i18n/app-language';
+import { UIToast } from '../../../services/uiToast';
 import type { SavedBrew, SaveWay } from '../../../stores/brews/brew-follow-ups';
 import { BrewSaveRunner } from '../../../stores/brews/brew-save-runner';
 import { BrewEntryState } from './brew-entry-state';
@@ -44,6 +46,7 @@ export class BrewFormSave {
   private readonly runner = inject(BrewSaveRunner);
   private readonly motion = inject(ReducedMotion);
   private readonly announcer = inject(Announcer);
+  private readonly toasts = inject(UIToast);
   private readonly text = appText();
   private readonly mode = inject(BREW_FORM_MODE);
   private readonly session = inject(BREW_SESSION);
@@ -88,6 +91,8 @@ export class BrewFormSave {
     if (this.isLeft) {
       return false;
     }
+    // Or it would bring a photo back that is stored no more.
+    this.toasts.closeToast(PHOTO_REMOVED);
     await this.runner.saveForm({
       way: this.mode.session.stored ? 'edit' : way,
       saving: this.saving,
