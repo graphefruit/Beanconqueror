@@ -33,8 +33,14 @@ const LightTheme: Theme = {
   keyboardStyle: KeyboardStyle.Light,
 };
 
-/** The head of every screen, dark in both modes: the status bar goes on from it. */
+/**
+ * The head of every screen: the status bar goes on from it. Dark in both modes,
+ * only in black and white it is white in light mode.
+ */
 const HEAD_COLOR_TOKEN = '--bq-head';
+
+/** Turns every token into black or white (bq-tokens.scss). */
+const BLACK_AND_WHITE_ATTRIBUTE = 'data-pref-black-and-white';
 
 // The native plugins only accept #rrggbb.
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -48,6 +54,10 @@ export class ThemeService {
   private readonly darkMode = signal(false);
   /** Whether the dark theme is applied; follows a change of the system scheme at runtime. */
   public readonly dark = this.darkMode.asReadonly();
+
+  private readonly inBlackAndWhite = signal(false);
+  /** Whether the page is in black and white only, in light or in dark mode. */
+  public readonly blackAndWhite = this.inBlackAndWhite.asReadonly();
 
   public isDarkMode() {
     return this.darkMode();
@@ -63,6 +73,7 @@ export class ThemeService {
   public async initializeBeforeAppReady() {
     await this.applyTheme(
       this.plugins.colorScheme.matches ? DarkTheme : LightTheme,
+      false,
     );
   }
 
@@ -82,7 +93,10 @@ export class ThemeService {
         break;
     }
 
-    await this.applyTheme(isDark ? DarkTheme : LightTheme);
+    await this.applyTheme(
+      isDark ? DarkTheme : LightTheme,
+      settings.black_and_white,
+    );
   }
 
   /**
@@ -110,18 +124,21 @@ export class ThemeService {
       });
   }
 
-  private async applyTheme(theme: Theme) {
-    document.documentElement.classList.toggle('ion-palette-dark', theme.isDark);
-    // After the class, so a canvas redrawn on the signal reads the new tokens.
+  private async applyTheme(theme: Theme, blackAndWhite: boolean) {
+    const root = document.documentElement;
+    root.setAttribute(BLACK_AND_WHITE_ATTRIBUTE, String(blackAndWhite));
+    root.classList.toggle('ion-palette-dark', theme.isDark);
+    // After both, so a canvas redrawn on a signal reads the new tokens.
     this.darkMode.set(theme.isDark);
+    this.inBlackAndWhite.set(blackAndWhite);
     await this.logRefused([
-      ...this.paintStatusBar(),
+      ...this.paintStatusBar(blackAndWhite && !theme.isDark),
       ...this.paintAroundPage(theme),
     ]);
   }
 
-  /** The status bar: the colour of the head with light signs, in both modes. */
-  private paintStatusBar(): Promise<void>[] {
+  /** The status bar: the colour of the head, with light signs unless the head is white. */
+  private paintStatusBar(whiteHead: boolean): Promise<void>[] {
     const color = this.getSystemBarColor(HEAD_COLOR_TOKEN);
     if (color) {
       this.setThemeColorMeta(color);
@@ -135,9 +152,9 @@ export class ThemeService {
     // The legacy status bar plugin and SystemBars together work on all supported API
     // levels. On Android the edge-to-edge plugin draws the colours.
     return [
-      statusBar.setStyle({ style: Style.Dark }),
+      statusBar.setStyle({ style: whiteHead ? Style.Light : Style.Dark }),
       systemBars.setStyle({
-        style: SystemBarsStyle.Dark,
+        style: whiteHead ? SystemBarsStyle.Light : SystemBarsStyle.Dark,
         bar: SystemBarType.StatusBar,
       }),
       ...(color ? [statusBar.setBackgroundColor({ color })] : []),

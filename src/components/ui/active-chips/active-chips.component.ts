@@ -26,12 +26,12 @@ export interface ActiveChip {
 
 /**
  * What narrows a list, under its search: one line with a chip for each
- * value, which removes it, and "Reset filters" at its end from two chips on,
- * or from one where the list asks for it.
- * The line never wraps, so the list keeps its place however much is set; it
- * scrolls sideways and fades out where it runs on. Beside it, or below where it is too
- * long, how many entries show, "4 of 11 methods", alone while only a search narrows. The page says
- * the count when it changes.
+ * value, which removes it. The line never wraps, so the list keeps its place
+ * however much is set; it scrolls sideways and fades out where it runs on. Beside it, or
+ * below where it is too long, how many entries show, "4 of 11 methods", alone while only a
+ * search narrows; the page says the count when it changes. At the end of that line, where
+ * nothing scrolls it out of sight, "Reset filters" from two chips on, or from one where the
+ * list asks for it.
  */
 @Component({
   selector: 'app-active-chips',
@@ -63,14 +63,16 @@ export interface ActiveChip {
             <ion-icon name="close-outline" aria-hidden="true" />
           </button>
         }
-        @if (resettable()) {
-          <button type="button" class="reset" (click)="cleared.emit()">
-            {{ 'LIST_FILTER_RESET_ALL' | translate }}
-          </button>
-        }
       </div>
     }
-    <p class="status">{{ status() }}</p>
+    <div class="foot">
+      <p class="status">{{ status() }}</p>
+      @if (resettable()) {
+        <button type="button" class="reset" (click)="cleared.emit()">
+          {{ 'LIST_FILTER_RESET_ALL' | translate }}
+        </button>
+      }
+    </div>
   `,
 })
 export class ActiveChipsComponent {

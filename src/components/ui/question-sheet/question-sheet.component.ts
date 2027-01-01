@@ -22,6 +22,8 @@ export interface QuestionAnswer<T extends string = string> {
   readonly isMain?: boolean;
   /** Something is lost with it. */
   readonly isDanger?: boolean;
+  /** It only leads back: without a frame. */
+  readonly isQuiet?: boolean;
 }
 
 /** Its texts are translated. */

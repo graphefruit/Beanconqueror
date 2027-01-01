@@ -87,10 +87,10 @@ test('preparation page and dialogs', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New preparation' }),
+    page.getByRole('heading', { level: 1, name: 'Choose type' }),
   ).toBeVisible();
   await shot(page, 'add');
-  await dialogTitled(page, 'New preparation')
+  await dialogTitled(page, 'Choose type')
     .getByRole('button', { name: 'Own preparation', exact: true })
     .click();
   await expect(formName(page)).toBeVisible();

@@ -1,0 +1,162 @@
+<ion-header>
+  <app-header
+    titleId="grinder-page-title"
+    [inPane]="inPane()"
+    [class.bq-head-goes-on]="!head()?.rolled()"
+    [title]="'GRINDER.SETTINGS' | translate"
+    [rolled]="head()?.rolled()"
+    [runningName]="runningName()"
+    (runningPressed)="toTop()"
+  >
+    <app-header-button
+      header-slot="start"
+      icon="chevron-back-outline"
+      buttonClass="back"
+      [ariaLabel]="backLabel() | translate"
+      (clicked)="leave()"
+    />
+  </app-header>
+</ion-header>
+
+<ion-content>
+  @if (device(); as device) {
+    <app-detail-head [name]="millName()" [lines]="[[deviceName()]]">
+      <app-thumb bqLead size="head" icon="beanconqueror-mill-electric" />
+      <span bqRating class="standing" [class.on]="standing() === 'connected'">
+        <span class="lamp" aria-hidden="true"></span>
+        <span>{{ word() | translate }}</span>
+      </span>
+      <div bqBelow class="keys">
+        @if (standing() === 'unreachable') {
+          <p>
+            {{ 'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND_NEARBY' | translate }}
+          </p>
+        }
+        <!-- One button for whatever it does now, so it keeps the focus. -->
+        @let now = key();
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key"
+          [class.main]="now.isMain"
+          [attr.aria-disabled]="now.isBusy || null"
+          [attr.aria-busy]="now.isBusy || null"
+          (click)="act()"
+        >
+          @if (now.isBusy) {
+            <ion-spinner class="bq-ring" name="crescent" aria-hidden="true" />
+          }
+          {{ now.label | translate }}
+        </button>
+        @if (showsSettings()) {
+          <button
+            type="button"
+            class="bq-outline-pill bq-outline-pill-key quiet"
+            (click)="access.openSettings()"
+          >
+            {{ 'SCAN_OPEN_SETTINGS' | translate }}
+          </button>
+        }
+      </div>
+    </app-detail-head>
+
+    <div class="page">
+      @if (isArchived()) {
+        <app-detail-group
+          rows
+          icon="beanconqueror-nodo-gauge"
+          [heading]="'GRINDER.SYNC' | translate"
+        >
+          <p class="how">{{ 'GRINDER.ARCHIVED_TEXT' | translate }}</p>
+        </app-detail-group>
+      } @else {
+        <app-reported-values heading="GRINDER.SYNC" [rows]="rows()">
+          @if (neutral(); as note) {
+            @if (note.isWaiting) {
+              <div class="waits below" role="status">
+                <ion-icon
+                  name="information-circle-outline"
+                  aria-hidden="true"
+                />
+                <p>{{ note.key | translate }}</p>
+              </div>
+            } @else {
+              <p class="how below">{{ note.key | translate }}</p>
+            }
+          }
+        </app-reported-values>
+      }
+
+      <app-detail-group
+        rows
+        icon="bluetooth-outline"
+        [heading]="'GRINDER.DEVICE' | translate"
+      >
+        <button
+          type="button"
+          class="entry rename"
+          aria-haspopup="dialog"
+          (click)="rename()"
+        >
+          <span class="words">
+            <span class="title">{{
+              'KNOWN_DEVICES.RENAME_ACTION' | translate
+            }}</span>
+            <span class="visually-hidden">, </span>
+            <span class="hint">{{ deviceName() }}</span>
+            @if (device.label) {
+              <span class="visually-hidden">, </span>
+              <span class="hint">{{
+                'GRINDER.OWN_NAME' | translate: { name: device.bluetoothName }
+              }}</span>
+            }
+          </span>
+          <ion-icon
+            class="arrow"
+            name="chevron-forward-outline"
+            [flipRtl]="true"
+            aria-hidden="true"
+          />
+        </button>
+        @if (!isArchived()) {
+          <app-switch-row
+            class="below"
+            [name]="'GRINDER.STAY_CONNECTED' | translate"
+            [hint]="'GRINDER.STAY_CONNECTED_HINT' | translate"
+            [on]="device.stayConnected"
+            (switched)="setStayConnected($event)"
+          />
+        }
+        <button type="button" class="entry forget below" (click)="forget()">
+          <ion-icon name="trash-outline" aria-hidden="true" />
+          <span class="words">
+            <span class="name">{{ 'GRINDER.FORGET' | translate }}</span>
+            <span class="visually-hidden">, </span>
+            <span class="hint">{{ 'GRINDER.FORGET_HINT' | translate }}</span>
+          </span>
+        </button>
+      </app-detail-group>
+
+      <section class="bq-section-card trouble" [class.bq-large]="largeText()">
+        <app-more-row
+          label="GRINDER.TROUBLE"
+          controls="grinder-trouble"
+          [summary]="[troubleHint | translate]"
+          [(expanded)]="troubleShown"
+        />
+        @if (troubleShown()) {
+          <div id="grinder-trouble">
+            <ul class="tips">
+              @for (tip of tips; track tip) {
+                <li>{{ tip | translate }}</li>
+              }
+            </ul>
+            <!-- It leads to another page, which would open behind a dialog. -->
+            @if (!inModal) {
+              <div class="log"><ion-list class="bq-rows" lines="none"><app-device-log-link /></ion-list></div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</ion-content>

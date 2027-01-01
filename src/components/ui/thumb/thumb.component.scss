@@ -90,7 +90,7 @@ img {
   translate: calc(var(--aside) * var(--drawn)) calc(var(--down) * var(--drawn));
 }
 
-.pale {
+.edged {
   @include mode.illustration-edge(var(--bq-tile-edge));
 }
 

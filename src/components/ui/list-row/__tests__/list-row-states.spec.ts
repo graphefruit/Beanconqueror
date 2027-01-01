@@ -14,9 +14,11 @@ import { ListRowComponent } from '../list-row.component';
       objectCard
       title="Kiambu AA"
       panelId="bean"
-      [subtitle]="[
-        { pieces: ['Selbst geröstet'], unit: '', sign: 'selfRoasted' },
-      ]"
+      [subtitle]="
+        lined()
+          ? [{ pieces: ['Selbst geröstet'], unit: '', sign: 'selfRoasted' }]
+          : []
+      "
       [tileAtLargeText]="false"
     >
       <app-card-favourite-mark bqMarks />
@@ -28,6 +30,7 @@ import { ListRowComponent } from '../list-row.component';
 })
 class HostComponent {
   public readonly valued = signal(true);
+  public readonly lined = signal(true);
 }
 
 describe('ListRowComponent as the card of a bean', () => {
@@ -65,6 +68,16 @@ describe('ListRowComponent as the card of a bean', () => {
 
   it('keeps a heart that is only looked at 8 off the arrow', () => {
     expect(box('.chevron').left - box('.marks-line ion-icon').right).toBe(8);
+  });
+
+  it('has the heart at the same place without a second line', async () => {
+    const heart = () => box('.marks-line ion-icon').left;
+    const before = heart();
+
+    fixture.componentInstance.lined.set(false);
+    await draw();
+    expect(find('app-list-row').classList).toContain('no-sub');
+    expect(heart()).toBe(before);
   });
 
   it('keeps the sign of a state on the line of its word at large text', async () => {

@@ -141,6 +141,6 @@ export async function closeSheet(
 function focusTarget(element: HTMLElement | null): void {
   const inner =
     element?.shadowRoot?.querySelector<HTMLElement>('button, input') ??
-    element?.querySelector<HTMLElement>('input, button');
+    element?.querySelector<HTMLElement>('input, textarea, button');
   (inner ?? element)?.focus();
 }

@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+p {
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-body);
+  line-height: 1.45;
+}
+
+dl {
+  margin-block-start: calc(var(--bq-space-1) * 2.5);
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.2fr);
+    gap: 0 var(--bq-space-3);
+    padding: calc(var(--bq-space-1) * 2.25) 0;
+    border-block-start: 1px solid var(--bq-card-line);
+    font-size: var(--bq-type-body);
+    line-height: 1.4;
+  }
+}
+
+dt {
+  color: var(--bq-text-secondary);
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+dd {
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+// What it is to be stays together as far as there is room.
+b {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--bq-text-primary);
+  font-weight: 600;
+}
+
+ion-icon {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -0.15em;
+}
+
+.keeps {
+  padding-block-start: var(--bq-space-3);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-group);
+  font-weight: 500;
+}
+
+:host(.large-text) dl > div {
+  grid-template-columns: minmax(0, 1fr);
+}
