@@ -2864,6 +2864,14 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 }
 
+// A method is brewed from the foot of its page, which takes the place of the tab bar;
+// an archived one has no foot and keeps the bar.
+:root
+  ion-tabs:has(app-preparation-detail-page:not(.ion-page-hidden) > ion-footer)
+  > nav {
+  display: none;
+}
+
 // What went wrong: a sign, a word and an edge; it stays until it is closed.
 :root ion-toast.bq-toast-error {
   --border-width: 2px;

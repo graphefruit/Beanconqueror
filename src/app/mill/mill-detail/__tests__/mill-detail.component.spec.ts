@@ -269,7 +269,9 @@ describe('MillDetailComponent', () => {
       'Photo 1 of 2 of the grinder DF64, show full screen',
     );
     expect(photo.closest('[aria-hidden="true"]')).toBeNull();
-    expect(photo.querySelector('.count')?.textContent?.trim()).toBe('1 / 2');
+    expect(photo.querySelector('.count')?.getAttribute('data-text')).toBe(
+      '1 / 2',
+    );
     photo.click();
     expect(viewPhotos).toHaveBeenCalledTimes(1);
   });
