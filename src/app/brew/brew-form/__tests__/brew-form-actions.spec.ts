@@ -214,6 +214,7 @@ describe('the sheets of the form', () => {
     const closed = async () => {
       closes?.();
       await new Promise((resolve) => setTimeout(resolve));
+      await form.drawn();
       return document.activeElement;
     };
     const key = form.find('app-brew-strip .choice.bean');
@@ -248,6 +249,94 @@ describe('the sheets of the form', () => {
     await form.drawn();
 
     expect(document.activeElement).toBe(elsewhere);
+  });
+
+  describe('go with the brew that has opened them', () => {
+    /** On top of the form, as Ionic has it, until it is closed; it holds one field. */
+    let sheet: HTMLIonModalElement | undefined;
+    let typed: string[];
+    let load: jasmine.Spy;
+
+    beforeEach(async () => {
+      await form.filled();
+      typed = [];
+      const open = () =>
+        new Promise<void>((resolve) => {
+          sheet = Object.assign(document.createElement('div'), {
+            dismiss: () => {
+              sheet.remove();
+              sheet = undefined;
+              resolve();
+              return Promise.resolve(true);
+            },
+          }) as unknown as HTMLIonModalElement;
+          const field = document.createElement('input');
+          field.addEventListener('blur', () => typed.push(field.value));
+          sheet.append(field);
+          document.body.append(sheet);
+          field.value = '0:07';
+          field.focus();
+        });
+      load = spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
+      spyOn(form.questions, 'getTop').and.callFake(() =>
+        Promise.resolve(sheet),
+      );
+      form.session.start();
+    });
+
+    afterEach(() => sheet?.remove());
+
+    const opened = async () => {
+      void form.get(BrewFormSheets).open('mark');
+      await form.drawn();
+      expect(sheet).toBeDefined();
+    };
+
+    it('as it ends, with what is still typed in them', async () => {
+      await opened();
+      form.session.stop({ stoppedBy: 'weightReached' });
+      expect(typed).toEqual(['0:07']);
+
+      await form.drawn();
+      expect(sheet).toBeUndefined();
+    });
+
+    it('as it ends, also the first where one has led to another', async () => {
+      await opened();
+      load.and.resolveTo({ open: () => undefined });
+      await form.get(BrewFormSheets).open('reference');
+
+      form.session.stop();
+      await form.drawn();
+      expect(sheet).toBeUndefined();
+    });
+
+    it('and leave the focus on the key that has ended it', async () => {
+      await opened();
+      const done = form.find('app-form-foot .main');
+      done.focus();
+      form.session.stop();
+      await form.drawn();
+      await form.drawn();
+      expect(sheet).toBeUndefined();
+      expect(document.activeElement).toBe(form.find('app-form-foot .main'));
+    });
+
+    it('as it is thrown away', async () => {
+      await opened();
+      form.session.reset();
+      await form.drawn();
+      expect(sheet).toBeUndefined();
+    });
+
+    it('but for nothing else that a brew tells', async () => {
+      await opened();
+      form.session.mark('firstDrip', 'scale');
+      form.session.tell({ kind: 'countsAnew' });
+      form.session.tell({ kind: 'reset' });
+      await form.drawn();
+      expect(sheet).toBeDefined();
+    });
   });
 
   it('open once, also where somebody taps twice while they load', async () => {

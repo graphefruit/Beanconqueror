@@ -13,6 +13,7 @@ import { BrewFormChange } from './brew-form-change';
 import { BrewFormChart } from './brew-form-chart';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
+import { BrewFormLive } from './brew-form-live';
 import { BREW_FORM_MODE, type BrewFormMode } from './brew-form-mode';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION, openedSession } from './brew-form-session';
@@ -23,6 +24,7 @@ import { BrewPlace } from './brew-place';
 import { ChoiceUndo } from './choice-undo';
 import { DeviceKeys } from './device-keys';
 import { FieldAnswers } from './field-answers';
+import { FormFocus } from './form-focus';
 import { MACHINE_OF_BREW } from './form-machine';
 import { FormTyping } from './form-typing';
 import { LiveLayer } from './live-layer';
@@ -53,6 +55,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewFormChart,
     BrewFormDevices,
     BrewFormFacts,
+    BrewFormLive,
     BrewFormSave,
     BrewFormSheets,
     BrewFormSources,
@@ -61,6 +64,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     ChoiceUndo,
     DeviceKeys,
     FieldAnswers,
+    FormFocus,
     FormTyping,
     LiveLayer,
     ProfileLink,

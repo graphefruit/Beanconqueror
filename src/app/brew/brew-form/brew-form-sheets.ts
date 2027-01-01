@@ -6,14 +6,20 @@ import {
   Injector,
   runInInjectionContext,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import { ModalController } from '@ionic/angular';
+
+import type { BrewEvent } from '../../../brew-session/brew-session';
+import { leaveField } from '../../../services/a11y/leave-field';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormChange } from './brew-form-change';
+import { BREW_SESSION } from './brew-form-session';
 import { choiceKey } from './choice-key';
+import { FormFocus } from './form-focus';
 import { injectBarInUse } from './form-foot';
 import type { BrewSheet } from './told';
 
@@ -47,12 +53,10 @@ const SHEETS: Readonly<Record<BrewSheet, () => Promise<SheetModule>>> = {
   menu: () => import('../sheets/menu'),
 };
 
-/** What can be tapped to open one; a button of Ionic hides the native one. */
-const KEYS = 'ion-button, button, a, [tabindex]';
-
 /**
  * The sheets and pages that open over the form of a brew, by their names. Each has a file of its
- * own that opens it and brings its answer into the brew, see SheetOpener.
+ * own that opens it and brings its answer into the brew, see SheetOpener. With the end of a brew
+ * they all close, and what is typed in one by then counts.
  */
 @Injectable()
 export class BrewFormSheets {
@@ -63,36 +67,36 @@ export class BrewFormSheets {
   private readonly change = inject(BrewFormChange);
   private readonly barInUse = injectBarInUse();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(BREW_SESSION);
+  private readonly focus = inject(FormFocus);
+  private readonly modals = inject(ModalController);
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   /** It loads: a second tap opens no second one. */
   private isLoading = false;
-  /** WebKit gives a key that is tapped no focus, so nobody else knows where to lead back to. */
-  private tapped: HTMLElement | null = null;
+  /** How many are open: one can lead to another. */
+  private openSheets = 0;
 
   constructor() {
-    const note = ({ target }: MouseEvent) => {
-      this.tapped = (target as HTMLElement).closest<HTMLElement>(KEYS);
-    };
-    this.page.addEventListener('click', note, { capture: true });
-    this.destroyRef.onDestroy(() =>
-      this.page.removeEventListener('click', note, { capture: true }),
-    );
+    this.session.events$
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => void this.follow(event));
   }
 
   public async open(
     sheet: BrewSheet,
-    asked: Omit<SheetAsked, 'above'> = {},
+    asked: Omit<SheetAsked, 'above' | 'leadTo'> = {},
   ): Promise<void> {
     if (this.isLoading) {
       return;
     }
-    const opener = this.tapped;
+    const opener = this.focus.opener();
     const isLedElsewhere = await this.show(sheet, asked);
     const isTold = await this.tellOfChoice();
-    if (!isLedElsewhere && !isTold) {
-      focusWhenShown(this.keyFor(sheet, opener));
+    // With a key of the bar, which stays in reach below a sheet, somebody has gone there.
+    if (!isLedElsewhere && !isTold && !this.focus.isIn('app-form-foot')) {
+      this.focus.leadTo(() => this.keyFor(sheet, opener));
     }
   }
 
@@ -114,7 +118,7 @@ export class BrewFormSheets {
   /** True where the sheet has led the focus somewhere itself, false also if it did not load. */
   private async show(
     sheet: BrewSheet,
-    asked: Omit<SheetAsked, 'above'> = {},
+    asked: Omit<SheetAsked, 'above' | 'leadTo'> = {},
   ): Promise<boolean> {
     this.isLoading = true;
     const loaded = await this.loader.load(SHEETS[sheet]);
@@ -123,9 +127,15 @@ export class BrewFormSheets {
       return false;
     }
     const above = this.barInUse();
+    this.openSheets++;
     const isLedElsewhere = await runInInjectionContext(this.injector, () =>
-      loaded.open({ ...asked, ...(above && { above }) }),
+      loaded.open({
+        ...asked,
+        ...(above && { above }),
+        leadTo: (other) => void this.open(other),
+      }),
     );
+    this.openSheets--;
     return isLedElsewhere === true;
   }
 
@@ -134,13 +144,34 @@ export class BrewFormSheets {
     sheet: BrewSheet,
     tapped: HTMLElement | null,
   ): HTMLElement | null {
-    if (tapped?.isConnected && !tapped.closest('[aria-hidden="true"]')) {
+    if (
+      this.focus.isInReach(tapped) &&
+      !tapped.closest('[aria-hidden="true"]')
+    ) {
       return tapped;
     }
     const isChoice = sheet === 'bean' || sheet === 'method' || sheet === 'mill';
     return (
-      (isChoice ? choiceKey(this.page, sheet) : null) ??
-      this.page.querySelector('h1')
+      (isChoice ? choiceKey(this.page, sheet) : null) ?? this.focus.title()
     );
+  }
+
+  private async follow(event: BrewEvent): Promise<void> {
+    const isOver =
+      event.kind === 'stopped' || (event.kind === 'reset' && event.shot);
+    if (!isOver || this.openSheets === 0) {
+      return;
+    }
+    if (!this.page.contains(document.activeElement)) {
+      leaveField(document.body);
+    }
+    let isClosed: boolean;
+    do {
+      const top = await this.modals.getTop();
+      isClosed =
+        top !== undefined &&
+        !top.contains(this.page) &&
+        (await top.dismiss(undefined, 'cancel'));
+    } while (isClosed);
   }
 }

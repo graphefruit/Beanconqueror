@@ -83,7 +83,9 @@ helps, all in `src/test-utils`:
   screen, for cases that only wait until Ionic has drawn or an element takes the focus. What a
   `ResizeObserver` or an `IntersectionObserver` tells comes with real frames only.
 - `stepFrames()` (`stepped-frames.ts`) in a `beforeEach` holds the frames back until the case lets one
-  come, for what gathers all that happens between two of them.
+  come, for what gathers all that happens between two of them; also later, in a case that began with
+  `runFramesAtOnce()`. A frame that never comes stops Ionic in all cases after it, so never hold
+  them back by hand.
 - `drainMicrotasks()` lets promise callbacks run. A chain of `setTimeout(resolve)` does so too, but
   the browser holds each of them back for 4 ms.
 
@@ -1422,6 +1424,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A question in a sheet: a sentence and its answers side by side           | `QuestionSheetComponent.ask()`                                                 | `src/components/ui/question-sheet/`                           |
 | "Save" in the head of a form, held while it saves                        | `app-head-save`                                                                | `src/components/ui/head-save/`                                |
 | The action of a detail or a sheet across its footer                      | `app-save-line`, with `detail` and `icon`                                      | `src/components/ui/save-line/`                                |
+| What the camera of a phone on its side takes at either end of a line     | `--bq-edge-start`, `--bq-edge-end`                                             | `src/theme/bq-tokens.scss`                                    |
 | Choose one or several values in a sheet                                  | `choice-sheet`, `choice-multi-sheet`                                           | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")       | `app-choice-row` (`action`, `actionName`, `act`)                               | `src/components/ui/choice-row/`                               |
 | Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`; `icon`, `warn`                 | `src/components/ui/choice-row/`                               |
@@ -1459,6 +1462,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Focus an element Ionic has not rendered or shown yet                     | `focusWhenShown()`                                                             | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                          | `focusAfterRender()`                                                           | `src/services/a11y/focus-when-shown.ts`                       |
 | Scroll an element into view after the render that moves it               | `revealAfterRender()`                                                          | `src/services/a11y/focus-when-shown.ts`                       |
+| In the form of a brew: back to the key that has opened something         | `FormFocus`: `opener()`, `backTo()`                                            | `src/app/brew/brew-form/form-focus.ts`                        |
 | Whether the page around a component can be seen by the user              | `pageInFront()`                                                                | `src/services/a11y/page-in-front.ts`                          |
 | Take what is still typed in a field before a key does something          | `leaveField()`                                                                 | `src/services/a11y/leave-field.ts`                            |
 | Whether somebody types in the form of a brew, for what would move there  | `FormTyping.isTyping()`                                                        | `src/app/brew/brew-form/form-typing.ts`                       |
@@ -1477,6 +1481,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Let the next brew wait for what the one before has still to ask          | `OpenQuestions`: `hold()`, `answered()`                                        | `src/stores/brews/open-questions.ts`                          |
 | The graph of a brew from before its start until after its end            | `app-live-chart` with `liveMarks()`, `liveViewport()`                          | `src/components/brews/live/live-chart/`                       |
 | The numbers of a brew before, in and after the shot, none rendered anew  | `app-live-plate`, `app-readings`: `write()`, `writeTime()`                     | `src/components/brews/live/`                                  |
+| Weight, target and time of it as one line, for a title row               | `app-live-plate` with `brief`; the title above it: `quiet`                     | `src/components/brews/live/`, `src/components/header/`        |
+| The camera beside a live graph                                           | `LiveCamera`, with its place `CAMERA_PLACE`                                    | `src/app/brew/brew-flow/`                                     |
+| A sheet of a brew that runs, which closes with it                        | `BrewFormSheets.open()`; to end it above the bar: `barInUse()`                 | `src/app/brew/brew-form/brew-form-sheets.ts`                  |
 | A text that can change with every frame, past every signal               | `oncePerFrame()`, `writeText()`                                                | `src/components/brews/live/readings/frame-writer.ts`          |
 | A line that does without one thing after the other as long as it is cut  | `fitLine()`                                                                    | `src/components/ui/brew-bar/fit-line.ts`                      |
 | A graph with its labels around it or lines open where a device was away  | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                               | `src/components/brews/graph/`                                 |

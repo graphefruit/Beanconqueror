@@ -29,12 +29,12 @@ import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { liveBarShare } from '../../../stores/brews/live-view-rules';
 import { injectFooterShown } from '../brew-footer';
-import { LiveViewComponent } from '../live/live-view.component';
 import { AutomaticSave } from './automatic-save';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormActions } from './brew-form-actions';
 import { BrewFormBar } from './brew-form-bar';
 import { BrewFormChart } from './brew-form-chart';
+import { BrewFormLive } from './brew-form-live';
 import { BREW_FORM_MODE } from './brew-form-mode';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
@@ -53,6 +53,7 @@ import type { RatingScale } from './cards/rating-rules';
 import { FormFootComponent } from './form-foot.component';
 import { FormHeadComponent } from './form-head.component';
 import { FormLineComponent } from './form-line.component';
+import { FormLiveComponent } from './form-live.component';
 import { LiveLayer } from './live-layer';
 import { BrewPlateComponent } from './plate/brew-plate.component';
 import { ResultPlateComponent } from './plate/result-plate.component';
@@ -75,11 +76,11 @@ import type { Told } from './told';
     FormFootComponent,
     FormHeadComponent,
     FormLineComponent,
+    FormLiveComponent,
     GraphCardComponent,
     GrindCardComponent,
     IonContent,
     IonHeader,
-    LiveViewComponent,
     MeasuringCardComponent,
     NgTemplateOutlet,
     NoteLineComponent,
@@ -105,6 +106,7 @@ export class BrewFormComponent {
   protected readonly bar = inject(BrewFormBar);
   protected readonly chart = inject(BrewFormChart);
   protected readonly live = inject(LiveLayer);
+  protected readonly liveView = inject(BrewFormLive);
   protected readonly countdown = inject(AutomaticSave).secondsLeft;
   protected readonly saving = inject(BrewFormSave);
   protected readonly suggestions = brewSuggestions();
@@ -121,6 +123,12 @@ export class BrewFormComponent {
   );
   protected readonly cards = computed(() =>
     this.view.cards().slice(0, this.standing()),
+  );
+
+  private readonly isQuiet = signal(false);
+  /** It is built once the form is quiet, or at once where somebody is quicker. */
+  protected readonly isLiveDue = computed(
+    () => this.live.isOpen() || (this.isQuiet() && this.phase() === 'before'),
   );
 
   private readonly plate = viewChild(BrewPlateComponent);
@@ -183,6 +191,7 @@ export class BrewFormComponent {
       this.standing.update((cards) => cards + 1);
       if (this.isFilled()) {
         this.standing.set(Number.POSITIVE_INFINITY);
+        afterFrame(() => this.isQuiet.set(true), this.destroyRef);
       } else {
         this.placeNextCard();
       }

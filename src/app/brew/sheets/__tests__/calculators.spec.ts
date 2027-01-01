@@ -57,7 +57,10 @@ describe('what works something out for a brew', () => {
     await form.drawn();
   }
   async function open(opener: SheetOpener): Promise<void> {
-    runInInjectionContext(form.get(Injector as never), () => void opener({}));
+    runInInjectionContext(
+      form.get(Injector as never),
+      () => void opener({ leadTo: () => undefined }),
+    );
     await settled();
   }
   async function type(name: string, text: string): Promise<void> {
