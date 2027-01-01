@@ -35,10 +35,12 @@ app-note-card {
   }
 }
 
+// Its own width decides about its columns: beside a list it is as narrow as on a phone.
 // Clipped at its corners without a scroller of its own, so that the heads of the columns
 // stay in sight below the bar.
 .table {
   overflow: clip;
+  container-type: inline-size;
 }
 
 table {
@@ -245,7 +247,7 @@ li + li {
 }
 
 // Room for each word of a head and for "from the template" in one line.
-@media (min-width: 900px) {
+@container (min-width: 560px) {
   td,
   thead th {
     width: 200px;

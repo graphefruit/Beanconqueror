@@ -12,6 +12,7 @@ import {
   LoadingPopoverComponent,
   type LoadingState,
 } from '../popover/loading-popover/loading-popover.component';
+import { countsSentence } from '../stores/core/counts-sentence';
 import { Announcer, ProgressAnnouncement } from './a11y/announcer.service';
 import { describeError } from './describe-error';
 import { EventQueueService } from './queueService/queue-service.service';
@@ -109,6 +110,43 @@ export class UIAlert {
     total: number,
   ): void {
     this.updateLoading({ message, done, total }, true);
+  }
+
+  /**
+   * Starts presenting the popup for `total` things done one after the other.
+   * `key` names `done` and `total`; `single` is the text, without a number,
+   * where there is only one.
+   */
+  public async showLoadingCount(
+    key: string,
+    total: number,
+    single: string,
+  ): Promise<void> {
+    if (total < 2) {
+      await this.showLoadingSpinner(single);
+      return;
+    }
+    await this.openLoading({
+      message: this.countText(key, 0, total),
+      done: 0,
+      total,
+    });
+  }
+
+  /** As `setLoadingProgress`, by a key that names `done` and `total`; nothing where there is only one. */
+  public setLoadingCount(key: string, done: number, total: number): void {
+    if (total >= 2) {
+      this.setLoadingProgress(this.countText(key, done, total), done, total);
+    }
+  }
+
+  private countText(key: string, done: number, total: number): Sentence {
+    return countsSentence(
+      (text, params) => this.translate.instant(text, params) as string,
+      this.translate.getCurrentLang() ?? 'en',
+      key,
+      { done, total },
+    );
   }
 
   private updateLoading(state: LoadingState, announce: boolean): void {
@@ -417,20 +455,25 @@ export class UIAlert {
     translate = true,
     showDismissAfterSpecificTimeout = false,
   ): Promise<void> {
+    await this.openLoading(
+      { message: translate ? this.translate.instant(message) : message },
+      {
+        showDismissAfterSpecificTimeout,
+        warns: message === 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+      },
+    );
+  }
+
+  private async openLoading(
+    state: LoadingState,
+    options: Record<string, unknown> = {},
+  ): Promise<void> {
     if (this.existingLoadingSpinners.length > 0) {
       await this.hideLoadingSpinner();
     }
-
-    let msg = message;
-    if (translate) {
-      msg = this.translate.instant(message);
-    }
-
-    const modal = await this.createLoadingModal(msg, {
-      showDismissAfterSpecificTimeout: showDismissAfterSpecificTimeout,
-      warns: message === 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
-    });
-    await this.presentLoadingModal(modal, msg);
+    const text = sentenceText(state.message);
+    const modal = await this.createLoadingModal(text, { ...options, ...state });
+    await this.presentLoadingModal(modal, text);
   }
 
   /**
@@ -458,7 +501,7 @@ export class UIAlert {
       showBackdrop: true,
       keyboardClose: false,
       htmlAttributes: { 'aria-label': message },
-      componentProps: { ...componentProps, message: message },
+      componentProps,
     });
   }
 

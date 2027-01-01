@@ -11,15 +11,12 @@ import {
   IonButton,
   IonContent,
   IonFooter,
-  IonIcon,
   IonItem,
   IonList,
   IonRadio,
   IonRadioGroup,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -70,7 +67,6 @@ const UNITS: Readonly<Record<number, readonly [string, string]>> = {
     IonButton,
     IonContent,
     IonFooter,
-    IonIcon,
     IonItem,
     IonList,
     IonRadio,
@@ -133,11 +129,10 @@ const UNITS: Readonly<Record<number, readonly [string, string]>> = {
       <div class="sr-foot">
         @if (exit()) {
           <ion-button
-            class="bq-text danger"
-            fill="clear"
+            class="bq-secondary danger"
+            fill="outline"
             (click)="remove($event.target)"
           >
-            <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
             {{ 'DELETE' | translate }}
           </ion-button>
         }
@@ -181,10 +176,6 @@ export class SrExitSheetComponent {
   protected readonly valueLabel = computed(
     () => this.translate.instant(exitKindKey(this.draft().kind)) as string,
   );
-
-  public constructor() {
-    addIcons({ trashOutline });
-  }
 
   protected setKind(event: RadioGroupCustomEvent<number>): void {
     const kind = event.detail.value;

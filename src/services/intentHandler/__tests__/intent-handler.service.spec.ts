@@ -249,6 +249,9 @@ describe('IntentHandlerService', () => {
       await service.handleDeepLink(sharedUrl);
 
       expect(uiBeanHelper.addUserSharedBean.calls.allArgs()).toEqual([[bean]]);
+      expect(uiAlert.showLoadingSpinner.calls.allArgs()).toEqual([
+        ['WAIT.BEAN'],
+      ]);
       expect(JSON.stringify(uiLog.log.calls.allArgs())).not.toContain(
         'BeanOfSomeoneElse',
       );
@@ -426,7 +429,9 @@ describe('IntentHandlerService', () => {
 
       await service.addBeanFromServer('ROASTER1');
 
-      expect(uiAlert.showLoadingSpinner.calls.count()).toBe(1);
+      expect(uiAlert.showLoadingSpinner.calls.allArgs()).toEqual([
+        ['WAIT.BEAN'],
+      ]);
       expect(uiBeanHelper.addScannedQRBean.calls.allArgs()).toEqual([[BEAN]]);
       expect(uiAlert.showMessage.calls.count()).toBe(0);
     });

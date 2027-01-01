@@ -1,0 +1,33 @@
+@use '../../equipment/connect' as *;
+
+ion-content {
+  --padding-start: var(--bq-gutter);
+  --padding-end: var(--bq-gutter);
+  --padding-bottom: var(--bq-space-6);
+}
+
+li {
+  display: flex;
+  gap: calc(var(--bq-space-1) * 2.5);
+  padding-block: calc(var(--bq-space-1) * 1.75);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+
+  ion-icon {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    color: var(--bq-brass);
+  }
+}
+
+// Below each other, each as wide as the sheet.
+.keys > button {
+  flex-basis: 100%;
+  min-height: var(--bq-button-height);
+}
+
+.forget {
+  border-color: var(--bq-text-accent);
+  color: var(--bq-text-accent);
+}

@@ -48,10 +48,16 @@ export interface FilterStripOption {
           (click)="value.set(option.value)"
           (keydown)="move($event, $index)"
         >
-          {{ option.label || ('LIST_FILTER_ALL' | translate) }}&ngsp;<span
-            class="count"
-            >{{ option.count }}</span
+          @let words = option.label || ('LIST_FILTER_ALL' | translate);
+          <span
+            >{{ words }}&ngsp;<span class="count">{{
+              option.count
+            }}</span></span
           >
+          <!-- As wide as the chosen chip is, whose words are bolder, so none moves. -->
+          <span class="chosen" aria-hidden="true" [attr.data-text]="words"
+            ><span class="count" [attr.data-text]="option.count"></span
+          ></span>
         </button>
       }
     </div>

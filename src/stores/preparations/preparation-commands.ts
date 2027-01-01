@@ -43,6 +43,40 @@ export type CustomParametersPatch = Patch<
   Omit<CustomParameterFields, 'card_view'>
 > & { card_view?: IPreparation['card_view'] };
 
+/**
+ * What a change comes to while its page takes the fields of the template for those of the
+ * method: only this, should the method have its own by then.
+ */
+export interface OwnFieldsChange {
+  readonly sets: CustomParametersPatch;
+  readonly card?: BrewCardPatch;
+}
+
+/** Merges the switches that `patch` names; the views of the card come whole. */
+function mergeSets(
+  stored: IPreparation,
+  { card_view, ...sets }: CustomParametersPatch,
+): void {
+  const merged = withPatch(stored as DeepReadonly<CustomParameterFields>, sets);
+  for (const key of Object.keys(sets) as (keyof typeof sets)[]) {
+    Object.assign(stored, { [key]: merged[key] });
+  }
+  if (card_view !== undefined) {
+    stored.card_view = card_view;
+  }
+}
+
+function mergeCardView(stored: IPreparation, patch: BrewCardPatch): void {
+  const merged = withPatch(
+    {
+      visible_list_view_parameters: stored.visible_list_view_parameters,
+      card_view: stored.card_view ?? {},
+    },
+    patch,
+  );
+  Object.assign(stored, merged);
+}
+
 /** Makes the connected device to store of a copy of the stored one. */
 export type DeviceChange = (
   device: IConnectedPreparationDevice,
@@ -84,23 +118,25 @@ export class PreparationCommands {
   /**
    * Stores a change of the custom parameters of the method into what is
    * stored then: only the switches it names change, so a change made
-   * elsewhere in between, as of the views of the card, stays.
+   * elsewhere in between, as of the views of the card, stays. A `patch` with all
+   * fields of the template comes with `ifOwn`, the change alone: a method that got
+   * its own fields elsewhere in between keeps them.
    */
   public saveCustomParameters(
     uuid: string,
     patch: CustomParametersPatch,
+    ifOwn?: OwnFieldsChange,
   ): Promise<boolean> {
-    const { card_view, ...sets } = jsonCopy(patch);
+    const all = jsonCopy(patch);
+    const change = ifOwn && jsonCopy(ifOwn);
     return this.preparations.update(uuid, (stored) => {
-      const merged = withPatch(
-        stored as DeepReadonly<CustomParameterFields>,
-        sets,
-      );
-      for (const key of Object.keys(sets) as (keyof typeof sets)[]) {
-        Object.assign(stored, { [key]: merged[key] });
+      if (!change || !stored.use_custom_parameters) {
+        mergeSets(stored, all);
+        return;
       }
-      if (card_view !== undefined) {
-        stored.card_view = card_view;
+      mergeSets(stored, change.sets);
+      if (change.card) {
+        mergeCardView(stored, change.card);
       }
     });
   }
@@ -110,16 +146,10 @@ export class PreparationCommands {
    * stored then, so a change made elsewhere in between stays.
    */
   public saveCardView(uuid: string, patch: BrewCardPatch): Promise<boolean> {
-    return this.preparations.update(uuid, (stored) => {
-      const merged = withPatch(
-        {
-          visible_list_view_parameters: stored.visible_list_view_parameters,
-          card_view: stored.card_view ?? {},
-        },
-        jsonCopy(patch),
-      );
-      Object.assign(stored, merged);
-    });
+    const copy = jsonCopy(patch);
+    return this.preparations.update(uuid, (stored) =>
+      mergeCardView(stored, copy),
+    );
   }
 
   /**

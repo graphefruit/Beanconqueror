@@ -30,6 +30,8 @@ export interface ValuePair {
   readonly star?: boolean;
   /** A date, which is text: the digits font is for figures. */
   readonly date?: boolean;
+  /** Quiet below its label, e.g. the speed the grinder ran at; and as said. */
+  readonly note?: { readonly shown: string; readonly said: string };
 }
 
 /**
@@ -46,6 +48,7 @@ export interface ValuePair {
   host: {
     '[class.head]': 'inHead()',
     '[class.large]': 'large()',
+    '[class.noted]': 'noted()',
   },
   template: `
     @for (pair of values(); track pair.label) {
@@ -53,6 +56,12 @@ export interface ValuePair {
         <span class="label">{{ pair.label | translate }}</span>
         <!-- prettier-ignore -->
         <span class="value" [class.date]="pair.date"><span [attr.aria-hidden]="pair.said ? 'true' : null">@if (pair.star) {<span class="star">★</span>&ngsp;}@if (pair.unit) {<span class="bq-figure">{{ pair.value }}<small>&#160;{{ pair.unit }}</small></span>} @else {{{ pair.value }}}</span>@if (pair.said) {<span class="visually-hidden">{{ pair.said }}</span>}</span>
+        @if (pair.note; as note) {
+          <span class="note"
+            ><span aria-hidden="true">{{ note.shown }}</span
+            ><span class="visually-hidden">{{ note.said }}</span></span
+          >
+        }
       </span>
     }
   `,
@@ -60,6 +69,10 @@ export interface ValuePair {
 export class ValueRowComponent {
   public readonly values = input.required<readonly ValuePair[]>();
   public readonly inHead = input(false, { transform: booleanAttribute });
+
+  protected readonly noted = computed(() =>
+    this.values().some((pair) => pair.note !== undefined),
+  );
 
   /** The first one: its width follows that of the head and, in a row, the words of all. */
   private readonly first = viewChild<ElementRef<HTMLElement>>('pair');

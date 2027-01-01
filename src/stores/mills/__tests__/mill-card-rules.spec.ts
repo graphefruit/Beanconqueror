@@ -51,6 +51,7 @@ describe('millCardFacts', () => {
         key: 'MILL_GRIND_SAY_NUMBER',
         params: { value: '12,5' },
       },
+      lastSpeed: undefined,
     });
   });
 
@@ -81,6 +82,7 @@ describe('millCardFacts', () => {
         'en',
       );
       expect(facts.lastGrind).withContext(String(grind_size)).toBe('14.5');
+      expect(facts.lastSpeed).toBe(900);
       // The last use is still that of the last brew.
       expect(facts.lastAt).toBe(500);
     }

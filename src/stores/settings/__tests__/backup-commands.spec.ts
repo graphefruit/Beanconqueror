@@ -150,6 +150,23 @@ describe('BackupCommands before the first order of the brew fields as one list',
     expect(writeBackupBeforeChange).toHaveBeenCalledTimes(1);
   });
 
+  it('lets the caller show the writing, and nothing where there is none', async () => {
+    const during = jasmine
+      .createSpy('during')
+      .and.callFake((write: () => Promise<boolean>) => write());
+    const stored = commandsOver({ fields: [] }, [{}]);
+
+    expect(
+      await stored.commands.backupBeforeFirstFlatBrewOrder(during),
+    ).toBeTrue();
+    expect(during).not.toHaveBeenCalled();
+
+    const { commands, writeBackupBeforeChange } = commandsOver({}, [{}]);
+    writeBackupBeforeChange.and.resolveTo(false);
+    expect(await commands.backupBeforeFirstFlatBrewOrder(during)).toBeFalse();
+    expect(during).toHaveBeenCalledTimes(1);
+  });
+
   it('tells when that backup failed', async () => {
     const { commands, writeBackupBeforeChange } = commandsOver({}, [{}]);
     writeBackupBeforeChange.and.resolveTo(false);

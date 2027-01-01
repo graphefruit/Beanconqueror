@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, Type } from '@angular/core';
+import { provideZonelessChangeDetection, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
@@ -82,8 +82,8 @@ describe('machine sections', () => {
         method(PreparationDeviceType.XENIA, { apiVersion: 'V2' }),
       );
       const radios =
-        element.querySelectorAll<HTMLInputElement>('input[type=radio]');
-      expect(radios[1].checked).toBeTrue();
+        element.querySelectorAll<HTMLButtonElement>('button[role=radio]');
+      expect(radios[1].getAttribute('aria-checked')).toBe('true');
 
       radios[0].click();
 
@@ -100,7 +100,7 @@ describe('machine sections', () => {
       );
 
       // "Stop at weight" has its own section on the page.
-      expect(element.querySelector('.m-navrow')).toBeNull();
+      expect(element.querySelector('app-open-row')).toBeNull();
       expect(element.querySelector('ion-toggle')?.checked).toBeTrue();
       element
         .querySelector('ion-toggle')
@@ -121,9 +121,12 @@ describe('machine sections', () => {
         MachineGaggimateSectionComponent,
         method(PreparationDeviceType.GAGGIMATE, { latestShotsToImport: 1 }),
       );
-      expect(element.querySelector('.m-choice')?.textContent).toBe('1');
+      const row = element.querySelector<HTMLButtonElement>(
+        'app-open-row button',
+      );
+      expect(row.querySelector('.value')?.textContent?.trim()).toBe('1');
 
-      element.querySelector<HTMLButtonElement>('.m-navrow').click();
+      row.click();
       await fixture.whenStable();
 
       expect(writes.param.calls.mostRecent().args.slice(1)).toEqual([
@@ -174,12 +177,12 @@ describe('machine sections', () => {
       );
 
       link.profileCount.and.resolveTo(undefined);
-      element.querySelector<HTMLButtonElement>('.m-text').click();
+      element.querySelector<HTMLButtonElement>('.entry button').click();
       await fixture.whenStable();
       fixture.detectChanges();
 
       expect(link.profileCount.calls.count()).toBe(2);
-      expect(element.querySelector('.m-value')?.textContent).toBe(
+      expect(element.querySelector('.entry .hint')?.textContent).toBe(
         'PREPARATION_MACHINE_PROFILES_UNREACHABLE',
       );
     });
@@ -193,7 +196,12 @@ describe('machine sections', () => {
     const preparation = method(PreparationDeviceType.METICULOUS, {});
     const { fixture } = render(MachineMeticulousSectionComponent, preparation);
     const reached: boolean[] = [];
-    fixture.componentInstance.reached.subscribe((is) => reached.push(is));
+    fixture.componentInstance.reached.subscribe((is) => {
+      // It says as well that it asks.
+      if (is !== undefined) {
+        reached.push(is);
+      }
+    });
 
     fixture.componentRef.setInput('preparation', {
       ...preparation,
@@ -226,7 +234,7 @@ describe('machine sections', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      expect(element.querySelector('.m-value')?.textContent).toBe(
+      expect(element.querySelector('.entry .hint')?.textContent).toBe(
         'PREPARATION_MACHINE_PROFILES_AT',
       );
     });
@@ -243,6 +251,11 @@ describe('machine sections', () => {
       return { fixture, element, open };
     }
 
+    const texts = (element: HTMLElement, selector: string) =>
+      [...element.querySelectorAll(selector)].map((part) =>
+        part.textContent.trim().replace(/\s+/g, ' '),
+      );
+
     it('has one row for new brews of a machine without programs', () => {
       const { element } = stopSection(
         method(PreparationDeviceType.XENIA, {
@@ -251,23 +264,18 @@ describe('machine sections', () => {
         }),
       );
 
-      // One part only: no heading of it, the start says it is for new brews.
-      expect(element.querySelectorAll('h3').length).toBe(0);
-      expect(
-        [...element.querySelectorAll('.m-label')].map((label) =>
-          label.textContent.trim(),
-        ),
-      ).toEqual([
-        'PREPARATION_MACHINE_STOP_START',
-        'PREPARATION_MACHINE_STOP_WEIGHT',
+      // One card only, whose heading need not say that it is for brews.
+      expect(texts(element, 'h3')).toEqual(['MACHINE_STOP.TITLE']);
+      expect(texts(element, 'app-open-row .name')).toEqual([
+        'PREPARATION_MACHINE_STOP_START_SHORT',
+        'MACHINE_STOP.TITLE',
       ]);
-      const values = [...element.querySelectorAll('.m-value')].map(
-        (value) => value.textContent,
-      );
-      expect(values).toEqual([
+      expect(texts(element, 'app-open-row .value')[0]).toBe(
         'PREPARATION_MACHINE_STOP_START_LAST',
-        '36.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT',
-      ]);
+      );
+      expect(texts(element, 'app-open-row .value')[1]).toMatch(
+        /^36 g, 1\.20 s$/,
+      );
       // No barista mode, no statistics of it.
       expect(element.textContent).not.toContain('STATISTICS');
     });
@@ -276,7 +284,7 @@ describe('machine sections', () => {
       const getDoses = jasmine.createSpy('getDoses').and.resolveTo(null);
       const use = jasmine
         .createSpy('use')
-        .and.returnValue({ device: { getDoses } });
+        .and.returnValue({ device: { getDoses }, telemetry: () => undefined });
       TestBed.overrideProvider(SanremoMachines, { useValue: { use } });
       const fixture = TestBed.createComponent(MachineStopSectionComponent);
       fixture.componentRef.setInput(
@@ -303,24 +311,50 @@ describe('machine sections', () => {
         method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),
       );
 
-      const order = [...element.querySelectorAll('h3, .m-navrow .m-label')].map(
-        (node) => node.textContent.trim().replace(/\s+/g, ' '),
-      );
-      expect(order.slice(0, 7)).toEqual([
+      expect(texts(element, 'h3, app-open-row .name')).toEqual([
+        'MACHINE_STOP.TITLE MACHINE_STOP.TAG_BREW',
+        'PREPARATION_MACHINE_STOP_START_SHORT',
+        'P1',
+        'P2',
+        'P3',
+        'PREPARATION_MACHINE_PROGRAM_M',
         'PREPARATION_MACHINE_STOP_BARISTA',
-        'PREPARATION_MACHINE_PROGRAM_P1 , PREPARATION_MACHINE_STOP_BARISTA',
-        'PREPARATION_MACHINE_PROGRAM_P2 , PREPARATION_MACHINE_STOP_BARISTA',
-        'PREPARATION_MACHINE_PROGRAM_P3 , PREPARATION_MACHINE_STOP_BARISTA',
-        'PREPARATION_MACHINE_PROGRAM_M , PREPARATION_MACHINE_STOP_BARISTA',
-        'NAV_STATISTICS , PREPARATION_MACHINE_STOP_BARISTA',
-        'PREPARATION_MACHINE_STOP_BREW',
+        'P1',
+        'P2',
+        'P3',
+        'PREPARATION_MACHINE_PROGRAM_M',
+        'NAV_STATISTICS',
       ]);
-      // The mode is part of each row's name, as both parts have the programs.
-      expect(order[7]).toBe('PREPARATION_MACHINE_STOP_START_SHORT');
-      expect(order[8]).toBe(
-        'PREPARATION_MACHINE_PROGRAM_P1 , PREPARATION_MACHINE_STOP_BREW',
+      // The mode is part of each name that is read, as both cards have the programs.
+      const said = (id: string) =>
+        element.querySelector(`${id} .visually-hidden`).textContent.trim();
+      expect(said('#machine-stop-baristaP1')).toBe(
+        'MACHINE_STOP.BARISTA_ROW_SCREEN_READER',
       );
-      expect(element.querySelector('.m-label .visually-hidden')).not.toBeNull();
+      expect(said('#machine-stop-brewP1')).toBe(
+        'MACHINE_STOP.BREW_ROW_OFF_SCREEN_READER',
+      );
+    });
+
+    it('shows a Xenia whether its lag counts, and stores that alone', () => {
+      const { element } = stopSection(
+        method(PreparationDeviceType.XENIA, { brewStopAtWeight: 36 }),
+      );
+      const toggle = element.querySelector('ion-toggle');
+      expect(toggle.checked).toBeFalse();
+
+      toggle.dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: true } }),
+      );
+      expect(writes.param.calls.mostRecent().args.slice(1)).toEqual([
+        'brewByWeightActive',
+        true,
+      ]);
+    });
+
+    it('has no such switch for a machine that always counts it', () => {
+      const { element } = stopSection(method(PreparationDeviceType.MOVE2, {}));
+      expect(element.querySelector('ion-toggle')).toBeNull();
     });
 
     it('warns in the row when the programmed volume ends the shot first', async () => {
@@ -328,6 +362,7 @@ describe('machine sections', () => {
         useValue: {
           use: () => ({
             device: { getDoses: () => Promise.resolve({ key1: 30 }) },
+            telemetry: () => undefined,
           }),
         },
       });
@@ -337,9 +372,96 @@ describe('machine sections', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      expect(element.querySelector('.m-navrow .m-warn').textContent).toContain(
-        'PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
-      );
+      expect(
+        element.querySelector('#machine-stop-baristaP1 .warning').textContent,
+      ).toContain('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT');
+    });
+
+    it('asks for the volumes again as the machine comes back, and keeps what it said before', async () => {
+      const telemetry = signal<object | undefined>(undefined);
+      const getDoses = jasmine.createSpy('getDoses').and.resolveTo(null);
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: { use: () => ({ device: { getDoses }, telemetry }) },
+      });
+      const preparation = method(PreparationDeviceType.SANREMO_YOU, {
+        stopAtWeightP1: 36,
+        brewStopAtWeightP1: 20,
+      });
+      const first = render(MachineStopSectionComponent, preparation);
+      const at = (element: HTMLElement, part: string) =>
+        element.querySelector(`#machine-stop-${part}`);
+      const settle = async (fixture: ComponentFixture<unknown>) => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      await settle(first.fixture);
+      expect(at(first.element, 'baristaP1 .warning')).toBeNull();
+      // The place of a warning that may come, only where one can.
+      expect(at(first.element, 'baristaP1 .room')).not.toBeNull();
+      expect(at(first.element, 'brewP1 .room')).not.toBeNull();
+      expect(at(first.element, 'baristaP2 .room')).toBeNull();
+
+      getDoses.and.resolveTo({ key1: 30 });
+      telemetry.set({});
+      await settle(first.fixture);
+      expect(at(first.element, 'baristaP1 .warning')).not.toBeNull();
+      expect(at(first.element, 'baristaP1 .room')).toBeNull();
+      // It does not go again once the volume turns out to be enough.
+      expect(at(first.element, 'brewP1 .room')).not.toBeNull();
+
+      getDoses.and.resolveTo(null);
+      telemetry.set(undefined);
+      await settle(first.fixture);
+      telemetry.set({});
+      await settle(first.fixture);
+      expect(at(first.element, 'baristaP1 .warning')).not.toBeNull();
+
+      // The next time the page knows it from the start, and keeps no empty line.
+      first.fixture.destroy();
+      telemetry.set(undefined);
+      const next = render(MachineStopSectionComponent, preparation);
+      expect(at(next.element, 'baristaP1 .warning')).not.toBeNull();
+      await settle(next.fixture);
+      expect(at(next.element, 'brewP1 .room')).toBeNull();
+    });
+
+    it('asks the machine at a new address, and forgets the volumes of the old one', async () => {
+      const doses: Record<string, object> = {
+        'http://a': { key1: 30 },
+        'http://b': { key1: 60 },
+      };
+      let url = 'http://a';
+      const release = jasmine.createSpy('release');
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: {
+          use: () => {
+            const answer = doses[url];
+            return {
+              device: { getDoses: () => Promise.resolve(answer) },
+              telemetry: () => undefined,
+              release,
+            };
+          },
+        },
+      });
+      const at = (address: string) => {
+        const preparation = method(PreparationDeviceType.SANREMO_YOU, {
+          stopAtWeightP1: 36,
+        });
+        preparation.connectedPreparationDevice.url = address;
+        return preparation;
+      };
+      const { fixture, element } = stopSection(at(url));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(element.querySelector('.warning')).not.toBeNull();
+
+      url = 'http://b';
+      fixture.componentRef.setInput('preparation', at(url));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('.warning')).toBeNull();
     });
 
     it('opens a Sanremo program with the volume the machine is set to', async () => {
@@ -347,14 +469,18 @@ describe('machine sections', () => {
         .createSpy('getDoses')
         .and.resolveTo({ key1: 45, key2: 38, key3: 60 });
       TestBed.overrideProvider(SanremoMachines, {
-        useValue: { use: () => ({ device: { getDoses } }) },
+        useValue: {
+          use: () => ({ device: { getDoses }, telemetry: () => undefined }),
+        },
       });
       const { fixture, element, open } = stopSection(
         method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),
       );
       await fixture.whenStable();
 
-      element.querySelector<HTMLButtonElement>('.m-navrow').click();
+      element
+        .querySelector<HTMLButtonElement>('#machine-stop-baristaP1')
+        .click();
 
       expect(getDoses).toHaveBeenCalledTimes(1);
       expect(open.calls.mostRecent().args[1].entry.program).toBe('P1');
@@ -369,7 +495,9 @@ describe('machine sections', () => {
         method(PreparationDeviceType.SANREMO_YOU, {}),
       );
 
-      element.querySelector<HTMLButtonElement>('.m-navrow').click();
+      element
+        .querySelector<HTMLButtonElement>('#machine-stop-baristaP1')
+        .click();
 
       expect(open.calls.mostRecent().args[2]).toBeUndefined();
     });

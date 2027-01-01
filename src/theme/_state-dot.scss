@@ -1,0 +1,12 @@
+// The full dot before the word of what is in use, "● installed", in the colour of the word.
+@mixin before {
+  &::before {
+    content: '';
+    display: inline-block;
+    flex: none;
+    width: 13px;
+    height: 13px;
+    border-radius: var(--bq-radius-pill);
+    background: currentColor;
+  }
+}

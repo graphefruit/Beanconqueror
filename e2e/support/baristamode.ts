@@ -200,7 +200,12 @@ export function machineShot(program: number, seconds: number): MachineStatus[] {
  */
 export async function connectMachine(page: Page): Promise<MachineSocket> {
   await page.route(`${SANREMO_URL}/**`, (route) =>
-    route.fulfill({ status: 200, json: SANREMO_RUNTIME_OFF }),
+    route.fulfill({
+      status: 200,
+      json: route.request().url().endsWith('/api/scheduler')
+        ? { enabled: 0 }
+        : SANREMO_RUNTIME_OFF,
+    }),
   );
   let open: WebSocketRoute | undefined;
   let accepting = true;

@@ -35,6 +35,16 @@ ion-list.bq-rows .bq-state {
   font-weight: 400;
 }
 
+// Marked beside its fields by a stripe and its ground, on which the tile of the picture still
+// shows; the words keep their width.
+ion-list.bq-rows ion-item[aria-current='true'] {
+  --background: var(--bq-surface-fill);
+
+  .bq-state {
+    font-weight: 400;
+  }
+}
+
 app-thumb {
   --bq-thumb-sign: var(--bq-space-6);
 }

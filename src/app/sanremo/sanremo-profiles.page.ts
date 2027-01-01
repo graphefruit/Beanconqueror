@@ -6,17 +6,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
-import {
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  NavController,
-} from '@ionic/angular';
+import { IonContent, IonHeader, IonIcon, IonSearchbar } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline } from 'ionicons/icons';
 
@@ -25,8 +16,9 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
-import { BarTitleComponent } from '../../components/list-head/bar-title.component';
-import { ListHeadComponent } from '../../components/list-head/list-head.component';
+import { DetailGroupComponent } from '../../components/ui/detail/detail-group.component';
+import { OpenRowComponent } from '../../components/ui/open-row/open-row.component';
+import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { UILog } from '../../services/uiLog';
 import {
   ownProfileRecipe,
@@ -57,6 +49,7 @@ import {
   profilePlacements,
   SanremoSlotRecord,
 } from '../../stores/sanremo/slot-journal-rules';
+import { machineWay } from '../preparation/machine/machine-way';
 import { openChoice } from '../settings/group/open-choice';
 import { sanremoLibraryPath, sanremoProfilePath } from './sanremo-paths';
 import { SanremoProfileLinks } from './sanremo-profile-links.service';
@@ -69,6 +62,33 @@ const GROUP_NAMES: Readonly<Record<string, string>> = {
   turbo: 'Turbo',
   antigravity: 'Antigravity',
 };
+
+/** The heading of each card, as shown and with the count in words. */
+const HEADINGS = {
+  hits: {
+    shown: 'SANREMO_PROFILE_HITS',
+    said: 'SANREMO_PROFILE_HITS_SAID',
+  },
+  own: { shown: 'SANREMO_PROFILE_OWN', said: 'SANREMO_PROFILE_OWN_SAID' },
+  builtin: {
+    shown: 'SANREMO_PROFILE_BUILTIN',
+    said: 'SANREMO_PROFILE_BUILTIN_SAID',
+  },
+  library: {
+    shown: 'SANREMO_PROFILE_LIBRARY',
+    said: 'SANREMO_PROFILE_LIBRARY_SAID',
+  },
+} as const;
+
+/** A card of the page with its rows; the heading says how many profiles it stands for. */
+interface Group {
+  readonly kind: 'hits' | 'own' | 'builtin' | 'library';
+  readonly heading: string;
+  readonly said: string;
+  readonly icon: string;
+  readonly count: number;
+  readonly rows: readonly Row[];
+}
 
 interface Row {
   readonly id: string;
@@ -89,21 +109,20 @@ interface Row {
     TranslatePipe,
     HeaderButtonComponent,
     HeaderComponent,
-    BarTitleComponent,
-    ListHeadComponent,
+    DetailGroupComponent,
+    OpenRowComponent,
+    SearchbarNameDirective,
+    IonSearchbar,
     IonContent,
     IonHeader,
     IonIcon,
-    IonItem,
-    IonLabel,
-    IonList,
   ],
-  styleUrls: ['./sanremo-page.scss', './sanremo-profiles.page.scss'],
+  styleUrl: './sanremo-page.scss',
   templateUrl: './sanremo-profiles.page.html',
 })
 export class SanremoProfilesPage {
   private readonly translate = inject(TranslateService);
-  private readonly navController = inject(NavController);
+  protected readonly way = machineWay();
   private readonly store = inject(SanremoProfileStore);
   private readonly library = inject(SanremoLibraryStore);
   private readonly commands = inject(SanremoProfileCommands);
@@ -111,8 +130,7 @@ export class SanremoProfilesPage {
   private readonly uiLog = inject(UILog);
   private readonly chooseSort = openChoice();
 
-  protected readonly machineUuid =
-    inject(ActivatedRoute).snapshot.paramMap.get('uuid') ?? '';
+  protected readonly machineUuid = this.way.uuid ?? '';
 
   protected readonly query = signal('');
   protected readonly sort = signal<SanremoProfileSort>('group');
@@ -189,36 +207,71 @@ export class SanremoProfilesPage {
     ),
   );
 
-  protected readonly sortSaid = computed(
+  /** "Group" or "Name". */
+  protected readonly order = computed(
     () =>
-      this.translate.instant('SANREMO_PROFILE_SORT_SAID', {
-        sort: this.translate.instant(
-          this.sort() === 'name'
-            ? 'SANREMO_PROFILE_SORT_NAME'
-            : 'SANREMO_PROFILE_SORT_GROUP',
-        ) as string,
-      }) as string,
+      this.translate.instant(
+        this.sort() === 'name'
+          ? 'SANREMO_PROFILE_SORT_NAME'
+          : 'SANREMO_PROFILE_SORT_GROUP',
+      ) as string,
   );
+
+  /** The cards: what a search has found, else own, built-in and the library by group. */
+  protected readonly shown = computed((): Group[] => {
+    if (this.query().trim()) {
+      return [
+        this.group(
+          'hits',
+          this.hits().map(({ id, name }) => ({ id, name, line: '' })),
+        ),
+      ];
+    }
+    return [
+      this.group('own', this.own()),
+      this.group('builtin', this.shownBuiltins(), this.builtinCount()),
+      this.group(
+        'library',
+        this.groups().map(({ group, name, count }) => ({
+          id: group,
+          name,
+          line: count,
+        })),
+        this.libraryCount(),
+      ),
+    ].filter(({ count }) => count > 0);
+  });
 
   public constructor() {
     addIcons({ addOutline });
     inject(SanremoMachines).use(this.machineUuid, inject(DestroyRef));
   }
 
+  private group(
+    kind: Group['kind'],
+    rows: readonly Row[],
+    count = rows.length,
+  ): Group {
+    return {
+      kind,
+      heading: `${this.translate.instant(HEADINGS[kind].shown)} · ${count}`,
+      said: this.translate.instant(HEADINGS[kind].said, { count }) as string,
+      icon: kind === 'own' ? 'beanconqueror-nodo-chart-line-multiple' : '',
+      count,
+      rows,
+    };
+  }
+
   protected back(): void {
-    void this.navController.back();
+    void this.way.back();
   }
 
   protected open(id: string): void {
-    void this.navController.navigateForward(
-      sanremoProfilePath(this.machineUuid, id),
-    );
+    void this.way.forward(sanremoProfilePath(this.machineUuid, id));
   }
 
   protected openGroup(group: string): void {
-    void this.navController.navigateForward(
-      sanremoLibraryPath(this.machineUuid, group),
-    );
+    void this.way.forward(sanremoLibraryPath(this.machineUuid, group));
   }
 
   protected search(value: string | null | undefined): void {

@@ -2,7 +2,7 @@
   <app-group-head strong icon="beanconqueror-nodo-coffee" [label]="'BREW_DETAIL_TITLE' | translate" />
 }
 <ion-list class="bq-rows" inset>
-  <ion-item button detail="true" lines="none" (click)="go('template')">
+  <ion-item button detail="true" lines="none" data-fields="template" [attr.aria-current]="shown() === 'template' ? 'true' : null" (click)="opened.emit('template')">
     <app-thumb slot="start" size="small" icon="list-outline" />
     <ion-label class="ion-text-wrap">
       {{ 'FIELDS_TEMPLATE' | translate }}
@@ -16,6 +16,7 @@
           }
         </p>
       }
+      <ng-container [ngTemplateOutlet]="says" [ngTemplateOutletContext]="{ $implicit: 'template' }" />
     </ion-label>
   </ion-item>
 </ion-list>
@@ -23,11 +24,12 @@
   <app-group-head [label]="group.label" [count]="group.rows.length" [say]="group.say" [level]="mode() === 'fields' ? 3 : undefined" />
   <ion-list class="bq-rows" inset>
     @for (row of group.rows; track row.uuid; let last = $last) {
-      <ion-item button detail="true" [lines]="last ? 'none' : 'full'" (click)="open(row.preparation)">
+      <ion-item button detail="true" [lines]="last ? 'none' : 'full'" [attr.data-fields]="row.uuid" [attr.aria-current]="shown() === row.uuid ? 'true' : null" (click)="opened.emit(row.uuid)">
         <app-thumb slot="start" size="small" [icon]="row.picture.icon" [image]="row.picture.image" />
         <ion-label class="ion-text-wrap">
           {{ row.name }}
           <p class="bq-state bq-state--value">{{ row.line }}</p>
+          <ng-container [ngTemplateOutlet]="says" [ngTemplateOutletContext]="{ $implicit: row.uuid }" />
         </ion-label>
       </ion-item>
     }
@@ -38,12 +40,20 @@
   <ion-list class="bq-rows" inset>
     @for (row of beans(); track row.page; let first = $first, last = $last) {
       <!-- A way from the beans opens the page here (?focus=fields.beans). -->
-      <ion-item button detail="true" [id]="first ? 'fields.beans' : null" [lines]="last ? 'none' : 'full'" (click)="go(row.page)">
+      <ion-item button detail="true" [id]="first ? 'fields.beans' : null" [lines]="last ? 'none' : 'full'" [attr.data-fields]="row.page" [attr.aria-current]="shown() === row.page ? 'true' : null" (click)="opened.emit(row.page)">
         <ion-label class="ion-text-wrap">
           {{ row.title | translate }}
           <p class="bq-state bq-state--value">{{ row.line }}</p>
+          <ng-container [ngTemplateOutlet]="says" [ngTemplateOutletContext]="{ $implicit: row.page }" />
         </ion-label>
       </ion-item>
     }
   </ion-list>
 }
+
+<!-- Ionic does not pass aria-current on to the button of the row, so it is said as text. -->
+<ng-template #says let-row>
+  @if (shown() === row) {
+    <span class="visually-hidden">{{ 'FIELDS_OVERVIEW_ROW_SHOWN_SCREEN_READER' | translate }}</span>
+  }
+</ng-template>

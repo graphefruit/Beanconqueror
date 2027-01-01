@@ -6,22 +6,12 @@ import {
   inject,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
-import {
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonToggle,
-  ModalController,
-  NavController,
-} from '@ionic/angular';
+import { IonContent, IonHeader, ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline } from 'ionicons/icons';
+import { powerOutline, timeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -32,6 +22,9 @@ import {
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { HeaderButtonComponent } from '../../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
+import { DetailGroupComponent } from '../../../../components/ui/detail/detail-group.component';
+import { OpenRowComponent } from '../../../../components/ui/open-row/open-row.component';
+import { SwitchRowComponent } from '../../../../components/ui/switch-row/switch-row.component';
 import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
@@ -49,6 +42,7 @@ import {
   SanremoMachines,
 } from '../../../../stores/sanremo/sanremo-machines.service';
 import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
+import { machineWay } from '../machine-way';
 import { SanremoWindowSheetComponent } from './sanremo-window-sheet.component';
 
 /** What a new window starts with: weekdays 7 to 9, then standby. */
@@ -83,16 +77,17 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
     HeaderComponent,
     IonContent,
     IonHeader,
-    IonIcon,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonToggle,
+    DetailGroupComponent,
+    OpenRowComponent,
+    SwitchRowComponent,
   ],
   styleUrl: '../../../sanremo/sanremo-page.scss',
   template: `
     <ion-header>
-      <app-header [title]="'SANREMO_MACHINE_SCHEDULE' | translate">
+      <app-header
+        [title]="'SANREMO_MACHINE_SCHEDULE' | translate"
+        [inPane]="way.inPane"
+      >
         <app-header-button
           header-slot="start"
           icon="chevron-back-outline"
@@ -107,81 +102,75 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
       </app-header>
     </ion-header>
     <ion-content>
-      @if (scheduler(); as current) {
-        <ion-list class="bq-rows" inset>
-          <ion-item>
-            <ion-toggle
-              justify="space-between"
-              [checked]="current.enabled"
-              [disabled]="busy()"
-              (ionChange)="switchTo($event)"
-            >
-              <span class="sr-choice">{{
-                'SANREMO_MACHINE_SCHEDULE_SWITCH' | translate
-              }}</span>
-              <span class="sr-value">{{
-                'SANREMO_MACHINE_SCHEDULE_SWITCH_HINT' | translate
-              }}</span>
-            </ion-toggle>
-          </ion-item>
-        </ion-list>
-        <h2 class="bq-section-title">
-          {{ 'SANREMO_MACHINE_WINDOWS' | translate }}
-        </h2>
-        <ion-list class="bq-rows" inset>
-          @for (row of rows(); track row.slot) {
-            <ion-item
-              button
-              detail
-              [attr.aria-label]="row.said"
-              [disabled]="busy()"
-              (click)="open(row.slot, row.value)"
-            >
-              <ion-label>
-                <span class="sr-label">{{ row.title }}</span>
-                <span class="sr-value">{{ row.after }}</span>
-              </ion-label>
-            </ion-item>
-          }
-          @if (free(); as slot) {
-            <ion-item
-              button
-              class="sr-add"
-              [disabled]="busy()"
-              (click)="add(slot)"
-            >
-              <ion-icon slot="start" name="add-outline" aria-hidden="true" />
-              <ion-label>
-                <span class="sr-label">{{
-                  'SANREMO_MACHINE_ADD_WINDOW' | translate
-                }}</span>
-                <span class="sr-value">{{
+      <div class="sr-page">
+        @if (scheduler(); as current) {
+          <app-detail-group
+            rows
+            [headingLevel]="2"
+            icon="power-outline"
+            [heading]="'SANREMO_MACHINE_SCHEDULE' | translate"
+          >
+            <app-switch-row
+              [name]="'SANREMO_MACHINE_SCHEDULE_SWITCH' | translate"
+              [hint]="'SANREMO_MACHINE_SCHEDULE_SWITCH_HINT' | translate"
+              [on]="current.enabled"
+              [busy]="busy()"
+              (switched)="switchTo($event)"
+            />
+          </app-detail-group>
+          <app-detail-group
+            rows
+            [headingLevel]="2"
+            icon="time-outline"
+            [heading]="'SANREMO_MACHINE_WINDOWS' | translate"
+          >
+            @for (row of rows(); track row.slot) {
+              <app-open-row
+                strong
+                [controlId]="'sanremo-window-' + row.slot"
+                [name]="row.title"
+                [hint]="row.after"
+                [said]="row.said"
+                [locked]="busy()"
+                (opened)="open(row.slot, row.value)"
+              />
+            }
+            @if (free(); as slot) {
+              <app-open-row
+                adds
+                controlId="sanremo-window-add"
+                [name]="'SANREMO_MACHINE_ADD_WINDOW' | translate"
+                [hint]="
                   'SANREMO_MACHINE_ADD_WINDOW_HINT'
                     | translate: { count: slots }
-                }}</span>
-              </ion-label>
-            </ion-item>
-          }
-        </ion-list>
-        <p class="sr-note">{{ 'SANREMO_MACHINE_SCHEDULE_NOTE' | translate }}</p>
-      } @else {
-        <p class="sr-note" role="status">{{ status() | translate }}</p>
-      }
+                "
+                [locked]="busy()"
+                (opened)="add(slot)"
+              />
+            }
+          </app-detail-group>
+          <p class="sr-note">
+            {{ 'SANREMO_MACHINE_SCHEDULE_NOTE' | translate }}
+          </p>
+        } @else {
+          <p class="sr-note" role="status">{{ status() | translate }}</p>
+        }
+      </div>
     </ion-content>
   `,
 })
 export class SanremoSchedulePage implements OnInit {
   private readonly machines = inject(SanremoMachines);
-  private readonly navController = inject(NavController);
+  protected readonly way = machineWay();
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
   private readonly toast = inject(UIToast);
   private readonly translate = inject(TranslateService);
   private readonly text = appText();
   private readonly destroyRef = inject(DestroyRef);
-  private readonly route = inject(ActivatedRoute);
   private readonly language = appLanguage();
 
+  private readonly toggle = viewChild(SwitchRowComponent);
   protected readonly slots = SANREMO_SCHEDULER_SLOTS;
   private machine: SanremoMachine | undefined;
   private readonly read = signal<SanremoMachine['scheduler'] | undefined>(
@@ -223,11 +212,11 @@ export class SanremoSchedulePage implements OnInit {
   });
 
   public constructor() {
-    addIcons({ addOutline });
+    addIcons({ powerOutline, timeOutline });
   }
 
   public ngOnInit(): void {
-    const uuid = this.route.snapshot.paramMap.get('uuid') ?? '';
+    const uuid = this.way.uuid ?? '';
     this.machine = this.machines.use(uuid, this.destroyRef);
     this.read.set(this.machine?.scheduler);
     void this.reload();
@@ -245,15 +234,13 @@ export class SanremoSchedulePage implements OnInit {
     }
   }
 
-  protected async switchTo(event: CustomEvent<{ checked: boolean }>) {
-    const on = event.detail.checked;
+  protected async switchTo(on: boolean): Promise<void> {
     const done = await this.change(async () => {
       await this.machine.device.setSchedulerEnabled(on);
       return this.readBack();
     });
     if (!done) {
-      // The binding still holds the old value, so it would not set it back.
-      (event.target as HTMLIonToggleElement).checked = !on;
+      this.toggle()?.restore();
     }
   }
 
@@ -370,7 +357,7 @@ export class SanremoSchedulePage implements OnInit {
   }
 
   protected back(): void {
-    this.navController.back();
+    void this.way.back();
   }
 }
 
