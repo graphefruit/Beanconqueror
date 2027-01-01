@@ -316,7 +316,9 @@ export function newInstallBrewOrder(): WrittenBrewOrder {
 
 /**
  * `order` with its listed fields in the order of `listed`: a field the list
- * does not show keeps its place, so moving the shown ones never moves it.
+ * does not show keeps its place, so moving the shown ones never moves it. Only
+ * the bean feed stays behind the speed of the grinder: the place written here
+ * is where it is found once the list shows it.
  */
 export function withUnlistedInPlace(
   order: readonly BrewOrderField[],
@@ -324,5 +326,11 @@ export function withUnlistedInPlace(
 ): BrewOrderField[] {
   const shown = new Set(listed);
   let next = 0;
-  return order.map((key) => (shown.has(key) ? listed[next++] : key));
+  const placed = order.map((key) => (shown.has(key) ? listed[next++] : key));
+  if (shown.has('mill_feed')) {
+    return placed;
+  }
+  return placed
+    .filter((key) => key !== 'mill_feed')
+    .flatMap((key) => (key === 'mill_speed' ? [key, 'mill_feed'] : [key]));
 }

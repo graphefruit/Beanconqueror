@@ -5,6 +5,7 @@ import { Settings } from '../../../classes/settings/settings';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { AppText } from '../../../interfaces/i18n/appText';
+import { jsonCopy } from '../../core/read-only';
 import {
   brewShareCard,
   BrewShareSource,
@@ -300,6 +301,34 @@ describe('brew share card rules', () => {
 
     brew.mill_feed = 0;
     expect(grind()).toBe('300 @ 800');
+  });
+
+  it('shows the bean feed with the settings or a method stored before the field', () => {
+    brew.grind_size = '300';
+    brew.mill_speed = 800;
+    brew.mill_feed = 60;
+    const grind = (own: boolean) => {
+      const storedSettings = jsonCopy(new Settings());
+      const storedMethod = jsonCopy(preparation);
+      for (const stored of [storedSettings, storedMethod]) {
+        Reflect.deleteProperty(
+          stored.visible_list_view_parameters,
+          'mill_feed',
+        );
+      }
+      settings.initializeByObject(storedSettings);
+      preparation.initializeByObject(storedMethod);
+      preparation.use_custom_parameters = own;
+      return rows(
+        brewShareCard(source({ texts: { ...TEXTS, millFeed: 'feed 60' } })),
+      );
+    };
+
+    for (const own of [false, true]) {
+      expect(grind(own))
+        .withContext(own ? 'own fields' : 'settings')
+        .toContain(['BREW_DATA_GRIND_SIZE', '300 @ 800 · feed 60']);
+    }
   });
 
   it('names the burrs after the grind size where the brew shows them', () => {

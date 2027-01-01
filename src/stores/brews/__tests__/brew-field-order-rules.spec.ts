@@ -524,6 +524,41 @@ describe('brew field order rules', () => {
       );
     });
 
+    it('keeps the bean feed behind the speed while it is not listed, whatever moves', () => {
+      const listed: readonly BrewOrderField[] = NEW_INSTALL_ORDER.filter(
+        (key) => key !== 'mill_feed',
+      );
+      const moves: [BrewOrderField, number][] = [
+        ['note', 0],
+        ['bean_type', listed.length - 1],
+        ['mill_speed', 0],
+        ['mill_speed', listed.length - 1],
+      ];
+
+      for (const [key, to] of moves) {
+        const moved = movedBrewFields(listed, listed.indexOf(key), to);
+
+        const written = writtenBrewOrder(
+          withUnlistedInPlace(NEW_INSTALL_ORDER, moved),
+        );
+
+        const fields = [...moved];
+        fields.splice(moved.indexOf('mill_speed') + 1, 0, 'mill_feed');
+        expect(written.fields).withContext(`${key} to ${to}`).toEqual(fields);
+        expect(readBrewFieldOrder(written)).toEqual(fields);
+      }
+    });
+
+    it('leaves the bean feed where a list that shows it has put it', () => {
+      const moved = movedBrewFields(
+        NEW_INSTALL_ORDER,
+        NEW_INSTALL_ORDER.indexOf('mill_feed'),
+        0,
+      );
+
+      expect(withUnlistedInPlace(NEW_INSTALL_ORDER, moved)).toEqual(moved);
+    });
+
     it('writes the flat list and mirrors it into the three parts, numbered from 1', () => {
       const written = writtenBrewOrder(NEW_INSTALL_ORDER);
 
