@@ -51,6 +51,17 @@ export interface GroundRow {
   readonly name: string;
 }
 
+/** What the bean was ground at with other burrs of the grinder: only to read. */
+export interface OtherBurrs {
+  readonly burr: string;
+  readonly name: string;
+  /** "installed", or ''. */
+  readonly note: string;
+  readonly rows: readonly GroundRow[];
+  /** "Use Nitro Blade"; left out where nothing can be chosen now. */
+  readonly take?: string;
+}
+
 export interface GrindHistoryView {
   /** Bean, grinder, burrs and method that all of the brews have in common. */
   readonly of: readonly string[];
@@ -58,8 +69,21 @@ export interface GrindHistoryView {
   readonly brews: readonly GroundBrew[];
   /** Writes one of them; a bean can have thousands, of which only a few are ever drawn. */
   readonly rowOf: (brew: GroundBrew) => GroundRow;
+  /** The burrs of the brew, only where the grinder was used with others as well. */
+  readonly burrs?: { readonly name: string; readonly note: string };
+  readonly others: readonly OtherBurrs[];
   /** Where the grind size that is set comes from, if from another bean. */
   readonly from?: Sentence;
+}
+
+/** Burrs of the grinder with their brews. */
+export interface GroundBurrs {
+  readonly burr: string;
+  readonly name: string;
+  readonly isInstalled: boolean;
+  /** They can be chosen for the brew. */
+  readonly isFree: boolean;
+  readonly brews: readonly GroundBrew[];
 }
 
 /** What the sheet follows from. */
@@ -67,6 +91,9 @@ export interface GrindHistoryFacts {
   /** The names of what the brew is made with; '' for what is not chosen. */
   readonly names: readonly string[];
   readonly brews: readonly GroundBrew[];
+  /** The burrs that these were ground with, and the others; left out where there is no choice. */
+  readonly burrs?: Pick<GroundBurrs, 'name' | 'isInstalled'>;
+  readonly others?: readonly GroundBurrs[];
   /** The grind size of the brew now; '' for none, or for one of another grinder. */
   readonly set: string;
   /** The brew with another bean that it was taken from. */
@@ -161,14 +188,17 @@ function originOf(
   );
 }
 
+/** `isTaken` by a tap; one that is only to read says no more than what it is. */
 function groundRow(
   brew: GroundBrew,
   set: string,
   words: HistoryWords,
+  isTaken = true,
 ): GroundRow {
   const { field, day } = words;
   const { t } = field;
   const grind = grindOf(brew.grind, field);
+  const said = saidGrind(brew.grind, field);
   const isSet = set !== '' && sameGrind(brew.grind, set, field.grindScale);
   const result = resultOf(brew, field);
   const rating = ratingOf(brew.rating, words.rating, field);
@@ -187,7 +217,9 @@ function groundRow(
     isBest: brew.best,
     isSet,
     name: [
-      t('BREW_GRIND.TAKE', { grind: saidGrind(brew.grind, field) }),
+      isTaken
+        ? t('BREW_GRIND.TAKE', { grind: said })
+        : `${t('BREW_DATA_GRIND_SIZE')} ${said}`,
       result?.said,
       rating?.said,
       whenText(brew.at, day),
@@ -199,14 +231,41 @@ function groundRow(
   };
 }
 
+/** So many of other burrs are shown: who wants to see all of them takes those burrs. */
+const OF_OTHERS = 5;
+
 export function grindHistoryView(
-  { names, brews, set, takenFrom }: GrindHistoryFacts,
+  { names, brews, burrs, others = [], set, takenFrom }: GrindHistoryFacts,
   words: HistoryWords,
 ): GrindHistoryView {
+  const { t } = words.field;
+  const used = others.filter((other) => other.brews.length > 0);
+  const installed = (isInstalled: boolean) =>
+    isInstalled ? t('MILL_BURR_INSTALLED') : '';
   return {
     of: names.filter(Boolean),
     brews,
     rowOf: (brew) => groundRow(brew, set, words),
+    ...(burrs &&
+      used.length > 0 && {
+        burrs: {
+          name: burrs.name,
+          note: [t('BREW_GRIND_HISTORY.CHOSEN'), installed(burrs.isInstalled)]
+            .filter(Boolean)
+            .join(', '),
+        },
+      }),
+    others: used.map(({ burr, name, isInstalled, isFree, brews: ground }) => ({
+      burr,
+      name,
+      note: installed(isInstalled),
+      rows: ground
+        .slice(0, OF_OTHERS)
+        .map((brew) => groundRow(brew, '', words, false)),
+      ...(isFree && {
+        take: t('BREW_GRIND_HISTORY.TAKE_BURRS', { burr: name }),
+      }),
+    })),
     ...(takenFrom && set && { from: originOf(set, takenFrom, words) }),
   };
 }

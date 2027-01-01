@@ -6,7 +6,7 @@ import { setDarkTheme } from './support/axe';
 import { brewField, openAddBrew } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 
-const SHEET = 'Grind settings with this bean';
+const SHEET = 'Grind settings';
 const DAY = 86_400;
 
 /** Opens a new brew on a grinder that counts in halves, filled like the first of these brews. */

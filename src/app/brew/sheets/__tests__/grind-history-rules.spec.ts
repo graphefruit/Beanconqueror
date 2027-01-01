@@ -156,6 +156,44 @@ describe('the grind sizes of a bean, one brew below the other', () => {
     ]);
   });
 
+  it('have those of other burrs in groups of their own, only to read', () => {
+    const others = [
+      {
+        burr: 'nitro',
+        name: 'Nitro Blade',
+        isInstalled: false,
+        isFree: true,
+        brews: Array.from({ length: 7 }, () => ({ ...BREW, grind: '21' })),
+      },
+      {
+        burr: 'old',
+        name: 'Alt',
+        isInstalled: true,
+        isFree: false,
+        brews: [BREW],
+      },
+      { burr: 'new', name: 'Neu', isInstalled: false, isFree: true, brews: [] },
+    ];
+    const burrs = { name: 'Original', isInstalled: true };
+    const shown = view({ burrs, others, set: '21' });
+
+    expect(shown.burrs).toEqual({
+      name: 'Original',
+      note: 'gewählt, eingebaut',
+    });
+    expect(shown.others.map(({ name, note, take }) => [name, note, take])) //
+      .toEqual([
+        ['Nitro Blade', '', 'Nitro Blade nehmen'],
+        ['Alt', 'eingebaut', undefined],
+      ]);
+    const [nitro] = shown.others;
+    expect(nitro.rows.length).toBe(5);
+    expect(nitro.rows[0].isSet).toBeFalse();
+    expect(nitro.rows[0].name).toMatch(/^Mahlgrad 21, 36,4 Gramm/);
+    // Nothing was ground with any others.
+    expect('burrs' in view({ burrs, others: others.slice(2) })).toBeFalse();
+  });
+
   it('say where the one that is set comes from if from another bean', () => {
     const takenFrom = { bean: 'Kiambu AA', at: at('2026-12-24T15:20') };
     expect(view({ set: '24', takenFrom }, words(CLICKS)).from).toEqual([

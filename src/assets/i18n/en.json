@@ -1720,7 +1720,10 @@
         "SAY": "Grind setting {{grind}}"
     },
     "BREW_GRIND_HISTORY": {
-        "TITLE": "Grind settings with this bean",
+        "TAP": "A tap takes the grind setting over.",
+        "CHOSEN": "chosen",
+        "TAKE_BURRS": "Use {{burr}}",
+        "TITLE": "Grind settings",
         "RESULT": "{{amount}} in {{time}}",
         "SET": "current",
         "BEST": "Best",
