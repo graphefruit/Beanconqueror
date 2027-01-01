@@ -114,6 +114,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/green-coffee.tablet.spec.ts': ['@roasting', '@layout'],
   'e2e/helper.spec.ts': ['@app'],
   'e2e/import-backup.spec.ts': ['@import', '@overlay', '@settings'],
+  'e2e/import-sheet.layout.spec.ts': ['@import', '@layout', '@date'],
   'e2e/info.spec.ts': ['@info'],
   'e2e/keyboard-focus.spec.ts': ['@a11y', '@settings'],
   'e2e/language.spec.ts': ['@a11y', '@settings'],
