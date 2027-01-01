@@ -12,6 +12,7 @@ import {
   marksReached,
   undoUnchanged,
 } from '../device-rules';
+import { applyPatch } from '../settings-rules';
 
 function settings(fields: Partial<ISettings> = {}): DeepReadonly<ISettings> {
   return Object.assign(new Settings(), fields);
@@ -201,6 +202,27 @@ describe('device rules', () => {
       // Without setups nothing about them is reset.
       expect(
         'scale_setups' in deviceReset(settings(), BluetoothTypes.SCALE).reset,
+      ).toBeFalse();
+    });
+
+    it('sets the values of the second scale for the drink back, and takes that back', () => {
+      const entry = { id: 'S2', command_delay: 300, acaia_mode: 'V3' };
+      const current = settings({ scale_id: 'S1', drink_scale: { ...entry } });
+      const { reset, undo, changed } = deviceReset(
+        current,
+        BluetoothTypes.SCALE,
+      );
+      const stored = structuredClone(current) as unknown as ISettings;
+
+      applyPatch(stored, reset);
+      expect(changed).toBe(2);
+      expect(JSON.stringify(stored.drink_scale)).toBe('{"id":"S2"}');
+
+      applyPatch(stored, undoUnchanged(undo, reset, stored));
+      expect(JSON.stringify(stored.drink_scale)).toBe(JSON.stringify(entry));
+      // Without one nothing about it is reset.
+      expect(
+        'drink_scale' in deviceReset(settings(), BluetoothTypes.SCALE).reset,
       ).toBeFalse();
     });
 

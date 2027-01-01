@@ -22,6 +22,7 @@ import {
   IonIcon,
   IonItem,
   IonList,
+  IonSpinner,
   IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -29,6 +30,7 @@ import { informationCircleOutline, warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { HeldKeyDirective } from '../../directive/held-key.directive';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { SHARE_PALETTES, SharePalette } from '../brew-share/share-palettes';
 import { chooseByKey } from '../ui/radio-keys/radio-keys';
@@ -92,11 +94,13 @@ export interface ShareSwitch {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    HeldKeyDirective,
     IonContent,
     IonFooter,
     IonButton,
     IonIcon,
     IonList,
+    IonSpinner,
     IonItem,
     IonToggle,
     SheetEdgeComponent,
@@ -194,6 +198,7 @@ export class ShareSheetComponent {
   }
 
   protected async share(event: Event): Promise<void> {
+    // Not switched off meanwhile: that would drop the focus to the page.
     if (this.busy()) {
       return;
     }

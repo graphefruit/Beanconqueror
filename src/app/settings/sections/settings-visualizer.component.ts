@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +16,7 @@ import {
   IonLabel,
   IonList,
   IonNote,
+  IonSpinner,
   IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -29,6 +31,7 @@ import {
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { HeldKeyDirective } from '../../../directive/held-key.directive';
 import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -57,6 +60,7 @@ const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
     FormsModule,
     TranslatePipe,
     ControlDescriptionDirective,
+    HeldKeyDirective,
     ChoiceRowComponent,
     SectionTitleComponent,
     IonList,
@@ -67,6 +71,7 @@ const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
     IonButton,
     IonIcon,
     IonNote,
+    IonSpinner,
   ],
 })
 export class SettingsVisualizerComponent {
@@ -90,6 +95,9 @@ export class SettingsVisualizerComponent {
     this.brewsChanged();
     return notUploadedToVisualizer(this.uiBrewStorage.getRawEntries()).length;
   });
+
+  /** The server is asked whether it answers. */
+  protected readonly checking = signal(false);
 
   public constructor() {
     addIcons({ checkmarkCircleOutline, cloudUploadOutline });
@@ -122,11 +130,22 @@ export class SettingsVisualizerComponent {
   }
 
   protected async checkConnection(): Promise<void> {
-    const url = this.settings().visualizer_url;
-    if (!(await this.network.allowedOrTold(url, 'always'))) {
+    // Not switched off meanwhile: that would drop the focus to the page.
+    if (this.checking()) {
       return;
     }
-    if (await this.visualizerService.checkConnection()) {
+    this.checking.set(true);
+    let reached: boolean;
+    try {
+      const url = this.settings().visualizer_url;
+      if (!(await this.network.allowedOrTold(url, 'always'))) {
+        return;
+      }
+      reached = await this.visualizerService.checkConnection();
+    } finally {
+      this.checking.set(false);
+    }
+    if (reached) {
       void this.uiToast.showInfoToast('VISUALIZER.CONNECTION.SUCCESSFULLY');
     } else {
       void this.uiAlert.showMessage(

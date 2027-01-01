@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   signal,
   ViewEncapsulation,
   WritableSignal,
@@ -21,7 +22,10 @@ import {
 } from '../../../../stores/brews/brew-field-order-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewFieldPreviewComponent } from '../../brew-field-preview/brew-field-preview.component';
-import { CustomParameters } from '../../custom-parameter-editor';
+import {
+  CustomParameters,
+  injectTakeOver,
+} from '../../custom-parameter-editor';
 import { BrewFormPreviewComponent } from '../brew-form-preview.component';
 
 @Component({
@@ -47,7 +51,7 @@ import { BrewFormPreviewComponent } from '../brew-form-preview.component';
     }
   `,
   template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
-    <app-brew-field-preview [data]="data()" [version]="version()" />
+    <app-brew-field-preview [data]="data()" [takes]="takes()" />
   </div>`,
 })
 class HostComponent {
@@ -55,6 +59,11 @@ class HostComponent {
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly data = signal<CustomParameters>(new Settings());
   public readonly version = signal(0);
+  private readonly takeOverOf = injectTakeOver();
+  protected readonly takes = computed(() => {
+    this.version();
+    return this.takeOverOf(this.data());
+  });
 }
 
 /** Has these fields and no others, all taken over from the last brew. */
@@ -123,9 +132,9 @@ describe('The preview of the form that is built anew', () => {
       all('.name, .value', box).map(textOf).join(': '),
     );
   const cards = () =>
-    all('.card').map((card) => textOf(card.querySelector('h3')));
+    all('.card').map((card) => textOf(card.querySelector('h2')));
   const cardOf = (heading: string) =>
-    all('.card').find((card) => textOf(card.querySelector('h3')) === heading);
+    all('.card').find((card) => textOf(card.querySelector('h2')) === heading);
 
   it('shows the form of the type for an old method without a style', async () => {
     const espresso = method(BREW_ORDER_FIELDS, PREPARATION_STYLE_TYPE.ESPRESSO);
@@ -172,11 +181,11 @@ describe('The preview of the form that is built anew', () => {
     expect(boxesIn(cardOf('Ergebnis'))).toEqual([
       'Getränkemenge: 230 g',
       'Brühzeit: 2:30',
-      'Erster Kaffeetropfen: 0:08',
+      'Erster Tropfen: 0:08',
       'Kaffeebezugszeit: 2:22',
       'Kaffee je Liter: 60 g/l',
-      'Blooming-Zeit / Preinfusion: 0:30',
-      'Gelöste Stoffe (TDS): 1,35 %',
+      'Blooming / Preinfusion: 0:30',
+      'TDS: 1,35 %',
       'Extraktionsausbeute: 20,7 %',
       'Temperatur Zeit: 0:45',
     ]);
@@ -279,7 +288,7 @@ describe('The preview of the form that is built anew', () => {
   it('works nothing out of a field that the form does not have', async () => {
     await show(method(['coffee_first_drip_time']));
 
-    expect(boxesIn(cardOf('Ergebnis'))).toEqual(['Erster Kaffeetropfen: 0:08']);
+    expect(boxesIn(cardOf('Ergebnis'))).toEqual(['Erster Tropfen: 0:08']);
   });
 
   describe('has the rating in the line of its heading', () => {
@@ -287,7 +296,7 @@ describe('The preview of the form that is built anew', () => {
     const said = () => textOf(rating().querySelector('.visually-hidden'));
     const filled = () => rating().querySelectorAll('.fill').length;
     const places = () =>
-      ['h3', 'app-star-rating'].map((part) =>
+      ['h2', 'app-star-rating'].map((part) =>
         cardOf('Bewertung').querySelector(part).getBoundingClientRect(),
       );
 
@@ -359,7 +368,7 @@ describe('The preview of the form that is built anew', () => {
   it('names what is not on the page but in its menu', async () => {
     await show(method(['set_custom_brew_time']));
     expect(all('.menu').map(textOf)).toEqual([
-      'Im Menü „…“ der Brühung: Uhrzeit (des Bezuges)',
+      'Im Menü „…“ der Brühung: Uhrzeit',
     ]);
 
     fixture.componentInstance.data.set(method([]));
@@ -370,7 +379,6 @@ describe('The preview of the form that is built anew', () => {
   it('is the form of the template, which has no method and no machine', async () => {
     await show(withFields(new Settings(), ['bean_type', 'mill']));
 
-    expect(all('h2').map(textOf)).toEqual(['Vorschau · Vorlage']);
     expect(boxesIn(root())).toEqual([
       'Bohnensorte: Kiambu AA',
       'Zubereitung: –',
@@ -399,6 +407,10 @@ describe('The preview of the form that is built anew', () => {
       await show(method(fields));
       const today = TestBed.createComponent(BrewFieldPreviewComponent);
       today.componentRef.setInput('data', method(fields));
+      today.componentRef.setInput(
+        'takes',
+        TestBed.runInInjectionContext(injectTakeOver)(method(fields)),
+      );
       await today.whenStable();
 
       expect(all('.src').map(textOf)).toEqual([
@@ -411,11 +423,17 @@ describe('The preview of the form that is built anew', () => {
     await show(method(['bean_type', 'mill', 'water', 'rating']));
 
     const lists = all('[role=list]');
+    // The title of its sheet names the head.
+    expect(lists[0].getAttribute('aria-labelledby')).toBe(
+      'brew-field-preview-title',
+    );
     expect(
-      lists.map((list) =>
-        textOf(document.getElementById(list.getAttribute('aria-labelledby'))),
-      ),
-    ).toEqual(['Vorschau · V60 02', 'Messen', 'Ausrüstung']);
+      lists
+        .slice(1)
+        .map((list) =>
+          textOf(document.getElementById(list.getAttribute('aria-labelledby'))),
+        ),
+    ).toEqual(['Messen', 'Ausrüstung']);
     expect(
       all('[role=listitem] .visually-hidden').map((said) => textOf(said)),
     ).toEqual([

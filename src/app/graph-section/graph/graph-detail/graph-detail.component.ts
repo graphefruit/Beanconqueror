@@ -16,7 +16,6 @@ import {
   IonButton,
   IonContent,
   IonIcon,
-  IonSpinner,
   ModalController,
   Platform,
 } from '@ionic/angular';
@@ -35,6 +34,7 @@ import {
   NO_REFERENCE,
   ReferenceChoiceSheetComponent,
 } from '../../../../components/brews/reference-choice/reference-choice-sheet.component';
+import { BusyMarkComponent } from '../../../../components/ui/busy-mark/busy-mark.component';
 import { addShareIcon, SHARE_ICON } from '../../../../components/ui/share-icon';
 import { openSheet } from '../../../../components/ui/sheet/open-sheet';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
@@ -83,7 +83,7 @@ interface GraphHead {
     IonButton,
     IonContent,
     IonIcon,
-    IonSpinner,
+    BusyMarkComponent,
     BrewGraphViewComponent,
   ],
 })

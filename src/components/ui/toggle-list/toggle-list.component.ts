@@ -20,6 +20,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { WordsPipe } from '../../../pipes/words';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { largeTextOfApp } from '../cell-grid/large-text';
+import { EitherTextComponent } from '../either-text/either-text.component';
 
 /** A row of the list: what it switches and how it is named. */
 export interface ToggleListRow {
@@ -27,6 +28,8 @@ export interface ToggleListRow {
   readonly name: string;
   /** What else is set, shown below the name. */
   readonly hint?: string;
+  /** Shown instead while it is off, in the same place, so that the row keeps its height. */
+  readonly hintOff?: string;
   /** The name of the row for screen readers: name and hint. */
   readonly say: string;
   readonly on: boolean;
@@ -57,20 +60,23 @@ export interface ToggleListRow {
     IonReorder,
     IonIcon,
     WordsPipe,
+    EitherTextComponent,
   ],
   styleUrl: './toggle-list.component.scss',
   template: `
-    <div
-      class="list-head bq-rows-head"
-      role="heading"
-      aria-level="2"
-      [id]="headId()"
-    >
-      <!-- The space keeps name and count two words for screen readers. -->
-      <span class="list-title bq-rows-head-title">{{
-        title()
-      }}</span>&ngsp;<span class="list-count">{{ count() }}</span>
-    </div>
+    @if (title()) {
+      <div
+        class="list-head bq-rows-head"
+        role="heading"
+        aria-level="2"
+        [id]="headId()"
+      >
+        <!-- The space keeps name and count two words for screen readers. -->
+        <span class="list-title bq-rows-head-title">{{
+          title()
+        }}</span>&ngsp;<span class="list-count">{{ count() }}</span>
+      </div>
+    }
     <ng-content />
     @if (rows().length > 0) {
       <ion-list
@@ -101,7 +107,14 @@ export interface ToggleListRow {
                 >
                   <!-- prettier-ignore -->
                   <span class="name">@for (word of row.name | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</span>
-                  @if (row.hint) {
+                  @if (row.hintOff) {
+                    <app-either-text
+                      class="hint"
+                      [text]="row.hint ?? ''"
+                      [other]="row.hintOff"
+                      [second]="!row.on"
+                    />
+                  } @else if (row.hint) {
                     <span class="hint">{{ row.hint }}</span>
                   }
                 </button>
@@ -136,10 +149,10 @@ export class ToggleListComponent {
   public readonly rows = input.required<readonly ToggleListRow[]>();
   /** Off while only some of the entries show: their places are not those of all. */
   public readonly sortable = input(true);
-  /** The name of the list, e.g. "Fields". */
-  public readonly title = input.required<string>();
+  /** The name of the list, e.g. "Fields"; none where the page heads it with `headId`. */
+  public readonly title = input('');
   /** What the switches add up to, e.g. "10 of 25 in the form". */
-  public readonly count = input.required<string>();
+  public readonly count = input('');
   /** Id of the head, which names the list. */
   public readonly headId = input.required<string>();
   public readonly idPrefix = input.required<string>();

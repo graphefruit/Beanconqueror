@@ -1,18 +1,19 @@
 <ion-header>
-  <!-- Named after the method, as on the page of the views; below, whose fields it shows. -->
-  <app-header [title]="title() || ('PREPARATION_DETAIL_FIELDS_SECTION' | translate)" [subtitle]="(following() ? 'CARD_VIEWS_AS_TEMPLATE' : 'CARD_VIEWS_OWN') | translate">
+  <app-fields-bar [previewable]="tab() === 'form'" (previewed)="editor.showPreview()">
     <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="dismiss()">
       <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
     </ion-button>
-  </app-header>
+  </app-fields-bar>
 </ion-header>
 <ion-content>
   <app-brew-fields-editor
+    #editor
     [data]="data"
-    [tab]="tab()"
-    [follows]="follows()"
+    [(tab)]="tab"
+    [follows]="following()"
     [version]="version()"
     (changed)="changed()"
+    (toTemplate)="openTemplate()"
   >
     @if (!following()) {
       <div class="back-to-template">
@@ -30,7 +31,7 @@
         </ion-button>
         <app-button-hint
           button="fields-back-to-template"
-          [text]="'FIELDS_BACK_TO_TEMPLATE_HINT' | translate: { name: data.name }"
+          [text]="'FIELDS_BACK_TO_TEMPLATE_HINT' | translate: { name: editor.head().name }"
         />
       </div>
     }

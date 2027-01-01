@@ -160,10 +160,7 @@ test.describe(() => {
       page.getByRole('button', { name: 'Set first drip time' }),
     ).toHaveCount(0);
     await page.getByRole('button', { name: 'Set bloom time' }).click();
-    const bloom = await expectAbout(
-      brewField(page, 'Bloom Time / Pre-infusion'),
-      5,
-    );
+    const bloom = await expectAbout(brewField(page, 'Bloom / pre-infusion'), 5);
 
     await tick(page, 20);
     await finishBrew(page);
@@ -179,9 +176,7 @@ test.describe(() => {
     await finishBrew(page);
     const total = await expectAbout(timeField(page), seconds(paused) + 5);
     // The bloom mark keeps its value.
-    await expect(brewField(page, 'Bloom Time / Pre-infusion')).toHaveValue(
-      bloom,
-    );
+    await expect(brewField(page, 'Bloom / pre-infusion')).toHaveValue(bloom);
 
     await saveBrew(page);
     await brewAction(page, 'Details');
@@ -211,7 +206,7 @@ test.describe(() => {
     await expect(
       page.getByRole('button', { name: 'Set first drip time' }),
     ).toHaveCount(0);
-    const dripField = brewField(page, 'First drip time');
+    const dripField = brewField(page, 'First drip');
     await expect(dripField).toHaveValue(/^0:(0[1-9]|[1-5]\d)$/);
     const drip = await dripField.inputValue();
 
@@ -230,7 +225,7 @@ test.describe(() => {
     // Its mark in the graph is a button that opens the time input.
     await page
       .getByRole('button', {
-        name: `First drip time ${drip}, change`,
+        name: `First drip ${drip}, change`,
       })
       .focus();
     await page.keyboard.press('Enter');
@@ -244,7 +239,7 @@ test.describe(() => {
     // The button lies on the mark's label, so a tap on the label reaches it.
     const chosen = seconds(drip) === 4 ? 5 : 4;
     await page
-      .getByRole('button', { name: /^First drip time \d+:\d\d, change$/ })
+      .getByRole('button', { name: /^First drip \d+:\d\d, change$/ })
       .click();
     await timeInput(page, 'Minutes').fill('0');
     await timeInput(page, 'Seconds').fill(String(chosen));
@@ -252,7 +247,7 @@ test.describe(() => {
     await expect(dripField).toHaveValue(`0:0${chosen}`);
     await expect(
       page.getByRole('button', {
-        name: `First drip time 0:0${chosen}, change`,
+        name: `First drip 0:0${chosen}, change`,
       }),
     ).toHaveCount(1);
 

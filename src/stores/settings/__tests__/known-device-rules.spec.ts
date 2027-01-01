@@ -400,6 +400,38 @@ describe('known Bluetooth devices', () => {
       expect(ids).not.toContain(`S${MAX_KNOWN_DEVICES_PER_KIND - 3}`);
     });
 
+    it('never drops the second scale for the drink for the limit', () => {
+      const before = Array.from(
+        { length: MAX_KNOWN_DEVICES_PER_KIND },
+        (_, i) => known({ id: `S${i}`, last_connected: NOW - 1000 - i }),
+      );
+      const oldest = `S${MAX_KNOWN_DEVICES_PER_KIND - 1}`;
+
+      const list = withConnected(before, connected({ id: 'NEW' }), NOW, {
+        ...NO_ACTIVE,
+        scale_id: 'S0',
+        drink_scale: { id: oldest.toLowerCase() },
+      });
+
+      const ids = list.map((d) => d.id);
+      expect(ids.length).toBe(MAX_KNOWN_DEVICES_PER_KIND);
+      expect(ids).toContain(oldest);
+      expect(ids).not.toContain(`S${MAX_KNOWN_DEVICES_PER_KIND - 2}`);
+    });
+
+    it('keeps the second scale for the drink beside another iOS scale of the same name', () => {
+      const before = [known({ id: IOS_ID, platform: 'ios' })];
+
+      const list = withConnected(
+        before,
+        connected({ id: 'OTHER-IOS', platform: 'ios' }),
+        NOW,
+        { ...NO_ACTIVE, drink_scale: { id: IOS_ID } },
+      );
+
+      expect(list.map((d) => d.id)).toEqual([IOS_ID, 'OTHER-IOS']);
+    });
+
     it('replaces an iOS device that came back with a new id', () => {
       const before = [
         known({ id: IOS_ID, platform: 'ios', label: 'Kitchen' }),

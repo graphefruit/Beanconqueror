@@ -14,8 +14,8 @@ const TIMES = {
   'Grind Time': 'mill_timer',
   'Temperature Time': 'brew_temperature_time',
   'Brew time': 'brew_time',
-  'Bloom Time / Pre-infusion': 'coffee_blooming_time',
-  'First drip time': 'coffee_first_drip_time',
+  'Bloom / pre-infusion': 'coffee_blooming_time',
+  'First drip': 'coffee_first_drip_time',
 } as const satisfies Record<string, keyof IBrew>;
 
 /** What is entered, how it is shown, and the seconds the brew has. */
@@ -149,7 +149,7 @@ describe('The times of a brew', () => {
     async () => {
       const fields = await edit(SHOT);
 
-      await fields.setTime('First drip time', '0:09');
+      await fields.setTime('First drip', '0:09');
 
       const brew = await form.save();
       expect([
@@ -245,7 +245,7 @@ describe('The times of a brew', () => {
 
   describe('of the day', () => {
     const MADE_AT = new Date(2026, 0, 3, 6, 45);
-    const FIELD = 'Creation Date';
+    const FIELD = 'Brew time of day';
 
     beforeEach(() => {
       stored.settings.date_format = 'YYYY/MM/DD';

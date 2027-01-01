@@ -407,4 +407,31 @@ describe('Backup and export without credentials', () => {
     ]);
     expect(stored.scale_id).toBe('E');
   });
+
+  it('keeps the second scale for the drink of this phone on import', async () => {
+    const scale = (id: string) => ({
+      kind: 'SCALE',
+      type: 'LUNAR',
+      id,
+      name: 'LUNAR-' + id,
+      label: '',
+      last_connected: 100,
+      platform: '',
+    });
+    const settings = (drinkScale: string, ...ids: string[]) => ({
+      ...settingsWithSecrets('device'),
+      scale_id: 'E',
+      known_bluetooth_devices: ['E', ...ids].map(scale),
+      drink_scale: { id: drinkScale },
+    });
+    const device = createDeviceDatabase({ SETTINGS: [settings('F', 'F')] });
+    configure(device.database);
+    const uiStorage = TestBed.inject(UIStorage);
+    await uiStorage.init();
+    const stored = () =>
+      (device.data.get('SETTINGS') as Record<string, unknown>[])[0];
+
+    await uiStorage.import({ SETTINGS: [settings('G', 'G')] });
+    expect(stored().drink_scale).toEqual({ id: 'F' });
+  });
 });

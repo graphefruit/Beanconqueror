@@ -100,8 +100,11 @@ describe('ListRowComponent as the card of a bean', () => {
       getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     expect(edge('--bq-card-edge')).toBe('transparent');
 
-    document.documentElement.classList.add('ion-palette-dark');
+    // The dark values ask for the mode, which Ionic sets only once it has started.
+    const hasMode = document.documentElement.matches('.md, .ios');
+    document.documentElement.classList.add('ion-palette-dark', 'md');
     expect(edge('--bq-card-edge')).not.toBe('transparent');
     expect(edge('--bq-card-edge')).toBe(edge('--bq-list-card-edge'));
+    document.documentElement.classList.toggle('md', hasMode);
   });
 });

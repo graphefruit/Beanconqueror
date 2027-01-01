@@ -55,7 +55,7 @@ describe('BrewBrewingComponent bar', () => {
         instant: (key: string) =>
           ({
             BREW_DATA_COFFEE_BLOOMING_TIME: 'Blooming-Zeit',
-            BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'Erster Kaffeetropfen',
+            BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'Erster Tropfen',
           })[key] ?? key,
       } as unknown as TranslateService,
       barIgnored: ignored,
@@ -118,7 +118,7 @@ describe('BrewBrewingComponent bar', () => {
     expect(announce).toHaveBeenCalledWith('Blooming-Zeit, 0:40');
 
     component.barPressed('drip');
-    expect(announce).toHaveBeenCalledWith('Erster Kaffeetropfen, 0:52');
+    expect(announce).toHaveBeenCalledWith('Erster Tropfen, 0:52');
     expect(asked).toEqual(['bloom', 'firstDrip']);
   });
 

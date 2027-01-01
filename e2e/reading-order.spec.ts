@@ -200,7 +200,7 @@ test('the brew graph stays in the brew form when the brew time is hidden', async
   await backToBrews(page);
 
   await openAddBrew(page);
-  await expect(brewField(page, 'Bloom Time / Pre-infusion')).toBeVisible();
+  await expect(brewField(page, 'Bloom / pre-infusion')).toBeVisible();
   // The graph runs the brew with connected devices (scale, pressure, brew by
   // weight) as a block beside the fields, with the timer that records the
   // brew. The web build reports the scale as connected, so the block offers

@@ -132,7 +132,7 @@ describe('BrewCardPreviewComponent', () => {
     await render(method('kalita', 'Kalita Wave'));
 
     expect(element.querySelector('h2')?.textContent?.trim()).toBe(
-      de.CARD_PREVIEW_TITLE,
+      de.FIELDS_CARD_QUESTION,
     );
     expect(element.querySelector('.sample')?.textContent?.trim()).toBe(
       'Noch keine Brühung mit Kalita Wave – die Vorschau zeigt Beispielwerte.',
@@ -167,12 +167,27 @@ describe('BrewCardPreviewComponent', () => {
     expect(cells()).toContain(`${de.BREW_DATA_BREW_TEMPERATURE} 94 °C`);
   });
 
-  it('opens the card to show the values of the next view', async () => {
+  it('is only to look at: no stop for the keyboard or a screen reader in the card', async () => {
     await render(method('kalita', 'Kalita Wave'));
-    element.querySelector<HTMLButtonElement>('app-list-row button')?.click();
-    await fixture.whenStable();
+    expect(element.querySelector('app-list-row')?.hasAttribute('inert')).toBe(
+      true,
+    );
+    expect(cells('.extra')).toEqual([]);
+  });
 
+  it('opens with the note once the card shows it, and only while the form has it', async () => {
+    const preparation = method('kalita', 'Kalita Wave');
+    preparation.visible_list_view_parameters.note = true;
+    await render(preparation);
+    expect(cells('.extra')).toContain(
+      `${de.BREW_DATA_NOTES} ${de.PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE}`,
+    );
     expect(cells('.extra')).toContain(`${de.BREW_DATA_BREW_TEMPERATURE} 94 °C`);
+
+    preparation.manage_parameters.note = false;
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+    expect(cells('.extra')).toEqual([]);
   });
 
   it('shows the last brew of the method with its values', async () => {

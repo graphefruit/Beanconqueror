@@ -295,6 +295,29 @@ describe('takeOver', () => {
     }
   });
 
+  it('keeps what the choice has on of a field that is out of the form', () => {
+    const settings = settingsWith({ template: true });
+    settings.manage_parameters.grind_size = false;
+    const { fresh, chosen } = takeOver(undefined, settings);
+
+    expect(fresh).toEqual([]);
+    expect([...chosen.fresh]).toEqual(OF_TEMPLATE);
+    expect([...chosen.repeated]).toEqual(OF_TEMPLATE);
+  });
+
+  for (const each of CASES) {
+    it(`says which choice the page of a method cannot change: ${named(each)}`, () => {
+      const { fixed } = takeOver(methodWith(each), settingsWith(each));
+
+      expect(fixed.fresh).toBe(
+        each.own
+          ? each.template && !each.method
+          : !each.template && each.method,
+      );
+      expect(fixed.repeated).toBe(each.own && !each.method);
+    });
+  }
+
   it('changes nothing that is stored', () => {
     const settings = settingsWith({ template: true });
     const method = methodWith({ own: true, method: false });

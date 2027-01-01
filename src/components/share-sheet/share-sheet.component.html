@@ -118,11 +118,15 @@
     color="accent"
     expand="block"
     shape="round"
-    [class.share-busy]="busy()"
-    [attr.aria-busy]="busy()"
+    [appHeldKey]="busy()"
+    [attr.aria-busy]="busy() || null"
     (click)="share($event)"
   >
-    <ion-icon slot="start" [name]="shareIcon" aria-hidden="true" />
+    @if (busy()) {
+      <ion-spinner slot="start" class="bq-ring" name="crescent" aria-hidden="true" />
+    } @else {
+      <ion-icon slot="start" [name]="shareIcon" aria-hidden="true" />
+    }
     {{ 'SHARE' | translate }}
   </ion-button>
 </ion-footer>

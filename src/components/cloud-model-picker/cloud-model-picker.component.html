@@ -7,8 +7,8 @@
 <ion-content>
   <app-sheet-edge />
   @if (models.isLoading()) {
-    <p class="state loading" role="status">
-      <ion-spinner aria-hidden="true" />
+    <p class="bq-busy-line quiet loading" role="status">
+      <app-busy-mark />
       {{ 'CLOUD_AI_MODELS_LOADING' | translate }}
     </p>
   } @else if (byHand()) {
