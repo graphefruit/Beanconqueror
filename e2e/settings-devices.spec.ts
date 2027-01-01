@@ -300,8 +300,10 @@ test('a device page starts its head at the edge of its cards, starts its rows at
     expect(Math.abs(start - edge), row).toBeLessThanOrEqual(1);
   }
   const [size] = Object.values(scale.labelSizes);
+  // The value of a slider is larger than the names.
+  const sizeOf = (row: string) => (row.endsWith(' value') ? 18 : size);
   for (const [row, each] of Object.entries(scale.labelSizes)) {
-    expect(each, row).toBe(size);
+    expect(each, row).toBe(sizeOf(row));
   }
 
   await backToDevices(page);
@@ -312,7 +314,7 @@ test('a device page starts its head at the edge of its cards, starts its rows at
     .poll(async () => (await devicePageLayout(page)).slidersInAccent)
     .toBe(true);
   for (const [row, each] of Object.entries(graph.labelSizes)) {
-    expect(each, row).toBe(size);
+    expect(each, row).toBe(sizeOf(row));
   }
 });
 

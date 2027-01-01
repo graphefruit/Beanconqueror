@@ -25,6 +25,7 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { brewRatio } from '../../../stores/brews/brew-ratio-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { calculatedHardness } from '../../../stores/waters/water-hardness-rules';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import { WaterWording } from '../../water-section/water/water-wording';
 
 export type CalculatorKind = 'ratio' | 'hardness';
@@ -154,6 +155,7 @@ const CALCULATORS: Readonly<Record<CalculatorKind, Calculator>> = {
   imports: [
     TranslatePipe,
     HeaderComponent,
+    SectionCardComponent,
     IonHeader,
     IonBackButton,
     IonContent,

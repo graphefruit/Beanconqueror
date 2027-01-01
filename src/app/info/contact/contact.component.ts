@@ -24,7 +24,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import {
   openSupportMail,
   readAppVersion,
@@ -49,7 +49,7 @@ import {
     IonItem,
     IonLabel,
     HeaderComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
   ],
 })
 export class ContactComponent {

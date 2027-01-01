@@ -1,7 +1,7 @@
-<app-section-title>{{ "PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION" | translate }}</app-section-title>
+<app-section-card icon="phone-portrait-outline" [heading]="'PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="haptic.active" justify="space-between" [checked]="settings().haptic_feedback_active"
+    <ion-toggle id="haptic.active" justify="space-between" alignment="start" [checked]="settings().haptic_feedback_active"
       (ionChange)="editor.change({ haptic_feedback_active: $event.detail.checked })">
       <span class="field-label">{{ "HAPTIC_FEEDBACK.ACTIVATE" | translate }}</span>
       <p class="bq-state">{{ "EXPERIMENTAL_FEATURE_DISCLAIMER" | translate }}</p>
@@ -28,3 +28,4 @@
   </ion-item>
   }
 </ion-list>
+</app-section-card>

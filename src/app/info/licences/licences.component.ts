@@ -7,13 +7,12 @@ import {
 
 import {
   IonBackButton,
-  IonCard,
-  IonCardContent,
   IonContent,
   IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
+  IonList,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -27,6 +26,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { UIHelper } from '../../../services/uiHelper';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import {
   BARLOW_LICENCE,
   ICONOVEN_LICENCE,
@@ -45,13 +45,13 @@ import {
     IonHeader,
     IonBackButton,
     IonContent,
-    IonCard,
     IonItem,
     IonIcon,
     IonLabel,
-    IonCardContent,
+    IonList,
     HeaderComponent,
     ItemButtonDirective,
+    SectionCardComponent,
   ],
 })
 export class LicencesComponent {

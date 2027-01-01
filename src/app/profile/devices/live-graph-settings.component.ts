@@ -4,7 +4,8 @@ import { IonItem, IonList, IonToggle } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import { SettingsGraphColorsComponent } from '../../settings/sections/settings-graph-colors.component';
 import { SettingsScaleGraphsComponent } from '../../settings/sections/settings-scale-graphs.component';
 import { SettingsEditor } from '../../settings/settings-editor';
@@ -18,7 +19,8 @@ import { SettingsEditor } from '../../settings/settings-editor';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './devices.scss',
   imports: [
-    SectionTitleComponent,
+    ControlDescriptionDirective,
+    SectionCardComponent,
     TranslatePipe,
     SettingsScaleGraphsComponent,
     SettingsGraphColorsComponent,
@@ -27,41 +29,46 @@ import { SettingsEditor } from '../../settings/settings-editor';
     IonToggle,
   ],
   template: `
-    <app-section-title>
-      {{ 'DEVICES.SECTION.FULL_SCREEN' | translate }}
-    </app-section-title>
-    <ion-list class="bq-rows" inset>
-      <ion-item>
-        <ion-toggle
-          id="scale.maximizeOnTimerStart"
-          justify="space-between"
-          [checked]="settings().bluetooth_scale_maximize_on_start_timer"
-          [helperText]="'DEVICES.MAXIMIZE_APPLIES' | translate"
-          (ionChange)="
-            editor.change({
-              bluetooth_scale_maximize_on_start_timer: $event.detail.checked,
-            })
-          "
-        >
-          {{ 'SMART_SCALE_MAXIMIZE_ON_START_TIMER' | translate }}
-        </ion-toggle>
-      </ion-item>
-      <ion-item>
-        <ion-toggle
-          id="scale.hideValueCards"
-          justify="space-between"
-          [checked]="settings().maximize_hide_value_cards_on_maximize_screen"
-          (ionChange)="
-            editor.change({
-              maximize_hide_value_cards_on_maximize_screen:
-                $event.detail.checked,
-            })
-          "
-        >
-          {{ 'HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN' | translate }}
-        </ion-toggle>
-      </ion-item>
-    </ion-list>
+    <app-section-card
+      icon="expand-outline"
+      [heading]="'DEVICES.SECTION.FULL_SCREEN' | translate"
+    >
+      <ion-list class="bq-rows" inset>
+        <ion-item>
+          <ion-toggle
+            id="scale.maximizeOnTimerStart"
+            justify="space-between"
+            alignment="start"
+            [checked]="settings().bluetooth_scale_maximize_on_start_timer"
+            (ionChange)="
+              editor.change({
+                bluetooth_scale_maximize_on_start_timer: $event.detail.checked,
+              })
+            "
+          >
+            <span class="field-label">{{
+              'SMART_SCALE_MAXIMIZE_ON_START_TIMER' | translate
+            }}</span>
+            <p class="bq-state">{{ 'DEVICES.MAXIMIZE_APPLIES' | translate }}</p>
+          </ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-toggle
+            id="scale.hideValueCards"
+            justify="space-between"
+            [checked]="settings().maximize_hide_value_cards_on_maximize_screen"
+            (ionChange)="
+              editor.change({
+                maximize_hide_value_cards_on_maximize_screen:
+                  $event.detail.checked,
+              })
+            "
+          >
+            {{ 'HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN' | translate }}
+          </ion-toggle>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
     <app-settings-scale-graphs [scrolling]="scrolling()" />
     <app-settings-graph-colors />
   `,

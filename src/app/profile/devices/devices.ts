@@ -57,6 +57,14 @@ export const DEVICE_KIND_TITLE: Readonly<Record<KnownDeviceKind, string>> = {
   [BluetoothTypes.TDS]: 'DEVICES.KIND.REFRACTOMETER',
 };
 
+/** The sign of each kind; a refractometer has none of its own yet. */
+export const DEVICE_KIND_ICON: Readonly<Record<KnownDeviceKind, string>> = {
+  [BluetoothTypes.SCALE]: 'beanconqueror-nodo-kitchen-scale',
+  [BluetoothTypes.PRESSURE]: 'beanconqueror-nodo-gauge',
+  [BluetoothTypes.TEMPERATURE]: 'beanconqueror-nodo-thermometer',
+  [BluetoothTypes.TDS]: 'beanconqueror-nodo-pipette',
+};
+
 /** The page of each of two scales, in the order they are set up. */
 export const SCALE_SETUP_PAGES: readonly DevicePage[] = ['waage-1', 'waage-2'];
 

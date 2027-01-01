@@ -303,6 +303,22 @@ describe('RangeNameDirective', () => {
       expect(liveRegion.heard).toEqual([]);
     });
 
+    it('says the end of a drag a busy browser hands on in one task, not that of a key after it', () => {
+      const step = (from: number, to: number) => {
+        fire('ionKnobMoveStart', from);
+        fire('ionInput', to);
+        fire('ionKnobMoveEnd', to);
+      };
+      range.dispatchEvent(new Event('pointerdown'));
+      step(80, 89);
+      expect(liveRegion.heard).toEqual(['89 %']);
+
+      range.dispatchEvent(new Event('pointerdown'));
+      range.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      step(89, 88);
+      expect(liveRegion.heard).toEqual(['89 %']);
+    });
+
     it('does not say the value again when the knob is let go where it was last said', async () => {
       await startDrag(80);
       fire('ionInput', 83);

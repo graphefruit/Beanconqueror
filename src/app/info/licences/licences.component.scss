@@ -1,15 +1,10 @@
-:host ion-card-content {
-  // The paragraphs of a text are HTML of its entry, out of reach of the styles
-  // of this page; the room between them comes from here.
+// The paragraphs of a text are HTML of its entry, out of reach of the styles of this
+// page; the room between them comes from here.
+.text {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--bq-space-3);
-  border-top: 1px solid var(--bq-border-subtle);
-  padding-top: var(--bq-space-3);
-}
-
-// The rows line up with the title of their card.
-:host ion-item {
-  --padding-start: var(--bq-gutter);
-  --padding-end: var(--bq-gutter);
+  border-bottom: 1px solid var(--bq-card-line);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-body);
 }

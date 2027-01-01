@@ -66,7 +66,7 @@ import {
 } from '../../../stores/settings/search-blocked-rules';
 import { openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import {
   KnownDeviceActions,
   KnownDeviceNames,
@@ -124,7 +124,7 @@ function knownScale(
   styleUrl: './devices.scss',
   imports: [
     TranslatePipe,
-    SectionTitleComponent,
+    SectionCardComponent,
     LiveWeightComponent,
     ChoiceRowComponent,
     ButtonHintComponent,
@@ -138,182 +138,181 @@ function knownScale(
   ],
   template: `
     @if (scale(); as s) {
-      <app-section-title>{{
-        'DEVICES.SECTION.CONNECTION' | translate
-      }}</app-section-title>
-      <ion-list class="bq-rows" inset>
-        <!-- The name is the title of the page; the card opens renaming and forgetting. -->
-        <ion-item
-          button
-          detail="true"
-          id="scale.setup.status"
-          aria-haspopup="dialog"
-          [attr.aria-label]="s.said"
-          (click)="openSheet()"
-        >
-          <ion-label class="ion-text-wrap">
-            <span class="scale-status">{{ s.line }}</span>&ngsp;
-            <p class="bq-state">
-              {{ 'KNOWN_DEVICES.RENAME_OR_FORGET' | translate }}
-            </p>
-          </ion-label>
-        </ion-item>
-        <!-- A scale alone is for everything: nothing to choose. -->
-        @if (!s.alone) {
+      <app-section-card
+        icon="bluetooth-outline"
+        [heading]="'DEVICES.SECTION.CONNECTION' | translate"
+      >
+        <ion-list class="bq-rows" inset>
+          <!-- The name is the title of the page; the card opens renaming and forgetting. -->
           <ion-item
             button
             detail="true"
-            id="scale.useFor"
+            id="scale.setup.status"
             aria-haspopup="dialog"
-            [attr.aria-label]="
-              ('SCALE_ROLE.USE_FOR' | translate) +
-              ', ' +
-              (s.roleKey | translate)
-            "
-            (click)="chooseRole()"
+            [attr.aria-label]="s.said"
+            (click)="openSheet()"
           >
             <ion-label class="ion-text-wrap">
-              {{ 'SCALE_ROLE.USE_FOR' | translate }}
-              <p class="bq-state bq-state--value">
-                {{ s.roleKey | translate }}
+              <span class="scale-status">{{ s.line }}</span>&ngsp;
+              <p class="bq-state">
+                {{ 'KNOWN_DEVICES.RENAME_OR_FORGET' | translate }}
               </p>
             </ion-label>
           </ion-item>
-        }
-        <ion-item>
-          <ion-toggle
-            id="scale.setup.stayConnected"
-            justify="space-between"
-            [checked]="s.values.stayConnected"
-            (ionChange)="
-              changeValues({ stay_connected: $event.detail.checked })
-            "
-          >
-            {{ 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE' | translate }}
-          </ion-toggle>
-        </ion-item>
-      </ion-list>
-      <div class="bq-btnline device-buttons">
-        @if (s.connected) {
-          <button
-            type="button"
-            class="device-pill bq-outline-pill bq-outline-pill-key"
-            id="scale.setup.disconnect"
-            (click)="disconnect()"
-          >
-            {{ 'DISCONNECT' | translate }}
-          </button>
-        } @else {
-          <button
-            type="button"
-            class="device-pill bq-outline-pill bq-outline-pill-key"
-            id="scale.setup.connect"
-            [attr.aria-disabled]="s.searching ? 'true' : null"
-            (click)="connect()"
-          >
-            {{ s.blocked?.button ?? 'CONNECT' | translate }}
-          </button>
-        }
-        <button
-          type="button"
-          class="device-pill bq-outline-pill bq-outline-pill-key"
-          aria-haspopup="dialog"
-          (click)="switchDevice()"
-        >
-          {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
-        </button>
-        @if (s.blocked?.settingsToo && access.settingsReachable()) {
-          <button
-            type="button"
-            class="bq-textlink"
-            id="scale.setup.openSettings"
-            (click)="openSettings()"
-          >
-            {{ 'SCAN_OPEN_SETTINGS' | translate }}
-          </button>
-        }
-      </div>
-      <!-- Only one scale is connected at a time. -->
-      @if (!s.alone && !s.connected) {
-        <app-button-hint
-          class="note connect-note"
-          button="scale.setup.connect"
-          [text]="'SCALE_ROLE.CONNECT_ONLY_ONE' | translate"
-        />
-      }
-      @if (s.connected) {
-        <!-- In a card, as on the page of one scale. -->
-        <div class="live-card">
-          <ion-list class="bq-rows" inset>
-            <app-live-weight role="listitem" />
-          </ion-list>
-        </div>
-      }
-
-      <app-section-title>{{
-        'DEVICES.SECTION.EXPERT' | translate
-      }}</app-section-title>
-      <ion-list class="bq-rows" inset>
-        <ion-item>
-          <ion-range
-            id="scale.setup.commandDelay"
-            labelPlacement="stacked"
-            [label]="'SMART_SCALE_COMMAND_DELAY' | translate"
-            [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate"
-            rangeUnit="ms"
-            [disabled]="scrolling()"
-            min="50"
-            max="1000"
-            step="1"
-            snaps="true"
-            #commandDelayRange="bqRange"
-            [appSaveOnRelease]="s.values.commandDelay"
-            (released)="changeValues({ command_delay: $event })"
-          >
-            <span slot="end" aria-hidden="true"
-              >{{ commandDelayRange.shown() }} ms</span
+          <!-- A scale alone is for everything: nothing to choose. -->
+          @if (!s.alone) {
+            <ion-item
+              button
+              detail="true"
+              id="scale.useFor"
+              aria-haspopup="dialog"
+              [attr.aria-label]="
+                ('SCALE_ROLE.USE_FOR' | translate) +
+                ', ' +
+                (s.roleKey | translate)
+              "
+              (click)="chooseRole()"
             >
-          </ion-range>
-        </ion-item>
-        @if (s.acaia) {
-          <ion-item>
-            <app-choice-row
-              controlId="scale.setup.acaiaConnectionMode"
-              [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate"
-              [valueLabel]="acaiaModeLabel() | translate"
-              (opened)="chooseAcaiaMode()"
-            />
-          </ion-item>
-          <ion-item lines="none">
-            <ion-label class="ion-text-wrap">
-              <p>{{ 'SMART_SCALE_ACAIA_CONNECTION_MODE_HINT' | translate }}</p>
-            </ion-label>
-          </ion-item>
-          @if (s.acaiaHeartbeatShown) {
-            <ion-item>
-              <ion-range
-                id="scale.setup.acaiaHeartbeat"
-                labelPlacement="stacked"
-                [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
-                [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
-                rangeUnit="ms"
-                [disabled]="scrolling()"
-                min="200"
-                max="1000"
-                step="1"
-                snaps="true"
-                #acaiaHeartbeatRange="bqRange"
-                [appSaveOnRelease]="s.values.acaiaHeartbeat"
-                (released)="changeValues({ acaia_heartbeat: $event })"
-              >
-                <span slot="end" aria-hidden="true"
-                  >{{ acaiaHeartbeatRange.shown() }} ms</span
-                >
-              </ion-range>
+              <ion-label class="ion-text-wrap">
+                {{ 'SCALE_ROLE.USE_FOR' | translate }}
+                <p class="bq-state bq-state--value">
+                  {{ s.roleKey | translate }}
+                </p>
+              </ion-label>
             </ion-item>
           }
+          <ion-item>
+            <ion-toggle
+              id="scale.setup.stayConnected"
+              justify="space-between"
+              [checked]="s.values.stayConnected"
+              (ionChange)="
+                changeValues({ stay_connected: $event.detail.checked })
+              "
+            >
+              {{ 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE' | translate }}
+            </ion-toggle>
+          </ion-item>
+        </ion-list>
+        <div class="bq-btnline device-buttons">
+          @if (s.connected) {
+            <button
+              type="button"
+              class="device-pill bq-outline-pill bq-outline-pill-key"
+              id="scale.setup.disconnect"
+              (click)="disconnect()"
+            >
+              {{ 'DISCONNECT' | translate }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="device-pill bq-outline-pill bq-outline-pill-key"
+              id="scale.setup.connect"
+              [attr.aria-disabled]="s.searching ? 'true' : null"
+              (click)="connect()"
+            >
+              {{ s.blocked?.button ?? 'CONNECT' | translate }}
+            </button>
+          }
+          <button
+            type="button"
+            class="device-pill bq-outline-pill bq-outline-pill-key"
+            aria-haspopup="dialog"
+            (click)="switchDevice()"
+          >
+            {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
+          </button>
+          @if (s.blocked?.settingsToo && access.settingsReachable()) {
+            <button
+              type="button"
+              class="bq-textlink"
+              id="scale.setup.openSettings"
+              (click)="openSettings()"
+            >
+              {{ 'SCAN_OPEN_SETTINGS' | translate }}
+            </button>
+          }
+        </div>
+        <!-- Only one scale is connected at a time. -->
+        @if (!s.alone && !s.connected) {
+          <app-button-hint
+            class="note connect-note"
+            button="scale.setup.connect"
+            [text]="'SCALE_ROLE.CONNECT_ONLY_ONE' | translate"
+          />
         }
-      </ion-list>
+      </app-section-card>
+      @if (s.connected) {
+        <app-section-card>
+          <app-live-weight />
+        </app-section-card>
+      }
+
+      <app-section-card
+        icon="settings-outline"
+        [heading]="'DEVICES.SECTION.EXPERT' | translate"
+      >
+        <ion-list class="bq-rows" inset>
+          <ion-item>
+            <ion-range
+              id="scale.setup.commandDelay"
+              labelPlacement="stacked"
+              [label]="'SMART_SCALE_COMMAND_DELAY' | translate"
+              [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate"
+              rangeUnit="ms"
+              [disabled]="scrolling()"
+              min="50"
+              max="1000"
+              step="1"
+              snaps="true"
+              #commandDelayRange="bqRange"
+              [appSaveOnRelease]="s.values.commandDelay"
+              (released)="changeValues({ command_delay: $event })"
+            >
+              <span slot="end" class="bq-figure" aria-hidden="true"
+                >{{ commandDelayRange.shown() }}<small> ms</small></span
+              >
+            </ion-range>
+          </ion-item>
+          @if (s.acaia) {
+            <ion-item>
+              <app-choice-row
+                controlId="scale.setup.acaiaConnectionMode"
+                [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate"
+                [valueLabel]="acaiaModeLabel() | translate"
+                [description]="
+                  'SMART_SCALE_ACAIA_CONNECTION_MODE_HINT' | translate
+                "
+                (opened)="chooseAcaiaMode()"
+              />
+            </ion-item>
+            @if (s.acaiaHeartbeatShown) {
+              <ion-item>
+                <ion-range
+                  id="scale.setup.acaiaHeartbeat"
+                  labelPlacement="stacked"
+                  [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
+                  [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
+                  rangeUnit="ms"
+                  [disabled]="scrolling()"
+                  min="200"
+                  max="1000"
+                  step="1"
+                  snaps="true"
+                  #acaiaHeartbeatRange="bqRange"
+                  [appSaveOnRelease]="s.values.acaiaHeartbeat"
+                  (released)="changeValues({ acaia_heartbeat: $event })"
+                >
+                  <span slot="end" class="bq-figure" aria-hidden="true"
+                    >{{ acaiaHeartbeatRange.shown() }}<small> ms</small></span
+                  >
+                </ion-range>
+              </ion-item>
+            }
+          }
+        </ion-list>
+      </app-section-card>
     } @else {
       <p class="note">{{ 'DEVICES.STATE.NONE' | translate }}</p>
     }

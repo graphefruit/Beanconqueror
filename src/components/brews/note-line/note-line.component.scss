@@ -2,6 +2,7 @@
 
 :host {
   --bq-sentence-figure: 1.2em;
+  --sign-size: var(--bq-space-6);
   --sign-room: 0px;
   display: flex;
   flex-wrap: wrap;
@@ -17,6 +18,8 @@
 }
 
 :host(.quiet) {
+  --sign-size: 1.25rem;
+  align-content: center;
   min-height: var(--bq-touch-target);
   color: var(--bq-text-secondary);
   font-size: var(--bq-type-caption);
@@ -24,14 +27,18 @@
 
 .sign {
   flex: none;
-  width: var(--bq-space-6);
-  height: var(--bq-space-6);
+  width: var(--sign-size);
+  height: var(--sign-size);
   color: var(--bq-text-secondary);
 }
 
+// At the first line of the words, and as large as they ask for.
 :host(.quiet) .sign {
-  width: calc(var(--bq-space-1) * 5);
-  height: calc(var(--bq-space-1) * 5);
+  align-self: flex-start;
+  margin-block-start: calc(
+    var(--bq-space-1) * 1.5 +
+      (1.35 * var(--bq-type-caption) - var(--sign-size)) / 2
+  );
 }
 
 :host(.warn) .sign {
@@ -39,7 +46,7 @@
 }
 
 :host(.signed) {
-  --sign-room: calc(var(--bq-space-6) + var(--bq-space-1) * 2.25);
+  --sign-room: calc(var(--sign-size) + var(--bq-space-1) * 2.25);
 }
 
 // All of it in the one colour that can be read there, so a line tells its key from the

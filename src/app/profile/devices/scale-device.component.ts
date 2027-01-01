@@ -29,6 +29,7 @@ import { BluetoothTypes } from '../../../classes/devices/types';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
@@ -59,10 +60,8 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep, openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import {
-  SectionHeadingsDirective,
-  SectionTitleComponent,
-} from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
+import { SectionHeadingsDirective } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { CompatibleDevicesLinkComponent } from './compatible-devices-link.component';
@@ -84,9 +83,10 @@ import { openScaleRoleSheet } from './scale-role-sheet.component';
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ControlDescriptionDirective,
     CompatibleDevicesLinkComponent,
     SaveOnReleaseDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,

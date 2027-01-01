@@ -1,4 +1,4 @@
-<app-section-title>{{ "GRAPH_COLORS" | translate }}</app-section-title>
+<app-section-card icon="color-palette-outline" [heading]="'GRAPH_COLORS' | translate">
 <ion-accordion-group class="bq-fold" appSectionHeadings [level]="3">
   @for (graph of graphs; track graph.key) {
   <ion-accordion [attr.value]="graph.key">
@@ -9,7 +9,7 @@
     <ion-list slot="content" class="bq-rows">
       @if (graph.sanremoOnly) {
       <ion-item lines="none">
-        <ion-label class="ion-text-wrap">
+        <ion-label class="bq-note ion-text-wrap">
           <p class="bq-state">{{ "SANREMO_YOU_EXCLUSIVE_METRIC_HINT" | translate }}</p>
         </ion-label>
       </ion-item>
@@ -33,3 +33,4 @@
   </ion-accordion>
   }
 </ion-accordion-group>
+</app-section-card>

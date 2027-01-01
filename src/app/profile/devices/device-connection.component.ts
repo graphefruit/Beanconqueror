@@ -23,6 +23,7 @@ import {
   deviceLine,
   shortId,
 } from '../../../stores/settings/known-device-rules';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DEVICE_SETTING_ID } from './devices';
@@ -40,6 +41,7 @@ import { DEVICE_SETTING_ID } from './devices';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './devices.scss',
   imports: [
+    SectionCardComponent,
     TranslatePipe,
     KnownDevicesComponent,
     IonList,
@@ -48,77 +50,81 @@ import { DEVICE_SETTING_ID } from './devices';
     IonButton,
   ],
   template: `
-    <ion-list class="bq-rows" inset>
-      @if (status(); as status) {
-        <ion-item>
-          <ion-label class="ion-text-wrap">
-            <span class="visually-hidden">{{ status.said }}</span>
-            <!-- One line, ending in "…"; the name is whole in the title and as said. -->
-            <span
-              class="device-name status-name bq-oneline"
-              aria-hidden="true"
-              [title]="status.name"
-              >{{ status.name }}</span
-            >
-            <p class="bq-state bq-state--value" aria-hidden="true">
-              {{ status.lead
-              }}<span class="bq-state-word">{{ status.word }}</span>
-            </p>
-          </ion-label>
-        </ion-item>
-        <!-- What else belongs to the connection, e.g. keeping it in the background. -->
-        <ng-content />
-      } @else {
-        <ion-item>
-          <ion-label class="ion-text-wrap">{{
-            'DEVICES.STATE.NONE' | translate
-          }}</ion-label>
-        </ion-item>
-      }
-    </ion-list>
-    <!-- Pills below the card, as on the page of one of two scales. -->
-    <div class="bq-btnline device-buttons">
-      @if (connection() === 'connected') {
-        <button
-          type="button"
-          class="device-pill device-connect bq-outline-pill bq-outline-pill-key"
-          [id]="settingId()"
-          (click)="devices.disconnect(kind())"
-        >
-          {{ 'DISCONNECT' | translate }}
-        </button>
-        <button
-          type="button"
-          class="device-pill bq-outline-pill bq-outline-pill-key"
-          aria-haspopup="dialog"
-          (click)="devices.connect(kind())"
-        >
-          {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
-        </button>
-      } @else if (connection() === 'saved') {
-        <button
-          type="button"
-          class="device-pill device-connect bq-outline-pill bq-outline-pill-key"
-          aria-haspopup="dialog"
-          [id]="settingId()"
-          (click)="devices.connect(kind())"
-        >
-          {{ 'CONNECT' | translate }}
-        </button>
-      } @else {
-        <!-- Nothing set up yet: connecting is the one thing to do here. -->
-        <ion-button
-          class="bq-primary device-connect"
-          color="accent"
-          aria-haspopup="dialog"
-          [id]="settingId()"
-          (click)="devices.connect(kind())"
-        >
-          {{ 'CONNECT' | translate }}
-        </ion-button>
-      }
-    </div>
-    <!-- What follows the pills, e.g. the live weight. -->
+    <app-section-card
+      icon="bluetooth-outline"
+      [heading]="'DEVICES.SECTION.CONNECTION' | translate"
+    >
+      <ion-list class="bq-rows" inset>
+        @if (status(); as status) {
+          <ion-item>
+            <ion-label class="ion-text-wrap">
+              <span class="visually-hidden">{{ status.said }}</span>
+              <!-- One line, ending in "…"; the name is whole in the title and as said. -->
+              <span
+                class="device-name status-name bq-oneline"
+                aria-hidden="true"
+                [title]="status.name"
+                >{{ status.name }}</span
+              >
+              <p class="bq-state bq-state--value" aria-hidden="true">
+                {{ status.lead
+                }}<span class="bq-state-word">{{ status.word }}</span>
+              </p>
+            </ion-label>
+          </ion-item>
+          <!-- What else belongs to the connection, e.g. keeping it in the background. -->
+          <ng-content />
+        } @else {
+          <ion-item>
+            <ion-label class="ion-text-wrap">{{
+              'DEVICES.STATE.NONE' | translate
+            }}</ion-label>
+          </ion-item>
+        }
+      </ion-list>
+      <div class="bq-btnline device-buttons">
+        @if (connection() === 'connected') {
+          <button
+            type="button"
+            class="device-pill device-connect bq-outline-pill bq-outline-pill-key"
+            [id]="settingId()"
+            (click)="devices.disconnect(kind())"
+          >
+            {{ 'DISCONNECT' | translate }}
+          </button>
+          <button
+            type="button"
+            class="device-pill bq-outline-pill bq-outline-pill-key"
+            aria-haspopup="dialog"
+            (click)="devices.connect(kind())"
+          >
+            {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
+          </button>
+        } @else if (connection() === 'saved') {
+          <button
+            type="button"
+            class="device-pill device-connect bq-outline-pill bq-outline-pill-key"
+            aria-haspopup="dialog"
+            [id]="settingId()"
+            (click)="devices.connect(kind())"
+          >
+            {{ 'CONNECT' | translate }}
+          </button>
+        } @else {
+          <!-- Nothing set up yet: connecting is the one thing to do here. -->
+          <ion-button
+            class="bq-primary device-connect"
+            color="accent"
+            aria-haspopup="dialog"
+            [id]="settingId()"
+            (click)="devices.connect(kind())"
+          >
+            {{ 'CONNECT' | translate }}
+          </ion-button>
+        }
+      </div>
+    </app-section-card>
+    <!-- What follows the card, e.g. the live weight. -->
     <ng-content select="[afterButtons]" />
     <app-known-devices [kind]="kind()" [quiet]="true" />
   `,
