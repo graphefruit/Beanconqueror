@@ -58,12 +58,10 @@
           </div>
         </div>
       }
+      @if (content.imported) {
+        <app-brew-source class="share-imported" [app]="content.imported" />
+      }
     </div>
-    @if (content.imported) {
-      <div class="share-imported">
-        {{ 'BREW_IMPORTED_FROM' | translate }} {{ content.imported }}
-      </div>
-    }
     <div class="share-rows" [class.share-rows-few]="fewRows() && !graphShown()">
       @for (row of rows(); track row.labelKey) {
         <div class="share-row" [class.share-row-wide]="row.wide">

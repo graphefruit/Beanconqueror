@@ -3835,6 +3835,14 @@
         "ALL_VERSIONS": "Alle Versionen",
         "OPENS_WEBSITE": "öffnet die Website"
     },
+    "TAKEOVER": {
+        "SOURCE": "Von {{app}}",
+        "SOURCE_ADDED": "Übernommen",
+        "OPENS": "öffnet {{host}}",
+        "DETAIL_OPEN_SOURCE_SCREEN_READER": "Von {{appName}}, {{deviceName}}, öffnet {{hostName}} im Browser",
+        "DETAIL_OPEN_SOURCE_WITHOUT_DEVICE_SCREEN_READER": "Von {{appName}}, übernommen, öffnet {{hostName}} im Browser",
+        "SHARE_IMAGE_SOURCE_SCREEN_READER": "Von der App {{appName}} übernommen"
+    },
     "UPDATE_TEXT_TITLE_TITLE": {
         "9.0.0": {
             "DESCRIPTION": [

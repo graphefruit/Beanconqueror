@@ -24,3 +24,9 @@
 .graph {
   display: block;
 }
+
+.source {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-label);
+  line-height: var(--bq-leading-body);
+}
