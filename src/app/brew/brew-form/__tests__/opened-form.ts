@@ -38,7 +38,7 @@ import { provideStandIn } from '../../../../test-utils/provide-stand-in';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
 import { BrewEntryState } from '../brew-entry-state';
-import { BrewFormSources } from '../brew-form-sources';
+import { BrewFormSources, type FormSources } from '../brew-form-sources';
 import { FormModal } from './form-modal';
 import { formSources } from './held-brew';
 import { PhotoFiles } from './photo-files';
@@ -161,6 +161,14 @@ export class OpenedForm<P> {
     return this.page.nativeElement as HTMLElement;
   }
 
+  /** Somebody has set something up meanwhile. */
+  public setUp(more: Partial<ReturnType<FormSources['choice']>>): void {
+    const { choice } = TestBed.inject(BrewFormSources);
+    (choice as WritableSignal<ReturnType<FormSources['choice']>>).update(
+      (before) => ({ ...before, ...more }),
+    );
+  }
+
   /** Gives the page the window of a phone, where a case measures. */
   public resize(width: number, height: number): void {
     Object.assign(this.element.style, {
@@ -218,11 +226,11 @@ export class OpenedForm<P> {
   /** The number that is typed under this name, whatever its unit is. */
   public number(name: string): HTMLInputElement {
     const fields = [...this.element.querySelectorAll('input')];
-    const found = fields.find(({ ariaLabel }) =>
-      ariaLabel?.startsWith(`${name},`),
-    );
+    const nameOf = ({ ariaLabel, labels }: HTMLInputElement) =>
+      ariaLabel ?? `${labels?.[0]?.textContent.trim()},`;
+    const found = fields.find((field) => nameOf(field).startsWith(`${name},`));
     if (!found) {
-      const names = fields.map(({ ariaLabel }) => ariaLabel).join('; ');
+      const names = fields.map(nameOf).join('; ');
       throw new Error(`There is no number "${name}", only ${names}`);
     }
     return found;

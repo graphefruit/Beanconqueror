@@ -358,8 +358,7 @@ describe('BeansDetailComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-bean-rest'),
     );
 
-    expect(rest).toContain('empty');
-    expect(rest).not.toContain(' of 1,000');
+    expect(rest).toBe('0 g of 1,000 g · empty');
   });
 
   it('shows each variety of a blend as a line with its share', async () => {

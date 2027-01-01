@@ -4,6 +4,12 @@ import { ThumbnailService } from '../../../../../services/thumbnail/thumbnail.se
 import { UIFileHelper } from '../../../../../services/uiFileHelper';
 import { accessibleName } from '../../../../../test-utils/accessible-name';
 import { DrawnPart } from '../../../../../test-utils/drawn-part';
+import {
+  NICHE,
+  ONE_BEAN,
+  SANREMO,
+  TWO_BEANS,
+} from '../../head/__tests__/example-choices';
 import type { Told } from '../../told';
 import { BrewPlateComponent } from '../brew-plate.component';
 import type { GrindView } from '../grind-view';
@@ -17,15 +23,6 @@ import {
   missing,
   WATER,
 } from './example-recipes';
-import {
-  COMANDANTE,
-  DATERRA,
-  GESHA,
-  KIAMBU,
-  NICHE,
-  SANREMO,
-  SWITCH,
-} from './example-strip';
 
 @Component({
   imports: [BrewPlateComponent],
@@ -37,9 +34,7 @@ import {
   ],
   template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
     <app-brew-plate
-      [beans]="beans()"
-      [method]="method()"
-      [mill]="mill()"
+      [choices]="choices()"
       [grind]="grind()"
       [recipe]="recipe()"
       [locked]="locked()"
@@ -51,9 +46,7 @@ class HostComponent {
   public readonly plate = viewChild.required(BrewPlateComponent);
   public readonly width = signal(390);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
-  public readonly beans = signal([DATERRA]);
-  public readonly method = signal(SANREMO);
-  public readonly mill = signal(NICHE);
+  public readonly choices = signal(ONE_BEAN);
   public readonly grind = signal<GrindView | undefined>(NUMBER);
   public readonly recipe = signal<RecipeView>(ESPRESSO);
   public readonly locked = signal(false);
@@ -73,7 +66,7 @@ describe('BrewPlateComponent', () => {
   });
   afterEach(() => page.close());
 
-  const choices = () => page.all<HTMLButtonElement>('.choice');
+  const choices = () => page.all<HTMLButtonElement>('app-brew-choice button');
   const colourOf = (part: string, name: 'backgroundColor' | 'borderBottom') =>
     getComputedStyle(page.find(part))[name];
 
@@ -90,7 +83,7 @@ describe('BrewPlateComponent', () => {
   });
 
   it('is read from what is brewed over the grind size to the recipe', () => {
-    const rows = ['app-brew-strip', 'app-grind-row', 'app-recipe-row'];
+    const rows = ['app-brew-choices', 'app-grind-row', 'app-recipe-row'];
     expect(page.all(rows.join()).map((row) => row.localName)).toEqual(rows);
     const [strip, grind, recipe] = rows.map((row) => page.place(row));
     expect(strip.top).toBe(6);
@@ -115,8 +108,8 @@ describe('BrewPlateComponent', () => {
   });
 
   it('sets the recipe apart by a line, unless a box with an edge of its own stands there', async () => {
-    const [line, recipe] = ['.line', 'app-recipe-row'].map((part) =>
-      page.place(part),
+    const [line, recipe] = ['.bq-on-head > .line', 'app-recipe-row'].map(
+      (part) => page.place(part),
     );
     expect(line.bottom - line.top).toBe(1);
     expect(line.top - page.place('app-grind-row').bottom).toBe(5);
@@ -124,9 +117,8 @@ describe('BrewPlateComponent', () => {
 
     page.host.grind.set(undefined);
     await page.drawn();
-    expect(page.place('.line').top - page.place('app-brew-strip').bottom).toBe(
-      9,
-    );
+    // Nothing is left that it could set apart.
+    expect(page.find('.bq-on-head > .line').getClientRects().length).toBe(0);
 
     for (const recipe of [
       { ...ESPRESSO, dose: missing(DOSE) },
@@ -135,18 +127,8 @@ describe('BrewPlateComponent', () => {
     ]) {
       page.host.recipe.set(recipe);
       await page.drawn();
-      expect(page.all('.line')).toEqual([]);
+      expect(page.all('.bq-on-head > .line')).toEqual([]);
     }
-  });
-
-  it('names the grinder beside its picture only where no grind size does', async () => {
-    page.host.mill.set(COMANDANTE);
-    await page.drawn();
-    expect(choices().length).toBe(2);
-
-    page.host.grind.set(undefined);
-    await page.drawn();
-    expect(accessibleName(choices()[2])).toContain('Comandante C40');
   });
 
   it('locks the choices in a shot, while each number can still be typed', async () => {
@@ -154,15 +136,14 @@ describe('BrewPlateComponent', () => {
     await page.drawn();
 
     for (const choice of choices()) {
-      choice.click();
+      expect(choice.ariaDisabled).toBe('true');
     }
-    expect(page.host.told).toEqual([]);
-    const [dose] = page.all<HTMLInputElement>('app-recipe-row input');
-    expect(dose.readOnly).toBeFalse();
-    dose.focus();
-    dose.value = '17';
-    dose.dispatchEvent(new Event('input'));
-    dose.blur();
+    const weight = page.find<HTMLInputElement>('app-cell input');
+    expect(weight.readOnly).toBeFalse();
+    weight.focus();
+    weight.value = '17';
+    weight.dispatchEvent(new Event('input'));
+    weight.blur();
     expect(page.host.told).toEqual([
       { do: 'enter', field: 'grind_weight', text: '17' },
     ]);
@@ -182,8 +163,7 @@ describe('BrewPlateComponent', () => {
   });
 
   it('has room for long names and two beans on any phone, and with large text', async () => {
-    page.host.beans.set([GESHA, KIAMBU]);
-    page.host.method.set(SWITCH);
+    page.host.choices.set(TWO_BEANS);
     page.host.recipe.set(FILTER);
     page.host.grind.set(undefined);
     for (const [width, textSize] of [
@@ -193,11 +173,8 @@ describe('BrewPlateComponent', () => {
       [320, 200],
     ] as const) {
       await page.resize(width, textSize);
-      expect(choices().length).toBe(3);
       const outside = page
-        .all(
-          '.thing, .stock, .pictures, .line, app-recipe-row *:not(.visually-hidden, input)',
-        )
+        .all('.rows, .line, app-recipe-row *:not(.visually-hidden, input)')
         .map((part) => page.place(part))
         .filter(
           ({ from, to }) => to > from && (from < 11.5 || to > width - 11.5),

@@ -19,7 +19,8 @@ const NEW_TOUCH = ['pointerdown', 'touchstart'];
 
 /**
  * A long press of the time of the platform, or the context menu key
- * or Shift+F10 on a keyboard, which ask for the same menu.
+ * or Shift+F10 on a keyboard, which ask for the same menu. A button on the host with
+ * `data-own-press` is pressed for itself, however long.
  */
 @Directive({
   selector: '[long-press]',
@@ -31,8 +32,7 @@ export class LongPressDirective implements OnInit {
 
   private timerSub: Subscription;
 
-  @Output('long-press') public longPress: EventEmitter<any> =
-    new EventEmitter();
+  @Output('long-press') public longPress = new EventEmitter<any>();
 
   /**
    * Lifting the finger after a long press still ends in a click where the
@@ -62,6 +62,9 @@ export class LongPressDirective implements OnInit {
     element.addEventListener(
       'touchstart',
       (ev) => {
+        if ((ev.target as Element).closest?.('[data-own-press]')) {
+          return;
+        }
         this.timerSub = timer(this.time()).subscribe(() =>
           this.emitLongPress(ev),
         );

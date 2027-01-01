@@ -23,7 +23,11 @@ export interface ShownMachine {
   /** What is special to it; undefined for no machine, and for one of a later version. */
   readonly face?: Partial<MachineFace<unknown>>;
   /** How it stands, in the words of the sheet of the devices; undefined while nobody looks for it. */
-  readonly stands?: { readonly state: string; readonly warn: boolean };
+  readonly stands?: {
+    readonly state: string;
+    readonly warn: boolean;
+    readonly isOn?: boolean;
+  };
   readonly methodName: string;
   /** A stored brew as it was made: what it has chosen can be put right. */
   readonly isAsStored: boolean;

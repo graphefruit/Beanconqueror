@@ -27,6 +27,7 @@
 
 .pill,
 .more,
+.symbol,
 .heart {
   display: inline-flex;
   align-items: center;
@@ -34,7 +35,8 @@
   box-sizing: border-box;
 }
 
-.more {
+.more,
+.symbol {
   flex: none;
   // Round at every text size, the dots at most 1.5 times their 22.
   width: var(--bq-touch-target);
@@ -53,19 +55,14 @@
   margin-inline-start: auto;
 }
 
-// The heart as it stood in the head: no ring, 28 wide; its touch
-// target reaches 44 into the gaps beside it.
+// Without a ring.
 .heart {
   flex: none;
-  width: 28px;
+  width: var(--bq-touch-target);
   height: var(--bq-touch-target);
   padding: 0;
   border: 0;
   color: var(--bq-heart);
-
-  &::after {
-    inset-inline: calc(-1 * var(--bq-space-2));
-  }
 
   ion-icon {
     font-size: 1.375rem;
@@ -73,16 +70,99 @@
   }
 }
 
+// The row to all details, right above the keys.
+.details {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-2);
+  min-height: var(--bq-row-height);
+  margin-block-end: calc(-1 * var(--bq-space-2));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    font-size: 1.2em;
+    color: var(--bq-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+// A bar with a red key: its words share the line, a symbol before a word is 20.
+.filled {
+  .pill {
+    flex: 1 1 auto;
+    gap: var(--bq-space-2);
+    // No more, or "Nachkaufen" and "Auftauen" take two lines on a phone 390 wide.
+    padding-inline: var(--bq-space-2);
+
+    ion-icon {
+      flex: none;
+      font-size: 1.25rem;
+      color: inherit;
+    }
+  }
+
+  .end {
+    flex: 1 1 auto;
+  }
+
+  .more,
+  .symbol {
+    --more-icon: min(1.25rem, 30px);
+  }
+
+  .bq-primary {
+    border-color: transparent;
+    background: var(--bq-action-primary);
+    color: var(--bq-action-primary-contrast);
+
+    &:active {
+      background: var(--bq-action-primary-shade);
+    }
+  }
+}
+
+// A phone 320 wide, and a wider one with larger text: no room for more than the words.
+@container (width < 18.0625em) {
+  .filled {
+    gap: calc(var(--bq-space-1) * 1.5);
+
+    .end {
+      gap: inherit;
+    }
+
+    .symbol,
+    .pill ion-icon {
+      display: none;
+    }
+  }
+}
+
 // Large text (from about 150 % at 320 pt): "Edit" over the full width, the
 // main action and "…" below it.
 @container (max-width: 12.5em) {
-  .actions > .pill:first-child {
+  .actions > .pill:first-child,
+  .filled > .pill {
     flex-basis: 100%;
   }
 
   // With the heart, "Edit" fills the rest of the first line beside it.
   .actions > .heart + .pill {
-    flex: 1 0 calc(100% - 28px - var(--bq-space-2));
+    flex: 1 0 calc(100% - var(--bq-touch-target) - var(--bq-space-2));
   }
 
   .end .pill {

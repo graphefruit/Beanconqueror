@@ -68,14 +68,8 @@ describe('the recipe on the plate', () => {
   it('leads an espresso from its dose to the weight that ends the shot', () => {
     const { dose, target, beside, ratio, way } = recipeView(facts());
 
-    expect(dose).toEqual(
-      jasmine.objectContaining({
-        field: 'grind_weight',
-        text: '18',
-        unit: 'g',
-        fromScale: 'A11Y.SET_GRIND_DOSE_FROM_SCALE',
-      }),
-    );
+    // That stands with its bean until the shot is over.
+    expect(dose).toBeUndefined();
     expect(target).toEqual({
       label: 'PREPARATION_MACHINE_STOP_AT_WEIGHT',
       short: 'BREW_PLATE.STOP',
@@ -121,12 +115,12 @@ describe('the recipe on the plate', () => {
     const answered = (answer: Partial<FieldView>) => {
       const water = view('brew_quantity', '250', { ...WEIGHED, ...answer });
       const views = new Map([...FILTER, water]);
-      const { dose, target } = recipeView(facts({ views, target: 'water' }));
-      return [dose, target].map(({ scaleShows, taken }) => scaleShows ?? taken);
+      const { target } = recipeView(facts({ views, target: 'water' }));
+      return target?.scaleShows ?? target?.taken;
     };
 
-    expect(answered({ scaleShows: '0 g' })).toEqual([undefined, '0 g']);
-    expect(answered({ taken: 3 })).toEqual([undefined, 3]);
+    expect(answered({ scaleShows: '0 g' })).toBe('0 g');
+    expect(answered({ taken: 3 })).toBe(3);
   });
 
   it('has nothing to lead to where only a tap ends an espresso', () => {
@@ -198,8 +192,8 @@ describe('the recipe on the plate', () => {
       return recipeView(now, asksForAll(now, wasAsked));
     };
 
-    it('asks for grind size, dose and target side by side', () => {
-      const { grind, dose, beside } = row({ views: EMPTY });
+    it('asks for grind size and target side by side', () => {
+      const { grind, target, beside } = row({ views: EMPTY });
       expect(grind).toEqual(
         jasmine.objectContaining({
           field: 'grind_size',
@@ -207,7 +201,7 @@ describe('the recipe on the plate', () => {
           inWords: true,
         }),
       );
-      expect([dose?.text, dose?.inWords]).toEqual(['', undefined]);
+      expect([target?.text, target?.inWords]).toEqual(['', undefined]);
       // It has a place of its own in the card of the recipe then.
       expect(beside).toBeUndefined();
     });
@@ -239,12 +233,10 @@ describe('the recipe on the plate', () => {
   });
 
   it('asks a brew that is missing something beside earlier ones where each number stands', () => {
-    const views = new Map([...FIELDS, view('grind_weight', '')]);
-
-    const { grind, dose } = recipeView(facts({ views }));
+    const { grind, target } = recipeView(facts({ stop: 0 }));
 
     expect(grind).toBeUndefined();
-    expect(dose?.text).toBe('');
+    expect(target?.text).toBe('');
   });
 });
 

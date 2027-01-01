@@ -165,6 +165,10 @@ test('a user is told when the photo picker fails', async ({ page, native }) => {
 test.describe('a bean with a photo', () => {
   /** Shows the bean with the photo as the only card and returns the card. */
   async function startWithPhoto(page: Page, baseURL: string | undefined) {
+    // The compact view, as delivered, has no picture.
+    await page.addInitScript(() =>
+      localStorage.setItem('CARD_LEVEL_BEANS', 'standard'),
+    );
     const data = await startWithBeans(page, {
       photoUrl: `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
     });

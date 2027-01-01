@@ -65,6 +65,7 @@ const NO_VALUE = '–';
     '[class.words]': 'words()',
     '[class.note-field]': 'multiline()',
     '[class.beside]': 'beside()',
+    '[class.flat]': 'flat()',
     '(click)': 'focusField($event)',
   },
 })
@@ -122,6 +123,8 @@ export class CellComponent {
   public readonly wide = input(false);
   /** A single value as a row without a box: the label at the start, the value at the end. */
   public readonly beside = input(false);
+  /** Alone in its row: a low box with the name before the value. */
+  public readonly flat = input(false);
   /** Filled in by an import; the label carries a tick, said as "recognised". */
   public readonly recognised = input(false);
   /** Suggestions while typing; none without. */

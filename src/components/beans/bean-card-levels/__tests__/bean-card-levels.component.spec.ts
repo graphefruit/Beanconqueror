@@ -198,7 +198,7 @@ describe('BeanCardLevelsComponent', () => {
       `${de.BEAN_DATA_ROASTER} ${de.BEAN_CARD_LEVELS_FIXED_SUBLINE}`,
     );
     expect(shown(element, 'country')).toBe(
-      `${de.BEAN_DATA_COUNTRY} ${de.BEAN_CARD_LEVELS_FIXED_SUBLINE}`,
+      `${de.BEAN_DATA_COUNTRY} ${de.BEAN_CARD_LEVELS_FIXED}`,
     );
     expect(shown(element, 'weight')).toBe(
       `${de.BEAN_SORT_WEIGHT_REMAINING} ${de.BEAN_CARD_LEVELS_FIXED_BAR}`,
