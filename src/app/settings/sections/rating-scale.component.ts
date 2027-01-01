@@ -186,7 +186,7 @@ interface Lowering {
       --padding-end: calc(var(--bq-space-1) * 2.5);
       flex: 1 1 0;
       min-width: fit-content;
-      min-height: var(--bq-touch-target);
+      min-height: max(var(--bq-touch-target), 1.75rem);
       font-size: var(--bq-type-group);
     }
   `,
