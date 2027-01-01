@@ -25,6 +25,7 @@ import { HeaderButtonComponent } from '../../../../components/header/header-butt
 import { IConnectedMillDevice } from '../../../../interfaces/mill/iConnectedMillDevice';
 import { IMill } from '../../../../interfaces/mill/iMill';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { GrinderConnection } from '../../../../services/coffeeBluetoothDevices/grinder-connection';
 import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -127,10 +128,12 @@ export class GrinderScreen {
       inModal = false,
       route = {},
       brewsOfPlain = 0,
+      phone = 'ios',
     }: {
       inModal?: boolean;
       route?: { uuid?: string; from?: string };
       brewsOfPlain?: number;
+      phone?: 'ios' | 'android';
     } = {},
   ): Promise<void> {
     installFakeClock();
@@ -139,7 +142,10 @@ export class GrinderScreen {
     this.toast.showActionToast.and.resolveTo(false);
     this.toast.showUndoToast.and.resolveTo(false);
     TestBed.configureTestingModule({
-      providers: this.providers(inModal, route),
+      providers: [
+        ...this.providers(inModal, route),
+        { provide: Platform, useValue: fakePlatform(phone) },
+      ],
     });
     this.db.values.set(
       'MILL',
@@ -160,9 +166,12 @@ export class GrinderScreen {
       GRINDER: {
         OWNED_BY: 'belongs to {{name}}',
         OWN_NAME: 'from the grinder: {{name}}',
+        NAME_CONNECTED: '{{millName}} · here',
+        MODEL_SCALE: 'µm, {{min}} to {{max}}',
       },
       MILL_DETAIL_SPEED_RANGE: '{{min}}–{{max}} rpm',
       MILL_SCALE_SUMMARY_MICRON: 'µm {{min}} to {{max}}',
+      MILL_SCALE_SUMMARY_CLICKS: 'clicks {{min}} to {{max}}',
     });
     translate.use('en');
   }
@@ -210,7 +219,6 @@ export class GrinderScreen {
     route: { uuid?: string; from?: string },
   ): Provider[] {
     return [
-      { provide: Platform, useValue: fakePlatform('ios') },
       {
         provide: LocalNetworkAccess,
         useValue: { openSettings: this.openSettings },
@@ -302,6 +310,13 @@ export class GrinderScreen {
   public async forgetElsewhere(uuid: string): Promise<void> {
     await TestBed.inject(MillCommands).forgetGrinder(uuid);
     await this.go();
+  }
+
+  /** The user takes the access back in the settings; Android shows no question any more. */
+  public forbidBluetooth(): void {
+    const bluetooth = TestBed.inject(CoffeeBluetoothDevicesService);
+    spyOn(bluetooth, 'hasBluetoothPermission').and.resolveTo(false);
+    spyOn(bluetooth, 'permissionAskable').and.resolveTo(false);
   }
 
   /** The app connects its saved devices after the start. */

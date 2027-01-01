@@ -74,16 +74,19 @@ export function hasMicronScale(mill: Mill): boolean {
 
 /**
  * That speed and bean feed only go to the grinder while it is on N, for those
- * that `mill` has; '' where it has neither. `takesValues` is what the connected
+ * that `mill` has; undefined where it has neither. `takesValues` is what the connected
  * grinder tells: false while a preset is chosen on it.
  */
 export function neutralNote(
   mill: Mill,
   takesValues: boolean | undefined,
-): { readonly key: string; readonly isWaiting: boolean } {
+): { readonly key: string; readonly isWaiting: boolean } | undefined {
   const isWaiting = takesValues === false;
   const speed = mill.has_adjustable_speed === true;
   const feed = hasAdjustableFeed(mill);
+  if (!speed && !feed) {
+    return undefined;
+  }
   const keyOf = (): string => {
     if (speed && feed) {
       return isWaiting
@@ -95,12 +98,9 @@ export function neutralNote(
         ? 'GRINDER_SYNC.WAITS_FOR_N_SPEED'
         : 'GRINDER.ONLY_ON_N_SPEED';
     }
-    if (feed) {
-      return isWaiting
-        ? 'GRINDER_SYNC.WAITS_FOR_N_FEED'
-        : 'GRINDER.ONLY_ON_N_FEED';
-    }
-    return '';
+    return isWaiting
+      ? 'GRINDER_SYNC.WAITS_FOR_N_FEED'
+      : 'GRINDER.ONLY_ON_N_FEED';
   };
   return { key: keyOf(), isWaiting };
 }

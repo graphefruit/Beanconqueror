@@ -122,6 +122,15 @@ describe('GrinderPage', () => {
     });
   });
 
+  it('keeps in the bar what rolls away: the name, and that it is connected', async () => {
+    await open();
+    const running = () =>
+      screen.element.querySelector('.running').textContent.trim();
+    expect(running()).toBe('Kitchen');
+    await screen.press('CONNECT');
+    expect(running()).toBe('Kitchen · here');
+  });
+
   describe('the line below a value', () => {
     const OFF = 'GRINDER.OFF_AT_MILL';
     const THERE = 'GRINDER.GOES_THERE';
@@ -187,6 +196,16 @@ describe('GrinderPage', () => {
       await screen.press('DISCONNECT');
       expect(screen.shows('GRINDER.ONLY_ON_N_BOTH')).toBeTrue();
       expect(screen.element.querySelector('.waits')).toBeNull();
+    });
+
+    it('says nothing of N where neither speed nor bean feed goes there', async () => {
+      screen.radio.preset = 1;
+      await connected({
+        has_adjustable_speed: false,
+        has_adjustable_feed: false,
+      });
+      expect(standing()).toBe('GRINDER.CONNECTED');
+      expect(screen.element.querySelector('.waits, .how')).toBeNull();
     });
   });
 
@@ -274,6 +293,7 @@ describe('GrinderPage', () => {
 
     it('closes its dialog over a brew, which no link can leave', async () => {
       await open({}, { inModal: true }, { uuid: MOTTO, from: 'brew' });
+      expect(screen.text).toMatch(/GRINDER\.TROUBLE_HINT_TIPS\b/);
       await screen.press('GRINDER.TROUBLE');
       expect(screen.shows('GRINDER.TIP_AGAIN')).toBeTrue();
       expect(screen.element.querySelector('app-device-log-link')).toBeNull();

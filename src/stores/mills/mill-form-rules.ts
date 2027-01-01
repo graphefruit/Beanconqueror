@@ -241,6 +241,7 @@ export function scaleExample(
 export function scaleSummary(
   scale: IGrindScale,
   language: string,
+  grouping = false,
 ): TranslatedText {
   const kind =
     scale.kind === 'clicks' && scale.rc ? 'RED_CLIX' : scale.kind.toUpperCase();
@@ -255,7 +256,7 @@ export function scaleSummary(
   }
   const step = scale.step ?? 1;
   const text = (value: number) =>
-    numberText(value, language, { max: stepDecimals(step), grouping: false });
+    numberText(value, language, { max: stepDecimals(step), grouping });
   const range = { min: text(scale.min ?? 0), max: text(scale.max ?? 0) };
   return step === 1
     ? { key: `MILL_SCALE_SUMMARY_${kind}`, params: range }

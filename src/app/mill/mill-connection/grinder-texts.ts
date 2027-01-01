@@ -94,8 +94,12 @@ export function modelChanges(
 ): ModelChange[] {
   const taken = takenModel(mill, id);
   const scaleText = (one: Pick<Mill, 'grind_scale'>) => {
-    const scale = scaleSummary(grindScaleOf(one), language);
-    return t(scale.key, scale.params);
+    // The speed stands below it, so its thousands are to read the same.
+    const { key, params } = scaleSummary(grindScaleOf(one), language, true);
+    return t(
+      key === 'MILL_SCALE_SUMMARY_MICRON' ? 'GRINDER.MODEL_SCALE' : key,
+      params,
+    );
   };
   const onOff = (isOn: boolean) =>
     t(isOn ? 'MILL_DETAIL_ON' : 'MILL_DETAIL_OFF');

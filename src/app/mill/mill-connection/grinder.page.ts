@@ -39,6 +39,7 @@ import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
@@ -190,6 +191,12 @@ export class GrinderPage implements OnInit {
         : undefined;
     return problem && this.access.told(problem);
   });
+  /** In the bar once the head has rolled away, with what would be out of sight then. */
+  protected readonly runningName = computed(() =>
+    this.standing() === 'connected'
+      ? this.text('GRINDER.NAME_CONNECTED', { millName: this.millName() })
+      : this.millName(),
+  );
   protected readonly word = computed(() => this.standingTexts().word);
   private readonly standingTexts = computed(() => {
     const standing = this.standing();
@@ -254,6 +261,10 @@ export class GrinderPage implements OnInit {
     'GRINDER.TIP_OTHER_APP',
     'GRINDER.TIP_AGAIN',
   ];
+  protected readonly troubleHint = this.inModal
+    ? 'GRINDER.TROUBLE_HINT_TIPS'
+    : 'GRINDER.TROUBLE_HINT';
+  protected readonly largeText = largeTextOfApp();
   protected readonly troubleShown = signal(false);
 
   protected readonly head = viewChild(DetailHeadComponent);

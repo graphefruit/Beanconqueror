@@ -5,7 +5,7 @@
     [class.bq-head-goes-on]="!head()?.rolled()"
     [title]="'GRINDER.SETTINGS' | translate"
     [rolled]="head()?.rolled()"
-    [runningName]="millName()"
+    [runningName]="runningName()"
     (runningPressed)="toTop()"
   >
     <app-header-button
@@ -79,7 +79,7 @@
                 />
                 <p>{{ note.key | translate }}</p>
               </div>
-            } @else if (note.key) {
+            } @else {
               <p class="how below">{{ note.key | translate }}</p>
             }
           }
@@ -136,11 +136,11 @@
         </button>
       </app-detail-group>
 
-      <section class="bq-section-card trouble">
+      <section class="bq-section-card trouble" [class.bq-large]="largeText()">
         <app-more-row
           label="GRINDER.TROUBLE"
           controls="grinder-trouble"
-          [summary]="['GRINDER.TROUBLE_HINT' | translate]"
+          [summary]="[troubleHint | translate]"
           [(expanded)]="troubleShown"
         />
         @if (troubleShown()) {

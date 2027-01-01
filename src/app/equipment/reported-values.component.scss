@@ -13,6 +13,11 @@
   margin: 0;
 }
 
+// Below a sentence there is as much room as its page asks for.
+.entry:has(> .hint) {
+  padding-block-end: var(--report-hint-end, var(--bq-space-3));
+}
+
 .value {
   color: var(--bq-text-secondary);
   --bq-sentence-figure-color: var(--bq-text-primary);

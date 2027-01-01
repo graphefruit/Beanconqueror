@@ -10,6 +10,11 @@ ion-content {
     var(--bq-gutter) var(--bq-space-4);
 }
 
+// Every value has its sentence, which ends as far off the line as a section off its card.
+app-reported-values {
+  --report-hint-end: var(--bq-section-after);
+}
+
 // How it stands: a full dot or a ring before its word.
 .standing {
   display: inline-flex;
@@ -59,6 +64,10 @@ ion-content {
     gap: var(--bq-space-2);
     width: 100%;
 
+    &:not(.main, .quiet) {
+      border-color: var(--bq-text-secondary);
+    }
+
     &.main {
       border-color: transparent;
       background: var(--bq-action-primary);
@@ -88,6 +97,7 @@ ion-content {
 .rename > .arrow {
   align-self: flex-start;
   height: 1.3rem;
+  font-size: 1.25rem;
 }
 
 .title {
@@ -138,6 +148,7 @@ ion-content {
 
   app-more-row {
     --more-row-inset: var(--bq-section-pad);
+    --more-row-summary-max: 2rem;
     --bq-type-body: var(--bq-type-caption);
     font-size: inherit;
     font-weight: 600;
@@ -147,11 +158,14 @@ ion-content {
 // Between the edges of the tips, as a part of them.
 .log {
   margin-inline: var(--bq-section-pad);
+  --device-log-weight: 500;
   border-block-start: 1px solid var(--bq-card-line);
 
   ion-list {
     --bq-section-pad: 0px;
     --bq-type-micro: var(--bq-type-caption);
+    // The arrow of such a row reaches that far over the end of its words.
+    padding-inline-end: calc(var(--bq-space-1) * 1.5);
   }
 }
 

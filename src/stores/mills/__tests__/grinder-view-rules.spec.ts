@@ -78,7 +78,7 @@ describe('grinder-view-rules', () => {
   }
 
   it('says nothing of N where neither goes there', () => {
-    expect(neutralNote(mill(), true)?.key).toBe('');
-    expect(neutralNote(mill(), false)?.key).toBe('');
+    expect(neutralNote(mill(), true)).toBeUndefined();
+    expect(neutralNote(mill(), false)).toBeUndefined();
   });
 });
