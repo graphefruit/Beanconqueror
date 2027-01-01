@@ -4,6 +4,7 @@ import {
   computed,
   input,
   output,
+  signal,
 } from '@angular/core';
 
 import { IonIcon, IonSpinner } from '@ionic/angular';
@@ -14,6 +15,7 @@ import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
 import { StandingComponent } from '../../../components/ui/standing/standing.component';
 import { DeviceConnection } from '../../../stores/settings/device-rules';
+import { shownLevel } from '../../settings/group/section-title.component';
 
 /** A button on the head of a device; its text is translated. */
 export interface DeviceKey {
@@ -44,9 +46,14 @@ export interface DeviceKey {
   ],
   styleUrl: './device-head.component.scss',
   template: `
-    <app-detail-head keepsLead [name]="name()" [lines]="[details()]">
+    <app-detail-head
+      keepsLead
+      [level]="level()"
+      [name]="name()"
+      [lines]="[details()]"
+    >
       <span bqLead class="tile" [attr.data-state]="state()"
-        ><ion-icon [name]="icon()"
+        ><ion-icon aria-hidden="true" [name]="icon()"
       /></span>
       @if (word()) {
         <app-standing bqRating [on]="isConnected()" [word]="word()" />
@@ -122,4 +129,6 @@ export class DeviceHeadComponent {
   public readonly rolled = rollsAwayUnderBar(this).rolled;
   public readonly isConnected = computed(() => this.state() === 'connected');
   protected readonly large = largeTextOfApp();
+  /** In a pane its name is a heading below the title there. */
+  protected readonly level = shownLevel(signal(2));
 }

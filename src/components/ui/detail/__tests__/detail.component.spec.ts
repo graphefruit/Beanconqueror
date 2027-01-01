@@ -71,7 +71,10 @@ class PageHostComponent {}
 @Component({
   imports: [DetailHeadComponent],
   providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
-  template: `<app-detail-head name="Kiambu AA" />`,
+  template: `<app-detail-head name="Kiambu AA" /><app-detail-head
+      name="Acaia Lunar"
+      [level]="3"
+    />`,
 })
 class PaneHostComponent {}
 
@@ -171,15 +174,19 @@ describe('detail building blocks', () => {
     expect(head.classList).not.toContain('bare');
   });
 
-  it('makes the name a heading below the title of a pane that its page stands in', async () => {
+  it('heads the detail beside a list with its name, and only a page with a title above it one level lower', async () => {
     const fixture = TestBed.createComponent(PaneHostComponent);
     await fixture.whenStable();
-    const name = (fixture.nativeElement as HTMLElement).querySelector(
+    const names = (fixture.nativeElement as HTMLElement).querySelectorAll(
       'app-detail-head .name',
     );
 
-    expect(name.tagName).toBe('H3');
-    expect(name.textContent.trim()).toBe('Kiambu AA');
+    expect(
+      [...names].map((name) => [name.tagName, name.textContent.trim()]),
+    ).toEqual([
+      ['H2', 'Kiambu AA'],
+      ['H3', 'Acaia Lunar'],
+    ]);
   });
 
   it('keeps no place for marks that there are none of', async () => {

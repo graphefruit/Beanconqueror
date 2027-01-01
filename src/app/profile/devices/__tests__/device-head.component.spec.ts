@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { DeviceConnection } from '../../../../stores/settings/device-rules';
+import { HEADING_OFFSET } from '../../../settings/group/section-title.component';
 import { DeviceHeadComponent, DeviceKey } from '../device-head.component';
 
 /** Brings the tokens and blocks of the app, as the measures are what counts. */
@@ -158,6 +159,10 @@ describe('DeviceHeadComponent', () => {
       { ground: false, edge: 'dashed', dot: null, word: undefined },
     ]);
     expect(tile().getBoundingClientRect().width).toBe(76);
+    // The word says it aloud; a picture without a name would only be in the way.
+    expect(tile().querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
   });
 
   it('does nothing more on its first button while that works, but keeps it in reach', async () => {
@@ -228,5 +233,18 @@ describe('DeviceHeadComponent', () => {
       host.querySelector('app-standing').getBoundingClientRect().height,
     ).toBeGreaterThan(40);
     expect(middle()).toBeCloseTo(onOneLine, 0);
+  });
+
+  it('names the device one level below the title of a pane', async () => {
+    await show('connected');
+    expect(host.querySelector('.name').tagName).toBe('H2');
+    host.remove();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
+    });
+    await show('connected');
+    expect(host.querySelector('.name').tagName).toBe('H3');
   });
 });

@@ -13,7 +13,6 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { shownLevel } from '../../../app/settings/group/section-title.component';
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
@@ -95,14 +94,13 @@ export class DetailHeadComponent {
   public readonly typing = input(false);
   /** The picture tells something of its own and stays beside a long word. */
   public readonly keepsLead = input(false, { transform: booleanAttribute });
+  /** 3 where the page stands below the title of a pane. */
+  public readonly level = input(2);
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
 
   /** Whether it has rolled away under the bar, which then says its name. */
   public readonly rolled = rollsAwayUnderBar(this).rolled;
-
-  /** Its page stands below the title of a pane, so the name is a heading below that. */
-  protected readonly level = shownLevel(signal(2));
 
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
   protected readonly shownLines = computed(() =>
