@@ -789,5 +789,39 @@ describe('GrinderConnection', () => {
       expect(await connection.connect('a')).toBe('not-found');
       expect(standing()).toBe('bluetooth-off');
     });
+
+    it('shows no reason where the app connects one again by itself that the user had asked for', async () => {
+      spyOn(bluetooth, 'hasBluetoothPermission').and.resolveTo(true);
+      connection.hold(brew, 'a', 'page');
+      const connected = connection.connect('a');
+      await advance(1000);
+      expect(await connected).toBe('connected');
+
+      radio.isOn = false;
+      radio.lose(A);
+      await advance(30_000);
+      expect(standing()).toBe('away');
+
+      // The same after the app was in the background.
+      connection.pause();
+      await advance(0);
+      connection.resume();
+      await advance(30_000);
+      expect(standing()).toBe('away');
+    });
+
+    it('still tells the user what he has asked for before he left the app', async () => {
+      spyOn(bluetooth, 'hasBluetoothPermission').and.resolveTo(true);
+      radio.isOn = false;
+      connection.hold(brew, 'a', 'page');
+      expect(await connection.connect('a')).toBe('not-found');
+      expect(standing()).toBe('bluetooth-off');
+
+      // In the settings he has not turned it on.
+      connection.pause();
+      connection.resume();
+      await advance(1000);
+      expect(standing()).toBe('bluetooth-off');
+    });
   });
 });
