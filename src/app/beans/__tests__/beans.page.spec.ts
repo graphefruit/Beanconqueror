@@ -1231,6 +1231,59 @@ describe('BeansPage', () => {
       expect(page().open()).toBeNull();
     });
 
+    describe('with several bags of one coffee', () => {
+      const KEY = 'packs-kiambu-open';
+      const bags = ['K1', 'K2', 'K3'].map((uuid) =>
+        storedBean(uuid, { name: `Kiambu ${uuid}`, packGroupId: 'kiambu' }),
+      );
+
+      beforeEach(async () => {
+        entries.set([...BEANS, ...bags]);
+        await page().tap(row(KEY));
+        await fixture.whenStable();
+      });
+
+      it('shows the first of them, opens their card with a second tap, and each of them from its sheet', async () => {
+        expect(detailName()).toBe('Kiambu K1');
+        expect(page().currentKey()).toBe(KEY);
+        expect(page().open()).toBeNull();
+
+        await page().tap(row(KEY));
+        expect(page().open()).toBe(KEY);
+
+        menu.pick.and.resolveTo(BEAN_ACTION.DETAIL);
+        await page().more(bags[1], false, true);
+        await fixture.whenStable();
+        expect(detailName()).toBe('Kiambu K2');
+        expect(page().currentKey()).toBe(KEY);
+        expect(page().open()).toBe(KEY);
+
+        await page().more(bags[1], false, true);
+        expect(menu.pick.calls.mostRecent().args[1]).toEqual({
+          portion: false,
+          pack: true,
+          inDetail: true,
+        });
+      });
+
+      it('leaves the focus in the column when one of them is archived there', async () => {
+        const inside = document.createElement('button');
+        root.querySelector('.bq-split-detail').append(inside);
+        inside.focus();
+        menu.run.and.callFake((_bean, _role, gone) => {
+          change('K1', { finished: true });
+          gone();
+          return Promise.resolve();
+        });
+
+        await page().act(bags[0], BEAN_ACTION.BEANS_CONSUMED);
+        await fixture.whenStable();
+
+        expect(detailName()).toBe('Kiambu K2');
+        expect(document.activeElement).toBe(inside);
+      });
+    });
+
     it('builds no column where there is room for the list only', async () => {
       split.set(false);
       await fixture.whenStable();

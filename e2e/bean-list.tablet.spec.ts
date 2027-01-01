@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { doubleTextSize } from './support/axe';
 import { pressHardwareBack } from './support/back-button';
 import { BEANS } from './support/bean-data';
+import { bagRow, COFFEE, startWithPacks } from './support/bean-packs';
 import {
   beanCardHead,
   beanField,
@@ -280,6 +281,37 @@ test.describe('across', () => {
     await expect(name).toHaveValue('Alpha Neu');
   });
 });
+
+for (const size of [
+  { width: 1180, height: 820 },
+  { width: 951, height: 669 },
+]) {
+  test(`across at ${size.width}, the card of several bags shows its first and opens the way to each`, async ({
+    page,
+  }) => {
+    test.skip(!isAcross(page), 'Upright, the list is as on a phone');
+    await page.setViewportSize(size);
+    await startWithPacks(page);
+    const head = beanCardHead(page, COFFEE);
+    const bag = pane(page, COFFEE);
+
+    await head.click();
+    await expect(bag).toContainText('10 days old');
+    await expect(head).toHaveAttribute('aria-current', 'true');
+    await expect(head).toHaveAttribute('aria-expanded', 'false');
+
+    await head.click();
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+    expect((await measureLayout(page)).overflowing).toEqual([]);
+
+    await bagRow(page, 5).click();
+    await page.getByRole('menuitem', { name: 'All details' }).click();
+    await expect(bag).toContainText('5 days old');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(head).toHaveAttribute('aria-current', 'true');
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+  });
+}
 
 test.describe('with a long list', () => {
   test('across, the list keeps its place when a card is chosen', async ({

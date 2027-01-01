@@ -833,7 +833,7 @@ export class BeansPage {
         moved = true;
         if (sibling) {
           // The card of the other bags stays, open as it was.
-          this.focusCardOf(sibling, next);
+          this.focusCardOf(sibling, next, true);
         } else {
           this.moveFocus(next);
         }
@@ -1089,10 +1089,20 @@ export class BeansPage {
     );
   }
 
-  /** Scrolls to the card that holds `uuid` and focuses it; without one, that of `next`. */
-  private focusCardOf(uuid: string, next: string | undefined): void {
+  /**
+   * Scrolls to the card that holds `uuid` and focuses it; without one, that of `next`. With
+   * `staysInDetails` a focus still in the details stays there.
+   */
+  private focusCardOf(
+    uuid: string,
+    next: string | undefined,
+    staysInDetails = false,
+  ): void {
     afterNextRender(
       () => {
+        if (staysInDetails && this.focusIsInDetails()) {
+          return;
+        }
         const row = this.rowOf(uuid);
         if (!row) {
           this.moveFocus(next);
@@ -1130,11 +1140,7 @@ export class BeansPage {
     afterNextRender(
       () => {
         const root = this.host.nativeElement;
-        if (
-          root
-            .querySelector('.bq-split-detail')
-            ?.contains(root.ownerDocument.activeElement)
-        ) {
+        if (this.focusIsInDetails()) {
           return;
         }
         const card =
@@ -1150,6 +1156,13 @@ export class BeansPage {
       },
       { injector: this.injector },
     );
+  }
+
+  private focusIsInDetails(): boolean {
+    const root = this.host.nativeElement;
+    return !!root
+      .querySelector('.bq-split-detail')
+      ?.contains(root.ownerDocument.activeElement);
   }
 
   /** The card of the row `key`, once the list has drawn it. */
