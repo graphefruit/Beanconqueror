@@ -907,6 +907,32 @@ $bq-page: ':where(.bq-page):is(html *)';
       line-height: var(--bq-leading-caption);
     }
 
+    // A word goes to the next line whole while it fits one.
+    &,
+    :is(ion-toggle, ion-checkbox)::part(label) {
+      hyphens: manual;
+    }
+
+    // In line with the arrow of a choice.
+    ion-item::part(detail-icon) {
+      margin-inline-end: 0;
+    }
+
+    ion-item > ion-icon[slot='end'] {
+      margin: 0;
+      font-size: 1.375rem;
+      color: var(--bq-text-secondary);
+    }
+
+    ion-item:has(ion-input) {
+      --padding-top: var(--bq-space-1);
+      --padding-bottom: var(--bq-space-1);
+    }
+
+    ion-input .label-text {
+      font-weight: 500;
+    }
+
     .bq-state {
       margin-block-start: var(--bq-space-1);
     }
@@ -929,13 +955,51 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
-    :is(.bq-stepper-row, .bq-range-row) {
+    :is(.bq-stepper-row, .bq-range-row),
+    ion-item > ion-range {
       padding-block: var(--bq-space-3) var(--bq-section-after);
     }
 
     .bq-stepper-label {
       font-weight: 500;
       line-height: var(--bq-leading-subhead);
+    }
+
+    // A slider with its value at the end of its name, its knob within the edges of the words.
+    ion-range {
+      --bar-height: var(--bq-space-2);
+      --bar-border-radius: var(--bq-radius-pill);
+      --bar-background: var(--bq-surface-mid);
+      --bar-background-active: var(--bq-brass);
+      --knob-background: var(--ion-color-accent);
+      --knob-size: 22px;
+      --height: var(--bq-touch-target);
+      padding-inline: calc(var(--knob-size) / 2);
+
+      &::part(label) {
+        max-width: none;
+        margin-block: 0 var(--bq-space-1);
+        margin-inline: calc(var(--knob-size) / -2);
+        padding-inline-end: 8rem;
+        font-weight: 500;
+        line-height: var(--bq-leading-subhead);
+      }
+
+      &::part(tick),
+      &::part(tick-active) {
+        background: none;
+      }
+
+      > [slot='end'] {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: calc(var(--knob-size) / -2);
+        margin: 0;
+        font-family: var(--bq-font-family-digits);
+        font-weight: 600;
+        line-height: var(--bq-leading-subhead);
+        color: var(--bq-text-primary);
+      }
     }
 
     // A sign without a ground of its own.
@@ -958,9 +1022,46 @@ $bq-page: ':where(.bq-page):is(html *)';
     --rows-start-radius: 0;
   }
 
-  // At large text the explanation takes the whole row, below the switch as well.
-  .bq-large ion-toggle.toggle-alignment-start .bq-state {
-    margin-inline-end: calc(-1 * (var(--bq-toggle-width) + var(--bq-space-4)));
+  // Nor does one end it above a key of its own.
+  .bq-section-card ion-list.bq-rows:has(> .bq-block:last-child) {
+    --rows-end-radius: 0;
+  }
+
+  // At large text words are wider than a line, and the value of a slider stands beside it.
+  .bq-large ion-list.bq-rows {
+    &,
+    :is(ion-toggle, ion-checkbox)::part(label) {
+      hyphens: auto;
+    }
+
+    ion-range {
+      &::part(label) {
+        padding-inline-end: 0;
+      }
+
+      > [slot='end'] {
+        position: static;
+        margin-inline-start: var(--bq-space-4);
+      }
+    }
+  }
+
+  // At large text the explanation takes the whole row, below the switch as well, which
+  // stands beside the name then.
+  .bq-large ion-toggle.toggle-alignment-start {
+    &::part(label) {
+      margin-inline-end: 0;
+    }
+
+    &::part(track) {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+    }
+
+    .field-label {
+      padding-inline-end: calc(var(--bq-toggle-width) + var(--bq-space-4));
+    }
   }
 
   // A slider with its explanation below it.
@@ -979,11 +1080,11 @@ $bq-page: ':where(.bq-page):is(html *)';
       app-log-content
     ) {
     &:first-child {
-      margin-block-start: var(--bq-space-1);
+      padding-block-start: var(--bq-space-1);
     }
 
     &:last-child {
-      margin-block-end: var(--bq-space-6);
+      padding-block-end: var(--bq-space-6);
     }
   }
 
@@ -1381,8 +1482,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     > :not(ion-item):has(> ion-item):last-child > ion-item:last-of-type {
       &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-        border-end-start-radius: var(--bq-radius-card);
-        border-end-end-radius: var(--bq-radius-card);
+        border-end-start-radius: var(--rows-end-radius, var(--bq-radius-card));
+        border-end-end-radius: var(--rows-end-radius, var(--bq-radius-card));
       }
     }
 

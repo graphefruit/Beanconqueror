@@ -20,7 +20,9 @@
   flex-wrap: wrap;
   gap: var(--bq-space-2);
   width: 100%;
-  padding-block: var(--bq-space-3);
+  padding-block: var(--bq-space-3) var(--bq-section-after);
+  font-weight: 500;
+  line-height: var(--bq-leading-subhead);
 }
 
 // The typed fields of the AI settings are rows of their card: without the

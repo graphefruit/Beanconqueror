@@ -127,6 +127,10 @@ svg {
     font-weight: 500;
   }
 
+  .choice:has(~ .description) {
+    min-height: var(--bq-touch-target);
+  }
+
   .description {
     margin-top: calc(var(--bq-space-1) - var(--bq-space-3));
     padding-bottom: var(--bq-space-3);
