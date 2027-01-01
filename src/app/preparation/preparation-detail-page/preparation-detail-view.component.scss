@@ -126,6 +126,11 @@ app-value-row.values {
     display: none;
   }
 
+  // The button goes below the machine.
+  .device .words {
+    flex-basis: 100%;
+  }
+
   // On a line of its own below the heading.
   .manage {
     margin-block: 0;
