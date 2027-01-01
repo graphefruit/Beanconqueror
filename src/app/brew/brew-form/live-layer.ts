@@ -57,6 +57,7 @@ export class LiveLayer {
   );
 
   private readonly hasCome = signal(false);
+  private leadsTo: (() => HTMLElement | null) | undefined;
 
   /** Not somebody but a device has ended the brew. If that goes on, so does the live view. */
   private isToReturn = false;
@@ -89,9 +90,11 @@ export class LiveLayer {
 
   /**
    * "‹", back and Escape. A brew that runs goes on, but nothing waits or begins unseen: a start
-   * that is still under way is taken back.
+   * that is still under way is taken back. The focus goes back to where somebody came from, or
+   * to what `to` finds.
    */
-  public close(): void {
+  public close(to?: () => HTMLElement | null): void {
+    this.leadsTo = to;
     this.asked = false;
     this.stays.set(false);
     if (this.session.offers().has('stopWaiting')) {
@@ -153,6 +156,11 @@ export class LiveLayer {
 
   /** In a shot the line below the title leads there again, before it the card of the devices. */
   private origin(): HTMLElement | null {
+    const to = this.leadsTo?.();
+    this.leadsTo = undefined;
+    if (to) {
+      return to;
+    }
     return this.focus.isInReach(this.opener)
       ? this.opener
       : (this.focus.find('app-form-line .live button') ?? this.focus.title());

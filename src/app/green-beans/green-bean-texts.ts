@@ -20,7 +20,7 @@ export interface GreenBeanRestInput {
 
 /**
  * The stock of a green bean in the line of the rest of a bag: "2.400 g von
- * 3.400 g", "leer · Beutel 1.000 g", "Gewicht nicht erfasst". Roasted beyond
+ * 3.400 g", "0 g von 1.000 g · leer", "Gewicht nicht erfasst". Roasted beyond
  * the weight, "leer · 200 g mehr verbraucht"; never a rest below 0. The
  * details add at the end what was used, or the weight recorded when more
  * was used, but not for a used-up one, whose bag says it.
@@ -39,9 +39,14 @@ export function greenBeanRestLine(input: GreenBeanRestInput): BeanRestLine {
     const over = t('GREEN_BEAN_OVER_USED', { weight: grams(stock.over) });
     return {
       ...line,
-      quiet: over,
-      dot: true,
-      spoken: `${line.spoken.split(',')[0]}, ${over}`,
+      strong: t('VALUE_REST_EMPTY'),
+      figure: undefined,
+      quiet: '',
+      note: over,
+      spoken: t('GREEN_BEAN_REST_OVER_USED_SCREEN_READER', {
+        bagGrams: numberText(input.weight, language, { max: 1 }),
+        overGrams: numberText(stock.over, language, { max: 1 }),
+      }),
       ...(input.detail
         ? { side: t('GREEN_BEAN_RECORDED', { weight: grams(input.weight) }) }
         : {}),
@@ -66,9 +71,8 @@ export function greenBeanSheetLine(
   language: string,
   t: AppText,
 ): { readonly parts: string[]; readonly said: string } {
-  const stock = [rest.strong + (rest.dot ? '\u00a0·' : ''), rest.quiet]
-    .filter((part) => part !== '')
-    .join(' ');
+  const amount = [rest.strong, rest.quiet].filter((part) => part !== '');
+  const stock = amount.join(' ') + (rest.note ? `\u00a0· ${rest.note}` : '');
   const count = countKey('ROAST_COUNT', roasts, language);
   const roasted = t(count.key, {
     count: numberText(roasts, language, { max: 0 }),

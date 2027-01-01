@@ -12,6 +12,7 @@ function inputsOf(page: Type<unknown>): string[] {
 
 it('What a brew asks looks like the sheets of the form that the app has', () => {
   expect([today.asksToKeep, anew.asksToKeep]).toEqual([false, true]);
+  expect([today.needsSetup, anew.needsSetup]).toEqual([true, false]);
   expect(Object.keys(anew).sort()).toEqual(Object.keys(today).sort());
 });
 

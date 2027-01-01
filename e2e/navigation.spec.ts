@@ -154,6 +154,8 @@ for (const target of FORMER_MENU_PAGES) {
       await openProfile(page);
       await switchOnSections(page, [target.switchOn]);
       await page.getByRole('tab', { name: 'Home', exact: true }).click();
+      // Until then the profile seems to be open, and a tap on an entry is overtaken.
+      await expect(page).toHaveURL(/\/home\/dashboard$/);
     }
 
     await openFromProfile(page, target.entry);

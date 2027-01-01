@@ -87,7 +87,6 @@ export interface CardFacts {
   readonly done: boolean;
   /** The brew is edited, and no device is asked for it. */
   readonly stored: boolean;
-  readonly severalBeans: boolean;
   /** See `isGrindInWords()`. */
   readonly grindInWords: boolean;
   /** The plate asks with three boxes for the first recipe. */
@@ -118,7 +117,6 @@ interface Exception {
 const EXCEPTIONS: Readonly<
   Partial<Record<BrewFieldKey, readonly Exception[]>>
 > = {
-  bean_weight_in: [{ place: 'beans', when: (facts) => facts.severalBeans }],
   grind_size: [
     {
       place: 'grindInWords',
@@ -150,8 +148,6 @@ const EXCEPTIONS: Readonly<
 
 /** The second place of a field that says something else there. */
 const ALSO_AT: Readonly<Partial<Record<BrewFieldKey, Exception>>> = {
-  // Of several beans each has its dose there; the plate has what they add up to.
-  grind_weight: { place: 'beans', when: ({ severalBeans }) => severalBeans },
   // What has come of the brew; the plate has what it leads to. Of water both are the same.
   brew_ratio: {
     place: 'result',
@@ -206,7 +202,6 @@ const UNTIL_DONE: readonly BrewCard[] = [
   'offer',
   'grindInWords',
   'recipe',
-  'beans',
   'brewing',
   'measuring',
   'grinding',
@@ -221,8 +216,8 @@ const WHEN_DONE: readonly BrewCard[] = [
   'rating',
   'graph',
   'result',
-  'recipe',
   'beans',
+  'recipe',
   'brewing',
   'measuring',
   'grinding',
@@ -241,12 +236,10 @@ export function cardsOf(
   shown: readonly BrewFieldKey[],
   facts: CardFacts,
 ): CardOfFields[] {
-  const isFilled = (card: BrewCard) =>
-    card === 'beans' ? facts.severalBeans : facts.filled.has(card);
   return (facts.done ? WHEN_DONE : UNTIL_DONE)
     .filter((card) => !(facts.stored && card === 'measuring'))
     .map((card) => ({ card, fields: fieldsAt(card, shown, facts) }))
-    .filter(({ card, fields }) => fields.length > 0 || isFilled(card));
+    .filter(({ card, fields }) => fields.length > 0 || facts.filled.has(card));
 }
 
 /** Fields to choose from, under the heading of a card. */

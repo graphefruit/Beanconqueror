@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { ElementRef, inject } from '@angular/core';
 
 import { EntityChooser } from '../../../services/entity-chooser';
 import { appText } from '../../../services/i18n/app-language';
@@ -7,6 +7,8 @@ import { beanPartsOfBrew } from '../../../stores/brews/brew-bean-rules';
 import { BrewEntryEditor } from '../brew-form/brew-entry-editor';
 import { BrewEntryState } from '../brew-form/brew-entry-state';
 import { BrewFormSources } from '../brew-form/brew-form-sources';
+import { weightKey } from '../brew-form/choice-key';
+import { FormFocus } from '../brew-form/form-focus';
 
 /** The beans of the open brew, and what goes for both of their sheets. */
 export interface BeansOfBrew {
@@ -16,8 +18,8 @@ export interface BeansOfBrew {
   readonly withArchive: () => boolean;
   /** Whether there is a bean that is not in the brew yet. */
   readonly hasMore: () => boolean;
-  /** Asks for one more. */
-  readonly addAnother: (above?: HTMLElement) => Promise<void>;
+  /** Asks for one more; true where the focus has gone to its weight, which comes next. */
+  readonly addAnother: (above?: HTMLElement) => Promise<boolean>;
 }
 
 /** To be called in the injection context of the form. */
@@ -26,6 +28,8 @@ export function beansOfOpenBrew(): BeansOfBrew {
   const editor = inject(BrewEntryEditor);
   const chooser = inject(EntityChooser);
   const { choice, settings } = inject(BrewFormSources);
+  const focus = inject(FormFocus);
+  const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const t = appText();
 
   const inBrew = () =>
@@ -52,9 +56,12 @@ export function beansOfOpenBrew(): BeansOfBrew {
         },
         above,
       );
-      if (chosen) {
-        editor.addBean(chosen.uuids[0]);
+      if (!chosen || !editor.addBean(chosen.uuids[0])) {
+        return false;
       }
+      const at = inBrew().length - 1;
+      focus.leadTo(() => weightKey(page, at));
+      return true;
     },
   };
 }

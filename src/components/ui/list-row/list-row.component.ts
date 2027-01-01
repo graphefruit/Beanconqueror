@@ -91,9 +91,11 @@ export interface SublineGroup {
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
     '[class.lead-fill]': 'leadFills()',
+    '[class.flow]': 'flow()',
+    '[class.large]': 'flow() && isLarge()',
     '[class.large-text]': 'largeText()',
     '[class.fit-sub]': 'fitSubline()',
-    '[class.no-sub]': 'subtitle().length === 0',
+    '[class.no-sub]': 'subtitle().length === 0 && !flow()',
     '[class.fit-large]': 'fitSubline() && fitAtLargeText()',
   },
   template: `
@@ -101,6 +103,11 @@ export interface SublineGroup {
     @if (leadFills()) {
       <!-- From the top of the card down to what an open one adds. -->
       <span class="edge" aria-hidden="true"
+        ><ng-container [ngTemplateOutlet]="lead"
+      /></span>
+    }
+    @if (flow() && !isLarge()) {
+      <span class="tile" aria-hidden="true"
         ><ng-container [ngTemplateOutlet]="lead"
       /></span>
     }
@@ -119,7 +126,7 @@ export interface SublineGroup {
         [attr.aria-controls]="expanded() ? panelId() : null"
         (click)="toggled.emit()"
       >
-        @if (!leadFill()) {
+        @if (!leadFill() && !flow()) {
           <span class="lead" aria-hidden="true"
             ><ng-container [ngTemplateOutlet]="lead"
           /></span>
@@ -186,18 +193,21 @@ export interface SublineGroup {
         </span>
       }
     </div>
+    @if (flow()) {
+      <div class="beside"><ng-content select="[bqBeside]" /></div>
+    }
     <!-- Below the head over the width of the card, read with the button. -->
     <div class="below" aria-hidden="true">
       <ng-content select="[bqBelow]" />
     </div>
-    @if (objectCard() && line()) {
+    @if (objectCard() && line() && !flow()) {
       <div class="rule" aria-hidden="true"></div>
     }
     <div class="values" [attr.aria-hidden]="valuesRead() ? null : 'true'">
       <ng-content select="[bqValues]" />
     </div>
     @if (expanded()) {
-      @if (leadFill() && !objectCard()) {
+      @if (flow() || (leadFill() && !objectCard())) {
         <div class="rule" aria-hidden="true"></div>
       }
       <div class="extra"><ng-content select="[bqExtra]" /></div>
@@ -250,6 +260,12 @@ export class ListRowComponent {
    */
   public readonly leadFill = input(false, { transform: booleanAttribute });
   /**
+   * The card of a bean: the picture in a column of its own, and beside it below the name what
+   * `[bqBeside]` projects; then what stands below the head over the whole width. Nothing in
+   * it is cut, and what opens is set apart from edge to edge. Large text has no picture.
+   */
+  public readonly flow = input(false, { transform: booleanAttribute });
+  /**
    * The line below the title in at most two lines: where they are too
    * few, parts with a short form take it, then parts that yield are left
    * out. At large text it takes as many lines as it needs.
@@ -265,7 +281,7 @@ export class ListRowComponent {
 
   /** 200 % text, where the values become a list. */
   protected readonly largeText = computed(() => valuesAsList(this.textScale()));
-  private readonly isLarge = largeTextOfApp();
+  protected readonly isLarge = largeTextOfApp();
   protected readonly leadFills = computed(
     () => this.leadFill() && !this.isLarge(),
   );

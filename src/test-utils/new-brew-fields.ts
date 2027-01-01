@@ -41,6 +41,13 @@ const KINDS: Readonly<Record<string, (box: HTMLElement) => Box>> = {
     key: box as HTMLButtonElement,
     isLocked: box.ariaDisabled === 'true',
   }),
+  'app-brew-choice button': (box) => ({
+    // Of several beans each has its number, which nobody asks for.
+    name: nameIn(box, '.sort').replace(/^Bean 1 of .*/, 'Bean'),
+    shown: textIn(box, '.name'),
+    key: box as HTMLButtonElement,
+    isLocked: box.ariaDisabled === 'true',
+  }),
   'app-rating-card .rated': (box) => ({
     name: 'Rating',
     shown: String(ratingIn(box) || '–'),

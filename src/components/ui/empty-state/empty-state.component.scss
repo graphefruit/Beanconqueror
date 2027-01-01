@@ -15,7 +15,7 @@
 // The picture over the whole width, 116 high; a sign on it 60, in brass.
 .picture {
   --bq-thumb-sign: 60px;
-  --bq-thumb-sign-colour: var(--bq-palette-caramel-aa);
+  --bq-thumb-sign-colour: var(--bq-tile-brass);
 
   height: 116px;
   margin: calc(-1 * var(--bq-section-before)) calc(-1 * var(--bq-section-pad))

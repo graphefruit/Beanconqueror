@@ -23,6 +23,7 @@ import { BrewForm } from '../../test-utils/brew-screen-drivers';
 import { advance } from '../../test-utils/fake-clock';
 import { AppComponent } from '../app.component';
 import { BeansDetailComponent } from '../beans/beans-detail/beans-detail.component';
+import { needsSetup } from '../brew/brew-screens';
 import { MillFormComponent } from '../mill/mill-form/mill-form.component';
 
 /** The page below the form is there before a shot from the network is. */
@@ -138,7 +139,7 @@ describe('AppComponent starting with the form of a new brew', () => {
     expect(forms).toEqual([{}]);
   });
 
-  it('says what a brew needs instead, and leads there, once every grinder is archived', async () => {
+  it('says what a brew needs, and leads there, once every grinder is archived, unless its form does that', async () => {
     const commands = TestBed.inject(MillCommands);
     for (const { config } of TestBed.inject(MillStore).entries()) {
       await commands.archive(config.uuid);
@@ -146,9 +147,9 @@ describe('AppComponent starting with the form of a new brew', () => {
 
     await start();
 
-    expect(around.messages).toEqual(['BREW_NEEDS']);
-    expect(forms).toEqual([]);
-    expect(others).toEqual([MillFormComponent]);
+    expect(around.messages).toEqual(needsSetup ? ['BREW_NEEDS'] : []);
+    expect(forms).toEqual(needsSetup ? [] : [{}]);
+    expect(others).toEqual(needsSetup ? [MillFormComponent] : []);
   });
 
   it('opens the brew of the shot that a link shares instead, also when that loads longer', async () => {

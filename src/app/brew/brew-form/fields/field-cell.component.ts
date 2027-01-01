@@ -80,6 +80,8 @@ export class FieldCellComponent {
   public readonly view = input.required<FieldView>();
   /** For words: what was typed there in earlier brews. */
   public readonly suggest = input<Suggest>();
+  /** Alone in its row, see `app-cell`. */
+  public readonly flat = input(false);
   public readonly told = output<Told>();
 
   protected readonly none = NO_VALUE;
