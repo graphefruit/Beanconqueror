@@ -24,7 +24,10 @@ import {
   sleep,
   TemperatureType,
 } from '../../classes/devices';
-import { PeripheralData } from '../../classes/devices/ble.types';
+import {
+  LimitedPeripheralData,
+  PeripheralData,
+} from '../../classes/devices/ble.types';
 import { GeisingerPressure } from '../../classes/devices/geisingerPressure';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
@@ -49,6 +52,7 @@ import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
 import { bluetoothOn, searchProblem } from './search-problem';
 import { SensorConnections, SensorKind } from './sensor-connections';
+import { pauseUnlessEnded } from './until-ended';
 
 declare let ble: any;
 
@@ -79,8 +83,16 @@ export const SCALE_SEARCH_MS = 10_000;
 export const SCALE_CONNECT_MS = 30_000;
 /** A search taken over by another caller is started again this often. */
 const SCALE_SEARCH_TRIES = 3;
+/** A search behind others is given up once it was displaced this often. */
+const SEARCH_BEHIND_TRIES = 3;
+/** Android holds back an app that starts many scans in a short time. */
+const SEARCH_BEHIND_EVERY_MS = 10_000;
+/** How often a search behind others looks whether it is its turn. */
+const TURN_CHECK_MS = 250;
+/** A scale that is switched off may be waited for without end. */
+const SCALE_FIRST_MS = 10_000;
 /** Android answers GATT 133 when connecting right after the scan stopped. */
-const ANDROID_SCAN_SETTLE_MS = 500;
+export const ANDROID_SCAN_SETTLE_MS = 500;
 
 /**
  * After a scale went silent it is most likely still in range: Android connects it by its id,
@@ -101,7 +113,8 @@ interface ScaleReconnect {
   readonly answerWithinMs?: number;
 }
 
-type ScaleScan = 'found' | 'displaced' | 'ended' | 'stale';
+/** How one scan for a certain device ended; with the device where it was seen. */
+type ScanEnd<T> = { readonly seen: T } | 'displaced' | 'ended' | 'stale';
 
 interface ActiveScan {
   timer: ReturnType<typeof setTimeout> | null;
@@ -182,6 +195,7 @@ export class CoffeeBluetoothDevicesService {
   private readonly scaleConnecting = new Set<string>();
   /** The direct searches of other callers (start, Move 2, reconnecting); a scale search waits for them. */
   private directSearches: Promise<unknown> = Promise.resolve();
+  private directSearchesRunning = 0;
 
   private readonly sensorConnections = new SensorConnections();
 
@@ -405,58 +419,122 @@ export class CoffeeBluetoothDevicesService {
       if (stale()) {
         return false;
       }
-      const result = await this.scanForScale(id);
+      const ended = new AbortController();
+      const endSearch = () => ended.abort();
+      this.endScaleSearch = endSearch;
+      const result = await this.scanFor(
+        (device) => sameDeviceId(device.id, id) || undefined,
+        SCALE_SEARCH_MS,
+        ended.signal,
+      );
+      if (this.endScaleSearch === endSearch) {
+        this.endScaleSearch = undefined;
+      }
       if (result !== 'displaced') {
-        return result === 'found';
+        return typeof result === 'object';
       }
       this.logger.log('Scale search displaced, searching again');
     }
     return false;
   }
 
-  private scanForScale(id: string): Promise<ScaleScan> {
-    return new Promise<ScaleScan>((resolve) => {
-      let done = false;
+  /** One scan until `match` makes something of a device; it displaces the running one. */
+  private scanFor<T>(
+    match: (device: LimitedPeripheralData) => T | undefined,
+    ms: number,
+    ended: AbortSignal,
+  ): Promise<ScanEnd<T>> {
+    return new Promise<ScanEnd<T>>((resolve) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const finish = (result: ScaleScan) => {
-        if (!done) {
-          done = true;
-          this.endScaleSearch = undefined;
-          resolve(result);
-        }
-      };
-      this.endScaleSearch = () => {
+      const finish = (result: ScanEnd<T>) => {
+        ended.removeEventListener('abort', stop);
         if (timer !== undefined) {
           this.releaseScan(timer);
         }
-        finish('stale');
+        resolve(result);
       };
+      const stop = () => finish('stale');
+      ended.addEventListener('abort', stop);
       try {
         timer = this.scanAllBluetoothDevicesAndPassBack(
-          (device: { id?: string }, stopOwnScan) => {
-            if (device?.id && sameDeviceId(device.id, id)) {
+          (device: LimitedPeripheralData | undefined, stopOwnScan) => {
+            const seen = device?.id ? match(device) : undefined;
+            if (seen !== undefined) {
               stopOwnScan();
-              finish('found');
+              finish({ seen });
             }
           },
           () => finish('ended'),
-          SCALE_SEARCH_MS,
+          ms,
           () => finish('displaced'),
         );
       } catch (ex) {
-        this.logger.error('Scale search could not start: ' + messageOf(ex));
-        if (timer !== undefined) {
-          this.releaseScan(timer);
-        }
+        this.logger.error('The search could not start: ' + messageOf(ex));
         finish('ended');
       }
     });
   }
 
+  /**
+   * What `match` makes of the first device it knows, seen within `ms` of
+   * scanning. It never gets in the way of another search: it begins when nobody
+   * else searches, no search waits for it, and a new one displaces it. Then it
+   * queues again, a few times.
+   */
+  public async searchBehindOthers<T>(
+    match: (device: LimitedPeripheralData) => T | undefined,
+    ms: number,
+    ended: AbortSignal,
+  ): Promise<T | undefined> {
+    let scaleWaitLeft = SCALE_FIRST_MS;
+    let begun = -Infinity;
+    for (let attempt = 0; attempt < SEARCH_BEHIND_TRIES; attempt++) {
+      await pauseUnlessEnded(
+        begun + SEARCH_BEHIND_EVERY_MS - Date.now(),
+        ended,
+      );
+      // Checked and begun in one go, or a search in between would be cut off.
+      while (
+        !ended.aborted &&
+        (this.othersSearch() || this.scaleConnectsFirst(scaleWaitLeft))
+      ) {
+        if (!this.othersSearch()) {
+          scaleWaitLeft -= TURN_CHECK_MS;
+        }
+        await pauseUnlessEnded(TURN_CHECK_MS, ended);
+      }
+      if (ended.aborted) {
+        return undefined;
+      }
+      begun = Date.now();
+      const result = await this.scanFor(match, ms, ended);
+      if (result !== 'displaced') {
+        return typeof result === 'object' ? result.seen : undefined;
+      }
+      this.logger.log('Search displaced by another one, it queues again');
+    }
+    return undefined;
+  }
+
+  /** Whether anyone scans, or is about to. */
+  private othersSearch(): boolean {
+    return (
+      this.activeScan !== null ||
+      this.directSearchesRunning > 0 ||
+      this.deviceState.startConnectionRunning() ||
+      this.deviceState.scaleSearch()?.state === 'searching'
+    );
+  }
+
+  private scaleConnectsFirst(waitLeft: number): boolean {
+    return this.scaleConnecting.size > 0 && waitLeft > 0;
+  }
+
   /** The direct searches run one after another with a scale search; see connectScale. */
   private trackDirectSearch<T>(search: Promise<T>): Promise<T> {
     this.directSearches = Promise.allSettled([this.directSearches, search]);
-    return search;
+    this.directSearchesRunning++;
+    return search.finally(() => this.directSearchesRunning--);
   }
 
   public async hasLocationPermission(): Promise<boolean> {

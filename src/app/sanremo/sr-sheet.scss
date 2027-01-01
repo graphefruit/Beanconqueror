@@ -83,7 +83,10 @@ ion-footer .sr-foot {
   }
 
   .main {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
   }
 }
 

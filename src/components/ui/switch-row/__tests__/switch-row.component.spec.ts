@@ -8,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular';
 
 import de from '../../../../assets/i18n/de.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { SwitchRowComponent } from '../switch-row.component';
 
 /** Brings the tokens and blocks of the app. */
@@ -103,6 +104,26 @@ describe('SwitchRowComponent', () => {
 
     expect(element.querySelector('.hint')).not.toBeNull();
     expect(top()).toBeCloseTo(before, 0);
+  });
+
+  it('gives its hint the whole row at large text, which needs the width', async () => {
+    element.style.setProperty('--bq-toggle-width', '46px');
+    element.style.setProperty('--bq-space-3', '12px');
+    await set({ hint: 'A hint' });
+    const end = () =>
+      parseFloat(
+        getComputedStyle(element.querySelector('.hint')).paddingInlineEnd,
+      );
+    expect(end()).toBeGreaterThan(0);
+
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    await set({});
+    const large = end();
+    document.documentElement.style.fontSize = '';
+    refreshTextScale(document);
+
+    expect(large).toBe(0);
   });
 
   it('keeps its height when one hint takes the place of another', async () => {

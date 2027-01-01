@@ -64,6 +64,7 @@ import { AndroidPlatformService } from '../services/androidPlatform/android-plat
 import { AttachmentManifestService } from '../services/attachmentManifest/attachment-manifest.service';
 import { BrewReferencesService } from '../services/brewReferences/brew-references.service';
 import { CoffeeBluetoothDevicesService } from '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { GrinderConnection } from '../services/coffeeBluetoothDevices/grinder-connection';
 import {
   backedUpForUpdate,
   DataUpdateSignal,
@@ -178,6 +179,7 @@ export class AppComponent implements AfterViewInit, OnInit {
   private readonly uiAccessoryStorage = inject(UIAccessoryStorage);
   private readonly quickActions = inject(QuickActionService);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly grinder = inject(GrinderConnection);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiGraphStorage = inject(UIGraphStorage);
@@ -946,6 +948,7 @@ export class AppComponent implements AfterViewInit, OnInit {
   private __attachOnDevicePause() {
     App.addListener('pause', async () => {
       this.letGoOfDevicesAfterBrew();
+      this.grinder.pause();
 
       const settings: Settings = this.uiSettingsStorage.getSettings();
       if (settings.refractometer_stay_connected === false) {
@@ -972,6 +975,7 @@ export class AppComponent implements AfterViewInit, OnInit {
       if (!stopKeeping) {
         this.askForDevices();
       }
+      this.grinder.resume();
       const settings: Settings = this.uiSettingsStorage.getSettings();
       if (settings.refractometer_stay_connected === false) {
         this.__connectRefractometerDevice();

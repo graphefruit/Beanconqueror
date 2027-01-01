@@ -109,9 +109,9 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Blutooth access needed to connect smartscales, pressure devices, thermo devices or refractometer. With this these data to each coffee brew can be logged.</string>
+	<string>Bluetooth access is needed to connect scales, grinders, pressure sensors, thermometers and refractometers, so that their data can be logged with each brew.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Blutooth access needed to connect smartscales, pressure devices, thermo devices or refractometer. With this these data to each coffee brew can be logged.</string>
+	<string>Bluetooth access is needed to connect scales, grinders, pressure sensors, thermometers and refractometers, so that their data can be logged with each brew.</string>
 	<key>UIRequiresFullScreen</key>
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>

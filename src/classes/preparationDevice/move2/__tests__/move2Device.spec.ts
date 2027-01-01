@@ -283,6 +283,27 @@ describe('Move2Device on the wire', () => {
       expect(await device.deviceConnected()).toBeTrue();
     });
 
+    it('sends nothing, neither as it comes nor as it goes, for one who only reads', async () => {
+      device.readOnly = true;
+      connect();
+      await advance(500);
+      expect(called).toEqual(['connected']);
+      expect(ble.hears(PRESSURE)).toBeTrue();
+      device.destroy();
+
+      expect(ble.hears(PRESSURE)).toBeFalse();
+      expect(written).toEqual([]);
+    });
+
+    it('needs no search for a machine the phone has just seen', async () => {
+      Move2Device.markSeen(`wire-${machines}`);
+      connect();
+      await advance();
+
+      expect(called).toEqual(['connected']);
+      expect(searches).toBe(0);
+    });
+
     it('needs no search for a machine it has found before', async () => {
       await connected();
       device.destroy();
@@ -307,6 +328,21 @@ describe('Move2Device on the wire', () => {
       expect(called).toEqual([]);
       expect(ble.connects).toBe(1);
       expect(await device.deviceConnected()).toBeFalse();
+    });
+
+    it('stays with the driver that has taken it over when the one before lets go', async () => {
+      await connected();
+      const next = deviceOf(`wire-${machines}`);
+      void next.connect();
+      await advance(500);
+      device.destroy();
+      await advance(20_000);
+
+      expect(written).not.toContain([SHOT_TIME, 0]);
+      expect(ble.hears(PRESSURE)).toBeTrue();
+      expect(await next.deviceConnected()).toBeTrue();
+      next.destroy();
+      expect(await next.deviceConnected()).toBeFalse();
     });
 
     it('is reported once when it is lost, and once when it is there again', async () => {

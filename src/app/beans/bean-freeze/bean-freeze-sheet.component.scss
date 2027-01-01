@@ -44,6 +44,10 @@
   border-top: 1px solid var(--bq-card-line);
 }
 
+.size > .bq-pick {
+  margin-block: var(--bq-space-1) var(--bq-space-2);
+}
+
 .remove {
   display: grid;
   place-items: center;
@@ -85,7 +89,8 @@
   gap: var(--bq-field-gap);
   margin: 0 var(--bq-gutter) var(--bq-space-4);
 
-  app-field-row {
+  app-field-row,
+  app-switch-row {
     margin-inline: calc(-1 * var(--bq-section-pad));
   }
 }

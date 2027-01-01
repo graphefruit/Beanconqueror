@@ -10,6 +10,7 @@ import { IonContent, IonFooter, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -27,6 +28,7 @@ import { closeMachineSheet } from './machine-sheet';
     SheetHeadComponent,
     TranslatePipe,
     MachineAddressComponent,
+    SaveLineComponent,
     IonContent,
     IonFooter,
   ],
@@ -42,18 +44,16 @@ import { closeMachineSheet } from './machine-sheet';
         [preparation]="preparation()"
         [connection]="preparation().connectedPreparationDevice"
         [address]="preparation().connectedPreparationDevice.url"
-        (taken)="answer($event)"
+        (taken)="answer($event.url)"
       />
     </ion-content>
-    <ion-footer class="m-foot">
-      <button
-        type="button"
-        class="m-primary"
-        [attr.aria-disabled]="address().checking()"
-        (click)="address().check()"
-      >
-        {{ 'PREPARATION_MACHINE_CHECK' | translate }}
-      </button>
+    <ion-footer class="ion-no-border">
+      <app-save-line
+        detail
+        label="PREPARATION_MACHINE_CHECK"
+        [busy]="address().checking()"
+        (save)="address().check()"
+      />
     </ion-footer>
   `,
 })

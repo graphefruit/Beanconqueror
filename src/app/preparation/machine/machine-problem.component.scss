@@ -1,29 +1,29 @@
-@use 'machine' as *;
-
 :host {
   display: flex;
-  gap: var(--bq-space-3);
-  margin: var(--bq-space-3) var(--bq-gutter) 0;
-  padding: var(--bq-card-pad);
-  border: 1px solid var(--bq-card-edge);
+  gap: calc(var(--bq-space-1) * 2.5);
+  color: var(--bq-text-primary);
+}
+
+// A card of its own, where it stands on a page and in no card already.
+:host(.alone) {
+  margin: var(--bq-card-gap) var(--bq-gutter) 0;
+  padding: calc(var(--bq-space-1) * 3.5) var(--bq-section-pad) var(--bq-space-4);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-list-card-edge);
 }
 
 ion-icon {
   flex: none;
-  width: calc(var(--bq-space-4) + var(--bq-space-1));
-  height: calc(var(--bq-space-4) + var(--bq-space-1));
+  width: 1.375rem;
+  height: 1.375rem;
   color: var(--bq-warn);
 }
 
 .body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--bq-space-1);
+  flex: 1;
   min-width: 0;
 }
 
@@ -31,37 +31,44 @@ h3,
 p,
 ul {
   margin: 0;
-  overflow-wrap: break-word;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 h3 {
   font-size: var(--bq-type-body);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-}
-
-p,
-ul {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+  font-weight: 650;
+  line-height: 1.35;
 }
 
 ul {
-  padding-inline-start: var(--bq-space-4);
+  padding-inline-start: 1.1em;
+}
+
+li + li {
+  margin-block-start: var(--bq-space-1);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--bq-space-1) var(--bq-space-4);
-  // With the gap of the card 10 below the sentence.
-  margin-top: calc(var(--bq-space-1) + var(--bq-space-1) / 2);
+  gap: var(--bq-space-2);
+  margin-block-start: var(--bq-space-3);
 
-  // Flush with the button above it once it stands on a line of its own.
-  .m-text {
-    margin-inline-start: calc(-1 * var(--bq-space-2));
+  > button:not(.quiet) {
+    min-width: min(100%, calc(var(--bq-space-1) * 42.5));
   }
+}
+
+.quiet {
+  padding-inline: var(--bq-space-2);
+  border-color: transparent;
+  color: var(--bq-text-accent);
+}
+
+// Beside the sign there is no room for its words.
+:host(.large-text) {
+  flex-direction: column;
 }
 
 // The heading takes the focus so a screen reader starts there; it cannot be
