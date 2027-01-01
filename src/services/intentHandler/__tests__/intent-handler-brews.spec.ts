@@ -164,7 +164,8 @@ describe('IntentHandlerService, brews of another app', () => {
     translate.instant.and.callFake(
       (key: string, params?: Record<string, unknown>) => {
         if (key === 'BREW_IMPORT_BATCH_PROGRESS') {
-          return `Importing ${String(params?.current)} of ${String(params?.total)}`;
+          const { current, total } = params as Record<string, string>;
+          return `Importing ${current} of ${total}`;
         }
         return params ? `${key} ${JSON.stringify(params)}` : key;
       },

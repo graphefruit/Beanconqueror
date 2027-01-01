@@ -379,22 +379,8 @@ export class IntentHandlerService {
       const envelopes = await decodeHandoffBatchPayload(
         collectHandoffPayload(_url),
       );
-      const language = this.translate.getCurrentLang() ?? 'en';
-      const text: AppText = (key, params) =>
-        this.translate.instant(key, params) as string;
-      const figure = (count: number) => ({
-        number: numberText(count, language, { max: 0 }),
-        unit: '',
-      });
       const outcomes = await this.takeOver(envelopes, 'exact', (at) =>
-        this.uiAlert.setLoadingProgress(
-          sentenceOf(text, 'BREW_IMPORT_BATCH_PROGRESS', {
-            current: figure(at + 1),
-            total: figure(envelopes.length),
-          }),
-          at,
-          envelopes.length,
-        ),
+        this.showBatchProgress(at, envelopes.length),
       );
       if (!outcomes) {
         return;
@@ -410,6 +396,7 @@ export class IntentHandlerService {
         return;
       }
 
+      const language = this.translate.getCurrentLang() ?? 'en';
       await this.uiAlert.showMessage(
         this.translate.instant(
           pluralKey('BREW_IMPORT_BATCH_RESULT', envelopes.length, language),
@@ -436,6 +423,26 @@ export class IntentHandlerService {
       await this.uiAlert.hideLoadingSpinner();
       this.showBrewImportFailure(ex);
     }
+  }
+
+  /** Names the brew that is on its way, the one after the `done` ones. */
+  private showBatchProgress(done: number, total: number): void {
+    const text: AppText = (key, params) =>
+      this.translate.instant(key, params) as string;
+    const figure = (count: number) => ({
+      number: numberText(count, this.translate.getCurrentLang() ?? 'en', {
+        max: 0,
+      }),
+      unit: '',
+    });
+    this.uiAlert.setLoadingProgress(
+      sentenceOf(text, 'BREW_IMPORT_BATCH_PROGRESS', {
+        current: figure(done + 1),
+        total: figure(total),
+      }),
+      done,
+      total,
+    );
   }
 
   private importVisualizerShot(_shareCode) {
