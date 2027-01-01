@@ -96,12 +96,13 @@ import {
 import { saveInputOnPause } from '../settings/group/save-input-on-pause';
 import { scrollLock } from '../settings/group/scroll-lock';
 import { SettingsGroupComponent } from '../settings/group/settings-group.component';
-import {
-  DEVICE_PAGE_TITLES,
-  DeviceContentComponent,
-} from './devices/device-content.component';
+import { DeviceContentComponent } from './devices/device-content.component';
 import { DeviceHeadComponent } from './devices/device-head.component';
-import { DEVICES_PATH, scaleSettingTarget } from './devices/devices';
+import {
+  devicePageTitle,
+  DEVICES_PATH,
+  scaleSettingTarget,
+} from './devices/devices';
 import { HubSearchComponent } from './hub-search/hub-search.component';
 import {
   PANE_PAGE_ATTRIBUTE,
@@ -237,7 +238,9 @@ export class ProfilePage {
     if (page === undefined) {
       return GROUP_LABEL_KEYS[this.selected()];
     }
-    return page === 'logs' ? 'NAV_LOGS' : DEVICE_PAGE_TITLES[page];
+    return page === 'logs'
+      ? 'NAV_LOGS'
+      : devicePageTitle(page, this.settings());
   });
 
   public readonly query = signal('');

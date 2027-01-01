@@ -13,7 +13,7 @@ import {
 import { toast } from './support/toast';
 
 /**
- * Two scales by brewing style: the scale page lists them with their role,
+ * Two scales by brewing style: their page lists them with their role,
  * each has a page of its own with "Use for", and a brew looks for the scale
  * of its method. The browser has no Bluetooth: a scale is never found here.
  * Settings from before two scales keep working, and nothing is written for
@@ -90,7 +90,9 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   // Below the name: the end of its id and the role; a word only when connected.
   await expect(devicePage(page).getByText('EE0F · for Filter')).toBeVisible();
   await expect(
-    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+    devicePage(page).getByRole('button', {
+      name: /^Separate scale for espresso or filter/,
+    }),
   ).toHaveCount(0);
   await expectNoAxeViolations(page);
 
@@ -182,19 +184,23 @@ test('a scale from before two scales is the one for everything, and nothing is w
   );
   await openDevicePage(page, 'Scale');
 
-  // Listed as the one for everything, with the offer of a second one below it.
-  await expect(scaleRows(page)).toHaveCount(1);
-  await expect(scaleRows(page).first()).toHaveAccessibleName(
-    'Decent Scale, EE0E',
-  );
+  // All of it is here, with the offer of another one and no list.
   await expect(
-    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+    devicePage(page).getByRole('heading', { level: 2, name: 'Decent Scale' }),
   ).toBeVisible();
-  // Its values are on its page, without a role to choose.
-  await scaleRows(page).first().click();
+  await expect(scaleRows(page)).toHaveCount(0);
+  await expect(
+    devicePage(page).getByRole('button', {
+      name: /^Separate scale for espresso or filter/,
+    }),
+  ).toBeVisible();
+  // Its values are there, too, without a role to choose.
   await expect(
     devicePage(page).getByText('not connected', { exact: true }),
   ).toBeVisible();
+  await devicePage(page)
+    .getByRole('button', { name: /^Troubleshooting & expert/ })
+    .click();
   await expect(
     devicePage(page).getByRole('slider', { name: /command delay/i }),
   ).toBeVisible();

@@ -79,9 +79,12 @@ describe('LiveWeightComponent', () => {
   }
 
   const shown = (part: string) =>
-    harness.element.querySelector(part)?.textContent.trim();
+    harness.element
+      .querySelector(part)
+      ?.textContent.replace(/\s+/g, ' ')
+      .trim();
   const buttons = () =>
-    [...harness.element.querySelectorAll('ion-button')].map((button) =>
+    [...harness.element.querySelectorAll('button')].map((button) =>
       button.textContent.trim(),
     );
 
@@ -132,5 +135,22 @@ describe('LiveWeightComponent', () => {
 
     expect(shown('.weight')).toBe('0.0 g');
     expect(buttons()).toEqual(['Announce']);
+  });
+
+  it('shows a weight of four digits and one below zero whole at 320, what was reached below it', async () => {
+    harness.element.style.cssText = 'display: block; width: 288px';
+    await weigh(1204.6);
+    const box = (part: string) =>
+      harness.element.querySelector(part).getBoundingClientRect();
+    expect(shown('.weight')).toBe('1,204.6 g');
+    expect(box('.weight').right).toBeLessThanOrEqual(box('.top').right);
+    expect(box('.reached').top).toBeGreaterThanOrEqual(box('.weight').bottom);
+
+    await weigh(-0.3);
+    expect(shown('.weight').replace('\u2212', '-')).toBe('-0.3 g');
+    expect(
+      harness.element.querySelector<HTMLElement>('.fill').style.width,
+    ).toBe('0%');
+    expect(shown('.reached')).toBe('');
   });
 });

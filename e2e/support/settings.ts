@@ -107,8 +107,9 @@ export async function openDevicePage(
   await expect(page).toHaveURL(
     new RegExp(`/home/profile/settings/geraete/${DEVICE_PAGES[name]}$`),
   );
+  // The page of two scales lists them: "Scales".
   await expect(devicePage(page).getByRole('heading', { level: 1 })).toHaveText(
-    name,
+    name === 'Scale' ? /^Scales?$/ : name,
   );
 }
 

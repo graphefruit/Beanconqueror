@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   viewChild,
 } from '@angular/core';
@@ -15,14 +16,18 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { headBelowBar } from '../../../components/header/rolling-heads';
 import { GROUP_LABEL_KEYS } from '../../../stores/settings/settings-registry';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { focusOnEnter } from '../../settings/group/focus-on-enter';
 import { scrollLock } from '../../settings/group/scroll-lock';
-import {
-  DEVICE_PAGE_TITLES,
-  DeviceContentComponent,
-} from './device-content.component';
+import { DeviceContentComponent } from './device-content.component';
 import { DeviceHeadComponent } from './device-head.component';
-import { DevicePage, DEVICES_PATH, SCALE_SETUP_PAGES } from './devices';
+import {
+  DevicePage,
+  devicePageTitle,
+  DEVICES_PATH,
+  SCALE_SETUP_PAGES,
+  SCALES_TITLE,
+} from './devices';
 
 /**
  * A page below the devices group; the route data names which. Back says
@@ -44,7 +49,7 @@ import { DevicePage, DEVICES_PATH, SCALE_SETUP_PAGES } from './devices';
   template: `
     <ion-header>
       <app-header
-        [title]="title | translate"
+        [title]="title() | translate"
         titleId="device-page-title"
         [class.bq-head-goes-on]="head()?.rolled() === false"
         [rolled]="head()?.rolled()"
@@ -80,11 +85,14 @@ import { DevicePage, DEVICES_PATH, SCALE_SETUP_PAGES } from './devices';
 export class DevicePageComponent {
   private readonly route = inject(ActivatedRoute).snapshot;
   protected readonly page = this.route.data.page as DevicePage;
-  protected readonly title = DEVICE_PAGE_TITLES[this.page];
+  private readonly settings = inject(SettingsStore).settings;
+  protected readonly title = computed(() =>
+    devicePageTitle(this.page, this.settings()),
+  );
   /** The head of the device, which goes on below the bar; some pages have none. */
   protected readonly head = headBelowBar(DeviceHeadComponent);
   private readonly content = viewChild.required(IonContent);
-  /** A page of one scale goes back to the scale page. */
+  /** The page of one of two scales goes back to their list. */
   private readonly ofOneScale = SCALE_SETUP_PAGES.includes(this.page);
   protected readonly backHref = this.ofOneScale
     ? `${DEVICES_PATH}/waage`
@@ -96,7 +104,7 @@ export class DevicePageComponent {
   protected readonly backTo = this.route.queryParamMap.has('focus')
     ? ''
     : this.ofOneScale
-      ? DEVICE_PAGE_TITLES.waage
+      ? SCALES_TITLE
       : GROUP_LABEL_KEYS.geraete;
 
   protected readonly scroll = scrollLock();

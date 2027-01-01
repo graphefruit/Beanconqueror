@@ -74,8 +74,6 @@ import {
         </ion-list>
       </app-section-card>
     }
-    <!-- What follows the card, e.g. the live weight. -->
-    <ng-content select="[afterButtons]" />
     <app-known-devices [kind]="kind()" [quiet]="true" />
   `,
 })

@@ -150,7 +150,9 @@ export class KnownDevicesComponent {
       const host = this.host.nativeElement;
       const rows = host.querySelectorAll<HTMLElement>('.known-row');
       // The page of the device, or the page of all known devices.
-      const page = host.closest('app-device-connection, app-known-devices-all');
+      const page = host.closest(
+        'app-device-connection, app-scale-setup, app-known-devices-all',
+      );
       return (
         rows[Math.min(index, rows.length - 1)] ??
         page?.querySelector<HTMLElement>(

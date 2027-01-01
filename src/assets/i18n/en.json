@@ -2072,7 +2072,8 @@
         "SWAP": "Until now {{name}} – it becomes “{{role}}”.",
         "SWAPPED": "{{name}} is now used for: {{role}}",
         "ALL_TAKEN": "{{name}} is already used for everything.",
-        "ADD_SECOND": "Add a second scale",
+        "ADD_SECOND": "Separate scale for espresso or filter",
+        "ADD_SECOND_HINT": "The app picks the right one for each method.",
         "SCALE_FOR": "Scale for {{role}}",
         "SCALE_FOR_ALL": "Scale for everything",
         "USE_OTHER_SCALE": "Use {{name}}",
@@ -4976,6 +4977,7 @@
         "OPEN_APP_SETTINGS_FAILED": "The settings could not be opened.",
         "KIND": {
             "SCALE": "Scale",
+            "SCALES": "Scales",
             "PRESSURE": "Pressure sensor",
             "TEMPERATURE": "Thermometer",
             "REFRACTOMETER": "Refractometer"
@@ -4993,6 +4995,7 @@
             "ESPRESSO": "Espresso",
             "READINGS": "Readings",
             "EXPERT": "Troubleshooting & expert",
+            "ONLY_THIS_SCALE": "Only for this scale",
             "AUTOMATION": "Automation",
             "MEASURING": "Measuring",
             "FULL_SCREEN": "Full screen"

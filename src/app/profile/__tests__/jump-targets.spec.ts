@@ -289,8 +289,8 @@ describe('jump targets of the settings search', () => {
       !SCENARIOS.some((scenario) => visibleIn(entry, scenario)) &&
       scaleSettingTarget(entry.id, WITH_SCALE as ISettings),
   );
-  it('finds the values of the scale for everything on its page', async () => {
-    const ids = await idsOn(`${SETTINGS_PATH}/geraete/waage-1`, {
+  it('finds the values of the one scale on the page of the scale', async () => {
+    const ids = await idsOn(`${SETTINGS_PATH}/geraete/waage`, {
       ...WITH_SCALE,
       known_bluetooth_devices: [
         {

@@ -2072,7 +2072,8 @@
         "SWAP": "Bisher {{name}} – sie wird „{{role}}“.",
         "SWAPPED": "{{name}} verwendet jetzt: {{role}}",
         "ALL_TAKEN": "{{name}} ist schon für alles.",
-        "ADD_SECOND": "Zweite Waage hinzufügen",
+        "ADD_SECOND": "Eigene Waage für Espresso oder Filter",
+        "ADD_SECOND_HINT": "Die App nimmt je nach Zubereitung die passende.",
         "SCALE_FOR": "Waage für {{role}}",
         "SCALE_FOR_ALL": "Waage für alles",
         "USE_OTHER_SCALE": "{{name}} verwenden",
@@ -4976,6 +4977,7 @@
         "OPEN_APP_SETTINGS_FAILED": "Die Einstellungen ließen sich nicht öffnen.",
         "KIND": {
             "SCALE": "Waage",
+            "SCALES": "Waagen",
             "PRESSURE": "Drucksensor",
             "TEMPERATURE": "Thermometer",
             "REFRACTOMETER": "Refraktometer"
@@ -4993,6 +4995,7 @@
             "ESPRESSO": "Espresso",
             "READINGS": "Messwerte",
             "EXPERT": "Fehlersuche & Experten",
+            "ONLY_THIS_SCALE": "Nur für diese Waage",
             "AUTOMATION": "Automatik",
             "MEASURING": "Messen",
             "FULL_SCREEN": "Vollbild"
