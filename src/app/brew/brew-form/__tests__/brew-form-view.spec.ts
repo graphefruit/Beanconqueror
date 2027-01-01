@@ -74,17 +74,80 @@ describe('what the parts of the form are given', () => {
       .cards()
       .map(({ card }) => card);
 
-  it('is a card with the dose of each bean once there are several', async () => {
+  it('is a row for each bean with its dose, in the same place for a single one', async () => {
     const view = await opened('espresso');
-    expect(view.beans().map(({ name }) => name)).toEqual(['kenya']);
-    expect(view.beans()[0].dose).toBeUndefined();
+    const doses = () =>
+      view
+        .choices()
+        .beans.map(({ choice, amounts }) => [
+          choice.name,
+          amounts.at(-1)?.text,
+        ]);
+    expect(doses().length).toBe(1);
+    expect(doses()[0][0]).toBe('kenya');
+    expect(view.choices().sums.together).toBeUndefined();
 
     form.get(BrewEntryEditor).addBean('brazil');
     form.get(BrewEntryEditor).type('grind_weight', '10', 0);
 
+    expect(cards()).not.toContain('beans');
+    expect(doses()).toEqual([
+      ['kenya', '10'],
+      ['brazil', ''],
+    ]);
+    expect(view.choices().sums.together?.at(-1)?.text).toBe('10\u00a0g');
+
+    form.session.stop();
     expect(cards()).toContain('beans');
-    expect(view.beans().map(({ dose }) => dose?.text)).toEqual(['10', '']);
-    expect(view.recipe().dose?.state).toBe('readonly');
+  });
+
+  it('keeps the grams of beans that are gone, each in its own place', async () => {
+    const view = await opened('espresso');
+    form.get(BrewEntryEditor).put('bean_type', {
+      bean: 'kenya',
+      bean_parts: [
+        { bean: 'kenya', grind_weight: 10 },
+        { bean: 'gone', grind_weight: 5 },
+        { bean: 'gone-too', grind_weight: 3 },
+      ],
+    });
+    form.get(BrewEntryEditor).type('grind_weight', '18');
+    form.get(BrewEntryEditor).weighBean(1, 'grind_weight', 5);
+
+    const { beans } = view.choices();
+    expect(beans.map(({ choice }) => choice.state)).toEqual([
+      'chosen',
+      'missing',
+      'missing',
+    ]);
+    expect(beans.map(({ amounts }) => amounts.at(-1)?.text)).toEqual(
+      form.brew
+        .entry()
+        .draft.values.bean_parts?.map(({ grind_weight }) =>
+          String(grind_weight),
+        ),
+    );
+  });
+
+  it('says of a grinder that it is new with a bean only where it is', async () => {
+    const used = {
+      bean: 'kenya',
+      mill: 'niche',
+      method_of_preparation: 'espresso',
+      config: { uuid: 'used', unix_timestamp: 5 },
+    };
+    const noteWith = async (brews: object[]) => {
+      const view = await opened('espresso', { brews: brews as never });
+      form.get(BrewEntryEditor).chooseBean('kenya');
+      form.get(BrewEntryEditor).chooseMill('niche');
+      const note = view.choices().mill?.notes.map(({ text }) => text);
+      form.close();
+      TestBed.resetTestingModule();
+      return note;
+    };
+    expect(await noteWith([])).toEqual(['never with this bean']);
+    expect(await noteWith([used])).toEqual([]);
+    await opened('espresso');
   });
 
   it('is a line for what the last choice has changed, until the brew begins', async () => {

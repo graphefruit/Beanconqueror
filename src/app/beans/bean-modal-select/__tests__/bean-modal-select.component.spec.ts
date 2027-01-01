@@ -1,13 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  contentChild,
-  input,
-  signal,
-  WritableSignal,
-} from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -18,10 +9,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
 import { HeaderButtonComponent } from '../../../../components/header/header-button.component';
-import {
-  VirtualListComponent,
-  VirtualRowDirective,
-} from '../../../../components/virtual-list/virtual-list.component';
+import { VirtualListComponent } from '../../../../components/virtual-list/virtual-list.component';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../../enums/beans/beanSortOrder';
@@ -38,29 +26,8 @@ import {
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { AllRowsComponent } from '../../../../test-utils/all-rows';
 import { BeanModalSelectComponent } from '../bean-modal-select.component';
-
-/** The list without its scroller: every row is rendered. */
-@Component({
-  selector: 'app-virtual-list',
-  imports: [NgTemplateOutlet],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @for (item of items(); track item) {
-      <ng-container
-        [ngTemplateOutlet]="row().template"
-        [ngTemplateOutletContext]="{ $implicit: item }"
-      />
-    }
-  `,
-})
-class AllRowsComponent {
-  public readonly items = input.required<readonly unknown[]>();
-  public readonly itemKey = input<unknown>();
-  public readonly estimateSize = input<number>();
-  public readonly clearOfAddButton = input<boolean>();
-  protected readonly row = contentChild.required(VirtualRowDirective);
-}
 
 /** A bean as the store holds it. */
 function bean(

@@ -196,6 +196,21 @@ export function doseOfPart(part: BrewBeanPart): number {
 }
 
 /**
+ * The grams that stay in the grinder: what goes in less what comes out. Undefined unless each
+ * bean has both weights and more went in, as anything else says nothing about the grinder.
+ */
+export function grindLoss(parts: readonly BrewBeanPart[]): number | undefined {
+  const isWeighed = parts.every(
+    ({ grind_weight, bean_weight_in }) =>
+      grams(grind_weight) > 0 && grams(bean_weight_in) > 0,
+  );
+  const sum = (key: 'grind_weight' | 'bean_weight_in') =>
+    parts.reduce((total, part) => total + grams(part[key]), 0);
+  const loss = roundGrams(sum('bean_weight_in') - sum('grind_weight'));
+  return isWeighed && loss > 0 ? loss : undefined;
+}
+
+/**
  * What a brew stores for the parts it is saved with: one part per bean, the
  * first real bean first and in `bean`, the totals as the sums, to the
  * hundredth. Parts without a bean and of 0 g stay, so no grams go missing.

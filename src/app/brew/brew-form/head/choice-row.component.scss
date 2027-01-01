@@ -1,0 +1,151 @@
+// The row is the key, its picture fills the start of it from edge to edge.
+:host {
+  display: block;
+  min-width: 0;
+  background: var(--bq-surface-card);
+}
+
+button {
+  --picture: 60px;
+
+  display: grid;
+  grid-template-columns: var(--picture) minmax(0, 1fr) 44px;
+  align-items: center;
+  width: 100%;
+  min-height: var(--picture);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: -4px;
+  }
+}
+
+app-thumb {
+  align-self: stretch;
+  border-radius: 0;
+}
+
+.words {
+  display: block;
+  min-width: 0;
+  padding: var(--bq-space-2) 0 var(--bq-space-2) var(--bq-space-3);
+}
+
+.sort,
+.notes {
+  display: block;
+  font-size: var(--bq-type-label);
+  line-height: 1.3;
+  color: var(--bq-text-secondary);
+}
+
+.sort-beside {
+  display: none;
+}
+
+.name {
+  display: block;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+.fresh {
+  text-decoration: underline 2px var(--bq-brass);
+  text-underline-offset: 0.2em;
+}
+
+.open .name {
+  color: var(--bq-text-accent);
+}
+
+.notes {
+  margin-block-start: calc(var(--bq-space-1) / 2);
+  overflow-wrap: anywhere;
+
+  ion-icon {
+    vertical-align: -0.15em;
+    color: inherit;
+  }
+}
+
+.low,
+.warn {
+  font-weight: 600;
+}
+
+.low {
+  color: var(--bq-text-accent);
+}
+
+.warn {
+  color: var(--bq-warn);
+}
+
+.sign {
+  justify-self: center;
+  width: calc(var(--bq-space-1) * 5);
+  height: calc(var(--bq-space-1) * 5);
+  color: var(--bq-text-accent);
+}
+
+[aria-disabled] {
+  cursor: default;
+
+  .sign {
+    color: var(--bq-text-secondary);
+  }
+}
+
+// A phone under 360: what it is moves down to how it stands.
+@container (width < 20em) {
+  button {
+    --picture: 54px;
+  }
+
+  .words {
+    padding-block: calc(var(--bq-space-1) * 1.5);
+  }
+
+  .sort:not(.kept) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sort-beside:not(.kept) {
+    display: inline;
+  }
+}
+
+// Large text needs all of the row.
+@container (width < 15.25em) {
+  button {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  app-thumb {
+    display: none;
+  }
+
+  .sort:not(.kept) {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .sort-beside:not(.kept) {
+    display: none;
+  }
+}

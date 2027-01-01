@@ -13,13 +13,18 @@ import {
   BeanCardSettings,
   beanCardSource,
 } from './bean-field-rows-rules';
-import { isFrozen, isSelfRoasted, roastShownAs } from './bean-rules';
+import {
+  isFrozen,
+  isSelfRoasted,
+  roastShownAs,
+  showsCostPerKg,
+} from './bean-rules';
 import type { BeanUsage } from './bean-usage.store';
 
 /** Shown instead of the roaster of a bean roasted from own green beans. */
 export const SELF_ROASTED_KEY = 'A11Y.SELF_ROASTED';
 export const THAWED_KEY = 'BEAN_CARD_THAWED';
-/** "Decaffeinated" where the line below the name is tight. */
+/** "Decaffeinated" where the line below the name of a green bean is tight. */
 export const DECAF_SHORT_KEY = 'BEAN_CARD_DECAF_SHORT';
 
 /**
@@ -83,6 +88,15 @@ export function beanRemaining(
   };
 }
 
+/** The grams the brews left of a bean; undefined without a weight. */
+export function gramsLeft(
+  bean: { readonly weight: number },
+  used: number,
+): number | undefined {
+  const { level, grams } = beanRemaining(bean, { grams: used });
+  return level === undefined ? undefined : grams;
+}
+
 /**
  * The whole brews `grams` left of a bag are enough for at the mean dose of
  * the brews of the bean so far; undefined without a rest or a dose.
@@ -134,8 +148,7 @@ type SublineFields = Pick<
   | 'unfrozenDate'
   | 'frozenId'
   | 'decaffeinated'
-  | 'roast'
-  | 'roast_custom'
+  | 'bean_roasting_type'
 > & {
   readonly bean_roast_information?: { readonly bean_uuid?: string };
   readonly bean_information?: readonly Partial<IBeanInformation>[];
@@ -149,7 +162,7 @@ function originValues(
   key: Origin,
 ): string {
   const values = (bean.bean_information ?? []).map((origin) =>
-    String(origin[key] ?? '').trim(),
+    String(origin?.[key] ?? '').trim(),
   );
   return [
     ...new Set(values.filter((value) => value !== '' && value !== '0')),
@@ -161,6 +174,13 @@ function roasterPart(bean: SublineFields): Part | undefined {
     return { key: SELF_ROASTED_KEY };
   }
   return bean.roaster ? { text: bean.roaster } : undefined;
+}
+
+function categoryPart(bean: SublineFields): Part | undefined {
+  const type = bean.bean_roasting_type as string | undefined;
+  return type && type !== 'UNKNOWN'
+    ? { key: `BEAN_ROASTING_TYPE_${type}` }
+    : undefined;
 }
 
 /** The words that a sign leads. */
@@ -199,133 +219,69 @@ export function withStates<P extends object>(
   ];
 }
 
-/** The line below the name: facts that are never cut, then the others. */
-export interface BeanSubline {
-  readonly facts: readonly Part[];
+/** A part of the line below the name; one that yields goes first where it is tight. */
+export type LinePart = Part & { readonly yields?: boolean };
+
+/** The line below the name of a bean: its state in the freezer, then what it is. */
+export interface BeanLine {
+  readonly state: readonly Part[];
   readonly others: readonly Part[];
 }
 
 /**
- * The line below the name. First the facts of the bean, which are never
- * cut: frozen with its frozen id, or thawed and decaffeinated. Then roaster,
- * or "Self-roasted", the roast type unless it has a cell (`typeInLine`) and
- * the countries once each, as far as the card `shown`s them; a frozen bag
- * names only its roast type.
+ * The line below the name. First the state: frozen or thawed with the frozen id, which a
+ * thawed bag keeps, so it is still found by its label. Then decaffeinated, the roaster, or
+ * "Self-roasted", and the roast category, as far as the card shows them (`shown`). The card
+ * of several portions (`group`) names none of their ids, as it stands for all of them.
  */
-export function beanSubline(
+export function beanLine(
   bean: SublineFields,
   shown: ReadonlySet<BeanCardKey>,
-  typeInLine: boolean,
-): BeanSubline {
-  const type = typeInLine && shown.has('roast') ? roastValue(bean) : undefined;
-  const typePart = type && 'text' in type ? [type] : [];
-  if (isFrozen(bean)) {
-    return {
-      facts: [
-        { key: 'FROZEN_BEANS' },
-        ...(bean.frozenId ? [{ text: bean.frozenId }] : []),
-      ],
-      others: typePart,
-    };
-  }
+  group = false,
+): BeanLine {
+  const state = isFrozen(bean)
+    ? 'FROZEN_BEANS'
+    : bean.frozenDate && bean.unfrozenDate
+      ? THAWED_KEY
+      : undefined;
   const roaster = shown.has('roaster') ? roasterPart(bean) : undefined;
-  const countries = shown.has('country') ? originValues(bean, 'country') : '';
+  const category = shown.has('bean_roasting_type')
+    ? categoryPart(bean)
+    : undefined;
   return {
-    facts: [
-      // A thawed bag keeps its frozen id, so it is still found by the label.
-      ...(bean.frozenDate && bean.unfrozenDate
-        ? [
-            { key: THAWED_KEY },
-            ...(bean.frozenId ? [{ text: bean.frozenId }] : []),
-          ]
-        : []),
-      ...(bean.decaffeinated
-        ? [{ key: 'BEAN_DATA_DECAFFEINATED', short: DECAF_SHORT_KEY }]
-        : []),
-    ],
+    state: state
+      ? [
+          { key: state },
+          ...(bean.frozenId && !group ? [{ text: bean.frozenId }] : []),
+        ]
+      : [],
     others: [
+      ...(bean.decaffeinated ? [{ key: 'BEAN_DATA_DECAFFEINATED' }] : []),
       ...(roaster ? [roaster] : []),
-      ...typePart,
-      ...(countries ? [{ text: countries }] : []),
+      ...(category ? [category] : []),
     ],
   };
 }
 
-/** The values of an origin that "Herkunft" joins into one cell. */
-export const ORIGIN_KEYS: readonly BeanCardKey[] = [
-  'country',
-  'region',
-  'variety',
-  'processing',
-];
-
 /**
- * The origin of a bean as one text, of the values `keys` names as far as
- * recorded: "Kenia · Kiambu · SL28 · Gewaschen"; a blend by its sorts with
- * their shares, "60 % Brasilien, 40 % Indien". Empty without a value.
+ * The countries of a bean once each; of a blend with their shares, as far as they are
+ * recorded: "60 % Brasilien, 40 % Indien".
  */
-export function beanOrigin(
-  bean: { readonly bean_information?: readonly Partial<IBeanInformation>[] },
-  keys: readonly BeanCardKey[],
-): string {
+function countriesOf(bean: SublineFields): string {
   const origins = (bean.bean_information ?? []).filter(
     (one) => !!one && String(one.country ?? '').trim() !== '',
   );
-  if (origins.length > 1 && keys.includes('country')) {
-    return origins
-      .map((one) => {
+  return [
+    ...new Set(
+      origins.map((one) => {
         const share = Number(one.percentage);
         const country = String(one.country).trim();
-        return share > 0 ? `${share} % ${country}` : country;
-      })
-      .join(', ');
-  }
-  return ORIGIN_KEYS.filter((key) => keys.includes(key))
-    .map((key) => originValues(bean, key as Origin))
-    .filter((text) => text !== '')
-    .join(' · ');
-}
-
-/** A part of the line below the name; one that yields goes first where it is tight. */
-export type LinePart = Part & { readonly yields?: boolean };
-
-/**
- * The line below the name in the order shown: the facts, then the others,
- * of which only a roaster yields, and only with something after it. Compact
- * (`compact`) names a frozen bag only frozen and since when (`since`), a
- * bean frozen on its own frozen with its id, other beans with their `age`
- * after the facts. The card of several
- * portions (`group`) names none of their ids, as it stands for all of them.
- */
-export function beanLine(
-  bean: SublineFields,
-  inLine: ReadonlySet<BeanCardKey>,
-  compact?: { readonly age?: string; readonly since?: string },
-  group = false,
-): LinePart[] {
-  const line = beanSubline(bean, inLine, true);
-  const facts = group
-    ? line.facts.filter(
-        (part) => !('text' in part) || part.text !== bean.frozenId,
-      )
-    : line.facts;
-  const others = line.others;
-  const roaster =
-    inLine.has('roaster') && !isFrozen(bean) && roasterPart(bean) !== undefined;
-  const rest = others.map((part, index): LinePart =>
-    roaster && index === 0 && others.length > 1
-      ? { ...part, yields: true }
-      : part,
-  );
-  // Compact, a bag says since when, a bean frozen on its own its id; its
-  // paused age stands in the opened card.
-  if (compact && isFrozen(bean)) {
-    return group && compact.since
-      ? [facts[0], { text: compact.since }, ...rest]
-      : [...facts, ...rest];
-  }
-  const age = compact?.age ? [{ text: compact.age }] : [];
-  return [...facts, ...age, ...rest];
+        return origins.length > 1 && share > 0
+          ? `${share} % ${country}`
+          : country;
+      }),
+    ),
+  ].join(', ');
 }
 
 /** A value of the card: a key to translate, a stored text, a date or a cost. */
@@ -392,22 +348,18 @@ const origin =
   (bean: CardBean): BeanCardValue | undefined =>
     text(originValues(bean, key));
 
-/**
- * The value of each key on the card. Roaster and country say nothing for a
- * frozen bag, whose line names its freezing.
- */
+/** The value of each key on the card. */
 const VALUES: Readonly<
   Record<BeanCardKey, (bean: CardBean) => BeanCardValue | undefined>
 > = {
-  roaster: (bean) => (isFrozen(bean) ? undefined : roasterPart(bean)),
-  country: (bean) => (isFrozen(bean) ? undefined : origin('country')(bean)),
+  roaster: roasterPart,
+  country: (bean) => text(countriesOf(bean)),
   weight: positive('weight'),
   rating: positive('rating'),
   roastingDate: date('roastingDate'),
   roast: roastValue,
   roast_range: positive('roast_range'),
-  bean_roasting_type: (bean) =>
-    known(bean.bean_roasting_type, 'BEAN_ROASTING_TYPE_'),
+  bean_roasting_type: categoryPart,
   beanMix: (bean) => known(bean.beanMix, 'BEAN_MIX_'),
   buyDate: date('buyDate'),
   bestDate: date('bestDate'),
@@ -525,15 +477,71 @@ export function portionsDiffer(
   return others.some((value) => !sameValue(first, value));
 }
 
+/** What all portions of a bag share of `text`; undefined when they differ. */
+function sharedText<T>(
+  portions: readonly T[],
+  text: (portion: T) => string,
+): string | undefined {
+  const texts = new Set(portions.map(text));
+  const [shared] = texts;
+  return texts.size === 1 ? shared : undefined;
+}
+
 /** The note shared by all portions of a bag; undefined when they differ. */
 export function portionsNote(
   portions: readonly Pick<CardBean, 'note'>[],
 ): string | undefined {
-  const notes = new Set(
-    portions.map((portion) => String(portion.note ?? '').trim()),
-  );
-  const [note] = notes;
-  return notes.size === 1 ? note : undefined;
+  return sharedText(portions, (portion) => String(portion.note ?? '').trim());
+}
+
+/** How a bean is kept in the freezer: the key of its container and the note; '' for none. */
+export interface FreezerLines {
+  readonly container: string;
+  readonly note: string;
+}
+
+type KeptBean = Pick<CardBean, 'frozenStorageType' | 'frozenNote'>;
+
+/** Container and note of a bean in the freezer, which stay once it is thawed. */
+export function freezerLines(bean: KeptBean): FreezerLines {
+  const type = bean.frozenStorageType as string | undefined;
+  return {
+    container:
+      type && type !== 'UNKNOWN' ? `BEAN_FREEZING_STORAGE_TYPE_${type}` : '',
+    note: String(bean.frozenNote ?? '').trim(),
+  };
+}
+
+/** Those all `beans` of a card share; what differs is undefined and stands in their rows. */
+export function sharedFreezerLines(beans: readonly KeptBean[]): {
+  readonly container?: string;
+  readonly note?: string;
+} {
+  const lines = beans.map(freezerLines);
+  return {
+    container: sharedText(lines, (line) => line.container),
+    note: sharedText(lines, (line) => line.note),
+  };
+}
+
+/**
+ * Cost and weight a price of a kilogram is worked out from: those of the whole bag where it
+ * was split, and only if each of its portions has both. Undefined without one to show.
+ */
+export function perKgBasis(
+  portions: readonly Pick<CardBean, 'cost' | 'weight'>[],
+): { readonly cost: number; readonly weight: number } | undefined {
+  const total = { cost: 0, weight: 0 };
+  for (const portion of portions) {
+    const cost = centsOf(portion);
+    const weight = Number(portion.weight);
+    if (!(cost > 0) || !(weight > 0) || !Number.isFinite(weight)) {
+      return undefined;
+    }
+    total.cost += cost;
+    total.weight += weight;
+  }
+  return showsCostPerKg(total) ? total : undefined;
 }
 
 /**
@@ -604,7 +612,7 @@ export function beanLevelKeys(
         (key === 'roastingDate' &&
           level !== 'detailed' &&
           !portionsDiffer(portions, key)),
-      // The rating of an open card stands in its head, not among its values.
+      // The rating of an open card leads its further values and takes the place of none.
       free: (key) => key === 'rating',
     },
   );
@@ -631,8 +639,8 @@ export interface PortionLine<T> {
   readonly portion: T;
   /** 1 for the portion frozen first. */
   readonly number: number;
-  /** 0 when the portion has no weight. */
-  readonly grams: number;
+  /** What is left of it; undefined without a weight. */
+  readonly grams: number | undefined;
 }
 
 type Portion = Pick<
@@ -659,7 +667,7 @@ export function portionLines<T extends Portion>(
     .map((portion, index) => ({
       portion,
       number: numbers.get(portion.config.uuid) ?? index + 1,
-      grams: beanRemaining(portion, { grams: used(portion) }).grams,
+      grams: gramsLeft(portion, used(portion)),
     }))
     .sort((a, b) => a.number - b.number);
 }

@@ -25,7 +25,6 @@ import { addIcons } from 'ionicons';
 import { scanOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment';
 
 import { storedOrReported } from '../../classes/storedOrReported';
 import {
@@ -157,9 +156,9 @@ type Row = BeanRow<BeanEntry>;
 
 /** The height of a closed card in each view, before it is measured. */
 const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
-  compact: 102,
-  standard: 183,
-  detailed: 260,
+  compact: 74,
+  standard: 148,
+  detailed: 300,
 };
 
 /**
@@ -275,27 +274,26 @@ export class BeansPage {
       },
   );
 
-  /**
-   * The stored beans the list can show: frozen ones only where freezing is
-   * on, archived ones only where the settings show the archive.
-   */
+  /** The stored beans the list can show: archived ones only where the settings show the archive. */
   private readonly entries = computed(() => {
-    const settings = this.settings();
-    return this.beanStore.entries().filter((bean) => {
-      const state = segmentOf(bean);
-      return (
-        (state !== 'frozen' || settings.freeze_coffee_beans === true) &&
-        (state !== 'archive' || settings.show_archived_beans === true)
-      );
-    });
+    const archive = this.settings().show_archived_beans === true;
+    return this.beanStore
+      .entries()
+      .filter((bean) => archive || segmentOf(bean) !== 'archive');
   });
 
-  /** The beans in stock, and frozen and archived ones where the settings show them. */
+  /**
+   * The beans in stock, the archive where the settings show it, and the frozen ones while
+   * freezing is on or there still are some: switched off, it must not hide coffee.
+   */
   private readonly offeredStates = computed((): BeanSegment[] => {
     const settings = this.settings();
+    const frozen =
+      settings.freeze_coffee_beans === true ||
+      this.entries().some((bean) => segmentOf(bean) === 'frozen');
     return [
       'open',
-      ...(settings.freeze_coffee_beans === true ? ['frozen' as const] : []),
+      ...(frozen ? ['frozen' as const] : []),
       ...(settings.show_archived_beans === true ? ['archive' as const] : []),
     ];
   });

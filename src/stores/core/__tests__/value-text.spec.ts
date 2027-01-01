@@ -10,6 +10,7 @@ import {
   amountText,
   amountValue,
   coffeeBrewTimeShown,
+  costPerKgText,
   costValue,
   countFigure,
   dayText,
@@ -363,6 +364,19 @@ describe('value texts', () => {
 
     it('names a currency without a symbol by its code', () => {
       expect(costValue(5, 'de', 'XYZ').shown).toBe(`5,00${_}XYZ`);
+    });
+  });
+
+  describe('costPerKgText', () => {
+    it('puts the price of a kilogram behind the cost, whose number stands out', () => {
+      expect(costPerKgText(16.9, 250, 'de', 'EUR', t)).toEqual({
+        shown: '16,90\u00a0€ (67,60\u00a0€/kg)',
+        spoken: '16,90\u00a0€ (67,60\u00a0€/kg)',
+        figure: { number: '16,90', unit: '€ (67,60\u00a0€/kg)' },
+      });
+      expect(costPerKgText(1500, 500, 'en', 'JPY', tEn).shown).toBe(
+        '1,500\u00a0¥ (3,000\u00a0¥/kg)',
+      );
     });
   });
 

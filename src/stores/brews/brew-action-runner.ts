@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 
+import { needsSetup } from '../../app/brew/brew-screens';
 import { Brew } from '../../classes/brew/brew';
 import { storedOrReported } from '../../classes/storedOrReported';
 import BREW_TRACKING from '../../data/tracking/brewTracking';
@@ -100,7 +101,8 @@ export class BrewActionRunner {
   }
 
   private async repeat(brew: Brew): Promise<void> {
-    if (this.uiBrewHelper.canBrewIfNotShowMessage()) {
+    // The form of a brew that is built anew leads by itself to what is missing.
+    if (!needsSetup || this.uiBrewHelper.canBrewIfNotShowMessage()) {
       this.track(BREW_TRACKING.ACTIONS.REPEAT);
       await this.uiBrewHelper.repeatBrew(brew);
     }

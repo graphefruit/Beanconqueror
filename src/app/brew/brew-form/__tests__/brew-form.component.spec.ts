@@ -43,7 +43,7 @@ describe('the form of a brew', () => {
     expect(cards().length).toBeGreaterThan(3);
   });
 
-  it('has a card for the beans of a blend and one for what the devices send', async () => {
+  it('has a row for each bean of a blend and a card for what the devices send', async () => {
     await form.filled();
     form.get(BrewEntryEditor).addBean('brazil');
     const devices = TestBed.inject(DeviceState);
@@ -51,10 +51,8 @@ describe('the form of a brew', () => {
     form.session.sources.set(sourcesWith({ scale: true }));
     await form.drawn();
 
-    expect(cards()).toEqual(
-      jasmine.arrayContaining(['beans-card', 'measuring-card']),
-    );
-    expect(form.find('app-beans-card').textContent).toContain('brazil');
+    expect(cards()).toEqual(jasmine.arrayContaining(['measuring-card']));
+    expect(form.all('button.bean')[1].textContent).toContain('brazil');
     expect(form.find('app-readings').textContent).toContain('connected');
 
     tap(form.find('app-measuring-card'), 'Live');

@@ -11,7 +11,13 @@ import type { DraftField } from '../../../stores/brews/brew-draft';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import { BrewEntryState } from './brew-entry-state';
 import { RefractometerReader } from './refractometer-reader';
-import type { Remark, Remarks, ToolAnswer, ToolAnswers } from './tool-answers';
+import {
+  remarkedField,
+  type Remark,
+  type Remarks,
+  type ToolAnswer,
+  type ToolAnswers,
+} from './tool-answers';
 
 /** For so long a field says what the scale shows where there was nothing to take. */
 const SAYS_SO_MS = 4000;
@@ -41,19 +47,24 @@ export class FieldAnswers {
   }
 
   /** A value has come, also the same one again. */
-  public hasTaken(field: DraftField): void {
-    this.answer({ field, taken: ++this.taken });
+  public hasTaken(field: DraftField, bean?: number): void {
+    this.answer({ field, bean, taken: ++this.taken });
   }
 
   /** There was nothing to take; `shows` is what the scale does. */
-  public hasNothing(field: DraftField, shows: string): void {
-    this.answer({ field, shows });
+  public hasNothing(field: DraftField, shows: string, bean?: number): void {
+    this.answer({ field, bean, shows });
     this.pause = window.setTimeout(() => this.last.set(undefined), SAYS_SO_MS);
   }
 
   /** In the place of the one that was there; undefined for none. */
-  public remark(field: BrewFieldKey, remark: Remark | undefined): void {
-    this.remarks.update((before) => ({ ...before, [field]: remark }));
+  public remark(
+    field: BrewFieldKey,
+    remark: Remark | undefined,
+    bean?: number,
+  ): void {
+    const at = remarkedField(field, bean);
+    this.remarks.update((before) => ({ ...before, [at]: remark }));
   }
 
   private answer(answer: ToolAnswer): void {
