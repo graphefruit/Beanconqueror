@@ -1,48 +1,68 @@
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { BrewFieldSummary } from '../brews/brew-field-summary-rules';
-import { StoredTemplateFields } from '../brews/brew-takeover-rules';
+import { BrewCardSets, brewCardSource } from '../brews/brew-card-rules';
+import { StoredTemplateFields, takeOver } from '../brews/brew-takeover-rules';
+import { standardFill } from '../core/card-level-rules';
 import { languageTag } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
-import { ownFieldSummary } from './preparation-detail-rules';
+import { styleOf } from './preparation-type-rules';
 
-/** A method on the page of the fields. */
-export interface FieldsOverviewMethod {
-  readonly uuid: string;
-  readonly preparation: DeepReadonly<IPreparation>;
-  /** Its own fields ("10 of 25 in the form"); none while it follows the template. */
-  readonly fields: BrewFieldSummary | undefined;
-}
+type Method = DeepReadonly<IPreparation>;
 
+/** The current methods by name: those that follow the template, those with own fields. */
 export interface FieldsOverview {
-  readonly methods: readonly FieldsOverviewMethod[];
-  /** The names of the methods the template is for ("applies to …"). */
-  readonly templateFor: readonly string[];
+  readonly following: readonly Method[];
+  readonly own: readonly Method[];
 }
 
-/**
- * What the page of the fields lists: the current methods by name, each with
- * its own fields or as the template, and for whom the template applies.
- * Archived methods are left out, as on the page of the methods.
- */
+/** Archived methods are left out, as on the page of the methods. */
 export function fieldsOverview(
-  preparations: readonly DeepReadonly<IPreparation>[],
-  settings: StoredTemplateFields,
+  preparations: readonly Method[],
   language: string,
 ): FieldsOverview {
   const methods = preparations
     .filter((preparation) => !preparation.finished)
-    .sort((a, b) => a.name.localeCompare(b.name, languageTag(language)))
-    .map((preparation) => ({
-      uuid: preparation.config.uuid,
-      preparation,
-      fields: ownFieldSummary(preparation, settings),
-    }));
+    .sort((a, b) => a.name.localeCompare(b.name, languageTag(language)));
   return {
-    methods,
-    templateFor: methods
-      .filter((method) => method.fields === undefined)
-      .map((method) => method.preparation.name),
+    following: methods.filter((method) => !method.use_custom_parameters),
+    own: methods.filter((method) => method.use_custom_parameters),
   };
+}
+
+/** What the form of a method has and what a new brew takes over in it. */
+export interface MethodFieldCounts {
+  readonly inForm: number;
+  readonly prefilled: number;
+  /** It has own fields, but the template switches it on and chooses. */
+  readonly byTemplate: boolean;
+}
+
+export function methodFieldCounts(
+  method: Method,
+  settings: StoredTemplateFields,
+): MethodFieldCounts {
+  const { inForm, fresh, despite } = takeOver(
+    { ...method, style_type: styleOf(method) },
+    settings,
+  );
+  return {
+    inForm: inForm.length,
+    prefilled: fresh.length,
+    byTemplate: despite === 'template',
+  };
+}
+
+/** How full the standard view of the brew card of a method is, as its tab "Card" counts it. */
+export function methodCardFill(
+  method: Method,
+  settings: BrewCardSets,
+): { readonly count: number; readonly max: number } {
+  return standardFill(
+    brewCardSource(
+      method.use_custom_parameters ? method : settings,
+      styleOf(method) === PREPARATION_STYLE_TYPE.ESPRESSO,
+    ),
+  );
 }
 
 /** Up to this many names the template names the methods it applies to. */

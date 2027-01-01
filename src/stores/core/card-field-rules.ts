@@ -4,9 +4,3 @@
  * compact. Stored choices with more are kept as they are.
  */
 export const CARD_FIELD_MAX = 6;
-
-/** How many of `keys` are switched on in `set`; a missing key is off. */
-export function cardFieldCount(set: object, keys: readonly string[]): number {
-  const values = set as Readonly<Record<string, unknown>>;
-  return keys.filter((key) => values[key] === true).length;
-}

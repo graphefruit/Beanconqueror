@@ -20,7 +20,13 @@ import {
 import { writeBeansToSave } from './brew-bean-form-rules';
 import { DRAFT_KEYS, DraftField, DraftValues } from './brew-draft';
 import { enterValue } from './brew-draft-change-rules';
-import { emptied, hiddenFields, originOf, valueKeys } from './brew-draft-rules';
+import {
+  emptied,
+  hiddenFields,
+  keysOfNone,
+  originOf,
+  valueKeys,
+} from './brew-draft-rules';
 import type { BrewEntry } from './brew-entry';
 import { measuredFor, ShownValues, shownValues } from './brew-entry-rules';
 import { extractionYield, gramsPerLiter } from './brew-extraction-rules';
@@ -117,7 +123,7 @@ export function brewOf(
   shot: Pick<Shot, 'measured'> | undefined,
   fields: readonly BrewFieldKey[],
 ): BrewToStore {
-  const { stored, photos, place, at } = entry;
+  const { stored, photos, place, at, reminders, favourite, best } = entry;
   const { measured = {} } = shot ?? {};
   const shown = shownValues(entry, measured).values;
   const values: DraftValues = Object.assign(
@@ -129,7 +135,10 @@ export function brewOf(
     {
       // Or a second bean that was taken out would come back.
       ...omit(stored, OF_ENTRY),
-      ...values,
+      ...omit(values, keysOfNone(values)),
+      ...(reminders && { reminders }),
+      ...(favourite !== undefined && { favourite }),
+      ...(best !== undefined && { best_brew: best }),
       attachments: [...photos.attachments],
       ...(place && { coordinates: place }),
       preparationDeviceBrew: machineToStore(entry),

@@ -16,6 +16,7 @@ import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -188,6 +189,16 @@ describe('BrewFieldsEditorComponent', () => {
       await fixture.whenStable();
       expect(line()).toEqual([said]);
     }
+  });
+
+  it('calls a method without a name by its type where the template says whom it applies to', async () => {
+    const unnamed = method('', false);
+    unnamed.type = PREPARATION_TYPES.V60;
+    fixture.componentInstance.data.set(new Settings());
+    entries.set([unnamed, method('Kalita', false)]);
+    await fixture.whenStable();
+
+    expect(line()).toEqual(['gilt für V60 und Kalita']);
   });
 
   it('says how many values a new brew takes over, and announces only a change of that', async () => {

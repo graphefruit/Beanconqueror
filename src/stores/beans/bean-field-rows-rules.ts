@@ -1,7 +1,6 @@
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { ICardView } from '../../interfaces/parameter/iCardView';
-import { cardFieldCount } from '../core/card-field-rules';
 import {
   CardLevelChange,
   CardLevelSource,
@@ -17,12 +16,10 @@ export type BeanFieldKey = keyof IBeanParameter;
 export type BeanFieldSetting =
   'bean_manage_parameters' | 'bean_visible_list_view_parameters';
 
-/** A page of Fields › Beans: its path, its title, what it counts. */
+/** A page of Fields › Beans: its path and its title. */
 export interface BeanFieldPage {
   readonly path: string;
   readonly title: string;
-  /** The plural key of "9 fields", "6 values". */
-  readonly count: string;
   /** The card, of its chosen values, not the form. */
   readonly card: boolean;
 }
@@ -33,13 +30,11 @@ export const BEAN_FIELD_PAGES: Readonly<
   bean_manage_parameters: {
     path: 'beans/form',
     title: 'FIELDS_BEANS_FORM',
-    count: 'FIELDS_BEANS_FORM_COUNT',
     card: false,
   },
   bean_visible_list_view_parameters: {
     path: 'beans/card',
     title: 'FIELDS_BEANS_CARD',
-    count: 'FIELDS_BEANS_CARD_COUNT',
     card: true,
   },
 };
@@ -227,16 +222,6 @@ export function beanFieldRows(set: IBeanParameter): BeanFieldRows {
   }));
   const on = rows.filter((row) => row.on);
   return { on, off: rows.filter((row) => !row.on), count: on.length };
-}
-
-/** "9 fields in the form", "6 values on the card". */
-export function beanFieldsCount(
-  setting: BeanFieldSetting,
-  set: IBeanParameter,
-): number {
-  return BEAN_FIELD_PAGES[setting].card
-    ? cardFieldCount(set, BEAN_CARD_KEYS)
-    : beanFieldRows(set).count;
 }
 
 /** The rows whose name, as `nameOf` gives it, has a word starting with `query`. */

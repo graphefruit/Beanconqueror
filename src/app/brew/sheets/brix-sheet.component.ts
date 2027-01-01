@@ -64,7 +64,7 @@ import { calculatorKeys, TAKEN_OVER } from './calculator-keys';
           [value]="result()"
         />
       </app-cell-grid>
-      <span #end></span>
+      <span #end class="bq-sheet-end"></span>
     </ion-content>
     <ion-footer class="ion-no-border">
       <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="press($event)" />

@@ -37,8 +37,10 @@ import type {
 } from './brew-entry';
 import { asOpened, storedLayers, withoutChange } from './brew-entry-rules';
 import { BesideChoice, withChoice } from './brew-entry-undo-rules';
+import { beanAsGroup } from './brew-prefill-index';
 import { machineOf } from './machine-choice-rules';
-import type { BrewRule } from './prefill-rules';
+import { newestWith, type BrewRule } from './prefill-rules';
+import { remindersOf, type BrewReminders } from './reminder-rules';
 
 /**
  * What a brew begins with, as pure functions: what stands in its form by the way in which
@@ -122,14 +124,17 @@ function openNew(way: NewWay, sources: OpenSources): OpenedEntry {
     : { entry: kind, values, origins: {} };
   const missing = from ? missingOf(from.brew, taken, sources) : [];
   const bean = 'bean' in way ? way.bean : undefined;
+  const draft = bean ? withBean(taken, bean, sources) : taken;
+  const reminders = from && earlierReminders(from, draft, sources);
   const entry: BrewEntry = {
     uuid,
-    draft: bean ? withBean(taken, bean, sources) : taken,
+    draft,
     corrected: {},
     oneOfTwoCups: false,
     photos: { config: { uuid }, attachments: [] },
     ...(way.by === 'new' &&
       way.curve && { reference: { kind: 'imported', flow: way.curve } }),
+    ...(reminders && { reminders }),
     leftOut: bean ? missing.filter(({ of }) => of !== 'bean_type') : missing,
   };
   return {
@@ -138,6 +143,22 @@ function openNew(way: NewWay, sources: OpenSources): OpenedEntry {
     ...(from && { from: from.brew }),
     ...(bean && !openOne(sources.beans, bean) && { fromArchive: bean }),
   };
+}
+
+/** Those of the brew that is repeated, else the last that somebody has set for such a brew. */
+function earlierReminders(
+  from: { readonly brew: object },
+  { entry, values }: BrewDraft,
+  { index }: OpenSources,
+): BrewReminders | undefined {
+  const newest =
+    entry === 'repeat'
+      ? from
+      : newestWith(index().withReminders, {
+          group: beanAsGroup({ bean: values.bean }),
+          preparation: values.method_of_preparation,
+        });
+  return newest && remindersOf(newest.brew);
 }
 
 /** The brew that a new one takes its values from. */

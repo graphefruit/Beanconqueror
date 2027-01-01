@@ -329,6 +329,7 @@ describe('what a new brew takes over', () => {
     brew_time_milliseconds: 500,
     brew_quantity: 250,
     brew_quantity_type: ML,
+    target_weight: 250,
     coffee_type: 'Ristretto',
     coffee_concentration: 'strong',
     coffee_first_drip_time: 6,
@@ -377,7 +378,11 @@ describe('what a new brew takes over', () => {
     });
 
     it(`is no first drip of a filter, unless it has fields of its own, in a ${kind} one`, () => {
-      const filter = { ...FULL, method_of_preparation: 'v60' };
+      const filter = {
+        ...FULL,
+        method_of_preparation: 'v60',
+        target_weight: 0,
+      };
       const ofV60 = (own: boolean) =>
         taken(
           way,

@@ -33,11 +33,6 @@ ion-radio::part(label) {
   flex: 1;
 }
 
-.end {
-  display: block;
-  height: 1px;
-}
-
 // With very large text the words need the room of the picture.
 @container (max-width: 12em) {
   app-thumb {

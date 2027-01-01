@@ -446,18 +446,22 @@ describe('UIImage opening photos in full', () => {
   let uiImage: UIImage;
   let create: jasmine.Spy;
   let title: HTMLElement;
+  let next: HTMLElement;
+  let present: jasmine.Spy;
   let closed: (detail: { data?: unknown }) => void;
 
   beforeEach(() => {
     title = document.createElement('h1');
     title.tabIndex = -1;
-    document.body.append(title);
-    const modal = {
-      present: jasmine.createSpy('present').and.resolveTo(),
-      querySelector: () => title,
+    next = document.createElement('button');
+    present = jasmine.createSpy('present').and.resolveTo();
+    const modal = Object.assign(document.createElement('div'), {
+      present,
       onDidDismiss: () =>
         new Promise<{ data?: unknown }>((resolve) => (closed = resolve)),
-    };
+    });
+    modal.append(title, next);
+    document.body.append(modal);
     create = jasmine.createSpy('create').and.resolveTo(modal);
     TestBed.configureTestingModule({
       providers: [
@@ -478,7 +482,7 @@ describe('UIImage opening photos in full', () => {
     uiImage = TestBed.inject(UIImage);
   });
 
-  afterEach(() => title.remove());
+  afterEach(() => title.parentElement.remove());
 
   /** Until the modal is shown and waits to be closed. */
   async function settled(): Promise<void> {
@@ -510,6 +514,18 @@ describe('UIImage opening photos in full', () => {
     expect(document.activeElement).toBe(title);
     closed({});
     await shown;
+  });
+
+  it('leaves the focus on a button pressed while the photos still open', async () => {
+    present.and.callFake(() => {
+      next.focus();
+      return Promise.resolve();
+    });
+
+    void uiImage.viewPhotos(new Bean());
+    await settled();
+
+    expect(document.activeElement).toBe(next);
   });
 
   it('names the photos without a name of the entry by "Photos"', async () => {

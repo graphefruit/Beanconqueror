@@ -56,6 +56,25 @@ describe('QuestionSheetComponent', () => {
     ).toEqual(['Behalten', 'Verwerfen', 'Zurück zur Brühung']);
   });
 
+  it('has them below each other where one is the main one, and marks what loses something', async () => {
+    const looks = () =>
+      [...element().querySelectorAll<HTMLElement>('app-sheet-keys button')].map(
+        ({ className }) => className,
+      );
+    await show({
+      ...KEEP,
+      answers: KEEP.answers.map((one) => ({
+        ...one,
+        isDanger: one.answer === 'discard',
+      })),
+    });
+    expect(looks()).toEqual(['main alone', 'danger alone', 'alone']);
+
+    TestBed.resetTestingModule();
+    await show(UNSAVED);
+    expect(looks()).toEqual(['', '']);
+  });
+
   it('closes with the answer that is tapped, and without one with ✕', async () => {
     await show(KEEP);
 
@@ -236,14 +255,16 @@ describe('the answers of a question', () => {
     );
   });
 
-  it('have the main one above the others, over the whole width', async () => {
+  it('stand below each other with a main one, all over the whole width', async () => {
     phone.question.set(KEEP);
     await fixture.whenStable();
 
     const [keep, discard, stay] = places();
-    expect([keep.from, keep.width]).toEqual([16, 358]);
-    expect(discard.top).toBeGreaterThanOrEqual(keep.top + keep.height);
-    expect(stay.top).toBe(discard.top);
+    for (const { from, width } of [keep, discard, stay]) {
+      expect([from, width]).toEqual([16, 358]);
+    }
+    expect(discard.top).toBe(keep.top + keep.height + 8);
+    expect(stay.top).toBe(discard.top + discard.height + 8);
   });
 
   it('stand below each other where two do not fit', async () => {

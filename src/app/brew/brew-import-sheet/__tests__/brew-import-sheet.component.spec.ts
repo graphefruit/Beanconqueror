@@ -307,10 +307,50 @@ describe('BrewImportSheetComponent', () => {
     expect(text()).toContain('Taken over');
     expect(text()).toContain('Grind size');
     expect(text()).toContain('instead of 15');
-    const take = buttons('ion-footer ion-button')[0];
+    const take = buttons('ion-footer button')[0];
     expect(take.textContent.trim()).toBe('Take over');
     take.click();
     expect(dismiss).toHaveBeenCalledWith({ shot: chosen }, 'choose');
+  });
+
+  it('waits at its foot, as round as the keys of every sheet, until the shot is loaded', async () => {
+    let load: (loaded: ShotImport) => void = () => undefined;
+    const chosen = shot(1);
+    await open(
+      Promise.resolve({
+        entries: [
+          {
+            ...entry(chosen),
+            load: () => new Promise((resolve) => (load = resolve)),
+          },
+        ],
+      }),
+    );
+    await chooseRow(0);
+    const take = () => buttons('ion-footer app-sheet-keys button')[0];
+
+    expect(take()?.getAttribute('aria-disabled')).toBe('true');
+    take().click();
+    expect(dismiss).not.toHaveBeenCalled();
+
+    load(chosen);
+    await settle();
+    expect(take().getAttribute('aria-disabled')).toBeNull();
+    take().click();
+    expect(dismiss).toHaveBeenCalledWith({ shot: chosen }, 'choose');
+  });
+
+  it('has its key as wide while more lies below it', async () => {
+    await open(Promise.resolve({ entries: [entry(shot(1))] }));
+    element().style.setProperty('--bq-gutter', '16px');
+    document.body.append(element());
+    await chooseRow(0);
+    const keys = element().querySelector('app-sheet-keys');
+
+    keys.classList.add('more');
+
+    expect(getComputedStyle(keys).margin).toBe('0px');
+    element().remove();
   });
 
   it('asks again for a shot imported before', async () => {
@@ -321,7 +361,7 @@ describe('BrewImportSheetComponent', () => {
     await chooseRow(0);
 
     expect(text()).toContain('Previously imported brew');
-    expect(buttons('ion-footer ion-button')[0].textContent.trim()).toBe(
+    expect(buttons('ion-footer button')[0].textContent.trim()).toBe(
       'Import anyway',
     );
   });
@@ -337,7 +377,7 @@ describe('BrewImportSheetComponent', () => {
 
     await chooseRow(0);
     expect(text()).toContain('instead of Daterra');
-    buttons('ion-footer ion-button')[0].click();
+    buttons('ion-footer button')[0].click();
 
     expect(dismiss.calls.mostRecent().args[0].bean).toEqual({ uuid: 'K' });
   });
@@ -357,7 +397,7 @@ describe('BrewImportSheetComponent', () => {
     await settle();
     expect(add.getAttribute('aria-pressed')).toBe('true');
     expect(text()).toContain('Kenya is added as a new bean');
-    buttons('ion-footer ion-button')[0].click();
+    buttons('ion-footer button')[0].click();
 
     expect(dismiss.calls.mostRecent().args[0].bean).toEqual({ add: 'Kenya' });
   });
@@ -370,7 +410,7 @@ describe('BrewImportSheetComponent', () => {
     await chooseRow(0);
 
     expect(text()).not.toContain('is missing');
-    buttons('ion-footer ion-button')[0].click();
+    buttons('ion-footer button')[0].click();
     expect(dismiss.calls.mostRecent().args[0].bean).toBeUndefined();
   });
 

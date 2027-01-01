@@ -11,13 +11,19 @@
 }
 
 // The rows stand on the sheet: their words at the edge of the title, their lines beyond it.
-.rows {
+.rows,
+.room {
   --bq-section-pad: calc(var(--bq-space-1) * 2.5);
   margin-inline: calc(var(--bq-gutter) - var(--bq-section-pad));
 
   > * + * {
     border-block-start: 1px solid var(--bq-border-subtle);
   }
+}
+
+// Neither seen nor read out.
+.room {
+  visibility: hidden;
 }
 
 .row {
