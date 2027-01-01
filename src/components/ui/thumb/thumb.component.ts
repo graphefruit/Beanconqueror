@@ -46,6 +46,7 @@ import { drawingOf } from './drawn-areas';
       <img
         class="cover"
         alt=""
+        [attr.loading]="lazy() ? 'lazy' : null"
         [class.drawing]="drawnImage() !== null"
         [class.pale]="drawnImage()?.isPale"
         [style]="drawnImage()?.place"
@@ -72,6 +73,8 @@ export class ThumbComponent {
   public readonly size = input<'small' | 'row' | 'head' | 'edge'>('small');
   /** As large as its place, which rounds its corners, e.g. in a strip of pictures. */
   public readonly fill = input(false, { transform: booleanAttribute });
+  /** Among many pictures: `image` is loaded once it comes near the screen. */
+  public readonly lazy = input(false, { transform: booleanAttribute });
   /** The degree of roast of a bean, 1 to 5, which colours the tile; 0 for none. */
   public readonly roast = input(0);
 

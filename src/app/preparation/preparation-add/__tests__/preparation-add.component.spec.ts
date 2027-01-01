@@ -12,7 +12,6 @@ import {
   IonHeader,
   IonIcon,
   IonModalToken,
-  IonSearchbar,
 } from '@ionic/angular';
 
 import {
@@ -23,9 +22,14 @@ import {
 
 import en from '../../../../assets/i18n/en.json';
 import { HeaderComponent } from '../../../../components/header/header.component';
+import { BarTitleComponent } from '../../../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../../../components/list-head/list-head.component';
+import { EmptyStateComponent } from '../../../../components/ui/empty-state/empty-state.component';
+import { FilterStripComponent } from '../../../../components/ui/filter-strip/filter-strip.component';
 import { TypeGridComponent } from '../../../../components/ui/type-grid/type-grid.component';
 import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
+import { environment } from '../../../../environments/environment';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { PreparationAddComponent } from '../preparation-add.component';
 
@@ -55,6 +59,10 @@ describe('PreparationAddComponent', () => {
       set: {
         imports: [
           TranslatePipe,
+          BarTitleComponent,
+          EmptyStateComponent,
+          FilterStripComponent,
+          ListHeadComponent,
           TypeGridComponent,
           FormStub,
           HeaderComponent,
@@ -62,8 +70,6 @@ describe('PreparationAddComponent', () => {
           IonContent,
           IonHeader,
           IonIcon,
-          IonSearchbar,
-          SearchbarNameDirective,
         ],
       },
     });
@@ -71,6 +77,10 @@ describe('PreparationAddComponent', () => {
     translate.setTranslation('en', en);
     translate.use('en');
   });
+
+  afterEach(() =>
+    document.querySelectorAll('app-preparation-add').forEach((e) => e.remove()),
+  );
 
   async function render(props: Record<string, unknown> = {}) {
     const fixture = TestBed.createComponent(PreparationAddComponent);
@@ -87,15 +97,49 @@ describe('PreparationAddComponent', () => {
     element(fixture).querySelector<HTMLButtonElement>(
       `.tile[aria-label^="${name}"]`,
     );
+  const tiles = (fixture: { nativeElement: unknown }) =>
+    [...element(fixture).querySelectorAll('.tile')].map((t) =>
+      t.getAttribute('aria-label'),
+    );
+  const chips = (fixture: { nativeElement: unknown }) => [
+    ...element(fixture).querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+  ];
+  const words = (fixture: { nativeElement: unknown }) =>
+    chips(fixture).map((chip) => chip.textContent.trim().replace(/\s+/g, ' '));
+  const counts = (fixture: { nativeElement: unknown }) =>
+    words(fixture).map((text) => Number(/\d+$/.exec(text)?.[0]));
+  /** How many tiles each group shows, 0 for one that is not there. */
+  const shownIn = (fixture: { nativeElement: unknown }) =>
+    [
+      en.PREPARATION_STYLE_POUR_OVER,
+      en.PREPARATION_STYLE_FULL_IMMERSION,
+      en.PREPARATION_STYLE_ESPRESSO,
+      en.PREPARATION_STYLE_PERCOLATION,
+    ].map(
+      (name) =>
+        element(fixture).querySelectorAll(
+          `[role="group"][aria-label="${name}"] .tile`,
+        ).length,
+    );
 
-  it('is "New method" with the types in their groups, machines named with how they are reached', async () => {
+  async function search(
+    fixture: { nativeElement: unknown; whenStable(): Promise<unknown> },
+    value: string,
+  ): Promise<void> {
+    element(fixture)
+      .querySelector('ion-searchbar')
+      ?.dispatchEvent(new CustomEvent('ionInput', { detail: { value } }));
+    await fixture.whenStable();
+  }
+
+  it('is "Choose type" with the types in their groups, machines named with how they are reached', async () => {
     const fixture = await render();
     const titles = [...element(fixture).querySelectorAll('h2 .label')].map(
       (h) => h.textContent?.trim(),
     );
 
     expect(element(fixture).querySelector('h1')?.textContent?.trim()).toBe(
-      en.PREPARATION_FORM_NEW_TITLE,
+      en.PREPARATION_TYPE_CHOOSE,
     );
     expect(titles).toEqual([
       en.PREPARATION_STYLE_POUR_OVER,
@@ -110,7 +154,7 @@ describe('PreparationAddComponent', () => {
     // A machine with a photo shows it, not the portafilter.
     expect(
       tile(fixture, 'Xenia')
-        ?.querySelector('.bq-illu img')
+        ?.querySelector('.picture img')
         ?.getAttribute('src'),
     ).toBe('assets/custom-ion-icons/beanconqueror-preparation-xenia.svg');
     fixture.componentInstance.ionViewWillEnter();
@@ -119,19 +163,90 @@ describe('PreparationAddComponent', () => {
 
   it('keeps the types whose name a word starts with the search', async () => {
     const fixture = await render();
-    element(fixture)
-      .querySelector('ion-searchbar')
-      ?.dispatchEvent(
-        new CustomEvent('ionInput', { detail: { value: 'press' } }),
-      );
-    await fixture.whenStable();
+    await search(fixture, 'press');
 
-    const names = [...element(fixture).querySelectorAll('.tile')].map((t) =>
-      t.getAttribute('aria-label'),
-    );
-    expect(names).toEqual(
+    expect(tiles(fixture)).toEqual(
       jasmine.arrayWithExactContents(['French Press', 'Delter Press']),
     );
+  });
+
+  it('counts in the strip what each group shows, also while searching', async () => {
+    const fixture = await render();
+    const all = shownIn(fixture);
+    const features = environment.FEATURES_ACTIVE;
+    const espresso =
+      10 +
+      Number(features.SANREMO_YOU === true) +
+      Number(features.MOVE2 === true);
+    expect(all).toEqual([21, 7, espresso, 8]);
+    expect(counts(fixture)).toEqual([36 + espresso, ...all]);
+    expect(words(fixture)[1]).toBe(`${en.PREPARATION_STYLE_POUR_OVER} 21`);
+
+    await search(fixture, 'dripper');
+    const found = shownIn(fixture);
+    expect(found[0]).toBeGreaterThan(0);
+    expect(found[2]).toBe(0);
+    expect(counts(fixture)).toEqual([
+      found.reduce((sum, count) => sum + count, 0),
+      ...found,
+    ]);
+  });
+
+  it('finds all types of a group by its name', async () => {
+    const fixture = await render();
+    await search(fixture, 'immersion');
+    expect(shownIn(fixture)).toEqual([0, 7, 0, 0]);
+  });
+
+  it('shows one group by the strip, together with the search', async () => {
+    const fixture = await render();
+    chips(fixture)[2].click();
+    await fixture.whenStable();
+    expect(shownIn(fixture)).toEqual([0, 7, 0, 0]);
+    // The strip still tells what the others hold.
+    expect(counts(fixture)[1]).toBe(21);
+
+    await search(fixture, 'press');
+    expect(tiles(fixture)).toEqual(['French Press']);
+    expect(counts(fixture)).toEqual([2, 1, 1, 0, 0]);
+  });
+
+  it('offers all groups where only another one has a hit, and goes on to its first', async () => {
+    const fixture = await render();
+    document.body.append(element(fixture));
+    chips(fixture)[3].click();
+    await search(fixture, 'chemex');
+    const empty = element(fixture).querySelector('app-empty-state');
+    expect(empty.querySelector('p').textContent).toBe(
+      'No type matches “chemex” in Espresso.',
+    );
+    expect(element(fixture).querySelector('app-type-grid')).toBeNull();
+
+    const on = empty.querySelector('button');
+    expect(on.textContent.trim()).toBe(en.PREPARATION_TYPE_SEARCH_ALL);
+    on.click();
+    await fixture.whenStable();
+    expect(tiles(fixture)).toEqual(['Chemex']);
+    expect(chips(fixture)[0].getAttribute('aria-checked')).toBe('true');
+    await expectAsync(
+      new Promise((done) =>
+        requestAnimationFrame(() => done(document.activeElement)),
+      ),
+    ).toBeResolvedTo(tile(fixture, 'Chemex'));
+  });
+
+  it('offers to reset a search that finds nothing at all', async () => {
+    const fixture = await render();
+    await search(fixture, 'kemex');
+    const empty = element(fixture).querySelector('app-empty-state');
+    expect(empty.querySelector('p').textContent).toBe(
+      'No type matches “kemex”.',
+    );
+    const reset = empty.querySelector('button');
+    expect(reset.textContent.trim()).toBe(en.LIST_SEARCH_RESET);
+    reset.click();
+    await fixture.whenStable();
+    expect(shownIn(fixture)[0]).toBe(21);
   });
 
   it('opens the form of a new method of the tapped type in the same dialog', async () => {
@@ -164,6 +279,16 @@ describe('PreparationAddComponent', () => {
     );
     fixture.componentInstance.ionViewWillEnter();
     expect(trackEvent).not.toHaveBeenCalled();
+  });
+
+  it('names a method without a name by its type while changing it', async () => {
+    const fixture = await render({
+      current: PREPARATION_TYPES.V60,
+      methodName: ' ',
+    });
+    expect(element(fixture).querySelector('.intro')?.textContent).toContain(
+      'field names of V60.',
+    );
   });
 
   it('closes without a type', async () => {

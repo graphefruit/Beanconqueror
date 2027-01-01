@@ -219,11 +219,6 @@
       "count": 2
     }
   },
-  "e2e/preparation-add.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/preparation-list.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 2

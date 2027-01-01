@@ -1,81 +1,92 @@
+// As many columns as its own width and the text size allow: on a tablet the grid may
+// stand beside a list.
 :host {
   display: block;
-  // The tiles turn into rows once two no longer fit the text (200 %).
+  padding-inline: var(--bq-gutter);
   container-type: inline-size;
 }
 
-// The first one stands right below the search.
+app-group-head {
+  --bq-gutter: 0px;
+}
+
+// The first one stands right below what the page has above it.
 app-group-head:first-child {
-  padding-block-start: calc(var(--bq-space-1) * 1.5);
+  padding-block-start: 0;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--bq-space-2);
-  padding-inline: var(--bq-gutter);
 }
 
+// A row at large text, where the picture stays, as it is what tells the types apart.
 .tile {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--bq-space-1);
   min-width: 0;
-  padding: var(--bq-space-3) var(--bq-space-2);
+  padding: 0;
   border: 0;
   border-radius: var(--bq-radius-card);
+  overflow: hidden;
   background: var(--bq-surface-card);
   box-shadow:
     var(--bq-shadow-card),
     inset 0 0 0 1px var(--bq-card-edge);
   color: var(--bq-text-primary);
   font: inherit;
-  text-align: center;
+  text-align: start;
   cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  // The chosen type: a ring of ink around the tile and a tick.
+  &[aria-pressed='true'] {
+    box-shadow: 0 0 0 3px var(--bq-text-primary);
+  }
 }
 
-.tile:focus-visible {
-  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-  outline-offset: var(--bq-focus-ring-offset);
-}
-
-// The chosen type: a ring of ink inside the tile and a tick.
-.tile[aria-pressed='true'] {
-  box-shadow:
-    var(--bq-shadow-card),
-    inset 0 0 0 2px var(--bq-text-primary);
+.tile .picture {
+  align-self: stretch;
+  width: 114px;
+  height: auto;
+  min-height: 92px;
 }
 
 .text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-1);
+  flex: 1;
   min-width: 0;
-  max-width: 100%;
+  padding: calc(var(--bq-space-1) * 1.75) calc(var(--bq-space-1) * 1.75)
+    calc(var(--bq-space-1) * 2.25) var(--bq-space-2);
+  line-height: 1.25;
 }
 
-// Product names are not hyphenated ("Fellow Stagg Dripper"); they wrap at
-// spaces, and only a word wider than the tile breaks.
+// The words break where they are told to, and only one wider than the tile elsewhere.
 .name {
+  display: block;
   font-size: var(--bq-type-body);
   font-weight: 600;
-  line-height: 1.4;
+  letter-spacing: -0.01em;
   hyphens: manual;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .sub {
-  font-size: var(--bq-type-caption);
-  line-height: 1.4;
+  display: block;
+  margin-block-start: calc(var(--bq-space-1) / 4);
+  font-size: var(--bq-type-label);
   color: var(--bq-text-secondary);
 }
 
 .tick {
   position: absolute;
-  inset-block-start: var(--bq-space-2);
-  inset-inline-end: var(--bq-space-2);
+  inset-block-start: calc(var(--bq-space-1) * 1.5);
+  inset-inline-end: calc(var(--bq-space-1) * 1.5);
   display: grid;
   place-items: center;
   width: 24px;
@@ -89,20 +100,45 @@ app-group-head:first-child {
     height: 16px;
     fill: none;
     stroke: currentcolor;
-    stroke-width: 3;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 }
 
-@container (max-width: 16em) {
+@container (min-width: 14em) {
   .grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .tile {
-    flex-direction: row;
-    gap: var(--bq-space-3);
-    text-align: start;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tile .picture {
+    width: 100%;
+    height: 92px;
+  }
+
+  .name {
+    font-size: var(--bq-type-caption);
+  }
+}
+
+// From a phone of 345 on.
+@container (min-width: 19.5em) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 40em) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .tile .picture {
+    height: 104px;
   }
 }

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import {
   addToolInForm,
@@ -31,12 +32,12 @@ interface StoredParameters {
   default_last_coffee_parameters: Record<string, boolean>;
 }
 
-const grid = (page: Page) => dialogTitled(page, 'New preparation');
+const grid = (page: Page) => dialogTitled(page, 'Choose type');
 
 async function openTypes(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New preparation' }),
+    page.getByRole('heading', { level: 1, name: 'Choose type' }),
   ).toBeVisible();
 }
 
@@ -73,11 +74,32 @@ test('the type grid shows the types in their groups, the machines with how they 
     .getByRole('button');
   await expect(own.last()).toHaveAccessibleName('Own preparation');
 
+  await expectNoAxeViolations(page);
+
+  // The strip shows one group and counts what each holds.
+  const strip = grid(page).getByRole('radiogroup', { name: 'Filter by style' });
+  await expect(strip.getByRole('radio')).toHaveText([
+    'All 48',
+    'Pourover 21',
+    'Immersion 7',
+    'Espresso 12',
+    'Pot & machine 8',
+  ]);
+  await strip.getByRole('radio', { name: 'All 48' }).press('ArrowLeft');
+  await expect(
+    strip.getByRole('radio', { name: 'Pot & machine 8' }),
+  ).toBeFocused();
+  await expect(grid(page).getByRole('heading', { level: 2 })).toHaveText([
+    'Pot & machine 8',
+  ]);
+  await grid(page).getByRole('searchbox').fill('chemex');
+  await grid(page).getByRole('button', { name: 'Search all types' }).click();
+  await expect(
+    grid(page).getByRole('button', { name: 'Chemex', exact: true }),
+  ).toBeFocused();
+
   // The search keeps the types a word of whose name starts with it.
-  await page
-    .locator('app-preparation-add')
-    .getByRole('searchbox')
-    .fill('press');
+  await grid(page).getByRole('searchbox').fill('press');
   await expect
     .poll(() =>
       grid(page)

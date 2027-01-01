@@ -1,6 +1,14 @@
+import { Component, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TypeGridComponent, TypeGridGroup } from '../type-grid.component';
+
+@Component({
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: '../../../../theme/bq-tokens.scss',
+  template: '',
+})
+class TokensComponent {}
 
 describe('TypeGridComponent', () => {
   let fixture: ComponentFixture<TypeGridComponent>;
@@ -45,6 +53,11 @@ describe('TypeGridComponent', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    host().remove();
+    document.documentElement.style.fontSize = '';
+  });
+
   it('shows each group under a heading as a named group of tiles', () => {
     const headings = [...host().querySelectorAll('h2')].map((h) =>
       h.textContent?.replace(/\s/g, ''),
@@ -68,18 +81,18 @@ describe('TypeGridComponent', () => {
       'Chemex',
       'Profitec Move 2, Machine, Bluetooth',
     ]);
-    expect(host().querySelector('.bq-illu')?.getAttribute('aria-hidden')).toBe(
+    expect(host().querySelector('.picture')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
   });
 
-  it('shows the drawing of a type, the photo of a machine in its place', () => {
+  it('shows the drawing of a type, and loads the photo of a machine once it comes near', () => {
     const pictures = tiles().map((tile) => {
-      const illu = tile.querySelector('.bq-illu');
+      const picture = tile.querySelector('.picture');
       return [
         // Angular sets the name as a property, not as an attribute.
-        (illu.querySelector('ion-icon') as { name?: string } | null)?.name,
-        illu.querySelector('img')?.getAttribute('src'),
+        (picture.querySelector('ion-icon') as { name?: string } | null)?.name,
+        picture.querySelector('img')?.getAttribute('src'),
       ];
     });
 
@@ -87,12 +100,69 @@ describe('TypeGridComponent', () => {
       ['beanconqueror-preparation-v60', undefined],
       ['beanconqueror-preparation-chemex', undefined],
       [
-        undefined,
+        'beanconqueror-preparation-portafilter',
         'assets/custom-ion-icons/beanconqueror-preparation-move2.svg',
       ],
     ]);
-    expect(tiles()[2].querySelector('img').alt).toBe('');
+    const photo = tiles()[2].querySelector('img');
+    expect(photo.alt).toBe('');
+    expect(photo.loading).toBe('lazy');
   });
+
+  it('breaks a long name where it is told to, and says it whole', () => {
+    fixture.componentRef.setInput('groups', [
+      {
+        ...groups[0],
+        tiles: [{ ...groups[0].tiles[0], name: 'Hebel\u00admaschine' }],
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(tiles()[0].getAttribute('aria-label')).toBe('Hebelmaschine');
+    expect(tiles()[0].querySelector('.name').textContent).toContain('\u00ad');
+  });
+
+  for (const [width, text, columns] of [
+    [390, '', 3],
+    [320, '', 2],
+    [752, '', 6],
+    [390, '200%', 1],
+    [320, '200%', 1],
+  ] as const) {
+    it(`stands in ${columns} columns at ${width} with text of ${text || '100%'}`, () => {
+      TestBed.createComponent(TokensComponent);
+      document.documentElement.style.fontSize = text;
+      // As the app sizes every box.
+      host().style.boxSizing = 'border-box';
+      host().style.width = `${width}px`;
+      fixture.componentRef.setInput('groups', [
+        {
+          ...groups[0],
+          tiles: [1, 2, 3, 4, 5, 6, 7].map((value) => ({
+            ...groups[0].tiles[0],
+            value: String(value),
+          })),
+        },
+      ]);
+      document.body.append(host());
+      fixture.detectChanges();
+      const box = (part: Element) => part.getBoundingClientRect();
+      const top = box(tiles()[0]).top;
+
+      expect(tiles().filter((tile) => box(tile).top === top).length).toBe(
+        columns,
+      );
+      const picture = box(tiles()[0].querySelector('.picture'));
+      const name = box(tiles()[0].querySelector('.name'));
+      if (columns === 1) {
+        expect(picture.width).toBe(114);
+        expect(name.left).toBeGreaterThanOrEqual(picture.right);
+      } else {
+        expect(picture.height).toBe(columns === 6 ? 104 : 92);
+        expect(name.top).toBeGreaterThan(picture.bottom);
+      }
+    });
+  }
 
   it('reports the tapped type', () => {
     tiles()[1].click();
