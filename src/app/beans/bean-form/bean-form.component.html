@@ -46,7 +46,7 @@
   </div>
 
   @if (blocks().roast.length > 0 || roast()) {
-    <h2 class="bq-form-group-title">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
+    <h2 class="bq-form-group-title" [attr.aria-level]="headingLevel + 1">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
     <div class="bq-card bq-form-card">
       @if (roast(); as roast) {
         <app-cell-grid>
@@ -81,7 +81,7 @@
   }
 
   @if (showOrigins()) {
-    <h2 class="bq-form-group-title">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
+    <h2 class="bq-form-group-title" [attr.aria-level]="headingLevel + 1">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
     <div class="bq-card bq-form-card">
       <app-bean-origins
         [part]="originPart()"
@@ -97,7 +97,7 @@
   }
 
   @if (blocks().tasting.length > 0) {
-    <h2 class="bq-form-group-title">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
+    <h2 class="bq-form-group-title" [attr.aria-level]="headingLevel + 1">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
     <div class="bq-card bq-form-card">
       <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().tasting }" />
     </div>
@@ -127,7 +127,7 @@
         <div id="bean-form-more">
           @for (group of blocks().more; track group.label) {
             @if (moreLabelled()) {
-              <h3 class="more-group">{{ group.label | translate }}</h3>
+              <h3 class="more-group" [attr.aria-level]="headingLevel + 2">{{ group.label | translate }}</h3>
             }
             <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: group.blocks }" />
           }

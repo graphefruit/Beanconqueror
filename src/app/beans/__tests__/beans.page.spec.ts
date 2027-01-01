@@ -1,4 +1,11 @@
-import { computed, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  CUSTOM_ELEMENTS_SCHEMA,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -16,6 +23,7 @@ import {
   FilterSheetModel,
   FilterState,
 } from '../../../components/ui/filter-sheet/filter-sheet.component';
+import { VirtualListComponent } from '../../../components/virtual-list/virtual-list.component';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
@@ -45,12 +53,15 @@ import {
 } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FakeNfcPort } from '../../../test-utils/fake-nfc-port';
+import { hardwareBack } from '../../../test-utils/hardware-back';
 import { AiImportFlow } from '../ai-import/ai-import-flow';
+import { BeanFormComponent } from '../bean-form/bean-form.component';
 import { BeanMenu } from '../bean-menu';
 import {
   BeanScanComponent,
   BeanScanResult,
 } from '../bean-scan/bean-scan.component';
+import { BeansDetailComponent } from '../beans-detail/beans-detail.component';
 import { BeansPage } from '../beans.page';
 
 const FROZEN = '2025-08-13T08:00:00.000Z';
@@ -79,7 +90,47 @@ const BEANS: IBean[] = [
   storedBean('Delta Archive', { finished: true, roaster: 'The Barn' }),
 ];
 
+/** The form in the right column, with changes while `changed`. */
+@Component({
+  selector: 'app-bean-form',
+  template: '<h2 id="bean-form-title" tabindex="-1">Form</h2><input />',
+})
+class FormDouble {
+  public static changed = false;
+  public static answer = true;
+  public static asked = 0;
+  public readonly bean = input<DeepReadonly<IBean>>();
+  public readonly quickStart = input(false);
+  public readonly aiImport = input(false);
+  public readonly closed = output<boolean>();
+  public readonly startedFrom = output<string>();
+
+  public confirmLeave(): Promise<boolean> {
+    if (!FormDouble.changed) {
+      return Promise.resolve(true);
+    }
+    FormDouble.asked++;
+    return Promise.resolve(FormDouble.answer);
+  }
+}
+
+@Component({
+  selector: 'app-beans-detail',
+  template: `<app-detail-bar><button class="edit">Edit</button></app-detail-bar>
+    <h3 [id]="titleId()">{{ bean().name }}</h3>`,
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+})
+class DetailDouble {
+  public readonly bean = input.required<DeepReadonly<IBean>>();
+  public readonly inPane = input<unknown>(false);
+  public readonly titleId = input<string>();
+  public readonly sheetOpen = input(false);
+  public readonly acted = output<string>();
+  public readonly moreAsked = output<void>();
+}
+
 describe('BeansPage', () => {
+  const split = signal(false);
   const entries = signal<readonly DeepReadonly<IBean>[]>([]);
   const settings = signal<DeepReadonly<ISettings>>(
     toPlainData<ISettings>(new Settings()),
@@ -99,6 +150,7 @@ describe('BeansPage', () => {
   let fixture: ComponentFixture<BeansPage>;
 
   beforeEach(() => {
+    split.set(false);
     entries.set(BEANS);
     settings.set({
       ...toPlainData<ISettings>(new Settings()),
@@ -162,11 +214,17 @@ describe('BeansPage', () => {
           useValue: { cloneData: <T>(value: T): T => cloneDeep(value) },
         },
         { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
-        { provide: Platform, useValue: { is: () => false } },
+        {
+          provide: Platform,
+          useValue: {
+            is: () => false,
+            backButton: { subscribeWithPriority: () => undefined },
+          },
+        },
         { provide: AppClock, useValue: { today: signal(Date.now()) } },
         {
           provide: TabletLayoutService,
-          useValue: { tablet: signal(false), split: signal(false) },
+          useValue: { tablet: signal(false), split },
         },
         { provide: ReducedMotion, useValue: { on: signal(false) } },
         { provide: Announcer, useValue: { announce } },
@@ -186,6 +244,10 @@ describe('BeansPage', () => {
           useValue: {},
         })),
       ],
+    });
+    TestBed.overrideComponent(BeansPage, {
+      remove: { imports: [BeansDetailComponent, BeanFormComponent] },
+      add: { imports: [DetailDouble, FormDouble] },
     });
     fixture = TestBed.createComponent(BeansPage);
   });
@@ -1107,6 +1169,335 @@ describe('BeansPage', () => {
 
     expect(scan).toHaveBeenCalledTimes(1);
     expect(ai).toHaveBeenCalledTimes(1);
+  });
+
+  describe('beside the bean on a wide screen', () => {
+    let root: HTMLElement;
+    let back: ReturnType<typeof hardwareBack>;
+
+    beforeEach(async () => {
+      Object.assign(FormDouble, { changed: false, answer: true, asked: 0 });
+      fixture.destroy();
+      back = hardwareBack();
+      split.set(true);
+      fixture = TestBed.createComponent(BeansPage);
+      fixture.autoDetectChanges();
+      root = fixture.nativeElement as HTMLElement;
+      document.body.append(root);
+      await shows(() => detailName() !== undefined);
+    });
+
+    afterEach(() => root.remove());
+
+    /** Waits until `done`; the column is built once the browser is idle. */
+    async function shows(done: () => boolean): Promise<void> {
+      for (let wait = 0; wait < 100 && !done(); wait++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await fixture.whenStable();
+      }
+      expect(done()).toBeTrue();
+    }
+
+    const detailName = () =>
+      root.querySelector('#bean-pane-title')?.textContent?.trim();
+    const form = (): FormDouble | undefined =>
+      fixture.debugElement.query(By.directive(FormDouble))
+        ?.componentInstance as FormDouble | undefined;
+    const row = (uuid: string) =>
+      page()
+        .rows()
+        .rows.find(({ key }) => key === uuid);
+    const change = (uuid: string, fields: Partial<IBean>) =>
+      entries.update((all) =>
+        all.map((one) =>
+          one.config.uuid === uuid ? { ...one, ...fields } : one,
+        ),
+      );
+
+    it('shows the first bean and the one whose card is tapped, which a second tap opens and closes', async () => {
+      expect(detailName()).toBe('Alpha');
+      expect(page().currentKey()).toBe('Alpha');
+
+      await page().tap(row('Beta'));
+      await fixture.whenStable();
+
+      expect(detailName()).toBe('Beta');
+      expect(page().currentKey()).toBe('Beta');
+      expect(page().open()).toBeNull();
+
+      await page().tap(row('Beta'));
+      expect(page().open()).toBe('Beta');
+      await page().tap(row('Beta'));
+      expect(page().open()).toBeNull();
+    });
+
+    it('builds no column where there is room for the list only', async () => {
+      split.set(false);
+      await fixture.whenStable();
+
+      expect(detailName()).toBeUndefined();
+      await page().tap(row('Beta'));
+      expect(page().open()).toBe('Beta');
+    });
+
+    it('edits in the column and goes back to the bean, with the focus on Edit', async () => {
+      await page().act(row('Beta').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+
+      expect(form().bean().name).toBe('Beta');
+      expect(page().currentKey()).toBe('Beta');
+      expect(menu.run.calls.count()).toBe(0);
+      await shows(() => document.activeElement?.id === 'bean-form-title');
+
+      form().closed.emit(true);
+      await fixture.whenStable();
+
+      expect(form()).toBeUndefined();
+      expect(detailName()).toBe('Beta');
+      await shows(() => document.activeElement?.className === 'edit');
+    });
+
+    it('adds in the column and shows the new bean', async () => {
+      await page().add();
+      await fixture.whenStable();
+
+      expect(helper.openBeanForm.calls.count()).toBe(0);
+      expect(form().quickStart()).toBeTrue();
+      expect(page().currentKey()).toBeUndefined();
+      // No second way to add beside the form.
+      expect(root.querySelector('app-add-button')).toBeNull();
+
+      entries.update((all) => [...all, storedBean('New')]);
+      form().closed.emit(true);
+      await fixture.whenStable();
+
+      expect(detailName()).toBe('New');
+      expect(page().currentKey()).toBe('New');
+    });
+
+    it('shows the new bean also where its form opened over the list, before the tablet was unfolded', async () => {
+      split.set(false);
+      await fixture.whenStable();
+      helper.openBeanForm.and.callFake(() => {
+        split.set(true);
+        entries.update((all) => [...all, storedBean('New')]);
+        return Promise.resolve(undefined);
+      });
+
+      await page().add();
+      await shows(() => detailName() === 'New');
+
+      expect(page().currentKey()).toBe('New');
+    });
+
+    it('focuses the card of the new bean in a long list once its form, turned upright, is saved', async () => {
+      entries.update((all) => [
+        ...all,
+        ...Array.from({ length: 60 }, (_, at) =>
+          storedBean(`Extra ${String(at).padStart(2, '0')}`),
+        ),
+      ]);
+      await page().add();
+      await fixture.whenStable();
+      split.set(false);
+      await fixture.whenStable();
+      const scroll = spyOn(
+        fixture.debugElement.query(By.directive(VirtualListComponent))
+          .componentInstance as VirtualListComponent<unknown>,
+        'scrollToKey',
+      ).and.callThrough();
+
+      entries.update((all) => [...all, storedBean('New')]);
+      form().closed.emit(true);
+      await fixture.whenStable();
+
+      expect(scroll).toHaveBeenCalledOnceWith('New');
+    });
+
+    it('marks the card of the bean in the form, and none once that bean is archived', async () => {
+      await page().act(row('Alpha').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+      expect(page().currentKey()).toBe('Alpha');
+
+      change('Alpha', { finished: true });
+      await fixture.whenStable();
+
+      expect(form().bean().name).toBe('Alpha');
+      expect(page().currentKey()).toBeUndefined();
+    });
+
+    it('goes back to the bean before when nothing was added', async () => {
+      await page().tap(row('Beta'));
+      await page().add();
+      await fixture.whenStable();
+      form().closed.emit(false);
+      await fixture.whenStable();
+
+      expect(detailName()).toBe('Beta');
+    });
+
+    it('hands over from the new bean to the scan or the import from photos', async () => {
+      const scan = spyOn(page(), 'scan').and.resolveTo();
+      const ai = spyOn(page(), 'aiImport').and.resolveTo();
+      for (const role of ['scan', 'ai']) {
+        await page().add();
+        await fixture.whenStable();
+        const { closed, startedFrom } = form();
+        closed.emit(false);
+        startedFrom.emit(role);
+        await fixture.whenStable();
+      }
+
+      expect(scan).toHaveBeenCalledTimes(1);
+      expect(ai).toHaveBeenCalledTimes(1);
+      expect(form()).toBeUndefined();
+    });
+
+    it('asks before another bean takes the place of changes, and keeps them on "Keep editing"', async () => {
+      await page().act(row('Beta').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+      const open = form();
+      Object.assign(FormDouble, { changed: true, answer: false });
+
+      await page().tap(row('Alpha'));
+      await page().act(row('Alpha').bean, BEAN_ACTION.EDIT);
+      await page().act(row('Beta').bean, BEAN_ACTION.BEANS_CONSUMED);
+      await fixture.whenStable();
+
+      expect(FormDouble.asked).toBe(3);
+      expect(form()).toBe(open);
+      expect(menu.run.calls.count()).toBe(0);
+      expect(await page().mayLeave()).toBeFalse();
+
+      FormDouble.answer = true;
+      FormDouble.asked = 0;
+      await page().act(row('Beta').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+
+      // Asked once; the same bean is edited anew, without what was given up.
+      expect(FormDouble.asked).toBe(1);
+      expect(form()).not.toBe(open);
+
+      await page().tap(row('Alpha'));
+      await fixture.whenStable();
+      expect(detailName()).toBe('Alpha');
+    });
+
+    it('leaves the form as it is while searching, filtering, sharing and setting a heart', async () => {
+      await page().act(row('Beta').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+      const open = form();
+      FormDouble.changed = true;
+
+      page().search('alpha');
+      sheet((state) => ({ ...state, only: ['favourite'] }));
+      await page().openFilter();
+      await page().act(row('Alpha').bean, BEAN_ACTION.TOGGLE_FAVOURITE);
+      await page().act(row('Alpha').bean, BEAN_ACTION.SHARE_IMAGE);
+      await fixture.whenStable();
+
+      expect(form()).toBe(open);
+      expect(FormDouble.asked).toBe(0);
+    });
+
+    it('keeps the bean a search hides, and goes on to the next once it is archived or deleted', async () => {
+      await page().tap(row('Alpha'));
+      page().search('beta');
+      await fixture.whenStable();
+      expect(detailName()).toBe('Alpha');
+
+      page().search('');
+      change('Alpha', { finished: true });
+      await fixture.whenStable();
+      expect(detailName()).toBe('Beta');
+
+      entries.update((all) => all.filter(({ name }) => name !== 'Beta'));
+      await fixture.whenStable();
+      // The last one in stock: nothing beside the empty list.
+      expect(detailName()).toBeUndefined();
+      expect(
+        root.querySelector('.bq-split-detail')?.hasAttribute('aria-labelledby'),
+      ).toBeFalse();
+      expect(page().empty()).toBeDefined();
+    });
+
+    it('opens the sheet of the bean beside without details and editing', async () => {
+      menu.pick.and.resolveTo(undefined);
+      await page().more(row('Alpha').bean);
+      await page().more(row('Beta').bean);
+
+      expect(menu.pick.calls.allArgs().map(([, options]) => options)).toEqual([
+        { portion: false, inDetail: true },
+        { portion: false },
+      ]);
+    });
+
+    it('shows a portion of a bag and marks the card of the bag', async () => {
+      sheet((state) => ({ ...state, show: ['frozen'] }));
+      await page().openFilter();
+      const [, second] = row('group-bag-frozen').portions;
+      await page().act(second, BEAN_ACTION.DETAIL);
+      await fixture.whenStable();
+
+      expect(detailName()).toBe('Bag P2');
+      expect(page().currentKey()).toBe('group-bag-frozen');
+    });
+
+    it('shows what came of freezing and the bean bought again', async () => {
+      menu.run.and.callFake((_bean, role, _gone, show) => {
+        if (role === BEAN_ACTION.FREEZE) {
+          show('Gamma Frozen');
+        } else {
+          entries.update((all) => [...all, storedBean('Again')]);
+        }
+        return Promise.resolve();
+      });
+
+      await page().act(row('Alpha').bean, BEAN_ACTION.FREEZE);
+      await fixture.whenStable();
+      expect(detailName()).toBe('Gamma Frozen');
+
+      await page().act(row('Alpha').bean, BEAN_ACTION.REPEAT);
+      await fixture.whenStable();
+      expect(detailName()).toBe('Again');
+    });
+
+    it('keeps the form while the tablet is turned upright and back', async () => {
+      await page().act(row('Beta').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+      const open = form();
+
+      split.set(false);
+      await fixture.whenStable();
+      expect(page().layout()).toBe('detail');
+      expect(form()).toBe(open);
+
+      split.set(true);
+      await fixture.whenStable();
+      expect(page().layout()).toBe('both');
+      expect(form()).toBe(open);
+
+      split.set(false);
+      form().closed.emit(false);
+      await fixture.whenStable();
+      expect(page().layout()).toBe('list');
+    });
+
+    it('closes the form with Android back, asked about its changes, and then leaves the key to the app', async () => {
+      await page().act(row('Beta').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+      Object.assign(FormDouble, { changed: true, answer: false });
+
+      expect(back.press()).toBe('taken');
+      await fixture.whenStable();
+      expect(form()).toBeDefined();
+
+      FormDouble.answer = true;
+      expect(back.press()).toBe('taken');
+      await shows(() => form() === undefined);
+      expect(detailName()).toBe('Beta');
+      expect(back.press()).toBe('passed on');
+    });
   });
 
   describe('"Scan pack"', () => {

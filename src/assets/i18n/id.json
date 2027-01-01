@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Masukkan nama",
             "NOTES": "Tambahkan catatan tentang grinder"
         }
     },
@@ -1744,5 +1743,6 @@
         "PREDICTIVE_MODE_TOOLTIP": "Alih-alih menghentikan ekstraksi tepat di target bobot, aplikasi akan menghentikannya sedikit lebih awal untuk memperhitungkan sisa tetesan kopi. Waktu jeda (lead time) ini dipelajari secara otomatis dari setiap seduhan — jika diatur ke 36g, seduhan pertama menghasilkan 38g, seduhan berikutnya ~37g, hingga akhirnya stabil di 36g."
     },
     "PREPARATION_LIST_DATE": "D\u00a0MMM",
-    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY",
+    "FORM_NAME_PLACEHOLDER": "Masukkan nama"
 }

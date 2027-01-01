@@ -1,12 +1,93 @@
-<ion-header>
-  <app-header>
-    <app-bar-title header-title [title]="'NAV_BEANS' | translate" titleId="bean-list-title" />
-    <app-header-button header-slot="end" icon="scan-outline" buttonClass="" [ariaLabel]="scanLabel() | translate" (clicked)="scan()" />
-    <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" hasPopup="dialog" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
-  </app-header>
-</ion-header>
+<app-split-view [show]="layout()" [labelledBy]="paneTitle()">
+  <div bqList class="column">
+    <ion-header>
+      <app-header>
+        <app-bar-title header-title [title]="'NAV_BEANS' | translate" titleId="bean-list-title" />
+        <app-header-button header-slot="end" icon="scan-outline" buttonClass="" [ariaLabel]="scanLabel() | translate" (clicked)="scan()" />
+        <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" hasPopup="dialog" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
+      </app-header>
+    </ion-header>
+    <ion-content>
+      <!-- The search scrolls with the list; the bar with the title stays. -->
+      <ng-container [ngTemplateOutlet]="listHead" />
+      @let shown = rows().rows;
+      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
+        @if (narrowed() && searchable()) {
+          <app-active-chips [chips]="chips()" [status]="status()" [resetElsewhere]="emptyResetsFilters()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
+        }
+        @if (empty(); as empty) {
+          <app-empty-state
+            icon="beanconqueror-nodo-coffee-bean"
+            [text]="empty.text"
+            [note]="empty.note"
+            [action]="empty.live || !forming() ? empty.action : ''"
+            [second]="empty.second"
+            [live]="empty.live"
+            (acted)="emptyAction()"
+            (secondActed)="showArchive()"
+          />
+        }
+        <ng-template [appVirtualRow]="shown" let-row>
+          @if (row.head; as head) {
+            @let words = stateHeads()[head.state];
+            <app-group-head [label]="words.label" [count]="head.count" [say]="words.say" [dense]="cardLevel.level() === 'compact'" />
+          }
+          <app-bean-card
+            [bean]="row.bean"
+            [portions]="row.portions"
+            [packs]="row.packs"
+            [portionNumbers]="portionNumbers()"
+            [level]="cardLevel.level()"
+            [stateInHead]="grouped()"
+            [current]="split() ? row.key === currentKey() : undefined"
+            [expanded]="open() === row.key"
+            [menuOpen]="menuFor() === row.bean.config.uuid"
+            (toggled)="tap(row)"
+            (action)="act(row.bean, $event)"
+            (more)="row.packs ? morePacks(row.bean) : more(row.bean, row.portions.length > 1)"
+            (portion)="more($event, !row.packs || !!$event.frozenGroupId, !!row.packs)"
+            (portionAction)="act($event.portion, $event.role)"
+            (favourite)="act(row.bean, 'TOGGLE_FAVOURITE')"
+          />
+        </ng-template>
+      </app-virtual-list>
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column pane">
+    @if (layout() !== 'list') {
+      <!-- The list is there first. -->
+      @defer (on idle) {
+        <!-- Anew for each form and each bean: none takes over the input or the place of the one before. -->
+        @for (form of forms(); track form) {
+          <app-bean-form
+            #paneForm
+            class="ion-page"
+            [bean]="form.bean"
+            [quickStart]="!form.bean"
+            [aiImport]="form.aiImport"
+            (closed)="formClosed(form, $event)"
+            (startedFrom)="handOver($event)"
+          />
+        } @empty {
+          @for (bean of beside(); track bean.config.uuid) {
+            <app-beans-detail
+              appSubordinateHeadings
+              class="ion-page"
+              inPane
+              titleId="bean-pane-title"
+              [bean]="bean"
+              [sheetOpen]="menuFor() === bean.config.uuid"
+              (acted)="act(bean, $event)"
+              (moreAsked)="more(bean)"
+            />
+          }
+        }
+      }
+    }
+  </div>
+</app-split-view>
 
-<!-- The search scrolls with the list; the bar with the title stays. -->
 <ng-template #listHead>
   <app-list-head
     [searchName]="'A11Y.SEARCH_BEANS' | translate"
@@ -21,51 +102,9 @@
     (committed)="recent.remember($event)"
     (recentCleared)="recent.clear()"
   >
-    <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
-    <app-add-button [label]="'ADD_BEAN' | translate" [away]="addAway()" [absent]="empty()?.live === false" [typing]="typing()" (pressed)="add()" />
+    <!-- Right after the search when tabbing; it floats over the bottom end of the list, not beside an open form. -->
+    @if (!forming()) {
+      <app-add-button [label]="'ADD_BEAN' | translate" [away]="addAway()" [absent]="empty()?.live === false" [typing]="typing()" (pressed)="add()" />
+    }
   </app-list-head>
 </ng-template>
-
-<ion-content>
-  <ng-container [ngTemplateOutlet]="listHead" />
-  @let shown = rows().rows;
-  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
-    @if (narrowed() && searchable()) {
-      <app-active-chips [chips]="chips()" [status]="status()" [resetElsewhere]="emptyResetsFilters()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
-    }
-    @if (empty(); as empty) {
-      <app-empty-state
-        icon="beanconqueror-nodo-coffee-bean"
-        [text]="empty.text"
-        [note]="empty.note"
-        [action]="empty.action"
-        [second]="empty.second"
-        [live]="empty.live"
-        (acted)="emptyAction()"
-        (secondActed)="showArchive()"
-      />
-    }
-    <ng-template [appVirtualRow]="shown" let-row>
-      @if (row.head; as head) {
-        @let words = stateHeads()[head.state];
-        <app-group-head [label]="words.label" [count]="head.count" [say]="words.say" [dense]="cardLevel.level() === 'compact'" />
-      }
-      <app-bean-card
-        [bean]="row.bean"
-        [portions]="row.portions"
-        [packs]="row.packs"
-        [portionNumbers]="portionNumbers()"
-        [level]="cardLevel.level()"
-        [stateInHead]="grouped()"
-        [expanded]="open() === row.key"
-        [menuOpen]="menuFor() === row.bean.config.uuid"
-        (toggled)="toggle(row)"
-        (action)="act(row.bean, $event)"
-        (more)="row.packs ? morePacks(row.bean) : more(row.bean, row.portions.length > 1)"
-        (portion)="more($event, !row.packs || !!$event.frozenGroupId, !!row.packs)"
-        (portionAction)="act($event.portion, $event.role)"
-        (favourite)="act(row.bean, 'TOGGLE_FAVOURITE')"
-      />
-    </ng-template>
-  </app-virtual-list>
-</ion-content>

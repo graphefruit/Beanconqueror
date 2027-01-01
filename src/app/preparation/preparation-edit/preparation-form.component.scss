@@ -1,13 +1,3 @@
-.picture {
-  animation: comes var(--motion-base) var(--motion-ease);
-}
-
-@keyframes comes {
-  from {
-    opacity: 0;
-  }
-}
-
 .intro {
   margin-block-start: var(--bq-card-gap);
 }
@@ -44,10 +34,6 @@
 // runs across the card.
 .presets.bq-rows {
   border-block-start: 0;
-
-  ion-item {
-    --min-height: var(--bq-row-height);
-  }
 
   ion-item:not(:last-of-type) {
     --padding-end: var(--bq-section-pad);

@@ -215,15 +215,22 @@ test('the best brews name bean and preparation, also two of the same bean and pr
   await expect(page.getByText('Unknown')).toHaveCount(0);
 });
 
-test('the rows of scale, speed and timer open the form at their field', async ({
+test('the rows of scale, speed, timer and burrs open the form at their field', async ({
   page,
 }) => {
-  await startWithMills(page, clicksDataSet());
+  await startWithMills(page, createBurrMillDataSet());
   await millBarAction(page, MILLS.electric, 'All details');
 
   await page.getByRole('button', { name: /^Grind timer, On, Edit$/ }).click();
   const form = page.getByRole('dialog', { name: 'Edit grinder' });
   await expect(page.getByRole('switch', { name: 'Grind timer' })).toBeFocused();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Speed, .+, Edit$/ }).click();
+  await expect(
+    page.getByRole('switch', { name: 'Adjustable speed' }),
+  ).toBeFocused();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(form).toHaveCount(0);
 
@@ -238,6 +245,14 @@ test('the rows of scale, speed and timer open the form at their field', async ({
     .click();
   await expect(form).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^SSP, .+, Edit$/ }).click();
+  // Of the form: the row of the detail opens nothing below it.
+  await expect(
+    page.getByRole('button', { name: /^SSP/, expanded: true }),
+  ).toBeFocused();
 });
 
 test('the bar is the one of every detail: Back, the kind, Edit and "…"', async ({

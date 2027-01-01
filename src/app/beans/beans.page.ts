@@ -9,6 +9,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -26,6 +27,7 @@ import { scanOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { leadUpWithHardwareBack } from '../../classes/angular/lead-one-level-up';
 import { storedOrReported } from '../../classes/storedOrReported';
 import {
   CardViewSheet,
@@ -55,11 +57,16 @@ import {
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
+  SplitShown,
+  SplitViewComponent,
+} from '../../components/ui/split-view/split-view.component';
+import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
+import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
@@ -84,6 +91,11 @@ import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
+import {
+  beanBeside,
+  BesideList,
+  rowHolds,
+} from '../../stores/beans/bean-beside-rules';
 import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
 import {
   beanFilterChips,
@@ -140,21 +152,48 @@ import {
 } from '../../stores/settings/settings-registry';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BEAN_CARD_VIEWS_LINK } from '../fields/card-views-link';
+import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
 import { AiImportFlow } from './ai-import/ai-import-flow';
 import type { AiImportOutcome } from './ai-import/ai-import.page';
 import { BeanCardComponent } from './bean-card/bean-card.component';
 import {
   BEAN_FORM_AI_ROLE,
   BEAN_FORM_SCAN_ROLE,
+  BeanFormComponent,
 } from './bean-form/bean-form.component';
 import { BeanMenu } from './bean-menu';
 import {
   BeanScanComponent,
   BeanScanResult,
 } from './bean-scan/bean-scan.component';
+import { BeansDetailComponent } from './beans-detail/beans-detail.component';
 
 type BeanEntry = DeepReadonly<IBean>;
 type Row = BeanRow<BeanEntry>;
+
+/**
+ * A form in the right column: of `bean` as it was when Edit was chosen, as a copy the store
+ * hands later would reset it, or of a new one.
+ */
+interface PaneForm {
+  readonly bean?: BeanEntry;
+  readonly aiImport: boolean;
+  /** The uuids stored when it opened, which tell the new bean. */
+  readonly before: ReadonlySet<string>;
+}
+
+/** What changes neither the values of a bean nor the right column: a form there stays. */
+const KEEPS_FORM: ReadonlySet<BeanRole> = new Set<BeanRole>([
+  'BREW',
+  BEAN_ACTION.TOGGLE_FAVOURITE,
+  BEAN_ACTION.SHOW_BREWS,
+  BEAN_ACTION.PHOTO_GALLERY,
+  BEAN_ACTION.SHARE,
+  BEAN_ACTION.SHARE_IMAGE,
+  BEAN_ACTION.GENERATE_INTERNAL_SHARE_CODE,
+  BEAN_ACTION.COPY_FROZEN_ID,
+  BEAN_ACTION.REPEAT_LAST_OR_BEST_BREW,
+]);
 
 /** The height of a closed card in each view, before it is measured. */
 const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
@@ -170,14 +209,19 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
  * stock away, "Only favourites" narrows them; a search finds over all
  * states. With several states the cards go by state under a head each.
  * One card is open at a time; "…" and a long press open the sheet "More
- * actions". The sort and the filters are stored as those of the beans in
+ * actions". On a wide screen a card chooses the bean shown in a column beside
+ * the list, where it is edited and a new one added, too; a second tap opens
+ * the card. Changes in a form there are asked about before it goes
+ * (`mayLeave`). The sort and the filters are stored as those of the beans in
  * stock were, the states are not.
  */
 @Component({
   selector: 'beans',
   templateUrl: './beans.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  // Two columns as in the lists of the equipment.
+  styleUrls: ['../equipment/equipment-list.page.scss', './beans.page.scss'],
+  host: { class: 'bq-page', '[class.bq-split-page]': "layout() !== 'list'" },
   imports: [
     NgTemplateOutlet,
     VirtualListComponent,
@@ -192,6 +236,10 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
     ActiveChipsComponent,
     EmptyStateComponent,
     AddButtonComponent,
+    SplitViewComponent,
+    BeansDetailComponent,
+    BeanFormComponent,
+    SubordinateHeadingsDirective,
     IonHeader,
     IonContent,
   ],
@@ -307,6 +355,53 @@ export class BeansPage {
 
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
+  );
+  /** List and bean side by side. */
+  public readonly split = this.tabletLayout.split;
+  /** The uuid of the bean beside the list. */
+  private readonly chosen = linkedSignal<
+    BesideList<BeanEntry>,
+    string | undefined
+  >({
+    source: () => ({
+      rows: this.rows().rows,
+      stored: this.beanStore.byUuid(),
+    }),
+    computation: (list, previous) =>
+      beanBeside(
+        list,
+        previous?.value === undefined
+          ? undefined
+          : { uuid: previous.value, list: previous.source },
+      ),
+  });
+  /** The form in the right column, one at most; it stays when the tablet is turned. */
+  public readonly forms = signal<readonly PaneForm[]>([]);
+  public readonly forming = computed(() => this.forms().length > 0);
+  private readonly paneForm = viewChild<BeanFormComponent>('paneForm');
+  /** Beside each other, or on a tablet turned upright the form alone. */
+  public readonly layout = computed((): SplitShown =>
+    this.split() ? 'both' : this.forming() ? 'detail' : 'list',
+  );
+  /** The bean beside the list, none without one to show. */
+  public readonly beside = computed((): readonly BeanEntry[] => {
+    const bean = this.beanStore.byUuid().get(this.chosen() ?? '');
+    return bean ? [bean] : [];
+  });
+  /** The card marked in the list: the one of the bean shown or edited beside it. */
+  public readonly currentKey = computed(() => {
+    const [form] = this.forms();
+    // Archived by a brew from its card, the bean in the form is no longer the chosen one.
+    const uuid = form ? form.bean?.config.uuid : this.chosen();
+    return this.rowOf(uuid)?.key;
+  });
+  /** The heading that names the right column, which is no region without a bean or a form. */
+  public readonly paneTitle = computed(() =>
+    this.forming()
+      ? 'bean-form-title'
+      : this.beside().length > 0
+        ? 'bean-pane-title'
+        : undefined,
   );
   /** Counted over all stored beans, so thawed portions keep their place. */
   public readonly portionNumbers = computed(() =>
@@ -452,6 +547,7 @@ export class BeansPage {
     void inject(NFC_PORT)
       .state()
       .then((state) => this.nfcState.set(state));
+    leadUpWithHardwareBack(this.forming, () => void this.leaveForm());
     const destroyRef = this.destroyRef;
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
@@ -551,15 +647,132 @@ export class BeansPage {
 
   /** A new bean; its page may hand over to the scan or the import from photos. */
   public async add(): Promise<void> {
+    const aiImport = this.isAiImportAvailable();
+    if (this.split()) {
+      await this.openForm({ aiImport, before: this.storedUuids() });
+      return;
+    }
+    const before = this.storedUuids();
     const role = await this.uiBeanHelper.openBeanForm({
       quickStart: true,
-      aiImport: this.isAiImportAvailable(),
+      aiImport,
     });
+    // The tablet may have been turned or unfolded meanwhile.
+    this.showAdded(before);
+    await this.handOver(role);
+  }
+
+  /** From a new bean to the scan or the import from photos. */
+  public async handOver(role: string | undefined): Promise<void> {
     if (role === BEAN_FORM_SCAN_ROLE) {
       await this.scan();
     } else if (role === BEAN_FORM_AI_ROLE) {
       await this.aiImport();
     }
+  }
+
+  /**
+   * A tap on a card: opens or closes it; beside the details it chooses the bean they show,
+   * and only the card of that one opens and closes.
+   */
+  public async tap(row: Row): Promise<void> {
+    if (!this.split() || (row.key === this.currentKey() && !this.forming())) {
+      this.toggle(row);
+    } else if (await this.mayLeave()) {
+      this.show(row.bean);
+    }
+  }
+
+  /** The bean in the right column, in place of a form there. */
+  private show(bean: BeanEntry): void {
+    const formed = this.forming();
+    this.forms.set([]);
+    this.chosen.set(bean.config.uuid);
+    this.uiAnalytics.trackEvent(
+      BEAN_TRACKING.TITLE,
+      BEAN_TRACKING.ACTIONS.DETAIL,
+    );
+    // The question before took the focus from the card.
+    if (formed) {
+      this.focusCard(this.currentKey());
+    }
+  }
+
+  private async openForm(form: PaneForm): Promise<void> {
+    if (!(await this.mayLeave())) {
+      return;
+    }
+    if (form.bean) {
+      this.chosen.set(form.bean.config.uuid);
+    }
+    this.forms.set([form]);
+    this.focusOn('#bean-form-title');
+  }
+
+  /**
+   * The form in the right column is done: back to the bean, after adding to the new one,
+   * with the focus on Edit; without a column on its card.
+   */
+  public formClosed(form: PaneForm, saved: boolean): void {
+    this.forms.set([]);
+    if (saved && !form.bean) {
+      this.showAdded(form.before);
+    }
+    if (!this.split()) {
+      const key = this.currentKey();
+      if (key !== undefined) {
+        // The list draws only the cards near the screen.
+        this.list()?.scrollToKey(key);
+        this.focusCard(key);
+      }
+      return;
+    }
+    focusAfterRender(this.injector, () => {
+      const edit = this.host.nativeElement.querySelector<HTMLElement>(
+        'app-detail-bar .edit',
+      );
+      return edit ?? this.host.nativeElement.querySelector(WAY_TO_ADD);
+    });
+  }
+
+  /** Android back: the form first, asked about its changes, before the page is left. */
+  private async leaveForm(): Promise<void> {
+    const [form] = this.forms();
+    if (form && (await this.mayLeave())) {
+      this.formClosed(form, false);
+    }
+  }
+
+  /**
+   * Whether the right column may show something else, or the page be left
+   * (the guard of its route): at once without a form or its changes.
+   */
+  public mayLeave(): Promise<boolean> {
+    const form = this.forming() ? this.paneForm() : undefined;
+    return form ? form.confirmLeave() : Promise.resolve(true);
+  }
+
+  private storedUuids(): ReadonlySet<string> {
+    return new Set(this.beanStore.byUuid().keys());
+  }
+
+  /** The bean added since `before` beside the list, which scrolls to its card. */
+  private showAdded(before: ReadonlySet<string>): void {
+    const added = [...this.storedUuids()].find((uuid) => !before.has(uuid));
+    if (added === undefined || this.forming()) {
+      return;
+    }
+    this.chosen.set(added);
+    const key = this.currentKey();
+    if (key !== undefined && this.split()) {
+      this.list()?.scrollToKey(key);
+    }
+  }
+
+  private rowOf(uuid: string | undefined): Row | undefined {
+    return uuid === undefined
+      ? undefined
+      : this.rows().rows.find((row) => rowHolds(row, uuid));
   }
 
   public toggle(row: Row): void {
@@ -581,51 +794,72 @@ export class BeansPage {
     }
   }
 
-  /** A button of an opened card, or an entry of its sheet. */
-  public async act(bean: BeanEntry, role: string | undefined): Promise<void> {
+  /**
+   * A button of an opened card or of the right column, or an entry of the sheet. What would
+   * change or replace a form in the column asks about its changes first. Beside the list
+   * the details show and edit in the column.
+   */
+  public async act(bean: BeanEntry, picked: string | undefined): Promise<void> {
+    const role = picked as BeanRole | undefined;
+    if (role !== undefined && this.forming() && !KEEPS_FORM.has(role)) {
+      if (!(await this.mayLeave())) {
+        return;
+      }
+      this.forms.set([]);
+    }
+    if (this.split() && role === BEAN_ACTION.EDIT) {
+      await this.openForm({ bean, aiImport: false, before: new Set() });
+    } else if (this.split() && role === BEAN_ACTION.DETAIL) {
+      this.show(bean);
+    } else {
+      await this.carryOut(bean, role);
+    }
+  }
+
+  private async carryOut(
+    bean: BeanEntry,
+    role: BeanRole | undefined,
+  ): Promise<void> {
     const uuid = bean.config.uuid;
+    const before = this.storedUuids();
+    const listed = this.rowOf(uuid) !== undefined;
     const next = this.neighbour(uuid);
     const sibling = this.sibling(uuid);
     let moved = false;
     await this.menu.run(
       bean,
-      role as BeanRole | undefined,
+      role,
       () => {
         moved = true;
         if (sibling) {
           // The card of the other bags stays, open as it was.
-          this.focusCard(sibling, next);
+          this.focusCardOf(sibling, next);
         } else {
           this.moveFocus(next);
         }
       },
       (shown) => {
         moved = true;
+        this.chosen.set(shown);
         return this.reveal(shown, next);
       },
       () => this.focusOn('#bean-list-title'),
     );
+    if (role === BEAN_ACTION.REPEAT) {
+      this.showAdded(before);
+    }
     // A card that leaves the list by a filter, such as a favourite under
     // "Only favourites" whose heart is tapped, takes the focus along.
-    if (!moved && !this.rows().rows.some(this.holds(uuid))) {
+    if (!moved && listed && !this.rowOf(uuid)) {
       this.moveFocus(next);
     }
   }
 
-  /** Whether a row is the card of the bean `uuid`, also as a portion of a bag. */
-  private holds(uuid: string): (row: Row) => boolean {
-    return (row) =>
-      row.bean.config.uuid === uuid ||
-      (row.packs?.beans ?? row.portions).some(
-        (bean) => bean.config.uuid === uuid,
-      );
-  }
-
   /** Another bag on the card of several bags that holds `uuid`. */
   private sibling(uuid: string): string | undefined {
-    return this.rows()
-      .rows.find(this.holds(uuid))
-      ?.packs?.beans.find((bean) => bean.config.uuid !== uuid)?.config.uuid;
+    return this.rowOf(uuid)?.packs?.beans.find(
+      (bean) => bean.config.uuid !== uuid,
+    )?.config.uuid;
   }
 
   /** "…" of a card, a long press on it, a `portion` of a bag or the row of one of several bags (`pack`): its sheet. */
@@ -641,6 +875,7 @@ export class BeansPage {
       role = await this.menu.pick(bean, {
         portion,
         ...(pack ? { pack } : {}),
+        ...(this.isBeside(bean) ? { inDetail: true } : {}),
       });
     } finally {
       this.menuFor.set(null);
@@ -658,6 +893,15 @@ export class BeansPage {
       this.menuFor.set(null);
     }
     await this.act(bean, role);
+  }
+
+  /** The right column shows the details of `bean`, which edit in their bar. */
+  private isBeside(bean: BeanEntry): boolean {
+    return (
+      this.split() &&
+      !this.forming() &&
+      bean.config.uuid === this.beside()[0]?.config.uuid
+    );
   }
 
   /** The beans that pass `filter`, sorted, as the cards of `states`. */
@@ -817,7 +1061,7 @@ export class BeansPage {
   /** The card after the one of `uuid`, or the one before; focus goes there next. */
   private neighbour(uuid: string): string | undefined {
     const rows = this.rows().rows;
-    const at = rows.findIndex(this.holds(uuid));
+    const at = rows.findIndex((row) => rowHolds(row, uuid));
     return (rows[at + 1] ?? rows[at - 1])?.bean.config.uuid;
   }
 
@@ -835,7 +1079,7 @@ export class BeansPage {
   ): (() => void) | undefined {
     const hiddenIn = this.hiddenState(uuid);
     this.open.set(null);
-    this.focusCard(uuid, next);
+    this.focusCardOf(uuid, next);
     return (
       hiddenIn &&
       (() => {
@@ -846,18 +1090,16 @@ export class BeansPage {
   }
 
   /** Scrolls to the card that holds `uuid` and focuses it; without one, that of `next`. */
-  private focusCard(uuid: string, next: string | undefined): void {
+  private focusCardOf(uuid: string, next: string | undefined): void {
     afterNextRender(
       () => {
-        const row = this.rows().rows.find(this.holds(uuid));
+        const row = this.rowOf(uuid);
         if (!row) {
           this.moveFocus(next);
           return;
         }
         this.list()?.scrollToKey(row.key);
-        this.focusOn(
-          `[data-bean="${CSS.escape(row.bean.config.uuid)}"] button.head`,
-        );
+        this.focusCard(row.key);
       },
       { injector: this.injector },
     );
@@ -866,28 +1108,41 @@ export class BeansPage {
   /** The state of `uuid` where the list hides it only because that state is not ticked. */
   private hiddenState(uuid: string): BeanSegment | undefined {
     const bean = this.beanStore.byUuid().get(uuid);
-    const holds = this.holds(uuid);
-    if (!bean || this.rows().rows.some(holds)) {
+    if (!bean || this.rowOf(uuid)) {
       return undefined;
     }
     const state = segmentOf(bean);
     const states = [...this.states(), state];
     const shown =
       this.offeredStates().includes(state) &&
-      this.listOf(this.filter(), this.sort(), states).rows.some(holds);
+      this.listOf(this.filter(), this.sort(), states).rows.some((row) =>
+        rowHolds(row, uuid),
+      );
     return shown ? state : undefined;
   }
 
-  /** Once a card has left the list: the card of `uuid`, else the search. */
+  /**
+   * Once a card has left the list: the card of `uuid`, beside the details the one of the bean
+   * they show, else the search. A focus still in the details stays there.
+   */
   private moveFocus(uuid: string | undefined): void {
     this.open.set(null);
     afterNextRender(
       () => {
         const root = this.host.nativeElement;
+        if (
+          root
+            .querySelector('.bq-split-detail')
+            ?.contains(root.ownerDocument.activeElement)
+        ) {
+          return;
+        }
+        const card =
+          (this.split() && this.rowOf(this.chosen())?.bean.config.uuid) || uuid;
         const target =
-          (uuid &&
+          (card &&
             root.querySelector<HTMLElement>(
-              `[data-bean="${CSS.escape(uuid)}"] button.head`,
+              `[data-bean="${CSS.escape(card)}"] button.head`,
             )) ||
           root.querySelector<HTMLElement>(HEAD_FILTER) ||
           root.querySelector<HTMLElement>(WAY_TO_ADD);
@@ -895,6 +1150,16 @@ export class BeansPage {
       },
       { injector: this.injector },
     );
+  }
+
+  /** The card of the row `key`, once the list has drawn it. */
+  private focusCard(key: string | undefined): void {
+    const row = this.rows().rows.find((one) => one.key === key);
+    if (row) {
+      this.focusOn(
+        `[data-bean="${CSS.escape(row.bean.config.uuid)}"] button.head`,
+      );
+    }
   }
 
   private focusOn(selector: string): void {
@@ -913,6 +1178,7 @@ export class BeansPage {
 
   /** "Scan pack": the camera page; what it recognised goes on as before. */
   public async scan(): Promise<void> {
+    const before = this.storedUuids();
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.IMPORT_MENU_OPENED,
@@ -922,6 +1188,7 @@ export class BeansPage {
     });
     if (result !== undefined) {
       await this.carryOn(result);
+      this.showAdded(before);
     }
   }
 
@@ -971,9 +1238,11 @@ export class BeansPage {
 
   /** The AI import from a new bean: camera, photo page, then the form. */
   public async aiImport(): Promise<void> {
+    const before = this.storedUuids();
     const outcome = await this.aiImportFlow.run();
     if (outcome !== undefined) {
       await this.aiImported(outcome);
+      this.showAdded(before);
     }
   }
 

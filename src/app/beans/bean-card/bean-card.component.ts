@@ -155,7 +155,8 @@ export interface PortionAction {
  * own sheet and has its main action at the end of its row. Several bags of one coffee
  * (`packs`) share one as well: it counts them, shows rest and age of the first and what they
  * all have in common, and lists them opened. The button of the card has a
- * short name; the values follow it as a term–value list. The page carries out the actions.
+ * short name; the values follow it as a term–value list. Beside the details the card shown
+ * there is marked and opens without the way to them. The page carries out the actions.
  */
 @Component({
   selector: 'app-bean-card',
@@ -190,10 +191,12 @@ export interface PortionAction {
       [line]="!compact()"
       [tileAtLargeText]="false"
       [class.bq-sample-card]="sample()"
-      [class.stacked]="portions().length > 1 || !!packs()"
+      [class.stacked]="isGroup()"
       [title]="bean().name"
       [side]="side()"
       [said]="said()"
+      [current]="current()"
+      folds
       [expanded]="expanded()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
@@ -319,8 +322,9 @@ export interface PortionAction {
       }
       @if (expanded() && withActions()) {
         <app-card-actions
-          [class.after-rows]="portions().length > 1 || !!packs()"
-          [details]="portions().length <= 1 && !packs()"
+          [class.after-rows]="isGroup()"
+          [class.after-values]="!isGroup() && current() !== undefined"
+          [details]="!isGroup() && current() === undefined"
           [actions]="bar()"
           [name]="bean().name"
           [menuOpen]="menuOpen()"
@@ -352,6 +356,8 @@ export class BeanCardComponent {
   /** The view of the list: which values show closed and opened. */
   public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
+  /** Beside the details on a wide screen: whether they show this card. */
+  public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   /** The card offers the heart and, opened, its actions; not in a preview only to look at. */
   public readonly withActions = input(true);
@@ -380,6 +386,10 @@ export class BeanCardComponent {
   /** The beans the card stands for: the portions of a bag, or the one bean. */
   private readonly beans = computed(() =>
     this.portions().length > 1 ? this.portions() : [this.own()],
+  );
+  /** One card for several beans, listed in rows once it is opened. */
+  protected readonly isGroup = computed(
+    () => this.portions().length > 1 || !!this.packs(),
   );
   private readonly usageOf = computed(() => {
     const usage = this.usageStore.usage();

@@ -88,7 +88,15 @@ async function expectTabletLayout(page: Page): Promise<void> {
   }
 }
 
-const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
+/** From this width lists stand beside what they choose (TabletLayoutService). */
+const SPLIT_MIN_WIDTH = 900;
+
+/** `beside`: on a wide tablet in two columns, which its own spec measures. */
+const areas: {
+  name: string;
+  beside?: string;
+  open: (page: Page) => Promise<void>;
+}[] = [
   {
     name: 'home',
     open: async (page) => {
@@ -101,6 +109,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
   },
   {
     name: 'beans',
+    beside: 'bean-list.tablet.spec.ts',
     open: async (page) => {
       await openTab(page, 'Beans');
       await expect(
@@ -110,6 +119,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
   },
   {
     name: 'add bean',
+    beside: 'bean-list.tablet.spec.ts',
     open: async (page) => {
       await openTab(page, 'Beans');
       await page.getByRole('button', { name: 'Add bean' }).click();
@@ -123,15 +133,16 @@ for (const area of areas) {
   test(`${area.name} keeps its content in the centred column`, async ({
     page,
   }) => {
+    test.skip(
+      !!area.beside && page.viewportSize()!.width >= SPLIT_MIN_WIDTH,
+      `Beside its list, see ${area.beside}`,
+    );
     await startWithSkippedFirstRun(page);
     await area.open(page);
 
     await expectTabletLayout(page);
   });
 }
-
-/** From this width the Profile tab shows the hub beside its group (TabletLayoutService). */
-const SPLIT_MIN_WIDTH = 900;
 
 test('settings keep their content in the centred column, or beside the hub on a wide tablet', async ({
   page,
@@ -307,8 +318,13 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
 
   // The form takes the place of the detail; the list stays.
   const form = page.getByRole('region', { name: 'Edit grinder' });
-  const title = form.getByRole('heading', { level: 2, name: 'Edit grinder' });
+  const title = form.getByRole('heading', { name: 'Edit grinder' });
   await expect(title).toBeFocused();
+  // Below the title of the list; the headings of the form are a level lower again.
+  await expect(title).toHaveAttribute('aria-level', '2');
+  await expect(
+    form.getByRole('heading', { name: 'Grind scale' }),
+  ).toHaveAttribute('aria-level', '3');
   await expect(card(MILLS.unused)).toBeVisible();
   // The grinder being edited stays marked in the list.
   await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');

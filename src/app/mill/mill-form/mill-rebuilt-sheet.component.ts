@@ -147,8 +147,9 @@ export const ANSWERED_ROLE = 'answer';
       color: var(--bq-text-primary);
     }
 
-    .fit {
+    .bq-lead.fit {
       padding-top: 0;
+      font-size: var(--bq-type-group);
     }
 
     .title,
@@ -187,7 +188,7 @@ export const ANSWERED_ROLE = 'answer';
     }
 
     .hint {
-      font-size: var(--bq-type-caption);
+      font-size: var(--bq-type-group);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }

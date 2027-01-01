@@ -618,7 +618,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Add a name",
             "NOTES": "Add notes about this grinder"
         }
     },
@@ -2920,10 +2919,6 @@
     "GRAPH_DELETE_SHEET_DELETE_FEW": "Delete anyway",
     "GRAPH_DELETE_SHEET_DELETE_MANY": "Delete anyway",
     "GRAPH_DELETE_SHEET_DELETE_OTHER": "Delete anyway",
-    "MILL_GRIND_DIAL_TITLE": "Grind size",
-    "MILL_GRIND_DIAL_SCALE": "Grind scale",
-    "MILL_GRIND_FINER": "Finer",
-    "MILL_GRIND_COARSER": "Coarser",
     "MILL_SEARCH": "Search grinders",
     "MILL_SEARCH_NONE": "No grinder matches “{{query}}”.",
     "SEARCH_HITS_ONE": "{{count}} result",
@@ -5972,5 +5967,10 @@
         "BREW": "Importing the brew …",
         "BEAN": "Loading the bean …",
         "PHOTOS": "Adding photos: {{done}} of {{total}}"
-    }
+    },
+    "MILL_FORM_MODEL_SCREEN_READER": "Model, {{modelName}}",
+    "MILL_FORM_PREVIEW_SCREEN_READER": "Preview while brewing, grind setting",
+    "MILL_FORM_PREVIEW_VALUE_SCREEN_READER": "Grind setting {{grindSize}}",
+    "MILL_SCALE_TEXT_NEW": "Grind size as free text. Choosing a model sets the scale.",
+    "MILL_SCALE_TEXT_NEW_OF_MODEL": "Grind size as free text."
 }

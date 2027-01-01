@@ -24,11 +24,11 @@
     />
   </app-header>
 </ion-header>
-<ion-content (focusin)="followTyping($event)" (focusout)="inWords.set(false)" (pointerdown)="pressed.set(true)">
-  <app-detail-head ofForm [name]="name() || typeName()" [quiet]="!name()" [lines]="headLines()" [typing]="typing()">
+<ion-content appHeadTyping #words="headTyping">
+  <app-detail-head ofForm [name]="name() || typeName()" [quiet]="!name()" [lines]="headLines()" [lineRoom]="headRoom()" [typing]="words.typing()">
     <!-- A new picture is a new element, so that it fades in. -->
     @for (picture of [picture()]; track picture.photo ?? picture.image ?? picture.icon) {
-      <app-thumb bqLead class="picture" size="form" [icon]="picture.icon" [image]="picture.image" [photo]="picture.photo" />
+      <app-thumb bqLead class="bq-form-picture" size="form" [icon]="picture.icon" [image]="picture.image" [photo]="picture.photo" />
     }
   </app-detail-head>
   @if (intro()) {

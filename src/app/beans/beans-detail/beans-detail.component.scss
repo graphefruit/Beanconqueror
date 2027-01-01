@@ -2,6 +2,11 @@
 
 @include detail-page.page;
 
+// Beside the list, with large text, the keys at the foot end with the cards above them.
+:host(.in-pane) app-save-line {
+  padding-inline: max(var(--bq-gutter), calc(50% - 15rem));
+}
+
 // The rest of the bag below the head over the width of the card.
 .rest {
   margin-block-start: var(--bq-space-2);

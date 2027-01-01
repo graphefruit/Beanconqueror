@@ -75,6 +75,10 @@ describe('MillFormComponent', () => {
     fixture.detectChanges();
   }
 
+  function title(): string | undefined {
+    return element().querySelector('#mill-form-title')?.textContent?.trim();
+  }
+
   function chosen(data: string | undefined, role = CHOSEN_ROLE): void {
     create.and.resolveTo({
       present: () => Promise.resolve(),
@@ -115,7 +119,7 @@ describe('MillFormComponent', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
-      MILL_FORM_NEW: 'New grinder',
+      ADD_MILL: 'Add grinder',
       EDIT_MILL: 'Edit grinder',
       MILL_MODEL_OTHER_GRINDER: 'Other grinder',
       MILL_MODEL_TAKEN: 'Taken from the model.',
@@ -124,17 +128,16 @@ describe('MillFormComponent', () => {
     translate.use('en');
   });
 
-  it('is "New grinder" with "Other grinder" and without burrs', () => {
+  it('is "Add grinder" with "Other grinder" and without burrs', () => {
     show();
-    expect(element().querySelector('[role="heading"]')?.textContent).toBe(
-      'New grinder',
-    );
+    expect(title()).toBe('Add grinder');
     // Model and name are fields: a box with its name in it.
     const model = element().querySelector('#mill-form-model');
     expect(model?.textContent).toContain('Other grinder');
     expect(model?.getAttribute('aria-haspopup')).toBe('dialog');
-    const name = element().querySelector('ion-textarea.bq-field');
-    expect((name as HTMLIonInputElement | null)?.label).toBe('NAME');
+    expect(
+      element().querySelector('#mill-form-name .label')?.textContent,
+    ).toContain('NAME');
     expect(element().querySelector('app-mill-burrs')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'ADD');
   });
@@ -165,13 +168,11 @@ describe('MillFormComponent', () => {
 
   it('shows the burrs of a grinder as a section of their own', () => {
     show(MILL);
-    expect(element().querySelector('[role="heading"]')?.textContent).toBe(
-      'Edit grinder',
-    );
+    expect(title()).toBe('Edit grinder');
     expect(element().querySelector('app-mill-burrs')).not.toBeNull();
-    expect(element().querySelector('#mill-burrs-title')?.textContent).toBe(
-      'MILL_BURRS',
-    );
+    expect(
+      element().querySelector('#mill-burrs-title')?.textContent?.trim(),
+    ).toBe('MILL_BURRS');
     expect(element().querySelector('app-more-row')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'EDIT');
   });
@@ -191,7 +192,7 @@ describe('MillFormComponent', () => {
 
   it('puts "Notes" under a title of its own, after the burrs', () => {
     show(MILL);
-    const titles = [...element().querySelectorAll('h2.bq-section-title')].map(
+    const titles = [...element().querySelectorAll('.bq-form-sheet h2')].map(
       (title) => title.textContent?.trim(),
     );
     expect(titles.slice(-3)).toEqual([
