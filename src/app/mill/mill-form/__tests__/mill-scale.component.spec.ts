@@ -135,6 +135,43 @@ describe('MillScaleComponent', () => {
     expect(note()).toBe('MILL_SCALE_TEXT_NEW_OF_MODEL');
   });
 
+  it('shows an old number that does not fit in the notation of the language', () => {
+    TestBed.inject(TranslateService).use('de');
+    TestBed.inject(TranslateService).setTranslation('de', {
+      MILL_SCALE_UNFIT: 'z. B. {{examples}}',
+      MILL_SCALE_UNFIT_EXAMPLE: '„{{text}}“ {{count}}×',
+    });
+    fixture = TestBed.createComponent(MillScaleComponent);
+    fixture.componentRef.setInput('fit', {
+      fitting: 1,
+      unfitting: 4,
+      examples: [
+        { text: '24.5', count: 3 },
+        { text: '2.4.7', count: 1 },
+      ],
+    });
+    show({ ...NICHE, step: 1 });
+    expect(element().querySelector('.examples')?.textContent).toBe(
+      'z. B. „24,5“ 3× · „2.4.7“ 1×',
+    );
+  });
+
+  it('writes a large number without a dot, as the preview and a brew do', () => {
+    show({ kind: 'micron', step: 1, min: 0, max: 2000 });
+    const fields = () =>
+      [
+        ...element().querySelectorAll<HTMLInputElement>('app-stepper input'),
+      ].map((field) => field.value);
+    expect(fields()).toEqual(['0', '2000']);
+
+    const [, field] =
+      element().querySelectorAll<HTMLInputElement>('app-stepper input');
+    field.value = '1,500';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('change'));
+    expect(scales.at(-1)?.max).toBe(1500);
+  });
+
   it('says how many old grind sizes fit and names those that do not', () => {
     fixture.componentRef.setInput('fit', {
       fitting: 20,

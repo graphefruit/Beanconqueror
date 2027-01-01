@@ -1,10 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
+import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
+import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import { IGrindScale, IMill } from '../../../../interfaces/mill/iMill';
 import { HapticService } from '../../../../services/hapticService/haptic.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -15,7 +18,7 @@ import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { installedBurr } from '../../../../stores/mills/burr-rules';
 import { MillCommands } from '../../../../stores/mills/mill-commands';
 import { MillDraft } from '../../../../stores/mills/mill-form-rules';
-import { MillFormComponent } from '../mill-form.component';
+import { MillFormComponent, MillFormFocus } from '../mill-form.component';
 
 const MILL = {
   name: 'C40',
@@ -26,6 +29,14 @@ const MILL = {
   has_timer: false,
   config: { uuid: 'c40', unix_timestamp: 1 },
 } as IMill;
+
+const BURR = {
+  name: 'SSP',
+  archived: false,
+  config: { uuid: 'c40', unix_timestamp: 1 },
+};
+
+const PHOTO = 'first.jpg';
 
 const CLICKS: IGrindScale = {
   kind: 'clicks',
@@ -51,9 +62,10 @@ describe('The form of a grinder, tapped and saved', () => {
       confirmLeave(): Promise<boolean>;
     };
 
-  async function show(mill?: IMill): Promise<void> {
+  async function show(mill?: IMill, focus?: MillFormFocus): Promise<void> {
     fixture = TestBed.createComponent(MillFormComponent);
     fixture.componentRef.setInput('mill', mill);
+    fixture.componentRef.setInput('focus', focus);
     document.body.append(element());
     await fixture.whenStable();
   }
@@ -305,5 +317,38 @@ describe('The form of a grinder, tapped and saved', () => {
     expect(head()).toContain('Electric grinder');
     expect(quiet()).toBeFalse();
     expect(icon()).toBe('beanconqueror-mill-electric');
+
+    const photos = fixture.debugElement.query(By.directive(PhotoAddComponent))
+      .componentInstance as PhotoAddComponent;
+    const picture = () =>
+      (
+        fixture.debugElement.query(By.css('app-detail-head app-thumb'))
+          .componentInstance as ThumbComponent
+      ).photo();
+    photos.changed.emit([PHOTO, 'second.jpg']);
+    await fixture.whenStable();
+    expect(picture()).toBe(PHOTO);
+
+    photos.changed.emit([]);
+    await fixture.whenStable();
+    expect(picture()).toBeUndefined();
+    expect(icon()).toBe('beanconqueror-mill-electric');
   });
+
+  for (const [focus, id] of [
+    ['speed', 'mill-form-speed'],
+    ['burr:c40', 'mill-burr-c40'],
+  ] as const) {
+    it(`puts the focus on ${id} where the detail leads there`, async () => {
+      await show({ ...MILL, burrs: [BURR] }, focus);
+      // It waits until the control is drawn.
+      for (let frame = 0; frame < 60; frame++) {
+        if (document.activeElement?.id === id) {
+          break;
+        }
+        await new Promise((next) => requestAnimationFrame(next));
+      }
+      expect(document.activeElement?.id).toBe(id);
+    });
+  }
 });

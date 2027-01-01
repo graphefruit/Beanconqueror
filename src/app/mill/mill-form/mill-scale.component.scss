@@ -39,12 +39,13 @@
   color: var(--bq-text-secondary);
 }
 
-// Two side by side as long as both have room for their keys and number.
+// Two side by side as long as both have room for their keys, which keep their size, and for
+// their number, which grows with the text: "1999,75" is the longest.
 .parts {
   display: grid;
   grid-template-columns: repeat(
     auto-fit,
-    minmax(min(calc(var(--bq-space-1) * 36.5), 100%), 1fr)
+    minmax(min(calc(var(--bq-space-1) * 23 + 3.625rem), 100%), 1fr)
   );
   gap: var(--bq-space-4) var(--bq-field-gap);
 

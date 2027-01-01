@@ -18,16 +18,22 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
+import {
+  numberReader,
+  StepperNotation,
+} from '../../../components/ui/stepper/stepper-rules';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { spokenValueText } from '../../../directive/range-name.directive';
 import { GrindScaleKind, IGrindScale } from '../../../interfaces/mill/iMill';
 import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
+import { numberText, stepDecimals } from '../../../stores/core/number-text';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import {
   SCALE_KINDS,
   SCALE_STEPS,
   scaleExample,
   scaleForKind,
+  unfitGrindText,
 } from '../../../stores/mills/mill-form-rules';
 import { ScaleFit } from '../../../stores/mills/mill-rules';
 import { announceStep } from '../../settings/group/open-choice';
@@ -128,6 +134,7 @@ let nextId = 0;
                 [max]="part.max"
                 [longest]="part.longest"
                 [step]="part.step"
+                [notation]="notation()"
                 (valueChange)="set(part.key, $event)"
                 (announce)="announce($event)"
               />
@@ -247,6 +254,19 @@ export class MillScaleComponent {
         }) as string)
       : '';
   });
+  /** A grind size has no dot for the thousands, in the preview as in a brew. */
+  protected readonly notation = computed<StepperNotation>(() => {
+    const { step = 1 } = this.scale();
+    return {
+      show: (value) =>
+        numberText(value, this.language, {
+          max: stepDecimals(step),
+          grouping: false,
+        }),
+      say: (value) => spokenValueText(value, step, ''),
+      read: numberReader(this.language),
+    };
+  });
   /** What is set side by side, where there is room. */
   protected readonly parts = computed<readonly ScalePart[]>(() => {
     const scale = this.scale();
@@ -316,8 +336,11 @@ export class MillScaleComponent {
     });
     const examples = fit.examples
       .map(
-        (example) =>
-          this.translate.instant('MILL_SCALE_UNFIT_EXAMPLE', example) as string,
+        ({ text, count: times }) =>
+          this.translate.instant('MILL_SCALE_UNFIT_EXAMPLE', {
+            text: unfitGrindText(text, this.language),
+            count: times,
+          }) as string,
       )
       .join(' · ');
     return {

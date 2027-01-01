@@ -32,9 +32,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--bq-space-1) calc(var(--bq-space-1) * 1.5);
+  gap: var(--bq-space-1) calc(var(--bq-space-1) * 3.5);
 }
 
+// Closer to its name than to the keys, it would be read with the minus.
 .value {
   text-align: center;
   font: 600 1.375rem / 1.15 var(--bq-font-family-digits);
