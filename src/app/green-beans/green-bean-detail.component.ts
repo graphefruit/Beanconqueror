@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 
 import { addIcons } from 'ionicons';
-import { bagOutline, documentTextOutline, imagesOutline } from 'ionicons/icons';
+import { documentTextOutline, imagesOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -291,7 +291,7 @@ export class GreenBeanDetailComponent {
   });
 
   public constructor() {
-    addIcons({ bagOutline, documentTextOutline, imagesOutline });
+    addIcons({ documentTextOutline, imagesOutline });
   }
 
   /** The cells of `key`; none where the green bean has no value. */

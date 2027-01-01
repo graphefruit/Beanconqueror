@@ -141,26 +141,27 @@ test('"Edit views" of the brew list opens the views of the brew card', async ({
   ).toBeVisible();
 });
 
-test('the bean list shows the name and the age in compact, roaster and roast type in standard, and leads to the bean card from "Edit views"', async ({
+test('the bean list shows name, age and rest in compact, the roaster in standard, and leads to the bean card from "Edit views"', async ({
   page,
 }) => {
   await startWithBeans(page);
   const card = beanCard(page, BEANS.alpha);
-  // Compact as delivered: the age below the name, the rest below the head.
+  // Compact as delivered: age and rest in one line below the name.
   await expect(viewButton(page)).toHaveAccessibleName('View: Compact');
-  expect(await cardSubline(card)).toEqual(['10 days old']);
+  await expect(card).toContainText(/10\sdays old/);
+  await expect(card).not.toContainText(ROASTER_NORTH);
   await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
     // Chrome puts a space after the last word of the name.
     new RegExp(
-      `^${BEANS.alpha} ?, 10 days old, Favourite, Remaining 213\\.5 of 250 grams$`,
+      `^${BEANS.alpha} ?, Remaining 213\\.5 of 250 grams, 10 days old, Favourite$`,
     ),
   );
 
   await viewButton(page).click();
   await viewChoice(page, 'Standard').click();
   await expect(viewButton(page)).toHaveAccessibleName('View: Standard');
-  await expect.poll(() => cardSubline(card)).toContain(ROASTER_NORTH);
-  await expect(card).toContainText(/Bean age\s*10\sDays/);
+  await expect(card).toContainText(ROASTER_NORTH);
+  await expect(card).toContainText(/10\sdays old/);
   await viewButton(page).click();
   await viewChoice(page, 'Compact').click();
 

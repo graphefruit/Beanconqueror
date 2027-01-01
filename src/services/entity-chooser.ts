@@ -39,7 +39,7 @@ export interface ChooserInputs {
   };
   readonly water: Choosing;
   readonly preparation: Choosing;
-  readonly 'preparation-tool': Choosing & {
+  readonly 'preparation-tool': Omit<Choosing, 'multiple'> & {
     /** The method whose tools are on offer, or else the methods. */
     readonly preparationId?: string;
     readonly preparationIds?: readonly string[];
@@ -73,6 +73,8 @@ type Answer =
 /** Closes itself by this id, as those from before do. */
 interface ClosesById {
   readonly COMPONENT_ID: string;
+  /** Has the head of a sheet, so it is never a page. */
+  readonly IS_SHEET?: boolean;
 }
 export type Chooser = Type<unknown> & ClosesById;
 
@@ -147,24 +149,20 @@ export class EntityChooser {
       if (!chooser) {
         return undefined;
       }
-      const { data } = await openSheet<Answer>(this.modalController, {
-        component: chooser,
-        props: { ...inputs },
-        id: chooser.COMPONENT_ID,
-        tablet: this.tablet(),
-        above,
-      });
-      return choiceOf(data);
+      return await this.askInSheet(chooser, inputs, above);
     } finally {
       this.isChoosing = false;
     }
   }
 
-  /** Elsewhere: as a page of its own, with a chooser that is there already. */
+  /** Elsewhere, with a chooser that is there already: as a page of its own, unless it is a sheet. */
   public async chooseOnPage(
     chooser: Chooser,
     inputs: ChooserInputs[ChooserKind],
   ): Promise<EntityChoice | undefined> {
+    if (chooser.IS_SHEET) {
+      return this.askInSheet(chooser, inputs);
+    }
     const modal = await this.modalController.create({
       component: chooser,
       componentProps: { ...inputs },
@@ -173,6 +171,21 @@ export class EntityChooser {
     });
     await modal.present();
     const { data } = await modal.onWillDismiss<Answer>();
+    return choiceOf(data);
+  }
+
+  private async askInSheet(
+    chooser: Type<unknown> & Partial<ClosesById>,
+    inputs: ChooserInputs[ChooserKind],
+    above?: HTMLElement,
+  ): Promise<EntityChoice | undefined> {
+    const { data } = await openSheet<Answer>(this.modalController, {
+      component: chooser,
+      props: { ...inputs },
+      id: chooser.COMPONENT_ID,
+      tablet: this.tablet(),
+      above,
+    });
     return choiceOf(data);
   }
 }

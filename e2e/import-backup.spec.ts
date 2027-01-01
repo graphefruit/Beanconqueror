@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { expectNoAxeViolations } from './support/axe';
 import { createBackupZip } from './support/backup-file';
+import { inBlackAndWhite } from './support/black-and-white';
 import { startWithFirstBrew } from './support/first-brew';
 import { importSheet } from './support/import-sheet';
 import { cardSubline, listCard } from './support/list-cards';
@@ -272,6 +273,29 @@ test('the open settings show the imported settings at once', async ({
   ).toBeVisible();
   await openSettings(page, 'General');
   await expect(settingSwitch(page, 'Show archived beans')).not.toBeChecked();
+});
+
+test('an import applies black and white at once, and a backup without the choice has colours', async ({
+  page,
+}) => {
+  const { zip: old } = await backupOfStoredData(page, (_data) => {
+    const [settings] = _data.SETTINGS as Record<string, unknown>[];
+    delete settings.black_and_white;
+  });
+  const { zip } = await backupOfStoredData(page, (_data) => {
+    const [settings] = _data.SETTINGS as Record<string, unknown>[];
+    settings.black_and_white = true;
+  });
+  expect(await inBlackAndWhite(page)).toBe(false);
+
+  await chooseFileToImport(page, zip);
+  await confirmImport(page);
+  expect(await inBlackAndWhite(page)).toBe(true);
+
+  await page.goto('/');
+  await chooseFileToImport(page, old);
+  await confirmImport(page);
+  expect(await inBlackAndWhite(page)).toBe(false);
 });
 
 test.describe('a zip that cannot be read', () => {

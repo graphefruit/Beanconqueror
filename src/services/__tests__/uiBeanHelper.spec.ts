@@ -150,7 +150,9 @@ describe('UIBeanHelper', () => {
         steps.push(`create ${_options.id}`);
         return Promise.resolve({
           present: () => step(`present ${_options.id}`),
-          onWillDismiss: () => step(`dismissed ${_options.id}`),
+          onWillDismiss: () =>
+            step(`dismissed ${_options.id}`).then(() => ({})),
+          querySelector: () => null,
         });
       });
     createActionSheet = jasmine
@@ -365,6 +367,11 @@ describe('UIBeanHelper', () => {
         {
           component: BeanInternalShareCodeGeneratorComponent,
           id: BeanInternalShareCodeGeneratorComponent.COMPONENT_ID,
+          // As high as its content, from the bottom of a phone.
+          cssClass: 'bq-sheet',
+          breakpoints: [0, 1],
+          initialBreakpoint: 1,
+          handle: false,
           componentProps: { bean },
         },
       ],

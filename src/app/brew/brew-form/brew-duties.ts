@@ -11,14 +11,15 @@ import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
 import { DoubleTap } from './double-tap';
 import { injectResetMessage } from './reset-message';
+import { injectStockWarning } from './stock-warning';
 import { injectWebhookAccess } from './webhook-access';
 import { injectWebhookLesson } from './webhook-lesson';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
  * on leaving, the place, the screen, which stays on in a brew and by the settings all the time,
- * the double tap, the access to the webhook and its lesson, and the message of a shot that was
- * thrown away.
+ * the double tap, the access to the webhook and its lesson, the message of a shot that was thrown
+ * away, and the word that a bag is not enough.
  */
 @Injectable()
 export class BrewDuties {
@@ -35,6 +36,7 @@ export class BrewDuties {
     injectWebhookAccess();
     injectWebhookLesson();
     injectResetMessage();
+    injectStockWarning();
   }
 
   /** The page is open and its brew is there. */

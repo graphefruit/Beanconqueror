@@ -8,6 +8,7 @@ export interface MeasurableCardValue {
   readonly shown: string;
   readonly figure?: ValueFigure;
   readonly star?: boolean;
+  readonly roast?: number;
   readonly wide?: boolean;
   readonly parts?: readonly {
     readonly shown: string;
@@ -93,6 +94,7 @@ export function measuredKey(
   if (value.link) flags |= 4;
   if (value.info) flags |= 8;
   if (value.parts) flags |= 16;
+  if (value.roast) flags |= 32;
   const partsKey = value.parts
     ? `${value.joint ?? ''}|${value.parts.map((p) => p.shown).join('\x1f')}`
     : '';

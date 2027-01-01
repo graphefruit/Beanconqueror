@@ -39,6 +39,7 @@ export interface StoredBean {
   frozenGroupId: string;
   frozenStorageType: string;
   frozenNote: string;
+  internal_share_code?: string;
   attachments: string[];
   bean_information: { country?: string; percentage?: number }[];
   config: {
@@ -337,7 +338,7 @@ export async function beanAction(
   // The card of a frozen bag lists its portions, each with its own sheet.
   const portion = card.getByRole('list').getByRole('button').first();
   const more = card.getByRole('button', { name: /^More actions for / });
-  await expect(portion.or(more)).toBeVisible();
+  await expect(more).toBeVisible();
   await ((await portion.count()) > 0 ? portion : more).click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }

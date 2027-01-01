@@ -20,7 +20,7 @@ import { drawingOf } from './drawn-areas';
  * beside it says what it shows, so screen readers skip it.
  *
  * Every drawing looks equally large, however much of its square it takes, a pale
- * one has a quiet edge, and any other sign keeps its measure.
+ * one has a quiet edge, a see-through one a finer one, and any other sign keeps its measure.
  */
 @Component({
   selector: 'app-thumb',
@@ -31,6 +31,7 @@ import { drawingOf } from './drawn-areas';
     'aria-hidden': 'true',
     '[class.fill]': 'fill()',
     '[class.drawn]': 'isDrawn()',
+    '[class.frozen]': 'frozen()',
     '[attr.data-size]': 'fill() ? null : size()',
     '[attr.data-roast]': 'stage()',
   },
@@ -39,15 +40,18 @@ import { drawingOf } from './drawn-areas';
       [name]="icon()"
       [class.covered]="imageLoaded()"
       [class.drawing]="drawnIcon() !== null"
-      [class.pale]="drawnIcon()?.isPale"
+      [class.edged]="drawnIcon()?.needsEdge"
+      [class.glass]="drawnIcon()?.isGlass"
       [style]="drawnIcon()?.place"
     />
     @if (image(); as src) {
       <img
         class="cover"
         alt=""
+        [attr.loading]="lazy() ? 'lazy' : null"
         [class.drawing]="drawnImage() !== null"
-        [class.pale]="drawnImage()?.isPale"
+        [class.edged]="drawnImage()?.needsEdge"
+        [class.glass]="drawnImage()?.isGlass"
         [style]="drawnImage()?.place"
         [src]="src"
         (load)="imageLoaded.set(true)"
@@ -72,8 +76,12 @@ export class ThumbComponent {
   public readonly size = input<'small' | 'row' | 'head' | 'edge'>('small');
   /** As large as its place, which rounds its corners, e.g. in a strip of pictures. */
   public readonly fill = input(false, { transform: booleanAttribute });
+  /** Among many pictures: `image` is loaded once it comes near the screen. */
+  public readonly lazy = input(false, { transform: booleanAttribute });
   /** The degree of roast of a bean, 1 to 5, which colours the tile; 0 for none. */
   public readonly roast = input(0);
+  /** A frozen bean: its sign on the tile of ice. */
+  public readonly frozen = input(false, { transform: booleanAttribute });
 
   protected readonly stage = computed(() =>
     this.roast() > 0 ? Math.min(5, Math.ceil(this.roast())) : null,

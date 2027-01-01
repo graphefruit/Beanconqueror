@@ -21,12 +21,12 @@ import {
   sheetGroupsOf,
 } from '../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
+import { QuestionSheetComponent } from '../../components/ui/question-sheet/question-sheet.component';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
-import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIToast } from '../../services/uiToast';
@@ -69,7 +69,6 @@ export class MillMenu {
   private readonly t = appText();
   private readonly millStore = inject(MillStore);
   private readonly toast = inject(UIToast);
-  private readonly alert = inject(UIAlert);
   private readonly chooseBurrs = openChoice();
 
   public constructor() {
@@ -279,15 +278,24 @@ export class MillMenu {
       brews,
       this.translate.getCurrentLang() ?? 'en',
     );
-    const answer = await this.alert.showConfirmWithYesNoTranslation(
-      text.key,
-      'MILL_SPLIT',
-      'MILL_SPLIT_GO',
-      'CANCEL',
-      true,
-      { count: brews, burr, name: back ?? burr, target },
+    const answer = await QuestionSheetComponent.ask(
+      this.modalController,
+      {
+        title: this.t('MILL_SPLIT'),
+        text: this.t(text.key, {
+          count: brews,
+          burr,
+          name: back ?? burr,
+          target,
+        }),
+        answers: [
+          { answer: 'cancel', text: this.t('CANCEL') },
+          { answer: 'split', text: this.t('MILL_SPLIT_GO'), isMain: true },
+        ],
+      },
+      { tablet: this.tabletLayout.tablet() },
     );
-    return answer === 'YES';
+    return answer === 'split';
   }
 
   /** "12 brews · back to …" or "… · becomes the new grinder …". */

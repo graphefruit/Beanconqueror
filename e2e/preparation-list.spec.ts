@@ -210,7 +210,7 @@ test('without any method the page offers the first one and no search', async ({
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New preparation' }),
+    page.getByRole('heading', { level: 1, name: 'Choose type' }),
   ).toBeVisible();
 });
 

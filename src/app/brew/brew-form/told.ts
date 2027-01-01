@@ -92,6 +92,8 @@ export type Told =
     }
   | {
       readonly do:
+        /** Somebody wants to choose what is locked as long as the brew is under way. */
+        | 'locked'
         /** Takes the last choice back. */
         | 'undo'
         | 'save'

@@ -518,6 +518,40 @@ describe('CellComponent, as it looks', () => {
     expect(height()).toBe(56);
   });
 
+  for (const { what, set } of [
+    { what: 'alone', set: () => undefined },
+    { what: 'higher than others', set: () => host.minHeight.set(90) },
+    { what: 'with a line below', set: () => host.source.set('from the scale') },
+    { what: 'with what is wrong', set: () => host.error.set('WRONG') },
+    { what: 'from right to left', set: () => host.dir.set('rtl') },
+  ]) {
+    it(`has the sign of the scale in the middle of its height, in ink and off its words, ${what}`, async () => {
+      document.body.append(element());
+      host.label.set('Gewicht der Bohnen nach der Röstung');
+      host.value.set('1234,5');
+      host.scaleLabel.set('FROM_SCALE');
+      set();
+      await render();
+      const box = find('.parts').getBoundingClientRect();
+      const sign = find('.scale ion-icon').getBoundingClientRect();
+      const key = inBox('.scale');
+      const words = document.createRange();
+      words.selectNodeContents(find('.label > span'));
+      const word = words.getBoundingClientRect();
+
+      expect(
+        Math.abs((sign.top + sign.bottom) / 2 - (box.top + box.bottom) / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(sign.left >= word.right || sign.right <= word.left).toBeTrue();
+      // The key reaches to the edge of the box.
+      expect(host.dir() === 'rtl' ? key.left : key.right).toBeCloseTo(0, 0);
+      expect(getComputedStyle(find('.scale')).color).toBe(
+        getComputedStyle(find('.value')).color,
+      );
+      element().remove();
+    });
+  }
+
   it('has its number replaced by what is typed after a tap, a text corrected', async () => {
     host.value.set('18,4');
     await render();

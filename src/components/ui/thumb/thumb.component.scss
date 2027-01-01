@@ -90,8 +90,19 @@ img {
   translate: calc(var(--aside) * var(--drawn)) calc(var(--down) * var(--drawn));
 }
 
-.pale {
+.edged {
   @include mode.illustration-edge(var(--bq-tile-edge));
+}
+
+// Glass shows the shadows behind it, so it has two fine ones instead of the four of an edge.
+.glass {
+  --fine: drop-shadow(0 0 0.5px var(--bq-tile-edge));
+  filter: var(--bq-thumb-glass-edge, var(--fine) var(--fine));
+}
+
+:host(.frozen) {
+  --beanconqueror-icon-color: var(--bq-tile-ice-symbol);
+  background: var(--bq-tile-ice);
 }
 
 @for $stage from 1 through 5 {

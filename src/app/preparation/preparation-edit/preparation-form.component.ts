@@ -56,12 +56,14 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
 import { OneLineDirective } from '../../../directive/one-line.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import {
   isBlank,
   RequiredFields,
@@ -169,6 +171,7 @@ const FIELD_LABELS = new OrderBrewParameter();
     OneLineDirective,
     NgTemplateOutlet,
     TranslatePipe,
+    ThumbComponent,
     HeaderComponent,
     HeadSaveComponent,
     FormField,
@@ -514,9 +517,12 @@ export class PreparationFormComponent implements OnInit {
       (await field?.getInputElement())?.select();
       return;
     }
-    this.host.nativeElement
-      .querySelector<HTMLElement>('#preparation-form-title')
-      ?.focus();
+    // In place of the type grid it is still hidden until Ionic has drawn its head.
+    focusWhenShown(
+      this.host.nativeElement.querySelector<HTMLElement>(
+        '#preparation-form-title',
+      ),
+    );
   }
 
   /** "×", Android back and Escape: asks first when something changed. */

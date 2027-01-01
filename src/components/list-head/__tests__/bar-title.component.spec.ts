@@ -1,5 +1,6 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { IonContent } from '@ionic/angular';
 
@@ -14,6 +15,7 @@ import {
 import { BarTitleComponent } from '../bar-title.component';
 import { HEAD_FILTER } from '../head-filter';
 import { ListHeadComponent } from '../list-head.component';
+import { ListSearchComponent } from '../list-search.component';
 
 /** An earlier page Ionic keeps in the DOM, with the same list, then the page shown. */
 @Component({
@@ -346,12 +348,43 @@ describe('BarTitleComponent', () => {
     await roll(true);
     inBar('ion-button.search').click();
     await settle();
+    // Ionic closes the dialog around the list by the key on the document.
+    const onDocument = jasmine.createSpy('keydown');
+    document.addEventListener('keydown', onDocument);
     inBar('ion-searchbar').dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     );
+    document.removeEventListener('keydown', onDocument);
     await settle();
     expect(inBar('ion-searchbar')).toBeNull();
     expect(host.searches).toEqual([]);
+    expect(onDocument).not.toHaveBeenCalled();
+  });
+
+  it('puts the focus into the field that holds the search, in the row or in the bar', async () => {
+    const list = fixture.debugElement
+      .queryAll(By.directive(ListHeadComponent))
+      .at(-1).componentInstance as ListHeadComponent;
+    const focused = spyOn(ListSearchComponent.prototype, 'focus');
+    const inWhich = () => focused.calls.mostRecent().object as unknown;
+    const fields = () =>
+      fixture.debugElement
+        .queryAll(By.directive(ListSearchComponent))
+        .map((one) => one.componentInstance as ListSearchComponent);
+    const bar = () => fields().find((one) => one.inBar());
+
+    await roll(true);
+    inBar('ion-button.search').click();
+    await settle();
+    list.focusSearch();
+    expect(inWhich()).toBe(bar());
+
+    inBar('.close').click();
+    await settle();
+    list.focusSearch();
+    expect(inWhich()).toBe(
+      fields().find((one) => !one.inBar() && one.of() === list),
+    );
   });
 
   it('keeps the open search while its few hits bring the list back to the top', async () => {
