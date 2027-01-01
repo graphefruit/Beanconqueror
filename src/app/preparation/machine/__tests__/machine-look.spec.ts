@@ -10,10 +10,10 @@ import {
   NearbyDevicesComponent,
   NearbyTexts,
 } from '../../../equipment/nearby-devices.component';
+import { ReportRow } from '../../../equipment/reported-values.component';
 import {
   FirmwareQuestion,
   MachineDoneComponent,
-  ReportRow,
 } from '../machine-done.component';
 
 @Component({

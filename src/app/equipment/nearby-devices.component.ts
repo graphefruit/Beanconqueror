@@ -54,6 +54,12 @@ interface NearbyFailure {
   readonly text: string;
 }
 
+/** A device found, with what it says below the name of its kind. */
+interface FoundRow<D> {
+  readonly device: D;
+  readonly note: string;
+}
+
 /** The words for one kind of device, as keys. */
 export interface NearbyTexts {
   readonly searchHint: string;
@@ -62,10 +68,11 @@ export interface NearbyTexts {
   readonly nothingItems: readonly string[];
   /** With the `name` of the device. */
   readonly connecting: string;
-  readonly connectingAside: string;
+  readonly connectingAside?: string;
   readonly failed: NearbyFailure;
   readonly silent: NearbyFailure;
-  readonly other: string;
+  /** Search for another one; without it only a new search helps and stands alone. */
+  readonly other?: string;
   /** How many were found. */
   readonly found: (count: number, language: string) => string;
 }
@@ -99,9 +106,11 @@ export interface NearbyTexts {
             <app-busy-mark />
             <span class="words" role="status">
               {{ texts().connecting | translate: { name: wholeName() } }}
-              <span class="hint">{{
-                'MACHINE_CONNECT.AT_MOST' | translate: { seconds: longest() }
-              }}</span>
+              @if (longest(); as seconds) {
+                <span class="hint">{{
+                  'MACHINE_CONNECT.AT_MOST' | translate: { seconds }
+                }}</span>
+              }
             </span>
             <button
               type="button"
@@ -113,22 +122,33 @@ export interface NearbyTexts {
           </div>
         }
         @case ('problem') {
-          <app-machine-problem
-            plain
-            [title]="failure().title | translate"
-            [text]="failure().text | translate: { name: name() }"
-            [action]="'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN' | translate"
-            [second]="texts().other | translate"
-            (act)="tryAgain()"
-            (actSecond)="searchOther()"
-          />
+          @if (texts().other; as other) {
+            <app-machine-problem
+              plain
+              [title]="failure().title | translate"
+              [text]="failure().text | translate: { name: name() }"
+              [action]="'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN' | translate"
+              [second]="other | translate"
+              (act)="tryAgain()"
+              (actSecond)="searchOther()"
+            />
+          } @else {
+            <app-machine-problem
+              plain
+              [title]="failure().title | translate"
+              [text]="failure().text | translate: { name: name() }"
+              [action]="'PREPARATION_MACHINE_SEARCH_AGAIN' | translate"
+              (act)="searchOther()"
+            />
+          }
         }
         @default {
           @if (found().length > 0) {
             <ul
               [attr.aria-label]="'PREPARATION_MACHINE_FOUND_GROUP' | translate"
             >
-              @for (device of found(); track device.id) {
+              @for (row of foundRows(); track row.device.id) {
+                @let device = row.device;
                 <li>
                   <button
                     type="button"
@@ -142,6 +162,10 @@ export interface NearbyTexts {
                     <span class="words">
                       <span class="name">{{ device.name || device.id }}</span>
                       <span class="hint">{{ kindName() }}</span>
+                      @if (row.note) {
+                        <span class="visually-hidden">, </span>
+                        <span class="hint">{{ row.note }}</span>
+                      }
                       <span class="visually-hidden"
                         >,
                         {{ 'PREPARATION_MACHINE_NEXT_STEP' | translate }}</span
@@ -216,7 +240,9 @@ export interface NearbyTexts {
     }
   `,
 })
-export class NearbyDevicesComponent implements OnInit {
+export class NearbyDevicesComponent<
+  D extends NearbyDevice = NearbyDevice,
+> implements OnInit {
   protected readonly access = inject(SearchAccess);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
@@ -228,14 +254,16 @@ export class NearbyDevicesComponent implements OnInit {
   public readonly kindName = input.required<string>();
   public readonly texts = input.required<NearbyTexts>();
   /** Searches once for each subscription. */
-  public readonly search = input.required<() => Observable<NearbyDevice>>();
-  /** How many seconds connecting takes at most. */
-  public readonly longest = input.required<number>();
+  public readonly search = input.required<() => Observable<D>>();
+  /** How many seconds connecting takes at most, where that is to be told. */
+  public readonly longest = input<number>();
+  /** A line more for a device found, e.g. whose it is; none for ''. */
+  public readonly noteOf = input<(device: D) => string>(() => '');
   public readonly state = input.required<NearbyState>();
   /** The name of the device that the state is about. */
   public readonly name = input('');
   /** Connect this one. */
-  public readonly picked = output<NearbyDevice>();
+  public readonly picked = output<D>();
   public readonly cancelled = output();
   public readonly retried = output();
   /** What had the focus is gone; the title of the page takes it. */
@@ -246,12 +274,16 @@ export class NearbyDevicesComponent implements OnInit {
   protected readonly wholeName = computed(() =>
     this.name().replaceAll('-', '\u2011'),
   );
-  protected readonly found = signal<readonly NearbyDevice[]>([]);
+  protected readonly found = signal<readonly D[]>([]);
+  protected readonly foundRows = computed((): FoundRow<D>[] => {
+    const noteOf = this.noteOf();
+    return this.found().map((device) => ({ device, note: noteOf(device) }));
+  });
   protected readonly searching = signal(false);
   /** Why the search cannot run. */
   protected readonly blocked = signal<SearchBlocked | undefined>(undefined);
   protected readonly nothingFound = signal(false);
-  private last?: NearbyDevice;
+  private last?: D;
   private running?: Subscription;
   /** Counts the searches, so one asked before a close or a newer search does not start. */
   private searchRun = 0;
@@ -287,7 +319,7 @@ export class NearbyDevicesComponent implements OnInit {
   );
   protected readonly aside = computed(() => {
     if (this.state() === 'connecting') {
-      return this.texts().connectingAside;
+      return this.texts().connectingAside ?? '';
     }
     if (this.problemShown()) {
       return '';
@@ -312,7 +344,7 @@ export class NearbyDevicesComponent implements OnInit {
     void this.look();
   }
 
-  protected pick(device: NearbyDevice): void {
+  protected pick(device: D): void {
     this.stopSearch();
     this.last = device;
     this.picked.emit(device);
@@ -369,7 +401,7 @@ export class NearbyDevicesComponent implements OnInit {
       });
   }
 
-  private add(device: NearbyDevice): void {
+  private add(device: D): void {
     // A search that goes on finds it again.
     if (this.found().some(({ id }) => id === device.id)) {
       return;

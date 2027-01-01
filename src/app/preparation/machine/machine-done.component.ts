@@ -8,41 +8,26 @@ import {
 
 import { IonIcon, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  checkmarkCircleOutline,
-  optionsOutline,
-  settingsOutline,
-  warningOutline,
-} from 'ionicons/icons';
+import { optionsOutline, settingsOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
-import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
-import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
-import { Sentence } from '../../../interfaces/i18n/sentence';
 import { MachineSettingsChoice } from '../../../stores/preparations/machine-rules';
 import {
   firmwareState,
   SanremoFirmware,
 } from '../../../stores/sanremo/sanremo-machine-rules';
+import {
+  ConnectedCardComponent,
+  ConnectedText,
+} from '../../equipment/connected-card.component';
+import {
+  ReportedValuesComponent,
+  ReportRow,
+} from '../../equipment/reported-values.component';
 import { SanremoFirmwareComponent } from './sanremo/sanremo-firmware.component';
-
-/** How it went, in the card on top of the last step. */
-export interface ConnectedText {
-  readonly title: string;
-  readonly text: string;
-  readonly sign: 'done' | 'warning' | 'busy';
-}
-
-/** Something the machine reports: a number, or a word for it. */
-export interface ReportRow {
-  readonly key: string;
-  readonly value: Sentence;
-  /** The key of a line below; empty for one that only keeps its room. */
-  readonly hint?: string;
-}
 
 /** What the card of the firmware of a Sanremo YOU shows; it still asks without `isDetected`. */
 export interface FirmwareQuestion {
@@ -74,70 +59,26 @@ const SETTINGS: readonly {
 @Component({
   selector: 'app-machine-done',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.large-text]': 'largeText()' },
   imports: [
     TranslatePipe,
     IonIcon,
     IonToggle,
     BusyMarkComponent,
+    ConnectedCardComponent,
     DetailGroupComponent,
-    SentenceComponent,
+    ReportedValuesComponent,
     SanremoFirmwareComponent,
   ],
   styleUrl: './machine-done.component.scss',
   template: `
-    @let now = said();
-    <div class="said" role="status" [class.warn]="now.sign === 'warning'">
-      @if (now.sign === 'busy') {
-        <app-busy-mark />
-      } @else {
-        <ion-icon
-          aria-hidden="true"
-          [name]="
-            now.sign === 'warning'
-              ? 'warning-outline'
-              : 'checkmark-circle-outline'
-          "
-        />
-      }
-      <div class="words">
-        <h3>{{ now.title }}</h3>
-        <p class="hint">{{ now.text }}</p>
-      </div>
-    </div>
+    <app-connected-card [said]="said()" />
     @if (report(); as rows) {
-      <app-detail-group
-        rows
-        icon="beanconqueror-nodo-gauge"
-        [heading]="'MACHINE_CONNECT.TELLS_NOW' | translate"
-      >
-        @for (row of rows; track row.key) {
-          <div class="entry">
-            <span class="words">{{ row.key | translate }}</span>
-            <span class="value">
-              <app-sentence [text]="row.value" />
-            </span>
-            @if (row.hint) {
-              <span class="hint">{{ row.hint | translate }}</span>
-            } @else if (row.hint === '') {
-              <span class="hint">&nbsp;</span>
-            }
-          </div>
-        }
-        @if (isLost()) {
-          <div class="part below">
-            <button
-              type="button"
-              class="bq-outline-pill bq-outline-pill-key"
-              (click)="retried.emit()"
-            >
-              {{ 'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN' | translate }}
-            </button>
-          </div>
-        } @else if (note()) {
-          <p class="note below">{{ note() | translate }}</p>
-        }
-      </app-detail-group>
+      <app-reported-values
+        [rows]="rows"
+        [note]="note()"
+        [isLost]="isLost()"
+        (retried)="retried.emit()"
+      />
     }
     @if (firmware(); as asked) {
       <app-detail-group
@@ -219,7 +160,6 @@ export class MachineDoneComponent {
     on: boolean;
   }>();
 
-  protected readonly largeText = largeTextOfApp();
   protected readonly firmwareShown = computed(() =>
     firmwareState(this.firmware().choice, !!this.firmware().isDetected),
   );
@@ -232,10 +172,8 @@ export class MachineDoneComponent {
 
   public constructor() {
     addIcons({
-      checkmarkCircleOutline,
       optionsOutline,
       settingsOutline,
-      warningOutline,
     });
   }
 }

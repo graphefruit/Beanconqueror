@@ -1,61 +1,7 @@
 @use '../../equipment/connect' as *;
-@use '../../../theme/paper-card';
 
 :host {
   display: block;
-}
-
-// How it went: a card with a sign of 26 and no heading of its own.
-.said {
-  @include paper-card.surface;
-
-  display: flex;
-  align-items: flex-start;
-  gap: var(--bq-space-3);
-  padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
-  color: var(--bq-text-primary);
-
-  > ion-icon {
-    flex: none;
-    width: 1.625rem;
-    height: 1.625rem;
-    color: var(--bq-brass);
-  }
-
-  &.warn > ion-icon {
-    color: var(--bq-warn);
-  }
-
-  h3,
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  h3 {
-    font-size: 1.0625rem;
-    font-weight: 700;
-    line-height: 1.35;
-  }
-}
-
-.entry > .words {
-  font-weight: 500;
-}
-
-.entry > .hint {
-  flex: 1 1 100%;
-  margin: 0;
-}
-
-.value {
-  color: var(--bq-text-secondary);
-  --bq-sentence-figure-color: var(--bq-text-primary);
-  --bq-sentence-figure: 1.125rem;
-}
-
-:host(.large-text) .value {
-  flex-basis: 100%;
 }
 
 // The whole row is the switch.

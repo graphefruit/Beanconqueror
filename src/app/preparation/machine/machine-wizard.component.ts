@@ -80,17 +80,17 @@ import {
 } from '../../../stores/sanremo/sanremo-machine-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { ConnectedText } from '../../equipment/connected-card.component';
 import { NearbyDevicesComponent } from '../../equipment/nearby-devices.component';
+import { ReportRow } from '../../equipment/reported-values.component';
 import { BluetoothMachine } from './bluetooth-machine';
 import {
   MachineAddressComponent,
   TakenAddress,
 } from './machine-address.component';
 import {
-  ConnectedText,
   FirmwareQuestion,
   MachineDoneComponent,
-  ReportRow,
 } from './machine-done.component';
 import { figureOf, MACHINE_NEARBY_TEXTS, NO_VALUE } from './machine-texts';
 import { MachineWifiSearchComponent } from './machine-wifi-search.component';
