@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { axe, settle } from './support/axe';
+import { pressHardwareBack } from './support/back-button';
 import {
   machineDataSet,
   machineState,
@@ -69,5 +70,41 @@ test('a machine and its schedule and profiles stand beside the list', async ({
 
   await page.getByRole('button', { name: 'Back to At home' }).click();
   await expect(page.getByRole('region', { name: 'At home' })).toBeVisible();
+  expect(log.commands()).toEqual([]);
+});
+
+test('the back key of Android leads up in the column before it leaves the list', async ({
+  page,
+}) => {
+  const viewport = page.viewportSize();
+  test.skip(
+    !viewport || viewport.width < viewport.height,
+    'Upright, there is one column',
+  );
+  const log = await standInMachines(page);
+  const { data } = machineDataSet('SANREMO_YOU', { second: 'At work' });
+  await startWithPreparations(page, data);
+  const setUp = page.getByRole('button', { name: /^Set up machine/ });
+  const backTo = (name: string) =>
+    page.getByRole('button', { name: `Back to ${name}` });
+  await preparationCardHead(page, 'At home').click();
+  await setUp.click();
+  await expect(backTo('At home')).toBeVisible();
+
+  // Another card takes the place of the machine, whose page is then that of this method.
+  await preparationCardHead(page, 'At work').click();
+  await setUp.click();
+  await expect(backTo('At work')).toBeVisible();
+  await expect(page.getByText('second.test')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Schedule/ }).click();
+  await expect(backTo('Sanremo YOU')).toBeVisible();
+  await pressHardwareBack(page);
+  await expect(backTo('At work')).toBeVisible();
+  await pressHardwareBack(page);
+  await expect(page.getByRole('region', { name: 'At work' })).toBeVisible();
+  await expect(page).toHaveURL(/\/preparations$/);
+  await pressHardwareBack(page);
+  await expect(page).toHaveURL(/\/home\/profile$/);
   expect(log.commands()).toEqual([]);
 });

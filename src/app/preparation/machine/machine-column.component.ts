@@ -2,15 +2,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
-  OnInit,
+  linkedSignal,
   output,
-  signal,
+  untracked,
 } from '@angular/core';
 
+import { leadUpWithHardwareBack } from '../../../classes/angular/lead-one-level-up';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { SanremoLibraryPage } from '../../sanremo/sanremo-library.page';
 import { SanremoProfilePage } from '../../sanremo/sanremo-profile.page';
@@ -85,7 +87,7 @@ interface Shown {
     }
   `,
 })
-export class MachineColumnComponent implements MachinePlace, OnInit {
+export class MachineColumnComponent implements MachinePlace {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -94,7 +96,10 @@ export class MachineColumnComponent implements MachinePlace, OnInit {
   /** Back from the page of the machine, or there is no machine any more. */
   public readonly closed = output();
 
-  private readonly paths = signal<readonly (readonly string[])[]>([]);
+  /** They begin anew with each method. */
+  private readonly paths = linkedSignal<readonly (readonly string[])[]>(() => [
+    preparationMachineLink(this.uuid()),
+  ]);
   protected readonly pages = computed((): Shown[] =>
     this.paths().map((path) => ({
       key: path.join('/'),
@@ -106,9 +111,16 @@ export class MachineColumnComponent implements MachinePlace, OnInit {
   /** What had the focus as a page was covered. */
   private readonly left = new Map<string, HTMLElement>();
 
-  public ngOnInit(): void {
-    this.paths.set([preparationMachineLink(this.uuid())]);
-    this.focusTitle();
+  public constructor() {
+    // The pages are no routes here, so Android back would leave the whole list.
+    leadUpWithHardwareBack(
+      () => true,
+      () => this.back(),
+    );
+    effect(() => {
+      this.uuid();
+      untracked(() => this.focusTitle());
+    });
   }
 
   public open(path: readonly string[]): void {

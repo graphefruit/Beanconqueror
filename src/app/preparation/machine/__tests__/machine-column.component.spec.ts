@@ -5,6 +5,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { hardwareBack } from '../../../../test-utils/hardware-back';
 import {
   sanremoLibraryPath,
   sanremoProfilePath,
@@ -57,6 +58,7 @@ describe('MachineColumnComponent', () => {
   let fixture: ComponentFixture<MachineColumnComponent>;
   let element: HTMLElement;
   let closed: number;
+  let androidBack: ReturnType<typeof hardwareBack>;
 
   beforeEach(async () => {
     ways.clear();
@@ -76,6 +78,7 @@ describe('MachineColumnComponent', () => {
         schemas: [],
       },
     });
+    androidBack = hardwareBack();
     fixture = TestBed.createComponent(MachineColumnComponent);
     fixture.componentRef.setInput('uuid', 'you');
     fixture.componentInstance.closed.subscribe(() => closed++);
@@ -133,6 +136,41 @@ describe('MachineColumnComponent', () => {
     expect(top()).toBe('machine');
     expect(element.querySelector('app-machine-page')).toBe(machine);
     expect(document.activeElement).toBe(row);
+  });
+
+  it('begins anew for another method, with its page and the focus there', async () => {
+    await go(sanremoProfilesPath('you'));
+    await go(sanremoProfilePath('you', 'own'));
+    ways.clear();
+    fixture.componentRef.setInput('uuid', 'other');
+    await fixture.whenStable();
+
+    expect(element.querySelectorAll('.page').length).toBe(1);
+    expect(top()).toBe('machine');
+    expect([...ways.values()].map(({ uuid }) => uuid)).toEqual(['other']);
+    expect(document.activeElement?.textContent).toBe('machine');
+  });
+
+  it('goes back page by page with the key of Android, and leaves it alone once out of sight', async () => {
+    await go(sanremoProfilesPath('you'));
+    await go(sanremoProfilePath('you', 'own'));
+    const press = async () => {
+      const outcome = androidBack.press();
+      await fixture.whenStable();
+      return `${outcome}, ${top()}`;
+    };
+    expect(await press()).toBe('taken, profiles');
+    expect(await press()).toBe('taken, machine');
+    expect(closed).toBe(0);
+    expect(await press()).toBe('taken, machine');
+    expect(closed).toBe(1);
+
+    // Another tab: the page stays in the document.
+    element.hidden = true;
+    expect(androidBack.press()).toBe('passed on');
+    expect(closed).toBe(1);
+    fixture.destroy();
+    expect(androidBack.press()).toBe('passed on');
   });
 
   it('closes from its first page, and from any other once the machine is gone', async () => {
