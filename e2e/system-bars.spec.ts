@@ -1,8 +1,14 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { startWithSkippedFirstRun } from './support/first-run';
+import { inBlackAndWhite } from './support/black-and-white';
+import {
+  SKIPPED_FIRST_RUN_DATA,
+  startWithSkippedFirstRun,
+} from './support/first-run';
+import { currentMainNavItem } from './support/navigation';
 import { openFromProfile } from './support/profile';
+import { seedDatabase } from './support/seed';
 import { settingsRows } from './support/settings';
 
 /**
@@ -110,4 +116,28 @@ test('theme-color follows the system scheme live in system mode', async ({
   await page.emulateMedia({ colorScheme: 'light' });
   await expectBarMatchesHead(page, LIGHT_HEAD);
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([WHITE_ROW]);
+});
+
+test('theme-color follows the white or black head in black and white', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await seedDatabase(page, {
+    ...SKIPPED_FIRST_RUN_DATA,
+    SETTINGS: [
+      { ...SKIPPED_FIRST_RUN_DATA.SETTINGS[0], black_and_white: true },
+    ],
+  });
+  await page.goto('/');
+  await expect(currentMainNavItem(page, 'Home')).toBeVisible();
+  // The first page has it from the start, so this does not wait for it.
+  expect(await inBlackAndWhite(page)).toBe(true);
+  await expectBarMatchesHead(page, '#ffffff');
+
+  await openSettings(page);
+  await chooseTheme(page, 'Dark');
+  await expectBarMatchesHead(page, '#000000');
+
+  await chooseTheme(page, 'Light');
+  await expectBarMatchesHead(page, '#ffffff');
 });
