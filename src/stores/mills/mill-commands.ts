@@ -39,6 +39,8 @@ export interface SplitResult {
   readonly name: string;
   /** Name of the burrs installed since then, when those before went. */
   readonly installed?: string;
+  /** No brew went along: the burrs had none. */
+  readonly withoutBrews?: true;
 }
 
 function unixNow(): number {
@@ -302,6 +304,7 @@ export class MillCommands {
         ...(installed?.config.uuid !== installedBurr(target)?.config.uuid
           ? { installed: installed?.name }
           : {}),
+        ...(changes.brews.length === 0 && { withoutBrews: true }),
       };
     });
   }

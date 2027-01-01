@@ -5,7 +5,7 @@ import { SplitShown, SplitViewComponent } from '../split-view.component';
 
 @Component({
   imports: [SplitViewComponent],
-  template: `<app-split-view labelledBy="title" [show]="show()">
+  template: `<app-split-view [labelledBy]="title()" [show]="show()">
     <ul bqList>
       <li>Niche</li>
     </ul>
@@ -14,6 +14,7 @@ import { SplitShown, SplitViewComponent } from '../split-view.component';
 })
 class HostComponent {
   public readonly show = signal<SplitShown>('both');
+  public readonly title = signal<string | undefined>('title');
 }
 
 describe('SplitViewComponent', () => {
@@ -28,6 +29,11 @@ describe('SplitViewComponent', () => {
     expect(split.children[0].querySelector('li')).not.toBeNull();
     expect(split.children[1].tagName).toBe('SECTION');
     expect(split.children[1].getAttribute('aria-labelledby')).toBe('title');
+
+    // Without a name an empty column is no region.
+    fixture.componentInstance.title.set(undefined);
+    await fixture.whenStable();
+    expect(split.children[1].hasAttribute('aria-labelledby')).toBeFalse();
 
     fixture.componentInstance.show.set('list');
     await fixture.whenStable();

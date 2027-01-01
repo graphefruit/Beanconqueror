@@ -62,7 +62,11 @@ import { SentenceComponent } from '../sentence/sentence.component';
                 }}</span></span
               >
             } @else if (warningRoom()) {
-              <span class="line room" aria-hidden="true"></span>
+              <span
+                class="line room"
+                aria-hidden="true"
+                [attr.data-text]="warningRoom()"
+              ></span>
             }
           </span>
         }
@@ -106,8 +110,8 @@ export class OpenRowComponent {
   public readonly hint = input<string | readonly string[]>('');
   /** Something is not as it should be: a line of its own with a sign. */
   public readonly warning = input('');
-  /** Keeps the place of that line, where the warning may come later. */
-  public readonly warningRoom = input(false);
+  /** The warning that may come later: its lines keep their place until then. */
+  public readonly warningRoom = input('');
   /** The name leads, over its lines. */
   public readonly strong = input(false, { transform: booleanAttribute });
   /** "+ Add …". */

@@ -117,6 +117,8 @@ export const routes: Routes = [
   {
     path: 'beans',
     loadComponent: () => import('../beans/beans.page'),
+    // A form beside the list on a wide tablet asks before its input is lost.
+    canDeactivate: [backLeavesArchiveFirst],
   },
   // The views of the bean card, opened from the list of the beans.
   {

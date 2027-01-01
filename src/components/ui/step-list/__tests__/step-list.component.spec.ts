@@ -21,17 +21,12 @@ import { StepListComponent, StepRow } from '../step-list.component';
     [style.width.px]="width()"
     style="font-family: var(--bq-font-family-brand); hyphens: auto"
   >
-    <app-step-list
-      [steps]="steps()"
-      [label]="label()"
-      [roomForDetails]="roomy()"
-    />
+    <app-step-list [steps]="steps()" [label]="label()" />
   </div>`,
 })
 class HostComponent {
   public readonly steps = signal<readonly StepRow[]>([]);
   public readonly label = signal<string | null>(null);
-  public readonly roomy = signal(false);
   public readonly width = signal(358);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
 }
@@ -254,19 +249,24 @@ describe('StepListComponent', () => {
     expect(list.getAttribute('aria-label')).toBe('Schritte');
   });
 
-  it('keeps room for a detail, so nothing below moves as it comes', async () => {
+  it('keeps room for the highest of the details it may find, so nothing below moves as one comes', async () => {
     const host = fixture.componentInstance;
+    const details = [
+      '0.0 bar',
+      'Ist sie an und im selben WLAN wie dieses Telefon?',
+    ];
     const row = () =>
       (fixture.nativeElement as HTMLElement)
         .querySelector('li')
         .getBoundingClientRect().height;
-    host.roomy.set(true);
-    host.steps.set([RUNNING]);
+    host.width.set(220);
+    host.steps.set([{ ...RUNNING, key: 'READ', details }]);
     await fixture.whenStable();
     const before = row();
-    host.steps.set([{ ...DONE, detail: '0.0 bar' }]);
-    await fixture.whenStable();
-
-    expect(Math.abs(row() - before)).toBeLessThanOrEqual(1);
+    for (const detail of details) {
+      host.steps.set([{ ...DONE, detail, details }]);
+      await fixture.whenStable();
+      expect(Math.abs(row() - before)).toBeLessThanOrEqual(1);
+    }
   });
 });

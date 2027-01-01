@@ -8,11 +8,19 @@ ol {
   list-style: none;
 }
 
-li {
+li,
+.room {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr);
+  // The first is as high as the sign at least, also where the sign is missing.
+  grid-template: minmax(1.375rem, auto) auto auto auto 1fr / 1.5rem minmax(
+      0,
+      1fr
+    );
   align-items: center;
   column-gap: var(--bq-space-3);
+}
+
+li {
   box-sizing: border-box;
   min-block-size: calc(var(--bq-space-1) * 13);
   padding: var(--bq-space-3) var(--bq-section-pad);
@@ -24,30 +32,29 @@ li {
   }
 }
 
-:host(.roomy) li {
-  align-content: start;
-  min-block-size: calc(
-    2 * var(--bq-space-3) + 1.3em + var(--bq-leading-caption) * 1em +
-      var(--bq-space-1)
-  );
+ion-icon,
+app-busy-mark {
+  grid-area: 1 / 1;
+  justify-self: center;
 }
 
 ion-icon {
-  justify-self: center;
   inline-size: 1.375rem;
   block-size: 1.375rem;
   color: var(--bq-brass);
 }
 
-app-busy-mark {
-  justify-self: center;
-}
-
 .words {
   display: flex;
   flex-wrap: wrap;
+  grid-area: 1 / 2;
   align-items: center;
   column-gap: var(--bq-space-3);
+}
+
+// Beside the padding it fills the least height of a row, so a name alone is in its middle.
+li:not(:has(.found, .count)) > .words {
+  min-block-size: calc(var(--bq-space-1) * 7);
 }
 
 // Its longest word is the least room it takes beside the state, so it is not hyphenated here.
@@ -67,13 +74,25 @@ app-busy-mark {
   overflow-wrap: break-word;
 }
 
+// A state that changes takes a line of its own before the name needs two, at the end there too.
+.changes {
+  .step {
+    inline-size: auto;
+  }
+
+  .state {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+}
+
 .count,
-.detail {
-  grid-column: 2;
+.found {
   margin-block-start: calc(var(--bq-space-1) / 2);
 }
 
 .count {
+  grid-area: 3 / 2;
   color: var(--bq-text-secondary);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
@@ -88,10 +107,37 @@ app-busy-mark {
   }
 }
 
-.detail {
+.found {
+  grid-area: 4 / 2;
   font-weight: 600;
   line-height: var(--bq-leading-caption);
   overflow-wrap: break-word;
+}
+
+// It lies over the whole row, whose last line takes what it is higher.
+.room {
+  grid-area: 1 / 1 / -1 / -1;
+  align-self: start;
+  visibility: hidden;
+
+  .step,
+  .state {
+    font-weight: 650;
+  }
+
+  .state,
+  .found {
+    display: grid;
+
+    > span {
+      grid-area: 1 / 1;
+      min-inline-size: 0;
+    }
+  }
+
+  [data-text]::after {
+    content: attr(data-text);
+  }
 }
 
 .running,
@@ -125,31 +171,28 @@ app-busy-mark {
 }
 
 // The sign stays beside the name, the state takes the next line.
-// There the word for the state has a line of its own, too.
-:host(.roomy.large-text) li {
-  min-block-size: calc(
-    2 * var(--bq-space-3) + 1.3em + var(--bq-leading-caption) *
-      (1em + var(--bq-type-caption)) + var(--bq-space-1)
-  );
-}
-
 :host(.large-text) {
   .words {
     display: contents;
   }
 
+  .step {
+    grid-area: 1 / 2;
+  }
+
+  .state {
+    grid-area: 2 / 2;
+  }
+
   .step,
   .state {
-    grid-column: 2;
     inline-size: auto;
+    margin-inline-start: 0;
+    text-align: start;
     // Only a word that is wider than its line is parted.
     hyphens: auto;
     hyphenate-limit-chars: 12 4 4;
     -webkit-hyphenate-limit-before: 4;
     -webkit-hyphenate-limit-after: 4;
-  }
-
-  .failed .state {
-    font-size: var(--bq-type-label);
   }
 }

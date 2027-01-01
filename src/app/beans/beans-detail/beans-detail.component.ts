@@ -1,9 +1,11 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 
@@ -201,13 +203,14 @@ interface ShownGroup {
  * on the photo opens the gallery. The bar edits and opens the sheet "More
  * actions"; the foot brews, thaws or takes an archived bean back, with
  * buying again or brewing beside it (`detailKeys`). It follows the stored bean and closes once the bean
- * leaves its list or is deleted.
+ * leaves its list or is deleted. On a wide screen it stands beside the list instead (`inPane`).
  */
 @Component({
   selector: 'app-beans-detail',
   templateUrl: './beans-detail.component.html',
   styleUrls: ['./beans-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.in-pane]': 'inPane()' },
   imports: [
     TranslatePipe,
     PhotoViewComponent,
@@ -246,6 +249,15 @@ export class BeansDetailComponent {
    * state of the bean with this uuid, or this bean if it is not stored.
    */
   public readonly bean = input.required<DeepReadonly<IBean>>();
+
+  /** In the right column beside the list, which carries out `acted` and opens the sheet of "…". */
+  public readonly inPane = input(false, { transform: booleanAttribute });
+  /** Id of the name, by which the column is named. */
+  public readonly titleId = input<string | null>(null);
+  /** Beside the list: the sheet of "…" is open. */
+  public readonly sheetOpen = input(false);
+  public readonly acted = output<BeanRole>();
+  public readonly moreAsked = output<void>();
 
   private readonly settingsStore = inject(SettingsStore);
   protected readonly menuOpen = signal(false);
@@ -487,7 +499,8 @@ export class BeansDetailComponent {
     });
     closeWhenGone(
       () => this.beanStore.byUuid().has(this.bean().config.uuid),
-      () => this.dismiss(),
+      // Beside the list another bean follows.
+      () => this.inPane() || this.dismiss(),
     );
   }
 
@@ -803,11 +816,19 @@ export class BeansDetailComponent {
   }
 
   public async edit() {
+    if (this.inPane()) {
+      this.acted.emit(BEAN_ACTION.EDIT);
+      return;
+    }
     await this.uiBeanHelper.editBean(toLegacyBean(this.shown()));
   }
 
   /** The sheet of "…", without details and editing. */
   protected async more(): Promise<void> {
+    if (this.inPane()) {
+      this.moreAsked.emit();
+      return;
+    }
     this.menuOpen.set(true);
     const role = await this.menu.pick(this.shown(), { inDetail: true });
     this.menuOpen.set(false);
@@ -816,12 +837,16 @@ export class BeansDetailComponent {
 
   /** A key at the foot or a row at the end. */
   protected async run(role: BeanRole): Promise<void> {
+    if (this.inPane()) {
+      this.acted.emit(role);
+      return;
+    }
     await this.menu.run(this.shown(), role, () => this.dismiss());
   }
 
   /** The gallery from the picture in the head, which takes the focus back. */
   protected async showPhotos({ currentTarget }: Event): Promise<void> {
-    await this.run(BEAN_ACTION.PHOTO_GALLERY);
+    await this.menu.run(this.shown(), BEAN_ACTION.PHOTO_GALLERY);
     // WebKit does not focus a tapped button, so there is nothing to give it back to.
     (currentTarget as HTMLElement).focus();
   }

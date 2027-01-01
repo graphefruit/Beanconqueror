@@ -93,6 +93,7 @@ const LINK_KEYS = {
 } as const;
 
 const READS_KEYS: Readonly<Record<MachineReport, string>> = {
+  link: 'MACHINE_PAGE.READS_LINK',
   values: 'MACHINE_PAGE.READS_VALUES',
   profiles: 'MACHINE_PAGE.READS_PROFILES',
   shot: 'MACHINE_PAGE.READS_SHOT',

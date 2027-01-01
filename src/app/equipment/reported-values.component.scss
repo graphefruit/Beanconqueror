@@ -5,6 +5,12 @@
   display: block;
 }
 
+// The card fills the room its page gives it.
+app-detail-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .entry > .words {
   font-weight: 500;
 }
@@ -39,6 +45,11 @@
 .leads + .leads,
 .leads + .entry {
   border-block-start: 1px solid var(--bq-card-line);
+}
+
+// Without values the line below the heading is the only one.
+.below:not(.entry ~ .below, .leads ~ .below) {
+  border-block-start: 0;
 }
 
 .value {

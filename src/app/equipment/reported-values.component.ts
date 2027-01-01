@@ -47,11 +47,7 @@ export interface ReportRow {
   ],
   styleUrl: './reported-values.component.scss',
   template: `
-    <app-detail-group
-      rows
-      icon="beanconqueror-nodo-gauge"
-      [heading]="heading() | translate"
-    >
+    <app-detail-group rows [icon]="icon()" [heading]="heading() | translate">
       @for (row of rows(); track row.key) {
         @if (row.target; as target) {
           <button type="button" class="leads" (click)="followed.emit(target)">
@@ -113,6 +109,7 @@ export interface ReportRow {
 })
 export class ReportedValuesComponent {
   public readonly rows = input.required<readonly ReportRow[]>();
+  public readonly icon = input('beanconqueror-nodo-gauge');
   /** The key of its heading. */
   public readonly heading = input('MACHINE_CONNECT.TELLS_NOW');
   /** The key of a sentence below them; anything else there is the content. */

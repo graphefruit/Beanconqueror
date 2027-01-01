@@ -138,7 +138,8 @@ export interface PortionAction {
  * press opens the sheet of "…" as well. The portions of one bag in one state (`portions`)
  * share one card, which counts them with their grams and lists them opened; each opens its
  * own sheet and has its main action at the end of its row. The button of the card has a
- * short name; the values follow it as a term–value list. The page carries out the actions.
+ * short name; the values follow it as a term–value list. Beside the details the card shown
+ * there is marked and opens without the way to them. The page carries out the actions.
  */
 @Component({
   selector: 'app-bean-card',
@@ -177,6 +178,8 @@ export interface PortionAction {
       [title]="bean().name"
       [side]="side()"
       [said]="said()"
+      [current]="current()"
+      folds
       [expanded]="expanded()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
@@ -284,7 +287,10 @@ export interface PortionAction {
       @if (expanded() && withActions()) {
         <app-card-actions
           [class.after-rows]="portions().length > 1"
-          [details]="portions().length <= 1"
+          [class.after-values]="
+            portions().length <= 1 && current() !== undefined
+          "
+          [details]="portions().length <= 1 && current() === undefined"
           [actions]="bar()"
           [name]="bean().name"
           [menuOpen]="menuOpen()"
@@ -314,6 +320,8 @@ export class BeanCardComponent {
   /** The view of the list: which values show closed and opened. */
   public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
+  /** Beside the details on a wide screen: whether they show this card. */
+  public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   /** The card offers the heart and, opened, its actions; not in a preview only to look at. */
   public readonly withActions = input(true);

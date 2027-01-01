@@ -8,32 +8,19 @@ import { Move2Device } from '../classes/preparationDevice/move2/move2Device';
  * for it first, which alone takes up to seven seconds.
  */
 export const BLUETOOTH_CONNECT_MS = 20_000;
-/** How long it may take after that until it has reported its pressure. */
-export const BLUETOOTH_SILENCE_MS = 5000;
-/** How long its temperature is waited for after the pressure before that is said. */
-export const TEMPERATURE_MS = 2000;
 const READ_EVERY_MS = 250;
 
-/** What a Bluetooth machine reports. */
-export interface BluetoothValues {
-  readonly pressure: number;
-  /** Comes apart from the pressure, later or not at all. */
-  readonly temperature?: number;
-}
-
 /**
- * How far the connection is. `linked`: the machine is there, but has not
- * reported its pressure yet; only with that it counts as connected. `silent`,
+ * How far the connection is. `connected` with the link itself: a Move 2 reports
+ * nothing before a shot runs, so its `temperature` comes later or not at all.
  * `failed` and `lost` are the end of it.
  */
 export type MachineReading =
-  | {
-      readonly state: 'connecting' | 'linked' | 'silent' | 'failed' | 'lost';
-    }
-  | { readonly state: 'connected'; readonly values: BluetoothValues };
+  | { readonly state: 'connecting' | 'failed' | 'lost' }
+  | { readonly state: 'connected'; readonly temperature?: number };
 
 interface LinkListener {
-  linked(): void;
+  connected(): void;
   failed(): void;
   lost(): void;
 }
@@ -42,7 +29,7 @@ interface LinkListener {
 function connectTo(device: Move2Device, on: LinkListener): () => void {
   device.readOnly = true;
   void device.connect(
-    () => on.linked(),
+    () => on.connected(),
     () => on.failed(),
     undefined,
     () => on.lost(),
@@ -58,7 +45,7 @@ function followHeld(device: Move2Device, on: LinkListener): () => void {
     if (isThere !== wasThere) {
       wasThere = isThere;
       if (isThere) {
-        on.linked();
+        on.connected();
       } else {
         on.lost();
       }
@@ -69,18 +56,9 @@ function followHeld(device: Move2Device, on: LinkListener): () => void {
   return () => clearInterval(asking);
 }
 
-/** None before the machine has reported its pressure; 0 is a value. */
-function valuesOf(device: Move2Device): BluetoothValues | undefined {
-  const pressure = device.getPressure();
-  return Number.isFinite(pressure)
-    ? { pressure, temperature: device.getTemperature() }
-    : undefined;
-}
-
 const isSame = (one: MachineReading, other: MachineReading): boolean =>
   one.state === 'connected' && other.state === 'connected'
-    ? one.values.pressure === other.values.pressure &&
-      one.values.temperature === other.values.temperature
+    ? one.temperature === other.temperature
     : one.state === other.state;
 
 /**
@@ -95,28 +73,24 @@ export function readMove2(own: Move2Device): Observable<MachineReading> {
     const held = holder instanceof Move2Device ? holder : undefined;
     const device = held ?? own;
     let reading: ReturnType<typeof setInterval> | undefined;
-    const end = (state: 'silent' | 'failed' | 'lost') => {
+    const end = (state: 'failed' | 'lost') => {
       subscriber.next({ state });
       subscriber.complete();
     };
-    let waiting = setTimeout(() => end('failed'), BLUETOOTH_CONNECT_MS);
-    const read = () => {
-      const values = valuesOf(device);
-      if (values) {
-        clearTimeout(waiting);
-        subscriber.next({ state: 'connected', values });
-      }
-    };
+    const waiting = setTimeout(() => end('failed'), BLUETOOTH_CONNECT_MS);
+    const read = () =>
+      subscriber.next({
+        state: 'connected',
+        temperature: device.getTemperature(),
+      });
 
     subscriber.next({ state: 'connecting' });
     const leave = (held ? followHeld : connectTo)(device, {
-      linked: () => {
+      connected: () => {
         clearTimeout(waiting);
         if (subscriber.closed) {
           return;
         }
-        waiting = setTimeout(() => end('silent'), BLUETOOTH_SILENCE_MS);
-        subscriber.next({ state: 'linked' });
         reading = setInterval(read, READ_EVERY_MS);
         read();
       },
