@@ -51,7 +51,10 @@ interface BrewParameterRow {
   readonly label: string;
   /** A second name the field is known by, after a slash. */
   readonly alias?: string;
-  readonly disabled: boolean;
+  /** In the form whatever is stored. */
+  readonly always: boolean;
+  /** Never in the form of this method. */
+  readonly formLocked: boolean;
 }
 
 /**
@@ -72,7 +75,8 @@ function brewParameterRows(
         label,
         alias:
           key === 'brew_temperature_time' ? 'BREW_DATA_SURF_TIME' : undefined,
-        disabled: fixed === true || (fixed === 'espresso' && espresso),
+        always: fixed === true,
+        formLocked: fixed === 'espresso' && espresso,
       };
     });
 }
@@ -215,8 +219,8 @@ export function brewFieldRows(
   const onCard = brewCardParams(espresso);
   return brewParameterRows(sets.brew_order, FIELD_LIST_ROWS, espresso)
     .filter(({ key }) => brewFieldListed(sets, key))
-    .map(({ key, label, alias, disabled }) => {
-      const inForm = brewFieldInForm(sets, key, espresso);
+    .map(({ key, label, alias, always, formLocked }) => {
+      const inForm = always || brewFieldInForm(sets, key, espresso);
       const isLeftOut = inForm && !takes.inForm.includes(key);
       const taken = (entry: 'fresh' | 'repeated') =>
         PRESET_ROWS[key] && !isLeftOut
@@ -234,8 +238,8 @@ export function brewFieldRows(
           ),
         ],
         inForm,
-        always: disabled && inForm,
-        formLocked: disabled && !inForm,
+        always,
+        formLocked,
         espressoOnly:
           key === 'coffee_first_drip_time' && !espresso && !ownFields,
         fresh: taken('fresh'),

@@ -138,6 +138,26 @@ describe('brew order', () => {
       );
     });
 
+    it('has bean and method always in the form, also where nothing is stored of them', () => {
+      const old = method();
+      delete old.manage_parameters.bean_type;
+      delete old.manage_parameters.method_of_preparation;
+      const rows = rowsOf(old, false).filter(({ key }) =>
+        ['bean_type', 'method_of_preparation'].includes(key),
+      );
+
+      expect(
+        rows.map(({ always, formLocked, inForm }) => [
+          always,
+          formLocked,
+          inForm,
+        ]),
+      ).toEqual([
+        [true, false, true],
+        [true, false, true],
+      ]);
+    });
+
     it('locks the water amount of an espresso off', () => {
       const water = (espresso: boolean) =>
         rowsOf(method(), espresso).find((row) => row.key === 'brew_quantity');
