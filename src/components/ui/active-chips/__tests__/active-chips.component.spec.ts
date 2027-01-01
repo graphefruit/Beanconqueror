@@ -84,11 +84,15 @@ describe('ActiveChipsComponent', () => {
     );
   });
 
-  it('offers "Reset filters" at the end of the line from two chips on', async () => {
+  it('offers "Reset filters" after the count from two chips on', async () => {
     expect(reset()).toBeNull();
     await show(three);
-    const line = element().querySelector('[role="group"]');
-    expect(line.lastElementChild).toBe(reset());
+    expect(element().querySelector('[role="group"]').contains(reset())).toBe(
+      false,
+    );
+    expect(reset().previousElementSibling).toBe(
+      element().querySelector('.status'),
+    );
     expect(reset().textContent.trim()).toBe('Filter zurücksetzen');
 
     let cleared = 0;
@@ -103,13 +107,48 @@ describe('ActiveChipsComponent', () => {
     expect(reset()?.textContent.trim()).toBe('Filter zurücksetzen');
   });
 
+  for (const width of [390, 320]) {
+    for (const count of [2, 3]) {
+      it(`keeps "Reset filters" in sight at ${width} with ${count} chips, at the end of its line`, async () => {
+        TestBed.createComponent(TokensComponent);
+        document.body.appendChild(element());
+        element().style.width = `${width}px`;
+        await show(three.slice(0, count));
+        const box = (part: Element) => part.getBoundingClientRect();
+        const end = box(element()).right - 16;
+
+        expect(box(reset()).right).toBe(end);
+        expect(box(reset()).height).toBe(44);
+        expect(box(reset()).top).toBeGreaterThan(box(chips()[0]).bottom);
+      });
+    }
+  }
+
   it('wraps "Reset filters" rather than cutting it off where it is wider than the screen', async () => {
+    TestBed.createComponent(TokensComponent);
     document.body.appendChild(element());
+    element().style.width = '120px';
     await show(three);
-    const style = getComputedStyle(reset());
-    expect(style.whiteSpace).toBe('normal');
-    expect(parseFloat(style.maxWidth)).toBeLessThan(window.innerWidth);
-    element().remove();
+    expect(reset().scrollWidth).toBe(reset().clientWidth);
+    expect(reset().getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      element().getBoundingClientRect().left + 16,
+    );
+  });
+
+  it('keeps the chips at the top and the count 8 below them at large text', async () => {
+    TestBed.createComponent(TokensComponent);
+    document.documentElement.style.fontSize = '200%';
+    document.body.appendChild(element());
+    element().style.width = '320px';
+    await show(three);
+    const box = (part: Element) => part.getBoundingClientRect();
+
+    expect(box(chips()[0]).top).toBe(box(element()).top);
+    expect(box(element().querySelector('.status')).top).toBeCloseTo(
+      box(chips()[0]).bottom + 8,
+      0,
+    );
+    document.documentElement.style.fontSize = '';
   });
 
   it('has chips of 44 with the count beside them, or below where there is no room', async () => {
@@ -119,8 +158,7 @@ describe('ActiveChipsComponent', () => {
     await settle();
     const count = element().querySelector('.status');
     const box = (part: Element) => part.getBoundingClientRect();
-    const words = () =>
-      box(count).left + parseFloat(getComputedStyle(count).paddingInlineStart);
+    const words = () => box(count).left;
 
     expect(box(chips()[0]).height).toBe(44);
     expect(getComputedStyle(chips()[0]).fontSize).toBe('15px');
@@ -130,13 +168,17 @@ describe('ActiveChipsComponent', () => {
 
     await show(three);
     expect(words()).toBe(box(chips()[0]).left);
-    expect(box(count).top).toBe(box(chips()[0]).bottom + 8);
+    // In the middle of its line of 32, which the button reaches beyond by 6.
+    expect(box(count).top + box(count).height / 2).toBeCloseTo(
+      box(chips()[0]).bottom + 8 + 16,
+      0,
+    );
   });
 
   it('keeps one line that scrolls and fades out where it runs on', async () => {
     document.body.appendChild(element());
     element().style.display = 'block';
-    element().style.width = '200px';
+    element().style.width = '160px';
     await show(three);
     const line = element().querySelector<HTMLElement>('[role="group"]');
     expect(getComputedStyle(line).flexWrap).toBe('nowrap');

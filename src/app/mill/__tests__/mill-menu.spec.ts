@@ -8,10 +8,10 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Mill } from '../../../classes/mill/mill';
 import { SheetGroup } from '../../../components/ui/action-sheet/action-sheet.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { QuestionSheetComponent } from '../../../components/ui/question-sheet/question-sheet.component';
 import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { IMill, IMillBurr } from '../../../interfaces/mill/iMill';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIToast } from '../../../services/uiToast';
@@ -55,7 +55,8 @@ describe('MillMenu', () => {
   }[];
   let answers: { data?: unknown; role?: string }[];
   let runner: jasmine.SpyObj<MillActionRunner>;
-  let alert: jasmine.SpyObj<UIAlert>;
+  let ask: jasmine.Spy<typeof QuestionSheetComponent.ask>;
+  let instant: jasmine.Spy;
   let toast: jasmine.SpyObj<UIToast>;
 
   beforeEach(() => {
@@ -71,10 +72,7 @@ describe('MillMenu', () => {
       { hidden: signal<ReadonlySet<string>>(new Set()) },
     );
     runner.split.and.resolveTo(true);
-    alert = jasmine.createSpyObj<UIAlert>('UIAlert', [
-      'showConfirmWithYesNoTranslation',
-    ]);
-    alert.showConfirmWithYesNoTranslation.and.resolveTo('YES');
+    ask = spyOn(QuestionSheetComponent, 'ask').and.resolveTo('split');
     toast = jasmine.createSpyObj<UIToast>('UIToast', ['showInfoToast']);
     toast.showInfoToast.and.resolveTo();
     TestBed.configureTestingModule({
@@ -82,7 +80,6 @@ describe('MillMenu', () => {
         provideTranslateService(),
         { provide: MillStore, useValue: { entries } },
         { provide: MillActionRunner, useValue: runner },
-        { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: toast },
         {
           provide: BrewUsageStore,
@@ -114,6 +111,10 @@ describe('MillMenu', () => {
         },
       ],
     });
+    instant = spyOn(
+      TestBed.inject(TranslateService),
+      'instant',
+    ).and.callThrough();
     menu = TestBed.inject(MillMenu);
   });
 
@@ -284,21 +285,26 @@ describe('MillMenu', () => {
 
     await menu.run(SSP, MILL_ACTION.SPLIT, gone);
 
-    const asked = alert.showConfirmWithYesNoTranslation.calls.mostRecent().args;
-    expect(asked[0]).toBe('MILL_SPLIT_TEXT_BACK_ONE');
-    expect(asked[5]).toEqual({
+    const [, question] = ask.calls.mostRecent().args;
+    expect(question.text).toBe('MILL_SPLIT_TEXT_BACK_ONE');
+    expect(instant).toHaveBeenCalledWith('MILL_SPLIT_TEXT_BACK_ONE', {
       count: 1,
       burr: 'SSP',
       name: 'ssp',
       target: 'df64',
     });
+    // The first answer has the focus, so it is the one that changes nothing.
+    expect(question.answers.map(({ answer }) => answer)).toEqual([
+      'cancel',
+      'split',
+    ]);
     expect(runner.split.calls.allArgs()).toEqual([['df64', 'ssp']]);
     expect(gone).toHaveBeenCalledTimes(1);
   });
 
-  it('lets the user choose which burrs to split off, and stops on No', async () => {
+  it('lets the user choose which burrs to split off, and stops on Cancel', async () => {
     answers.push({ data: 'mp', role: CHOSEN_ROLE });
-    alert.showConfirmWithYesNoTranslation.and.resolveTo('NO');
+    ask.and.resolveTo('cancel');
 
     await menu.run(DF64, MILL_ACTION.SPLIT, () => undefined);
 
@@ -306,16 +312,23 @@ describe('MillMenu', () => {
       value: string;
     }[];
     expect(options.map((option) => option.value)).toEqual(['ssp', 'mp']);
-    expect(
-      alert.showConfirmWithYesNoTranslation.calls.mostRecent().args[0],
-    ).toBe('MILL_SPLIT_TEXT_NEW_OTHER');
+    expect(ask.calls.mostRecent().args[1].text).toBe(
+      'MILL_SPLIT_TEXT_NEW_OTHER',
+    );
+    expect(runner.split.calls.count()).toBe(0);
+
+    // Closed without an answer.
+    answers.push({ data: 'mp', role: CHOSEN_ROLE });
+    ask.and.resolveTo(undefined);
+    await menu.run(DF64, MILL_ACTION.SPLIT, () => undefined);
+    expect(ask.calls.count()).toBe(2);
     expect(runner.split.calls.count()).toBe(0);
   });
 
   it('splits nothing when no burrs are chosen', async () => {
     await menu.run(DF64, MILL_ACTION.SPLIT, () => undefined);
 
-    expect(alert.showConfirmWithYesNoTranslation.calls.count()).toBe(0);
+    expect(ask.calls.count()).toBe(0);
     expect(runner.split.calls.count()).toBe(0);
   });
 });

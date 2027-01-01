@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   input,
@@ -17,7 +18,8 @@ let nextId = 0;
 /**
  * A part of a sheet or a page that stays folded until somebody asks for it: "Frozen · 3 ⌄". The
  * whole row of its heading opens it in place; with `form="card"` on a page this row is a card of
- * its own. The heading goes a level down where its page stands below another title. Whoever uses
+ * its own, with `form="row"` a row from edge to edge of the card it lies in. The heading goes a
+ * level down where its page stands below another title. Whoever uses
  * it leaves out what lies in it as long as it is not `expanded`, so that costs nothing before.
  */
 @Component({
@@ -25,7 +27,11 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon, NgTemplateOutlet],
   styleUrl: './fold-section.component.scss',
-  host: { '[class.card]': "form() === 'card'" },
+  host: {
+    '[class.card]': "form() === 'card'",
+    '[class.in-card]': "form() === 'row'",
+    '[class.strong]': 'strong()',
+  },
   template: `
     <ng-template #key>
       <button
@@ -43,9 +49,14 @@ let nextId = 0;
         }
         <span class="visually-hidden">{{ said() }}</span>
         <span class="text" aria-hidden="true"
-          >{{ heading() }} <span class="count">· {{ count() }}</span>
+          >{{ heading() }}
+          @if (count() > 0) {
+            <span class="count">· {{ count() }}</span>
+          }
           @if (note()) {
-            &ngsp;<span class="note">{{ note() }}</span>
+            &ngsp;<span class="note" [class.quiet]="quietNote()">{{
+              note()
+            }}</span>
           }
         </span>
         <ion-icon
@@ -75,6 +86,7 @@ let nextId = 0;
 })
 export class FoldSectionComponent {
   public readonly heading = input.required<string>();
+  /** Shown from one on; `said` names it at 0, too. */
   public readonly count = input.required<number>();
   /** Heading, count and `note` in words: "Frozen, 3 beans". */
   public readonly said = input.required<string>();
@@ -84,8 +96,12 @@ export class FoldSectionComponent {
   public readonly tone = input<'plain' | 'frozen'>('plain');
   /** A short word with a dot behind the count: "installed". */
   public readonly note = input('');
-  /** A row of a sheet, or of a card on a page; or a card of its own on a page. */
-  public readonly form = input<'sheet' | 'card'>('sheet');
+  /** The word goes without its dot and is as quiet as the count: "archived". */
+  public readonly quietNote = input(false);
+  /** Leads parts of its own: larger, on a quiet ground. */
+  public readonly strong = input(false, { transform: booleanAttribute });
+  /** A row of a sheet; on a page a card of its own or a row of a card. */
+  public readonly form = input<'sheet' | 'card' | 'row'>('sheet');
   /** The level of its heading where its page stands on its own. */
   public readonly headingLevel = input<2 | 3 | 4>(2);
   public readonly expanded = model(false);

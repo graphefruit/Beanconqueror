@@ -5,7 +5,7 @@
     [class.bq-head-goes-on]="!head()?.rolled()"
     [title]="'GRINDER.SETTINGS' | translate"
     [rolled]="head()?.rolled()"
-    [runningName]="runningName()"
+    [runningName]="standing() === 'connected' ? '' : millName()"
     (runningPressed)="toTop()"
   >
     <app-header-button
@@ -15,6 +15,13 @@
       [ariaLabel]="backLabel() | translate"
       (clicked)="leave()"
     />
+    @if (standing() === 'connected') {
+      <!-- That would be out of sight once the head has rolled away. -->
+      <span header-running class="in-bar" [class.large]="largeText()">
+        <span class="who" dir="auto">{{ millName() }}</span>
+        <span class="state">{{ word() | translate }}</span>
+      </span>
+    }
   </app-header>
 </ion-header>
 

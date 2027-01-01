@@ -21,6 +21,8 @@ interface Drawn {
   readonly y: number;
   /** The contrast to the sand that half of its outline stays below. */
   readonly outline: number;
+  /** The share of the drawn part that the ground shows through. */
+  readonly seeThrough: number;
 }
 
 /** The file `path` whole in the square, as the app shows one that is wider than high. */
@@ -51,12 +53,15 @@ async function measured(path: string): Promise<Drawn> {
     Math.max(x, y) < SIDE &&
     bare[(y * SIDE + x) * 4 + 3] > 40;
   const contrasts: number[] = [];
+  let [drawnPoints, thinPoints] = [0, 0];
   let [left, top, right, bottom] = [SIDE, SIDE, 0, 0];
   for (let at = 0; at < SIDE * SIDE; at++) {
     const [x, y] = [at % SIDE, Math.floor(at / SIDE)];
     if (!isDrawn(x, y)) {
       continue;
     }
+    drawnPoints++;
+    thinPoints += Number(bare[at * 4 + 3] < 230);
     [left, right] = [Math.min(left, x), Math.max(right, x + 1)];
     [top, bottom] = [Math.min(top, y), Math.max(bottom, y + 1)];
     const isInside =
@@ -75,6 +80,7 @@ async function measured(path: string): Promise<Drawn> {
     x: (left + right) / 2 / SIDE,
     y: (top + bottom) / 2 / SIDE,
     outline: contrasts.sort((a, b) => a - b)[contrasts.length >> 1],
+    seeThrough: thinPoints / drawnPoints,
   };
 }
 
@@ -84,17 +90,21 @@ describe('drawingOf', () => {
   });
 
   for (const { name, path } of DRAWINGS) {
-    it(`knows where ${name} is drawn in its square, and whether it stands off the sand`, async () => {
-      const { place, isPale } = drawingOf(name);
+    it(`knows where ${name} is drawn in its square, and whether it needs an edge`, async () => {
+      const { place, needsEdge, isGlass } = drawingOf(name);
       const drawn = await measured(path);
 
       expect(place['--wide']).toBeCloseTo(drawn.wide, 1.5);
       expect(place['--high']).toBeCloseTo(drawn.high, 1.5);
       expect(0.5 - place['--aside']).toBeCloseTo(drawn.x, 1.5);
       expect(0.5 - place['--down']).toBeCloseTo(drawn.y, 1.5);
-      expect(isPale)
-        .withContext(`outline ${drawn.outline.toFixed(2)}:1`)
-        .toBe(drawn.outline < 2);
+      // The shadows of an edge would show through glass and darken it.
+      expect(needsEdge)
+        .withContext(
+          `outline ${drawn.outline.toFixed(2)}:1, see-through ${drawn.seeThrough.toFixed(2)}`,
+        )
+        .toBe(drawn.outline < 2 && drawn.seeThrough < 0.3);
+      expect(isGlass).toBe(drawn.outline < 2 && drawn.seeThrough >= 0.3);
     });
   }
 

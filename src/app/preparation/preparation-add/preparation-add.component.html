@@ -2,7 +2,7 @@
   <app-preparation-form class="ion-page" [type]="type" [hideToastMessage]="hide_toast_message()" />
 } @else {
   <ion-header>
-    <app-header [title]="(current() ? 'PREPARATION_FORM_TYPE_CHANGE_TITLE' : 'PREPARATION_FORM_NEW_TITLE') | translate">
+    <app-header>
       <ng-container ngProjectAs="[header-slot=start]">
         @if (current()) {
           <ion-button [attr.aria-label]="'PREPARATION_FORM_TYPE_CHANGE_BACK' | translate" (click)="close()">
@@ -14,20 +14,29 @@
           </ion-button>
         }
       </ng-container>
+      <app-bar-title
+        header-title
+        [title]="(current() ? 'PREPARATION_FORM_TYPE_CHANGE_TITLE' : 'PREPARATION_TYPE_CHOOSE') | translate"
+        titleId="preparation-type-title"
+      />
     </app-header>
   </ion-header>
   <ion-content>
-    @if (current()) {
-      <p class="intro">{{ 'PREPARATION_FORM_TYPE_CHANGE_INTRO' | translate: { name: methodName() } }}</p>
-    }
-    <ion-searchbar
-      class="search bq-search"
-      [searchName]="'PREPARATION_FORM_TYPE_SEARCH' | translate"
-      [placeholder]="'PREPARATION_FORM_TYPE_SEARCH' | translate"
-      [value]="query()"
-      (ionInput)="query.set($event.detail.value ?? '')"
+    <app-list-head [searchName]="'PREPARATION_FORM_TYPE_SEARCH' | translate" [query]="query()" (searched)="query.set($event)" />
+    <app-filter-strip
+      [label]="'PREPARATION_TYPE_FILTER_SCREEN_READER' | translate"
+      [options]="styles()"
+      [value]="style() ?? ''"
+      (valueChange)="filterBy($event)"
     />
-    <app-type-grid [groups]="groups()" [selected]="current()" (chosen)="choose($event)" />
+    @if (introName(); as name) {
+      <p class="intro">{{ 'PREPARATION_FORM_TYPE_CHANGE_INTRO' | translate: { name } }}</p>
+    }
+    @if (none(); as none) {
+      <app-empty-state [live]="true" [text]="none.text" [action]="none.action | translate" (acted)="searchOn()" />
+    } @else {
+      <app-type-grid [groups]="groups()" [selected]="current()" (chosen)="choose($event)" />
+    }
     <div class="end"></div>
   </ion-content>
 }

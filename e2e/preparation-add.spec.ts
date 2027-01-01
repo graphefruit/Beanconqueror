@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
+import { showScreen } from './support/navigation';
 import {
   addToolInForm,
   createPreparationDataSet,
@@ -11,12 +13,14 @@ import {
   preparationNames,
   PREPARATIONS,
   seededPreparation,
+  startAppWith,
   startWithPreparations,
   storedPreparations,
   toolChips,
   toolSuggestions,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
+import { text } from './support/texts';
 import { toast } from './support/toast';
 
 /**
@@ -31,12 +35,12 @@ interface StoredParameters {
   default_last_coffee_parameters: Record<string, boolean>;
 }
 
-const grid = (page: Page) => dialogTitled(page, 'New preparation');
+const grid = (page: Page) => dialogTitled(page, 'Choose type');
 
 async function openTypes(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New preparation' }),
+    page.getByRole('heading', { level: 1, name: 'Choose type' }),
   ).toBeVisible();
 }
 
@@ -73,11 +77,32 @@ test('the type grid shows the types in their groups, the machines with how they 
     .getByRole('button');
   await expect(own.last()).toHaveAccessibleName('Own preparation');
 
+  await expectNoAxeViolations(page);
+
+  // The strip shows one group and counts what each holds.
+  const strip = grid(page).getByRole('radiogroup', { name: 'Filter by style' });
+  await expect(strip.getByRole('radio')).toHaveText([
+    'All 48',
+    'Pourover 21',
+    'Immersion 7',
+    'Espresso 12',
+    'Pot & machine 8',
+  ]);
+  await strip.getByRole('radio', { name: 'All 48' }).press('ArrowLeft');
+  await expect(
+    strip.getByRole('radio', { name: 'Pot & machine 8' }),
+  ).toBeFocused();
+  await expect(grid(page).getByRole('heading', { level: 2 })).toHaveText([
+    'Pot & machine 8',
+  ]);
+  await grid(page).getByRole('searchbox').fill('chemex');
+  await grid(page).getByRole('button', { name: 'Search all types' }).click();
+  await expect(
+    grid(page).getByRole('button', { name: 'Chemex', exact: true }),
+  ).toBeFocused();
+
   // The search keeps the types a word of whose name starts with it.
-  await page
-    .locator('app-preparation-add')
-    .getByRole('searchbox')
-    .fill('press');
+  await grid(page).getByRole('searchbox').fill('press');
   await expect
     .poll(() =>
       grid(page)
@@ -93,6 +118,99 @@ test('the type grid shows the types in their groups, the machines with how they 
   await dialogsClosed(page);
   await expect.poll(() => storedPreparations(page)).toHaveLength(4);
 });
+
+test('the focus stays in the dialog: in the search after its reset, on the title of the form after a type', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startWithPreparations(page);
+  await openTypes(page);
+  const search = grid(page).getByRole('searchbox');
+  const reset = grid(page).getByRole('button', { name: 'Reset search' });
+
+  await search.fill('kemex');
+  await reset.click();
+  await expect(search).toBeFocused();
+
+  // Further down the bar holds the search.
+  await grid(page)
+    .getByRole('button', { name: 'Own preparation', exact: true })
+    .scrollIntoViewIfNeeded();
+  const open = grid(page).getByRole('button', { name: 'Search types' });
+  await open.click();
+  await expect(search).toBeFocused();
+  await search.fill('kemex');
+  await reset.click();
+  await expect(
+    grid(page).getByRole('button', { name: 'V60', exact: true }),
+  ).toBeVisible();
+  await expect(search).toBeFocused();
+
+  // Escape closes the search, not the dialog around it.
+  await search.press('Escape');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Choose type' }),
+  ).toBeVisible();
+  await expect(
+    grid(page).getByRole('button', { name: 'Close', exact: true }),
+  ).toBeVisible();
+
+  await grid(page).getByRole('button', { name: 'V60', exact: true }).click();
+  await expect(
+    preparationForm(page).getByRole('heading', { level: 1 }),
+  ).toBeFocused();
+});
+
+for (const language of ['en', 'de'] as const) {
+  test(`no name of a type breaks inside a word but where it is told to, in ${language}`, async ({
+    page,
+  }) => {
+    const data = createPreparationDataSet();
+    data.SETTINGS[0].language = language;
+    await startAppWith(page, data);
+    await expect(
+      page.getByRole('heading', { level: 1, name: text(language, 'NAV_HOME') }),
+    ).toBeVisible();
+    await showScreen(page, '/home/preparations');
+    await page
+      .getByRole('button', { name: text(language, 'ADD_PREPARATION') })
+      .click();
+    const types = dialogTitled(page, text(language, 'PREPARATION_TYPE_CHOOSE'));
+    const tiles = types.getByRole('group').getByRole('button');
+    await expect(tiles).toHaveCount(48);
+    const broken = () =>
+      tiles.evaluateAll((all) =>
+        all.flatMap((tile) => {
+          const text = tile.querySelector('.name')!.firstChild as Text;
+          return [...text.data.matchAll(/[^\s\u00ad]+/g)]
+            .filter((part) => {
+              const range = document.createRange();
+              // The first letter of a part also has the hyphen before it.
+              range.setStart(text, part.index + 1);
+              range.setEnd(text, part.index + part[0].length);
+              const tops = [...range.getClientRects()].map(({ top }) =>
+                Math.round(top),
+              );
+              return new Set(tops).size > 1;
+            })
+            .map(([part]) => part);
+        }),
+      );
+
+    for (const [width, height, textSize] of [
+      [1180, 820, ''],
+      [951, 669, ''],
+      [320, 700, ''],
+      [320, 700, '200%'],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size;
+      }, textSize);
+      await expect.poll(broken, `${width} ${textSize}`).toEqual([]);
+    }
+  });
+}
 
 test('a known type is added with its name, style, accessories and the fields of its preset', async ({
   page,

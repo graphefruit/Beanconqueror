@@ -14,6 +14,7 @@ import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { errorSummary } from '../classes/log/logSummary';
 import { Config } from '../classes/objectConfig/objectConfig';
+import { openSheet } from '../components/ui/sheet/open-sheet';
 import BEAN_TRACKING from '../data/tracking/beanTracking';
 import QR_TRACKING from '../data/tracking/qrTracking';
 import { BEAN_CODE_ACTION } from '../enums/beans/beanCodeAction';
@@ -29,6 +30,7 @@ import { rebuyTemplate } from '../stores/beans/bean-page-rules';
 import { BeanUsageStore } from '../stores/beans/bean-usage.store';
 import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
+import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBeanStorage } from './uiBeanStorage';
@@ -49,6 +51,7 @@ export class UIBeanHelper {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
+  private readonly tabletLayout = inject(TabletLayoutService);
   private readonly screens = inject(ScreenLoader);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
@@ -184,13 +187,13 @@ export class UIBeanHelper {
   }
 
   public async generateQRCode(_bean: Bean) {
-    const modal = await this.modalController.create({
+    await openSheet(this.modalController, {
       component: BeanInternalShareCodeGeneratorComponent,
       id: BeanInternalShareCodeGeneratorComponent.COMPONENT_ID,
-      componentProps: { bean: _bean },
+      props: { bean: _bean },
+      tablet: this.tabletLayout.tablet(),
+      focus: 'title',
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public async repeatBean(_bean: Bean) {

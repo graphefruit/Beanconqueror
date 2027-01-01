@@ -140,7 +140,11 @@ interface Row {
             >
               @for (row of targets(); track row.uuid) {
                 <ion-item>
-                  <ion-radio [value]="row.uuid" justify="space-between">
+                  <ion-radio
+                    [value]="row.uuid"
+                    justify="start"
+                    label-placement="end"
+                  >
                     <span class="label">{{ row.name }}</span>
                     <span class="hint">{{ row.line }}</span>
                   </ion-radio>

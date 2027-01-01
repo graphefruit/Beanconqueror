@@ -13,6 +13,7 @@ import {
   detailTitle,
 } from './support/details';
 import {
+  createBurrMillDataSet,
   createMillDataSet,
   millBarAction,
   millDetailPage,
@@ -118,6 +119,72 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
   ).toBeFocused();
   await expect(cards).toHaveCount(handBrews);
   expect(handBrews).toBeGreaterThan(3);
+});
+
+/** Two preparations for the hand grinder: one brew more with the other one. */
+function twoPreparations() {
+  const data = clicksDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const [v60] = data.PREPARATION;
+  const other = {
+    ...v60,
+    name: 'Chemex',
+    config: { ...v60.config, uuid: 'preparation-chemex' },
+  };
+  const brew = data.BREWS.find((one) => one.mill === hand.config.uuid)!;
+  return {
+    other: other.name,
+    data: {
+      ...data,
+      PREPARATION: [...data.PREPARATION, other],
+      BREWS: [
+        ...data.BREWS,
+        {
+          ...brew,
+          method_of_preparation: other.config.uuid,
+          config: { ...brew.config, uuid: 'brew-other-preparation' },
+        },
+      ],
+    },
+  };
+}
+
+test('a strip of the preparations narrows the rows, also by the arrow keys', async ({
+  page,
+}) => {
+  const { data, other } = twoPreparations();
+  await startWithMills(page, data);
+  await millBarAction(page, MILLS.hand, 'Details');
+
+  const strip = page.getByRole('radiogroup', { name: 'Preparation' });
+  const all = strip.getByRole('radio', { name: /^All \d+$/ });
+  const rows = page.getByRole('button', { name: /, show brews$/ });
+  await expect(all).toBeChecked();
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+
+  await all.focus();
+  await page.keyboard.press('ArrowLeft');
+  const last = strip.getByRole('radio', { name: `${other} 1` });
+  await expect(last).toBeChecked();
+  await expect(last).toBeFocused();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAccessibleName(new RegExp(`, ${other}, 1 brew, `));
+
+  await page.keyboard.press('ArrowRight');
+  await expect(all).toBeChecked();
+  await expect(rows).toHaveCount(count);
+});
+
+test('the head says what was brewed and ground, with the speed of the last grind size', async ({
+  page,
+}) => {
+  await startWithMills(page);
+  await millBarAction(page, MILLS.electric, 'Details');
+  const detail = millDetailPage(page);
+
+  await expect(detail.getByText('800 rpm', { exact: true })).toBeVisible();
+  await expect(detail.getByText(/^1 bean( · |$)/)).toBeVisible();
 });
 
 test('the best brews name bean and preparation, also two of the same bean and preparation', async ({
@@ -244,5 +311,54 @@ test.describe('with the largest text on the smallest phone', () => {
       Math.round(editBox.x + editBox.width),
     );
     expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(320);
+  });
+
+  test('wraps its cards to the width of the screen, no barrier in them', async ({
+    page,
+  }) => {
+    await startWithMills(page, createBurrMillDataSet());
+    await millBarAction(page, MILLS.hand, 'Details');
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Burrs' }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    for (const row of await page
+      .getByRole('button', { name: /(, show brews|, Edit)$/ })
+      .all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  });
+});
+
+test.describe('on a tablet, beside the list', () => {
+  test.use({
+    viewport: { width: 1180, height: 820 },
+    screen: { width: 1180, height: 820 },
+  });
+
+  test('keeps what was unfolded while the form stands in its place', async ({
+    page,
+  }) => {
+    await startWithMills(page, createBurrMillDataSet());
+    await page
+      .getByRole('button', { name: new RegExp(`^${MILLS.hand}`) })
+      .click();
+    const fold = page.getByRole('button', { name: /^Original, \d+ entr/ });
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+
+    await page
+      .getByRole('button', { name: /^Grind timer, (On|Off), Edit$/ })
+      .click();
+    await expect(
+      page.getByRole('switch', { name: 'Grind timer' }),
+    ).toBeVisible();
+    await expect(fold).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
   });
 });
