@@ -47,7 +47,7 @@ describe('brew order', () => {
 
     const entries = brewOrderEntries(order);
 
-    expect(entries.length).toBe(27);
+    expect(entries.length).toBe(28);
     expect(entries.slice(14, 18)).toEqual([
       { key: 'brew_time', label: 'BREW_DATA_TIME' },
       { key: 'coffee_blooming_time', label: 'BREW_DATA_COFFEE_BLOOMING_TIME' },

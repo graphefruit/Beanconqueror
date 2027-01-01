@@ -26,9 +26,15 @@ import {
   onOtherBurrs,
   takenMill,
 } from './brew-draft-mill-rules';
-import { brewRef, GrindField, PrefillIndex } from './brew-prefill-index';
+import {
+  beanAsGroup,
+  brewRef,
+  GrindField,
+  PrefillIndex,
+} from './brew-prefill-index';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 import { BrewRule, FoundBrew, newestWith } from './prefill-rules';
+import { waterPrefilled } from './target-rules';
 
 /**
  * How a brew starts from an earlier one and what is emptied when it is saved,
@@ -169,6 +175,11 @@ export function filledFields(
 const ALL_KEYS = Object.values(DRAFT_KEYS).flat();
 const NUMBERS = ALL_KEYS.filter((key) => typeof EMPTY_VALUES[key] === 'number');
 
+/** Nobody wants less than nothing, whatever an import has. */
+const WISHES = DRAFT_KEYS.target_weight as readonly (
+  'target_weight' | 'target_ratio'
+)[];
+
 /** Units: without an amount they are no value of their own. */
 const UNITS: ReadonlySet<keyof DraftValues> = new Set([
   'brew_quantity_type',
@@ -214,12 +225,15 @@ export function valuesOfBrew(brew: object): DraftValues {
     ...(stored as Partial<DraftValues>),
   };
   const numbers = NUMBERS.map((key) => [key, storedNumber(values[key])]);
+  for (const key of WISHES) {
+    values[key] = Math.max(0, storedNumber(values[key]));
+  }
   return Object.assign(values, Object.fromEntries(numbers)) as DraftValues;
 }
 
 /**
- * What a brew takes over of the machine settings of another one: all but the
- * shot that was imported into that one. With its id the machine would get the
+ * What a brew takes over of the machine settings of another one: all but what
+ * its shot has taught of the lag, and the shot that was imported into that one. With its id the machine would get the
  * notes of this brew for it, and the shot would still count as imported once
  * its own brew is deleted.
  */
@@ -228,20 +242,31 @@ export function takenMachine(
 ): IPreparationDeviceBrew {
   return {
     ...machine,
-    params: machine.params && omit(machine.params, 'shotId', 'shotTimestamp'),
+    params:
+      machine.params && omit(machine.params, 'shotId', 'shotTimestamp', 'lag'),
   };
 }
 
-/** Writes `values` into a brew; parts and burrs are only stored when it has them. */
+/** The fields of `values` that a brew does not store, as it has nothing in them. */
+export function keysOfNone(
+  values: Readonly<Partial<DraftValues>>,
+): (keyof DraftValues)[] {
+  return [
+    ...(['bean_parts', 'mill_burr'] as const).filter(
+      (key) => values[key] === undefined,
+    ),
+    ...WISHES.filter((key) => !values[key]),
+  ];
+}
+
+/** Writes `values` into a brew; what it does not have of its own is left out of it. */
 export function writeValues(
   brew: Partial<DraftValues>,
   values: Readonly<Partial<DraftValues>>,
 ): void {
   Object.assign(brew, values);
-  for (const key of ['bean_parts', 'mill_burr'] as const) {
-    if (brew[key] === undefined) {
-      delete brew[key];
-    }
+  for (const key of keysOfNone(brew)) {
+    delete brew[key];
   }
 }
 
@@ -400,13 +425,14 @@ export function takenValue(
     case 'mill_feed':
     case 'mill_timer':
       return takenGrind(field, from, start, brew);
+    case 'target_weight':
+      return takenTarget(from, start, brew);
+    case 'brew_quantity':
+      return waterPrefilled(brew)
+        ? ofBrew(copiedValues(field, values, start.milliseconds))
+        : undefined;
     case 'vessel':
-      return start.entry === 'repeat'
-        ? ofBrew({ vessel: values.vessel })
-        : {
-            values: { vessel: start.vesselOf?.(method) ?? '' },
-            source: { rule: 'vessel-of-preparation' },
-          };
+      return takenVessel(from, start);
     case 'method_of_preparation_tool':
       return ofBrew({
         method_of_preparation_tools: values.method_of_preparation_tools.filter(
@@ -418,6 +444,52 @@ export function takenValue(
     default:
       return ofBrew(copiedValues(field, values, start.milliseconds));
   }
+}
+
+/** That of the brew that somebody has named, else that of the last with one. */
+function takenTarget(
+  { values, source, method }: EarlierBrew,
+  start: TakingBrew,
+  brew: Readonly<DraftValues>,
+): FoundValue | undefined {
+  return source.rule === 'repeated' || source.rule === 'chosen'
+    ? {
+        values: copiedValues('target_weight', values, start.milliseconds),
+        source,
+      }
+    : lastTarget({ ...brew, method_of_preparation: method }, start);
+}
+
+function takenVessel(
+  { values, source, method }: EarlierBrew,
+  { entry, vesselOf }: TakingBrew,
+): FoundValue {
+  return entry === 'repeat'
+    ? { values: { vessel: values.vessel }, source }
+    : {
+        values: { vessel: vesselOf?.(method) ?? '' },
+        source: { rule: 'vessel-of-preparation' },
+      };
+}
+
+/**
+ * The target of the newest brew that has one with this preparation, of the same bean before any
+ * other: a brew without a target says nothing of what somebody wants.
+ */
+export function lastTarget(
+  brew: Readonly<DraftValues>,
+  { index }: Pick<MillSources, 'index'>,
+): FoundValue | undefined {
+  const newest = newestWith(index().withTarget, {
+    group: beanAsGroup({ bean: brew.bean }),
+    preparation: brew.method_of_preparation,
+  });
+  return (
+    newest && {
+      values: copiedValues('target_weight', valuesOfBrew(newest.brew), true),
+      source: sourceOf(newest.brew, 'last-with-target'),
+    }
+  );
 }
 
 /**

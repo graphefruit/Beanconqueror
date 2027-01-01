@@ -330,6 +330,7 @@
     "BREW_DATA_MILL_BURR": "Mahlscheibe",
     "BREW_DATA_MILL_TIMER": "Mühlen Timer",
     "BREW_DATA_BREW_QUANTITY": "Wassermenge",
+    "BREW_DATA_TARGET_WEIGHT": "Ziel",
     "BREW_DATA_BEAN_TYPE": "Bohnensorte",
     "BREW_BEAN_PART_NONE": "Bohne nicht vorhanden",
     "BREW_BEAN_PART_NUMBER": "Bohne {{number}}",

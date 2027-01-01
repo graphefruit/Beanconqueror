@@ -26,6 +26,7 @@ export interface IOrderBrewParameter {
 
   after: {
     brew_quantity: number;
+    target_weight: number;
     coffee_type: number;
     coffee_concentration: number;
     rating: number;

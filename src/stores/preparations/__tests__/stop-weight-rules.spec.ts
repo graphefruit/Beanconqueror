@@ -97,6 +97,7 @@ describe('stopStart', () => {
   it('keeps what was chosen', () => {
     expect(stopStart({ stopWeightStart: 'fixed' })).toBe('fixed');
     expect(stopStart({ stopWeightStart: 'bean' })).toBe('bean');
+    expect(stopStart({ stopWeightStart: 'general' })).toBe('general');
   });
 
   it('starts from the last brew, as before, when nothing was stored', () => {

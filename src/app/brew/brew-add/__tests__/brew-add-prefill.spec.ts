@@ -80,12 +80,15 @@ const FIRST = {
 
 /**
  * The values of the brew before, by the switch that takes them over. The
- * accessories and the vessel depend on the preparation as well and have cases
+ * accessories, the vessel and the target depend on the preparation as well and have cases
  * of their own.
  */
 const BEFORE: Readonly<
   Record<
-    Exclude<Parameter, 'method_of_preparation_tool' | 'vessel'>,
+    Exclude<
+      Parameter,
+      'method_of_preparation_tool' | 'vessel' | 'target_weight'
+    >,
     Partial<IBrew>
   >
 > = {

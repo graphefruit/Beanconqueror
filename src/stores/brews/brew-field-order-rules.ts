@@ -42,6 +42,7 @@ const PARTS = {
   ],
   after: [
     'brew_quantity',
+    'target_weight',
     'coffee_type',
     'coffee_concentration',
     'rating',
@@ -94,6 +95,7 @@ export const BREW_FIELD_TOPIC: Readonly<
   pressure_profile: 'recipe',
   grind_weight: 'recipe',
   brew_quantity: 'recipe',
+  target_weight: 'recipe',
   brew_temperature: 'recipe',
   water: 'recipe',
   vessel: 'recipe',
@@ -129,6 +131,7 @@ export const DEFAULT_BREW_FIELD_ORDER: readonly BrewOrderField[] = [
   'pressure_profile',
   'grind_weight',
   'brew_quantity',
+  'target_weight',
   'brew_temperature',
   'water',
   'vessel',
@@ -163,10 +166,30 @@ export interface WrittenBrewOrder {
 }
 
 /**
- * A number that is missing or no whole number counts as 0. The bean feed is younger than the
- * stored orders: without a number it goes by that of the speed, which it then follows.
+ * The fields that are younger than the stored orders, each with the one that it follows where an
+ * order does not know it.
  */
-function numberOf(part: unknown, key: string): number {
+const NEWER: Readonly<Partial<Record<BrewOrderField, BrewOrderField>>> = {
+  mill_feed: 'mill_speed',
+  target_weight: 'brew_quantity',
+};
+const NEWER_FIELDS = Object.keys(NEWER) as readonly BrewOrderField[];
+
+/** `fields` with each of `newer` right behind the one that it follows, where that is in it. */
+function withNewer(
+  fields: readonly BrewOrderField[],
+  newer: readonly BrewOrderField[],
+): BrewOrderField[] {
+  return fields
+    .filter((key) => !newer.includes(key))
+    .flatMap((key) => [key, ...newer.filter((other) => NEWER[other] === key)]);
+}
+
+/**
+ * A number that is missing or no whole number counts as 0. A newer field without one goes by that
+ * of the field it follows.
+ */
+function numberOf(part: unknown, key: BrewOrderField): number {
   const value =
     part !== null && typeof part === 'object'
       ? (part as Record<string, unknown>)[key]
@@ -174,7 +197,8 @@ function numberOf(part: unknown, key: string): number {
   if (Number.isInteger(value)) {
     return value as number;
   }
-  return key === 'mill_feed' ? numberOf(part, 'mill_speed') : 0;
+  const follows = NEWER[key];
+  return follows ? numberOf(part, follows) : 0;
 }
 
 /** The fields of a part by their numbers; equal numbers keep the part's order. */
@@ -208,9 +232,8 @@ function matchesParts(
 
 /**
  * All fields in the order to show them: the stored flat list while it is
- * valid, fields it does not know yet at the end, but the bean feed behind the
- * speed of the grinder; otherwise the parts one
- * after the other, which is the order of the former sections.
+ * valid, fields it does not know yet at the end, but a newer one behind the
+ * field it follows; otherwise the parts one after the other, which is the order of the former sections.
  */
 export function readBrewFieldOrder(order: StoredBrewOrder): BrewOrderField[] {
   const parts = {
@@ -222,14 +245,14 @@ export function readBrewFieldOrder(order: StoredBrewOrder): BrewOrderField[] {
   if (!Array.isArray(order.fields)) {
     return all;
   }
-  const fields = knownFields(order.fields);
-  if (!matchesParts(fields, parts)) {
+  const stored = knownFields(order.fields);
+  if (!matchesParts(stored, parts)) {
     return all;
   }
-  const speedAt = fields.indexOf('mill_speed');
-  if (speedAt >= 0 && !fields.includes('mill_feed')) {
-    fields.splice(speedAt + 1, 0, 'mill_feed');
-  }
+  const fields = withNewer(
+    stored,
+    NEWER_FIELDS.filter((key) => !stored.includes(key)),
+  );
   const listed = new Set(fields);
   return [...fields, ...all.filter((key) => !listed.has(key))];
 }
@@ -317,8 +340,8 @@ export function newInstallBrewOrder(): WrittenBrewOrder {
 /**
  * `order` with its listed fields in the order of `listed`: a field the list
  * does not show keeps its place, so moving the shown ones never moves it. Only
- * the bean feed stays behind the speed of the grinder: the place written here
- * is where it is found once the list shows it.
+ * a newer one stays behind the field it follows: the place written here is
+ * where it is found once the list shows it.
  */
 export function withUnlistedInPlace(
   order: readonly BrewOrderField[],
@@ -327,10 +350,8 @@ export function withUnlistedInPlace(
   const shown = new Set(listed);
   let next = 0;
   const placed = order.map((key) => (shown.has(key) ? listed[next++] : key));
-  if (shown.has('mill_feed')) {
-    return placed;
-  }
-  return placed
-    .filter((key) => key !== 'mill_feed')
-    .flatMap((key) => (key === 'mill_speed' ? [key, 'mill_feed'] : [key]));
+  return withNewer(
+    placed,
+    NEWER_FIELDS.filter((key) => !shown.has(key)),
+  );
 }

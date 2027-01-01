@@ -105,6 +105,7 @@ const PRESET_ROWS: BrewParameterRows = {
   coffee_type: {},
   coffee_concentration: {},
   brew_quantity: { hints: ['BREW_DATA_BREW_QUANTITY_TOOLTIP'] },
+  target_weight: {},
   brew_beverage_quantity: {},
   tds: {},
   rating: {},

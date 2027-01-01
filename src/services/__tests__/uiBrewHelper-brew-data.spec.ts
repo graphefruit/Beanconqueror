@@ -435,6 +435,7 @@ describe('UIBrewHelper brew data', () => {
         'mill',
         'set_custom_brew_time',
         'set_last_coffee_brew',
+        'target_weight',
       ]);
       expect(stored(brew)).toEqual(stored(recordedBrew()));
     });

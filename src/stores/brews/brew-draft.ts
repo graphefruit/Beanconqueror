@@ -29,6 +29,8 @@ const KEYS = {
     'brew_temperature_time_milliseconds',
   ],
   brew_time: ['brew_time', 'brew_time_milliseconds'],
+  // Before the water, which a new brew only gets where it has no target.
+  target_weight: ['target_weight', 'target_ratio'],
   brew_quantity: ['brew_quantity', 'brew_quantity_type'],
   coffee_type: ['coffee_type'],
   coffee_concentration: ['coffee_concentration'],
@@ -84,6 +86,8 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
   brew_temperature_time_milliseconds: 0,
   brew_time: 0,
   brew_time_milliseconds: 0,
+  target_weight: 0,
+  target_ratio: 0,
   brew_quantity: 0,
   brew_quantity_type: 'GR' as BREW_QUANTITY_TYPES_ENUM,
   coffee_type: '',
@@ -107,7 +111,13 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
  * 'chosen' where the user has named the brew.
  */
 export interface BrewSource extends BrewRef {
-  readonly rule: 'repeated' | 'chosen' | BrewRule | PrefillRule;
+  readonly rule:
+    | 'repeated'
+    | 'chosen'
+    /** The newest brew that has a target, which can be another one than the last. */
+    | 'last-with-target'
+    | BrewRule
+    | PrefillRule;
 }
 
 export type PrefillSource =

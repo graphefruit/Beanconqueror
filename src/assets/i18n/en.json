@@ -330,6 +330,7 @@
     "BREW_DATA_MILL_BURR": "Burrs",
     "BREW_DATA_MILL_TIMER": "Grind Time",
     "BREW_DATA_BREW_QUANTITY": "Amount of water",
+    "BREW_DATA_TARGET_WEIGHT": "Target",
     "BREW_DATA_BEAN_TYPE": "Bean Type",
     "BREW_BEAN_PART_NONE": "Bean not available",
     "BREW_BEAN_PART_NUMBER": "Bean {{number}}",

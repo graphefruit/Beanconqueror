@@ -1,8 +1,10 @@
 import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
+import { storedNumber } from '../../classes/storedFields';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { enteredGrind } from '../mills/last-grind';
 import type { StoredBrew } from './brew-overview-rules';
+import { hasReminders } from './reminder-rules';
 
 /**
  * Where a new brew finds its values: the newest brew and the newest grind
@@ -44,6 +46,14 @@ export interface BeanGrindValues extends GrindValues {
   readonly brews: readonly DatedBrew[];
 }
 
+/** The newest brews with something that not every brew has. */
+export interface NewestBrews {
+  /** By the uuid of the preparation. */
+  readonly byPreparation: ReadonlyMap<string, DatedBrew>;
+  /** By group and preparation, see `groupKey`. */
+  readonly byGroupPreparation: ReadonlyMap<string, DatedBrew>;
+}
+
 /** A stored brew with its time in unix seconds; 0 without one. */
 export interface DatedBrew {
   readonly brew: StoredBrew;
@@ -65,6 +75,9 @@ export interface PrefillIndex {
   readonly byPreparation: ReadonlyMap<string, DatedBrew>;
   /** The same per group and preparation, see `groupKey`. */
   readonly byGroupPreparation: ReadonlyMap<string, DatedBrew>;
+  /** The newest with a target, and with reminders, also where all of these are off. */
+  readonly withTarget: NewestBrews;
+  readonly withReminders: NewestBrews;
   /** The newest brew made with each kind of machine. */
   readonly byMachine: ReadonlyMap<PreparationDeviceType, DatedBrew>;
   /** Newest value of each field per grinder, burrs and preparation. */
@@ -73,8 +86,15 @@ export interface PrefillIndex {
   readonly byGroupMillPreparation: ReadonlyMap<string, BeanGrindValues>;
 }
 
+interface FillingBrews extends NewestBrews {
+  readonly byPreparation: Map<string, DatedBrew>;
+  readonly byGroupPreparation: Map<string, DatedBrew>;
+}
+
 /** An index while the pass over the brews fills it. */
 interface Filling extends PrefillIndex {
+  readonly withTarget: FillingBrews;
+  readonly withReminders: FillingBrews;
   newest?: DatedBrew;
   readonly byPreparation: Map<string, DatedBrew>;
   readonly byGroupPreparation: Map<string, DatedBrew>;
@@ -241,6 +261,23 @@ function setNewer<K>(map: Map<K, DatedBrew>, key: K, dated: DatedBrew): void {
   }
 }
 
+function setNewest(
+  brews: FillingBrews,
+  dated: DatedBrew,
+  preparation: string,
+  group: string,
+): void {
+  setNewer(brews.byPreparation, preparation, dated);
+  if (group !== '') {
+    setNewer(brews.byGroupPreparation, groupKey(group, preparation), dated);
+  }
+}
+
+const noBrews = (): FillingBrews => ({
+  byPreparation: new Map(),
+  byGroupPreparation: new Map(),
+});
+
 function addBrew(
   index: Filling,
   { brew, made, preparation, group }: ReadBrew,
@@ -249,9 +286,13 @@ function addBrew(
   if (!index.newest || dated.at > index.newest.at) {
     index.newest = dated;
   }
-  setNewer(index.byPreparation, preparation, dated);
-  if (group !== '') {
-    setNewer(index.byGroupPreparation, groupKey(group, preparation), dated);
+  setNewest(index, dated, preparation, group);
+  // Few brews have one of these.
+  if (storedNumber(brew['target_weight']) > 0) {
+    setNewest(index.withTarget, dated, preparation, group);
+  }
+  if (hasReminders(brew['reminders'])) {
+    setNewest(index.withReminders, dated, preparation, group);
   }
   const machine = (
     field(brew, 'preparationDeviceBrew', null) as {
@@ -279,8 +320,9 @@ export function prefillIndex(
   groupOf: GroupOf = beanAsGroup,
 ): PrefillIndex {
   const index: Filling = {
-    byPreparation: new Map(),
-    byGroupPreparation: new Map(),
+    ...noBrews(),
+    withTarget: noBrews(),
+    withReminders: noBrews(),
     byMachine: new Map(),
     byMillPreparation: new Map(),
     byGroupMillPreparation: new Map(),
