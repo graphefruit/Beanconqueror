@@ -1,3 +1,5 @@
+import { isEqual } from 'lodash';
+
 import type { MachineParams } from '../../app/brew/machines/machine-face';
 import type { ClockTime } from '../../brew-session/rules/timer-status';
 import { positiveDecimal } from '../core/number-text';
@@ -221,15 +223,29 @@ export function withWebhookGrams(entry: BrewEntry, grams: number): BrewEntry {
   return { ...entry, webhookGrams: grams > 0 ? grams : undefined };
 }
 
-/** The weight to be had for the machine in the place of one that was typed. */
+/**
+ * The weight to be had for the machine in the place of one that was typed. Beside the last choice
+ * it is a suggestion like that for a field, and goes back with that.
+ */
 export function withStartStopTaken(
   held: HeldEntry,
   sources: HeldSources,
 ): NextHeld {
   const { entry } = held;
+  const next = withStartStop(entry, askedFor(held, entry.draft, sources));
+  const { machine, stopFrom, changed } = next;
+  const isOfChoice = changed && isEqual(entry.machine, changed.after.machine);
   return withEntry(
     held,
-    withStartStop(entry, askedFor(held, entry.draft, sources)),
+    isOfChoice
+      ? {
+          ...next,
+          changed: {
+            ...changed,
+            after: { ...changed.after, machine, stopFrom },
+          },
+        }
+      : next,
   );
 }
 

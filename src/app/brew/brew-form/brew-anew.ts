@@ -3,6 +3,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injectable,
   untracked,
 } from '@angular/core';
 
@@ -15,13 +16,15 @@ import { BrewDrafts } from './brew-drafts';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BREW_SESSION } from './brew-form-session';
+import { formFoot } from './form-foot';
 import { KeptDraft } from './kept-draft';
 
 /**
  * Gives the brew of a form up for a new one, without leaving the form. It can be had back as long
  * as its message stands, which goes on over the list where the form closes meanwhile, and which is
- * over with the tap on "Start". Made in the injection context of the page.
+ * over with the tap on "Start".
  */
+@Injectable()
 export class BrewAnew {
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -51,7 +54,7 @@ export class BrewAnew {
     this.draft.drop(brew.entry.uuid);
     const isWanted = await this.drafts.tellDiscarded({
       until: this.destroyRef,
-      above: this.foot(),
+      above: formFoot(this.page),
     });
     if (isWanted) {
       if (!this.takeBack(draft)) {
@@ -83,11 +86,7 @@ export class BrewAnew {
     if (draft && this.isOpen(draft)) {
       this.draft.keep(draft);
     }
-    this.drafts.tellBack({ above: this.foot() });
+    this.drafts.tellBack({ above: formFoot(this.page) });
     return true;
-  }
-
-  private foot(): HTMLElement | undefined {
-    return this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined;
   }
 }

@@ -8,7 +8,11 @@ interface Message extends Pick<FootMessage, 'above' | 'key'> {
 
 type Messages = Pick<
   UIToast,
-  'showInfoToast' | 'showActionToast' | 'showUndoToast' | 'closeToast'
+  | 'showInfoToast'
+  | 'showNoteToast'
+  | 'showActionToast'
+  | 'showUndoToast'
+  | 'closeToast'
 >;
 
 /**
@@ -27,7 +31,9 @@ export class ShownMessages implements Messages {
 
   /** What each of them leaves free; undefined for the "+" of the list. */
   public get above(): (HTMLElement | undefined)[] {
-    return this.shown.map(({ above }) => above);
+    return this.shown.map(({ above }) =>
+      typeof above === 'function' ? above() : above,
+    );
   }
 
   public tap(button: string): Promise<void> {
@@ -48,6 +54,13 @@ export class ShownMessages implements Messages {
 
   public showInfoToast(
     ...[text, , , at]: Parameters<UIToast['showInfoToast']>
+  ): Promise<void> {
+    void this.show(text, undefined, at);
+    return Promise.resolve();
+  }
+
+  public showNoteToast(
+    ...[text, , at]: Parameters<UIToast['showNoteToast']>
   ): Promise<void> {
     void this.show(text, undefined, at);
     return Promise.resolve();

@@ -22,6 +22,8 @@ import type {
   InSession,
   NextHeld,
 } from '../../../stores/brews/brew-entry-held';
+import { changeFacts } from '../../../stores/brews/brew-entry-held-change-rules';
+import { isUntold } from '../../../stores/brews/brew-entry-held-choice-rules';
 import {
   afterEvent,
   keptAt,
@@ -46,11 +48,17 @@ import {
   planOf,
   withClocks,
 } from '../../../stores/brews/brew-entry-save-rules';
+import type { EquipmentSources } from '../../../stores/brews/brew-equipment-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import type {
   EditedBrew,
   NewBrew,
 } from '../../../stores/brews/brew-save-runner';
+import { stopAt } from '../../../stores/brews/brew-target-rules';
+import type {
+  BrewMoment,
+  ChangeFacts,
+} from '../../../stores/brews/changed-value-rules';
 import { withShotTime } from '../../../stores/brews/shot-import-rules';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewFormSources } from './brew-form-sources';
@@ -114,6 +122,8 @@ export class BrewEntryState {
   public readonly keptAt = computed(() => this.now().keptAt);
   /** What the brew was to begin with at its machine is not there any more. */
   public readonly isChoiceGone = computed(() => this.now().isChoiceGone);
+  /** Nobody has been told yet what the last bean, method, grinder or source has changed. */
+  public readonly isUntold = computed(() => isUntold(this.now()));
   /** What a brew with this method and grinder is asked for, see `shownFields()`. */
   public readonly fields = computed(() =>
     withShotTime(
@@ -137,6 +147,13 @@ export class BrewEntryState {
   public readonly target = computed(() =>
     targetOfHeld(this.now(), this.asked()),
   );
+  /** The grams that stop it, see `stopAt()`. */
+  public readonly stop = computed(() => stopAt(this.entry(), this.asked()));
+  /** Somebody has set these since the last choice. */
+  public readonly isStopSetSince = computed(() => {
+    const { changed } = this.entry();
+    return !!changed && stopAt(changed.after, this.asked()) !== this.stop();
+  });
   /** The grind sizes that the keys for finer and coarser lead to, as they are stored. */
   public readonly steps = computed(() => ({
     finer: stepOf(this.now(), -1, this.asked())?.grind,
@@ -186,6 +203,15 @@ export class BrewEntryState {
     return session
       ? { ...session.measured(), time: session.clock.now() }
       : NO_SHOT;
+  }
+
+  /** What the last choice is told from; `now` is what the form shows of the brew. */
+  public changeFacts(
+    now: BrewMoment,
+    equipment: EquipmentSources,
+  ): ChangeFacts | undefined {
+    const sources = { ...this.asked(), equipment };
+    return changeFacts(this.now(), this.measured(), now, sources);
   }
 
   /** Runs a rule on the brew. False where it does not hold now, or the session refuses. */

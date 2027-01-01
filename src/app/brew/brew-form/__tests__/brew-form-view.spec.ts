@@ -6,6 +6,7 @@ import {
   typeKeys,
 } from '../../../../components/ui/select-on-focus/__tests__/tap-field';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
+import { sentenceText } from '../../../../interfaces/i18n/sentence';
 import {
   brewAt,
   BREWS,
@@ -89,11 +90,24 @@ describe('what the parts of the form are given', () => {
 
     form.get(BrewEntryEditor).chooseBean('brazil');
     expect(cards()[0]).toBe('changed');
-    expect(view.changed()?.text).toBe('Grind Setting');
+    expect(sentenceText(view.changed().text)).toBe('Bean brazil: 1 new value');
 
     form.session.start();
     expect(cards()).not.toContain('changed');
     expect(view.isLocked()).toBeTrue();
+  });
+
+  it('marks what a choice has brought along only once somebody was told of it', async () => {
+    const view = await opened('espresso');
+    const editor = form.get(BrewEntryEditor);
+    const mill = () => [view.mill().name, view.mill().fresh];
+    expect(mill()).toEqual(['niche', false]);
+
+    editor.chooseMethod('v60');
+    expect(mill()).toEqual(['comandante', false]);
+
+    editor.choiceTold();
+    expect(mill()).toEqual(['comandante', true]);
   });
 
   it('is no way to the fields of the method while the brew is under way', async () => {

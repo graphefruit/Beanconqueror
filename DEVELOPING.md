@@ -282,7 +282,9 @@ play count as connected.
 A new part of the form is a component with data as its inputs and `told` as its output, the rule
 that makes this data in a file beside it, one line in `BrewFormView` and its place in
 `brew-form.component.html`. A new sheet is a name in `BrewSheet`, a file in `src/app/brew/sheets/`
-that exports `open`, and one line in `brew-form-sheets.ts`. A spec has the whole form on a stand-in
+that exports `open`, and one line in `brew-form-sheets.ts`. A chooser only tells `BrewEntryEditor`
+what was chosen: once it has closed, what that has changed is shown by itself. Whatever chooses
+without a sheet calls `BrewFormSheets.tellOfChoice()`. A spec has the whole form on a stand-in
 for its session with `OpenedForm`, and its brew alone with `HeldBrew`
 (`src/app/brew/brew-form/__tests__/`). What is stored of a brew, and what follows, is tested with
 the storages of the app: `new BrewSaveHarness(NewBrewForm)` has the new form in any build, on a
@@ -1393,6 +1395,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Keys at the foot of a sheet, a line above while more lies below          | `app-sheet-keys`: `keys`, `below`, `pressed`                           | `src/components/ui/sheet-keys/`                               |
 | The same line below its head or its search while more lies above         | `app-sheet-edge`, first in its `ion-content` or in its menu            | `src/components/ui/sheet-edge/`                               |
 | Open a sheet with a long choice at the value chosen                      | `openAtChosen()`                                                       | `src/components/ui/sheet/open-at-chosen.ts`                   |
+| A sheet that closes once there is nothing to choose any more             | `openSheet()` with `end`; in the form of a brew `untilBegun()`         | `src/components/ui/sheet/`, `src/app/brew/sheets/`            |
 | A number on a sign in a head, such as how many filters are set           | `app-header-button` with `count`, `app-sheet-head` with `actionCount`  | `src/theme/_count-badge.scss`                                 |
 | The symbol of "Share" in a head or a sheet of actions                    | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end       | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
@@ -1401,6 +1404,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The dark head: each header but those of sheets, what goes on below it    | of itself (`_on-head.scss`); `.bq-on-head`                             | `src/theme/bq-tokens.scss`                                    |
 | The bar at the top of a page: title, a line below it that leads on       | `app-header` with `start`, `rolled`; `app-head-line`                   | `src/components/header/`                                      |
 | Whether what the head has below its bar has rolled away under it         | `rollsAwayUnderBar()` there, `headBelowBar()` in the bar               | `src/components/header/rolling-heads.ts`                      |
+| Sentences within one another or behind each other, an arrow unheard      | `sentenceOf()`, `joinedSentence()`; a part `{ sign }`                  | `src/interfaces/i18n/sentence.ts`                             |
 | The screen stays on as long as a page is open and wants it               | `injectScreenOn()`                                                     | `src/app/brew/screen-on.ts`                                   |
 | The bar at the foot of the new brew form and its live view               | `barOf()`, `sessionActionOf()`; `app-brew-bar` with `round`            | `src/stores/brews/brew-bar-rules.ts`                          |
 | A tick on the key that has saved something, in the place of its word     | mixins `word`, `tick`, `movement`                                      | `src/theme/_done-tick.scss`                                   |
@@ -1415,6 +1419,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`; `icon`, `warn`         | `src/components/ui/choice-row/`                               |
 | A device as a row: name, state, one button; in a sheet its value, too    | `app-device-row`, in the list of a sheet `flush` with `[bqValue]`      | `src/components/ui/device-row/`                               |
 | Something to know in a line of a card, or a message, up to two keys      | `app-note-line` (`actions`, `acted`; `opens`; `inverted`, a message)   | `src/components/brews/note-line/`                             |
+| The same in fewer words where its line has less room                     | `app-note-line` with `shorter`                                         | `src/components/brews/note-line/`                             |
 | Pick a bean, grinder, preparation, vessel … in the form of a brew        | `EntityChooser.choose()`                                               | `src/services/entity-chooser.ts`                              |
 | The same in the older form: a field with its names                       | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
 | Ticks, chosen row and result of an equipment chooser                     | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |

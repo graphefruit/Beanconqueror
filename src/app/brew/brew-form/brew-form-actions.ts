@@ -7,6 +7,7 @@ import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSheets } from './brew-form-sheets';
+import { ChoiceUndo } from './choice-undo';
 import { DeviceKeys } from './device-keys';
 import { LiveLayer } from './live-layer';
 import { ProfileLink } from './profile-link';
@@ -27,6 +28,7 @@ export class BrewFormActions {
   private readonly session = inject(BREW_SESSION);
   private readonly editor = inject(BrewEntryEditor);
   private readonly sheets = inject(BrewFormSheets);
+  private readonly choice = inject(ChoiceUndo);
   private readonly takes = inject(ValueTakes);
   private readonly devices = inject(DeviceKeys);
   private readonly profile = inject(ProfileLink);
@@ -41,12 +43,15 @@ export class BrewFormActions {
     target: ({ text }) => this.editor.setTarget(text),
     step: ({ by }) => this.takes.step(by),
     open: ({ sheet, field, bean }) => this.sheets.open(sheet, { field, bean }),
-    removeBean: ({ bean }) => this.editor.removeBean(bean),
+    removeBean: ({ bean }) => {
+      this.editor.removeBean(bean);
+      return this.sheets.tellOfChoice();
+    },
     clock: ({ field, press }) => this.editor.pressClock(field, press),
     press: ({ action }) => this.session.press(action),
     device: (told) => this.devices.press(told),
     cups: ({ one }) => this.editor.setOneOfTwoCups(one),
-    undo: () => this.editor.undoChoice(),
+    undo: () => this.choice.undo(),
     save: () => this.saving.save(),
     close: () => this.duties.leave(),
     live: () => this.live.open(),

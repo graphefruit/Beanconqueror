@@ -2,12 +2,14 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import moment from 'moment';
 
+import type { Measured } from '../../../brew-session/brew-session';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
 import { openOne, storedOne } from '../../../stores/brews/brew-choice-rules';
 import { grindChoice } from '../../../stores/brews/brew-draft-mill-rules';
+import type { BrewEntry } from '../../../stores/brews/brew-entry';
 import { workedOut } from '../../../stores/brews/brew-entry-save-rules';
 import {
   beanOfGrind,
@@ -17,8 +19,13 @@ import {
   equipmentNames,
   fieldsWithoutChoice,
   grinderOfGrind,
+  type EquipmentSources,
 } from '../../../stores/brews/brew-equipment-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
+import {
+  momentWith,
+  type BrewMoment,
+} from '../../../stores/brews/changed-value-rules';
 import type {
   FieldViewFacts,
   FieldWords,
@@ -90,15 +97,19 @@ export class BrewFormFacts {
     });
   });
 
-  private readonly equipment = computed(() => {
+  /** Where the names of what is chosen are looked up. */
+  public readonly equipmentSources = computed<EquipmentSources>(() => {
     const { methods, mills } = this.stored.choice();
-    const { draft, stored, at } = this.brew.entry();
-    const sources = {
+    return {
       methods,
       mills,
       ...this.stored.equipment(),
       words: this.dayWords(),
     };
+  });
+  private readonly equipment = computed(() => {
+    const { draft, stored, at } = this.brew.entry();
+    const sources = this.equipmentSources();
     return {
       chosen: equipmentNames(draft.values, at, sources),
       nothingToChoose: fieldsWithoutChoice(draft.values, !!stored, sources),
@@ -159,6 +170,7 @@ export class BrewFormFacts {
     const grindFor = this.grindFor();
     return {
       entry: this.brew.entry(),
+      isUntold: this.brew.isUntold(),
       shown,
       fields: this.brew.fields(),
       state: this.session.state(),
@@ -173,4 +185,14 @@ export class BrewFormFacts {
       inReach: this.devices.inReach(),
     };
   });
+
+  /** The same with another entry of the brew, such as the one before its shot was thrown away. */
+  public momentOf(entry: BrewEntry, measured: Measured): BrewMoment {
+    return momentWith(
+      entry,
+      measured,
+      { facts: this.now(), words: this.words() },
+      { choice: this.stored.choice(), equipment: this.equipmentSources() },
+    );
+  }
 }

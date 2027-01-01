@@ -4,19 +4,19 @@ import { IonModalToken } from '@ionic/angular';
 
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import { injectScreenOn } from '../screen-on';
-import { BrewAnew } from './brew-anew';
 import { BREW_FORM_MODE } from './brew-form-mode';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
 import { DoubleTap } from './double-tap';
+import { injectResetMessage } from './reset-message';
 import { injectWebhookLesson } from './webhook-lesson';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
  * on leaving, the place, the screen, which stays on in a brew and by the settings all the time,
- * the double tap and the lesson of the webhook.
+ * the double tap, the lesson of the webhook, and the message of a shot that was thrown away.
  */
 @Injectable()
 export class BrewDuties {
@@ -24,7 +24,6 @@ export class BrewDuties {
   private readonly mode = inject(BREW_FORM_MODE);
   private readonly place = inject(BrewPlace);
   private readonly leaving = new BrewLeaving();
-  private readonly anew = new BrewAnew();
   private readonly doubleTap = new DoubleTap();
 
   constructor() {
@@ -32,6 +31,7 @@ export class BrewDuties {
     const { state } = inject(BREW_SESSION);
     injectScreenOn(() => settings().wake_lock || isUnderWay(state()));
     injectWebhookLesson();
+    injectResetMessage();
   }
 
   /** The page is open and its brew is there. */
@@ -61,10 +61,5 @@ export class BrewDuties {
    */
   public leaveFor(open: () => unknown): Promise<boolean> {
     return this.leaving.leaveFor(open);
-  }
-
-  /** "Start anew": the brew gives way to a new one, and only a message can bring it back. */
-  public beginAnew(): Promise<void> {
-    return this.anew.begin();
   }
 }

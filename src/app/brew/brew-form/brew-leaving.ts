@@ -25,8 +25,8 @@ import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
-import { BrewFormSheets } from './brew-form-sheets';
 import { BrewFormSources } from './brew-form-sources';
+import { injectBarInUse } from './form-foot';
 import { KeptDraft } from './kept-draft';
 import { questionOf } from './leave-words';
 import { LiveLayer } from './live-layer';
@@ -54,7 +54,7 @@ export class BrewLeaving {
   private readonly draft = inject(KeptDraft);
   private readonly drafts = inject(BrewDrafts);
   private readonly live = inject(LiveLayer);
-  private readonly sheets = inject(BrewFormSheets);
+  private readonly barInUse = injectBarInUse();
 
   private readonly guard = injectDiscardGuard({
     beforehand: () => this.settle(),
@@ -174,7 +174,7 @@ export class BrewLeaving {
       {
         tablet: this.tablet(),
         end: over.signal,
-        above: this.sheets.barInUse(),
+        above: this.barInUse(),
       },
     );
     watch.destroy();

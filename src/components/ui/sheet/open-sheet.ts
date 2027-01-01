@@ -37,6 +37,11 @@ export interface SheetOptions {
    * upper edge, and tap, Tab and screen reader reach it, but nothing else that lies behind.
    */
   readonly above?: HTMLElement;
+  /**
+   * Aborted once there is nothing to choose any more, as a scale has begun the brew: the sheet
+   * closes then as if somebody had closed it.
+   */
+  readonly end?: AbortSignal;
 }
 
 /**
@@ -81,7 +86,13 @@ export async function openSheet<T>(
   } else if (options.focus) {
     focusTarget(modal.querySelector<HTMLElement>('[data-sr-focus]'));
   }
+  const close = () => void modal.dismiss(undefined, 'cancel');
+  if (options.end?.aborted) {
+    close();
+  }
+  options.end?.addEventListener('abort', close);
   const { data, role } = await modal.onWillDismiss<T>();
+  options.end?.removeEventListener('abort', close);
   return { data, role };
 }
 

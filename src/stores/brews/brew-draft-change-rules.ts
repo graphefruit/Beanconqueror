@@ -1,7 +1,16 @@
-import { difference, intersection, isEqual, omit, pick } from 'lodash';
+import {
+  difference,
+  intersection,
+  isEqual,
+  omit,
+  partition,
+  pick,
+} from 'lodash';
 
+import type { BeanPartWeight } from './brew-bean-form-rules';
 import {
   BrewDraft,
+  BrewSource,
   DRAFT_FIELDS,
   DRAFT_KEYS,
   DraftChange,
@@ -40,7 +49,7 @@ import {
   valuesOfBrew,
 } from './brew-draft-rules';
 import { beanAsGroup, GrindField } from './brew-prefill-index';
-import { newestWith } from './prefill-rules';
+import { FoundBrew, newestWith } from './prefill-rules';
 
 /**
  * What follows when bean, preparation or grinder of a brew change, or the
@@ -83,23 +92,42 @@ const NOT_OF_RECIPE: ReadonlySet<DraftField> = new Set<DraftField>([
   ...GRIND_FIELDS,
 ]);
 
-/** The grind size follows the bean; dose and temperature stay. */
+/** The beans of a brew; several bring their weights along, which somebody has entered. */
+export type ChosenBeans = Pick<DraftValues, 'bean' | 'bean_parts'> &
+  Partial<Pick<DraftValues, BeanPartWeight>>;
+
+const WEIGHTS: readonly BeanPartWeight[] = ['grind_weight', 'bean_weight_in'];
+
+/** The grind size follows the first bean; temperature and dose stay, but for the weights of several. */
 export function changeBean(
   draft: BrewDraft,
-  beans: Pick<DraftValues, 'bean' | 'bean_parts'>,
+  beans: ChosenBeans,
   sources: ChangeSources,
 ): BrewDraft {
   const chosen = { bean_parts: undefined, ...beans };
   const grindFollows =
+    beans.bean !== draft.values.bean &&
     follows(draft) &&
     sources.shows('grind_size') &&
     sources.fills('grind_size');
-  return changed(
+  const next = changed(
     draft,
     'bean_type',
     chosen,
     grindFollows ? grindOffers(draft, chosen, ['grind_size'], sources) : [],
   );
+  // Nobody has entered the 0 of a bean that has no weight yet.
+  const [none, weighed] = partition(
+    WEIGHTS.filter((field) => field in beans),
+    (field) => isEmpty(field, next.values),
+  );
+  return {
+    ...next,
+    origins: {
+      ...omit(next.origins, none),
+      ...Object.fromEntries(weighed.map((field) => [field, { kind: 'own' }])),
+    },
+  };
 }
 
 /** Grind size, speed and timer follow grinder and burrs. */
@@ -139,10 +167,12 @@ export function changePreparation(
       draft,
     );
   }
+  const newest =
+    draft.entry === 'new' ? newestOf(draft, uuid, sources) : undefined;
   const recipe =
-    draft.entry === 'new' ? recipeOffers(draft, uuid, sources) : [];
+    draft.entry === 'new' ? recipeOffers(draft, newest, sources) : [];
   const mill = recipe.find(({ field }) => field === 'mill')?.found?.values;
-  return changed(
+  const next = changed(
     draft,
     'method_of_preparation',
     chosen,
@@ -159,6 +189,23 @@ export function changePreparation(
     ],
     hidden(draft, sources.shows),
   );
+  return newest && recipe.length > 0
+    ? lookedUpIn(next, sourceOf(newest.brew, newest.rule))
+    : next;
+}
+
+/** The brew that a new one takes its recipe from with another preparation. */
+function newestOf(
+  { values }: BrewDraft,
+  preparation: string,
+  { index }: MillSources,
+): FoundBrew | undefined {
+  const group = beanAsGroup({ bean: values.bean });
+  return newestWith(index(), { group, preparation });
+}
+
+function lookedUpIn(draft: BrewDraft, from: BrewSource): BrewDraft {
+  return { ...draft, change: { ...draft.change, from } };
 }
 
 /** Fields that follow another earlier brew in a way of their own, or never. */
@@ -202,7 +249,7 @@ export function changeSource(
     const found = takenValue(field, from, taking, values);
     return isEmpty(field, found.values) ? { field } : { field, found };
   });
-  return mill
+  const next = mill
     ? changed(
         draft,
         'source',
@@ -211,6 +258,7 @@ export function changeSource(
         hiddenOfGrinder(draft, sources.shows),
       )
     : changed(draft, 'source', {}, others);
+  return lookedUpIn(next, from.source);
 }
 
 /** The grinder of the earlier brew, when it is another one or has other burrs. */
@@ -306,14 +354,10 @@ function grindOffers(
 
 function recipeOffers(
   draft: BrewDraft,
-  uuid: string,
+  newest: FoundBrew | undefined,
   sources: PreparationSources,
 ): Offer[] {
-  const { index, fills, milliseconds } = sources;
-  const newest = newestWith(index(), {
-    group: beanAsGroup({ bean: draft.values.bean }),
-    preparation: uuid,
-  });
+  const { fills, milliseconds } = sources;
   const earlier = valuesOfBrew(newest?.brew ?? {});
   const offer = (field: DraftField, values: Partial<DraftValues>): Offer => ({
     field,
@@ -600,15 +644,15 @@ export function takeSuggestion(draft: BrewDraft, field: DraftField): BrewDraft {
  * The draft before its last change, with the change before that one. What was
  * entered since stays, unless it belongs to the choice that goes: the grind
  * size, the accessories of a preparation and what only its form `shows`; or to
- * the parts of several beans that come back. A brew that has started stays as
- * it is.
+ * the parts of several beans that come back. A choice from before the start
+ * stays, one that was put right since can be taken back.
  */
 export function undoChange(
   draft: BrewDraft,
   shows: ChangeSources['shows'],
 ): BrewDraft {
   const { change } = draft;
-  if (!change || draft.brewed) {
+  if (!change || (draft.brewed && !change.before.brewed)) {
     return draft;
   }
   const goes = hidden(draft, shows);

@@ -60,5 +60,6 @@ export class SheetKeysComponent<Press extends string = string> {
   public readonly answers = input<string>();
   public readonly pressed = output<Press>();
 
-  protected readonly isAtEnd = isInSight(this.below);
+  /** Nothing of the content lies below them. */
+  public readonly isAtEnd = isInSight(this.below);
 }

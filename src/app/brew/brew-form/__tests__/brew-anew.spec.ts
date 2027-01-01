@@ -5,7 +5,7 @@ import type { KeptEntry } from '../../../../stores/brews/brew-entry-open-rules';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { shotOf } from '../../../../test-utils/stand-in-session';
 import { tap } from '../../../../test-utils/tap';
-import { BrewDuties } from '../brew-duties';
+import { BrewAnew } from '../brew-anew';
 import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormActions } from '../brew-form-actions';
 import { BrewNewPage } from '../brew-new.page';
@@ -38,7 +38,7 @@ describe('a brew that is begun anew in its form', () => {
     form.get(BrewFormActions).run({ do: 'photos' });
   };
   const beginAnew = async () => {
-    void form.get(BrewDuties).beginAnew();
+    void form.get(BrewAnew).begin();
     await heard();
   };
   /** This brew waits as the draft as well, as after "+" with one. */

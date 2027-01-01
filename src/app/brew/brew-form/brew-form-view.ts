@@ -20,13 +20,13 @@ import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
 import type { MachineFacts } from '../machines/machine-face';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
+import { BrewFormChange } from './brew-form-change';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSave } from './brew-form-save';
 import { BrewFormSources } from './brew-form-sources';
 import type { BeanOfBlend } from './cards/bean-of-blend';
 import { cardViews, workedOutIn } from './cards/card-views';
-import { changedView } from './cards/changed-view';
 import { webhookLine } from './cards/webhook-line';
 import { FormTyping } from './form-typing';
 import { headLine } from './head-line';
@@ -54,6 +54,7 @@ import { ValueTakes } from './value-takes';
 export class BrewFormView {
   private readonly brew = inject(BrewEntryState);
   private readonly facts = inject(BrewFormFacts);
+  private readonly lastChange = inject(BrewFormChange);
   private readonly devices = inject(BrewFormDevices);
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
@@ -62,7 +63,10 @@ export class BrewFormView {
   private readonly saving = inject(BrewFormSave);
 
   private readonly values = computed(() => this.brew.entry().draft.values);
-  private readonly change = computed(() => this.brew.entry().draft.change);
+  /** What it has changed is marked once somebody has been told of it. */
+  private readonly change = computed(() =>
+    this.brew.isUntold() ? undefined : this.brew.entry().draft.change,
+  );
   private readonly phase = computed(() => this.facts.now().state.phase);
 
   /** Of all the fields that the brew has, in their order. */
@@ -133,7 +137,8 @@ export class BrewFormView {
       phase: this.placedFor(),
       target: this.brew.target(),
       stop: this.stopOf(entry),
-      isStopFresh: isStopFresh(entry, (one) => this.stopOf(one)),
+      isStopFresh:
+        !this.brew.isUntold() && isStopFresh(entry, (one) => this.stopOf(one)),
       isWeighed: sources.weight !== null,
       scaleAnswer: this.takes.scaleAnswer(),
       isFirstBrew: this.stored.choice().index().newest === undefined,
@@ -218,11 +223,7 @@ export class BrewFormView {
     machineView(this.brew.entry(), this.machineFacts(), this.devices.words()),
   );
   public readonly webhook = this.shown(webhookLine);
-  public readonly changed = this.shown(() =>
-    this.phase() === 'before'
-      ? changedView(this.change(), this.facts.words())
-      : undefined,
-  );
+  public readonly changed = this.shown(() => this.lastChange.told()?.line);
 
   public readonly cards = this.shown(() => {
     const { stored, recordedAnew, at } = this.brew.entry();
