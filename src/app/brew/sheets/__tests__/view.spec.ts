@@ -77,6 +77,31 @@ describe('the sheet "View" of a brew', () => {
     expect(more().map(({ text }) => text)).toContain('1.30');
   });
 
+  it('has them as they are now also before the brew, when no clock runs', async () => {
+    const live = form.get(BrewFormLive);
+    form.session.sources.set(sourcesWith({ scale: true, thermometer: true }));
+    await form.drawn();
+    const every = spyOn(window, 'setInterval').and.callThrough();
+    const ends = spyOn(window, 'clearInterval').and.callThrough();
+    const { more } = await open();
+    const [looksAgain, pause] = every.calls.mostRecent().args as [
+      () => void,
+      number,
+    ];
+    expect(pause).toBe(1000);
+    // It is closed at once here, where nobody asks anything.
+    expect(ends).toHaveBeenCalledWith(every.calls.mostRecent().returnValue);
+
+    live.room.set(0);
+    const texts = () => more().map(({ text }) => text);
+    form.session.send({ weight: 0, temperature: 80 });
+    expect(texts()).toContain('80.0');
+    form.session.send({ temperature: 93 });
+    expect(texts()).toContain('80.0');
+    looksAgain();
+    expect(texts()).toContain('93.0');
+  });
+
   it('puts the numbers away, for the brews to come as well', async () => {
     const controls = await open();
     expect(controls.graphOnly()).toBeFalse();
@@ -123,6 +148,12 @@ describe('the sheet "View" of a brew', () => {
     await form.drawn();
     expect(form.all('.camera').length).toBe(1);
     expect(stop).not.toHaveBeenCalled();
+
+    // The clock alone has no place for it, and nothing that switches it off.
+    form.session.sources.set(sourcesWith({}));
+    await form.drawn();
+    expect(stop).toHaveBeenCalled();
+    stop.calls.reset();
 
     await run({ do: 'press', action: 'start' });
     form.get(LiveLayer).close();

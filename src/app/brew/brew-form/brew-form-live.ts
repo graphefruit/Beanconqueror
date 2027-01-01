@@ -76,9 +76,11 @@ export class BrewFormLive {
       room: this.room(),
     }),
   );
+  private readonly looks = signal(0);
   /** What finds none, for the sheet "View": worked out each second while somebody has that open. */
   public readonly more = computed(() => {
     this.session.clock.seconds();
+    this.looks();
     return moreValues(this.layout().more, this.session.readings.latest(), {
       sources: this.session.sources(),
       text: this.text,
@@ -87,6 +89,11 @@ export class BrewFormLive {
       firstDrip: this.firstDrip(),
     });
   });
+
+  /** Works `more` out anew where no clock does. */
+  public lookAgain(): void {
+    this.looks.update((count) => count + 1);
+  }
 
   /** Somebody has put the numbers away, for this brew and those to come. */
   public readonly graphOnly = computed(
@@ -111,7 +118,8 @@ export class BrewFormLive {
 
   constructor() {
     effect(() => {
-      if (!this.layer.isOpen()) {
+      // The clock alone has neither a place for it nor the key that leads to it.
+      if (!this.layer.isOpen() || this.parts() === 'clock') {
         void untracked(this.camera)?.stop();
       }
     });

@@ -336,6 +336,42 @@ describe('the sheets of the form', () => {
       expect(sheet).toBeUndefined();
     });
 
+    it('also where one is still to come as it ends: it does not open then', async () => {
+      const open = jasmine.createSpy('open');
+      let loads: (file: object) => void;
+      load.and.returnValue(new Promise((resolve) => (loads = resolve)));
+      const opening = form.get(BrewFormSheets).open('mark');
+
+      form.session.stop();
+      loads({ open });
+      await opening;
+
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('also where one is not there yet, or another above it just closes', async () => {
+      await opened();
+      const gone = sheet;
+      const { dismiss } = gone;
+      let tries = 0;
+      gone.dismiss = () =>
+        ++tries < 3 ? Promise.resolve(false) : dismiss.call(gone);
+
+      form.session.stop();
+      for (let i = 0; i < 40 && sheet; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      expect(sheet).toBeUndefined();
+    });
+
+    it('and open once, though somebody taps twice', async () => {
+      await opened();
+      await form.get(BrewFormSheets).open('mark');
+
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
     it('and leave the focus on the key that has ended it', async () => {
       await opened();
       const done = form.find('app-form-foot .main');

@@ -36,6 +36,8 @@ export class LiveCamera {
   /** The phone can ask somebody first whether it may, and stops nothing that still starts. */
   private phone: 'idle' | 'starts' | 'shows' = 'idle';
   private resized: PluginListenerHandle | undefined;
+  /** Its element moves as the numbers beside the graph go or come. */
+  private moved: ResizeObserver | undefined;
 
   /** @param preview the plugin, whose methods a test cannot replace */
   constructor(private readonly preview: Preview = CameraPreview) {
@@ -64,6 +66,8 @@ export class LiveCamera {
   private async end(): Promise<void> {
     const { resized } = this;
     this.resized = undefined;
+    this.moved?.disconnect();
+    this.moved = undefined;
     this.phone = 'idle';
     try {
       await resized?.remove();
@@ -96,6 +100,9 @@ export class LiveCamera {
       );
     } catch (error) {
       this.log.error('Camera could not be started', error);
+      if (this.phone === 'shows') {
+        await this.end();
+      }
       this.phone = 'idle';
       this.isOn.set(false);
       void this.toast.showErrorToast('CAMERA_COULD_NOT_BE_STARTED');
@@ -105,6 +112,8 @@ export class LiveCamera {
       await this.end();
       return;
     }
+    this.moved = new ResizeObserver(() => void this.fit());
+    this.moved.observe(document.getElementById(CAMERA_PLACE));
     setTimeout(() => void this.fit(), SETTLED_MS);
   }
 

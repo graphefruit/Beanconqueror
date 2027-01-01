@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { Capacitor } from '@capacitor/core';
+
 import { UILog } from '../../../../services/uiLog';
 import { UIToast } from '../../../../services/uiToast';
 import { createMockUILog } from '../../../../test-utils/mock-services';
@@ -13,6 +15,7 @@ describe('the camera beside a live graph', () => {
   let toasts: string[];
   let resized: () => void;
   let remove: jasmine.Spy;
+  const disconnect = jasmine.createSpy('disconnect');
   let preview: jasmine.SpyObj<{
     start: (options: object) => Promise<unknown>;
     stop: () => Promise<unknown>;
@@ -33,6 +36,7 @@ describe('the camera beside a live graph', () => {
     ]);
     preview.start.and.resolveTo();
     preview.stop.and.resolveTo();
+    preview.setPreviewSize.and.resolveTo();
     preview.addListener.and.callFake((_event, listener) => {
       resized = listener;
       return Promise.resolve({ remove });
@@ -105,6 +109,34 @@ describe('the camera beside a live graph', () => {
     expect(log.errors).toEqual(['Camera could not be started']);
     expect(toasts).toEqual(['CAMERA_COULD_NOT_BE_STARTED']);
     expect(camera.isOn()).toBeFalse();
+  });
+
+  it('goes with its element as the view around that changes', async () => {
+    let moves: () => void;
+    const observer = { observe: jasmine.createSpy('observe'), disconnect };
+    spyOn(window, 'ResizeObserver').and.callFake(function (told: () => void) {
+      moves = told;
+      return observer;
+    } as never);
+    spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
+    await switchOn();
+    expect(observer.observe).toHaveBeenCalledOnceWith(place);
+
+    moves();
+    jasmine.clock().tick(500);
+    await settled();
+    expect(preview.setPreviewSize).toHaveBeenCalled();
+
+    await camera.stop();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('is stopped where only its listener fails', async () => {
+    preview.addListener.and.rejectWith(new Error('no listener'));
+    await switchOn();
+
+    expect(toasts).toEqual(['CAMERA_COULD_NOT_BE_STARTED']);
+    expect(preview.stop).toHaveBeenCalledTimes(1);
   });
 
   it('stops with its listener, and once', async () => {

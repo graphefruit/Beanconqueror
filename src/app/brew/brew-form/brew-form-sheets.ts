@@ -53,6 +53,17 @@ const SHEETS: Readonly<Record<BrewSheet, () => Promise<SheetModule>>> = {
   menu: () => import('../sheets/menu'),
 };
 
+/** From its tap until it has closed. */
+interface ShownSheet {
+  readonly name: BrewSheet;
+  /** Its brew has ended, and it goes with that. */
+  isOver: boolean;
+}
+
+/** Two seconds for a slow phone to draw a sheet that is to close at once. */
+const BETWEEN_TRIES_MS = 50;
+const MOST_TRIES = 40;
+
 /**
  * The sheets and pages that open over the form of a brew, by their names. Each has a file of its
  * own that opens it and brings its answer into the brew, see SheetOpener. With the end of a brew
@@ -75,8 +86,8 @@ export class BrewFormSheets {
 
   /** It loads: a second tap opens no second one. */
   private isLoading = false;
-  /** How many are open: one can lead to another. */
-  private openSheets = 0;
+  /** Those that load or are open: one can lead to another. */
+  private readonly shown = new Set<ShownSheet>();
 
   constructor() {
     this.session.events$
@@ -88,7 +99,9 @@ export class BrewFormSheets {
     sheet: BrewSheet,
     asked: Omit<SheetAsked, 'above' | 'leadTo'> = {},
   ): Promise<void> {
-    if (this.isLoading) {
+    // A second tap can come before the sheet lies over its key.
+    const isOpen = [...this.shown].some(({ name }) => name === sheet);
+    if (this.isLoading || isOpen) {
       return;
     }
     const opener = this.focus.opener();
@@ -120,23 +133,27 @@ export class BrewFormSheets {
     sheet: BrewSheet,
     asked: Omit<SheetAsked, 'above' | 'leadTo'> = {},
   ): Promise<boolean> {
-    this.isLoading = true;
-    const loaded = await this.loader.load(SHEETS[sheet]);
-    this.isLoading = false;
-    if (!loaded || this.destroyRef.destroyed) {
-      return false;
+    const shown: ShownSheet = { name: sheet, isOver: false };
+    this.shown.add(shown);
+    try {
+      this.isLoading = true;
+      const loaded = await this.loader.load(SHEETS[sheet]);
+      this.isLoading = false;
+      if (!loaded || shown.isOver || this.destroyRef.destroyed) {
+        return false;
+      }
+      const above = this.barInUse();
+      const isLedElsewhere = await runInInjectionContext(this.injector, () =>
+        loaded.open({
+          ...asked,
+          ...(above && { above }),
+          leadTo: (other) => void this.open(other),
+        }),
+      );
+      return isLedElsewhere === true;
+    } finally {
+      this.shown.delete(shown);
     }
-    const above = this.barInUse();
-    this.openSheets++;
-    const isLedElsewhere = await runInInjectionContext(this.injector, () =>
-      loaded.open({
-        ...asked,
-        ...(above && { above }),
-        leadTo: (other) => void this.open(other),
-      }),
-    );
-    this.openSheets--;
-    return isLedElsewhere === true;
   }
 
   /** The key that was tapped can have gone with what was chosen, or be a picture. */
@@ -159,19 +176,27 @@ export class BrewFormSheets {
   private async follow(event: BrewEvent): Promise<void> {
     const isOver =
       event.kind === 'stopped' || (event.kind === 'reset' && event.shot);
-    if (!isOver || this.openSheets === 0) {
+    const open = [...this.shown];
+    if (!isOver || open.length === 0) {
       return;
     }
+    open.forEach((shown) => (shown.isOver = true));
     if (!this.page.contains(document.activeElement)) {
       leaveField(document.body);
     }
-    let isClosed: boolean;
-    do {
+    // One that Ionic still draws is not on top yet, and one that closes already does not answer.
+    for (let tries = 0; tries < MOST_TRIES; tries++) {
       const top = await this.modals.getTop();
-      isClosed =
+      const isClosed =
         top !== undefined &&
         !top.contains(this.page) &&
         (await top.dismiss(undefined, 'cancel'));
-    } while (isClosed);
+      if (!isClosed) {
+        await new Promise((resolve) => setTimeout(resolve, BETWEEN_TRIES_MS));
+      }
+      if (!open.some((shown) => this.shown.has(shown))) {
+        return;
+      }
+    }
   }
 }

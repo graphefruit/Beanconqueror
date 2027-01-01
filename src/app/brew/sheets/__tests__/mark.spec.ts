@@ -77,6 +77,22 @@ describe('the sheet of a mark', () => {
     expect(element().textContent).toContain('after the start');
   });
 
+  it('has its name also at the very start, where the chart has no mark', async () => {
+    form.session.measured.set({ firstDrip: at(0), bloom: at(3) });
+    await open('coffee_first_drip_time');
+
+    expect(element().querySelector('h1').textContent).toBe('First drip');
+  });
+
+  it('ends at what the clock says, not at its last whole second', async () => {
+    form.session.clock.set(at(24, 700));
+    await open('coffee_first_drip_time');
+    await press('Set to now');
+    await press('First drip 24,7 seconds, increase');
+
+    expect(field().value).toBe('0:24,7');
+  });
+
   it('moves the mark by a second, at once', async () => {
     await open('coffee_first_drip_time');
     await press('First drip 6 seconds, increase');
