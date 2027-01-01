@@ -477,6 +477,12 @@ describe('bean action rules', () => {
       expect(roles({ frozenDate: FROZEN_AT, unfrozenDate: THAWED_AT })).toEqual(
         [A.REPEAT, 'BREW'],
       );
+      // Roasted by the user as well.
+      const roast = { bean_uuid: 'green' } as IBean['bean_roast_information'];
+      expect(roles({ bean_roast_information: roast })).toEqual([
+        A.REPEAT,
+        'BREW',
+      ]);
     });
 
     it('thaws a frozen bean and brews with it beside that, which is all there is with freezing off', () => {
