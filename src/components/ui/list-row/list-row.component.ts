@@ -77,7 +77,8 @@ export interface SublineGroup {
  * (`[bqLine]`) belongs to the name of the button, as does one below the
  * whole head (`[bqBelow]`, the rest of a bag). Beside a detail on a wide
  * tablet (`current` set), the button chooses the entry instead, with an arrow
- * towards the detail, and marks the chosen one (aria-current). In a chooser of several (`checked` set), the
+ * towards the detail, and marks the chosen one (aria-current); with `folds` the chosen one
+ * opens and closes as well. In a chooser of several (`checked` set), the
  * button is a box to tick, with a box in place of the arrow.
  */
 @Component({
@@ -128,11 +129,11 @@ export interface SublineGroup {
         class="head"
         [attr.role]="checked() === undefined ? null : 'checkbox'"
         [attr.aria-checked]="checked() ?? null"
-        [attr.aria-expanded]="
-          current() === undefined && checked() === undefined ? expanded() : null
-        "
+        [attr.aria-expanded]="expands() ? expanded() : null"
         [attr.aria-current]="current() ? 'true' : null"
-        [attr.aria-controls]="expanded() ? panelId() : null"
+        [attr.aria-controls]="
+          expanded() && current() !== false ? panelId() : null
+        "
         (click)="toggled.emit()"
       >
         @if (!leadFill() && !flow()) {
@@ -143,9 +144,10 @@ export interface SublineGroup {
         <span class="text" [class.with-amount]="!!amount()">
           <span class="line">
             <!-- Words apart, so that only one wider than its line is
-                 hyphenated; a line break here would add a space. -->
+                 hyphenated, in the order of the script of the name; a line
+                 break here would add a space. -->
             <!-- prettier-ignore -->
-            <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}<span class="visually-hidden">{{ said() }}</span></span>
+            <span class="title"><bdi><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}</bdi><span class="visually-hidden">{{ said() }}</span></span>
             @if (side()) {
               <span class="side" aria-hidden="true">{{ side() }}</span>
             }
@@ -197,7 +199,7 @@ export interface SublineGroup {
                 <ion-icon name="checkmark" />
               }
             </span>
-          } @else if (current() === undefined) {
+          } @else if (current() === undefined || folds()) {
             <ion-icon
               class="chevron"
               name="chevron-down-outline"
@@ -245,6 +247,8 @@ export class ListRowComponent {
   public readonly expanded = input(false);
   /** Choosing instead of opening: whether this entry is the one shown. */
   public readonly current = input<boolean | undefined>(undefined);
+  /** Beside a detail, a tap on the entry shown there opens and closes its card. */
+  public readonly folds = input(false, { transform: booleanAttribute });
   /** Ticking instead of opening, one of several: whether this entry is ticked. */
   public readonly checked = input<boolean | undefined>(undefined);
   /**
@@ -296,6 +300,12 @@ export class ListRowComponent {
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
 
+  /** A tap opens or closes the card; on one not shown beside the list it only chooses, also while open. */
+  protected readonly expands = computed(
+    () =>
+      this.checked() === undefined &&
+      (this.current() === undefined || (this.folds() && this.current())),
+  );
   /** 200 % text, where the values become a list. */
   protected readonly largeText = computed(() => valuesAsList(this.textScale()));
   protected readonly isLarge = largeTextOfApp();
