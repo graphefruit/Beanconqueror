@@ -4,6 +4,7 @@ import { AlertController, ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { AppEventType } from '../../enums/appEvent/appEvent';
 import {
   advance,
   drainMicrotasks,
@@ -13,6 +14,7 @@ import {
 import { createMockTranslateService } from '../../test-utils/mock-services';
 import { PROGRESS_INTERVAL_MS } from '../a11y/announcer.service';
 import { LIVE_REGION, LiveRegion } from '../a11y/live-region';
+import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 
 class FakeLiveRegion implements LiveRegion {
@@ -248,6 +250,45 @@ describe('UIAlert loading spinner', () => {
     // Updates go to the loading spinner on screen, not to the one it replaced.
     uiAlert.setLoadingSpinnerMessage('Saving');
     expect(liveRegion.heard).toEqual(['Please wait...', 'Saving']);
+    void uiAlert.hideLoadingSpinner();
+    await drainMicrotasks();
+  });
+
+  it('passes on how much is done, and speaks the message without its marks', async () => {
+    const told: unknown[] = [];
+    TestBed.inject(EventQueueService)
+      .on(AppEventType.UPDATE_LOADING_SPINNER_MESSAGE)
+      .subscribe(({ payload }) => told.push(payload));
+    // Nothing is shown yet that could take it.
+    uiAlert.setLoadingProgress('0 of 12', 0, 12);
+    void uiAlert.showLoadingSpinner();
+    await drainMicrotasks();
+    const message = [{ number: '3', unit: '' }, ' of 12'];
+
+    uiAlert.setLoadingProgress(message, 2, 12);
+    uiAlert.setLoadingSpinnerMessage('Writing the archive');
+
+    expect(told).toEqual([
+      { message, done: 2, total: 12 },
+      { message: 'Writing the archive' },
+    ]);
+    uiAlert.setLoadingProgress(message, 2, 12);
+    await advance(PROGRESS_INTERVAL_MS);
+    expect(liveRegion.heard).toEqual(['Please wait...', '3 of 12']);
+    void uiAlert.hideLoadingSpinner();
+    await drainMicrotasks();
+  });
+
+  it('warns only where the app must stay open, and not on the next one', async () => {
+    const warns = () =>
+      (modals.at(-1).options['componentProps'] as { warns: boolean }).warns;
+    void uiAlert.showLoadingSpinner('PLEASE_WAIT_DO_NOT_CLOSE_APP');
+    await drainMicrotasks();
+    expect(warns()).toBeTrue();
+
+    void uiAlert.showLoadingSpinner();
+    await drainMicrotasks();
+    expect(warns()).toBeFalse();
     void uiAlert.hideLoadingSpinner();
     await drainMicrotasks();
   });

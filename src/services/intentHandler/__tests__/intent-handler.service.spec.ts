@@ -207,7 +207,7 @@ describe('IntentHandlerService', () => {
     uiAlert = jasmine.createSpyObj('UIAlert', [
       'showLoadingSpinner',
       'hideLoadingSpinner',
-      'setLoadingSpinnerMessage',
+      'setLoadingProgress',
       'showMessage',
       'showConfirm',
       'isLoadingSpinnerShown',
@@ -284,7 +284,7 @@ describe('IntentHandlerService', () => {
         params &&
         typeof params === 'object'
       ) {
-        const counts = params as { current: number; total: number };
+        const counts = params as { current: string; total: string };
         return `Importing ${counts.current} of ${counts.total}`;
       }
       if (
@@ -934,9 +934,11 @@ describe('IntentHandlerService', () => {
       [second],
     ]);
     expect(uiAlert.showLoadingSpinner.calls.count()).toBe(1);
-    expect(uiAlert.setLoadingSpinnerMessage.calls.allArgs()).toEqual([
-      ['Importing 1 of 2'],
-      ['Importing 2 of 2'],
+    // The one that is on its way is not done yet.
+    const figure = (number: string) => ({ number, unit: '' });
+    expect(uiAlert.setLoadingProgress.calls.allArgs()).toEqual([
+      [['Importing ', figure('1'), ' of ', figure('2')], 0, 2],
+      [['Importing ', figure('2'), ' of ', figure('2')], 1, 2],
     ]);
     expect(uiAlert.hideLoadingSpinner.calls.count()).toBe(1);
     expect(uiAlert.showMessage.calls.allArgs()).toContain([

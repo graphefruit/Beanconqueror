@@ -16,12 +16,15 @@ import IntentHandlerTracking from '../../data/tracking/intentHandlerTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_CODE_ACTION } from '../../enums/beans/beanCodeAction';
 import type { IHandoffEnvelope } from '../../interfaces/brew/IHandoff';
+import type { AppText } from '../../interfaces/i18n/appText';
+import { sentenceOf } from '../../interfaces/i18n/sentence';
 import { ServerBean } from '../../models/bean/serverBean';
 import {
   classifyCode,
   reportedCode,
   type BeanLoadProblem,
 } from '../../stores/beans/bean-scan-rules';
+import { numberText } from '../../stores/core/number-text';
 import { pluralKey } from '../../stores/core/plural-key';
 import {
   BrewImportService,
@@ -491,13 +494,23 @@ export class IntentHandlerService {
       const createdBeanUuidSet = new Set(createdBeanUuids);
       const createdPreparationUuidSet = new Set(createdPreparationUuids);
       const createdMillUuidSet = new Set(createdMillUuids);
+      const text: AppText = (key, params) =>
+        this.translate.instant(key, params) as string;
+      const figure = (count: number) => ({
+        number: numberText(count, this.translate.getCurrentLang() ?? 'en', {
+          max: 0,
+        }),
+        unit: '',
+      });
       for (let index = 0; index < envelopes.length; index++) {
         const envelope = envelopes[index];
-        this.uiAlert.setLoadingSpinnerMessage(
-          this.translate.instant('BREW_IMPORT_BATCH_PROGRESS', {
-            current: index + 1,
-            total: envelopes.length,
+        this.uiAlert.setLoadingProgress(
+          sentenceOf(text, 'BREW_IMPORT_BATCH_PROGRESS', {
+            current: figure(index + 1),
+            total: figure(envelopes.length),
           }),
+          index,
+          envelopes.length,
         );
         try {
           const imported = await this.brewImportService.import(envelope);
