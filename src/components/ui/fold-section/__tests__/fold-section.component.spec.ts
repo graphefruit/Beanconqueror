@@ -98,18 +98,31 @@ describe('FoldSectionComponent', () => {
       [form]="form()"
       [headingLevel]="level()"
       [note]="note()"
+      [quietNote]="quietNote()"
+      [strong]="strong()"
       [(expanded)]="isOpen"
     >
       @if (isOpen()) {
         <p class="bean" style="margin: 0">Kiambu AA</p>
+        @if (strong()) {
+          <app-fold-section
+            class="inner"
+            form="row"
+            heading="Frozen"
+            said="Frozen, 1 bean"
+            [count]="1"
+          />
+        }
       }
     </app-fold-section>
   `,
 })
 class PartHostComponent {
-  public readonly form = signal<'sheet' | 'card'>('card');
+  public readonly form = signal<'sheet' | 'card' | 'row'>('card');
   public readonly level = signal<2 | 3 | 4>(2);
   public readonly note = signal('');
+  public readonly quietNote = signal(false);
+  public readonly strong = signal(false);
   public readonly isOpen = signal(false);
 }
 
@@ -214,5 +227,42 @@ describe('FoldSectionComponent on a page', () => {
 
     expect(key().scrollWidth).toBe(key().clientWidth);
     expect(box('.note').right).toBeLessThanOrEqual(box('.arrow').left);
+  });
+
+  it('is a row from edge to edge of a card, on a quiet ground where it leads parts of its own', async () => {
+    const host = await show();
+    host.form.set('row');
+    await fixture.whenStable();
+    const row = key().getBoundingClientRect();
+    expect(row.width).toBe(page().clientWidth);
+    expect(row.height).toBe(52);
+    const ground = getComputedStyle(key()).backgroundColor;
+    expect(ground).toBe('rgba(0, 0, 0, 0)');
+
+    host.strong.set(true);
+    await fixture.whenStable();
+    expect(getComputedStyle(key()).backgroundColor).not.toBe(ground);
+    expect(getComputedStyle(key()).fontSize).toBe('17px');
+
+    // The part folded in it keeps the look of a row.
+    key().click();
+    await fixture.whenStable();
+    const inner = getComputedStyle(page().querySelector('.inner button'));
+    expect(inner.backgroundColor).toBe(ground);
+    expect(inner.fontSize).toBe('16px');
+  });
+
+  it('shows a quiet word without the dot of what is in use', async () => {
+    const host = await show();
+    host.note.set('archived');
+    await fixture.whenStable();
+    const dot = () =>
+      getComputedStyle(page().querySelector('.note'), '::before').content;
+    expect(dot()).not.toBe('none');
+
+    host.quietNote.set(true);
+    await fixture.whenStable();
+    expect(dot()).toBe('none');
+    expect(key().innerText).toContain('archived');
   });
 });

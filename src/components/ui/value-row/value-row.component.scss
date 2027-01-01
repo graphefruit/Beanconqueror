@@ -20,6 +20,10 @@
   min-width: 0;
 }
 
+:host(.noted) .pair {
+  grid-row: span 3;
+}
+
 .label {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
@@ -42,6 +46,13 @@
 
 .date {
   font-family: inherit;
+}
+
+.note {
+  grid-row: 3;
+  font-size: var(--bq-type-label);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
 }
 
 .star {
@@ -71,7 +82,8 @@
 
   // Clear of the line that follows.
   .label,
-  .value {
+  .value,
+  .note {
     padding-inline-end: var(--bq-space-1);
   }
 
@@ -126,7 +138,8 @@
   }
 
   .label,
-  .value {
+  .value,
+  .note {
     padding: 0;
   }
 

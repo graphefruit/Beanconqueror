@@ -90,6 +90,35 @@ ion-icon {
   }
 }
 
+.note.quiet {
+  color: var(--bq-text-secondary);
+  font-size: inherit;
+  font-weight: 400;
+
+  &::before {
+    content: none;
+  }
+}
+
+// In a card of a page: from edge to edge of it, its words at the edge of those around it.
+:host(.in-card) {
+  > :is(h2, h3, h4, h5) {
+    margin-inline: 0;
+  }
+
+  > * > button {
+    padding: var(--bq-space-3) var(--bq-section-pad);
+    border-radius: 0;
+  }
+}
+
+// Its own key alone: a part that it holds may be folded, too.
+:host(.strong) > * > button {
+  background: var(--bq-surface-fill);
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
 // On a page: a card, as far from what stands before it as from what it opens.
 :host(.card) {
   margin-block-start: var(--bq-card-gap);
