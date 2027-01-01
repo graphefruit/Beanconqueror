@@ -1083,7 +1083,7 @@ $bq-page: ':where(.bq-page):is(html *)';
         inset-block-start: 0;
         inset-inline: auto calc(-1 * var(--knob-half));
         margin: 0;
-        font-size: var(--bq-type-body);
+        font-size: 1.125rem;
         line-height: var(--name-line);
         color: var(--bq-text-primary);
       }
