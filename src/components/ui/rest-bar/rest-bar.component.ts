@@ -25,6 +25,7 @@ import {
     '[style.--bq-rest]': 'value()',
     '[class.large]': 'large()',
     '[class.waiting]': 'waiting()',
+    '[class.whole]': 'whole()',
     '[class.pieces]': 'parts() !== undefined',
     '[style.--bq-rest-after]': 'goingFrom()',
     '[attr.data-tone]': 'tone()',
@@ -110,6 +111,15 @@ import {
       transform: none;
     }
 
+    /* One piece for a share that is compared with others, not read by quarters. */
+    :host(.whole) i {
+      --share: clamp(0, var(--bq-rest, 0), 1);
+      transform: scaleX(var(--share));
+      /* Its end stays round: the scale makes the radius as much shorter again. */
+      border-radius: calc(var(--bq-space-1) / max(var(--share), 0.01)) /
+        var(--bq-space-1);
+    }
+
     /* What goes: hatched from what is left afterwards up to what there is now. */
     .going {
       position: absolute;
@@ -177,6 +187,8 @@ export class RestBarComponent {
   /** 10 high instead of 8. */
   public readonly large = input(false, { transform: booleanAttribute });
 
+  /** In one piece, beside others it is compared with, e.g. by how often each is used. */
+  public readonly whole = input(false, { transform: booleanAttribute });
   /** The shares of the whole, a piece for each, all there. None of them is no piece. */
   public readonly parts = input<readonly number[] | undefined>(undefined);
   /** Nearly empty, or frozen; brass else. */
@@ -188,7 +200,9 @@ export class RestBarComponent {
   public readonly after = input<number | undefined>(undefined);
 
   protected readonly shown = computed(
-    () => this.parts()?.filter((share) => share > 0) ?? [1, 1, 1, 1],
+    () =>
+      this.parts()?.filter((share) => share > 0) ??
+      (this.whole() ? [1] : [1, 1, 1, 1]),
   );
   /** Where the hatched piece begins; null without one. */
   protected readonly goingFrom = computed(() => {

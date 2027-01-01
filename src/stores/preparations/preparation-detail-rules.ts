@@ -12,7 +12,12 @@ import {
   lastUseOf,
 } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
-import { field, isStoredObject } from '../core/stored-entry-fields';
+import {
+  field,
+  isStoredObject,
+  numberField,
+  textField,
+} from '../core/stored-entry-fields';
 import { MachineState, machineState } from './preparation-card-rules';
 import { MachinePower, switchesMachinePower } from './preparation-device-rules';
 import { machineLink, styleOf } from './preparation-type-rules';
@@ -22,20 +27,17 @@ import { machineLink, styleOf } from './preparation-type-rules';
  * its brews in their stored form. Nothing is stored.
  */
 
-/** The line "412 brews · last today · 23 beans · 6.2 kg · mean ★ 4.2". */
+/** What the brews of a method add up to, as its head shows it. */
 export interface PreparationUsageFacts {
   readonly brews: number;
   /** Unix seconds of the last brew, -1 for one without a time; undefined without brews. */
   readonly lastAt: number | undefined;
   readonly beans: number;
   readonly grams: number;
+  /** What was drunk, in grams: the beverage, else the water. */
+  readonly drunk: number;
   /** Mean of the rated brews, to one decimal; undefined without any. */
   readonly meanRating: number | undefined;
-}
-
-function rating(brew: Record<string, unknown>): number {
-  const value = field(brew, 'rating', 0);
-  return typeof value === 'number' ? value : 0;
 }
 
 /** The usage of the method from `usage` and its stored brews `brews`. */
@@ -45,13 +47,14 @@ export function preparationUsageFacts(
 ): PreparationUsageFacts {
   const ratings = brews
     .filter(isStoredObject)
-    .map(rating)
+    .map((brew) => numberField(brew, 'rating'))
     .filter((value) => value > 0);
   return {
     brews: usage?.brews ?? 0,
     lastAt: lastUseOf(usage),
     beans: usage?.beans.size ?? 0,
     grams: usage?.grindWeight ?? 0,
+    drunk: usage?.quantity ?? 0,
     meanRating:
       ratings.length === 0
         ? undefined
@@ -80,7 +83,7 @@ export function lastSuccess(
   for (const brew of brews) {
     if (
       !isStoredObject(brew) ||
-      rating(brew) < ratingMax * SUCCESS_SHARE - SUCCESS_SLACK
+      numberField(brew, 'rating') < ratingMax * SUCCESS_SHARE - SUCCESS_SLACK
     ) {
       continue;
     }
@@ -107,7 +110,7 @@ export function detailTools(
   preparation: Pick<DeepReadonly<IPreparation>, 'tools'>,
   uses: ReadonlyMap<string, number>,
 ): DetailTool[] {
-  return preparation.tools
+  return (preparation.tools ?? [])
     .filter((tool) => !tool.archived)
     .map((tool) => ({
       uuid: tool.config.uuid,
@@ -139,16 +142,16 @@ export function ownFieldSummary(
   );
 }
 
-/** A part of the line of use, in the order it is shown. */
+/** A part of what the head says of the use of a method. */
 export interface UsagePart {
-  readonly kind: 'brews' | 'last' | 'beans' | 'kg' | 'rating';
-  /** A count, unix seconds, kilograms or the mean rating. */
+  readonly kind: 'brews' | 'last' | 'beans' | 'kg' | 'litres' | 'rating';
+  /** A count, unix seconds, kilograms, litres or the mean rating. */
   readonly value: number;
 }
 
 /**
- * The parts of the line "412 brews · last today 7:10 · 23 beans · 6.2 kg ·
- * mean ★ 4.2": what is not known is left out, the brews are always named.
+ * The brews, the last one, beans, kilograms, litres drunk and the mean rating:
+ * what is not known is left out, the brews are always named.
  */
 export function usageParts(facts: PreparationUsageFacts): UsagePart[] {
   const parts: UsagePart[] = [{ kind: 'brews', value: facts.brews }];
@@ -162,13 +165,18 @@ export function usageParts(facts: PreparationUsageFacts): UsagePart[] {
   if (kg > 0) {
     parts.push({ kind: 'kg', value: kg });
   }
+  // A gram of a beverage counts as a millilitre, as everywhere in the app.
+  const litres = kilograms(facts.drunk);
+  if (litres > 0) {
+    parts.push({ kind: 'litres', value: litres });
+  }
   if (facts.meanRating !== undefined) {
     parts.push({ kind: 'rating', value: facts.meanRating });
   }
   return parts;
 }
 
-/** What the small card of "Last success" shows of its brew. */
+/** What the card of "Last success" shows of its brew. */
 export interface SuccessFacts {
   readonly uuid: string;
   /** Unix seconds; undefined for a brew without a time. */
@@ -178,16 +186,12 @@ export interface SuccessFacts {
   readonly dose: number;
   /** The water, of an espresso the beverage. */
   readonly water: number;
-  /** Water per gram of coffee to one decimal; undefined without both. */
-  readonly ratio: number | undefined;
   readonly seconds: number;
+  /** As stored; its grinder knows what it is counted in. */
   readonly grind: string;
+  /** The uuid of the grinder; '' without one. */
+  readonly mill: string;
   readonly rating: number;
-}
-
-function numberOf(brew: Record<string, unknown>, key: string): number {
-  const value = field(brew, key, 0);
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 function firstBean(brew: Record<string, unknown>): string | undefined {
@@ -212,23 +216,19 @@ export function successFacts(
     unix_timestamp?: number;
   } | null;
   const at = config?.unix_timestamp;
-  const dose = numberOf(brew, 'grind_weight');
-  const water = numberOf(
-    brew,
-    espresso ? 'brew_beverage_quantity' : 'brew_quantity',
-  );
-  const grind = field(brew, 'grind_size', '');
   return {
     uuid: config?.uuid ?? '',
     at: at !== undefined && at >= 0 ? at : undefined,
     bean: firstBean(brew),
-    dose,
-    water,
-    ratio:
-      dose > 0 && water > 0 ? Math.round((water / dose) * 10) / 10 : undefined,
-    seconds: numberOf(brew, 'brew_time'),
-    grind: typeof grind === 'string' ? grind : '',
-    rating: rating(brew),
+    dose: numberField(brew, 'grind_weight'),
+    water: numberField(
+      brew,
+      espresso ? 'brew_beverage_quantity' : 'brew_quantity',
+    ),
+    seconds: numberField(brew, 'brew_time'),
+    grind: textField(brew, 'grind_size'),
+    mill: textField(brew, 'mill'),
+    rating: numberField(brew, 'rating'),
   };
 }
 
@@ -238,6 +238,8 @@ export interface DetailMachine {
   readonly bluetooth: boolean;
   /** Only for a machine that can be switched, once its state is known. */
   readonly state: MachineState | undefined;
+  /** "Switch on" may come beside it; never for an archived method. */
+  readonly switchable: boolean;
   /** "Switch on" beside a machine in standby; never for an archived method. */
   readonly switchOn: boolean;
 }
@@ -257,13 +259,15 @@ export function detailMachine(
   if (!device?.type || device.type === PreparationDeviceType.NONE) {
     return undefined;
   }
-  const switchable = switchesMachinePower(device);
-  const state = switchable ? machineState(power) : undefined;
+  const hasState = switchesMachinePower(device);
+  const state = hasState ? machineState(power) : undefined;
+  const switchable = hasState && !preparation.finished;
   return {
     type: device.type,
     bluetooth: device.type === PreparationDeviceType.MOVE2,
     state,
-    switchOn: switchable && !preparation.finished && state === 'standby',
+    switchable,
+    switchOn: switchable && state === 'standby',
   };
 }
 

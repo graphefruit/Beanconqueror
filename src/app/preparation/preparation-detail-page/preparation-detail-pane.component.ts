@@ -27,6 +27,7 @@ import {
   PreparationRole,
 } from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
+import { SubordinateHeadingsDirective } from '../../profile/subordinate-headings.directive';
 import { PreparationMenu } from '../preparation-menu';
 import { PreparationDetailViewComponent } from './preparation-detail-view.component';
 
@@ -49,6 +50,7 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
     DetailBarComponent,
     PreparationDetailViewComponent,
     SaveLineComponent,
+    SubordinateHeadingsDirective,
     IonContent,
     IonFooter,
     IonHeader,
@@ -67,6 +69,7 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
     </ion-header>
     <ion-content>
       <app-preparation-detail-view
+        appSubordinateHeadings
         [preparation]="preparation()"
         [power]="power()"
         [titleId]="titleId"
