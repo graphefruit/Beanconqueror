@@ -1,7 +1,22 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import {
+  Component,
+  provideZonelessChangeDetection,
+  ViewEncapsulation,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideIonicAngular } from '@ionic/angular';
+
+import de from '../../../../assets/i18n/de.json';
 import { SwitchRowComponent } from '../switch-row.component';
+
+/** Brings the tokens and blocks of the app. */
+@Component({
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: ['../../../../theme/bq-tokens.scss', '../../../../app/app.scss'],
+  template: '',
+})
+class AppStylesComponent {}
 
 describe('SwitchRowComponent', () => {
   let fixture: ComponentFixture<SwitchRowComponent>;
@@ -9,7 +24,11 @@ describe('SwitchRowComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
+      providers: [
+        provideZonelessChangeDetection(),
+        // Draws the switch as in the app, also where no test before has started Ionic.
+        provideIonicAngular({ mode: 'md' }),
+      ],
     });
     fixture = TestBed.createComponent(SwitchRowComponent);
     fixture.componentRef.setInput('name', 'Start with the last values');
@@ -58,6 +77,22 @@ describe('SwitchRowComponent', () => {
 
     await set({ hint: '', hintOff: '' });
     expect(said()).toBe('');
+  });
+
+  it('has the longest name of a switch in one line on a phone of 390', async () => {
+    TestBed.createComponent(AppStylesComponent);
+    // That has taken the place of the row.
+    document.body.append(element);
+    // The card, between the gutters of the page and within its edge.
+    element.style.width = '356px';
+    element.style.fontFamily = 'Inter';
+    await document.fonts.load('500 1rem Inter');
+    await set({ name: de.FIELDS_REPEAT_SWITCH });
+
+    const name = element.querySelector<HTMLElement>('.name');
+    const lines = document.createRange();
+    lines.selectNodeContents(name);
+    expect(lines.getClientRects().length).toBe(1);
   });
 
   it('keeps the switch where it is when its hint comes or goes', async () => {
