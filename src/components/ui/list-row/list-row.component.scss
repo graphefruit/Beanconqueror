@@ -591,15 +591,15 @@
 }
 
 // Without a line below the title the rating stands before the heart, so no empty
-// line is left there.
+// line is left there. The heart keeps its place above those of the other cards.
 @container (min-width: 12.5em) {
   :host(.object.no-sub:not(.large-text)) .marks {
     grid-template-columns: repeat(3, auto);
-    gap: var(--bq-space-1);
 
     .rating {
       grid-row: 1;
       grid-column: 1;
+      margin-inline-end: var(--bq-space-1);
     }
 
     .marks-line {
