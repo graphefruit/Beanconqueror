@@ -1,0 +1,29 @@
+// The rows of a list that is put in order: a name, a quiet line below it, buttons and a handle.
+ion-item {
+  --min-height: var(--bq-touch-target);
+}
+
+// Where name and buttons do not fit side by side, as at large text, the buttons go below.
+.row {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.text {
+  display: flex;
+  flex: 1 1 8em;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+  min-width: 0;
+  padding-block: var(--bq-space-2);
+  overflow-wrap: break-word;
+}
+
+.line {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

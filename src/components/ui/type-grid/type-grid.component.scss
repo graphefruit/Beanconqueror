@@ -52,6 +52,8 @@ app-group-head:first-child {
 }
 
 .tile .picture {
+  // Large enough to be seen as pale as it was drawn.
+  --bq-thumb-glass-edge: none;
   align-self: stretch;
   width: 114px;
   height: auto;

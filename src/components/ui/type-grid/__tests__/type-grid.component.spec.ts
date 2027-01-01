@@ -109,6 +109,27 @@ describe('TypeGridComponent', () => {
     expect(photo.loading).toBe('lazy');
   });
 
+  it('shows glass without an edge, as large as it is here', () => {
+    fixture.componentRef.setInput('groups', [
+      {
+        title: 'Pour-over',
+        said: 'Pour-over, 1 type',
+        tiles: [
+          {
+            value: 'TRICOLATE',
+            name: 'Tricolate',
+            icon: 'beanconqueror-preparation-tricolate',
+          },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(getComputedStyle(host().querySelector('.glass')).filter).toBe(
+      'none',
+    );
+  });
+
   it('breaks a long name where it is told to, and says it whole', () => {
     fixture.componentRef.setInput('groups', [
       {

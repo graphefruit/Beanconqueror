@@ -45,14 +45,15 @@ ion-label {
   white-space: normal;
 }
 
-// The row with and without its hint in the same place; the higher one counts.
+// The row with and without its hint in the same place; the higher one counts. Name and sign
+// stay in its first line, so they do not move when the hint comes.
 .nfc-row {
   // Clear of the home bar when it is scrolled into view.
   scroll-margin-block-end: var(--bq-sheet-inset);
 
   ion-label {
     display: grid;
-    align-items: center;
+    align-items: start;
   }
 
   ion-label > div {
@@ -62,6 +63,13 @@ ion-label {
 
   .room {
     visibility: hidden;
+  }
+
+  // On the line of the name.
+  .sign {
+    align-self: flex-start;
+    margin-block-start: calc(var(--bq-space-1) * 2.5);
+    line-height: 1.25rem;
   }
 }
 

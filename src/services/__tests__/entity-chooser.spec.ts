@@ -83,6 +83,22 @@ describe('EntityChooser', () => {
     expect(sheet.initialBreakpoint).toBe(1);
   });
 
+  it('opens a chooser with the head of a sheet as one elsewhere, too', async () => {
+    const choice = await chooser.chooseOnPage(
+      PreparationToolModalSelectComponent,
+      { selectedValues: ['a'] },
+    );
+
+    expect(opened[0].cssClass).toContain('bq-sheet');
+    expect(opened[0].id).toBe(PreparationToolModalSelectComponent.COMPONENT_ID);
+    expect(choice?.uuids).toEqual(['b']);
+
+    await chooser.chooseOnPage(WaterModalSelectComponent, {
+      selectedValues: [],
+    });
+    expect(opened[1].cssClass).toBeUndefined();
+  });
+
   it('has the look of the sheets in that form', async () => {
     await chooser.choose('mill', { selectedValues: [] });
 

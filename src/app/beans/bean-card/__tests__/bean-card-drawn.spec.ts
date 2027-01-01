@@ -756,6 +756,17 @@ describe('BeanCardComponent as it is drawn', () => {
       }
     });
 
+    it('begin well below the day on which all were thawed', async () => {
+      const portions = bag(2, () => ({ unfrozenDate: daysAgo(3) }));
+      await show(portions[0], { portions, expanded: true });
+
+      expect(text('.thawed-on')).toContain('Aufgetaut · ');
+      expect(
+        part.place('app-bean-pack-rows li').top -
+          part.place('.thawed-on').bottom,
+      ).toBe(8);
+    });
+
     it('are empty once used up, in words, with an empty bar and in their rows', async () => {
       const portions = bag(2, () => ({ unfrozenDate: daysAgo(3) }));
       usage.set(

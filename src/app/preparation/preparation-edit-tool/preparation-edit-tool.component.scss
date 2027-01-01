@@ -1,6 +1,4 @@
-:host {
-  ion-header {
-    height: 40px;
-    background-color: var(--ion-header-background-color);
-  }
+// With room for the ring of the field, which the content would cut off.
+.field {
+  padding: var(--bq-space-2) var(--bq-gutter);
 }

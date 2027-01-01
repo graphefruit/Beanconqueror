@@ -191,12 +191,6 @@ export class GrinderPage implements OnInit {
         : undefined;
     return problem && this.access.told(problem);
   });
-  /** In the bar once the head has rolled away, with what would be out of sight then. */
-  protected readonly runningName = computed(() =>
-    this.standing() === 'connected'
-      ? this.text('GRINDER.NAME_CONNECTED', { millName: this.millName() })
-      : this.millName(),
-  );
   protected readonly word = computed(() => this.standingTexts().word);
   private readonly standingTexts = computed(() => {
     const standing = this.standing();
