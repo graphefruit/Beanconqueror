@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { expectNoAxeViolations, setDarkTheme } from './support/axe';
 import { BREW_TEST_START, brewField, openAddBrew } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
-import { toast, toastButton } from './support/toast';
+import { toastButton } from './support/toast';
 
 /**
  * The values of a new brew come from an earlier one, and whoever takes another one sees what that
@@ -85,9 +85,11 @@ test('"Clear preset" leaves the recipe out, until its message brings it back', a
 
   await expect(dose(page)).toHaveValue('');
   await expect(line(page)).toHaveCount(0);
-  await expect(toast(page, 'Preset cleared')).toBeVisible();
+  const undo = toastButton(page, 'Preset cleared', 'Undo');
+  // It stays as long as it has the focus: the check takes longer than its time on a busy runner.
+  await undo.focus();
   await expectNoFault(page);
-  await toastButton(page, 'Preset cleared', 'Undo').click();
+  await undo.click();
 
   await expect(dose(page)).toHaveValue('18');
   await expect(line(page)).toBeFocused();
