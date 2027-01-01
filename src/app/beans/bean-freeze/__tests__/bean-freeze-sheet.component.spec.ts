@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { IonModalToken, ModalController } from '@ionic/angular';
+import { IonModalToken, ModalController, ModalOptions } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -306,12 +306,48 @@ describe('BeanFreezeSheetComponent', () => {
     expect(document.activeElement).toBe(rows[1]);
   });
 
+  it('tells sizes alike apart, in the group and in the sheet of its storage', async () => {
+    await render();
+    const group = () =>
+      [...element.querySelectorAll('.size')].map((size) =>
+        size.getAttribute('aria-label')?.replace(/\s/g, ' '),
+      );
+    const dialog = () =>
+      (
+        modals.create.calls.mostRecent().args[0] as ModalOptions
+      ).htmlAttributes?.['aria-label']?.replace(/\s/g, ' ') as
+        string | undefined;
+    expect(group()).toEqual(['4 Portionen, je 25 g']);
+    await chooseStorage(0, BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK);
+    expect(dialog()).toBeUndefined();
+
+    await typeInto(0, '1');
+    element.querySelector<HTMLElement>('.more').click();
+    await fixture.whenStable();
+    expect(group()).toEqual([
+      'Größe 1 von 2: 1 Portion, je 25 g',
+      'Größe 2 von 2: 1 Portion, je 25 g',
+    ]);
+    await chooseStorage(1, BEAN_FREEZING_STORAGE_ENUM.TUBE);
+    expect(dialog()).toBe(
+      'Behälter für das Einfrieren, Größe 2 von 2: 1 Portion, je 25 g',
+    );
+  });
+
   it('says below the switch that the copies are made smaller', async () => {
     await render(stored({ attachments: ['bag.jpg'] }));
 
-    expect(element.querySelector('ion-toggle').helperText).toBe(
+    const row = element.querySelector('app-switch-row');
+    expect(row.querySelector('.hint').textContent).toBe(
       'Die Kopien werden verkleinert.',
     );
+    expect(row.querySelector('ion-toggle').textContent.trim()).toBe(
+      'Fotos übernehmen',
+    );
+    await new Promise(requestAnimationFrame);
+    expect(
+      row.querySelector('ion-toggle').getAttribute('aria-description'),
+    ).toBe('Die Kopien werden verkleinert.');
   });
 
   it('marks too much in the foot, the button described by it and storing nothing', async () => {

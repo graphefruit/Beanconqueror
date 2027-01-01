@@ -15,9 +15,9 @@
   />
   @if (portions()) {
     @for (size of sizeRows(); track size.id; let index = $index) {
-      <section class="size" role="group" [attr.aria-labelledby]="'bean-freeze-size-' + size.id">
+      <section class="size" role="group" [attr.aria-label]="size.said">
         <div class="size-head">
-          <h2 [id]="'bean-freeze-size-' + size.id" tabindex="-1">{{ size.name }}</h2>
+          <h2 tabindex="-1">{{ size.name }}</h2>
           @if (index > 0) {
             <button type="button" class="remove" [attr.aria-label]="size.remove" (click)="removeSize(index)">
               <ion-icon name="trash-outline" aria-hidden="true" />
@@ -96,15 +96,12 @@
       (ionInput)="setNote($event)"
     />
     @if (portions() && hasPhotos()) {
-      <ion-toggle
-        class="bq-form-toggle"
-        labelPlacement="start"
-        justify="space-between"
-        [checked]="copyPhotos()"
-        [helperText]="'BEAN_FREEZE_COPY_PHOTOS_HINT' | translate"
-        (ionChange)="copyPhotos.set($event.detail.checked)"
-        >{{ 'BEAN_FREEZE_COPY_PHOTOS' | translate }}</ion-toggle
-      >
+      <app-switch-row
+        [name]="'BEAN_FREEZE_COPY_PHOTOS' | translate"
+        [hint]="'BEAN_FREEZE_COPY_PHOTOS_HINT' | translate"
+        [on]="copyPhotos()"
+        (switched)="copyPhotos.set($event)"
+      />
     }
   </div>
   @if (footFlows()) {

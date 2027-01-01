@@ -89,7 +89,8 @@
   gap: var(--bq-field-gap);
   margin: 0 var(--bq-gutter) var(--bq-space-4);
 
-  app-field-row {
+  app-field-row,
+  app-switch-row {
     margin-inline: calc(-1 * var(--bq-section-pad));
   }
 }

@@ -240,9 +240,17 @@ describe('BeanThawSheetComponent', () => {
     await render(stored('p2', { attachments: ['bag.jpg'] }));
     await choosePart();
 
-    expect(element.querySelector('ion-toggle').helperText).toBe(
+    const row = element.querySelector('app-switch-row');
+    expect(row.querySelector('.hint').textContent).toBe(
       'Die Kopien werden verkleinert.',
     );
+    expect(row.querySelector('ion-toggle').textContent.trim()).toBe(
+      'Fotos übernehmen',
+    );
+    await new Promise(requestAnimationFrame);
+    expect(
+      row.querySelector('ion-toggle').getAttribute('aria-description'),
+    ).toBe('Die Kopien werden verkleinert.');
   });
 
   it('says what stays frozen when the stepper changes', async () => {

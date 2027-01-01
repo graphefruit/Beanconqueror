@@ -167,6 +167,11 @@ test('portions of half grams in several sizes each keep their weight and storage
     .getByRole('group', { name: '1 portion, 40 g each' })
     .getByRole('button', { name: /^Freezing storage type/ })
     .click();
+  await expect(
+    page.getByRole('dialog', {
+      name: 'Freezing storage type, size 2 of 2: 1 portion, 40 g each',
+    }),
+  ).toBeVisible();
   await page.getByRole('radio', { name: 'Zip lock' }).click();
   await expect(storage.nth(1)).toBeFocused();
   await expect(sheet.getByText(/^Total 77\sg · left 136\.5\sg$/)).toBeVisible();

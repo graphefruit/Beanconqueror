@@ -20,7 +20,6 @@ import {
   IonIcon,
   IonModalToken,
   IonTextarea,
-  IonToggle,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -52,6 +51,7 @@ import {
 } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { SwitchRowComponent } from '../../../components/ui/switch-row/switch-row.component';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { IBean } from '../../../interfaces/bean/iBean';
 import {
@@ -139,13 +139,13 @@ const END_KEYS: Record<FreezeEnd, string> = {
     SheetHeadComponent,
     ChoiceRowsComponent,
     StepperComponent,
+    SwitchRowComponent,
     FieldRowComponent,
     IonButton,
     IonContent,
     IonFooter,
     IonIcon,
     IonTextarea,
-    IonToggle,
   ],
   templateUrl: './bean-freeze-sheet.component.html',
   styleUrl: './bean-freeze-sheet.component.scss',
@@ -256,14 +256,22 @@ export class BeanFreezeSheetComponent {
   );
 
   protected readonly sizeRows = computed(() =>
-    this.sizes().map((size) => {
-      const name = this.text(
-        pluralKey('BEAN_FREEZE_SIZE', size.count, this.language()),
-        { count: size.count, grams: this.grams(size.grams) },
-      );
+    this.sizes().map((size, index, { length }) => {
+      const ofSize = (key: string) =>
+        this.text(pluralKey(key, size.count, this.language()), {
+          count: size.count,
+          grams: this.grams(size.grams),
+          sizeNumber: index + 1,
+          sizeCount: length,
+        });
+      const name = ofSize('BEAN_FREEZE_SIZE');
       return {
         ...size,
         name,
+        // Two sizes may be alike, packed in different things.
+        said:
+          length > 1 ? ofSize('BEAN_FREEZE_SIZE_GROUP_SCREEN_READER') : name,
+        storageSheet: ofSize('BEAN_FREEZE_STORAGE_SHEET_SCREEN_READER'),
         storageText: this.storageName(size.storage ?? this.storage()),
         remove: this.text('BEAN_FREEZE_REMOVE_SIZE', { size: name }),
       };
@@ -433,6 +441,7 @@ export class BeanFreezeSheetComponent {
         options: STORAGES,
         value: this.sizes()[index]?.storage ?? this.storage(),
       },
+      this.storagePerSize() ? this.sizeRows()[index].storageSheet : undefined,
     );
     if (chosen !== undefined) {
       const storage = chosen as BEAN_FREEZING_STORAGE_ENUM;
