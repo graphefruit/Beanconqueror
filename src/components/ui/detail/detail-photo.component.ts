@@ -62,7 +62,9 @@ import { ThumbComponent } from '../thumb/thumb.component';
     }
 
     .photos {
+      min-width: var(--bq-touch-target);
       min-height: var(--bq-touch-target);
+      text-align: start;
       color: var(--bq-text-primary);
       font: inherit;
       font-size: var(--bq-type-group);

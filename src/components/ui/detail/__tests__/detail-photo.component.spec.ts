@@ -56,4 +56,14 @@ describe('DetailPhotoComponent', () => {
     button()?.click();
     expect(opened).toHaveBeenCalledTimes(1);
   });
+
+  it('is large enough to tap also as a short word', async () => {
+    element().style.setProperty('--bq-touch-target', '44px');
+    await show({ word: true, label: 'Photos of the grinder' });
+    button().textContent = 'x';
+
+    const { width, height } = button().getBoundingClientRect();
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+  });
 });
